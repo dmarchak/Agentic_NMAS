@@ -661,3 +661,214 @@ class TestALongChange:
 def as_person():
     with pressed_by(PERSON):
         yield
+
+
+# ── an evaluation's press (scripts/nmas-assistant-cases --press) ──────────────────────────────
+
+def _cases_script():
+    """scripts/nmas-assistant-cases, loaded as a module."""
+    import importlib.machinery
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts",
+                        "nmas-assistant-cases")
+    loader = importlib.machinery.SourceFileLoader("nmas_assistant_cases_press", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+EVAL_ACTOR = "evaluation:assistant-press-test"
+
+
+class TestAnEvaluationPressesAsAPersonDoes:
+    """The operator, 2026-11-28 ("prompt v6 on Haiku, Sonnet and Opus ... Same prompt, tools and
+    cases for all three models"): `--press` asks a case down a press's own path (the panel's
+    resolver, `assistant.answer`, the turn job's record of what it leaves) as an evaluation,
+    a plan carded as the panel cards it and never run; `--model` makes every call on one
+    model the assistant offers."""
+
+    def _press_a_change(self, lab, monkeypatch):
+        """A change asked as an evaluation's press, the plan engine's preview planted, and its
+        run and start made to fail the test if anything reached them."""
+        import app as APP
+        from flask import render_template
+
+        from modules.ai import triggers
+
+        mod = _cases_script()
+        lab["state"]["answer"] = dict(words("Here is the plan: it describes both ends of the "
+                                            "link; approve it on its card."),
+                                      plan=_asked(), no_tool=None)
+        planted = [{"n": n, "kind": "intent-description", "words": "Set a description",
+                    "params": s["params"], "ok": True, "hash": "ab" * 8, "refused": "",
+                    "drawn": {"title": s["params"]["device"], "change": "description set"}}
+                   for n, s in enumerate(STEPS, 1)]
+        previewed = []
+
+        def preview(network, plan, params, *a, **k):
+            previewed.append((network, plan, params))
+            return {"ok": True, "plan": "change", "title": "Change s1, r2: 2 steps",
+                    "words": "the steps", "params": {"steps": STEPS}, "steps": planted,
+                    "hash": "cd" * 8, "refused": "", "code": ""}
+
+        def never(*a, **k):
+            raise AssertionError("an evaluation's press reached the plan engine's run")
+        monkeypatch.setattr(E, "preview", preview)
+        monkeypatch.setattr(E, "run", never)
+        monkeypatch.setattr(E, "start", never)
+        with APP.app.test_request_context("/"):
+            r = mod.press_case(
+                {"n": "c1", "class": "change",
+                 "q": "Describe the link between s1 Gi0/1 and r2 GigabitEthernet1",
+                 "path": "/v2/device/r2?tab=overview&list=Lab"},
+                actor=EVAL_ACTOR, trigger=triggers.evaluation(EVAL_ACTOR), network="Lab",
+                card_html=lambda c: render_template("v2/_plan_card.html", c=c))
+        return r, previewed, APP
+
+    def test_a_change_is_carded_as_the_panel_cards_it_and_nothing_runs(self, lab,
+                                                                       monkeypatch):
+        from modules.nsot import privileged
+
+        before = privileged.runs("Lab")
+        r, previewed, APP = self._press_a_change(lab, monkeypatch)
+        assert r["looking_at"] == "r2 (device) · Lab", r["looking_at"]
+        assert r["got"]["plan"]["plan"] == "change", r["got"]
+        assert previewed == [("Lab", "change", {"steps": STEPS})], previewed
+        assert r["card"]["preview"]["ok"] and r["card"]["preview"]["hash"] == "cd" * 8
+        posts = [(_endpoint(APP.app, p, m), t) for _a, m, p, q, t in _urls(r["card_html"])
+                 if m == "POST"]
+        assert posts == [("plans_v2.approve", "")], posts
+        assert '"hash": "' + "cd" * 8 in r["card_html"], r["card_html"][:600]
+        assert privileged.runs("Lab") == before, "a press's card ran nothing"
+
+    def test_its_calls_are_the_evaluations_and_its_cost_is_theirs(self, lab, monkeypatch):
+        from modules.ai import calls
+
+        r, _previewed, _APP = self._press_a_change(lab, monkeypatch)
+        rows = {row["id"]: row for row in calls.read()["rows"]}
+        assert r["calls"], r
+        assert all(rows[c["id"]]["actor"] == EVAL_ACTOR for c in r["calls"])
+        assert all(rows[c["id"]]["trigger"]["kind"] == "evaluation" for c in r["calls"])
+        assert r["cost_usd"] == round(sum(float(rows[c["id"]].get("cost_usd") or 0)
+                                          for c in r["calls"]), 6) > 0
+
+    def test_a_question_the_manual_does_not_cover_is_recorded_as_its_gap(self, lab):
+        import app as APP
+
+        from modules.ai import triggers
+
+        mod = _cases_script()
+        before = assistant.gaps()["count"]
+        lab["state"]["answer"] = dict(words("The manual doesn't cover this.", cites=[],
+                                            covered=False), no_tool=None)
+        with APP.app.test_request_context("/"):
+            r = mod.press_case({"n": "g1", "q": "How do I reboot a router safely?",
+                                "path": "/v2/device/r2?tab=overview&list=Lab"},
+                               actor=EVAL_ACTOR, trigger=triggers.evaluation(EVAL_ACTOR),
+                               network="Lab")
+        assert r["got"]["state"] == "not_covered", r["got"]
+        assert assistant.gaps()["count"] == before + 1
+        assert assistant.gaps()["rows"][0]["actor"] == EVAL_ACTOR
+
+    def test_what_mercury_has_no_tool_for_is_recorded_as_a_press_records_it(self, lab):
+        import app as APP
+
+        from modules.ai import missing, triggers
+
+        mod = _cases_script()
+        lab["state"]["answer"] = dict(words("Mercury has no tool for this.", cites=[],
+                                            covered=False),
+                                      no_tool={"wanted": "Capture packets on a port",
+                                               "why": "no operation of Mercury's captures"})
+        with APP.app.test_request_context("/"):
+            r = mod.press_case({"n": "u1", "q": "Capture packets on s1 Gi1/0 for 30 seconds",
+                                "path": "/v2/device/r2?tab=overview&list=Lab"},
+                               actor=EVAL_ACTOR, trigger=triggers.evaluation(EVAL_ACTOR),
+                               network="Lab")
+        assert r["got"]["no_tool"]["wanted"] == "Capture packets on a port", r["got"]
+        (row,) = missing.rows()["rows"]
+        assert (row["feature"], row["about"]["kind"], row["what"]) == (
+            "assistant", "question", "Capture packets on a port"), row
+        assert r["card"] is None and r["took_s"] >= 0
+
+    def test_a_chosen_model_makes_every_call_and_one_not_offered_is_refused(self, lab,
+                                                                             monkeypatch):
+        from modules.ai import profiles
+
+        mod = _cases_script()
+        monkeypatch.setitem(profiles.TASKS, "assistant", dict(profiles.TASKS["assistant"]))
+        pin = profiles.task("assistant")["model"]
+        assert mod.use_model("") == "" and profiles.task("assistant")["model"] == pin
+        assert "is not one the assistant offers" in mod.use_model("claude-imaginary-1")
+        assert profiles.task("assistant")["model"] == pin
+        assert mod.use_model("claude-opus-5-5") == ""
+        assert profiles.task("assistant") == profiles.chosen_pin("assistant", "claude-opus-5-5")
+        assert profiles.task("assistant")["model"] == "claude-opus-5-5"
+
+
+class TestAnEvaluationsRunOfPresses:
+    """`press_cases`: each case kept owner-only as soon as it is answered, on its page's own
+    network; a soft stop before a case that would pass `--stop-usd`; a stop at a refusal of
+    the gateway's every later case would meet; a case that raises kept as its error, the run
+    going on. The press itself is planted (its path is the class above's)."""
+
+    CASES = {"cases": [{"n": n, "class": "x", "q": f"question {n}",
+                        "path": f"/v2/device/r2?list={net}"}
+                       for n, net in (("a", "Lab"), ("b", "Default"), ("c", "Lab"))]}
+
+    def _run(self, tmp_path, outcomes, stop_usd=1.0):
+        import app as APP
+        mod = _cases_script()
+        asked = []
+
+        def press(case, *, actor, trigger, network, card_html):
+            asked.append((case["n"], network, trigger["kind"]))
+            got = outcomes[case["n"]]
+            if isinstance(got, Exception):
+                raise got
+            return {"n": case["n"], "class": "x", "q": case["q"], "path": case["path"],
+                    "network": network, "took_s": 0.1, "got": got, "card": None,
+                    "card_html": None, "calls": [], "cost_usd": got.get("_cost", 0.0)}
+        out = tmp_path / "press.json"
+        code = mod.press_cases(self.CASES, EVAL_ACTOR, str(out), stop_usd, network="Default",
+                               press=press, app=APP.app)
+        return code, asked, json.loads(out.read_text()), out
+
+    def test_each_case_is_asked_on_its_pages_network_and_kept_owner_only(self, tmp_path):
+        import stat
+        ok = {"state": "answered"}
+        code, asked, kept, out = self._run(tmp_path, {"a": ok, "b": ok, "c": ok})
+        assert code == 0 and asked == [("a", "Lab", "evaluation"),
+                                       ("b", "Default", "evaluation"),
+                                       ("c", "Lab", "evaluation")], asked
+        assert [c["n"] for c in kept["cases"]] == ["a", "b", "c"] and kept["stopped"] == ""
+        assert stat.S_IMODE(out.stat().st_mode) == 0o600
+
+    def test_a_case_that_would_pass_the_stop_is_not_asked(self, tmp_path):
+        dear = {"state": "answered", "_cost": 0.4}
+        code, asked, kept, _out = self._run(tmp_path, {"a": dear, "b": dear, "c": dear},
+                                            stop_usd=1.0)
+        assert code == 4 and [a[0] for a in asked] == ["a", "b"], asked
+        assert kept["stopped"].startswith("stopped before c:"), kept["stopped"]
+
+    def test_a_refusal_every_later_case_would_meet_stops_the_run(self, tmp_path):
+        capped = {"state": "refused", "error": "over_cap", "detail": "the day's cap is reached"}
+        ok = {"state": "answered"}
+        code, asked, kept, _out = self._run(tmp_path, {"a": ok, "b": capped, "c": ok})
+        assert code == 4 and [a[0] for a in asked] == ["a", "b"], asked
+        assert "over_cap" in kept["stopped"] and len(kept["cases"]) == 2
+
+    def test_a_refusal_of_mercurys_check_does_not_stop_the_run(self, tmp_path):
+        checked = {"state": "refused", "error": "couldnt_answer", "detail": "Couldn't answer"}
+        ok = {"state": "answered"}
+        code, asked, _kept, _out = self._run(tmp_path, {"a": checked, "b": ok, "c": ok})
+        assert code == 0 and len(asked) == 3
+
+    def test_a_case_that_raises_is_kept_as_its_error_and_the_run_goes_on(self, tmp_path):
+        ok = {"state": "answered"}
+        code, asked, kept, _out = self._run(tmp_path, {"a": RuntimeError("a preview broke"),
+                                                       "b": ok, "c": ok})
+        assert code == 0 and len(asked) == 3
+        first = kept["cases"][0]["got"]
+        assert first["state"] == "raised" and "a preview broke" in first["detail"], first

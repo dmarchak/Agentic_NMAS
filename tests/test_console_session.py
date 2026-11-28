@@ -610,6 +610,13 @@ def test_a_plan_that_could_send_outside_its_shape_is_refused(steps, final, match
         plan(*steps, final=final)
 
 
+def test_a_plan_with_no_end_state_is_refused_in_words_its_author_reads():
+    """The whole refusal, as its author reads it (check_plan mutant 3: its words changed)."""
+    with pytest.raises(ValueError) as exc:
+        plan(final=())
+    assert str(exc.value) == "a plan names at least one state it may end in"
+
+
 def test_a_plan_with_printable_lines_and_a_bare_cr_is_accepted():
     p = plan((S.IDLE, b"\r"), (P.USER_EXEC, b" ~\r"), final=(P.USER_EXEC,))
     assert len(p.steps) == 2

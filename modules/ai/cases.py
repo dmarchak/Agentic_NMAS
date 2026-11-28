@@ -72,8 +72,10 @@ def run_network(given: str, declared: str = "") -> tuple:
 
 def measure_on(task: str, model: str) -> str:
     """A comparison on another model (PHASE8_PLAN 15.12, the operator, 2026-10-27): *task*'s pin
-    replaced in this process alone, never the pin file. ``""`` when done (or *model* is empty),
-    else why not."""
+    replaced in this process alone, never the pin file, by what a person's choice of *model*
+    sends (`profiles.chosen_pin`: the pin's settings, its thinking ``adaptive`` where *model*
+    cannot turn thinking off, as Opus cannot). ``""`` when done (or *model* is empty), else why
+    not."""
     from modules.ai import profiles
 
     if not model:
@@ -83,7 +85,7 @@ def measure_on(task: str, model: str) -> str:
                 f"{', '.join(sorted(profiles.MODELS))}")
     if task not in profiles.TASKS:
         return f"no task {task!r} is pinned"
-    profiles.TASKS[task] = dict(profiles.TASKS[task], model=model)
+    profiles.TASKS[task] = profiles.chosen_pin(task, model)
     return ""
 
 

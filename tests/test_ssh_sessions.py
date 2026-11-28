@@ -99,6 +99,41 @@ class TestEverySessionIsCounted:
         assert f"ssh: opened {IP} for test:named" in text
         assert f"ssh: closed {IP} for test:named" in text
 
+    @pytest.mark.parametrize("ip", [IP, "2001:db8::12"])
+    def test_a_failed_connect_frees_its_slot_and_the_log_says_why(self, ip, monkeypatch,
+                                                                  caplog):
+        """A connect that fails gives its slot back, and the log line a person reads names
+        the reason, the device and the owner (open_ssh mutants 79, 83, 84: the reason None,
+        or its words changed)."""
+        import netmiko
+
+        def refused(**params):
+            raise OSError("TCP connection to device failed.")
+        monkeypatch.setattr(netmiko, "ConnectHandler", refused)
+        caplog.set_level(logging.INFO, logger="modules.connection")
+        with pytest.raises(OSError):
+            C.open_ssh(_params(ip), owner="test:failing")
+        assert f"ssh: connect failed {ip} for test:failing" in caplog.text, caplog.text
+        assert not C._sessions.get(ip), "the slot is given back"
+
+    def test_the_close_passes_its_arguments_to_the_driver_unchanged(self, monkeypatch):
+        """The counted close wraps the driver's own `disconnect`, passing what it is given
+        through as given (open_ssh mutants 97, 98: the positional or the keyword arguments
+        dropped)."""
+        import netmiko
+
+        got = []
+
+        class Recording(FakeConn):
+            def disconnect(self, *args, **kwargs):
+                got.append((args, kwargs))
+
+        monkeypatch.setattr(netmiko, "ConnectHandler", Recording)
+        conn = C.open_ssh(_params(), owner="test:closing")
+        conn.disconnect("now", wait=0)
+        assert got == [(("now",), {"wait": 0})]
+        assert IP not in C.held_sessions()
+
     def test_an_owner_is_attributed_when_the_caller_names_none(self):
         """The owner is the first frame outside modules.connection: here, this test.
 
@@ -248,6 +283,20 @@ class TestIdlePooledSessionsAreClosedByTheTool:
         finally:
             release.set()
             t.join()
+
+    @pytest.mark.parametrize("ip", [IP, "2001:db8::12"])
+    def test_a_session_whose_pool_is_busy_is_skipped_never_waited_for(self, ip):
+        """The pool's lock reaches the session's record, so the reaper skips a pool someone
+        holds rather than taking a session out of it under them (open_ssh mutants 25, 29: the
+        lock dropped at the claim, and the busy pool's session was reaped)."""
+        pool, lock = {}, threading.Lock()
+        C.get_persistent_connection(_device(ip), pool, lock)
+        for info in C._sessions[ip].values():
+            info["last_used"] -= C.IDLE_REAP_SECONDS + 1
+        with lock:                                   # the pool busy: a caller holds it
+            assert C.reap_idle() == 0
+        assert ip in pool and C.held_sessions()[ip]["held"] == 1
+        assert C.reap_idle() == 1, "once the pool is free, the idle session is closed"
 
     def test_an_operation_s_own_session_is_never_reaped(self):
         C.open_ssh(_params(), owner="op")
@@ -459,6 +508,14 @@ class TestAPlainAccountHostIsNeverElevated:
         with pytest.raises(C.Unprivileged, match="refused before connecting"):
             C.open_ssh({**_params(), "device_type": driver}, owner="pipeline:deploy")
         assert FakeConn.opened == [] and C.held_sessions() == {}, "nothing claimed or opened"
+
+    def test_the_refusal_says_how_such_a_host_is_written(self):
+        """The refusal tells the caller's author the one way a write reaches such a host
+        (open_ssh mutants 19, 20: those words changed)."""
+        with pytest.raises(C.Unprivileged) as exc:
+            C.open_ssh({**_params(), "device_type": "linux"}, owner="pipeline:deploy")
+        assert str(exc.value).endswith(
+            "a write to such a host is one explicit `sudo -n <command>`"), str(exc.value)
 
     def test_a_declared_plain_caller_connects(self):
         conn = C.open_ssh({**_params(), "device_type": "linux"}, owner="test", plain=True)

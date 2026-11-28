@@ -356,5 +356,14 @@ def test_check_line_refuses_an_empty_or_unprintable_line(line):
         V.check_line(line)
 
 
+def test_check_line_refuses_a_credential_word_saying_none_crosses_the_console():
+    """The whole refusal a person reads: the line, the word, and why (check_line mutants 18,
+    19: the reason's words changed)."""
+    with pytest.raises(ValueError) as exc:
+        V.check_line("username admin")
+    assert str(exc.value) == ("kick-start line 'username admin' holds 'username': no "
+                              "credential crosses the console")
+
+
 def test_check_line_passes_printable_ascii_at_both_ends():
     assert V.check_line(" ~") == " ~"

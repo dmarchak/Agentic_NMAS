@@ -263,3 +263,21 @@ def test_a_refused_check_is_the_gateway_s_answer_unchanged(world):
                                send=_answering(world), today="2026-10-25")
     assert got["ok"] is False and got["error"] == "ai_off" and world.sent == []
     assert set(got) == {"ok", "error", "detail", "call_id", "recorded"}
+
+
+def test_a_comparison_on_opus_sends_a_thinking_setting_opus_takes(monkeypatch):
+    """`cases.measure_on` replaces a pin by what a person's choice of the model sends
+    (`profiles.chosen_pin`): a pin with thinking off, on a model that cannot turn it off (Opus),
+    runs adaptive, so the comparison is not refused for its setting; the pin file unchanged."""
+    from modules.ai import cases
+
+    monkeypatch.setattr(profiles, "TASKS", dict(profiles.TASKS))
+    pin = profiles.load_pins()["sdn_classify"]
+    assert pin["thinking"] == "off" and not profiles.profile("claude-opus-5-5").get(
+        "thinking_off"), "the case this test is about: thinking off, on a model without it"
+    assert cases.measure_on("sdn_classify", "claude-opus-5-5") == ""
+    got = profiles.task("sdn_classify")
+    assert (got["model"], got["thinking"]) == ("claude-opus-5-5", "adaptive"), got
+    assert {k: v for k, v in got.items() if k not in ("model", "thinking")} == {
+        k: v for k, v in pin.items() if k not in ("model", "thinking")}
+    assert profiles.load_pins()["sdn_classify"] == pin, "the pin file is never written"

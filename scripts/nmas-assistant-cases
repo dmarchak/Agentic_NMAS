@@ -22,6 +22,26 @@ screen asked from and the manual's passages), and its calls name none.
 many, their characters) and whether its expected sections are in the top 5; no call, nothing
 recorded.
 
+**`--model`** (the operator, 2026-11-28: "prompt v6 on Haiku, Sonnet and Opus ... Same prompt,
+tools and cases for all three models"): every call of the run made on one of the models the
+assistant offers (`profiles.CHOOSABLE`), the assistant's pin replaced in this process only by
+what a person's choice of it sends (`use_model`, `profiles.chosen_pin`); the gateway records
+the model on each call.
+
+**`--press`**: each case asked once, in order, down a person's press's own path
+(`press_case`): the page its ``path`` names resolved as the panel resolves it, the answer with
+the reads it asks for (device reads through Mercury's reads engine, recorded on History ›
+Reads), the manual's gap and what Mercury has no tool for recorded as a press's job records
+them (`assistant_turns.record_outcome`), and a plan's card drawn as the panel draws it (every
+step's own preview, a read; nothing approved, nothing run). Per case: the answer as drawn, its
+reads, its plan and card, its calls' models, tokens and cost (from the calls' own records), and
+its time, kept owner-only in ``--out`` as each is answered. Each case is asked on its page's own
+network (the path's ``list``), as the panel asks. The run stops before a case once spent and the
+dearest case would pass ``--stop-usd``, or at a refusal of the gateway's that every later case
+would meet (a cap, AI off, no key); a case that raises is kept as its error. Its case file
+names an installation's devices, so it is kept outside the checkout. ``--only`` asks some cases.
+A no-tool answer lands in History › AI missing capabilities as a press's does.
+
 **Asked as an evaluation, never a person** (C1784, C1846): the actor is ``evaluation:<run>``
 (none given is ``evaluation:assistant-cases-<UTC time>``; an address or anything else is
 refused before anything is read), so its spend counts against the caps under its run. The batch
@@ -43,6 +63,7 @@ import json
 import os
 import statistics
 import sys
+import time
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,13 +90,14 @@ def batch_custom_id(n, run: int) -> str:
 
 
 def _sent_rows(results: dict) -> dict:
-    """``{call id: its row}`` for every call *results* name, read once from the record."""
+    """``{call id: its row}`` for every call *results* name, each looked up by its id
+    (`calls.find`, one seek, never the whole record, which is hundreds of megabytes on a
+    host)."""
     from modules.ai import calls
 
-    want = {r.get("call_id") for r in results.values() if r.get("call_id")}
-    if not want:
-        return {}
-    return {r["id"]: r for r in calls.read().get("rows") or [] if r.get("id") in want}
+    want = sorted({r.get("call_id") for r in results.values() if r.get("call_id")})
+    found = {i: calls.find(i).get("row") for i in want}
+    return {i: row for i, row in found.items() if row}
 
 
 def answer_cases_batch(items: list, runs: int, *, actor: str, trigger: dict,
@@ -248,6 +270,169 @@ def score_cases(data: dict, actor: str, runs: int, out: str, stop_usd: float, pr
     return 0 if got["ok"] else 3
 
 
+def use_model(model: str) -> str:
+    """Every call of the run made on *model*: the assistant's pin replaced in this process only
+    (`cases.measure_on`, the one home of a comparison's pin, by what a person's choice of it
+    sends), once *model* is one the assistant offers (`profiles.CHOOSABLE`). ``""`` done (or
+    nothing asked), else why not. An evaluation chooses no model at the gateway (a choice is a
+    person's press's, `profiles.choice_refusal`), so it runs on the replaced pin."""
+    from modules.ai import assistant, cases, profiles
+
+    if not model:
+        return ""
+    offered = profiles.CHOOSABLE.get(assistant.FEATURE) or ()
+    if model not in offered:
+        return f"--model {model} is not one the assistant offers ({', '.join(offered)})"
+    return cases.measure_on(assistant.FEATURE, model)
+
+
+def _rows_of(ids) -> list:
+    """The calls' own records, in *ids*' order, each looked up by its id (`calls.find`, one
+    seek, never the whole record): its id, model, tokens and cost."""
+    from modules.ai import calls
+
+    out = []
+    for i in [i for i in ids or () if i]:
+        row = calls.find(i).get("row") or {}
+        out.append({"id": i, "model": row.get("model") or "", "tokens": row.get("tokens"),
+                    "cost_usd": float(row.get("cost_usd") or 0.0)})
+    return out
+
+
+def case_network(case: dict, default: str) -> str:
+    """The network a case is asked on: its page path's own ``list`` (as the panel's press asks
+    on the page's network, `routes/assistant_v2._place`), else *default*."""
+    from urllib.parse import parse_qs, urlsplit
+
+    named = parse_qs(urlsplit(case.get("path") or "").query).get("list") or []
+    return named[0] if named and named[0] else default
+
+
+def press_case(case: dict, *, actor: str, trigger: dict, network: str, card_html=None,
+               clock=None) -> dict:
+    """One case asked as a person's press asks it, on the page its ``path`` names: what the
+    assistant is looking at by the panel's own resolver (`assistant_context.resolve`), the
+    answer with its reads (`assistant.answer`, the press's one path), what it leaves for review
+    (`assistant_turns.record_outcome`: the manual's gap, what Mercury has no tool for), and a
+    plan's card as the panel draws it (`routes.plans_v2.card`: every step's own preview, a
+    read; nothing approved, nothing run). *card_html* draws the card's HTML (the panel's
+    template), or None. Its cost is its calls' own records', so a call Mercury's check refused
+    is counted too. Needs the app's context (the URL map)."""
+    from modules.ai import assistant, assistant_context, assistant_turns
+
+    clock = clock or time.monotonic
+    place = assistant_context.resolve(case.get("path") or "", network=network)
+    screen = place.get("screen") or case.get("screen") or ""
+    started = clock()
+    got = assistant.answer(case["q"], screen=screen, place=place, actor=actor, trigger=trigger)
+    took = clock() - started
+    assistant_turns.record_outcome(got, case["q"], screen, place, actor,
+                                   about=f"case {case.get('n')}")
+    card = html = None
+    if got.get("plan"):
+        from routes import plans_v2
+
+        card = plans_v2.card(network, {"plan": got["plan"]["plan"],
+                                       "params": json.dumps(got["plan"]["params"])})
+        if card_html is not None:
+            try:
+                html = card_html(card)
+            except Exception as exc:                  # noqa: BLE001 (said in the record)
+                html = f"the card could not be drawn: {type(exc).__name__}: {exc}"[:300]
+    keep = ("state", "error", "detail", "answer", "cites", "sources", "reads", "plan",
+            "plan_dropped", "handoff", "handoff_dropped", "no_tool", "note", "passages", "model",
+            "model_words")
+    rows = _rows_of(got.get("calls") or [got.get("call_id")])
+    return {"n": case.get("n"), "class": case.get("class") or "", "q": case["q"],
+            "path": case.get("path") or "", "network": network,
+            "looking_at": place.get("label") or "", "took_s": round(took, 2),
+            "got": {k: got.get(k) for k in keep if k in got}, "card": card, "card_html": html,
+            "calls": rows, "cost_usd": round(sum(r["cost_usd"] for r in rows), 6)}
+
+
+def stop_kind(got: dict) -> str:
+    """The gateway's refusal in *got* that ends a run (made before anything is sent, or a cap:
+    `read_loop.NOT_SENT_KINDS`, `read_loop.CAP_KINDS`, or a model the gateway refused), else
+    ``""``: every later case would be refused the same, so asking on measures nothing."""
+    from modules.ai import read_loop as RL
+
+    kind = str((got or {}).get("error") or "")
+    if (got or {}).get("state") == "refused" and (
+            kind in RL.NOT_SENT_KINDS or kind in RL.CAP_KINDS or kind == "model_choice"):
+        return kind
+    return ""
+
+
+def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str = "",
+                only=None, press=None, app=None) -> int:
+    """`--press`: every case (or those *only* names) asked once, in order, as a press asks it
+    (`press_case`), each kept in *out* (owner-only) as soon as it is answered. Stopped before
+    the next case once what was spent and the dearest case so far would pass *stop_usd* (a soft
+    stop: the gateway's caps hold every call), or at a refusal of the gateway's that every later
+    case would meet (`stop_kind`). A case that raises is kept as its error, and the run goes
+    on. Its calls are the evaluation's (``evaluation:<run>``), recorded in History as every
+    call is. *press* and *app* replace `press_case` and the application (tests). Exit 0 every
+    case asked, 4 stopped."""
+    from flask import render_template
+
+    from modules.ai import assistant, profiles, triggers
+    from modules.config import open_secure
+    from modules.nsot import listref
+
+    if app is None:
+        from app import app
+    press = press or press_case
+    trigger = triggers.evaluation(actor)
+    default = network or listref.active_name()
+    picked = [c for c in data["cases"] if not only or str(c["n"]) in only]
+    done, spent, dearest, stopped = [], 0.0, 0.0, ""
+
+    def draw(card):
+        return render_template("v2/_plan_card.html", c=card)
+
+    def keep():
+        with open_secure(out, "w", encoding="utf-8") as fh:
+            json.dump({"actor": actor, "network": default, "mode": "press",
+                       "prompt": "{}.v{}".format(*assistant.PROMPT),
+                       "model": profiles.task(assistant.FEATURE)["model"],
+                       "spent_usd": round(spent, 6), "stopped": stopped, "cases": done}, fh,
+                      indent=2, default=str)
+
+    for c in picked:
+        if spent + dearest > stop_usd:
+            stopped = (f"stopped before {c['n']}: ${spent:.4f} spent and the dearest case "
+                       f"${dearest:.4f} would pass --stop-usd ${stop_usd:.2f}")
+            break
+        net = case_network(c, default)
+        try:
+            with app.test_request_context("/"):
+                r = press(c, actor=actor, trigger=trigger, network=net, card_html=draw)
+        except Exception as exc:                      # noqa: BLE001 (kept, and the run goes on)
+            r = {"n": c.get("n"), "class": c.get("class") or "", "q": c["q"],
+                 "path": c.get("path") or "", "network": net, "took_s": 0.0,
+                 "got": {"state": "raised", "detail": f"{type(exc).__name__}: {exc}"[:400]},
+                 "card": None, "card_html": None, "calls": [], "cost_usd": 0.0}
+        spent += r["cost_usd"]
+        dearest = max(dearest, r["cost_usd"])
+        done.append(r)
+        g = r["got"]
+        print(f"{r['n']} ({r['class']}): {g.get('state')}, {len(g.get('reads') or [])} read(s)"
+              + (", a plan" if g.get("plan") else "") + (", no tool" if g.get("no_tool") else "")
+              + f", {r['took_s']} s, ${r['cost_usd']:.4f}", flush=True)
+        kind = stop_kind(g)
+        if kind:
+            stopped = f"stopped after {r['n']}: the gateway refused it ({kind}): {g.get('detail')}"
+        keep()
+        if kind:
+            break
+    keep()
+    print(f"{len(done)} of {len(picked)} case(s) asked, ${spent:.4f}"
+          + (f"; {stopped}" if stopped else "") + f"; written {out}")
+    return 4 if stopped else 0
+
+
+
+
 def list_cases(data: dict) -> int:
     """`--list`: each case and what the retriever chooses for it, as `assistant.prepare` asks
     (the question masked as it leaves); nothing sent, nothing recorded."""
@@ -256,7 +441,9 @@ def list_cases(data: dict) -> int:
     for c in data["cases"]:
         prep = assistant.prepare(c["q"], screen=c.get("screen") or "")
         chosen = prep.get("chosen") or []
-        want = (c.get("expect") or {}).get("sections") or []
+        expect = c.get("expect")
+        # A press case's expectation is a grader's words, not sections.
+        want = (expect.get("sections") or []) if isinstance(expect, dict) else []
         reach = ("" if not want else " · its section in the top 5" if manual_index.hits(
             want, chosen[:TOP_K]) else " · its section NOT in the top 5")
         print(f"{c['n']} ({c['class']}, {c.get('screen') or 'no screen'}): {c['q']}\n  "
@@ -273,9 +460,20 @@ def main(argv=None) -> int:
                     help="each case and the passages chosen for it; nothing sent")
     ap.add_argument("--runs", type=int, default=10, help="how many times to ask (1 to 20)")
     ap.add_argument("--stop-usd", type=float, default=None,
-                    help="the most the batch may cost; refused whole above it (required)")
+                    help="the most the run may cost (required): a batch is refused whole above "
+                         "it; --press stops before a case that would pass it")
     ap.add_argument("--actor", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--model", default="",
+                    help="the model every call is made on (one the assistant offers); "
+                         "default the pin's")
+    ap.add_argument("--press", action="store_true",
+                    help="each case asked once as a person's press asks it, on its page's "
+                         "path (reads, plans previewed), not as a batch")
+    ap.add_argument("--network", default="", help="with --press: the network (default the "
+                    "installation's)")
+    ap.add_argument("--only", default="", help="with --press: the cases to ask, by their n, "
+                    "comma-separated")
     args = ap.parse_args(argv)
     checkout = os.path.abspath(os.path.expanduser(args.checkout)) if args.checkout else ROOT
     sys.path.insert(0, checkout)
@@ -285,6 +483,10 @@ def main(argv=None) -> int:
         data = json.load(fh)
     if args.list:
         return list_cases(data)
+    why = use_model(args.model)
+    if why:
+        print(f"nmas-assistant-cases: {why}", file=sys.stderr)
+        return 2
     if not 1 <= args.runs <= 20:
         print(f"nmas-assistant-cases: --runs is from 1 to 20, not {args.runs}", file=sys.stderr)
         return 2
@@ -302,6 +504,13 @@ def main(argv=None) -> int:
     if refusal:
         print(f"nmas-assistant-cases: {refusal}", file=sys.stderr)
         return 2
+    if args.press:
+        print(f"nmas-assistant-cases: {len(data['cases'])} case(s) from {args.cases}, each "
+              f"pressed once, recorded as {actor}"
+              + (f", on {args.model}" if args.model else ""))
+        only = {s.strip() for s in args.only.split(",") if s.strip()}
+        return press_cases(data, actor, args.out, args.stop_usd, network=args.network,
+                           only=only or None)
     print(f"nmas-assistant-cases: {len(data['cases'])} case(s) from {args.cases}, {args.runs} "
           f"run(s) each, one batch, recorded as {actor}")
     return score_cases(data, actor, args.runs, args.out, args.stop_usd)

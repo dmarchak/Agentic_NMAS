@@ -26,7 +26,7 @@ if ROOT not in sys.path:
 
 from modules.nsot.bootstrap_config import (  # noqa: E402
     ManagementAddressRequired, ManagementInterfaceRefused,
-    ReservedInterface, render_bootstrap)
+    ReservedInterface, manager_interface_lines, render_bootstrap)
 from modules.nsot.device_environment import Environment  # noqa: E402
 
 #: The verified-free probe address. Confirmed three ways on 2026-09-23:
@@ -309,3 +309,86 @@ class TestTheSpellingIsCheckedAgainstTheSharedTable:
         """
         out = _render(manager_interface="GigabitEthernet02")
         assert "interface GigabitEthernet02" in _lines(out)
+
+
+#: The description as a router that took this stanza reports it back, its ifAlias in SNMP
+#: (tests/fixtures/prometheus/ask_range_per_interface.json, ifDescr GigabitEthernet2).
+DESCRIPTION = " description NMAS management - manager is on this subnet"
+
+
+class TestTheStanzaIsExactlyTheseLines:
+    """The manager-facing stanza, line for line, for each platform kind and address source: a
+    line the device is sent is what it stores, so a changed word is a changed config
+    (manager_interface_lines mutants 49, 72, 74, 76, 77, 80, 82, 90). The function is an IPv4
+    stanza (`ip address <address> <mask>`), a break site docs/IPV6_PARITY.md lists, so no IPv6
+    case is asserted here: its IPv6 form is C1245's."""
+
+    GW = "192.0.2.1"
+
+    def test_a_routers_static_stanza_with_its_route(self):
+        assert manager_interface_lines(
+            "cisco_iosxe", interface="Gi2", address="192.0.2.31", mask="255.255.255.0",
+            gateway=self.GW) == [
+            "interface GigabitEthernet2", DESCRIPTION, " ip address 192.0.2.31 255.255.255.0",
+            " negotiation auto", " no shutdown", "!",
+            "ip route 0.0.0.0 0.0.0.0 192.0.2.1", "!"]
+
+    def test_a_routers_dhcp_stanza(self):
+        assert manager_interface_lines(
+            "cisco_iosxe", interface="Gi2", address="dhcp", mask="dhcp") == [
+            "interface GigabitEthernet2", DESCRIPTION, " ip address dhcp",
+            " negotiation auto", " no shutdown", "!"]
+
+    def test_a_switchs_routed_port_static_with_route_and_default_gateway(self):
+        assert manager_interface_lines(
+            "cisco_ios", interface="Gi0/1", address="192.0.2.32", mask="255.255.255.0",
+            gateway=self.GW) == [
+            "interface GigabitEthernet0/1", DESCRIPTION, " no switchport",
+            " ip address 192.0.2.32 255.255.255.0", " no shutdown", "!",
+            "ip route 0.0.0.0 0.0.0.0 192.0.2.1", "ip default-gateway 192.0.2.1", "!"]
+
+    def test_a_switchs_svi_by_dhcp(self):
+        assert manager_interface_lines(
+            "cisco_ios", interface="Vlan1", address="dhcp", mask="dhcp") == [
+            "interface Vlan1", DESCRIPTION, " ip address dhcp", " no shutdown", "!"]
+
+    def test_without_the_route_a_switch_keeps_its_default_gateway_and_a_router_its_route(self):
+        """*gateway_route* False (a record made before C1606): a switch gets the default
+        gateway alone, and a router, which has no default gateway, still gets its route."""
+        switch = manager_interface_lines(
+            "cisco_ios", interface="Vlan1", address="192.0.2.32", mask="255.255.255.0",
+            gateway=self.GW, gateway_route=False)
+        assert switch[-2:] == ["ip default-gateway 192.0.2.1", "!"]
+        assert not [ln for ln in switch if ln.startswith("ip route")], switch
+        router = manager_interface_lines(
+            "cisco_iosxe", interface="Gi2", address="192.0.2.31", mask="255.255.255.0",
+            gateway=self.GW, gateway_route=False)
+        assert router[-2:] == ["ip route 0.0.0.0 0.0.0.0 192.0.2.1", "!"]
+
+
+class TestTheRefusalsSayWhy:
+    """Each refusal's whole words, as the onboarding screen shows them (manager_interface_lines
+    mutants 13 to 19, 24 to 30 and 35: a reason dropped to None, or its words changed)."""
+
+    def test_no_address(self):
+        with pytest.raises(ManagementAddressRequired) as exc:
+            manager_interface_lines("cisco_iosxe", interface="Gi2", address="", mask="")
+        assert str(exc.value) == ("a bootstrap config needs an address the manager can reach: "
+                                  "without one the device boots healthy and is onboardable "
+                                  "by nothing")
+
+    def test_no_interface(self):
+        with pytest.raises(ManagementAddressRequired) as exc:
+            manager_interface_lines("cisco_iosxe", interface="", address="192.0.2.31",
+                                    mask="255.255.255.0")
+        assert str(exc.value) == ("no interface given for the management address. It must be "
+                                  "chosen, never defaulted: the first interface may be one the "
+                                  "device's environment owns")
+
+    def test_an_unrecognised_interface_name(self):
+        with pytest.raises(ReservedInterface) as exc:
+            manager_interface_lines("cisco_iosxe", interface="Gig2", address="192.0.2.31",
+                                    mask="255.255.255.0")
+        assert str(exc.value) == ("'Gig2' is not a recognised interface name. Use the full "
+                                  "form or a standard abbreviation -- GigabitEthernet2 or "
+                                  "Gi2, not GE2 or Gig2.")

@@ -22,6 +22,20 @@ and the next session unblocks the item and moves the entry to Answered.
   **Recommendation:** (a); if you want it nightly, (b) at `0 14 * * *`, outside the window.
   Survivors are being worked either way.
 
+### mutation-equivalents
+
+- **Asked (2026-11-28 18:4x UTC):** the survivor campaign (C4346 to C4353) kills each survivor
+  by a test; these are judged equivalent (no observable difference), so no test can kill them.
+  Your 2026-11-05 rule: each listed only on your word, with its own reason; none listed yet.
+  - `connection.open_ssh` 13, 117, 119, 122: only a missing or empty `device_type` changes, and
+    Netmiko's `ConnectHandler` refuses that before any session exists, so the write guard and
+    driver check are never reached.
+  - `connection.open_ssh` 88, 90: the `{}` default of `_sessions.get(ip, {})` is never read:
+    `_claim` always sets the address's entry first and nothing removes it.
+- **Options:** (a) list these six in `tests/mutation_equivalent.py`, each with its reason; (b)
+  keep them open. **Recommendation:** (a). More follow as the campaign reaches console_ztp,
+  adopt and dhcp_subnets.
+
 ### back-to-working
 
 - **Where it stands (2026-11-27 19:13 UTC, 12:13 Denver), read on the hosts:**
