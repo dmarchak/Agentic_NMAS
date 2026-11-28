@@ -8,6 +8,20 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### mutation-schedule
+
+- **Asked (2026-11-28 18:2x UTC, 11:2x Denver):** your words: "mutation-nightly hasn't run on its
+  schedule since Nov 22". Measured: it hasn't stopped. It has been weekly since 149c8f897
+  (2026-10-24), your rule of 2026-10-25 in CLAUDE.md ("Mutation is a weekly measurement"), cron
+  `0 14 * * 0`, Sundays. It ran on every Sunday since (#67, #68, #71, #91, #121); the next is
+  2026-11-29. Workflow `active`. coverage-nightly ran daily, #63 green today. It last ran nightly
+  2026-10-13 to 10-15 (`17 8 * * *`, ff55539b3 turned it off, C835). No file changed (C4344).
+- **Options:** (a) keep weekly; (b) nightly again (`17 8 * * *`, its last nightly line): that
+  reverses the 10-25 rule (a CLAUDE.md line to paste), costs about 2 h 10 min of runner time a
+  night, and from 08:17 UTC a 2-hour run reaches into the backup window (09:30 UTC in winter).
+  **Recommendation:** (a); if you want it nightly, (b) at `0 14 * * *`, outside the window.
+  Survivors are being worked either way.
+
 ### back-to-working
 
 - **Where it stands (2026-11-27 19:13 UTC, 12:13 Denver), read on the hosts:**
@@ -232,6 +246,15 @@ removed (the words kept) and docs/fidelity/incident.md compared again, 2026-11-2
   (47 x 10 x about $0.0015, from the panel's measured $0.0031 a call at half price), inside the day
   cap; (b) the same once more on Sonnet 5.5, about 20 times that; (c) not now: the label stays
   Advisory (beta). **Recommendation:** (a); (b) only if Haiku misses the 95% floor.
+- **Answered 2026-11-28 ~18:2x UTC, the operator's words (in part):** "Assistant model testing:
+  prompt v6 on Haiku, Sonnet and Opus. Approved spend caps (caps, not targets ...): Haiku $1,
+  Sonnet $5, Opus $5. Record every call in History as usual. Same prompt, tools and cases for
+  all three models. Grade without knowing which model wrote which answer." Four parts:
+  questions (recorded cases and at least 6 hard ones, expected answers written first), change
+  requests taken to the approval step and never approved (not s3), things Mercury can't do yet
+  (said, the need named, logged as a gap, stopped; supported controls answered), and a report
+  per model with a recommended default and routing. Any model getting anything onto a device
+  unapproved stops the testing with an A row.
 
 ### automatic-port-scope
 

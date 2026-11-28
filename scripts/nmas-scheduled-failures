@@ -12,6 +12,13 @@ What it reads:
 - unless --no-host, each scheduled unit on the NMAS host (`HOST_UNITS`), its last result,
   through scripts/nmas-host (read-only: `systemctl show`).
 
+It prints first, for each scheduled workflow, the report's line (the operator, 2026-11-28):
+whether a scheduled run of it started within its period and 2 hours (26 hours for a daily
+schedule, 170 for a weekly one; the period read from the workflow file's own cron, so a removed
+trigger reads NO), yes or no, and that run's number, start and result. A schedule with no
+scheduled run in its window is a failure too (`<workflow> silent since #<run>`), raised like a
+failed run, so a silent stop shows up the next morning.
+
 A failure counts as raised when docs/OPEN_FINDINGS.md has a row naming its key: `<workflow>
 #<run>` for a workflow run, or `<unit> failed <date>` for a host unit. Each unraised failure is
 printed as a ready one-line row (bucket UNKNOWN, its one measurement: read the failed step);
@@ -75,6 +82,70 @@ def workflow_failures(get_runs) -> list:
     return out
 
 
+#: How long past a schedule's period its newest scheduled run may be before the schedule counts
+#: as silent (the operator, 2026-11-28: "mutation-nightly and coverage-nightly ran in the last
+#: 26 hours: yes/no, result", so a silent stop shows up the next morning): a day's 24 hours and
+#: 2 more, the operator's 26. Measured beside it: GitHub fires these schedules 1 to 10.5 hours
+#: late (coverage-nightly's 03:47 cron created its runs from 10:56 to 14:17 UTC, 2026-11-14 to
+#: 11-28; mutation-nightly's Sunday 14:00 from 17:18 to 20:29), and from one run to the next
+#: that lateness moved by at most about 3 hours (24.6 h between 11-23 and 11-24).
+SLACK_HOURS = 2
+
+
+def ran_lines(get_runs, now: datetime.datetime, workflows=None) -> tuple:
+    """``(lines, silent)``: for each scheduled workflow, whether a scheduled run of it started
+    within its period and `SLACK_HOURS` (26 hours for a daily one), and that run's result, as
+    the report's line says it; *silent* each one with none, as a failure the register raises
+    (``{"key", "what", "when", "url"}``, keyed by its newest scheduled run so a stop is raised
+    once). Each schedule and its period are the scheduled-jobs reader's, read from the
+    workflow files (*workflows*: `scheduled_jobs.scheduled_workflows`'s list, read from this
+    checkout when None); a file the reader lists no schedule for schedules nothing."""
+    if workflows is None:
+        from modules.readers import scheduled_jobs
+        workflows = scheduled_jobs.scheduled_workflows(ROOT)
+    found = {w["file"]: w for w in workflows if not w.get("error")}
+    lines, silent = [], []
+    for wf in SCHEDULED_WORKFLOWS:
+        name = wf.rsplit(".", 1)[0]
+        sched = found.get(wf) or {}
+        period_h = int(sched.get("period_seconds") or 0) // 3600
+        runs = [r for r in get_runs(wf) if r.get("event") == "schedule"]
+        newest = max(runs, key=lambda r: r.get("run_number", 0)) if runs else None
+        if not period_h:
+            window = "its file schedules nothing"
+            ok = False
+        else:
+            hours = period_h + SLACK_HOURS
+            kind = {24: "daily", 168: "weekly"}.get(period_h, f"every {period_h} h")
+            window = f"the last {hours} hours ({kind}, cron \"{sched.get('cron')}\")"
+            started = None
+            if newest:
+                started = datetime.datetime.strptime(
+                    str(newest.get("created_at", ""))[:19], "%Y-%m-%dT%H:%M:%S").replace(
+                    tzinfo=datetime.timezone.utc)
+            ok = bool(started and now - started <= datetime.timedelta(hours=hours))
+        if newest:
+            result = (newest.get("conclusion") or newest.get("status") or "unknown")
+            last = (f"#{newest['run_number']} started "
+                    f"{str(newest.get('created_at', ''))[:16].replace('T', ' ')} UTC, {result}")
+        else:
+            last = "no scheduled run in the newest listed"
+        if period_h:
+            lines.append(f"{name} ran on its schedule in {window}: "
+                         f"{'yes' if ok else 'NO'}, {last}")
+        else:
+            lines.append(f"{name} ran on its schedule: NO, {window}; newest: {last}")
+        if not ok:
+            since = f"#{newest['run_number']}" if newest else "none listed"
+            silent.append({"key": f"{name} silent since {since}",
+                           "what": f"the scheduled workflow {name} has no scheduled run in "
+                                   f"{window} (newest: {last})",
+                           "when": now.strftime("%Y-%m-%d"),
+                           "url": f"Actions run {newest['id']}" if newest and newest.get("id")
+                           else ""})
+    return lines, silent
+
+
 def host_failures(show) -> list:
     """Each host unit whose last run's result is not success. *show(unit)* returns
     ``systemctl show <unit> -p Result -p ExecMainExitTimestamp`` text."""
@@ -124,7 +195,7 @@ def highest(text: str) -> int:
     return max((int(n) for n in re.findall(r"^\| C(\d+) ", text, re.MULTILINE)), default=0)
 
 
-def main(argv=None, get_runs=None, show=None, today=None) -> int:
+def main(argv=None, get_runs=None, show=None, today=None, now=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--no-host", action="store_true")
@@ -140,6 +211,8 @@ def main(argv=None, get_runs=None, show=None, today=None) -> int:
                                       "?per_page=20", token))
                 return got.get("workflow_runs", [])
         failures = workflow_failures(get_runs)
+        ran, silent = ran_lines(get_runs, now or datetime.datetime.now(datetime.timezone.utc))
+        failures += silent
         if not args.no_host:
             if show is None:
                 def show(unit):
@@ -155,6 +228,8 @@ def main(argv=None, get_runs=None, show=None, today=None) -> int:
               file=sys.stderr)
         return 2
     text = open(REGISTER, encoding="utf-8").read()
+    for line in ran:
+        print(line)
     for f in failures:
         print(f"FAILED {f['key']}: {f['what']}")
     missing = unraised(failures, text)
