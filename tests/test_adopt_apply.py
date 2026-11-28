@@ -1582,3 +1582,242 @@ class TestTheResult:
                                          f"for {HOST} until you do"),
                                "open": "breakglass_export", "list": LIST}
         assert out["then"] == "Seed its intent from the golden, on its Device page"
+
+
+# ---------------------------------------------------------------------------
+# A resumed run: the recorded account proved, the owner converted (mutation-nightly #121)
+# ---------------------------------------------------------------------------
+
+def _tool_password():
+    from modules import credentials
+    return credentials.resolve(IP)["password"]
+
+
+class TestAResumedRunProvesTheRecordedAccount:
+    """A run resuming after an earlier one added the tool's account proves that account on a
+    fresh login (the device's own verify when none is injected, the account's password as its
+    enable), and when it does not log in, its row and the reason say why in the words the
+    person reads (mutation-nightly #121's `_apply` mutants 243 to 295, the resumed branch)."""
+
+    def test_the_recorded_account_is_proved_on_the_device_itself(self, lab, monkeypatch):
+        """Mutants 243 and 250 to 258: the device, the account, its password and its enable
+        reach the device's verify as given."""
+        _resumable(lab)
+        fingerprint = _plan(lab)["fingerprint"]
+        asked = _real_verify(lab, monkeypatch)
+        out = _apply(lab, fingerprint=fingerprint, verify=None)
+        assert out["ok"], out
+        pw = _tool_password()
+        assert [(d and d.get("ip"), u, w == pw, s == pw) for d, u, w, s in asked] == [
+            (IP, "nmas", True, True)]
+
+    def _refused(self, lab, answer):
+        _resumable(lab)
+        fingerprint = _plan(lab)["fingerprint"]
+        return _apply(lab, fingerprint=fingerprint, verify=lambda d, u, w: dict(answer))
+
+    def test_a_recorded_account_refused_names_the_devices_answer(self, lab):
+        """Mutants 272, 276 to 279 and 290 to 293: the row carries the device's own answer,
+        and the reason names the account and that answer."""
+        out = self._refused(lab, {"ok": False, "error": "Authentication failed",
+                                  "attempted": True})
+        assert _rows(out, "account") == [
+            {"step": "account", "ok": False, "detail": "Authentication failed"}]
+        assert out["reason"] == ("the tool's recorded account 'nmas' did not log in: "
+                                 "Authentication failed")
+
+    def test_a_recorded_account_refused_with_no_answer_says_so(self, lab):
+        """Mutants 280 to 283, 294 and 295: with no answer from the device, the words that
+        stand in for one."""
+        out = self._refused(lab, {"ok": False})
+        assert _rows(out, "account") == [
+            {"step": "account", "ok": False, "detail": "the recorded account did not log in"}]
+        assert out["reason"] == "the tool's recorded account 'nmas' did not log in: refused"
+
+
+class TestAResumedRunConvertsTheOwner:
+    """A resumed run whose person chose the conversion opens a session of its own for it, with
+    the device's supplied login, converts the owner there, proves it on the device, and closes
+    that session; when the session cannot be opened it says so and sends nothing; and when
+    the line cannot be put back on that session, the tool's own login is what tries again
+    (mutation-nightly #121's `_apply` mutants 379 to 420, the resumed conversion)."""
+
+    def _resumed(self, lab, monkeypatch, open_session):
+        _resumable(lab)
+        router = lab["router"]
+        router.running = [CLEAR_ADMIN if l == HASHED_ADMIN else l for l in router.running]
+        fingerprint = _plan(lab, convert_supplied=True)["fingerprint"]
+        asked = _real_verify(lab, monkeypatch)
+        out = _apply(lab, fingerprint=fingerprint, convert_supplied=True, verify=None,
+                     open_session=open_session)
+        return out, asked
+
+    def _opening(self, lab):
+        opened = []
+
+        def open_session(device):
+            opened.append(dict(device))
+            opened[-1]["session"] = Session(lab["router"])
+            return opened[-1]["session"]
+        return opened, open_session
+
+    def test_the_owner_is_converted_on_a_session_opened_for_it_and_proved(self, lab,
+                                                                         monkeypatch):
+        """Mutants 379 to 381, 385, 386, 404 to 408, 412 to 417, 419 and 420."""
+        opened, open_session = self._opening(lab)
+        out, asked = self._resumed(lab, monkeypatch, open_session)
+        assert out["ok"], out
+        assert out["owner_account"]["state"] == A.OWNER_CONVERTED
+        assert [(d.get("ip"), d.get("username")) for d in opened] == [(IP, "admin")]
+        assert opened[0]["session"].disconnected, "the conversion's own session is closed"
+        line, = [l for l in lab["router"].running if l.startswith("username admin ")]
+        assert " secret 9 " in line and lab["router"].passwords["admin"] == SUPPLIED_PW
+        owner = [(d and d.get("ip"), w == SUPPLIED_PW) for d, u, w, _s in asked if u == "admin"]
+        assert owner == [(IP, True)], "the owner proved on the device, with its password"
+
+    def test_when_the_line_cannot_be_put_back_the_tools_own_login_tries_again(
+            self, lab, monkeypatch):
+        """Mutants 409 to 411 and 418: the second session is the tool's own account, its
+        password the one recorded, opened through the run's own opener."""
+        from modules.device import decrypt_field
+        lab["router"].store_as = {"admin": "Not-The-Owners-Password-1"}
+        lab["router"].refuse = ("password 0",)            # the original line is refused
+        opened, open_session = self._opening(lab)
+        out, _asked = self._resumed(lab, monkeypatch, open_session)
+        assert out["owner_account"]["state"] == A.OWNER_AT_RISK, out
+        assert [d.get("username") for d in opened] == ["admin", "nmas"]
+        assert decrypt_field(opened[1]["password"]) == _tool_password()
+        assert "The tool's own account 'nmas' logs in and is recorded" in \
+            out["owner_account"]["detail"]
+
+    def test_a_session_that_cannot_be_opened_stops_with_nothing_sent(self, lab, monkeypatch):
+        """Mutants 387, 389 to 395, 402 and 403: the row names the login that failed and the
+        device's answer; the reason says nothing was sent."""
+        out, _asked = self._resumed(lab, monkeypatch, _refuse_login)
+        assert _rows(out, "owner_account") == [{
+            "step": "owner_account", "ok": False,
+            "detail": "could not log in as 'admin': Authentication failed"}]
+        assert out["reason"] == "the conversion could not start: nothing was sent"
+        assert [r["step"] for r in out["remaining"]][:1] == ["profile"]
+
+
+# ---------------------------------------------------------------------------
+# The monitoring profile's step: sent, recorded, read back (mutation-nightly #121)
+# ---------------------------------------------------------------------------
+
+PROFILE_FAILS = ("the monitoring profile was not applied ({}). The tool's account is in the "
+                 "RUNNING config only: do not reload the device. Run adopt again to resume")
+
+
+class TestTheMonitoringProfileStep:
+    """The profile's lines are sent as the tool's own account, with the planned lines; the
+    result carries how many were sent and the device's answer; a refused program, a device
+    that cannot be read back and a line that did not land each stop with the words the person
+    reads; and the read-back is judged by the network's profile for this device, its `exit`
+    lines no line of the profile (mutation-nightly #121's `_apply` mutants 534 to 682)."""
+
+    @pytest.fixture
+    def prof(self, lab, monkeypatch):
+        """The profile stand-in of TestTheMonitoringProfileIsApplied, each call kept."""
+        lab["for_capture"] = calls = []
+
+        def for_capture(list_name, hostname, platform, role, capture, *, repo="", doc=None):
+            calls.append({"args": (list_name, hostname, platform, role), "repo": repo,
+                          "holds": PROFILE_TRUE in capture})
+            return _profile_for_capture(list_name, hostname, platform, role, capture,
+                                        repo=repo, doc=doc)
+        monkeypatch.setattr("modules.nsot.profile_apply.for_capture", for_capture)
+        lab["sent"] = []
+
+        def send(*args):
+            lab["sent"].append(args)
+            lab["router"].running.extend(args[-1])
+            return {"ok": True, "error": ""}
+        lab["send"] = send
+        return lab
+
+    def test_the_lines_are_sent_as_the_tools_account_and_the_count_recorded(self, prof):
+        """Mutants 534 to 538 and 549 to 555: the address, the tool's login (its password
+        the enable too), the driver and the planned lines; the result's count and answer."""
+        out = _apply(prof, send_profile=prof["send"])
+        assert out["ok"], out
+        pw = _tool_password()
+        (ip, user, w, sec, driver, lines), = prof["sent"]
+        assert (ip, user, w == pw, sec == pw, driver, lines) == (
+            IP, "nmas", True, True, _plan(prof)["device_type"], [PROFILE_TRUE])
+        assert out.get("profile") == {"sent": 1, "error": ""}
+
+    def test_an_answer_with_no_error_is_recorded_as_an_empty_one(self, prof):
+        """Mutants 557 to 559 and 562: no error from the device is recorded as an empty
+        one, never None or another word."""
+        out = _apply(prof, send_profile=lambda *a: (prof["send"](*a), {"ok": True})[1])
+        assert out["ok"], out
+        assert out["profile"] == {"sent": 1, "error": ""}
+
+    @pytest.mark.parametrize("answer, detail, said", [
+        ({"ok": False, "error": "% Invalid input"}, "% Invalid input", "% Invalid input"),
+        ({"ok": False}, "the profile program failed", "no reason"),
+    ], ids=["named", "unnamed"])
+    def test_a_refused_program_stops_naming_the_devices_answer(self, prof, answer, detail,
+                                                               said):
+        """Mutants 556, 560, 561, 567, 569 to 581 and 588 to 596: the result, the row and the
+        reason, with the device's answer or the words standing in for one."""
+        out = _apply(prof, send_profile=lambda *a: dict(answer))
+        assert out["profile"] == {"sent": 1, "error": answer.get("error", "")}
+        assert _rows(out, "profile") == [{"step": "profile", "ok": False, "detail": detail}]
+        assert out["reason"] == PROFILE_FAILS.format(said)
+        assert prof["router"].saves == 0
+
+    def test_the_read_back_reads_as_the_tools_account(self, prof):
+        """Mutants 598 to 602: the read-back's login, before the save's own capture."""
+        _apply(prof, send_profile=prof["send"])
+        pw = _tool_password()
+        ip, user, w, sec, driver = prof["calls"]["capture"][0]
+        assert (ip, user, w == pw, sec == pw, driver) == (
+            IP, "nmas", True, True, _plan(prof)["device_type"])
+
+    def test_the_read_back_is_judged_by_this_devices_profile(self, prof):
+        """Mutants 614 to 631 (the role's lookup), 619 and 625: the network, the device, its
+        platform, its role and its repository reach the profile for the read-back."""
+        _apply(prof, send_profile=prof["send"])
+        back = [c for c in prof["for_capture"] if c["holds"]]
+        assert [(c["args"], c["repo"]) for c in back] == [
+            ((LIST, HOST, "cisco_iosxe", "router"), _repo())]
+
+    def test_an_exit_line_left_over_is_no_line_of_the_profile(self, prof, monkeypatch):
+        """Mutants 638, 639: a program's `exit` read back as left over is not a line that did
+        not land."""
+        def with_exit(*a, **k):
+            out = _profile_for_capture(*a, **k)
+            if not out["commands"]:
+                out["masked"] = [" exit", "exit"]
+            return out
+        monkeypatch.setattr("modules.nsot.profile_apply.for_capture", with_exit)
+        out = _apply(prof, send_profile=prof["send"])
+        assert out["ok"], out
+        assert _rows(out, "profile")[0]["detail"] == "1 line(s) sent and read back"
+
+    @pytest.mark.parametrize("answer, said", [
+        ({"ok": False, "error": "timed out"}, "timed out"),
+        ({"ok": False}, "no reason"),
+    ], ids=["named", "unnamed"])
+    def test_a_device_that_cannot_be_read_back_stops_saying_so(self, prof, answer, said):
+        """Mutants 649 to 656 and 680 to 682."""
+        out = _apply(prof, send_profile=prof["send"], capture=lambda *a: dict(answer))
+        why = f"the device could not be read back: {said}"
+        assert _rows(out, "profile") == [{"step": "profile", "ok": False, "detail": why}]
+        assert out["reason"] == why + ". Run adopt again to resume"
+
+    def test_lines_that_did_not_land_are_named_three_at_most(self, prof, monkeypatch):
+        """Mutants 659, 662 and 663: the first three lines left over, joined as a person
+        reads them."""
+        def four_left(*a, **k):
+            out = _profile_for_capture(*a, **k)
+            if not out["commands"]:
+                out["masked"] = ["line a", "line b", "line c", "line d"]
+            return out
+        monkeypatch.setattr("modules.nsot.profile_apply.for_capture", four_left)
+        out = _apply(prof, send_profile=prof["send"])
+        why = "not every line landed: line a; line b; line c"
+        assert _rows(out, "profile") == [{"step": "profile", "ok": False, "detail": why}]
+        assert out["reason"] == why + ". Run adopt again to resume"

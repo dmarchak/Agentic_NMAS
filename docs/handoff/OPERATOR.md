@@ -36,7 +36,13 @@ and the next session unblocks the item and moves the entry to Answered.
     hostname only when the profile declares one (553 console tests pass with it applied).
   - `console_ztp.kickstart_apply` 20, 27: the one caller never passes `onboarding`, and None is
     `kickstart_preview`'s own default; 99: the initial `console = None` is never read.
-- **Options:** (a) list these ten in `tests/mutation_equivalent.py`, each with its reason; (b)
+  - `adopt._apply` (20): 21 (every return sets the reason before it is read); 302 (`actor` is
+    read by nothing of `_apply`'s); 337, 388, 568, 665, 772, 914, 972 (`_step(…, None)` for
+    False: `_step` stores `bool(ok)`); 627, 629, 632, 826, 828, 831 (a `p.get("role", …)`
+    default never read: `_plan` sets the role first); 1084 (`upsert_device` keeps the existing
+    name for None); 1097, 1105 (promote derives the driver from the platform itself); 1159,
+    1161 (`None or X` is `"" or X`). Eleven of these were put to you on 2026-11-05 (C2551).
+- **Options:** (a) list these thirty in `tests/mutation_equivalent.py`, each with its reason; (b)
   keep them open. **Recommendation:** (a). More follow as the campaign reaches console_ztp,
   adopt and dhcp_subnets.
 
