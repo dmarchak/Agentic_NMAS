@@ -357,7 +357,11 @@ def _masking_functions() -> set:
             continue
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and any(
-                    w in n.name.lower() for w in ("mask", "redact", "scrub", "saniti")):
+                    w in n.name.lower() for w in ("mask", "redact", "scrub", "saniti")) and (
+                    # mutmut's own renamed copies of a function (`x_<name>__mutmut_<n>`,
+                    # `…__mutmut_orig`) exist only in mutmut's copy of the program, never
+                    # in the checkout (C4354: the night could not run this test).
+                    "__mutmut_" not in n.name):
                 out.add(f"{p.as_posix()}:{n.name}")
     return out
 
@@ -378,6 +382,21 @@ def test_a_planted_masking_function_is_found(tmp_path, monkeypatch):
     (tmp_path / "modules").mkdir()
     (tmp_path / "routes").mkdir()
     (tmp_path / "app.py").write_text("def scrub_errors(t):\n    return t\n", encoding="utf-8")
+    track_all(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert _masking_functions() == {"app.py:scrub_errors"}
+
+
+def test_mutmuts_own_copies_of_a_masking_function_are_not_masking_functions(tmp_path,
+                                                                               monkeypatch):
+    """C4354: in mutmut's copy of the program each mutated function also exists under its
+    mutants' names; the scan reads the function, never its copies, so the night can run it."""
+    (tmp_path / "modules").mkdir()
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "app.py").write_text(
+        "def scrub_errors(t):\n    return t\n\n"
+        "def x_scrub_errors__mutmut_orig(t):\n    return t\n\n"
+        "def x_scrub_errors__mutmut_1(t):\n    return None\n", encoding="utf-8")
     track_all(tmp_path)
     monkeypatch.chdir(tmp_path)
     assert _masking_functions() == {"app.py:scrub_errors"}
