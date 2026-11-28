@@ -22,6 +22,16 @@ and the next session unblocks the item and moves the entry to Answered.
   **Recommendation:** (a); if you want it nightly, (b) at `0 14 * * *`, outside the window.
   Survivors are being worked either way.
 
+### mutation-testing-text
+
+- **Asked (2026-11-28 21:3x UTC):** C4355's fix (a night lists a carried survivor apart and runs
+  the ones to re-measure first) changes how a night's red is read; its text belongs in
+  docs/TESTING.md's "Mutation testing" section, a guard needing your words. It is in
+  docs/design/mutation-carried-verdicts.md instead; the section's rules stand as written.
+- **Options:** (a) move it into the section, your words quoted in the commit's Approved-By;
+  (b) leave it in the design note. **Recommendation:** (a): the section is where a reader of a
+  red night looks.
+
 ### mutation-equivalents
 
 - **Asked (2026-11-28 18:4x UTC):** the survivor campaign (C4346 to C4353) kills each survivor

@@ -439,14 +439,41 @@ def choose_tests(planned: list, test_sources: dict, reach=None, fresh=(),
     `deferred`, run by no test tonight. `{"tests": files then ids, "how": {key: how},
     "deferred": [key]}`; an id inside a file run whole is dropped."""
     files, ids, how, deferred = set(), set(), {}, []
+    for f, (h, mine_ids, mine_files) in _each_functions_tests(planned, test_sources, reach,
+                                                               fresh, changed_tests, refreshed):
+        how[key(tuple(f))] = h
+        if h == "deferred":
+            deferred.append(key(tuple(f)))
+        ids.update(mine_ids)
+        files.update(mine_files)
+    ids = {i for i in ids if i.split("::")[0] not in files}
+    return {"tests": sorted(files) + sorted(ids), "how": how, "deferred": deferred}
+
+
+def reach_files_by_function(planned: list, test_sources: dict, reach=None, fresh=(),
+                            changed_tests=(), refreshed=None) -> dict:
+    """`{key: [test file]}`: the files of the tests tonight runs against each planned function
+    (`choose_tests`' own choice, per function: its measured reach, its importing files'
+    child-starting tests, its importing files changed since the map), the reach a carried
+    verdict is checked against (`tag_changed_tests`, C4355). A deferred function has none."""
+    return {key(tuple(f)): sorted({t.split("::")[0] for t in mine_ids} | set(mine_files))
+            for f, (_h, mine_ids, mine_files) in _each_functions_tests(
+                planned, test_sources, reach, fresh, changed_tests, refreshed)}
+
+
+def _each_functions_tests(planned, test_sources, reach, fresh, changed_tests, refreshed):
+    """`[(function, (how, {test id}, {test file run whole}))]`, one per planned function: the
+    one choice `choose_tests` and `reach_files_by_function` both read."""
+    out = []
     starters = set(child_starting(reach["tiers"])) if reach else set()
     re_funcs = (refreshed or {}).get("functions") or {}
     re_starters = set(child_starting((refreshed or {}).get("tiers") or {}))
     for f in planned:
         k = key(tuple(f))
+        ids, files = set(), set()
         if reach is not None and k in fresh:
             importing = tests_for([f[0]], test_sources)
-            how[k] = "measured"
+            how = "measured"
             ids.update(function_level(t) for t in reach["functions"].get(k, []))
             ids.update(function_level(t) for t in starters if t.split("::")[0] in importing)
             files.update(t for t in importing if t in set(changed_tests))
@@ -457,17 +484,16 @@ def choose_tests(planned: list, test_sources: dict, reach=None, fresh=(),
             # (`test_reaches_out.py::...`, measured in the walk of 2026-10-15), which no
             # collection can name.
             importing = tests_for([f[0]], test_sources)
-            how[k] = "refreshed" if refreshed.get("complete") else "refreshed in part"
+            how = "refreshed" if refreshed.get("complete") else "refreshed in part"
             mine = [t for t in re_funcs[k]]
             mine += [t for t in re_starters if t.split("::")[0] in importing]
-            if how[k] != "refreshed" and reach is not None:
+            if how != "refreshed" and reach is not None:
                 mine += reach["functions"].get(k, [])
             ids.update(function_level(t) for t in mine if t.split("::")[0] in test_sources)
         else:
-            how[k] = "deferred"
-            deferred.append(k)
-    ids = {i for i in ids if i.split("::")[0] not in files}
-    return {"tests": sorted(files) + sorted(ids), "how": how, "deferred": deferred}
+            how = "deferred"
+        out.append((f, (how, ids, files)))
+    return out
 
 
 def stale_paths(stale) -> list:
@@ -967,8 +993,10 @@ def tally_line(v: dict, known: int = None) -> str:
     """The night's headline: the known debt (*known*: the list's size, run tonight or not;
     else the debt met tonight), and the new survivors, the ones that fail it."""
     sweep = len(v.get("sweep", []))
+    held = len(v.get("carried", []))
     known = len(v.get("debt", [])) if known is None else known
     return (f"**{known} known, {len(v.get('new', []))} new**"
+            + (f", {held} carried from an earlier night, not re-run tonight" if held else "")
             + (f", {sweep} found finishing the baseline sweep (to be added to the debt list, "
                "the operator's approval)" if sweep else "") + ".")
 
@@ -1058,7 +1086,7 @@ def is_equivalent(function: str, was: str, now: str, equivalent: list) -> str:
 
 def verdict(results: dict, shows: dict, equivalent: list, kinds: dict = None,
             debt: dict = None, hash_of_function: dict = None, sweep: dict = None,
-            stale: set = frozenset()) -> dict:
+            stale: set = frozenset(), carried: dict = None) -> dict:
     """Per function: mutants, killed, survived (no test failed: `SURVIVING`); the survivors
     split into known equivalents (listed apart, with their reason) and OPEN ones, each VERDICT
     or MESSAGE by *kinds* (`{mutant: kind}`, `classify_file`; a mutant it does not name is
@@ -1071,8 +1099,16 @@ def verdict(results: dict, shows: dict, equivalent: list, kinds: dict = None,
     functions whose tests tonight were not chosen by a measurement of their text tonight (how
     not in FRESH_SELECTION): each survivor of one carries `stale_map`, and is never known debt
     or the sweep's (only a survivor under fresh selection can be either: the operator,
-    2026-10-15); an open VERDICT one is `new` and fails the night like any other."""
-    per, new, message, known, owed, swept = {}, [], [], [], [], []
+    2026-10-15); an open VERDICT one is `new` and fails the night like any other. *carried*:
+    `{mutant: where}` (`night_provenance`), the results the record carried in that did not
+    run tonight: each survivor among them carries `carried`, and an open VERDICT one that would
+    be `new` is `carried` instead, never counted among the night's new survivors (C4355: #121
+    reported carried verdicts as its own). It still fails the night: its last measurement is a
+    survival, and one tagged to be measured again (`tag_changed_tests`: its tests changed, or
+    its measurement is unknown) that the budget did not reach is not known to be killed; a
+    false red is the safe direction, and it runs first the next night."""
+    per, new, message, known, owed, swept, held = {}, [], [], [], [], [], []
+    carried = carried or {}
     debt = debt or {"functions": {}}
     hash_of_function = hash_of_function or {}
     sweep = sweep or {}
@@ -1092,6 +1128,8 @@ def verdict(results: dict, shows: dict, equivalent: list, kinds: dict = None,
             if fn in stale:
                 entry["stale_map"] = True
                 p["stale_map"] = p.get("stale_map", 0) + 1
+            if mutant in carried:
+                entry["carried"] = carried[mutant]
             if why:
                 p["equivalent"] += 1
                 known.append(entry)
@@ -1104,13 +1142,16 @@ def verdict(results: dict, shows: dict, equivalent: list, kinds: dict = None,
             elif fn not in stale and fn in sweep and sweep[fn] == hash_of_function.get(fn):
                 p["sweep"] = p.get("sweep", 0) + 1
                 swept.append(entry)
+            elif "carried" in entry:
+                p["carried"] = p.get("carried", 0) + 1
+                held.append(entry)
             else:
                 p["verdict"] += 1
                 new.append(entry)
         else:
             p["other"] += 1
     return {"functions": per, "new": new, "message": message, "known": known, "debt": owed,
-            "sweep": swept}
+            "sweep": swept, "carried": held}
 
 
 def only_functions(results: dict, functions: list) -> dict:
@@ -1179,6 +1220,158 @@ def merge(kept: dict, tonight: dict) -> dict:
     return out
 
 
+# ── Carried verdicts (C4355) ──────────────────────────────────────────────────────────────────
+#
+# Mutation-nightly #121 (2026-11-22) listed 334 "new" open VERDICT survivors; 69 of console_ztp's
+# 77 fail an existing test when applied by hand. The budget ran out after 253 of 3,664 mutants,
+# and the report merged the record's results (`merge`), measured nights before at another
+# commit, and reported them as the night's own. So each result the record keeps names the
+# commit and day it was measured at (`measured`, an addition: a record from before it names
+# none, and that is unknown, never guessed); a survivor carried in whose function's tests
+# changed since, or whose measurement is unknown, is tagged to be measured again
+# (`tag_changed_tests`), its status never overwritten, and runs before every other mutant
+# (`first_mutants`); one not run tonight is reported as carried, apart from the night's new
+# survivors, and still fails the night (`verdict`).
+
+def provenance(rec: dict) -> dict:
+    """`{mutant: {"commit", "date"}}`: when each result a record function keeps was measured
+    (its `measured` field, `{commit: {"date": day, "mutants": [...]}}`). A result the record
+    names no commit for (a record from before the field) is absent."""
+    out = {}
+    for commit, night in (rec.get("measured") or {}).items():
+        for m in night.get("mutants") or []:
+            out[m] = {"commit": commit, "date": night.get("date", "")}
+    return out
+
+
+def measured_field(prov: dict) -> dict:
+    """`provenance`'s inverse: the record's `measured` field for *prov*."""
+    out = {}
+    for m, at in sorted(prov.items()):
+        night = out.setdefault(at["commit"], {"date": at.get("date", ""), "mutants": []})
+        night["mutants"].append(m)
+    return out
+
+
+def changed_tests_since(head: str, root: str = ROOT):
+    """A function of a commit: the test files changed between it and *head* (`git diff
+    --name-only`, under tests/), or None when git cannot say (the commit is not in this
+    history). Each commit is asked once."""
+    cache = {}
+
+    def changed(commit):
+        if commit not in cache:
+            # Through the module's one git runner for the application's checkout (`git`,
+            # declared in tests/test_git_is_pinned_to_its_repository.py), which raises when
+            # git cannot say.
+            try:
+                cache[commit] = set(git("diff", "--name-only", f"{commit}..{head}", "--",
+                                        "tests", root=root).split())
+            except subprocess.CalledProcessError:
+                cache[commit] = None
+        return cache[commit]
+    return changed
+
+
+def tag_changed_tests(p: dict, files_by_function: dict, changed_since) -> dict:
+    """C4355: tags each survivor the record carries into tonight that must be measured again,
+    its status never changed (one the budget does not reach is still a survivor, and still
+    fails the night: `verdict`): one whose function's tests changed since it was measured (a
+    test file tonight runs against the function, *files_by_function*,
+    `reach_files_by_function`, differs between its measured commit, `provenance`, and
+    tonight's head: *changed_since*, `changed_tests_since`), or whose measurement is unknown (a
+    record from before `measured`, or git unable to compare). Only an open survivor tonight's
+    names already run is asked: a listed equivalent is not open, and known debt at its listed
+    text is not run again (the operator, 2026-10-14), so neither is ever tagged. A kill is
+    never tagged: only a test made weaker undoes one, which the test-weakening check refuses
+    at the commit, and a finished function's kills are never asked again either. The tag
+    holds while the reason does (the same commit, the same change; unknown stays unknown), so
+    one not reached tonight is first again the next night. *p* gains `tests_changed`, `{key:
+    [{"mutant", "since", "files"}]}` (`since` "" when unknown; `files` empty when nothing was
+    compared), and is returned."""
+    tagged = {}
+    for f in p["planned"]:
+        k = key(tuple(f))
+        rec = (p.get("kept") or {}).get(k)
+        if not rec:
+            continue
+        prov = provenance(rec)
+        reach = set(files_by_function.get(k) or ())
+        asked = set((p.get("names") or {}).get(k, [])) & set(rec.get("open", []))
+        for m, s in sorted(rec.get("results", {}).items()):
+            if s not in SURVIVING or m not in asked:
+                continue
+            commit = prov[m]["commit"] if m in prov else ""
+            changed = changed_since(commit) if commit else None
+            hit = sorted(reach & changed) if changed is not None else []
+            if changed is not None and not hit:
+                continue
+            tagged.setdefault(k, []).append({"mutant": m, "since": commit, "files": hit})
+    p["tests_changed"] = tagged
+    return p
+
+
+def first_mutants(p: dict) -> list:
+    """The mutants run before any other tonight (C4355): the survivors `tag_changed_tests`
+    tagged to be measured again, and no other (a survivor whose tests are as they were runs
+    with the rest, and is carried, red, when the budget does not reach it), so a backlog of
+    survivors never takes the budget from the night's unchecked mutants; `nmas-mutation run`
+    leaves out a MESSAGE one, whose kind only it knows. mutmut orders the mutants of one run by
+    their tests' measured time, whatever order they are named in (mutmut 3.8.0, `_run`:
+    `sorted(mutants, key=estimated_worst_case_time)`), so these are a run of their own."""
+    return sorted(t["mutant"] for ts in (p.get("tests_changed") or {}).values() for t in ts)
+
+
+def night_provenance(p: dict, results: dict, ran_tonight, today: str) -> tuple:
+    """`(carried, measured)` over *results* (the night's merged results of *p*'s planned
+    functions): *carried*, `{mutant: {"commit", "date", "retest"?}}`, each result not run
+    tonight (not in *ran_tonight*) and carried from the record, with the commit and day it was
+    measured at (`commit` "" when the record named none), and `retest`, the tag
+    (`tag_changed_tests`), on one that was to be measured again; *measured*, `{mutant:
+    {"commit", "date"}}`, every result whose measurement is known: tonight's at *p*'s head on
+    *today*, a carried one's as the record had it. "not checked" is neither."""
+    tags = {t["mutant"]: t for ts in (p.get("tests_changed") or {}).values() for t in ts}
+    carried, measured = {}, {}
+    for f in p["planned"]:
+        k = key(tuple(f))
+        prov = provenance((p.get("kept") or {}).get(k) or {})
+        for m, s in only_functions(results, [tuple(f)]).items():
+            if s == "not checked":
+                continue
+            if m in ran_tonight:
+                measured[m] = {"commit": p["head"], "date": today}
+                continue
+            if m in prov:
+                measured[m] = dict(prov[m])
+            carried[m] = dict(prov.get(m) or {"commit": "", "date": ""})
+            if m in tags:
+                carried[m]["retest"] = {"since": tags[m]["since"], "files": tags[m]["files"]}
+    return carried, measured
+
+
+def carried_words(at: dict) -> str:
+    """Where a carried result was measured, and why it was to be measured again, in a
+    summary's words."""
+    where = (f"carried from {at['commit'][:9]}, {at.get('date') or 'its day not recorded'}"
+             if at.get("commit") else
+             "carried from an earlier night, at a commit the record did not name")
+    retest = at.get("retest")
+    why = ("" if not retest else
+           f"; its tests changed since ({', '.join(retest['files'])})" if retest.get("files")
+           else "; to be measured again")
+    return f"{where}{why}; not re-run tonight"
+
+
+def debt_candidates(v: dict) -> list:
+    """The survivors of a night's verdict (*v*) that `debt add` may list: the night's new
+    ones, and the carried ones whose verdict stands (measured at a known commit, their tests as
+    they were then: no `retest`); a carried one to be measured again is not known to be open
+    until it is."""
+    return list(v.get("new", [])) + [s for s in v.get("carried", [])
+                                     if (s.get("carried") or {}).get("commit")
+                                     and not (s.get("carried") or {}).get("retest")]
+
+
 #: The run's exit when it finished; `timeout`'s when the budget ran out. mutmut exits 1 when its
 #: own setup failed (the stats run, or the tests failing on the UNMUTATED code), and a crash is
 #: anything else: either way nothing it reports can be trusted as a verdict.
@@ -1215,7 +1408,8 @@ def outcome(planned: list, results: dict, mutmut_exit: int) -> dict:
 
 def next_state(head: str, planned: list, results: dict, open_mutants: list,
                hashes: dict, finished_before: dict = None, debt_count: int = None,
-               deferred: dict = None, since: dict = None, stale_open=()) -> dict:
+               deferred: dict = None, since: dict = None, stale_open=(),
+               measured: dict = None) -> dict:
     """What the next night starts from: this run's HEAD, and per function still unfinished or
     holding an open survivor (the debt's included, so a test that kills one is seen), its hash
     and every result so far (C769: a large function is finished across nights, never
@@ -1228,7 +1422,10 @@ def next_state(head: str, planned: list, results: dict, open_mutants: list,
     the record (the cap's order), kept on each one still unfinished. Both fields are additions:
     a record without them loads as the oldest. *stale_open*: the open mutants found under a
     stale map tonight, kept on their function as `stale_map` (another addition; run again each
-    night like every open one, under that night's selection)."""
+    night like every open one, under that night's selection). *measured*: `{mutant: {"commit",
+    "date"}}` (`night_provenance`), kept on each function as `measured` (`measured_field`;
+    another addition, C4355), so a later night knows when each result it carries was
+    measured."""
     open_by, stale_by = {}, {}
     for m in open_mutants:
         open_by.setdefault(function_of(m), []).append(m)
@@ -1244,6 +1441,9 @@ def next_state(head: str, planned: list, results: dict, open_mutants: list,
                 functions[key(f)]["since"] = since[key(f)]
             if stale_by.get(dotted(f)):
                 functions[key(f)]["stale_map"] = sorted(stale_by[dotted(f)])
+            at = {m: (measured or {})[m] for m in res if m in (measured or {})}
+            if at:
+                functions[key(f)]["measured"] = measured_field(at)
             finished.pop(key(f), None)
         elif hashes.get(key(f)):
             finished[key(f)] = {"hash": hashes[key(f)]}
@@ -1340,7 +1540,7 @@ def summary(base: str, head: str, planned: list, verdict_: dict, left: list,
         score = f"{100.0 * p['killed'] / killable:.1f}%" if killable else "—"
         owed = p.get("debt", 0)
         open_verdict = p.get("verdict", p["survived"] - p["equivalent"]) + owed \
-            + p.get("sweep", 0)
+            + p.get("sweep", 0) + p.get("carried", 0)
         at_stake = p["killed"] + open_verdict
         vscore = f"{100.0 * p['killed'] / at_stake:.1f}%" if at_stake else "—"
         lines.append(f"| `{fn}` | {p['mutants']} | {p['killed']} | {open_verdict} | {owed} "
@@ -1352,6 +1552,7 @@ def summary(base: str, head: str, planned: list, verdict_: dict, left: list,
                 + (" (STALE MAP: its tests were not measured at its text tonight; never added "
                    "to the debt list until it survives under fresh selection)"
                    if s.get("stale_map") else "")
+                + (f" ({carried_words(s['carried'])})" if s.get("carried") else "")
                 + f": `{s['was']}` → `{s['now']}`")
     lines += ["", f"### New open VERDICT survivors ({len(verdict_['new'])}), not on the debt list: "
               "the night fails until each is killed by a test, listed as equivalent, or "
@@ -1364,7 +1565,17 @@ def summary(base: str, head: str, planned: list, verdict_: dict, left: list,
                   "finds them too.", ""]
     lines += [item(s) for s in verdict_["new"]] \
         or ["- none: every mutant that can change a verdict was killed, is a known equivalent, "
-            "or is known debt"]
+            "or is known debt" + (", or was carried from an earlier night (below)"
+                                  if verdict_.get("carried") else "")]
+    held = verdict_.get("carried", [])
+    if held:
+        lines += ["", f"### Carried open VERDICT survivors ({len(held)}), not re-run tonight: "
+                  "measured on an earlier night (each names its commit and day), never counted "
+                  "among tonight's new survivors; the night fails on them too, as their last "
+                  "measurement is a survival (one whose tests changed since, or whose "
+                  "measurement the record does not name, is not known to be killed until it "
+                  "runs, and runs first on the next night)", ""]
+        lines += [item(s) for s in held]
     swept = verdict_.get("sweep", [])
     if swept:
         lines += ["", f"### Found finishing the baseline sweep ({len(swept)}): in night #4's "
@@ -1483,6 +1694,10 @@ def plan(state: dict, head: str, root: str = ROOT, also: list = (), debt: dict =
             o, rec = tuple(old.split("::", 1)), state["functions"][old]
             moved = {"hash": h, "results": renamed(rec["results"], o, f),
                      "open": renamed(rec.get("open", []), o, f)}
+            if rec.get("measured"):
+                moved["measured"] = {c: dict(night, mutants=renamed(night.get("mutants", []),
+                                                                    o, f))
+                                     for c, night in rec["measured"].items()}
             kept[key(f)] = moved
             names[key(f)] = sorted(m for m, s in moved["results"].items()
                                    if s == "not checked" or m in moved["open"])
@@ -1730,6 +1945,35 @@ def gone_lines(p: dict) -> list:
     return [f"Gone since the record ({len(gone)}): these functions no longer exist at "
             f"{p['head'][:9]}, so the record drops them (a removal, not a failure):", "",
             *[f"- `{k}`" for k in gone], ""]
+
+
+def tests_changed_lines(p: dict, ran_tonight=None) -> list:
+    """The summary's lines for the survivors the record carried in that were tagged to be
+    measured again (`plan`'s `tests_changed`, `tag_changed_tests`), per function: why, and,
+    given *ran_tonight* (the report's), how many ran and how many the budget did not reach
+    (still survivors, carried, failing the night, first again the next night)."""
+    tagged = p.get("tests_changed") or {}
+    if not tagged:
+        return []
+    n = sum(len(ts) for ts in tagged.values())
+    out = [f"Carried survivors to be measured again ({n} in {len(tagged)} function(s)), each "
+           "a run of their own before every other mutant: a test file that reaches the "
+           "function tonight changed since the survivor was measured, or the record does not "
+           "say where it was measured (or git could not compare). Its verdict stands until it "
+           "runs: one not reached is a carried survivor below, failing the night:", ""]
+    for k, ts in sorted(tagged.items()):
+        files = sorted({f for t in ts for f in t["files"]})
+        since = sorted({t["since"][:9] for t in ts if t["since"]})
+        unknown = sum(1 for t in ts if not t["since"])
+        ran = (f"; {sum(1 for t in ts if t['mutant'] in ran_tonight)} ran tonight, "
+               f"{sum(1 for t in ts if t['mutant'] not in ran_tonight)} not reached"
+               if ran_tonight is not None else "")
+        out.append(f"- `{k}`: {len(ts)} survivor(s)"
+                   + (f", measured at {', '.join(since)}" if since else "")
+                   + (f", {unknown} at a commit the record did not name" if unknown else "")
+                   + (f"; changed since: {', '.join(f'`{f}`' for f in files)}" if files else "")
+                   + ran)
+    return out + [""]
 
 
 def moved_from(planned: list, hashes: dict, base: str, root: str = ROOT) -> dict:

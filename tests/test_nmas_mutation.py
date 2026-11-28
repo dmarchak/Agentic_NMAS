@@ -2678,3 +2678,315 @@ class TestTheRefreshIsScoped:
                                 "complete": True}
         assert got["files"] == 0 and "nothing ran" in got["why"]
         assert not os.path.exists(os.path.join(str(tmp_path / "out"), "refresh.log"))
+
+
+def _show(mutant, was, now):
+    """A `mutmut show` diff of one changed line, in the shape of show-probe-12.txt."""
+    return (f"# {mutant}: survived\n--- f.py\n+++ f.py\n@@ -1,1 +1,1 @@\n-    {was}\n"
+            f"+    {now}\n")
+
+
+class TestACarriedVerdictIsNotTonights:
+    """C4355: mutation-nightly #121 (2026-11-22) listed 334 "new" open VERDICT survivors, and 69
+    of console_ztp's 77 fail an existing test applied by hand. Its budget ended after 253 of
+    3,664 mutants, and the report took the record's results, measured nights before at another
+    commit (the functions entered the record at 6dc78592), as the night's own. A result carried
+    from the record names where it was measured; a survivor carried and not run tonight is
+    listed apart from the night's new ones (and still fails it); one whose function's tests
+    changed since is measured again; and every survivor carried in runs first."""
+
+    CP3 = "modules.nsot.console_session.x_check_plan__mutmut_3"
+    MP2 = "modules.nsot.console_ztp.x__masked_program__mutmut_2"
+    MP4 = "modules.nsot.console_ztp.x__masked_program__mutmut_4"
+
+    def _report(self, tmp_path, monkeypatch, plan, ran, shows):
+        """The real report step over *plan* (plan.json) with mutmut stood in: its results list
+        every mutant of the planned functions, as mutmut lists a mutated file's, "not checked"
+        but those *ran* tonight; run.json names no kinds, as night #121's did."""
+        cli = _cli()
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "plan.json").write_text(json.dumps(plan))
+        (out / "run.json").write_text(json.dumps({"runs": []}))
+        debt_file = tmp_path / "debt.json"
+        debt_file.write_text(json.dumps({"functions": {}}))
+        monkeypatch.setattr(cli.M, "DEBT_FILE", str(debt_file))
+        every = {m: "not checked" for rec in plan["kept"].values() for m in rec["results"]}
+        every.update(ran)
+        text = "\n".join(f"    {m}: {s}" for m, s in {**CANARY_KILLED, **every}.items())
+        monkeypatch.setattr(cli, "_mutmut", lambda *a: text if a[0] == "results"
+                            else shows.get(a[1], ""))
+
+        class A:
+            summary = str(tmp_path / "summary.md")
+            state_out, budget, mutmut_exit = str(tmp_path / "next.json"), 120, 124
+        A.plan = str(out / "plan.json")
+        code = cli.cmd_report(A())
+        return (code, (tmp_path / "summary.md").read_text(),
+                json.loads((out / "report.json").read_text()),
+                json.loads((tmp_path / "next.json").read_text()))
+
+    def test_night_121s_survivors_not_run_tonight_are_carried_never_new(self, tmp_path,
+                                                                        monkeypatch):
+        """Night #121's own plan for two of its kept functions (tests/fixtures/mutation/
+        night-121-carried.json, cut from its plan.json): check_plan's survivor, re-run
+        tonight, is new; _masked_program's two, not reached before the budget ended, are
+        carried from the record, never counted new. The night reported all three as new. (Its
+        artefacts do not say which mutants ran: the report did not record it, and now does;
+        the test runs one of each.)"""
+        night = json.loads(_fixture("night-121-carried.json"))
+        assert night["report_new"] == [self.CP3, self.MP2, self.MP4], "what #121 said"
+        shows = {m: _show(m, *lines) for m, lines in night["shows"].items()}
+        code, text, report, state = self._report(tmp_path, monkeypatch, night,
+                                                 {self.CP3: "survived"}, shows)
+        new = text.split("### New open VERDICT survivors (")[1].split("###")[0]
+        assert new.startswith("1)") and self.CP3 in new
+        assert self.MP2 not in new and self.MP4 not in new, "carried verdicts are not tonight's"
+        held = text.split("### Carried open VERDICT survivors (")[1].split("###")[0]
+        assert held.startswith("2), not re-run tonight")
+        for m in (self.MP2, self.MP4):
+            assert (f"`{m}` (carried from an earlier night, at a commit the record did not "
+                    "name; not re-run tonight)") in held
+        assert "**0 known, 1 new**, 2 carried from an earlier night, not re-run tonight." in text
+        assert "Scope: 1 mutant(s) ran tonight" in text
+        assert report["ran_tonight"] == [self.CP3]
+        assert report["carried_in"][self.MP2] == {"commit": "", "date": ""}, \
+            "unknown, never guessed from the function's `since`"
+        assert [s["mutant"] for s in report["verdict"]["new"]] == [self.CP3]
+        assert code == 1, "a survivor measured tonight fails the night"
+        rec = state["functions"]["modules/nsot/console_ztp.py::_masked_program"]
+        assert rec["open"] == [self.MP2, self.MP4], "carried survivors stay open in the record"
+        assert "measured" not in rec, "no commit is invented for a record that named none"
+        cp = state["functions"]["modules/nsot/console_session.py::check_plan"]
+        assert list(cp["measured"]) == [night["head"]]
+        assert cp["measured"][night["head"]]["mutants"] == [self.CP3]
+
+    def test_a_carried_open_survivor_alone_still_fails_the_night(self, tmp_path, monkeypatch):
+        """Night #121's plan with nothing reached: no new survivor, and red on the carried
+        ones (their function's text and its tests are as they were when they survived)."""
+        night = json.loads(_fixture("night-121-carried.json"))
+        shows = {m: _show(m, *lines) for m, lines in night["shows"].items()}
+        code, text, report, _state = self._report(tmp_path, monkeypatch, night, {}, shows)
+        assert "### New open VERDICT survivors (0)" in text
+        assert "or was carried from an earlier night (below)" in text
+        assert "### Carried open VERDICT survivors (3)" in text
+        assert code == 1
+
+    def test_a_result_measured_one_night_is_carried_with_its_commit_and_day_the_next(self):
+        k = M.key(PROBE)
+        m1, m2, m3 = (f"{PROBE_MUT}__mutmut_{n}" for n in (12, 2, 3))
+        first = {"head": "c" * 40, "planned": [list(PROBE)], "kept": {}, "since": {k: "c" * 40}}
+        results = {m1: "survived", m2: "killed", m3: "not checked"}
+        carried, measured = M.night_provenance(first, results, {m1, m2}, "2026-11-21")
+        at_c = {"commit": "c" * 40, "date": "2026-11-21"}
+        assert carried == {} and measured == {m1: at_c, m2: at_c}
+        state = M.next_state("c" * 40, [PROBE], results, [m1], {k: "h1"}, measured=measured)
+        rec = state["functions"][k]
+        assert rec["measured"] == {"c" * 40: {"date": "2026-11-21", "mutants": [m1, m2]}}
+        assert M.provenance(rec) == measured
+        # The next night: m3 runs and is killed; the budget ends before m1 is run again.
+        second = {"head": "d" * 40, "planned": [list(PROBE)], "kept": {k: rec},
+                  "since": {k: "c" * 40}}
+        merged = M.merge(rec["results"], {m1: "not checked", m3: "killed"})
+        carried, measured = M.night_provenance(second, merged, {m3}, "2026-11-22")
+        assert carried == {m1: at_c, m2: at_c}
+        assert measured == {m1: at_c, m2: at_c, m3: {"commit": "d" * 40, "date": "2026-11-22"}}
+        shows = {m1: _fixture("show-probe-12.txt")}
+        v = M.verdict(merged, shows, [], carried=carried)
+        assert v["new"] == [] and [s["mutant"] for s in v["carried"]] == [m1]
+        assert v["functions"][PROBE_FN]["carried"] == 1
+        text = M.summary("a" * 40, "d" * 40, [PROBE], v, [], 120)
+        assert (f"- `{m1}` (carried from {'c' * 9}, 2026-11-21; not re-run tonight): "
+                "`if response and response > 0:` → `if response or response > 0:`") in text
+        # The table still counts it among the function's open VERDICT survivors.
+        assert f"| `{PROBE_FN}` | 3 | 2 | 1 | 0 | 0 | 0 | 66.7% | 66.7% |" in text
+        # Measured tonight, the same survivor is new, as ever.
+        again = M.verdict(merged, shows, [], carried={m2: at_c})
+        assert [s["mutant"] for s in again["new"]] == [m1] and again["carried"] == []
+
+    def test_a_carried_survivor_whose_tests_changed_is_tagged_its_status_kept(self):
+        """Tagged to be measured again, and run first: a survivor whose function's tests
+        changed since its commit, one whose commit the record does not name, one git cannot
+        compare. Never tagged: one whose tests did not change, a kill, a listed equivalent (not
+        open) and known debt at its listed text (not among tonight's names: the operator,
+        2026-10-14). No status changes."""
+        k = M.key(PROBE)
+        m = {n: f"{PROBE_MUT}__mutmut_{n}" for n in range(1, 9)}
+        b, c, e = ("b" * 40, "c" * 40, "e" * 40)
+        results = {m[1]: "survived", m[2]: "survived", m[3]: "killed", m[4]: "no tests",
+                   m[5]: "survived", m[6]: "not checked", m[7]: "survived", m[8]: "survived"}
+        rec = {"hash": "h1", "since": c, "results": dict(results),
+               # m8 is a listed equivalent: survived, never open.
+               "open": [m[1], m[2], m[4], m[5], m[7]],
+               "measured": {b: {"date": "2026-11-20", "mutants": [m[1], m[3], m[7], m[8]]},
+                            c: {"date": "2026-11-21", "mutants": [m[2]]},
+                            e: {"date": "2026-11-21", "mutants": [m[5]]}}}
+        # m7 is known debt at its listed text: not among tonight's names.
+        names = [m[1], m[2], m[4], m[5], m[6]]
+        p = {"planned": [list(PROBE)], "kept": {k: rec}, "since": {k: c},
+             "names": {k: list(names)}}
+        changed = {b: {"tests/test_reach.py", "tests/test_elsewhere.py"},  # its reach changed
+                   c: {"tests/test_elsewhere.py"}}                         # only another file
+        M.tag_changed_tests(p, {k: ["tests/test_reach.py"]}, changed.get)  # e: git cannot say
+        assert p["kept"][k]["results"] == results, "a status is never overwritten"
+        assert p["kept"][k]["open"] == [m[1], m[2], m[4], m[5], m[7]]
+        assert p["names"][k] == names
+        assert p["tests_changed"] == {k: [
+            {"mutant": m[1], "since": b, "files": ["tests/test_reach.py"]},
+            {"mutant": m[4], "since": "", "files": []},
+            {"mutant": m[5], "since": e, "files": []}]}
+        assert M.first_mutants(p) == [m[1], m[4], m[5]], "only those to be measured again"
+        text = "\n".join(M.tests_changed_lines(p, {m[1]}))
+        assert "Carried survivors to be measured again (3 in 1 function(s))" in text
+        assert (f"`{k}`: 3 survivor(s), measured at {'b' * 9}, {'e' * 9}, 1 at a commit the "
+                "record did not name; changed since: `tests/test_reach.py`; 1 ran tonight, "
+                "2 not reached") in text
+
+    def test_a_tagged_survivor_the_budget_does_not_reach_stays_red_and_first_the_next_night(
+            self):
+        """The budget's end never takes a survivor off the red: tagged and not run, it is a
+        carried survivor saying its tests changed, the night fails, the record keeps it open
+        at its old measurement, and the next night tags it and runs it first again."""
+        k = M.key(PROBE)
+        m12, m1 = f"{PROBE_MUT}__mutmut_12", f"{PROBE_MUT}__mutmut_1"
+        b = "b" * 40
+        rec = {"hash": "h1", "since": b, "results": {m12: "survived", m1: "not checked"},
+               "open": [m12], "measured": {b: {"date": "2026-11-20", "mutants": [m12]}}}
+        p = {"head": "d" * 40, "planned": [list(PROBE)], "kept": {k: rec},
+             "since": {k: b}, "names": {k: [m1, m12]}}
+        changed = {b: {"tests/test_reach.py"}}
+        M.tag_changed_tests(p, {k: ["tests/test_reach.py"]}, changed.get)
+        assert M.first_mutants(p) == [m12]
+        merged = M.merge(rec["results"], {m12: "not checked", m1: "killed"})
+        carried, measured = M.night_provenance(p, merged, {m1}, "2026-11-22")
+        assert carried.get(m12) == {"commit": b, "date": "2026-11-20", "retest": {
+            "since": b, "files": ["tests/test_reach.py"]}}
+        assert measured[m12] == {"commit": b, "date": "2026-11-20"}, "its measurement kept"
+        v = M.verdict(merged, {m12: _fixture("show-probe-12.txt")}, [], carried=carried)
+        assert v["new"] == [] and [s["mutant"] for s in v["carried"]] == [m12]
+        text = M.summary("a" * 40, "d" * 40, [PROBE], v, [], 120)
+        assert (f"- `{m12}` (carried from {'b' * 9}, 2026-11-20; its tests changed since "
+                "(tests/test_reach.py); not re-run tonight)") in text
+        assert M.debt_candidates(v) == [], "not known to be open until it is measured again"
+        state = M.next_state("d" * 40, [PROBE], merged, [m12], {k: "h1"},
+                             measured=measured, since={k: b})
+        nxt = state["functions"][k]
+        assert nxt["results"][m12] == "survived" and nxt["open"] == [m12]
+        # The next night: the same record, the same change since b: first again.
+        p2 = {"head": "e" * 40, "planned": [list(PROBE)], "kept": {k: nxt},
+              "since": {k: b}, "names": {k: [m12]}}
+        M.tag_changed_tests(p2, {k: ["tests/test_reach.py"]}, changed.get)
+        assert M.first_mutants(p2) == [m12]
+
+    def test_debt_add_takes_a_carried_survivor_whose_verdict_stands(self):
+        """A carried survivor measured at a known commit, its tests unchanged since, is one
+        `debt add` may list; one to be measured again (its tests changed, its commit unknown)
+        is not."""
+        at = {"commit": "b" * 40, "date": "2026-11-20"}
+        v = {"new": [{"mutant": "n"}],
+             "carried": [{"mutant": "stands", "carried": at},
+                         {"mutant": "changed", "carried": dict(at, retest={
+                             "since": "b" * 40, "files": ["tests/test_reach.py"]})},
+                         {"mutant": "unknown", "carried": {"commit": "", "date": "",
+                                                           "retest": {"since": "",
+                                                                      "files": []}}}]}
+        assert [s["mutant"] for s in M.debt_candidates(v)] == ["n", "stands"]
+
+    def test_the_plan_tags_a_survivor_whose_tests_changed_or_whose_commit_is_unknown(
+            self, history, monkeypatch, tmp_path):
+        """Through the real plan step over a real history: the record's survivor measured
+        before tonight's test files were committed is tagged, one measured at head is not, a
+        kill is not, and one the record names no commit for is tagged though its function's
+        `since` is head (never read as where it was measured); no status changes."""
+        root, two = history
+        one = M.git("rev-parse", f"{two}~1", root=root).strip()
+
+        def git(*args):
+            subprocess.run(["git", "-C", root, "-c", "user.name=t",
+                            "-c", "user.email=t@example.invalid", *args], check=True,
+                           capture_output=True)
+        for rel, text in TestMeasuredReach.SOURCES.items():
+            with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        git("add", "-A")
+        git("commit", "-qm", "three: the tests")
+        three = M.git("rev-parse", "HEAD", root=root).strip()
+        k = "modules/net.py::untouched"
+        m = {n: f"modules.net.x_untouched__mutmut_{n}" for n in range(1, 6)}
+        results = {m[1]: "survived", m[2]: "survived", m[3]: "killed", m[4]: "not checked",
+                   m[5]: "survived"}
+        state = tmp_path / "state.json"
+        state.write_text(json.dumps({"commit": three, "functions": {k: {
+            "hash": M.function_hash(V2, "untouched"), "since": three,
+            "results": results, "open": [m[1], m[2], m[5]],
+            "measured": {two: {"date": "2026-11-20", "mutants": [m[1], m[3]]},
+                         three: {"date": "2026-11-21", "mutants": [m[2]]}}}}}))
+        cli = _cli()
+        monkeypatch.setattr(cli.M, "ROOT", root)
+        monkeypatch.setattr(cli.M, "plan", lambda state, h, also=(), debt=None, cap=None: M.plan(
+            state, h, root=root, also=also, debt=debt, cap=cap))
+        monkeypatch.setattr(cli.M, "load_debt", lambda path=None: {"functions": {}})
+        monkeypatch.setattr(cli, "_collected", lambda files: set())
+        drill = _drilldown(str(tmp_path / "d"), TestMeasuredReach.REACH, TestMeasuredReach.TIERS)
+        out = tmp_path / "out"
+        assert cli.main(["plan", "--state", str(state), "--head", three, "--out", str(out),
+                         "--reach", drill, "--reach-commit", one]) == 0
+        p = json.loads((out / "plan.json").read_text())
+        assert p["tests_changed"] == {k: [
+            {"mutant": m[1], "since": two, "files": [
+                "tests/test_net.py", "tests/test_net_cli.py", "tests/test_other.py"]},
+            {"mutant": m[5], "since": "", "files": []}]}
+        assert p["kept"][k]["results"] == results, "no status changes"
+        assert p["first"] == [m[1], m[5]]
+        assert (out / "patterns.txt").read_text().split() == [m[1], m[2], m[4], m[5]]
+
+    def test_the_carried_survivors_run_first_in_a_run_of_their_own(self, tmp_path, monkeypatch):
+        """mutmut runs one run's mutants by their tests' measured time, whatever order they are
+        named in (mutmut 3.8.0's `_run`), so the survivors to be measured again are a run of
+        their own, before the rest, a MESSAGE one left to the rest (it never fails the night);
+        and the night's kinds are saved before either, so a budget that ends mid-run leaves
+        them for the report (night #121's run.json held none)."""
+        cli = _cli()
+        root, out = tmp_path / "root", tmp_path / "out"
+        for d in (root / "modules", root / "mutants" / "modules", root / "tests", out):
+            d.mkdir(parents=True)
+        for rel in ("modules/toy.py", "mutants/modules/toy.py"):
+            (root / rel).write_text("def f(x):\n    return x\n")
+        shutil.copy(os.path.join(ROOT, M.CANARY_FILE), root / "tests")
+        stats = root / "mutants" / "mutmut-stats.json"
+        stats.write_text("{}")
+        k, m = "modules/toy.py::f", {n: f"modules.toy.x_f__mutmut_{n}" for n in range(1, 5)}
+        (out / "plan.json").write_text(json.dumps({
+            "planned": [["modules/toy.py", "f"]], "tests": [],
+            "names": {k: [m[1], m[2], m[3]]}, "first": [m[1], m[3]]}))
+        monkeypatch.setattr(cli.M, "ROOT", str(root))
+        monkeypatch.setattr(cli, "STATS", str(stats))
+        monkeypatch.setattr(cli.M, "fresh_workspace", lambda root=None: False)
+        monkeypatch.setattr(cli.M, "load_tier_records", lambda d: {})
+        monkeypatch.setattr(cli.M, "classify_file", lambda mutated, source: {
+            "x_f__mutmut_1": "verdict", "x_f__mutmut_2": "verdict", "x_f__mutmut_3": "message",
+            "x_f__mutmut_4": "logging"})
+        canary = "\n".join(f"    {n}: {s}" for n, s in CANARY_KILLED.items())
+        monkeypatch.setattr(cli, "_mutmut", lambda *a: canary)
+        runs, saved = [], []
+
+        def fake_run(names, log, env=None):
+            runs.append(list(names))
+            if set(names) <= set(m.values()):
+                saved.append(json.loads((out / "run.json").read_text()))
+            return cli.M.FINISHED
+        monkeypatch.setattr(cli, "_mutmut_run", fake_run)
+
+        class A:
+            pass
+        A.out = str(out)
+        assert cli.cmd_run(A()) == 0
+        night = [r for r in runs if set(r) <= set(m.values())]
+        assert night == [[m[1]], [m[2], m[3]]], \
+            "the VERDICT survivor to be measured again first, then the rest, the MESSAGE one too"
+        assert (saved[0].get("kinds") or {}).get(m[3]) == "message" \
+            and saved[0].get("first") == [m[1]], \
+            "the kinds are on disk before the night's first mutant"
+        record = json.loads((out / "run.json").read_text())
+        assert [r["run"] for r in record["runs"]][-2:] == [
+            "the night: the carried survivors to be measured again, first", "the night"]

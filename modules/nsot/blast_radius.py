@@ -22,6 +22,7 @@ intent is no node; and this host's addresses are read where Mercury runs.
 
 import ipaddress
 import logging
+import re
 
 log = logging.getLogger(__name__)
 
@@ -143,6 +144,226 @@ def radius_of_shutdowns(intents: dict, host_networks: list, device: str, down) -
     after[device] = [(n, name) for n, name in attach[device] if canonical(name) not in gone]
     cut = sorted(_reachable(attach, mine) - _reachable(after, mine))
     return {"state": "known", "cut": cut, "why": CAVEAT}
+
+
+#: Why the deploy's guard refuses (C4356), the CLAUDE.md rule it holds.
+REPAIR_ROUTE = "a change to that path needs a repair route independent of it"
+
+
+def _address_of(mgmt_ip):
+    """The management address as an address, a ``/len`` and a zone left off; None when it
+    does not read as one (empty, a hostname)."""
+    text = str(mgmt_ip or "").strip().split("%", 1)[0].split("/", 1)[0]
+    try:
+        return ipaddress.ip_address(text)
+    except ValueError:
+        return None
+
+
+def _holding_line(running: list, header: str, address) -> tuple:
+    """``(line, static)``: the captured line under *header* that gives it the management
+    *address*, in the address's own family: the static line naming the address first, else a
+    dynamic one (``ip address dhcp``; ``ipv6 address dhcp`` or ``autoconfig``), whose lease's
+    address the configuration cannot show; ``("", False)`` when neither."""
+    from modules.nsot.removal import _same_address
+
+    fam = "ip" if address.version == 4 else "ipv6"
+    dynamic = ""
+    for line, chain in running:
+        words = line.split()
+        if chain != (header,) or len(words) < 3 or words[:2] != [fam, "address"]:
+            continue
+        if _same_address(words[2], str(address)):
+            return line.strip(), True
+        if not dynamic and (words[2] == "dhcp" or (fam == "ipv6" and words[2] == "autoconfig")):
+            dynamic = line.strip()
+    return dynamic, False
+
+
+#: Lines that move an interface out of the routing table its address is reached in, or make
+#: it a layer-2 port, each removing its addresses (refusing by resemblance is safe).
+_VRF = re.compile(r"^(?:no\s+)?(?:ip\s+)?vrf\s+forwarding\b", re.I)
+
+
+def _takes_down(line: str, held: str, address) -> str:
+    """What program *line*, inside the section of the interface whose captured *held* line
+    gives it the management *address*, does to that address, or ``""`` when it keeps it."""
+    from modules.nsot.removal import _same_address
+
+    words = line.split()
+    low = [w.lower() for w in words]
+    if low in (["shutdown"], ["shut"]):
+        return "takes it down"
+    fam, how = held.split()[0], held.split()[2]       # ip or ipv6: the held line's family
+    if low[:3] == ["no", fam, "address"]:
+        arg = words[3] if len(words) > 3 else ""
+        if not arg or arg == how or _same_address(arg, str(address)):
+            return "removes that address"
+        return ""
+    if fam == "ip" and low[:2] == ["ip", "address"] and len(words) >= 3 \
+            and "secondary" not in low and "secondary" not in held.split():
+        # IPv4's primary address is replaced by the next one set (IPv6 adds, never replaces).
+        if words[2] != how and not _same_address(words[2], str(address)):
+            return "replaces that address"
+        return ""
+    if low[:2] == [fam, "unnumbered"]:
+        return "replaces that address with another interface's"
+    if _VRF.match(line.strip()):
+        return "moves it to another VRF, which removes its addresses"
+    if low == ["switchport"]:
+        return "makes it a switch port, which removes its addresses"
+    if low[:1] == ["encapsulation"]:
+        return "changes its encapsulation, the VLAN its address is reached on"
+    return ""
+
+
+#: A line that changes an interface's state or addressing, judged when the management address
+#: cannot be read (an unreadable read neither passes nor fails).
+_CHANGES_INTERFACE = re.compile(
+    r"^(?:shut|shutdown)$|^(?:no\s+)?(?:ip|ipv6)\s+(?:address|unnumbered)\b|"
+    r"^(?:no\s+)?(?:ip\s+)?vrf\s+forwarding\b|^switchport$|^encapsulation\b", re.I)
+
+
+def _range_members(spec: str):
+    """The interfaces an ``interface range`` names (``Gi1/0/1 - 4, Loopback0``), or None when
+    it cannot be expanded (a macro, a shape not read)."""
+    out = []
+    for part in (spec or "").split(","):
+        part = part.strip()
+        span = re.fullmatch(r"([A-Za-z-]+\s*(?:\d+/)*)(\d+)\s*-\s*(\d+)", part)
+        if span:
+            first, last = int(span.group(2)), int(span.group(3))
+            if last < first or last - first > 4096:
+                return None
+            prefix = span.group(1).replace(" ", "")
+            out += [f"{prefix}{n}" for n in range(first, last + 1)]
+        elif re.fullmatch(r"[A-Za-z-]+\s*[\d/.:]+", part):
+            out.append(part.replace(" ", ""))
+        else:
+            return None
+    return out or None
+
+
+def _targets(line: str, chain: tuple) -> tuple:
+    """``(names, gone, header)`` for one program line: the interfaces its section (or, for a
+    top-level ``no interface``/``default interface``, the line itself) acts on; *names* None
+    for a range that cannot be expanded, ``[]`` outside any interface."""
+    text = line.strip()
+    if not chain:
+        gone = re.match(r"^(?:no|default)\s+interface\s+(\S+)$", text, re.I)
+        return ([gone.group(1)] if gone else []), bool(gone), text
+    header = chain[0]
+    if len(chain) != 1 or not header.lower().startswith("interface "):
+        return [], False, header
+    spec = header.split(None, 1)[1]
+    if spec.lower().startswith("range "):
+        return _range_members(spec.split(None, 1)[1] if " " in spec else ""), False, header
+    return [spec], False, header
+
+
+def management_path_refusals(device: str, mgmt_ip: str, captured: str, commands) -> list:
+    """THE deploy's management-path guard (C4356): why *commands* would take down the
+    interface Mercury manages *device* on, one sentence each naming what was compared and both
+    operands, or ``[]``. Every deploy's plan and apply asks it (`routes.deploy.plan_devices`,
+    `apply_batch`; the restore's `routes.golden.restore_plan` and `routes.deploy.run_targets`).
+
+    The interface holding *mgmt_ip* (the inventory's address, the one Mercury connects to, IPv4
+    or IPv6; a ``/len`` left off) in *captured*, the configuration the confirm is bound to: the
+    candidates are THE reading Mode B, the heal and command plans share
+    (`removal.management_path`), each judged by its own line in the address's family
+    (`_holding_line`): an interface whose static line names the address, else, only when none
+    does, one addressed by DHCP or autoconfiguration in that family, whose lease's address the
+    configuration cannot show. Refused when the program, in that interface's section (an
+    ``interface range`` including it counts; one that cannot be expanded is refused), shuts
+    it (``shutdown``, ``shut``), removes or replaces that address, makes it unnumbered, moves
+    it to another VRF, makes it a switch port, or changes a sub-interface's encapsulation; or
+    removes or resets the interface (`no interface`, `default interface`); or shuts, removes or
+    resets the parent of the sub-interface holding it. A management address that does not
+    read (empty, a hostname) refuses any change to an interface's state or address, saying
+    so: an unreadable read neither passes nor fails.
+
+    A stated choice: an access port in the VLAN of the SVI holding the address (Mode B's and
+    the command plans' resemblance rule, `removal.management_refusal`) is not refused here: on
+    a switch managed through its VLAN 1 it would refuse every ordinary access-port shutdown,
+    and a cut of the links behind the SVI is the blast radius's to judge.
+
+    A shutdown that cuts Mercury's path to ANOTHER device (`radius_of_shutdowns`, the plan's
+    `reach_lost`) is not judged here: a person's Deploy goes ahead with it said in Expected
+    effects and the repair route named in the stated reason (C2243), and the plan engine and
+    the heal refuse it themselves. The interface carrying the device's own management address
+    the blast radius cannot see: the device stays joined to Mercury's subnet through its other
+    interfaces, so a shut loopback cuts no link; it cuts the address."""
+    from modules.nsot import ifnames
+    from modules.nsot.removal import _chains, management_path
+
+    out, done = [], set()
+    program = _chains("\n".join(str(c) for c in commands or []))
+    address = _address_of(mgmt_ip)
+    if address is None:
+        # Nothing to compare an interface with: a change to any interface's state or address
+        # is refused, saying so; a program that changes none passes.
+        for line, chain in program:
+            text = line.strip()
+            names, gone, header = _targets(line, chain)
+            if names == [] or header in done or not (gone or _CHANGES_INTERFACE.match(text)):
+                continue
+            done.add(header)
+            what = names[0] if names and len(names) == 1 else f"`{header}`"
+            where = "" if gone else f" under {header}"
+            out.append(f"{device}'s management address could not be read ({mgmt_ip!r} is not "
+                       f"an IPv4 or IPv6 address), so whether {what} carries it cannot be "
+                       f"compared: the program sends `{text}`{where}, and a change to an "
+                       "interface's state or address is refused until the address reads (an "
+                       "unreadable read neither passes nor fails)")
+        return out
+    running = _chains(captured or "")
+    found = {}
+    for header in management_path(running, str(address)):
+        line, static = _holding_line(running, header, address)
+        if line:
+            found[header] = (line, static)
+    # A static line naming the address is where it is; a DHCP or autoconfigured interface is
+    # a candidate only when no interface holds it statically.
+    static = {h: v for h, v in found.items() if v[1]}
+    held = static or found
+    for line, chain in program:
+        text = line.strip()
+        names, gone, header = _targets(line, chain)
+        if names is None:
+            if header not in done and held and _CHANGES_INTERFACE.match(text):
+                done.add(header)
+                mine = ", ".join(h.split(None, 1)[1] for h in sorted(held))
+                out.append(f"`{header}` cannot be expanded into the interfaces it names, so "
+                           f"whether it includes {mine}, which carries {device}'s management "
+                           f"address {address}, cannot be compared: the program sends `{text}` "
+                           f"under it, and Mercury refuses what it cannot compare; "
+                           f"{REPAIR_ROUTE}")
+            continue
+        for held_header, (holding, is_static) in sorted(held.items()):
+            mine = held_header.split(None, 1)[1]
+            if held_header in done:
+                continue
+            parent = mine.split(".", 1)[0] if "." in mine else ""
+            if any(ifnames.same_interface(n, mine) for n in names):
+                effect = ("removes or resets the interface" if gone
+                          else _takes_down(text, holding, address))
+                where = "" if gone else f" under interface {mine}"
+            elif parent and any(ifnames.same_interface(n, parent) for n in names):
+                effect = ("removes or resets its parent" if gone else
+                          "takes it down" if text.lower() in ("shutdown", "shut") else "")
+                where = "" if gone else f" under its parent {parent}"
+            else:
+                continue
+            if not effect:
+                continue
+            done.add(held_header)
+            holds = (f"holds {address}" if is_static else
+                     f"is addressed by `{holding}`, so it may hold {address}")
+            out.append(f"{mine} carries {device}'s management address {address}, the address "
+                       f"Mercury reaches it on (the captured configuration: interface {mine} "
+                       f"{holds}; the program sends `{text}`{where}, which {effect}), so this "
+                       f"deploy would cut Mercury's own path to {device}; {REPAIR_ROUTE}")
+    return out
 
 
 def host_networks() -> list:

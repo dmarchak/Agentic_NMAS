@@ -1,0 +1,135 @@
+{
+ "_about": "Night #121's plan (mutation-nightly run of 2026-11-22, its plan.json), cut to two of its 20 kept functions; every value as the night wrote it. C4355. `selection` keeps the night's own counts (ids, files) for all 20 functions; its per-function `how` is cut to these two, and its refresh, map hashes and changed tests are left out (the report reads none of them for these).",
+ "base": "be533bb26790fb4cdca25d1825dacaba3f4edab0",
+ "head": "55a3c6b236ca962cd91a84338e761fa3aba01425",
+ "planned": [
+  [
+   "modules/nsot/console_session.py",
+   "check_plan"
+  ],
+  [
+   "modules/nsot/console_ztp.py",
+   "_masked_program"
+  ]
+ ],
+ "names": {
+  "modules/nsot/console_session.py::check_plan": [
+   "modules.nsot.console_session.x_check_plan__mutmut_3"
+  ],
+  "modules/nsot/console_ztp.py::_masked_program": [
+   "modules.nsot.console_ztp.x__masked_program__mutmut_2",
+   "modules.nsot.console_ztp.x__masked_program__mutmut_4"
+  ]
+ },
+ "kept": {
+  "modules/nsot/console_session.py::check_plan": {
+   "hash": "04fe566398e52ea19500bee6eb1b967236b0c56565cba2e1ff04b69346c7d703",
+   "results": {
+    "modules.nsot.console_session.x_check_plan__mutmut_1": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_2": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_3": "survived",
+    "modules.nsot.console_session.x_check_plan__mutmut_4": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_5": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_6": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_7": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_8": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_9": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_10": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_11": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_12": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_13": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_14": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_15": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_16": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_17": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_18": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_19": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_20": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_21": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_22": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_23": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_24": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_25": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_26": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_27": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_28": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_29": "killed",
+    "modules.nsot.console_session.x_check_plan__mutmut_30": "killed"
+   },
+   "open": [
+    "modules.nsot.console_session.x_check_plan__mutmut_3"
+   ],
+   "since": "6dc78592f02d1ebc651dfcf964aa25f9f02e706c"
+  },
+  "modules/nsot/console_ztp.py::_masked_program": {
+   "hash": "a375489f7df59de3c9dca95fa858429452ef7036699fb9ba723375cc3b6de43d",
+   "results": {
+    "modules.nsot.console_ztp.x__masked_program__mutmut_1": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_2": "survived",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_3": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_4": "survived",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_5": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_6": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_7": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_8": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_9": "killed",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_10": "killed"
+   },
+   "open": [
+    "modules.nsot.console_ztp.x__masked_program__mutmut_2",
+    "modules.nsot.console_ztp.x__masked_program__mutmut_4"
+   ],
+   "since": "6dc78592f02d1ebc651dfcf964aa25f9f02e706c"
+  }
+ },
+ "hashes": {
+  "modules/nsot/console_session.py::check_plan": "04fe566398e52ea19500bee6eb1b967236b0c56565cba2e1ff04b69346c7d703",
+  "modules/nsot/console_ztp.py::_masked_program": "a375489f7df59de3c9dca95fa858429452ef7036699fb9ba723375cc3b6de43d"
+ },
+ "since": {
+  "modules/nsot/console_session.py::check_plan": "6dc78592f02d1ebc651dfcf964aa25f9f02e706c",
+  "modules/nsot/console_ztp.py::_masked_program": "6dc78592f02d1ebc651dfcf964aa25f9f02e706c"
+ },
+ "moved": {},
+ "carried": {},
+ "skipped_moved": {},
+ "deferred": {},
+ "named": [],
+ "previous_debt_entries": 538,
+ "selection": {
+  "how": {
+   "modules/nsot/console_session.py::check_plan": "measured",
+   "modules/nsot/console_ztp.py::_masked_program": "measured"
+  },
+  "map": {
+   "run": "43709233090",
+   "commit": "c9d999b1337a7e1361341fea2e802391c32580ed",
+   "date": "2026-11-15T11:30:21Z",
+   "unusable": ""
+  },
+  "stale": {},
+  "reach_commit": "c9d999b1337a7e1361341fea2e802391c32580ed",
+  "unusable": "",
+  "ids": 942,
+  "files": 2
+ },
+ "shows": {
+  "modules.nsot.console_session.x_check_plan__mutmut_3": [
+   "raise ValueError(\"a plan names at least one state it may end in\")",
+   "raise ValueError(\"XXa plan names at least one state it may end inXX\")"
+  ],
+  "modules.nsot.console_ztp.x__masked_program__mutmut_2": [
+   "return [[state, redact_text(text, values)] for state, text in steps]",
+   "return [[state, redact_text(text, None)] for state, text in steps]"
+  ],
+  "modules.nsot.console_ztp.x__masked_program__mutmut_4": [
+   "return [[state, redact_text(text, values)] for state, text in steps]",
+   "return [[state, redact_text(text, )] for state, text in steps]"
+  ]
+ },
+ "report_new": [
+  "modules.nsot.console_session.x_check_plan__mutmut_3",
+  "modules.nsot.console_ztp.x__masked_program__mutmut_2",
+  "modules.nsot.console_ztp.x__masked_program__mutmut_4"
+ ]
+}

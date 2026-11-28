@@ -202,8 +202,12 @@ class TestTheRestorePathCanAuthorise:
         import routes.golden as golden
         from modules.nsot.deploy import RestoreTarget
 
+        # Its inventory row, as every real target carries one (`restore.build_targets` sets
+        # `device_row`): the management address on no interface of CAPTURE, so the deploy's
+        # management-path guard (C4356) has an address to read and nothing of it to judge.
         t = RestoreTarget(device="s4", platform="cisco_ios", target_config=INTENT,
-                          captured=CAPTURE, ref="HEAD")
+                          captured=CAPTURE, ref="HEAD",
+                          device_row={"hostname": "s4", "ip": "192.0.2.44"})
         # build_targets is stubbed with a made-up list, so coverage() is too: it
         # reads that list's inventory, and resolving a list that does not exist
         # creates it (get_list_data_dir). Coverage is tested on a real repo in

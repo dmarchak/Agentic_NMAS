@@ -560,6 +560,15 @@ def restore_plan(list_name: str, ref: str, devices_asked, *, un_onboard=None,
             from routes.deploy import _program
             full = _program(prepared["config"], target.captured, [], None, target.platform)
             commands = full["commands"]
+            # C4356: the deploy's management-path guard (`blast_radius`): the interface
+            # holding the management address taken down is refused before any confirm.
+            from modules.nsot import blast_radius as _br
+            cuts = _br.management_path_refusals(
+                target.device, (getattr(target, "device_row", None) or {}).get("ip", ""),
+                target.captured, commands)
+            if cuts:
+                entry["deployable"] = False
+                entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + cuts
             if full["recreate"]["units"]:
                 entry["recreates"] = [_recreate.describe(u) for u in full["recreate"]["units"]]
             if full["recreate"]["refused"]:

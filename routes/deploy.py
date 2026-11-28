@@ -696,6 +696,15 @@ def plan_devices(list_name: str, hostnames: list, *, authorise: dict = None,
                 entry["expected_effects"], commands=commands, list_name=list_name,
                 captured=captured)
             _lap(laps, "plan: verify checks")
+            # C4356: a program taking down the interface Mercury manages the device on is
+            # refused here, before any confirm, by the one guard the apply and the restore ask
+            # too. A cut of another device's path stays Expected effects' words (C2243).
+            from modules.nsot import blast_radius as _br
+            cuts = _br.management_path_refusals(
+                hostname, (_device or {}).get("ip", ""), captured, commands)
+            if cuts:
+                entry["deployable"] = False
+                entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + cuts
             if declare_problems:
                 entry["deployable"] = False
                 entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + [
@@ -928,6 +937,13 @@ def apply_batch(list_name: str, confirmations: dict, command_hashes: dict, *,
                 if problems:
                     raise NotAuthorised("a declared effect no longer fits the program: "
                                         + "; ".join(problems))
+                # C4356: the plan's management-path guard, asked again of THIS program (a
+                # confirm that never saw the refused preview is refused here, nothing sent).
+                from modules.nsot import blast_radius as _br
+                cuts = _br.management_path_refusals(
+                    hostname, (device or {}).get("ip", ""), captured, recomputed)
+                if cuts:
+                    raise NotAuthorised("; ".join(cuts) + ". Nothing was sent.")
                 now = command_fingerprint(recomputed, device_auth, full["ids"], declared)
                 programs[hostname] = list(recomputed)
                 _lap(laps, "apply: program recomputed and its hash")
@@ -1350,6 +1366,13 @@ def run_targets(list_name: str, targets: list, data: dict,
                 if full["recreate"]["refused"]:
                     raise NotAuthorised("; ".join(r["reason"] for r in full["recreate"]["refused"]))
                 recomputed = full["commands"]
+                # C4356: the deploy's management-path guard, as the restore's preview asked it.
+                from modules.nsot import blast_radius as _br
+                cuts = _br.management_path_refusals(
+                    hostname, (getattr(target, "device_row", None) or {}).get("ip", ""),
+                    captured, recomputed)
+                if cuts:
+                    raise NotAuthorised("; ".join(cuts) + ". Nothing was sent.")
                 device_auth = authorise.get(hostname) or []
                 # A restore's re-added secret lines need an authorisation too
                 # (C79), from the same mechanism as a dangerous line.

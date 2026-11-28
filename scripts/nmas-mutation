@@ -18,7 +18,10 @@
         (`defer`, or a refresh that could not finish)). With nothing to mutate, writes
         "nothing to mutate" to F and S's next record, and DIR/patterns.txt is empty; exit 1
         then when a function it was to mutate was not (C1616: a named one deferred or capped,
-        or any whose refresh measured nothing), or the debt list grew.
+        or any whose refresh measured nothing), or the debt list grew. A survivor the record
+        carries in whose function's tests changed since it was measured, or whose measurement
+        the record does not name, is tagged to be measured again and named to run first
+        (C4355: `nmas_mutation.tag_changed_tests`, `first_mutants`); its status is kept.
     nmas-mutation run --out DIR
         mutmut, one mutant at a time, in three runs: the canary's in-process function (which
         also collects mutmut's statistics and each test's tier); then, each test that starts a
@@ -27,7 +30,8 @@
         function;
         then the night's mutants, each classified first from mutmut's copy of its module
         (logging, MESSAGE or VERDICT: scripts/nmas_mutation.py, `classify`), a logging call's
-        never run, the rest by name. Stops after a run that fails. Exit: 0, or the failing
+        never run, the rest by name: the carried VERDICT survivors the plan tagged to be
+        measured again first, a run of their own, then the others (C4355). Stops after a run that fails. Exit: 0, or the failing
         run's (3 when the canary survived).
     nmas-mutation report --plan DIR/plan.json --summary F --state-out S --mutmut-exit N
                          [--budget MIN]
@@ -36,11 +40,14 @@
         writes the summary to F, the report to DIR/report.json and, unless the measurement or
         the run failed, the next record to S. Exit 1 when the measurement or the run failed,
         when an open VERDICT survivor remains (not killed, not listed in
-        tests/mutation_equivalent.py), or when a function it was to mutate was not (C1616:
+        tests/mutation_equivalent.py; one carried from an earlier night and not run tonight is
+        listed apart, with the commit and day it was measured at, never among the night's new
+        ones, and still fails it: C4355), or when a function it was to mutate was not (C1616:
         `nmas_mutation.not_mutated`); MESSAGE survivors are listed and kept open, never
         failing it; 0 otherwise.
 """
 import argparse
+import datetime
 import glob
 import json
 import os
@@ -392,6 +399,13 @@ def cmd_plan(a) -> int:
             if a.stale_map == M.STALE_REFRESH else "the stale-map rule is defer (--stale-map)"
         M.defer_stale(p, chosen["deferred"], why)
         files = sorted({path for path, _q in p["planned"]})
+    # C4355: a survivor the record carries in whose function's tests (tonight's own choice of
+    # them) changed since it was measured, or whose measurement is unknown, is tagged to be
+    # measured again, and those run before any other mutant.
+    M.tag_changed_tests(p, M.reach_files_by_function(
+        p["planned"], sources, reach if not fresh["unusable"] else None, fresh["fresh"],
+        fresh["changed_tests"], refreshed), M.changed_tests_since(p["head"], M.ROOT))
+    p["first"] = M.first_mutants(p)
     whole = [t for t in chosen["tests"] if "::" not in t]
     ids = [t for t in chosen["tests"] if "::" in t]
     not_found = []
@@ -456,6 +470,12 @@ def cmd_plan(a) -> int:
         print(f"  {k}: gone at head: dropped from the record")
     for k in p.get("debt_not_rerun", []):
         print(f"  {k}: known debt at its listed text: not run again")
+    for k, ds in sorted((p.get("tests_changed") or {}).items()):
+        print(f"  {k}: {len(ds)} carried survivor(s) to be measured again: its tests changed "
+              "since they were measured, or the record does not say where they were")
+    if p.get("first"):
+        print(f"  {len(p['first'])} carried survivor(s) to be measured again run first, before "
+              "any other mutant (MESSAGE ones excepted, at the run)")
     if not p["planned"]:
         # Nothing to mutate: the debt is still reported, and its growth still turns the night
         # red; the record keeps what it knew (the finished functions' hashes).
@@ -655,9 +675,26 @@ def cmd_run(a) -> int:
     record["logging_not_run"] = sorted(m for m, k in kinds.items() if k == "logging"
                                        and M.function_of(m) in {M.dotted(tuple(f))
                                                                 for f in p["planned"]})
-    print(f"nmas-mutation: {len(tonight)} mutant(s) tonight; "
-          f"{len(record['logging_not_run'])} in logging calls not run", flush=True)
-    return (done("the night", _mutmut_run(tonight, next_log())) if tonight
+    # C4355: the carried survivors to be measured again run first, a mutmut run of their own
+    # (mutmut orders one run's mutants by their tests' time, never by the order named:
+    # M.first_mutants); a MESSAGE one never fails the night, so it waits with the rest.
+    first = set(p.get("first") or [])
+    record["first"] = [m for m in tonight if m in first and kinds.get(m) != "message"]
+    first = set(record["first"])
+    rest = [m for m in tonight if m not in first]
+    # Saved before the night's mutants: the budget's end kills this process mid-run, and the
+    # report then still reads each mutant's kind (night #121's run.json held none, so its
+    # report counted MESSAGE survivors as VERDICT).
+    M.save(os.path.join(a.out, "run.json"), record)
+    print(f"nmas-mutation: {len(tonight)} mutant(s) tonight, {len(record['first'])} of them "
+          f"carried survivors to be measured again, run first; "
+          f"{len(record['logging_not_run'])} in logging calls not "
+          "run", flush=True)
+    if record["first"]:
+        code = _mutmut_run(record["first"], next_log())
+        if done("the night: the carried survivors to be measured again, first", code):
+            return code
+    return (done("the night", _mutmut_run(rest, next_log())) if rest
             else done("the night", 0))
 
 
@@ -698,19 +735,28 @@ def cmd_report(a) -> int:
     # are labelled stale map (the operator, 2026-10-15).
     how = (p.get("selection") or {}).get("how") or {}
     stale = {M.dotted(f) for f in planned if how.get(M.key(f)) not in M.FRESH_SELECTION}
+    # C4355: which results ran tonight, and where each one carried from the record was measured.
+    ran_tonight = {m for m, s in tonight.items() if s != "not checked"}
+    carried_in, measured = M.night_provenance(
+        p, results, ran_tonight, datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"))
     v = M.verdict(results, shows, eq_mod.EQUIVALENT, kinds, debt, hash_of_function,
-                  M.load_sweep(), stale=stale)
+                  M.load_sweep(), stale=stale, carried=carried_in)
     prev_debt, debt_now = p.get("previous_debt_entries"), M.debt_entries(debt, counted=True)
     debt_grew = prev_debt is not None and debt_now > prev_debt
-    ran = sum(1 for m, s in tonight.items() if s != "not checked")
+    ran = len(ran_tonight)
+    first_ran = sum(1 for m in ran_record.get("first") or [] if m in ran_tonight)
     # C1616: what this run was to mutate and did not (said first; the run red).
     short = [] if error else M.not_mutated(p, out, results)
     extra = [] if error else M.not_mutated_lines(short, len(planned)) + [
         f"Canary: all {len(M.only_functions(everything, canary))} of its mutants killed, in the "
         "test's process and through a child (the measurement works).", "",
-        f"Scope: {ran} mutant(s) ran tonight, all of the planned functions; "
-        f"{len(p['kept'])} function(s) carried in by the record; "
+        f"Scope: {ran} mutant(s) ran tonight, all of the planned functions "
+        f"({first_ran} of the {len(ran_record.get('first') or [])} carried survivors to be "
+        f"measured again, run first); {len(carried_in)} result(s) carried from earlier nights and "
+        "not run "
+        f"tonight; {len(p['kept'])} function(s) carried in by the record; "
         f"{len(ran_record.get('logging_not_run') or [])} in logging calls never mutated.", ""]
+    extra += M.tests_changed_lines(p, ran_tonight)
     not_run = ran_record.get("not_run_fail_in_the_copy") or []
     if not_run:
         # Said whether or not the night's results stand: a test it could not use is never silent.
@@ -729,9 +775,11 @@ def cmd_report(a) -> int:
     extra += M.gone_lines(p) + M.not_rerun_lines(p)
     carried, skipped = p.get("carried") or {}, p.get("skipped_moved") or {}
     if carried or skipped:
+        # "Renamed", never "carried": that word is the carried verdicts' (C4355).
         extra += [f"Moved, their text unchanged, known from an earlier night ({len(carried)} "
-                  f"carried, {len(skipped)} not mutated again):", ""]
-        extra += [f"- `{k}` from `{old}`: its results carried; only what was left or open ran"
+                  f"with their results renamed, {len(skipped)} not mutated again):", ""]
+        extra += [f"- `{k}` from `{old}`: its results renamed to it; only what was left or open "
+                  "ran"
                   for k, old in sorted(carried.items())]
         extra += [f"- `{k}` from `{old}`: finished, or on the debt list, before: not mutated"
                   for k, old in sorted(skipped.items())]
@@ -744,7 +792,8 @@ def cmd_report(a) -> int:
                            map_info=(p.get("selection") or {}).get("map")))
     M.save(os.path.join(os.path.dirname(a.plan), "report.json"),
            {"plan": p, "mutmut_exit": a.mutmut_exit, "error": error, "results": results,
-            "verdict": v, **{k: out[k] for k in ("done", "left", "empty")}})
+            "verdict": v, "ran_tonight": sorted(ran_tonight), "carried_in": carried_in,
+            **{k: out[k] for k in ("done", "left", "empty")}})
     if error:
         print(f"FAILED: {error}")
         return 1
@@ -752,22 +801,26 @@ def cmd_report(a) -> int:
     # survivor is seen); only a VERDICT survivor off the debt list, or the list grown, fails it.
     M.save(a.state_out, M.next_state(p["head"], planned, results,
                                      [s["mutant"] for s in v["new"] + v["message"] + v["debt"]
-                                      + v["sweep"]],
+                                      + v["sweep"] + v["carried"]],
                                      p["hashes"], finished_before=p.get("finished_before"),
                                      debt_count=debt_now, deferred=p.get("deferred"),
                                      since=p.get("since"),
                                      stale_open=[s["mutant"] for s in v["new"] + v["message"]
-                                                 if s.get("stale_map")]))
+                                                 + v["carried"] if s.get("stale_map")],
+                                     measured=measured))
     for s in v["new"]:
         print(f"OPEN VERDICT SURVIVOR {s['mutant']}"
               + (" (stale map)" if s.get("stale_map") else "") + f": {s['was']} -> {s['now']}")
+    for s in v["carried"]:
+        print(f"OPEN VERDICT SURVIVOR, CARRIED {s['mutant']} ({M.carried_words(s['carried'])})"
+              f": {s['was']} -> {s['now']}")
     for s in v["message"]:
         print(f"open message survivor {s['mutant']}: {s['was']} -> {s['now']}")
     print(f"known debt: {len(v['debt'])} met tonight; the list holds {debt_now}"
           + (f" (grew from {prev_debt})" if debt_grew else ""))
     for k, why in short:
         print(f"NOT MUTATED {k}: {why}")
-    return 1 if v["new"] or debt_grew or short else 0
+    return 1 if v["new"] or v["carried"] or debt_grew or short else 0
 
 
 DEBT_ABOUT = ("Known open VERDICT survivors (scripts/nmas_mutation.py, 'The debt'): a night "
@@ -779,8 +832,10 @@ DEBT_ABOUT = ("Known open VERDICT survivors (scripts/nmas_mutation.py, 'The debt
 
 def cmd_debt(a) -> int:
     """`debt add`: the night's NEW open VERDICT survivors in *a.from_report* (a night's
-    report.json) onto the list, each with the reason given; the hash of each function is its
-    text at that night's head."""
+    report.json) onto the list, each with the reason given, and the carried ones whose verdict
+    stands (C4355, `nmas_mutation.debt_candidates`: measured at a known commit, their tests
+    unchanged since; one to be measured again is not known to be open until it is); the hash
+    of each function is its text at that night's head."""
     with open(a.from_report, encoding="utf-8") as fh:
         report = json.load(fh)
     if report.get("error"):
@@ -795,9 +850,10 @@ def cmd_debt(a) -> int:
     debt = M.load_debt(a.file)
     # The sweep's reason adds only what the night found finishing the baseline sweep (the
     # operator's approval, 2026-10-14, for that sweep alone); any other reason, only NEW ones.
-    which = "sweep" if (a.reason or "").strip() == M.SWEEP_REASON else "new"
+    sweep = (a.reason or "").strip() == M.SWEEP_REASON
     try:
-        added = M.add_to_debt(debt, report["verdict"].get(which, []), a.reason, hash_of)
+        added = M.add_to_debt(debt, report["verdict"].get("sweep", []) if sweep
+                              else M.debt_candidates(report["verdict"]), a.reason, hash_of)
     except ValueError as e:
         print(f"nmas-mutation: refused: {e}", file=sys.stderr)
         return 2
