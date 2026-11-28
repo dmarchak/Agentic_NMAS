@@ -875,3 +875,178 @@ class TestPoolSpanReadsWhatKeaWrites:
     def test_anything_else_is_refused_by_name(self, text):
         with pytest.raises(ValueError):
             S.pool_span(text)
+
+
+# --- an add's plan in full (mutation-nightly #121's `_plan_add` survivors, C4353) ------------
+
+def _vlan40(helpers=("10.255.0.10",), helpers6=("2001:DB8:255::10",), second=False):
+    """s1's committed intent with a new VLAN 40: its Vlan30 interface copied as Vlan40, given
+    an IPv4 SVI with its VRRP address, an IPv6 address, and their relay targets (*second*: a
+    second switch with the same SVI, one address up)."""
+    import copy
+
+    import yaml
+    from modules.readers.dhcp import facts_from
+    with open(os.path.join(os.path.dirname(KEA), "committed", "s1.yml"), encoding="utf-8") as fh:
+        hv = yaml.safe_load(fh)
+    v30 = next(i for i in hv["interfaces"] if i.get("name") == "Vlan30")
+
+    def svi(n):
+        i = copy.deepcopy(v30)
+        i.update(name="Vlan40", ipv4=f"10.10.40.{n} 255.255.255.0",
+                 helper_addresses=list(helpers), ipv6=[f"2001:DB8:40::{n}/64"],
+                 dhcpv6_relay=list(helpers6),
+                 vrrp_groups=[{"family": "ipv4", "group": "40",
+                               "settings": ["address 10.10.40.1 primary"]}])
+        return i
+    hosts = {"s1": dict(hv, interfaces=hv["interfaces"] + [svi(2)])}
+    if second:
+        hosts["s2"] = dict(hv, interfaces=hv["interfaces"] + [svi(3)])
+    return facts_from(hosts)
+
+
+ADD40 = {"IPv4": {"op": "add", "family": "IPv4", "prefix": "10.10.40.0/24",
+                  "pool": "10.10.40.100 - 10.10.40.199"},
+         "IPv6": {"op": "add", "family": "IPv6", "prefix": "2001:db8:40::/64",
+                  "pool": "2001:db8:40::100 - 2001:db8:40::1ff"}}
+FAMILIES = pytest.mark.parametrize("family", ["IPv4", "IPv6"])
+
+
+class TestAnAddsPlanInFull:
+    """What an add's plan says, IPv4 and IPv6 alike: the interfaces intent has on the prefix
+    (read under the key intent writes, an IPv6 prefix in lower case), the next id past every
+    id Kea or Mercury's file holds, the gateway the person gave, the subject and change the
+    confirm shows, and every check and lease line in the words the page draws
+    (mutation-nightly #121's `_plan_add` survivors, C4353)."""
+
+    def _plan(self, moved, family, intent=None, **over):
+        return S.plan("Lab", dict(ADD40[family], **over), kea=moved["kea"],
+                      intent=_vlan40() if intent is None else intent)
+
+    @FAMILIES
+    def test_the_interfaces_intent_has_on_the_prefix_give_its_id_and_relay(self, moved,
+                                                                            family):
+        """Mutant 87: an IPv6 prefix looked up upper-cased finds none of intent's
+        interfaces."""
+        p = self._plan(moved, family)
+        assert p["ok"], p["refused"]
+        assert p["id"] == 40
+        assert p["after"]["relay"] == {"ip-addresses": [
+            "10.10.40.2" if family == "IPv4" else "2001:db8:40::2"]}
+
+    @pytest.mark.parametrize("family, kept, top", [
+        ("IPv4", "kea", 300), ("IPv6", "kea", 300), ("IPv4", "file", 255), ("IPv6", "file", 30),
+    ], ids=["IPv4-kea-only", "IPv6-kea-only", "IPv4-file-only", "IPv6-file-only"])
+    def test_the_next_id_is_past_every_id_either_kea_or_mercurys_file_holds(
+            self, moved, family, kept, top):
+        """Mutants 93 to 102: an id Kea runs that Mercury's file lacks, and one Mercury's file
+        holds that Kea has not loaded, are each in use."""
+        loaded = moved["kea"].loaded[SVC[family]]
+        if kept == "kea":
+            loaded.append({"id": 300, "subnet": "192.0.2.0/24" if family == "IPv4"
+                           else "2001:db8:ff::/64"})
+        else:
+            loaded[:] = [x for x in loaded if x["id"] != top]
+        p = self._plan(moved, family, intent={})
+        assert p["ok"], p["refused"]
+        assert p["id"] == top + 1
+
+    @FAMILIES
+    def test_the_first_subnet_of_a_family_is_id_one(self, moved, family):
+        """Mutant 133: with no subnet anywhere, the new one is subnet 1."""
+        with open(moved["files"][SVC[family]], "w", encoding="utf-8") as fh:
+            fh.write("[]\n")
+        moved["kea"].loaded[SVC[family]] = []
+        p = self._plan(moved, family, intent={})
+        assert p["ok"], p["refused"]
+        assert p["id"] == 1
+
+    @FAMILIES
+    def test_a_gateway_the_person_gave_is_kept(self, moved, family):
+        """Mutant 182: intent's first-hop address fills the gateway only when none was given,
+        and only for IPv4 (DHCPv6 has no gateway option)."""
+        over = {"gateway": "10.10.40.254"} if family == "IPv4" else {}
+        p = self._plan(moved, family, **over)
+        assert p["ok"], p["refused"]
+        routers = [o["data"] for o in p["after"].get("option-data") or []
+                   if o["name"] == "routers"]
+        assert routers == (["10.10.40.254"] if family == "IPv4" else [])
+
+    @FAMILIES
+    def test_the_confirm_shows_the_subject_and_each_field_added(self, moved, family):
+        """Mutants 226 to 238: the commit's subject and the change list, each field added but
+        the reservations include (the new file is said once)."""
+        p = self._plan(moved, family)
+        prefix = ADD40[family]["prefix"]
+        assert p["subject"] == f"dhcp: {family} subnet 40 ({prefix}) added"
+        relay = "10.10.40.2" if family == "IPv4" else "2001:db8:40::2"
+        pool = ADD40[family]["pool"]
+        want = [(" ", f"subnet 40 ({prefix}), a new reservations file of Mercury's"),
+                ("+", "id: 40"), ("+", f'subnet: "{prefix}"'),
+                ("+", f'relay: {{"ip-addresses": ["{relay}"]}}'),
+                ("+", f'pools: [{{"pool": "{pool}"}}]')]
+        if family == "IPv4":
+            want.append(("+", 'option-data: [{"name": "routers", "data": "10.10.40.1", '
+                              '"space": "dhcp4"}]'))
+        assert p.get("change") == want
+
+    @FAMILIES
+    def test_every_interface_and_relay_target_is_named(self, moved, family):
+        """Mutants 241 and 275: two switches on the prefix and two relay targets, each list
+        joined as a person reads it."""
+        intent = _vlan40(helpers=("10.255.0.10", "10.255.0.11"),
+                         helpers6=("2001:DB8:255::10", "2001:DB8:255::11"), second=True)
+        p = self._plan(moved, family, intent=intent)
+        to = ("10.255.0.10, 10.255.0.11" if family == "IPv4"
+              else "2001:DB8:255::10, 2001:DB8:255::11")
+        assert ("pass", f"relayed to {to} by s1 Vlan40, s2 Vlan40 (intent)") in p["checks"]
+
+    @FAMILIES
+    def test_an_interface_relaying_to_no_server_is_a_warning(self, moved, family):
+        """Mutants 267, 270, 271 and 273."""
+        p = self._plan(moved, family, intent=_vlan40(helpers=(), helpers6=()))
+        assert ("warn", "s1 Vlan40 relay to no DHCP server in intent") in p["checks"]
+        assert not any(t.startswith("relayed to") for _s, t in p["checks"])
+
+    @FAMILIES
+    def test_no_interface_on_the_prefix_is_said_in_whole_words(self, moved, family):
+        """Mutants 252 to 256."""
+        p = self._plan(moved, family, intent={})
+        assert ("warn", "no interface in intent is on this prefix: no relay brings a client's "
+                        "request, so Kea would answer nobody on it") in p["checks"]
+
+    @FAMILIES
+    def test_the_overlap_check_names_the_id_as_its_vlans(self, moved, family):
+        """Mutants 279, 280 and 282."""
+        p = self._plan(moved, family)
+        assert ("pass", f"no Kea subnet overlaps {ADD40[family]['prefix']}; Kea id 40 (its "
+                        "VLAN, 40)") in p["checks"]
+
+    @FAMILIES
+    def test_keas_own_check_is_pending_for_its_family(self, moved, family):
+        """Mutants 302 to 315: the family's own Kea daemon checks the candidate."""
+        p = self._plan(moved, family)
+        daemon = "kea-dhcp4" if family == "IPv4" else "kea-dhcp6"
+        assert ("pending", f"{daemon} -t on the candidate, at confirm; the live file untouched "
+                           "until then") in p["checks"]
+
+    @FAMILIES
+    def test_the_leases_say_none_is_held_yet(self, moved, family):
+        """Mutants 316 to 321."""
+        p = self._plan(moved, family)
+        assert p["leases"] == ["no lease is held in a subnet Kea does not have yet"]
+
+    @FAMILIES
+    def test_a_ztp_add_is_refused_naming_its_prefix(self, moved, family):
+        """Mutant 174: the ZTP declaration is judged on the add's own prefix (with no relay in
+        intent for IPv4; IPv6 is never a ZTP subnet)."""
+        p = self._plan(moved, family, intent={}, ztp="1", pool="")
+        prefix = ADD40[family]["prefix"]
+        assert not p["ok"]
+        if family == "IPv4":
+            assert p["refused"].startswith(f"no device Mercury manages has an interface on "
+                                           f"{prefix} in committed intent"), p["refused"]
+        else:
+            assert p["refused"] == (f"the subnet {prefix} is IPv6: ZTP reserves and serves IPv4 "
+                                    "(DHCPv4) addresses only (C1245), so a relayed IPv6 subnet "
+                                    "is never a ZTP subnet")

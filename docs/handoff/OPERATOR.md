@@ -42,9 +42,15 @@ and the next session unblocks the item and moves the entry to Answered.
     default never read: `_plan` sets the role first); 1084 (`upsert_device` keeps the existing
     name for None); 1097, 1105 (promote derives the driver from the platform itself); 1159,
     1161 (`None or X` is `"" or X`). Eleven of these were put to you on 2026-11-05 (C2551).
-- **Options:** (a) list these thirty in `tests/mutation_equivalent.py`, each with its reason; (b)
-  keep them open. **Recommendation:** (a). More follow as the campaign reaches console_ztp,
-  adopt and dhcp_subnets.
+  - `dhcp_subnets._plan_add` (12): 85, 86, 88 to 91 (`prefix` is `str(ip_network(…))`, already
+    lower case, so `.lower()` changes nothing); 117 (the VLAN match is made with `re.I`); 119,
+    121, 124 (every intent entry carries `iface`, set by `readers.dhcp.facts_from`); 210 (a new
+    subnet's id is in no subnet of Kea's, so `sid` skips nothing); 211 (`_settings` never
+    reads `intent`).
+- **Options:** (a) list these forty-two in `tests/mutation_equivalent.py`, each with its reason; (b)
+  keep them open; or (c) list only those you agree with, by number. **Recommendation:** (a):
+  each reason was checked against the code, and each mutant was applied by hand with its
+  module's tests passing. This is the whole campaign's set (C4346 to C4353 all worked).
 
 ### back-to-working
 
