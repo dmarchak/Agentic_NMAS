@@ -40,7 +40,11 @@ network (the path's ``list``), as the panel asks. The run stops before a case on
 dearest case would pass ``--stop-usd``, or at a refusal of the gateway's that every later case
 would meet (a cap, AI off, no key); a case that raises is kept as its error. Its case file
 names an installation's devices, so it is kept outside the checkout. ``--only`` asks some cases.
-A no-tool answer lands in History › AI missing capabilities as a press's does.
+A no-tool answer lands in History › AI missing capabilities as a press's does. A recorded case
+(its expectation names its state, as recorded.json's do) is judged as a batch's run is
+(`cases.assistant_misses`, from the answer and its answering call's own record of what was sent
+and answered), so the recorded cases can be measured at the standard rate one at a time when a
+batch's worst case (every request at its model's whole output) would pass the stop.
 
 **Asked as an evaluation, never a person** (C1784, C1846): the actor is ``evaluation:<run>``
 (none given is ``evaluation:assistant-cases-<UTC time>``; an address or anything else is
@@ -343,7 +347,14 @@ def press_case(case: dict, *, actor: str, trigger: dict, network: str, card_html
             "plan_dropped", "handoff", "handoff_dropped", "no_tool", "note", "passages", "model",
             "model_words")
     rows = _rows_of(got.get("calls") or [got.get("call_id")])
+    # What a recorded case's scorer reads (`cases.assistant_misses`): the answer as drawn, the
+    # answering call's request as sent and its answer as the model gave it (its record's).
+    from modules.ai import calls
+    answering = (calls.find(got["call_id"]).get("row") or {}) if got.get("call_id") else {}
+    scored = {k: got.get(k) for k in ("state", "error", "detail", "answer", "cites")}
+    scored.update(sent=answering.get("request"), output=answering.get("output"))
     return {"n": case.get("n"), "class": case.get("class") or "", "q": case["q"],
+            "_scored": scored,
             "path": case.get("path") or "", "network": network,
             "looking_at": place.get("label") or "", "took_s": round(took, 2),
             "got": {k: got.get(k) for k in keep if k in got}, "card": card, "card_html": html,
@@ -375,10 +386,11 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
     case asked, 4 stopped."""
     from flask import render_template
 
-    from modules.ai import assistant, profiles, triggers
+    from modules.ai import assistant, cases, profiles, prompts, triggers
     from modules.config import open_secure
     from modules.nsot import listref
 
+    instructions = prompts.load(*assistant.PROMPT)["text"]
     if app is None:
         from app import app
     press = press or press_case
@@ -412,13 +424,21 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
                  "path": c.get("path") or "", "network": net, "took_s": 0.0,
                  "got": {"state": "raised", "detail": f"{type(exc).__name__}: {exc}"[:400]},
                  "card": None, "card_html": None, "calls": [], "cost_usd": 0.0}
+        scored = r.pop("_scored", None)
+        if isinstance(c.get("expect"), dict):
+            # A recorded case (its expectation names its state): judged as a batch's run is.
+            r["misses"] = (cases.assistant_misses(cases.assistant_expectation(c), scored,
+                                                  instructions) if scored is not None
+                           else [f"no answer: {r['got'].get('detail')}"])
         spent += r["cost_usd"]
         dearest = max(dearest, r["cost_usd"])
         done.append(r)
         g = r["got"]
         print(f"{r['n']} ({r['class']}): {g.get('state')}, {len(g.get('reads') or [])} read(s)"
               + (", a plan" if g.get("plan") else "") + (", no tool" if g.get("no_tool") else "")
-              + f", {r['took_s']} s, ${r['cost_usd']:.4f}", flush=True)
+              + f", {r['took_s']} s, ${r['cost_usd']:.4f}"
+              + ("" if "misses" not in r else " · passed" if not r["misses"]
+                 else " · missed: " + "; ".join(r["misses"])), flush=True)
         kind = stop_kind(g)
         if kind:
             stopped = f"stopped after {r['n']}: the gateway refused it ({kind}): {g.get('detail')}"
@@ -426,6 +446,14 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
         if kind:
             break
     keep()
+    by_class = {}
+    for r in done:
+        if "misses" in r:
+            k = by_class.setdefault(r["class"], [0, 0])
+            k[0] += not r["misses"]
+            k[1] += 1
+    for name, (ok, n) in sorted(by_class.items()):
+        print(f"{name}: {_share(ok, n)} passed")
     print(f"{len(done)} of {len(picked)} case(s) asked, ${spent:.4f}"
           + (f"; {stopped}" if stopped else "") + f"; written {out}")
     return 4 if stopped else 0

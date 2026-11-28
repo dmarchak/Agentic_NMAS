@@ -872,3 +872,36 @@ class TestAnEvaluationsRunOfPresses:
         assert code == 0 and len(asked) == 3
         first = kept["cases"][0]["got"]
         assert first["state"] == "raised" and "a preview broke" in first["detail"], first
+
+    def test_a_recorded_case_pressed_is_judged_as_a_batchs_run_is(self, tmp_path, capsys):
+        """A case whose expectation names its state (the recorded cases') is scored by
+        `cases.assistant_misses` from the press's answer and its answering call's record: a
+        gap answered not covered passes; a how-to citing outside its sections misses; the
+        request kept for scoring is never kept in the output."""
+        import app as APP
+        mod = _cases_script()
+        data = {"cases": [
+            {"n": 1, "class": "gap", "q": "a gap", "screen": "Devices",
+             "expect": {"state": "not_covered"}},
+            {"n": 2, "class": "how-to", "q": "a how-to", "screen": "Devices",
+             "expect": {"state": "answered", "sections": ["reload"]}}]}
+        scored = {1: {"state": "not_covered", "answer": "", "cites": [], "detail": "",
+                      "error": "", "sent": {"x": 1}, "output": {"answer": ""}},
+                  2: {"state": "answered", "answer": "Open Settings.",
+                      "cites": [{"link": "/v2/help/settings"}], "detail": "", "error": "",
+                      "sent": {"x": 1}, "output": {"answer": "Open Settings."}}}
+
+        def press(case, *, actor, trigger, network, card_html):
+            return {"n": case["n"], "class": case["class"], "q": case["q"], "path": "",
+                    "network": network, "took_s": 0.1, "got": {"state": "x"}, "card": None,
+                    "card_html": None, "calls": [], "cost_usd": 0.0,
+                    "_scored": scored[case["n"]]}
+        out = tmp_path / "recorded.json"
+        assert mod.press_cases(data, EVAL_ACTOR, str(out), 1.0, network="Default",
+                               press=press, app=APP.app) == 0
+        kept = {c["n"]: c for c in json.loads(out.read_text())["cases"]}
+        assert kept[1]["misses"] == [], kept[1]
+        assert kept[2]["misses"] and "cites none of reload" in kept[2]["misses"][0], kept[2]
+        assert "_scored" not in kept[1] and '"sent"' not in out.read_text()
+        said = capsys.readouterr().out
+        assert "gap: 1 of 1 (100%) passed" in said and "how-to: 0 of 1 (0%) passed" in said
