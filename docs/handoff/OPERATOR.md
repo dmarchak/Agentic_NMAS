@@ -32,7 +32,11 @@ and the next session unblocks the item and moves the entry to Answered.
     driver check are never reached.
   - `connection.open_ssh` 88, 90: the `{}` default of `_sessions.get(ip, {})` is never read:
     `_claim` always sets the address's entry first and nothing removes it.
-- **Options:** (a) list these six in `tests/mutation_equivalent.py`, each with its reason; (b)
+  - `console_ztp.verify_kickstart` 3: its one caller passes the preview's params, which hold a
+    hostname only when the profile declares one (553 console tests pass with it applied).
+  - `console_ztp.kickstart_apply` 20, 27: the one caller never passes `onboarding`, and None is
+    `kickstart_preview`'s own default; 99: the initial `console = None` is never read.
+- **Options:** (a) list these ten in `tests/mutation_equivalent.py`, each with its reason; (b)
   keep them open. **Recommendation:** (a). More follow as the campaign reaches console_ztp,
   adopt and dhcp_subnets.
 

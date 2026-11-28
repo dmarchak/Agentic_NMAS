@@ -649,6 +649,18 @@ class TestKickstartRun:
         finally:
             w.server.close()
 
+    def test_the_record_carries_the_read_back_its_preview_planned(self, world):
+        """The run's record holds the read-back plan the person confirmed, as its card draws
+        it ("Read back: ..."), from the run and from the record read again (kickstart_apply
+        mutants 83, 87: the plan recorded as None, or not at all)."""
+        world.survey(greeting=PNP, answers=blank_answers())
+        p = world.kick_preview()
+        assert p["ok"] and p["readback"]["reads"], p
+        rec = world.kick(kick_answers(_lines()))
+        assert rec["outcome"] == "done", rec
+        assert rec.get("readback") == p["readback"]
+        assert Z.get_run(LIST, rec["id"]).get("readback") == p["readback"]
+
     def test_a_password_prompt_mid_run_stops_with_nothing_more_sent(self, world):
         world.survey(greeting=PNP, answers=blank_answers())
         lines = _lines()
@@ -815,6 +827,20 @@ class TestKickstartRun:
     def test_the_end_prompt_is_judged(self, prompt, ok, why):
         assert Z.verify_kickstart(prompt, PARAMS, P.load("cisco_ios_switch")) == {
             "ok": ok, "why": why}
+
+    def test_a_profile_that_types_no_hostname_claims_no_hostname_was_matched(self):
+        """A profile with no hostname parameter (valid: none is required) is judged by its
+        privileged prompt alone, and its verdict never says it named a hostname it never typed
+        (verify_kickstart mutants 41, 45: the hostname words added, or other words put in
+        their place)."""
+        import copy
+        data = copy.deepcopy(P.load("cisco_ios_switch").data)
+        del data["kickstart"]["params"]["hostname"]
+        data["kickstart"]["lines"].remove("hostname {hostname}")
+        prof = P.validate(data)
+        params = {k: v for k, v in dict(PARAMS, **PLANNED).items() if k != "hostname"}
+        assert Z.verify_kickstart("Switch#", params, prof) == {
+            "ok": True, "why": "it ended at 'Switch#'"}
 
     def test_each_survey_refusal_is_said_exactly(self, world):
         """The survey a kick-start stands on, named by its time and who ran it, and each
@@ -1593,3 +1619,37 @@ def test_the_transport_says_why_a_host_is_refused(host, why):
     with pytest.raises(T.ConsoleRefused) as exc:
         T.canonical_host(host)
     assert str(exc.value) == f"{host!r} is not an IPv4 or IPv6 address or a hostname: {why}"
+
+
+class TestAPathOrPortRefusalInWholeWords:
+    """Two of `_target`'s refusals in their whole words, as the card draws each as a gate
+    (mutation-nightly #121's `_target` survivors that TestWhatThePreviewReads and
+    TestSurveyPreview do not kill: those match these two refusals' openings only)."""
+
+    def _preview(self, world):
+        return Z.survey_preview(LIST, world.dev["id"], profile="cisco_ios_switch", values={},
+                                **world.nb())
+
+    def test_two_console_paths_are_refused_in_whole_words(self, world):
+        """Mutant 207: the reason's tail."""
+        port = world.fake.seed("dcim/console-ports", {"device": world.dev["id"],
+                                                      "name": "con 1"})
+        sport = world.fake.seed("dcim/console-server-ports", {"device": world.cs["id"],
+                                                              "name": "port 6"})
+        world.fake.seed("dcim/cables", {
+            "a_terminations": [{"object_type": "dcim.consoleport", "object_id": port["id"]}],
+            "b_terminations": [{"object_type": "dcim.consoleserverport",
+                                "object_id": sport["id"]}], "status": "connected"})
+        p = self._preview(world)
+        assert p["refused_by"]["path"] == (
+            f"NetBox device {world.dev['id']} has 2 console paths (con 0 to cons-1 port 5, "
+            "con 1 to cons-1 port 6), and a run reaches exactly one")
+
+    def test_a_port_with_no_record_is_refused_in_whole_words(self, world):
+        """Mutants 245 to 247: the reason's tail."""
+        from modules.nsot import console_servers
+        console_servers.remove_port(world.sport["id"], actor=ACTOR)
+        p = self._preview(world)
+        assert p["refused_by"]["port"] == (
+            f"console-server port {world.sport['id']} (cons-1 port 5) has no record in "
+            "Mercury's console-server store, so Mercury does not know how to reach it")
