@@ -144,6 +144,23 @@ def test_a_plaintext_secret_fails_and_is_never_printed(lab, tmp_path):
     assert value not in (tmp_path / "r.json").read_text()
 
 
+@pytest.mark.parametrize("line", [
+    "snmp-server community <redacted:snmp_community> RO",     # the masking's placeholder
+    "snmp-server community •••••••• RO",                       # the render's mask
+    "snmp-server community a{{b RO",                           # an expression inside a token
+    "snmp-server community a{%b RO",                           # a statement inside a token
+    "snmp-server host {{ h.address }} {{ h.community }}",      # whole expressions
+])
+def test_a_placeholder_in_a_secret_position_is_no_value(line):
+    """The per-line test reads a placeholder, a mask or a template expression as no value (the
+    check's and Keep's, `config_check.secret_values`); a real value beside it is one."""
+    from modules.nsot import config_check
+    assert config_check.secret_values(line) == []
+    assert config_check.line_secrets(line) == ([], False)
+    assert [label for label, _v in config_check.secret_values(
+        "snmp-server community Plain7Community RO")] == ["snmp_community"]
+
+
 def test_a_golden_that_departs_from_intent_is_reported_never_failed(lab, tmp_path):
     golden = os.path.join(lab["repo"], "golden", "r2.cfg")
     with open(golden, "a", encoding="utf-8") as fh:

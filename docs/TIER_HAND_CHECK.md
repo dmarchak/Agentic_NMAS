@@ -5317,3 +5317,598 @@ tests/test_ai_gateway_ask.py (78, all passing), `-x`, an `nmas-control` worktree
 | M13 | `ask` drops the choice (`chosen = None`) | **died**: `test_a_chosen_model_is_the_model_sent_recorded_and_priced` |
 
 **The result: all four died.**
+
+## 2026-11-28: Keep device's secret handling (`nsot/keep.py`), on the change's tree
+
+**What is in the tier.** Keep device (docs/RESTORE_OR_KEEP_DESIGN.md item 3) parses a device's
+committed golden, which holds its secret values, and merges it into committed intent. Seven
+functions read or judge a secret value:
+- `keep.secrets_held` compares each parsed value with the value Mercury holds for the
+  reference committed intent names in its place (`hostvars.stored_value`, `hmac.compare_digest`);
+- `keep.values_in_clear` refuses a kept document holding any value the capture holds in a
+  secret position (C2075's shapes, the independent review's H1);
+- `keep.lines_in_clear` runs the configuration check's per-line test over the kept document;
+- `keep.shared_references` refuses a parse that reads one reference in two places (two
+  communities of one access, the review's H2);
+- `keep._placed` names each secret reference's position, which both of the last two rely on;
+- `config_check.secret_values` and `config_check.line_secrets` are the configuration check's
+  per-line test, taken out of `_check_secrets` unchanged so that Keep reuses it.
+
+**The method.** As 2026-10-25's, one function at a time, each in its own `scripts/nmas-control`
+worktree of the working state (the change is not yet committed; HEAD 9b67e809f). The harness
+(`hand_check.py`, scratch tooling) runs these steps:
+1. The baseline: the aimed tests on the file as it stands.
+2. The canary: the function's body after its docstring replaced by a `raise`.
+3. Every mutant mutmut 3.8.0 generates for the function (`write_all_mutants_to_file`, with a
+   `setup.cfg` naming the file, as scripts/nmas-mutation writes it), put in the function's
+   place one at a time. The aimed tests run with `-x` in CI's interpreter (Python 3.12.3),
+   confined by `scripts/nmas-test`. A mutant is killed when the run fails, and the first
+   failing test is named.
+4. The file restored from its copy and compared byte for byte.
+
+The aimed tests are tests/test_keep_device.py for the five `keep` functions, and
+tests/test_config_check.py with tests/test_keep_device.py for the two `config_check`
+functions.
+
+**Rounds.**
+- Round 1 ran on the first build. The independent review then found it NOT SAFE (H1 to H3,
+  M1 to M4, L1 to L3); round 1 was stopped, and its record is not kept.
+- Round 2 ran on the fixed code. Its survivors that were real gaps got tests:
+  - `secrets_held`: the stored value was read for another device
+    (`test_the_value_compared_is_this_devices_on_this_network`);
+  - `values_in_clear`: a value inside a longer word (`test_a_value_is_found_only_as_a_whole_token`);
+  - `lines_in_clear`: the line's number and its labels
+    (`test_each_line_found_is_named_by_its_number_and_labels`);
+  - `_placed`: the read-only account's user, the enable secret, a read and a write community in
+    either order, the first of two committed communities, an unmodelled line's reference, a
+    reference named only in `secret_refs`, and entries with no reference
+    (`TestEachSecretPosition`);
+  - `secret_values`: a placeholder in a secret position
+    (`test_a_placeholder_in_a_secret_position_is_no_value`).
+- Round 3 repeated the run for the functions whose code or tests moved after round 2:
+  `values_in_clear`, `shared_references` (rewritten as a count), `_placed` (`renames` no
+  longer defaults a parsed reference no position names) and `secret_values`. The other three
+  are round 2's, their code unchanged since.
+
+**The result.** Every canary was killed, and every baseline passed. Each file was restored
+byte for byte, and each worktree was removed. A mutant that survived is equivalent; each one's
+reason is with the operator for judgement, and none is listed in tests/mutation_equivalent.py.
+
+| function | mutants | killed | survived | canary | baseline | file restored |
+|---|---|---|---|---|---|---|
+| `modules.nsot.keep.secrets_held` | 52 | 50 | 2 | killed | passed | identical |
+| `modules.nsot.keep.values_in_clear` | 20 | 19 | 1 | killed | passed | identical |
+| `modules.nsot.keep.lines_in_clear` | 17 | 16 | 1 | killed | passed | identical |
+| `modules.nsot.keep.shared_references` | 6 | 6 | 0 | killed | passed | identical |
+| `modules.nsot.keep._placed` | 83 | 71 | 12 | killed | passed | identical |
+| `modules.nsot.config_check.secret_values` | 29 | 26 | 3 | killed | passed | identical |
+| `modules.nsot.config_check.line_secrets` | 12 | 10 | 2 | killed | passed | identical |
+| **all seven** | **219** | **198** | **21** | | | |
+
+### `modules.nsot.keep.secrets_held`
+
+- Baseline: the tests passed on the file as it stands (17.7 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]`.
+- Mutants: 52, killed 50, survived 2.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- out = []`<br>`+ out = None` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 2 | `- for parsed_ref in sorted(secrets or {}):`<br>`+ for parsed_ref in sorted(None):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 3 | `- for parsed_ref in sorted(secrets or {}):`<br>`+ for parsed_ref in sorted(secrets and {}):` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 4 | `- ref = (names or {}).get(parsed_ref)`<br>`+ ref = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 5 | `- ref = (names or {}).get(parsed_ref)`<br>`+ ref = (names or {}).get(None)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 6 | `- ref = (names or {}).get(parsed_ref)`<br>`+ ref = (names and {}).get(parsed_ref)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 7 | `- if not ref:`<br>`+ if ref:` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 8 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 9 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"XXrefXX": parsed_ref, "why": "new"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 10 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"REF": parsed_ref, "why": "new"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 11 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"ref": parsed_ref, "XXwhyXX": "new"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 12 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"ref": parsed_ref, "WHY": "new"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 13 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"ref": parsed_ref, "why": "XXnewXX"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 14 | `- out.append({"ref": parsed_ref, "why": "new"})`<br>`+ out.append({"ref": parsed_ref, "why": "NEW"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 15 | `- continue`<br>`+ break` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_only_names_leave_the_comparison` |
+| 16 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 17 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, hostname, ref) and ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 18 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(None, hostname, ref) or ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 19 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, None, ref) or ""` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_value_compared_is_this_devices_on_this_network` |
+| 20 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, hostname, None) or ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 21 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(hostname, ref) or ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 22 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, ref) or ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 23 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, hostname, ) or ""` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 24 | `- held = hostvars.stored_value(list_name, hostname, ref) or ""`<br>`+ held = hostvars.stored_value(list_name, hostname, ref) or "XXXX"` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 25 | `- value = secrets[parsed_ref]`<br>`+ value = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 26 | `- if not held:`<br>`+ if held:` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 27 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 28 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"XXrefXX": ref, "why": "no stored value"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 29 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"REF": ref, "why": "no stored value"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 30 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"ref": ref, "XXwhyXX": "no stored value"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 31 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"ref": ref, "WHY": "no stored value"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 32 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"ref": ref, "why": "XXno stored valueXX"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 33 | `- out.append({"ref": ref, "why": "no stored value"})`<br>`+ out.append({"ref": ref, "why": "NO STORED VALUE"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_reference_with_no_stored_value_is_refused` |
+| 34 | `- elif not (isinstance(value, str)`<br>`+ elif (isinstance(value, str)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 35 | `- elif not (isinstance(value, str)`<br>`- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ elif not (isinstance(value, str) or hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 36 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(None, value.encode("utf-8"))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 37 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("utf-8"), None)):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 38 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(value.encode("utf-8"))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 39 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("utf-8"), )):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 40 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode(None), value.encode("utf-8"))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 41 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("XXutf-8XX"), value.encode("utf-8"))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 42 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("UTF-8"), value.encode("utf-8"))):` | survived |  |
+| 43 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("utf-8"), value.encode(None))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 44 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("utf-8"), value.encode("XXutf-8XX"))):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 45 | `- and hmac.compare_digest(held.encode("utf-8"), value.encode("utf-8"))):`<br>`+ and hmac.compare_digest(held.encode("utf-8"), value.encode("UTF-8"))):` | survived |  |
+| 46 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 47 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"XXrefXX": ref, "why": "differs"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 48 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"REF": ref, "why": "differs"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 49 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"ref": ref, "XXwhyXX": "differs"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 50 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"ref": ref, "WHY": "differs"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 51 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"ref": ref, "why": "XXdiffersXX"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+| 52 | `- out.append({"ref": ref, "why": "differs"})`<br>`+ out.append({"ref": ref, "why": "DIFFERS"})` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_the_preview_is_refused_naming_the_reference` |
+
+### `modules.nsot.keep.values_in_clear`
+
+- Baseline: the tests passed on the file as it stands (19.0 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]`.
+- Mutants: 20, killed 19, survived 1.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- out = []`<br>`+ out = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 2 | `- for line in (capture or "").splitlines():`<br>`+ for line in (capture and "").splitlines():` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 3 | `- for line in (capture or "").splitlines():`<br>`+ for line in (capture or "XXXX").splitlines():` | survived |  |
+| 4 | `- for _label, value in secret_values(line):`<br>`+ for _label, value in secret_values(None):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 5 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(None, text):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 6 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 7 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(text):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 8 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", ):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 9 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) - r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 10 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" - re.escape(value) + r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 11 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"XX(?<![A-Za-z0-9])XX" + re.escape(value) + r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 12 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![a-za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 13 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-ZA-Z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 14 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(None) + r"(?![A-Za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 15 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"XX(?![A-Za-z0-9])XX", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 16 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![a-za-z0-9])", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 17 | `- if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-Za-z0-9])", text):`<br>`+ if re.search(r"(?<![A-Za-z0-9])" + re.escape(value) + r"(?![A-ZA-Z0-9])", text):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 18 | `- out.append(redact.redact_positional(line.strip()))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 19 | `- out.append(redact.redact_positional(line.strip()))`<br>`+ out.append(redact.redact_positional(None))` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 20 | `- break`<br>`+ return` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+
+### `modules.nsot.keep.lines_in_clear`
+
+- Baseline: the tests passed on the file as it stands (19.5 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person`.
+- Mutants: 17, killed 16, survived 1.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- out = []`<br>`+ out = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 2 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate(None, 1):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 3 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate((text or "").splitlines(), None):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 4 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate(1):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 5 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate((text or "").splitlines(), ):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 6 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate((text and "").splitlines(), 1):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 7 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate((text or "XXXX").splitlines(), 1):` | survived |  |
+| 8 | `- for number, line in enumerate((text or "").splitlines(), 1):`<br>`+ for number, line in enumerate((text or "").splitlines(), 2):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 9 | `- labels, hashed = line_secrets(line)`<br>`+ labels, hashed = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 10 | `- labels, hashed = line_secrets(line)`<br>`+ labels, hashed = line_secrets(None)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 11 | `- if labels or hashed:`<br>`+ if labels and hashed:` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 12 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 13 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(f"line {number} ({', '.join(labels) and 'a password hash'})")` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 14 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(f"line {number} ({', '.join(None) or 'a password hash'})")` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 15 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(f"line {number} ({'XX, XX'.join(labels) or 'a password hash'})")` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 16 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(f"line {number} ({', '.join(labels) or 'XXa password hashXX'})")` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+| 17 | `- out.append(f"line {number} ({', '.join(labels) or 'a password hash'})")`<br>`+ out.append(f"line {number} ({', '.join(labels) or 'A PASSWORD HASH'})")` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_each_line_found_is_named_by_its_number_and_labels` |
+
+### `modules.nsot.keep.shared_references`
+
+- Baseline: the tests passed on the file as it stands (19.3 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]`.
+- Mutants: 6, killed 6, survived 0.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- places = Counter(ref for _pos, ref in _placed(parsed))`<br>`+ places = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 2 | `- places = Counter(ref for _pos, ref in _placed(parsed))`<br>`+ places = Counter(None)` | killed | `tests/test_keep_device.py::TestOneReferenceOnePosition::test_two_communities_of_one_access_are_refused` |
+| 3 | `- places = Counter(ref for _pos, ref in _placed(parsed))`<br>`+ places = Counter(ref for _pos, ref in _placed(None))` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 4 | `- return sorted(ref for ref, count in places.items() if count > 1)`<br>`+ return sorted(None)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 5 | `- return sorted(ref for ref, count in places.items() if count > 1)`<br>`+ return sorted(ref for ref, count in places.items() if count >= 1)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 6 | `- return sorted(ref for ref, count in places.items() if count > 1)`<br>`+ return sorted(ref for ref, count in places.items() if count > 2)` | killed | `tests/test_keep_device.py::TestOneReferenceOnePosition::test_two_communities_of_one_access_are_refused` |
+
+### `modules.nsot.keep._placed`
+
+- Baseline: the tests passed on the file as it stands (19.0 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person`.
+- Mutants: 83, killed 71, survived 12.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- out, names = [], account_names or {}`<br>`+ out, names = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 2 | `- out, names = [], account_names or {}`<br>`+ out, names = [], account_names and {}` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 3 | `- for user in doc.get("users") or []:`<br>`+ for user in doc.get("users") and []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 4 | `- for user in doc.get("users") or []:`<br>`+ for user in doc.get(None) or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 5 | `- for user in doc.get("users") or []:`<br>`+ for user in doc.get("XXusersXX") or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 6 | `- for user in doc.get("users") or []:`<br>`+ for user in doc.get("USERS") or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 7 | `- if isinstance(user, dict) and user.get("secret_ref"):`<br>`+ if isinstance(user, dict) or user.get("secret_ref"):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 8 | `- if isinstance(user, dict) and user.get("secret_ref"):`<br>`+ if isinstance(user, dict) and user.get(None):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 9 | `- if isinstance(user, dict) and user.get("secret_ref"):`<br>`+ if isinstance(user, dict) and user.get("XXsecret_refXX"):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 10 | `- if isinstance(user, dict) and user.get("secret_ref"):`<br>`+ if isinstance(user, dict) and user.get("SECRET_REF"):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 11 | `- ref = str(user["secret_ref"])`<br>`+ ref = None` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 12 | `- ref = str(user["secret_ref"])`<br>`+ ref = str(None)` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 13 | `- ref = str(user["secret_ref"])`<br>`+ ref = str(user["XXsecret_refXX"])` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 14 | `- ref = str(user["secret_ref"])`<br>`+ ref = str(user["SECRET_REF"])` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 15 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = None` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 16 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(None)` | killed | `tests/test_keep_device.py::TestAChangedSecretIsRefused::test_a_secret_new_to_intent_is_refused_as_new` |
+| 17 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("name") or names.get(ref) and "")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 18 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("name") and names.get(ref) or "")` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 19 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get(None) or names.get(ref) or "")` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 20 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("XXnameXX") or names.get(ref) or "")` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 21 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("NAME") or names.get(ref) or "")` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 22 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("name") or names.get(None) or "")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 23 | `- name = str(user.get("name") or names.get(ref) or "")`<br>`+ name = str(user.get("name") or names.get(ref) or "XXXX")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 24 | `- out.append((("user", name), ref))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 25 | `- out.append((("user", name), ref))`<br>`+ out.append((("XXuserXX", name), ref))` | survived |  |
+| 26 | `- out.append((("user", name), ref))`<br>`+ out.append((("USER", name), ref))` | survived |  |
+| 27 | `- if doc.get("enable_secret_ref"):`<br>`+ if doc.get(None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 28 | `- if doc.get("enable_secret_ref"):`<br>`+ if doc.get("XXenable_secret_refXX"):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 29 | `- if doc.get("enable_secret_ref"):`<br>`+ if doc.get("ENABLE_SECRET_REF"):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 30 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 31 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append((("XXenableXX",), str(doc["enable_secret_ref"])))` | survived |  |
+| 32 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append((("ENABLE",), str(doc["enable_secret_ref"])))` | survived |  |
+| 33 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append((("enable",), str(None)))` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 34 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append((("enable",), str(doc["XXenable_secret_refXX"])))` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 35 | `- out.append((("enable",), str(doc["enable_secret_ref"])))`<br>`+ out.append((("enable",), str(doc["ENABLE_SECRET_REF"])))` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_enable_secret_keeps_its_committed_reference` |
+| 36 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 37 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = doc.get("snmp") if (isinstance(doc.get("snmp"), dict)) and False else {}` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 38 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = doc.get("snmp") if (isinstance(doc.get("snmp"), dict)) or True else {}` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 39 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = doc.get(None) if isinstance(doc.get("snmp"), dict) else {}` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 40 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = doc.get("XXsnmpXX") if isinstance(doc.get("snmp"), dict) else {}` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 41 | `- snmp = doc.get("snmp") if isinstance(doc.get("snmp"), dict) else {}`<br>`+ snmp = doc.get("SNMP") if isinstance(doc.get("snmp"), dict) else {}` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 42 | `- seen = {}`<br>`+ seen = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 43 | `- for community in snmp.get("communities") or []:`<br>`+ for community in snmp.get("communities") and []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 44 | `- for community in snmp.get("communities") or []:`<br>`+ for community in snmp.get(None) or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 45 | `- for community in snmp.get("communities") or []:`<br>`+ for community in snmp.get("XXcommunitiesXX") or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 46 | `- for community in snmp.get("communities") or []:`<br>`+ for community in snmp.get("COMMUNITIES") or []:` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 47 | `- if isinstance(community, dict) and community.get("ref"):`<br>`+ if isinstance(community, dict) or community.get("ref"):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 48 | `- if isinstance(community, dict) and community.get("ref"):`<br>`+ if isinstance(community, dict) and community.get(None):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 49 | `- if isinstance(community, dict) and community.get("ref"):`<br>`+ if isinstance(community, dict) and community.get("XXrefXX"):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 50 | `- if isinstance(community, dict) and community.get("ref"):`<br>`+ if isinstance(community, dict) and community.get("REF"):` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 51 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = None` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 52 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("access") or "RO").lower()` | survived |  |
+| 53 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(None).upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 54 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("access") and "RO").upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 55 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get(None) or "RO").upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 56 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("XXaccessXX") or "RO").upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 57 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("ACCESS") or "RO").upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 58 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("access") or "XXROXX").upper()` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_community_with_no_access_is_read_only` |
+| 59 | `- access = str(community.get("access") or "RO").upper()`<br>`+ access = str(community.get("access") or "ro").upper()` | survived |  |
+| 60 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = None` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_first_of_two_committed_communities_of_one_access_is_its_place` |
+| 61 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, -1) - 1` | survived |  |
+| 62 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(None, -1) + 1` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_the_first_of_two_committed_communities_of_one_access_is_its_place` |
+| 63 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, None) + 1` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 64 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(-1) + 1` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 65 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, ) + 1` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 66 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, +1) + 1` | survived |  |
+| 67 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, -2) + 1` | survived |  |
+| 68 | `- seen[access] = seen.get(access, -1) + 1`<br>`+ seen[access] = seen.get(access, -1) + 2` | survived |  |
+| 69 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 70 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append((("XXsnmpXX", access, seen[access]), str(community["ref"])))` | survived |  |
+| 71 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append((("SNMP", access, seen[access]), str(community["ref"])))` | survived |  |
+| 72 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append((("snmp", access, seen[access]), str(None)))` | killed | `tests/test_keep_device.py::TestWhatTheCaptureCannotShow::test_committed_secret_references_survive_renamed` |
+| 73 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append((("snmp", access, seen[access]), str(community["XXrefXX"])))` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 74 | `- out.append((("snmp", access, seen[access]), str(community["ref"])))`<br>`+ out.append((("snmp", access, seen[access]), str(community["REF"])))` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 75 | `- placed = {ref for _pos, ref in out}`<br>`+ placed = None` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]` |
+| 76 | `- for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "secret_refs"}):`<br>`+ for ref in hostvars.named_refs(None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 77 | `- for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "secret_refs"}):`<br>`+ for ref in hostvars.named_refs({k: v for k, v in doc.items() if k == "secret_refs"}):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 78 | `- for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "secret_refs"}):`<br>`+ for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "XXsecret_refsXX"}):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_reference_named_only_in_the_list_is_no_place` |
+| 79 | `- for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "secret_refs"}):`<br>`+ for ref in hostvars.named_refs({k: v for k, v in doc.items() if k != "SECRET_REFS"}):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_reference_named_only_in_the_list_is_no_place` |
+| 80 | `- if ref not in placed:`<br>`+ if ref in placed:` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_the_confirm_commits_the_previewed_document_as_the_person` |
+| 81 | `- out.append((("ref", ref), ref))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 82 | `- out.append((("ref", ref), ref))`<br>`+ out.append((("XXrefXX", ref), ref))` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+| 83 | `- out.append((("ref", ref), ref))`<br>`+ out.append((("REF", ref), ref))` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_shape_with_no_reference_places_nothing` |
+
+### `modules.nsot.config_check.secret_values`
+
+- Baseline: the tests passed on the file as it stands (26.6 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says`.
+- Mutants: 29, killed 26, survived 3.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- or "{{" in value or "{%" in value)`<br>`+ or "{{" in value and "{%" in value)` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 2 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`- or "{{" in value or "{%" in value)`<br>`+ return (not value.strip(MASK[:1]) or value.startswith("<") and "{{" in value or "{%" in value)` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 3 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (not value.strip(MASK[:1]) and value.startswith("<")` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 4 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (value.strip(MASK[:1]) or value.startswith("<")` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 5 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (not value.strip(None) or value.startswith("<")` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 6 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (not value.strip(MASK[:2]) or value.startswith("<")` | survived |  |
+| 7 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (not value.strip(MASK[:1]) or value.startswith(None)` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 8 | `- return (not value.strip(MASK[:1]) or value.startswith("<")`<br>`+ return (not value.strip(MASK[:1]) or value.startswith("XX<XX")` | survived |  |
+| 9 | `- or "{{" in value or "{%" in value)`<br>`+ or "XX{{XX" in value or "{%" in value)` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 10 | `- or "{{" in value or "{%" in value)`<br>`+ or "{{" not in value or "{%" in value)` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 11 | `- or "{{" in value or "{%" in value)`<br>`+ or "{{" in value or "XX{%XX" in value)` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 12 | `- or "{{" in value or "{%" in value)`<br>`+ or "{{" in value or "{%" not in value)` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 13 | `- values = []`<br>`+ values = None` | killed | `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says` |
+| 14 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = None` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 15 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub(None, line)` | killed | `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says` |
+| 16 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub("<jinja>", None)` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 17 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub(line)` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 18 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub("<jinja>", )` | killed | `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says` |
+| 19 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub("XX<jinja>XX", line)` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 20 | `- plain = _JINJA.sub("<jinja>", line)`<br>`+ plain = _JINJA.sub("<JINJA>", line)` | survived |  |
+| 21 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ None, lambda label, value, _prefix: (values.append((label, value)), value)[1])` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 22 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ plain, None)` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 23 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ lambda label, value, _prefix: (values.append((label, value)), value)[1])` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 24 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ plain, )` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 25 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ plain, lambda label, value, _prefix: None)` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 26 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ plain, lambda label, value, _prefix: (values.append(None), value)[1])` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 27 | `- plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])`<br>`+ plain, lambda label, value, _prefix: (values.append((label, value)), value)[2])` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 28 | `- return [(label, value) for label, value in values if not placeholder(value)]`<br>`+ return [(label, value) for label, value in values if placeholder(value)]` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 29 | `- return [(label, value) for label, value in values if not placeholder(value)]`<br>`+ return [(label, value) for label, value in values if not placeholder(None)]` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+
+### `modules.nsot.config_check.line_secrets`
+
+- Baseline: the tests passed on the file as it stands (27.6 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data`.
+- Mutants: 12, killed 10, survived 2.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- real = [label for label, _value in secret_values(line)]`<br>`+ real = None` | killed | `tests/test_config_check.py::test_a_plaintext_secret_fails_and_is_never_printed` |
+| 2 | `- real = [label for label, _value in secret_values(line)]`<br>`+ real = [label for label, _value in secret_values(None)]` | killed | `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says` |
+| 3 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real or bool(_HASH.search(_JINJA.sub("<jinja>", line))))` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 4 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))` | killed | `tests/test_config_check.py::test_a_placeholder_in_a_secret_position_is_no_value[snmp-server` |
+| 5 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(None))` | killed | `tests/test_config_check.py::test_a_password_hash_anywhere_fails_by_its_shape_and_is_never_printed` |
+| 6 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(None)))` | killed | `tests/test_config_check.py::test_a_capture_is_committed_whatever_intent_says` |
+| 7 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub(None, line))))` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 8 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", None))))` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 9 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub(line))))` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 10 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", ))))` | killed | `tests/test_config_check.py::test_a_good_repository_passes_with_no_secret_and_no_data` |
+| 11 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub("XX<jinja>XX", line))))` | survived |  |
+| 12 | `- return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))`<br>`+ return real, (not real and bool(_HASH.search(_JINJA.sub("<JINJA>", line))))` | survived |  |
+
+### Round 4: after the second independent review
+
+**What changed in the tier.** The second review (NOT SAFE, no secret leak) asked for one
+duplicate to be removed: `keep.values_in_clear` had its own whole-token regex. It now finds a
+value through the leak check's own search, `hostvars._locate`, which Keep reuses unchanged in
+its token rule.
+
+The check of `_locate` found a defect of its own, and fixed it. The field it names in
+`hostvars.assert_no_secret_values`' refusal was the text before the line's first colon. For a
+list item with no key, such as `- password 0 <value>` in a terminal line's settings, that text
+was the whole item, and so the refusal's words printed the very value they refused, into the
+editor's answer and into its log line (`intent edit: refused host_vars edit`).
+- Now a field is the line's key alone. A line with no key, or a key the value stands in, is
+  named `(list item)`.
+- Test: tests/test_hostvars_secrets.py `TestWhereAValueStands`, red on the code before the fix.
+
+The other secret-handling functions of the first three rounds are unchanged since.
+
+**The method.** As above. The aimed tests are tests/test_keep_device.py for `values_in_clear`,
+and tests/test_keep_device.py with tests/test_hostvars_secrets.py for `_locate`.
+- `values_in_clear`'s `text or ""` was dropped: the text is always the serialiser's string.
+- `_locate`'s run was repeated once, after its field test gained a mapping key that begins
+  with the letter its mutant strips.
+
+**The result.** Both canaries were killed, both baselines passed, both files were restored
+byte for byte, and each worktree was removed. A survivor is equivalent; its reason is with the
+operator, as above.
+
+| function | mutants | killed | survived | canary | baseline | file restored |
+|---|---|---|---|---|---|---|
+| `modules.nsot.keep.values_in_clear` | 11 | 10 | 1 | killed | passed | identical |
+| `modules.nsot.hostvars._locate` | 30 | 28 | 2 | killed | passed | identical |
+
+#### `modules.nsot.keep.values_in_clear`
+
+- Baseline: the tests passed on the file as it stands (29.6 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_a_deploy_of_the_kept_intent_sends_nothing[r2]`.
+- Mutants: 11, killed 10, survived 1.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- out = []`<br>`+ out = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 2 | `- for line in (capture or "").splitlines():`<br>`+ for line in (capture and "").splitlines():` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 3 | `- for line in (capture or "").splitlines():`<br>`+ for line in (capture or "XXXX").splitlines():` | survived |  |
+| 4 | `- for _label, value in secret_values(line):`<br>`+ for _label, value in secret_values(None):` | killed | `tests/test_keep_device.py::TestTheDeviceAsItRuns::test_kept_intent_kept_again_is_nothing_to_keep` |
+| 5 | `- if _locate(text, value):`<br>`+ if _locate(None, value):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 6 | `- if _locate(text, value):`<br>`+ if _locate(text, None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 7 | `- if _locate(text, value):`<br>`+ if _locate(value):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 8 | `- if _locate(text, value):`<br>`+ if _locate(text, ):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_only_accounts_user_is_placed_by_the_stores_name` |
+| 9 | `- out.append(redact.redact_positional(line.strip()))`<br>`+ out.append(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 10 | `- out.append(redact.redact_positional(line.strip()))`<br>`+ out.append(redact.redact_positional(None))` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 11 | `- break`<br>`+ return` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+
+#### `modules.nsot.hostvars._locate`
+
+- Baseline: the tests passed on the file as it stands (30.5 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order`.
+- Mutants: 30, killed 28, survived 2.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = None` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 2 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 3 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value) - f"(?!{_TOKEN_CHAR})")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 4 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" - re.escape(value)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 5 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 6 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(None, 1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 7 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 8 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 9 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), ):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 10 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), 2):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 11 | `- if not pattern.search(line):`<br>`+ if pattern.search(line):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 12 | `- if not pattern.search(line):`<br>`+ if not pattern.search(None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 13 | `- continue`<br>`+ break` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 14 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 15 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 16 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.rpartition(":")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 17 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition("XX:XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 18 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 19 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().lstrip("-").strip() if (colon) and False else ""` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 20 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().lstrip("-").strip() if (colon) or True else ""` | survived |  |
+| 21 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().lstrip(None).strip() if colon else ""` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 22 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().rstrip("-").strip() if colon else ""` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 23 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().lstrip("XX-XX").strip() if colon else ""` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 24 | `- head = key.strip().lstrip("-").strip() if colon else ""`<br>`+ head = key.strip().lstrip("-").strip() if colon else "XXXX"` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 25 | `- if pattern.search(head):`<br>`+ if pattern.search(None):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 26 | `- head = ""`<br>`+ head = None` | survived |  |
+| 27 | `- head = ""`<br>`+ head = "XXXX"` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_field_named_never_holds_the_value[` |
+| 28 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head and "(list item)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 29 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "XX(list item)XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 30 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "(LIST ITEM)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+
+### Round 5: after the third independent review
+
+**What changed in the tier.** The third review found that `hostvars._locate` still named part
+of a value holding a colon. `line.partition(":")` cut at the first colon even inside the value,
+so `- password 0 Pre:fix…` named `password 0 Pre`. A field is now named only when the text
+before the line's first colon is a YAML key's shape (`[A-Za-z_][A-Za-z0-9_.-]*`) and shares no
+word with the value. Anything else is `(list item)`.
+- Test: tests/test_hostvars_secrets.py
+  `test_a_value_holding_a_colon_is_never_named`, which covers IPv4 and IPv6 neighbours, a
+  quoted community, a value as a key, and a value beginning with a key-like word.
+- Test: `test_a_key_beside_a_value_holding_a_colon_is_named`.
+- Both were red on round 4's code.
+
+**The result.** The canary was killed, the baseline passed, the file was restored byte for
+byte, and the worktree was removed. A survivor is equivalent; its reason is with the operator,
+as above.
+
+| function | mutants | killed | survived | canary | baseline | file restored |
+|---|---|---|---|---|---|---|
+| `modules.nsot.hostvars._locate` | 37 | 35 | 2 | killed | passed | identical |
+
+#### `modules.nsot.hostvars._locate`
+
+- Baseline: the tests passed on the file as it stands (45.9 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order`.
+- Mutants: 37, killed 35, survived 2.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = None` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 2 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 3 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value) - f"(?!{_TOKEN_CHAR})")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 4 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" - re.escape(value)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 5 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 6 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(None, 1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 7 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 8 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 9 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), ):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 10 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), 2):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 11 | `- if not pattern.search(line):`<br>`+ if pattern.search(line):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 12 | `- if not pattern.search(line):`<br>`+ if not pattern.search(None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 13 | `- continue`<br>`+ break` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 14 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 15 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 16 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.rpartition(":")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 17 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition("XX:XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 18 | `- head = key.strip()`<br>`+ head = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 19 | `- if head.startswith("-"):`<br>`+ if head.startswith(None):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 20 | `- if head.startswith("-"):`<br>`+ if head.startswith("XX-XX"):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 21 | `- head = head[1:].strip()`<br>`+ head = None` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[an` |
+| 22 | `- head = head[1:].strip()`<br>`+ head = head[2:].strip()` | survived |  |
+| 23 | `- if (not colon or not _KEY_SHAPE.fullmatch(head)`<br>`- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ if (not colon or not _KEY_SHAPE.fullmatch(head) and set(_WORDS.findall(head)) & set(_WORDS.findall(value))):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_field_named_never_holds_the_value[` |
+| 24 | `- if (not colon or not _KEY_SHAPE.fullmatch(head)`<br>`+ if (not colon and not _KEY_SHAPE.fullmatch(head)` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_value_holding_a_colon_is_never_named[Pre:fixSecret99--` |
+| 25 | `- if (not colon or not _KEY_SHAPE.fullmatch(head)`<br>`+ if (colon or not _KEY_SHAPE.fullmatch(head)` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 26 | `- if (not colon or not _KEY_SHAPE.fullmatch(head)`<br>`+ if (not colon or _KEY_SHAPE.fullmatch(head)` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 27 | `- if (not colon or not _KEY_SHAPE.fullmatch(head)`<br>`+ if (not colon or not _KEY_SHAPE.fullmatch(None)` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 28 | `- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ or set(_WORDS.findall(head)) \| set(_WORDS.findall(value))):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 29 | `- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ or set(None) & set(_WORDS.findall(value))):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 30 | `- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ or set(_WORDS.findall(None)) & set(_WORDS.findall(value))):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 31 | `- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ or set(_WORDS.findall(head)) & set(None)):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 32 | `- or set(_WORDS.findall(head)) & set(_WORDS.findall(value))):`<br>`+ or set(_WORDS.findall(head)) & set(_WORDS.findall(None))):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 33 | `- head = ""`<br>`+ head = None` | survived |  |
+| 34 | `- head = ""`<br>`+ head = "XXXX"` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 35 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head and "(list item)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 36 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "XX(list item)XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 37 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "(LIST ITEM)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+
+### Round 6: after the fourth independent review
+
+**What changed in the tier.** The fourth review found that `_locate`'s "shares no word" test
+was case-sensitive and whole-word only. So `description: Description`, `secretval: SECRETVAL`,
+`neighbor_password: neighbor` and `pre.fix99x: fix99` each named their key. Each key was the
+value, or held part of it.
+
+The new `hostvars._resembles` compares the two lower-cased, and blanks the field when any word
+of the value is within the key or any word of the key is within the value.
+- Test: tests/test_hostvars_secrets.py `test_a_key_the_value_resembles_is_never_named`, red
+  on round 5's code.
+- `test_a_key_beside_a_value_holding_a_colon_is_named` still passes.
+
+**The result.** Both canaries were killed, both baselines passed, both files were restored
+byte for byte, and each worktree was removed. A survivor is equivalent; its reason is with the
+operator, as above. The canary row of `_resembles` names its first failing test as far as the
+harness reads it: the test's id holds a space, and the id is cut at it.
+
+| function | mutants | killed | survived | canary | baseline | file restored |
+|---|---|---|---|---|---|---|
+| `modules.nsot.hostvars._locate` | 36 | 34 | 2 | killed | passed | identical |
+| `modules.nsot.hostvars._resembles` | 10 | 10 | 0 | killed | passed | identical |
+
+#### `modules.nsot.hostvars._locate`
+
+- Baseline: the tests passed on the file as it stands (44.9 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order`.
+- Mutants: 36, killed 34, survived 2.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = None` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 2 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 3 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`- + f"(?!{_TOKEN_CHAR})")`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value) - f"(?!{_TOKEN_CHAR})")` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 4 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" - re.escape(value)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 5 | `- pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)`<br>`+ pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(None)` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 6 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(None, 1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 7 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 8 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(1):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 9 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), ):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 10 | `- for lineno, line in enumerate(text.splitlines(), 1):`<br>`+ for lineno, line in enumerate(text.splitlines(), 2):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 11 | `- if not pattern.search(line):`<br>`+ if pattern.search(line):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 12 | `- if not pattern.search(line):`<br>`+ if not pattern.search(None):` | killed | `tests/test_keep_device.py::TestEachSecretPosition::test_a_read_and_a_write_community_keep_their_references_in_any_order` |
+| 13 | `- continue`<br>`+ break` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 14 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 15 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition(None)` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 16 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.rpartition(":")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 17 | `- key, colon, _rest = line.partition(":")`<br>`+ key, colon, _rest = line.partition("XX:XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 18 | `- head = key.strip()`<br>`+ head = None` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 19 | `- if head.startswith("-"):`<br>`+ if head.startswith(None):` | killed | `tests/test_keep_device.py::TestTheClearChecks::test_a_value_is_found_only_as_a_whole_token` |
+| 20 | `- if head.startswith("-"):`<br>`+ if head.startswith("XX-XX"):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 21 | `- head = head[1:].strip()`<br>`+ head = None` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[an` |
+| 22 | `- head = head[1:].strip()`<br>`+ head = head[2:].strip()` | survived |  |
+| 23 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(head) and _resembles(head, value):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_field_named_never_holds_the_value[` |
+| 24 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon and not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_value_holding_a_colon_is_never_named[Pre:fixSecret99--` |
+| 25 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 26 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or _KEY_SHAPE.fullmatch(head) or _resembles(head, value):` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 27 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(None) or _resembles(head, value):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 28 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(None, value):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 29 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, None):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 30 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(value):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 31 | `- if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):`<br>`+ if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, ):` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 32 | `- head = ""`<br>`+ head = None` | survived |  |
+| 33 | `- head = ""`<br>`+ head = "XXXX"` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 34 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head and "(list item)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 35 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "XX(list item)XX")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+| 36 | `- return lineno, (head or "(list item)")`<br>`+ return lineno, (head or "(LIST ITEM)")` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_list_item_with_no_key_is_named_so` |
+
+#### `modules.nsot.hostvars._resembles`
+
+- Baseline: the tests passed on the file as it stands (41.2 s).
+- Canary: the body after its docstring replaced by `raise RuntimeError("the tier hand check's canary: this function must not pass")`, **killed** by `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a`.
+- Mutants: 10, killed 10, survived 0.
+
+| # | change (− before, + mutant) | outcome | killed by |
+|---|---|---|---|
+| 1 | `- head, value = head.lower(), value.lower()`<br>`+ head, value = None` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 2 | `- head, value = head.lower(), value.lower()`<br>`+ head, value = head.upper(), value.lower()` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_field_named_never_holds_the_value[` |
+| 3 | `- head, value = head.lower(), value.lower()`<br>`+ head, value = head.lower(), value.upper()` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_field_named_never_holds_the_value[` |
+| 4 | `- return (any(word in head for word in _WORDS.findall(value))`<br>`- or any(word in value for word in _WORDS.findall(head)))`<br>`+ return (any(word in head for word in _WORDS.findall(value)) and any(word in value for word in _WORDS.findall(head)))` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_a_key_the_value_resembles_is_never_named[neighbor_password:` |
+| 5 | `- return (any(word in head for word in _WORDS.findall(value))`<br>`+ return (any(None)` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 6 | `- return (any(word in head for word in _WORDS.findall(value))`<br>`+ return (any(word not in head for word in _WORDS.findall(value))` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 7 | `- return (any(word in head for word in _WORDS.findall(value))`<br>`+ return (any(word in head for word in _WORDS.findall(None))` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 8 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(None))` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+| 9 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(word not in value for word in _WORDS.findall(head)))` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
+| 10 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(word in value for word in _WORDS.findall(None)))` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |

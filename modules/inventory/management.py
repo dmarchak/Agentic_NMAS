@@ -58,6 +58,8 @@ FROM_UNRENDERED = ("not read: NetBox's answer carried no rendered config context
 MAY_HOLD = frozenset({
     "read", "capture", "rekey", "retire", "abandon",
     "seed intent", "revert intent", "decline a profile section", "undo a decline",
+    # Keep device (`nsot/keep.py`): intent from the device's own capture, in git, as Seed's.
+    "keep device",
 })
 
 #: A host has no golden and no intent (it is not a network device), so of those only the

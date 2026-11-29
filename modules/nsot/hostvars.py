@@ -329,20 +329,41 @@ MIN_CHECKABLE_SECRET = 8
 #: a longer string and is not the secret — ``Secret12`` inside ``Secret123456``
 #: is a different value, not a leak.
 _TOKEN_CHAR = r"[A-Za-z0-9_]"
+#: A YAML key as intent writes one: the only text `_locate` names as a field.
+_KEY_SHAPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
+#: The words of a text, for "shares no word with the value".
+_WORDS = re.compile(r"[A-Za-z0-9_]+")
 
 
 def _locate(text: str, value: str):
-    """``(lineno, field)`` where *value* appears as a whole token, or ``None``."""
-    import re
-
+    """``(lineno, field)`` where *value* appears as a whole token, or ``None``. The field is the
+    line's key (``options`` of ``- options: …``), named only when the text before the line's
+    first colon is a key's shape and resembles *value* in no word, case aside (no word of
+    either within the other); anything else is ``(list item)`` (the tier hand check,
+    2026-11-28: a keyless item's whole text was named, then a value holding a colon had the
+    part before it named, then a key equal to the value in another case, or holding a word of
+    it, was named, each printing the value, or part of it, in the leak refusal's words)."""
     pattern = re.compile(f"(?<!{_TOKEN_CHAR})" + re.escape(value)
                          + f"(?!{_TOKEN_CHAR})")
     for lineno, line in enumerate(text.splitlines(), 1):
         if not pattern.search(line):
             continue
-        head = line.split(":", 1)[0].strip().lstrip("-").strip()
+        key, colon, _rest = line.partition(":")
+        head = key.strip()
+        if head.startswith("-"):
+            head = head[1:].strip()
+        if not colon or not _KEY_SHAPE.fullmatch(head) or _resembles(head, value):
+            head = ""
         return lineno, (head or "(list item)")
     return None
+
+
+def _resembles(head: str, value: str) -> bool:
+    """Whether *head* and *value* share any part, case aside: a word of the value within the
+    head, or a word of the head within the value."""
+    head, value = head.lower(), value.lower()
+    return (any(word in head for word in _WORDS.findall(value))
+            or any(word in value for word in _WORDS.findall(head)))
 
 
 def list_name_for_repo(repo: str) -> str:

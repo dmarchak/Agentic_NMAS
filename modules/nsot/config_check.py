@@ -544,14 +544,38 @@ def _check_device(run: _Run, device: str, intent: dict, entry: dict, profile_doc
             golden_rel, device=device)
 
 
-def _check_secrets(run: _Run, rels: list) -> None:
-    """No value in a secret position in any file but the goldens."""
+def secret_values(line: str) -> list:
+    """``[(label, value)]``: each real value in a secret position on *line* (redaction's own
+    positions, `redact.replace_positional_values`; a placeholder, a mask or a template
+    expression is none). In memory only: a caller returns the labels, never a value."""
     from modules import redact
     from modules.nsot.render_artifact import MASK
 
     def placeholder(value: str) -> bool:
         return (not value.strip(MASK[:1]) or value.startswith("<")
                 or "{{" in value or "{%" in value)
+
+    values = []
+    # A template's expression is one token, never a value: `snmp-server host
+    # {{ h.address }} {{ h.community }}` reads `{{` as the host otherwise.
+    plain = _JINJA.sub("<jinja>", line)
+    redact.replace_positional_values(
+        plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])
+    return [(label, value) for label, value in values if not placeholder(value)]
+
+
+def line_secrets(line: str) -> tuple:
+    """``(labels, hashed)`` for one line of a file that must hold no secret value: the label of
+    each real value in a secret position (`secret_values`), and whether a password hash stands
+    where no keyword marks a secret (by its shape). THE per-line test: this check's and Keep's
+    (`nsot/keep.py`). Labels only, never a value."""
+    real = [label for label, _value in secret_values(line)]
+    return real, (not real and bool(_HASH.search(_JINJA.sub("<jinja>", line))))
+
+
+def _check_secrets(run: _Run, rels: list) -> None:
+    """No value in a secret position in any file but the goldens."""
+    from modules import redact
 
     for rel in rels:
         if rel.startswith("golden/") or rel.startswith(".git/"):
@@ -569,19 +593,13 @@ def _check_secrets(run: _Run, rels: list) -> None:
             continue                            # binary: nothing typed into it
         found = 0
         for n, line in enumerate(text.splitlines(), 1):
-            values = []
-            # A template's expression is one token, never a value: `snmp-server host
-            # {{ h.address }} {{ h.community }}` reads `{{` as the host otherwise.
-            plain = _JINJA.sub("<jinja>", line)
-            redact.replace_positional_values(
-                plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])
-            real = [label for label, value in values if not placeholder(value)]
+            real, hashed = line_secrets(line)
             if real:
                 found += 1
                 run.add("secrets", "fail", f"a value in a secret position ({', '.join(real)}): "
                         f"{redact.redact_positional(line.strip())}. Commit a secret "
                         "reference; the value belongs in the credential store", rel, n)
-            elif _HASH.search(plain):
+            elif hashed:
                 # A hash where no keyword marks a secret (a YAML value, a comment): found by
                 # its SHAPE, which needs no value, so it runs on a bare checkout (B8).
                 found += 1

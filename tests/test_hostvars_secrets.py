@@ -115,6 +115,64 @@ class TestStaging:
         assert moved["lab:s1:snmp_community_ro"] == "plaintext"
 
 
+class TestWhereAValueStands:
+    """`hostvars._locate`, the leak check's and Keep's whole-token search: the line and the field
+    a refusal names (the tier hand check, 2026-11-28: the field was pinned by no test)."""
+
+    def test_the_line_and_its_key_are_named(self):
+        text = "hostname: r9\nsnmp:\n  - options: version 2c __secret__:x Secret12345\n"
+        assert hostvars._locate(text, "Secret12345") == (3, "options")
+        assert hostvars._locate("Xkey: Secret12345\n", "Secret12345") == (1, "Xkey")
+
+    def test_a_list_item_with_no_key_is_named_so(self):
+        assert hostvars._locate("lines:\n- Secret12345 here\n", "Secret12345") == (
+            2, "(list item)")
+
+    @pytest.mark.parametrize("line", ["- password 0 Secret12345", "  - Secret12345: x",
+                                      "- key Secret12345 x: y"])
+    def test_the_field_named_never_holds_the_value(self, line):
+        """The leak refusal names the field: a field holding the value would print it."""
+        lineno, field = hostvars._locate("a: 1\n" + line + "\n", "Secret12345")
+        assert (lineno, field) == (2, "(list item)")
+
+    COLON = "Pre:fixSecret99"
+
+    @pytest.mark.parametrize("value, line", [
+        (COLON, f"- password 0 {COLON}"),
+        (COLON, f"- 'snmp-server community {COLON} RO'"),
+        (COLON, f"- neighbor 192.0.2.1 password 0 {COLON}"),
+        (COLON, f"- neighbor 2001:DB8::1 password 0 {COLON}"),
+        (COLON, f"{COLON}: y"),
+        ("ntp:x9Secret", "- ntp:x9Secret here"),
+        ("ntp:x9Secret", "ntp:x9Secret: y"),
+    ])
+    def test_a_value_holding_a_colon_is_never_named(self, value, line):
+        """A value holding a colon: the text before its colon is no key, and no field named
+        shares a word with the value (IPv4 and IPv6 neighbours alike)."""
+        lineno, field = hostvars._locate("a: 1\n" + line + "\n", value)
+        assert (lineno, field) == (2, "(list item)")
+
+    @pytest.mark.parametrize("line, value", [
+        ("description: Description", "Description"),
+        ("secretval: SECRETVAL", "SECRETVAL"),
+        ("neighbor_password: neighbor", "neighbor"),
+        ("pre.fix99x: fix99", "fix99"),
+    ])
+    def test_a_key_the_value_resembles_is_never_named(self, line, value):
+        """A key equal to the value in another case, holding it, or held by it is not named:
+        naming it would print the value, or part of it (case and substrings alike)."""
+        assert hostvars._locate(line + "\n", value) == (1, "(list item)")
+
+    def test_a_key_beside_a_value_holding_a_colon_is_named(self):
+        assert hostvars._locate(f"options: version 2c {self.COLON}\n", self.COLON) == (
+            1, "options")
+        assert hostvars._locate("neighbor: 2001:DB8::1 password 0 Pre:fixSecret99\n",
+                                self.COLON) == (1, "neighbor")
+
+    def test_a_value_inside_a_longer_token_is_not_found(self):
+        assert hostvars._locate("a: Secret12345_b\nb: xSecret12345\n", "Secret12345") is None
+
+
 class TestCommittedIntentNeverHoldsASecretValue:
     """The masking contract, at the one place that writes to git.
 

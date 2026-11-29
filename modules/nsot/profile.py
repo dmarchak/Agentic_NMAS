@@ -41,8 +41,8 @@ THE MERGE, stated once:
 
 Every device value that DIFFERS from the profile's is an override, reported by
 `overrides()` so a screen can draw it. A device value EQUAL to the profile's
-is inherited, and `strip_inherited()` drops it at seed and extraction (one
-owner).
+is inherited, and `strip_inherited()` drops it (one owner): Keep device calls it
+(`nsot/keep.py`); seed and extraction do not (C4364).
 """
 
 import copy
@@ -287,11 +287,29 @@ def without(intent: dict, data: dict) -> dict:
     return out
 
 
-def strip_inherited(intent: dict, doc: dict, platform: str, role: str) -> dict:
-    """ONE OWNER at seed and extraction: every device value EQUAL to the
-    profile's is dropped (the device inherits it); a differing value stays,
-    an override. Containers left empty keep their empty skeleton, the shape
-    the parsers emit."""
+def strip_inherited(intent: dict, doc: dict, platform: str, role: str, whole=()) -> dict:
+    """ONE OWNER: every device value EQUAL to the profile's is dropped (the device
+    inherits it); a differing value stays, an override. Judged by the profile's
+    own merge (`_overlay`): a list `KEYED_LISTS` names entry by entry, any other
+    list whole. Containers left empty keep their empty skeleton, the shape the
+    parsers emit; a mapping at a path in *whole* is one value (`strip_given`).
+    Keep device calls it (`nsot/keep.py`); seed and extraction do not (C4364)."""
+    out = copy.deepcopy(intent or {})
+    for _name, data in sections_for(doc, platform, role, intent).items():
+        out = strip_given(out, data, whole=whole)
+    return out
+
+
+def strip_given(intent: dict, given: dict, keyed: dict = None, whole=()) -> dict:
+    """*intent* (a copy) with every value EQUAL to the one *given* sets at the same path
+    dropped, an empty skeleton of its type left in its place: the rule `strip_inherited`
+    applies per profile section, and Keep applies to all a device inherits (its network's
+    layers and profile, `nsot/keep.py`). A list *keyed* names (default `KEYED_LISTS`, a dotted
+    path to its entry's key) is judged entry by entry: an entry equal to the given one is
+    inherited; a differing one stays. A mapping at a path in *whole* is one value: dropped
+    when equal, kept whole when not (a block that is whole or absent, such as the syslog
+    block, `hostvars.syslog_block_problems`)."""
+    keyed = KEYED_LISTS if keyed is None else keyed
     out = copy.deepcopy(intent or {})
 
     def drop(pdata, node, path=""):
@@ -301,18 +319,20 @@ def strip_inherited(intent: dict, doc: dict, platform: str, role: str) -> dict:
             if k not in node:
                 continue
             p = f"{path}.{k}" if path else k
-            if isinstance(pv, dict) and isinstance(node[k], dict):
+            if p in whole:
+                if node[k] == pv:
+                    node[k] = {} if isinstance(pv, dict) else type(pv)()
+            elif isinstance(pv, dict) and isinstance(node[k], dict):
                 drop(pv, node[k], p)
-            elif p in KEYED_LISTS and isinstance(pv, list) and isinstance(node[k], list):
-                # Entry by entry: an entry equal to the profile's is inherited;
+            elif p in keyed and isinstance(pv, list) and isinstance(node[k], list):
+                # Entry by entry: an entry equal to the given one is inherited;
                 # a differing one, and every per-device one, stays.
-                key = KEYED_LISTS[p]
+                key = keyed[p]
                 theirs = {key(e): e for e in pv}
                 node[k] = [e for e in node[k] if theirs.get(key(e)) != e]
             elif node[k] == pv:
                 node[k] = [] if isinstance(pv, list) else ({} if isinstance(pv, dict) else "")
-    for _name, data in sections_for(doc, platform, role, intent).items():
-        drop(data, out)
+    drop(given or {}, out)
     return out
 
 

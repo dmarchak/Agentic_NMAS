@@ -156,7 +156,14 @@ def entry_for(list_name: str, device: dict) -> dict:
             "missing": [m["line"] for m in details.get("missing", [])],
             "extra": [e["line"] for e in details.get("extra", [])],
             "secret_refs": sorted((host_vars.get("secrets") or {}).keys()),
-            "_host_vars": host_vars}
+            # The golden's commit, whole: what Keep's confirm binds the golden by, never a hash
+            # over its text, which holds its secrets (kept off the drawn entry, as Seed's card
+            # draws `golden`).
+            "_golden_commit": record.get("commit") or "",
+            "_host_vars": host_vars,
+            # The golden's text (it holds secret values): for Keep's check that none of its
+            # values reaches intent in clear, in memory only; `public` strips it.
+            "_golden": record["text"]}
 
 
 def public(entry: dict) -> dict:
