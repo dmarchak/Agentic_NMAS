@@ -224,7 +224,8 @@ def automatic(key):
     key = str(key)[:64]
     try:
         # The card's Promote's own path (C4261): bound to the line Set Automatic… drew.
-        e = promote_bound(ref.name, key, (request.form.get("runs_on") or "").strip())
+        e = promote_bound(ref.name, key, (request.form.get("runs_on") or "").strip(),
+                          accepted=(request.form.get("risk") or "").strip())
     except S.Refused as exc:
         return _how(ref.name, key, 403 if "may not" in str(exc) or "does not hold" in str(exc)
                     or "verified person" in str(exc) else 409, level="danger",

@@ -369,6 +369,19 @@ def _source_of(network: str, f: dict) -> str:
 
 # ── The list ─────────────────────────────────────────────────────────────────────────────────
 
+def _approved_by(f: dict) -> str:
+    """Who approved the Automatic fix *f*, and how (C4366, the review's L5): its risk accepted
+    by a person's press, saving it, or setting it Automatic."""
+    took = f.get("risk_accepted") or {}
+    if took.get("by"):
+        return (f"set Automatic by {_people(took['by'])}, who accepted its risk: it runs on "
+                f"{took.get('scope') or 'its ports'}")
+    if f.get("promoted_at") and f.get("promoted_at") == f.get("saved_at"):
+        return (f"saved by {_people(f.get('promoted_by') or f.get('saved_by'))}, and saving it "
+                "was the approval")
+    return f"set Automatic by {_people(f.get('promoted_by'))}"
+
+
 def _saved_rows(network: str, runs, capped, deleted: bool = False) -> list:
     """The network's saved fixes as rows; with *deleted*, its deleted ones instead."""
     from modules.nsot import saved_plans as S
@@ -386,8 +399,7 @@ def _saved_rows(network: str, runs, capped, deleted: bool = False) -> list:
             words, badge = "Deleted", "muted"
         rec = record_of(network, [key], f.get("track") or (), runs=runs, capped=capped)
         hover = {"automatic": "Runs by itself on a matching incident while self-healing is in "
-                              f"Auto; saved by {_people(f.get('promoted_by') or f.get('saved_by'))}"
-                              ", and saving it was the approval",
+                              f"Auto; {_approved_by(f)}",
                  "matched": "Offered on a matching incident; self-healing records what it "
                             "would do there and changes nothing by itself",
                  "manual": "Never by itself: a person presses Run… on its page"}[how]
@@ -664,13 +676,14 @@ def _does(o: dict, f: dict, t) -> str:
 
 
 def _scope(f: dict) -> str:
-    """Which ports a fix runs on, from its own match, for a condition whose problem names the
-    port's role (`problem.PORT_ROLE_CONDITIONS`): ", a fix for access ports" or ", a fix for
-    any port"; ``""`` otherwise (`saved_plans.port_scope`'s words). Two fixes for one problem
+    """Which ports a fix runs on, from its own match, for a fix that acts on a port
+    (`saved_plans.acts_on_a_port`: its plan takes an interface): ", a fix for access ports" or
+    ", a fix for any port"; ``""`` otherwise (`saved_plans.port_scope`'s words). Two fixes for
+    one problem
     then read apart on the incident's card (the review of C4301 to C4304)."""
     from modules.nsot import saved_plans as S
 
-    scope = S.port_scope((f or {}).get("match") or {})
+    scope = S.port_scope(f or {})
     return f", a fix for {scope}" if scope else ""
 
 
@@ -784,11 +797,16 @@ def page(network: str, key: str) -> dict:
     if how == "manual" and not by_run:
         said = ("runs as a step of a plan a person approves by its hash; Run… here cannot "
                 "fill all it takes")
-    elif how == "manual" and S.automatic_refusal(f):
-        # C4311, C4312: never Automatic by the allowlist; a stored one made Manual says so.
-        said = (("was Automatic; " + S.RULED_WHY if f.get("manual_by_rule") else
-                 "runs only when a person presses Run…; never Automatic: only a fix for "
-                 "access ports may be"))
+    elif how == "manual" and f.get("manual_by_rule"):
+        # C4311: a stored fix the 2026-11-28 rule made Manual says so, and (C4366) that a
+        # person may make it Automatic again.
+        said = "was Automatic; " + S.ruled_words(f)
+    elif (how == "manual" and f.get("match") and S.automatic_risk(f)
+          and not f.get("held_manual")):
+        # C4366: Automatic only by a person accepting its risk, said where it is set.
+        said = ("runs only when a person presses Run…; Set Automatic… makes it run by itself "
+                f"once a person accepts its risk: it runs on {S.port_scope(f)}, not "
+                "only access ports")
     elif how == "manual" and f.get("held_manual"):
         said = (f"was Automatic; Manual only until version {f['held_manual'].get('version')} "
                 "has a verified run, then it can be set Automatic again")
@@ -869,19 +887,19 @@ def page(network: str, key: str) -> dict:
 
 def automatic_offer(network: str, key: str) -> dict:
     """Whether Set Automatic… (Make this fix automatic? on an incident's card) is drawn for the
-    saved fix *key* at all: ``{"offer", "never"}``, *offer* for a matched fix of *network* not
-    in Auto whose match may be Automatic, *never* why not when its match leaves the port's role
-    unset (`saved_plans.automatic_refusal`). The first half of `automatic_form`, read with no
-    other record: the incident's card (modules/fixit/, which reaches no device or job, not even
-    by a read's reference, tests/test_fixit_incident.py) carries this; `with_automatic` adds
-    the rest where the card is drawn. A read."""
+    saved fix *key* at all: ``{"offer", "risk"}``, *offer* for a matched fix of *network* not
+    in Auto (any port role, C4366: the operator, 2026-11-29, "Any port fix is eligible for
+    automated code (not just access) as long as its human approved first"), *risk* the risk
+    its press accepts (`saved_plans.automatic_risk`, ``""`` for none). The first half of
+    `automatic_form`, read with no other record: the incident's card (modules/fixit/, which
+    reaches no device or job, not even by a read's reference, tests/test_fixit_incident.py)
+    carries this; `with_automatic` adds the rest where the card is drawn. A read."""
     from modules.nsot import saved_plans as S
 
     f = S.fixes(network).get(key) or {}
     if not f or not f.get("match") or f.get("mode") == "auto" or f.get("network") != network:
-        return {"offer": False, "never": ""}
-    never = S.automatic_refusal(f)
-    return {"offer": not never, "never": never}
+        return {"offer": False, "risk": ""}
+    return {"offer": True, "risk": S.automatic_risk(f)}
 
 
 def with_automatic(network: str, x: dict, who: dict) -> dict:
@@ -905,18 +923,20 @@ def automatic_form(network: str, key: str, who: dict, *, press: str = "") -> dic
     """Set Automatic… for a matched fix held Manual only or in Dry run (the operator,
     2026-11-16: "can be set Automatic after its first verified run"), and the incident card's
     Make this fix automatic? (C4304, *press* its words): ``{"offer", "right", "ran", "why",
-    "version", "never", "then"}``, *offer* whether it is drawn, *right* the viewer's refusal
-    for the self-healing right (the AI none), *ran* the verified run of its version now
-    (`saved_plans.verified_run`) or ``{}`` with *why*; *never* why it is never offered
-    (`saved_plans.automatic_refusal`: a match on any port), *offer* then False; *then* what
-    the fix would do by itself once Automatic, in words. A read."""
+    "version", "then", "runs_on", "runs_on_words", "risk", "risk_words"}``, *offer* whether it
+    is drawn, *right* the viewer's refusal for the self-healing right (the AI none), *ran* the
+    verified run of its version now (`saved_plans.verified_run`) or ``{}`` with *why*; *then*
+    what the fix would do by itself once Automatic, in words; *risk_words* the risk its press
+    accepts for a match that is not access ports (C4366, `saved_plans.automatic_risk`, said
+    before the press) and *risk* the digest the press sends back (`saved_plans.promote_line`).
+    A read."""
     from modules import identity
     from modules.nsot import saved_plans as S
 
     first = automatic_offer(network, key)
     if not first["offer"]:
-        return {"offer": False, "right": "", "ran": {}, "why": "", "version": 0,
-                "never": first["never"], "then": ""}
+        return {"offer": False, "right": "", "ran": {}, "why": "", "version": 0, "then": "",
+                "risk": "", "risk_words": ""}
     f = S.fixes(network).get(key) or {}
     n = S.versions(f)[-1]["version"]
     ran = S.verified_run(network, f)
@@ -924,7 +944,7 @@ def automatic_form(network: str, key: str, who: dict, *, press: str = "") -> dic
             f"({fixes_words(f)}) while {network}'s self-healing is in Auto")
     # What it runs on now, said before the press and bound to it (C4261): *runs_on* the
     # digest the form sends, *runs_on_words* the line.
-    return {"offer": True, "version": n, "ran": ran, "never": "", "then": then,
+    return {"offer": True, "version": n, "ran": ran, "then": then,
             **S.promote_line(network, key, press=press),
             "right": (identity.ai_acting_refusal("set a fix Automatic")
                       or identity.right_refusal("self_healing", **who)),

@@ -91,11 +91,21 @@ A Manual only or Dry run fix's row offers **Make this fix automatic?**: what the
 do by itself, which open incidents it would run on now, and **Make it automatic**, which binds
 those incidents (a list that moved since it was drawn is refused, naming both) and promotes the
 fix through the one promotion path a fix page's Set Automatic… takes. It waits for a verified
-run of the fix's current version, takes the self-healing right, and is offered only for a fix
-whose match names access ports (the operator's ruling of 2026-11-28: an allowlist): a fix for
-trunk or routed ports, any port (no role named) or a role Mercury does not recognise is always
-Manual. Mercury refuses that promotion itself, since an err-disable on an uplink is a loop or
-a rogue switch and must never be re-enabled automatically.
+run of the fix's current version and takes the self-healing right. Any port fix may be made
+Automatic, but only by a person (the operator's ruling of 2026-11-29: "Any port fix is
+eligible for automated code (not just access) as long as its human approved first. That is
+risk assumed by a person."). For a port fix (its plan acts on an interface, whatever problem
+it matches) whose match is not access ports (trunk or routed ports, any port with no role
+named, a role Mercury does not recognise; a stuck, flapping, shut or down port, or a
+neighbour's problem, names no role), the menu also states **the risk**: it would run by
+itself on those ports, uplinks among them, where acting with no one pressing Run can cut off
+everything beyond the port, with the problem's own reason (an err-disable on an uplink is a
+loop or a rogue switch; a flapping uplink is a failing link or a loop). Pressing Make it
+automatic accepts that risk: the press is bound to the statement it drew, that fix and its
+version; a promotion that accepted none (or another fix's, or an older version's) is refused,
+and the fix keeps who accepted it, when, and the statement. Nothing in Mercury makes a fix
+Automatic by itself: a fix stored Automatic with no person recorded as making it so, or a
+port fix with no person's accepted risk, reads Manual only and runs nothing.
 
 ## Start AI troubleshooting {#start}
 

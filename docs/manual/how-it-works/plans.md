@@ -124,14 +124,29 @@ names how many other open incidents Save runs it on and their devices ("Save run
 other open incidents, on edge1 and edge2"; "once self-healing is on" while it is not in Auto), read
 from the same selection the retry below makes. **Customize…** holds the same form
 with **Dry run** as a choice; untick a field of the match, or tick Dry run, and that line is
-redrawn at once for what Save will then send. Only a fix for access ports may be Automatic
-(the operator's ruling of 2026-11-28, an allowlist): a match for an err-disabled port that
-names trunk or routed ports, or leaves the port role unticked (any port, an uplink's too), or
-names a role Mercury does not recognise, is saved **Manual only**, never Automatic, and the
-line says so before you press ("Saved Manual only: a fix for trunk ports is never automatic,
-so it runs only when a person presses Run"). A fix stored Automatic before the rule reads
-Manual only at once and is converted to Manual only, the change recorded on the fix as
-Mercury's under that ruling; its run, if one is ever started, is refused, naming why. **Not now** puts the offer off for this incident, saving nothing,
+redrawn at once for what Save will then send. A fix is a **port fix** when its plan acts on an
+interface (it takes an interface parameter), whatever problem it matches. Save makes
+Automatic only a port fix for access ports, or a fix that acts on no port. Any other port fix
+may be Automatic too, but only by a person accepting its risk (the operator's ruling of
+2026-11-29, replacing 2026-11-28's access-only rule: "Any port fix is eligible for automated
+code (not just access) as long as its human approved first. That is risk assumed by a person.
+It should never be implemented automatically without human approval."): a port fix whose
+match names trunk or routed ports, leaves the port role unticked or has none to tick (any
+port, an uplink's too; a stuck, flapping, shut or down port, or a neighbour's problem, names
+no role), or names a role Mercury does not recognise, is saved **Manual only**, and the line
+says so before you press ("Saved Manual only: a fix for trunk ports is made automatic only by
+a person accepting its risk, with Promote… once it is saved"). Its **Promote…** (and Make
+this fix automatic?, and a fix page's Set Automatic…) states the risk, that it would run by
+itself on those ports, uplinks among them, with the problem's own reason, and its press
+accepts it: bound to that statement, that fix and its version, kept on the fix with who and
+when, and refused if it accepted none, or another fix's or version's. A port fix stored
+Automatic with no person's accepted risk (one the 2026-11-28 rule converted, or one a Save
+made Automatic before 2026-11-29) reads Manual only, the change recorded once on the fix as
+Mercury's under the ruling that converted it, and its run, if one is ever started, is
+refused, naming why; Set Automatic… makes it Automatic again, stating the risk. Nothing in
+Mercury makes a fix Automatic by itself: a fix stored Automatic with no person recorded as
+promoting it reads Manual only the same way and runs nothing, and a press by Mercury's own
+name is refused at the press. **Not now** puts the offer off for this incident, saving nothing,
 and the card then says so in one line with **Save this fix…**, which shows the offer again.
 Save saves what the card drew: if another fix verified on the incident, its problem's match
 moved, or the other open incidents its line names changed, between the card being drawn and

@@ -44,7 +44,16 @@ would then do by itself in the incident card's words (`fix_page.automatic_form`'
 same fact, one wording. No other region moves. Compared by the template's diff and
 tests/test_fix_choice.py, not by new shots. Templates sha256 before:
 `239a207f452d8a6ba63ca4fa3be3f6ba434e58da467d5dd76bca83bbb6285f3f`.
-Templates sha256: `ba0a17635648de11b61f1395be13684dab7a011e2faadfa10060ae335c504a69`
+Compared again 2026-11-29 (C4366, the operator's ruling of 2026-11-29, replacing 2026-11-28's
+access-only rule): the muted "Set Automatic… is not offered" line is gone, since every matched
+fix's How it runs offers Set Automatic…; for a fix whose match is not access ports its form
+draws one more line under what it runs on, "The risk: It runs by itself on <scope>, not only
+access ports, so on uplinks too: …; making it Automatic, you accept that risk.", its digest a
+hidden field the press sends (a deviation from board fix-bpdu-guard, logged: "Set Automatic…
+states the risk its press accepts for a fix that is not access ports"). No other region moves.
+Compared by the template's diff and tests/test_fix_choice.py, not by new shots. Templates
+sha256 before: `ba0a17635648de11b61f1395be13684dab7a011e2faadfa10060ae335c504a69`.
+Templates sha256: `6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with

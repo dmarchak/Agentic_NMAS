@@ -48,6 +48,12 @@
         {%- if auto.ran %}
         <p>Version {{ auto.version }} verified on run <span class="mono">{{ auto.ran.id[-8:] }}</span>{% if auto.ran.at %}, {{ clock(auto.ran.at, 'date') }}{% endif %}. {{ auto.then }}, on your standing approval of this version's plan.</p>
         <p class="small" data-runs-on="automatic"><input type="hidden" name="runs_on" value="{{ auto.runs_on }}">{{ auto.runs_on_words }}.</p>
+        {%- if auto.risk_words %}
+        {#- C4366 (the operator, 2026-11-29): a fix for any port but access ports is made
+            Automatic only by a person accepting its risk, stated here and bound to the press
+            (`saved_plans.promote` reads it again). -#}
+        <p class="small" data-risk="automatic"><input type="hidden" name="risk" value="{{ auto.risk }}"><strong>The risk:</strong> {{ auto.risk_words | capital }}.</p>
+        {%- endif %}
         {%- else %}
         <p>Not yet: {{ auto.why }}.</p>
         {%- endif %}
@@ -55,9 +61,6 @@
         <span class="op-act"><button type="submit" class="btn btn-small" data-op="plans" hx-disabled-elt="this"{% if auto.right or not auto.ran %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Set Automatic</span><span class="op-busy">Setting…</span></button>{{ how('plans', compact=True, op='setting a fix Automatic') }}</span>
       </form>
     </details>
-  {%- elif auto is defined and auto and auto.never and not p.deleted %}
-    {#- C4304: never offered for a fix whose match leaves the port's role unset, said why. -#}
-    <p class="small muted" data-never-automatic>Set Automatic… is not offered: {{ auto.never }}.</p>
   {%- endif %}
   </details>
   {#- Delete… (or Restore…) as a visible secondary control, outside the fold (C3859, the

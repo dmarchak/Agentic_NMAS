@@ -132,7 +132,7 @@ def runs_on(incident):
         on = {"count": 0, "devices": [], "words": f"Couldn't load: {o['why']}"}
     else:
         on = S.runs_on(network, S.kept_match(o["match"], lambda k: args.get(f"keep_{k}") == "1"),
-                       incident, dry_run=args.get("dry_run") == "1")
+                       incident, dry_run=args.get("dry_run") == "1", parameters=o["parameters"])
     return _strict(render_template("v2/_saved_plans_runs_on.html", incident=incident,
                                    on=_line(on)))
 
@@ -153,7 +153,7 @@ def save_script(incident):
     match = S.kept_match(o["match"], lambda k: form.get(f"keep_{k}") == "1")
     # C4050: the other open incidents it runs on are those its line named, or nothing is saved.
     dry_run = form.get("dry_run") == "1"
-    on = S.runs_on(network, match, incident, dry_run=dry_run)
+    on = S.runs_on(network, match, incident, dry_run=dry_run, parameters=o["parameters"])
     posted = (form.get("runs_on") or "").strip()
     if posted != on["digest"]:
         return _draw(network, incident, 409, level="danger", words=(
@@ -185,10 +185,12 @@ def save_script(incident):
         retry.run_soon(network, "script_saved", script=e["key"],
                        instance=f"{e['key']}:{e.get('saved_at') or ''}", how="saved",
                        by=_who()["actor"], only=on["ids"])
-    kept = S.automatic_refusal(e) if e.get("mode") == S.MANUAL else ""
-    if kept:
-        # C4306: saved, but Manual only, said in place (its line said so before the press).
-        return _draw(network, incident, level="ok", words=f"Saved Manual only: {kept}")
+    if e.get("mode") == S.MANUAL and S.automatic_risk(e) and not dry_run:
+        # C4306, C4366: saved, but Manual only, said in place (its line said so before the
+        # press): its risk is a person's to accept, in its own press.
+        return _draw(network, incident, level="ok", words=(
+            f"Saved Manual only: {e['name']} matches {S.port_scope(e)}, not only access "
+            "ports, so it runs by itself only once a person accepts that risk with Promote…"))
     return _draw(network, incident)
 
 
@@ -229,7 +231,8 @@ def promote(incident):
     on_card = form.get("view") == "fixit"
     try:
         e = promote_bound(network, (form.get("key") or "").strip(),
-                          (form.get("runs_on") or "").strip(), incident)
+                          (form.get("runs_on") or "").strip(), incident,
+                          accepted=(form.get("risk") or "").strip())
     except S.Refused as exc:
         if on_card:
             return _on_card(network, incident, 403 if "does not hold" in str(exc)
@@ -255,14 +258,17 @@ def _on_card(network: str, incident: str, code: int = 200, **answer):
     return _section(network, found, code, **answer)
 
 
-def promote_bound(network: str, key: str, posted: str, incident: str = ""):
+def promote_bound(network: str, key: str, posted: str, incident: str = "", *,
+                  accepted: str = ""):
     """THE one path a promotion takes (the card's Promote and a fix page's Set Automatic…,
     C4261): the open incidents it runs on now, as its line named them before the press
     (`saved_plans.promote_line`, *posted* its digest), are read again and a moved or unread
-    list refuses before anything changes; then the promotion, and the retry pass of its open
-    matches whose fixes failed (C3805, the retry policy, the operator, 2026-11-16), keyed by
-    this promotion and run only on the incidents named (`retry.run`'s *only*, C4050).
-    Returns the promoted fix; raises `saved_plans.Refused` naming why."""
+    list refuses before anything changes; then the promotion, *accepted* the digest of the
+    risk its press stated and the person accepted (C4366, `saved_plans.promote` reads it again
+    under the store's lock), and the retry pass of its open matches whose fixes failed (C3805,
+    the retry policy, the operator, 2026-11-16), keyed by this promotion and run only on the
+    incidents named (`retry.run`'s *only*, C4050). Returns the promoted fix; raises
+    `saved_plans.Refused` naming why."""
     from modules.heal import retry
     from modules.nsot import saved_plans as S
 
@@ -277,7 +283,7 @@ def promote_bound(network: str, key: str, posted: str, incident: str = ""):
     if on["unread"]:
         raise S.Refused(f"{on['words']}, so {press} cannot name what it would run on; read it "
                         "again; nothing was changed")
-    e = S.promote(key, network=network, **_who())
+    e = S.promote(key, network=network, accepted=accepted, **_who())
     retry.run_soon(network, "script_saved", script=e["key"],
                    instance=f"{e['key']}:{e.get('promoted_at') or ''}", how="promoted",
                    by=_who()["actor"], only=on["ids"])

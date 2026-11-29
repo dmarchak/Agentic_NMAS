@@ -92,10 +92,10 @@ CONDITIONS = {
 UNCONFIRMED = ("err_disable_reported",)
 MATCHABLE = tuple(c for c in CONDITIONS if c not in UNCONFIRMED)
 #: The conditions whose classification names the port's role (``port_role``, from the port's
-#: mode: `heal.errdisable.problem_fields`). A saved fix for one of them is made Automatic only
-#: when its match names that role (C4304, the operator, 2026-11-27: "never offered for a fix
-#: whose port role is unset (any port), since an uplink err-disable must never be re-enabled
-#: automatically"; `saved_plans.automatic_refusal`).
+#: mode: `heal.errdisable.problem_fields`): the reach of the operator's ruling of 2026-11-28
+#: (C4312, access-only Automatic), replaced on 2026-11-29 (C4366); a stored fix that ruling
+#: made Manual only says so by it (`saved_plans.ruled_words`). Which fixes are port fixes is
+#: one definition, `saved_plans.acts_on_a_port` (C4366).
 PORT_ROLE_CONDITIONS = ("err_disabled",)
 
 #: Every signal kind Mercury raises, to its problem's condition: the heal's trigger kinds, the

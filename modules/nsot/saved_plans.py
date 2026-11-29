@@ -681,6 +681,11 @@ def save_fix(network: str, *, run_id: str, name: str, actor: str, actor_verified
                                  actor_verified=actor_verified, person=person)
     if why:
         raise Refused(why)
+    if match and not dry_run and _not_a_person(actor):
+        # C4366 (the review's L3): a Save that would make a fix Automatic names a person, or
+        # every fire of it would be refused while it read Automatic.
+        raise Refused(f"Refused: {actor or 'nobody'} is no person, and a fix is made Automatic "
+                      "only by a person's press; nothing was saved")
     if match:
         why = match_refusal(match)
         if why:
@@ -711,11 +716,12 @@ def save_fix(network: str, *, run_id: str, name: str, actor: str, actor_verified
                       **({"incident": str(incident)[:64]} if incident else {})}, "track": []}
     if match:
         e["mode"] = "dry_run"
-        if not dry_run and automatic_refusal(e):
-            # C4306 (the review of C4304): a match on any port is never saved Automatic: it is
-            # saved Manual only, and the card said so before the press (`runs_on`'s *manual*).
-            # A save of a run already saved (`_again`) takes this entry's mode, so it never
-            # raises such a fix to Automatic either.
+        if not dry_run and automatic_risk(e):
+            # C4306, C4366: a match that is not access ports has a risk a person accepts in
+            # its own press (`promote`'s *accepted*), so Save saves it Manual only, said on the
+            # card before the press (`runs_on`'s *manual*). A save of a run already saved
+            # (`_again`) takes this entry's mode, so it never raises such a fix to Automatic
+            # either.
             e["mode"] = MANUAL
         elif not dry_run:
             # As `promote` binds it: the person, when, and the plan's digest.
@@ -738,84 +744,222 @@ def save_script(network: str, *, run_id: str, name: str, match: dict, fills: dic
                     actor_verified=actor_verified, person=person, incident=incident)
 
 
-#: The port roles whose fix may be Automatic, an ALLOWLIST (the operator's ruling,
-#: 2026-11-28, OPERATOR.md#automatic-port-roles, C4312: "Automatic only for access-port fixes.
-#: Write it as an allowlist: access may be Automatic; trunk, routed, unset and any unrecognised
-#: role are always Manual. One rule in the single guard").
-AUTOMATIC_PORT_ROLES = ("access",)
+#: The port roles whose fix a person's Save makes Automatic with no risk to accept (the
+#: operator's ruling of 2026-11-29, C4366, replacing 2026-11-28's access-only allowlist, C4312:
+#: "Any port fix is eligible for automated code (not just access) as long as its human approved
+#: first. That is risk assumed by a person. It should never be implemented automatically
+#: without human approval."). A fix for any other port (trunk, routed, any port, a role Mercury
+#: does not recognise) is made Automatic only by a person's own Set Automatic… (Make this fix
+#: automatic? on an incident's card), accepting the risk its confirm states (`automatic_risk`).
+ROLES_WITHOUT_RISK = ("access",)
 
 
-def port_scope(match: dict) -> str:
-    """Which ports a match runs on, in words, for a condition whose problem names its port's
-    role (`problem.PORT_ROLE_CONDITIONS`): "access ports", "trunk ports", "any port" (no role
-    named); ``""`` for any other condition. The one wording of it (`automatic_refusal`,
-    `runs_on`, the incident card's rows, `fix_page._scope`). PURE."""
-    from modules import problem as P
+#: The problem conditions on one port (C4320): a fix matched on one is a port fix whatever its
+#: plan takes (`acts_on_a_port`).
+PORT_CONDITIONS = ("err_disabled", "port_stuck", "port_flapping", "interface_shut", "link_down")
 
-    m = match or {}
-    if m.get("condition") not in P.PORT_ROLE_CONDITIONS:
+
+def acts_on_a_port(e: dict) -> bool:
+    """Whether the saved fix *e* is a port fix: THE one definition (C4366). The union, the safe
+    direction (refusing by resemblance is safe): its plan takes an interface-typed parameter
+    (the type `command_plan` holds to committed intent, the test `port_actions` makes of a fix
+    a chosen port runs; the review's M2), OR its match is on a port condition
+    (`PORT_CONDITIONS`), so nothing the 2026-11-28 or the first 2026-11-29 reading held a port
+    fix stops being one. PURE."""
+    if ((e or {}).get("match") or {}).get("condition") in PORT_CONDITIONS:
+        return True
+    params = ((e or {}).get("template") or {}).get("parameters") or {}
+    return isinstance(params, dict) and any(
+        isinstance(s, dict) and s.get("type") == "interface" for s in params.values())
+
+
+def port_scope(e: dict) -> str:
+    """Which ports the saved fix *e* runs on, in words, when it acts on a port
+    (`acts_on_a_port`): its interface's role where its match names the problem's ("access
+    ports", "trunk ports"), else "any port"; ``""`` for a fix acting on no port. The one wording
+    of it (`automatic_risk`, `runs_on`, the incident card's rows, `fix_page._scope`). PURE."""
+    if not acts_on_a_port(e):
         return ""
-    role = str(m.get("port_role") or "")
+    role = str(((e or {}).get("match") or {}).get("port_role") or "")
     return f"{role} ports" if role else "any port"
 
 
-def automatic_refusal(e: dict) -> str:
-    """Why the saved fix *e* may never be Automatic as it is matched, or ``""``: THE one rule
-    (C4304, C4312; the operator's ruling of 2026-11-28, `AUTOMATIC_PORT_ROLES`): a match on a
-    condition whose problem names its port's role is Automatic only for a role the allowlist
-    names (access); trunk, routed, unset (any port) and any role it does not recognise are
-    Manual only, since an err-disable on an uplink is a loop or a rogue switch. `promote`
-    refuses by it, `save_fix` saves such a fix Manual only, `authority_refusal` refuses its
-    automatic run at fire time, `_ruled` shows a stored one Manual and converts it, and the
-    incident card and a fix's page offer no Make this fix automatic? or Set Automatic… by it
-    (`fix_page.automatic_form`). PURE."""
+#: Why acting on an uplink by itself is a risk, by the problem's condition; `_UPLINK_WHY`
+#: for any other.
+UPLINK_WHY = {
+    "err_disabled": "an err-disable on an uplink is a loop or a rogue switch",
+    "port_flapping": "a flapping uplink is a failing link or a loop, and bouncing it cuts "
+                     "what lies beyond it",
+    "port_stuck": "a stuck uplink may be a fault at its far end that a bounce does not cure",
+    "interface_shut": "an uplink may have been shut on purpose",
+    "link_down": "a downed uplink may be a cut cable or its far end down",
+}
+_UPLINK_WHY = "a fault seen on an uplink may lie beyond the port"
+
+
+def automatic_risk(e: dict) -> str:
+    """The risk a person accepts in making the saved fix *e* Automatic, in words, or ``""``
+    when there is none to accept: THE one rule (C4366; the operator's ruling of 2026-11-29,
+    `ROLES_WITHOUT_RISK`). A fix acting on a port (`port_scope`, by its plan's interface
+    parameter, whatever problem it matches) whose match is not access ports (trunk, routed, any
+    port, any role Mercury does not recognise) may be Automatic, but only by a verified
+    person's own press stating this risk and accepting it (`promote`'s *accepted*, kept on the
+    fix as ``risk_accepted``): `save_fix` saves such a fix Manual only, `promote` refuses it
+    without the acceptance, a stored one Automatic with none accepted reads Manual by rule
+    (`ruled_manual`) and its run is refused, and the incident card's Make this fix automatic?,
+    its saved line's Promote… and a fix's page's Set Automatic… state it before the press
+    (`promote_line`). An access-port fix, or a fix acting on no port, has none. PURE."""
     m = (e or {}).get("match") or {}
-    scope = port_scope(m)
-    if scope and str(m.get("port_role") or "") not in AUTOMATIC_PORT_ROLES:
-        named = ("any port (its match names no port role)" if scope == "any port" else scope)
-        return (f"{(e or {}).get('name') or (e or {}).get('key') or 'this fix'} matches "
-                f"{named}, so it stays Manual: an uplink's err-disable is never re-enabled "
-                "automatically (an err-disable on an uplink is a loop or a rogue switch); only "
-                "a fix for access ports may be automatic")
-    return ""
+    scope = port_scope(e)
+    if not scope or str(m.get("port_role") or "") in ROLES_WITHOUT_RISK:
+        return ""
+    named = "any port (its match names no port role)" if scope == "any port" else scope
+    why = UPLINK_WHY.get(str(m.get("condition") or ""), _UPLINK_WHY)
+    return (f"it runs by itself on {named}, not only access ports, so on uplinks too: acting "
+            f"on an uplink with no one pressing Run can cut off everything beyond it ({why}); "
+            "making it Automatic, you accept that risk")
 
 
-#: Who converts a stored fix the rule refuses as Automatic, and why (C4311).
+def _plan_digest(e: dict) -> str:
+    from modules.nsot import command_plan as CP
+
+    try:
+        return CP.parse((e or {}).get("template") or {}).digest
+    except Exception:                                   # noqa: BLE001 (no plan: no digest)
+        return ""
+
+
+def risk_digest(e: dict) -> str:
+    """What a press accepting *e*'s risk is bound to: the fix's key, its version's plan digest
+    and `automatic_risk`'s words, hashed (the review's L4: an acceptance drawn for one fix, or
+    for a version since changed, is never another's): the form sends it, and `promote` reads it
+    again under the store's lock; ``""`` when there is no risk to accept. PURE."""
+    import hashlib
+
+    risk = automatic_risk(e)
+    if not risk:
+        return ""
+    # The key is redundant today (each fix's template carries its own key, so its digest
+    # differs per fix): kept as defence should two fixes ever share a template.
+    body = json.dumps([str((e or {}).get("key") or ""), _plan_digest(e), risk])
+    return hashlib.sha256(body.encode()).hexdigest()[:16]
+
+
+def _accepted(e: dict) -> bool:
+    """Whether a person accepted the risk of *e* as it is now (``risk_accepted``, written by
+    `promote` only, naming the scope it was accepted for): ``True`` when there is no risk to
+    accept."""
+    if not automatic_risk(e):
+        return True
+    took = e.get("risk_accepted") or {}
+    return (bool(took.get("by")) and not _not_a_person(took.get("by"))
+            and took.get("scope") == port_scope(e))
+
+
+#: Who converts a stored fix to Manual only by rule (C4311, C4366), and why, by the rule that
+#: converts it (`ruled_words`).
 RULED_BY = "Mercury: the automatic port-role rule"
-RULED_WHY = ("made Manual only under the operator's ruling of 2026-11-28 (automatic-port-roles, "
-             "C4312): only a fix for access ports may be automatic")
+RULED_WHY = ("made Manual only under the operator's ruling of 2026-11-28 (C4312), which let "
+             "only a fix for access ports be automatic; since the ruling of 2026-11-29 (C4366) "
+             "a person may make it Automatic again with Set Automatic…, accepting the risk it "
+             "states")
+RULED_WHY_RISK = ("made Manual only under the operator's ruling of 2026-11-29 (C4366): a fix "
+                  "for any port but access ports runs by itself only once a person accepts its "
+                  "risk, and none had; Set Automatic… makes it Automatic again, stating the "
+                  "risk")
+RULED_WHY_NO_PERSON = ("made Manual only: it was Automatic with no person recorded as making it "
+                       "so, and nothing in Mercury makes a fix Automatic by itself (C4366); a "
+                       "person makes it Automatic again with Set Automatic…")
+
+
+def ruled_words(e: dict) -> str:
+    """The rule a fix made Manual only by rule (``manual_by_rule``) was converted under, in
+    words (its page and History draw them): an Automatic fix naming no person
+    (`RULED_WHY_NO_PERSON`), an err-disable fix of the 2026-11-28 ruling's reach
+    (`problem.PORT_ROLE_CONDITIONS`, `RULED_WHY`), else the 2026-11-29 ruling's
+    (`RULED_WHY_RISK`). PURE."""
+    from modules import problem as P
+
+    if _not_a_person((e or {}).get("promoted_by")):
+        return RULED_WHY_NO_PERSON
+    if ((e or {}).get("match") or {}).get("condition") in P.PORT_ROLE_CONDITIONS:
+        return RULED_WHY
+    return RULED_WHY_RISK
+
+
+def ruled_manual(e: dict) -> str:
+    """Why the stored entry *e*, in Auto, reads Manual only, or ``""`` (C4311, C4366): an
+    Automatic fix whose promotion names no verified person (`_not_a_person`: written past every
+    writer, or imported), or one with a risk to accept (`automatic_risk`) that no person
+    accepted (`_accepted`): the 2026-11-28 conversion's err-disable fixes, and since the review
+    of C4366 (M1) every port fix a Save made Automatic before the ruling of 2026-11-29. A fix a
+    person made Automatic since, accepting its risk, is never converted. PURE."""
+    if not (isinstance(e, dict) and e.get("mode") == "auto"):
+        return ""
+    name = e.get("name") or e.get("key") or "this fix"
+    if _not_a_person(e.get("promoted_by")):
+        return (f"{name} was Automatic with no person recorded as making it so (promoted by "
+                f"{e.get('promoted_by') or 'nobody recorded'}): nothing in Mercury makes a fix "
+                "Automatic by itself, so it is Manual only until a person sets it Automatic")
+    if not automatic_risk(e) or _accepted(e):
+        return ""
+    scope = port_scope(e)
+    named = "any port (its match names no port role)" if scope == "any port" else scope
+    return (f"{name} matches {named} and was made Automatic before a person could accept that "
+            "risk, so it is Manual only; Set Automatic… makes it Automatic again, stating the "
+            "risk")
 
 
 def _ruled(doc: dict, record: bool = False) -> dict:
-    """*doc* (the store) with every entry the rule refuses as Automatic (`automatic_refusal`)
-    in Manual only (C4311, the operator, 2026-11-28: "any stored fix the guard would refuse as
-    Automatic is converted to Manual and shown as Manual"), its reason kept on it
-    (``manual_by_rule``). Applied by every read (`read`), so the entry reads Manual before the
-    conversion lands, and, *record*, by the store's one write path (`_update`, under its lock),
-    which keeps the conversion and records it as a change (`_change`: Mercury, the ruling,
-    when). The store's normalise seam; it had none before. *doc* is changed in place."""
+    """*doc* (the store) with every entry `ruled_manual` names in Manual only (C4311, the
+    operator, 2026-11-28: "any stored fix the guard would refuse as Automatic is converted to
+    Manual and shown as Manual"), its reason kept on it (``manual_by_rule``). Applied by every
+    read (`read`), so the entry reads Manual before the conversion lands, and, *record*, by the
+    store's one write path (`_update`, under its lock), which keeps the conversion and records
+    it once as a change (`_change`: Mercury, the rule's words, `ruled_words`, when). It
+    converts only to Manual, never to Automatic. The store's normalise seam. *doc* is changed
+    in place."""
     for e in (doc.get("plans") or {}).values():
-        if not (isinstance(e, dict) and e.get("mode") == "auto"):
-            continue
-        why = automatic_refusal(e)
+        why = ruled_manual(e)
         if why:
+            words = ruled_words(e)
             e.update(mode=MANUAL, manual_by_rule=why)
             if record:
                 # The rule's sentence alone: the role it refused is the entry's own
                 # `manual_by_rule`, so History's record is never cut mid-sentence (`_change`
                 # keeps 300 characters).
-                _change(e, "made_manual", RULED_BY, RULED_WHY)
+                _change(e, "made_manual", RULED_BY, words)
     return doc
 
 
+def _not_a_person(who: str) -> bool:
+    """Whether *who*, a promotion's recorded actor, names no verified person: nobody, the
+    unverified, the AI, a service, or Mercury itself (`identity.MERCURY_ACTOR`'s
+    ``Mercury: <job>``, `RULED_BY`), anchored on those exact forms so a person whose name
+    starts "Mercury" is a person (the review's L3). An Automatic fix stands only on a
+    person's press; `promote` and `save_fix` ask it at the press, `authority_refusal` and
+    `ruled_manual` at every fire and read."""
+    from modules import identity
+
+    who = str(who or "")
+    mercury = identity.MERCURY_ACTOR.split("{", 1)[0]
+    return (not who or who == identity.UNVERIFIED or identity.is_ai(who)
+            or who.startswith(identity.SERVICE_ACTOR_PREFIX) or who.startswith(mercury)
+            or who == RULED_BY)
+
+
 def promote(key: str, *, actor: str, actor_verified: str, person: bool,
-            network: str = "") -> dict:
+            network: str = "", accepted: str = "") -> dict:
     """Promote the script *key* of *network* from Dry run (or Manual only) to Auto, binding its
     plan's digest: needs the self-healing right, and a verified run of the version it runs now
     (`verified_run`; the operator, 2026-11-16: a fix "can be set Automatic after its first
     verified run", and one whose commands, checks or verify changed only once its new version
-    has one). Refused (`Refused`) for a key of another network, and for a script in Auto
-    already (its promoter is kept). The change is kept on its ``changes`` (History)."""
+    has one). A fix whose match has a risk to accept (`automatic_risk`: not access ports)
+    needs *accepted*, the digest of the risk its press stated (`risk_digest`), read again here
+    under the store's lock; the acceptance is kept on it (``risk_accepted``: who, when, how
+    verified, the scope and the statement) and on its History (C4366). Refused (`Refused`) for
+    a key of another network, and for a script in Auto already (its promoter is kept). The
+    change is kept on its ``changes`` (History)."""
     from modules import identity
     from modules.nsot import command_plan as CP
 
@@ -823,6 +967,10 @@ def promote(key: str, *, actor: str, actor_verified: str, person: bool,
                                  person=person)
     if why:
         raise Refused(why)
+    if _not_a_person(actor):
+        # C4366 (the review's L3): refused at the press, never silently at every fire after.
+        raise Refused(f"Refused: {actor or 'nobody'} is no person, and a fix is made Automatic "
+                      "only by a person's press; nothing was changed")
     def change(doc):
         e = doc["plans"].get(key)
         if not e or not _is_matched(e) or e.get("retired"):
@@ -833,12 +981,21 @@ def promote(key: str, *, actor: str, actor_verified: str, person: bool,
             raise Refused(f"{key} is a self-heal script of {e.get('network')}, not of {network}")
         if e.get("mode") == "auto":
             raise Refused(f"{key} is in Auto already, promoted by {e.get('promoted_by')}")
-        # C4304: a fix whose match leaves the port's role unset is never made Automatic, by
-        # any press (the incident card's Make this fix automatic?, a fix page's Set
-        # Automatic…): both come here, under the store's lock.
-        why = automatic_refusal(e)
-        if why:
-            raise Refused(why)
+        # C4366 (the operator, 2026-11-29): a fix whose match is not access ports is made
+        # Automatic only by a person's press that stated its risk and accepted it (the incident
+        # card's Make this fix automatic?, its saved line's Promote…, a fix page's Set
+        # Automatic…): all come here, under the store's lock, and a risk that moved since the
+        # press drew it refuses, naming both.
+        risk = automatic_risk(e)
+        bound = risk_digest(dict(e, key=key))
+        if risk and accepted != bound:
+            raise Refused(
+                f"{e.get('name') or key} is made Automatic only by a person accepting its risk: "
+                f"{risk}; " + (f"the risk its press accepted ({accepted}) is not the one this "
+                               f"fix's version carries now ({bound}; it binds the fix, its "
+                               "version's plan and the risk): read it again"
+                               if accepted else "its press states that risk, and this request "
+                               "accepted none") + "; nothing was changed")
         n = versions(e)[-1]["version"]
         # Read under the store's lock (C2): an edit that lands meanwhile, a new version or a
         # match-only one (``held_manual``), is the entry judged here, never a copy read before.
@@ -850,12 +1007,22 @@ def promote(key: str, *, actor: str, actor_verified: str, person: bool,
         e.update(mode="auto", promoted_by=actor, promoted_at=_iso(),
                  digest=CP.parse(e["template"]).digest)
         e.pop("held_manual", None)
-        # The rule's mark (`_ruled`) answers an earlier match; promote has just asked the rule
-        # of this one (`automatic_refusal`), so a mark left would refuse every automatic run of
-        # a fix now Automatic (the third review's finding 1).
+        # The rule's mark (`_ruled`) answers an earlier match or a promotion made before its
+        # risk could be accepted; this person's press has just answered the rule of this one
+        # (`automatic_risk`), so a mark left would refuse every automatic run of a fix now
+        # Automatic (the third review's finding 1).
         e.pop("manual_by_rule", None)
-        _change(e, "automatic", actor, f"set Automatic on version {n}'s verified run "
-                                       f"{str(ran.get('id') or '')[-8:]}")
+        said = (f"set Automatic on version {n}'s verified run "
+                f"{str(ran.get('id') or '')[-8:]}")
+        if risk:
+            e["risk_accepted"] = {"by": actor, "at": e["promoted_at"],
+                                  "verified": actor_verified,
+                                  "scope": port_scope(e), "words": risk}
+            # History keeps 300 characters (`_change`): the scope is the statement's own.
+            said += f"; its risk accepted: it runs by itself on {port_scope(e)}"
+        else:
+            e.pop("risk_accepted", None)
+        _change(e, "automatic", actor, said)
         return as_fix(e)
     return _update(change)
 
@@ -1132,12 +1299,21 @@ def authority_refusal(key: str, authority, network: str = "") -> str:
         return f"its automatic run is refused: {e['manual_by_rule']}"
     if not _is_matched(e) or e.get("mode") != "auto":
         return f"{key} is not a saved script in Auto"
-    # C4306 (the review of C4304): an Automatic entry whose match runs on any port (stored
-    # before the rule, or written past it) authorises no run by itself, in every fire: the
-    # decision's, a batch's and the retry's all come here.
-    why = automatic_refusal(e)
+    # C4306, C4366: an Automatic entry the 2026-11-28 conversion names (`ruled_manual`: stored
+    # before a person could accept its risk) authorises no run by itself, in every fire: the
+    # decision's, a batch's and the retry's all come here. Every read converts it already; this
+    # is the check at the run itself.
+    why = ruled_manual(e)
     if why:
         return f"its automatic run is refused: {why}"
+    # C4366 (the operator, 2026-11-29: "It should never be implemented automatically without
+    # human approval"): an Automatic entry stands only on a verified person's promotion; one
+    # naming nobody, the AI, a service or Mercury itself (written past every writer, or
+    # imported) authorises nothing, whoever holds the self-healing right.
+    if _not_a_person(e.get("promoted_by")):
+        return (f"{key} is Automatic with no person recorded as making it so (promoted by "
+                f"{e.get('promoted_by') or 'nobody recorded'}): nothing in Mercury makes a fix "
+                "Automatic by itself, so it runs only when a person sets it Automatic")
     if e.get("network") != network:
         return (f"{key} is a self-heal script of {e.get('network') or 'no network'}, and this "
                 f"run is on {network or 'no network'}")
@@ -1732,7 +1908,8 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
           person: bool) -> dict:
     """What the incident's card offers to save and promote, read from records only:
     ``{"state", "why", "run", "plan", "problem", "match", "optional", "fills", "preview",
-    "rights", "actions"}``. *state* ``ready`` when the incident's newest command-plan attempt
+    "rights", "actions", "parameters"}``, *parameters* the verified run's plan's (what Save's
+    line asks of it, `runs_on`). *state* ``ready`` when the incident's newest command-plan attempt
     passed its own verify (its *run*); ``saved`` when the fix that ran is a saved fix already
     (C4304: never offered for saving again); else ``none`` with why. *rights* the viewer's,
     ``{"script", "action"}``, each ``""`` or the refusal (`identity.right_refusal`). The fixes
@@ -1758,7 +1935,7 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
                       "action": identity.right_refusal("admin", **who)},
            "unset": identity.rights_unset(), "actions": sorted(actions(network)),
            "saved": {"script": None, "action": None}, "name": "", "dismissed": None,
-           "runs_on": {"count": 0, "devices": [], "words": ""}}
+           "parameters": {}, "runs_on": {"count": 0, "devices": [], "words": ""}}
     found = incident_page.resolve(network, incident_id)
     if found.get("found") != "page":
         return dict(out, why=f"{incident_id} has no page")
@@ -1793,7 +1970,8 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
                saved=_with_promote_line(network, saved_from(network, run_id),
                                         incident_id),
                name=default_name(prob, rec.get("title") or t.title),
-               dismissed=put_off(inc), runs_on=runs_on(network, match, incident_id))
+               dismissed=put_off(inc), parameters=dict(t.parameters),
+               runs_on=runs_on(network, match, incident_id, parameters=t.parameters))
     return out
 
 
@@ -1843,23 +2021,23 @@ def promote_line(network: str, key: str, incident_id: str = "", *, press: str = 
     it is pressed on) names the press only: the card's own incident is counted, as the retry
     has always sent it back too when it stands (the review of C4261), unlike Save's line, whose
     own incident is the one just fixed. *press*, the words naming the press where they are
-    not those (the incident card's "Making it automatic", C4304). A read."""
+    not those (the incident card's "Making it automatic", C4304). With them, the risk the
+    press accepts (C4366: ``risk_words``, `automatic_risk`'s, ``""`` for none, and ``risk``,
+    the digest the press sends back, `risk_digest`). A read."""
     f = scripts(network).get(key) or {}
     on = runs_on(network, f.get("match") or {"condition": ""}, "",
                  press=press or ("Set Automatic" if not incident_id else "Promote"))
-    return {"runs_on": on["digest"], "runs_on_words": on["words"]}
+    return {"runs_on": on["digest"], "runs_on_words": on["words"],
+            "risk": risk_digest(dict(f, key=key)) if f else "", "risk_words": automatic_risk(f)}
 
 
 def _with_promote_line(network: str, saved: dict, incident_id: str) -> dict:
-    """*saved* (`saved_from`) with its script's Promote line when it is not Automatic yet, or,
-    when its match may never be (`automatic_refusal`, C4306), why (*never*) and no line."""
+    """*saved* (`saved_from`) with its script's Promote line, and the risk its press accepts
+    (C4366), when it is not Automatic yet."""
     s = (saved or {}).get("script")
     if not s or s.get("mode") == "auto":
         return saved
-    never = automatic_refusal(scripts(network).get(s["key"]) or {})
-    if never:
-        return dict(saved, script=dict(s, never=never))
-    return dict(saved, script=dict(s, never="", **promote_line(network, s["key"], incident_id)))
+    return dict(saved, script=dict(s, **promote_line(network, s["key"], incident_id)))
 
 
 #: The most devices Save's line names; the rest are counted ("and 3 more").
@@ -1875,21 +2053,24 @@ def kept_match(match: dict, keep) -> dict:
 
 
 def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, *,
-            press: str = "Save") -> dict:
+            press: str = "Save", parameters: dict = None) -> dict:
     """What Save (Automatic, or Dry run when *dry_run*, with *match*) runs on besides
     *incident_id* ("" for none: a fix's own page), said before the press (*press* names it:
     Save, Promote or Set Automatic, C4261) (ruling 3, the operator, 2026-11-18: "Save names the
     count and the devices it will run on. No new confirm"; C4205: the match the ticks keep,
     redrawn as they change): ``{"count", "devices", "words", "manual"}``, read from the
     script-saved retry's own selection (`heal.retry.would_run`), never a second matching;
-    *manual* when Save saves this match Manual only (`automatic_refusal`, C4306), its words
-    saying so and naming nothing it runs on. A read."""
+    *manual* when Save saves this match Manual only (`automatic_risk`, C4306, C4366, of the
+    fix Save would make: *match* on the verified run's plan, *parameters* its parameters), its
+    words saying so and naming nothing it runs on. A read."""
     from modules.heal import retry
 
-    # C4306: a Save (not Dry run) of a match on any port saves Manual only (`save_fix`), so it
-    # runs on nothing by itself, said so before the press (*manual*).
-    manual = (press == "Save" and not dry_run
-              and bool(automatic_refusal({"match": match or {}, "name": "this fix"})))
+    # C4306, C4366: a Save (not Dry run) of a port fix whose match is not access ports saves
+    # Manual only (`save_fix`): its risk is a person's to accept in its own press, so it runs on
+    # nothing by itself, said so before the press (*manual*).
+    would = {"match": match or {}, "name": "this fix",
+             "template": {"parameters": dict(parameters or {})}}
+    manual = press == "Save" and not dry_run and bool(automatic_risk(would))
     if manual:
         got = {"auto": False, "incidents": [], "devices": [], "error": ""}
     else:
@@ -1902,8 +2083,9 @@ def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, 
     n, devices = len(got["incidents"]), got["devices"]
     other = "other " if incident_id else ""
     if manual:
-        words = (f"Saved Manual only: a fix for {port_scope(match)} is never automatic, so it "
-                 "runs only when a person presses Run (only a fix for access ports may be)")
+        words = (f"Saved Manual only: a fix for {port_scope(would)} is made automatic only by a "
+                 "person accepting its risk, with Promote… once it is saved; until then it "
+                 "runs only when a person presses Run")
     elif got["error"]:
         words = (f"Which {other}open incidents {press} runs it on could not be read "
                  f"({got['error']})")

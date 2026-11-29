@@ -25,8 +25,9 @@ Each test holds one purpose:
   the run's steps; no banner of the press is drawn beside it (C4302);
 - after a failed run the list comes back with the failure above it (C4302);
 - Make this fix automatic? is offered for a Manual fix whose match names the port's role, said
-  with what it would then do, and promotes through the one path, answering on the card; never
-  for one matching any port, which the store refuses too, naming why (C4304);
+  with what it would then do, and promotes through the one path, answering on the card (C4304);
+  for one matching any port it states the risk its press accepts, and the store promotes it only
+  with that acceptance, kept on the fix (C4366, the operator's ruling of 2026-11-29);
 - after a saved fix's run, nothing offers to save it (C4304, C4299);
 - the "Not scored yet" line is under the card's Details, not in the story (step 7).
 """
@@ -48,6 +49,9 @@ ACCESS = "BPDU guard recovery (access ports)"
 ANY = "BPDU guard recovery (any port)"
 #: The walk's any-port fix's match: the condition and the cause, no port role.
 ANY_MATCH = {"condition": "err_disabled", "cause": "BPDU guard"}
+#: The plan the walk's runs ran (a Save's line reads its parameters: a fix acts on a port when
+#: its plan takes an interface, `saved_plans.acts_on_a_port`, the review of C4366's M2).
+RECOVER = CP.template_of("errdisable-recover")
 
 
 def fixture(name: str) -> dict:
@@ -386,27 +390,54 @@ class TestMakeThisFixAutomatic:
                 "every incident it matches, while self-healing is in Auto") in text(out)
         assert S.read()["plans"][e["key"]]["mode"] == "auto"
 
-    def test_never_for_a_fix_matching_any_port_and_the_store_refuses_it(self, walk):
+    def test_for_a_fix_matching_any_port_it_states_the_risk_and_promotes_only_with_it(
+            self, walk):
+        """C4366 (the operator, 2026-11-29: "Any port fix is eligible for automated code (not
+        just access) as long as its human approved first. That is risk assumed by a person."):
+        Make this fix automatic? is offered for the any-port fix, stating the risk before the
+        press and bound to it; a press accepting no risk is refused, nothing changed; the card's
+        own press makes it Automatic, and the fix keeps who accepted what, and when."""
         from modules import fix_page
         from tests.test_fix_manual_controls import LATER, run_at
         run_at(LATER, walk["anyport"])
         row = row_of(walk, walk["anyport"])
-        assert "Make this fix automatic?" not in text(row), text(row)
-        assert not fix_page.automatic_form(NET, walk["anyport"], WHO)["offer"], \
-            "nor Set Automatic… on its page"
+        auto = re.search(r'<details class="simple-menu menu-wrap fix-auto".*?</details>', row,
+                         re.S)
+        assert auto, text(row)[:600]
+        risk = S.automatic_risk(S.fixes(NET)[walk["anyport"]])
+        assert risk.startswith("it runs by itself on any port (its match names no port role), "
+                               "not only access ports, so on uplinks too"), risk
+        said = text(auto.group(0))
+        assert f"The risk: {risk[:1].upper()}{risk[1:]}." in said, said
+        form = fix_page.automatic_form(NET, walk["anyport"], WHO)
+        assert form["offer"] and form["risk_words"] == risk, "Set Automatic… on its page too"
+        # Accepting no risk, or another one, changes nothing.
         with pytest.raises(S.Refused) as got:
             S.promote(walk["anyport"], network=NET, **WHO)
-        assert f"{ANY} matches any port (its match names no port role), so it stays Manual: " \
-               "an uplink's err-disable is never re-enabled automatically" in str(got.value)
-        runs_on = S.promote_line(NET, walk["anyport"], walk["iid"])["runs_on"]
-        r = walk["client"].post(f"/v2/saved-plans/{walk['iid']}/promote?list={NET}",
-                                headers={"HX-Request": "true"},
-                                data={"key": walk["anyport"], "runs_on": runs_on,
-                                      "view": "fixit"})
-        out = text(r.get_data(as_text=True))
-        assert r.status_code == 409, out[:600]
-        assert f"Not made automatic: {ANY} matches any port" in out, out[:600]
+        assert (f"{ANY} is made Automatic only by a person accepting its risk: {risk}; its "
+                "press states that risk, and this request accepted none") in str(got.value)
+        with pytest.raises(S.Refused) as got:
+            S.promote(walk["anyport"], network=NET, accepted="0" * 16, **WHO)
+        assert (f"the risk its press accepted ({'0' * 16}) is not the one this fix's version "
+                f"carries now ({S.risk_digest(S.fixes(NET)[walk['anyport']])};") \
+            in str(got.value)
         assert S.read()["plans"][walk["anyport"]]["mode"] == S.MANUAL
+        # The card's own press, as drawn: bound to its line and to the risk it stated.
+        url = re.search(r'hx-post="([^"]*/saved-plans/[^"]*/promote[^"]*)"', row).group(1)
+        assert f"risk={S.risk_digest(S.fixes(NET)[walk['anyport']])}" in unescape(url), url
+        r = walk["client"].post(unescape(url), headers={"HX-Request": "true"},
+                                data={"drawn_spent": "0", "drawn_cap": "1"})
+        out = text(r.get_data(as_text=True))
+        assert r.status_code == 200, out[:600]
+        assert f"Made automatic: {ANY} now runs by itself" in out, out[:600]
+        e = S.read()["plans"][walk["anyport"]]
+        assert (e["mode"], e["promoted_by"]) == ("auto", PERSON), e["mode"]
+        took = e["risk_accepted"]
+        assert (took["by"], took["scope"], took["words"], took["verified"]) == (
+            PERSON, "any port", risk, "access"), took
+        assert took["at"] == e["promoted_at"], took
+        assert e["changes"][-1]["words"].endswith(
+            "; its risk accepted: it runs by itself on any port"), e["changes"][-1]
 
 
 class TestAfterASavedFixRan:
@@ -496,8 +527,11 @@ class TestNeverAutomaticForAnyPort:
         drawn = field(card_html(walk), "drawn")
         line = walk["client"].get(f"{base}/runs-on?list={NET}&keep_cause=1",
                                   headers=HX).get_data(as_text=True)
-        assert "data-manual" in line and ("Saved Manual only: a fix for any port is never "
-                                          "automatic") in text(line), text(line)
+        # C4366: the words say a person makes it automatic, accepting its risk (the operator's
+        # ruling of 2026-11-29 replaced "never automatic").
+        assert "data-manual" in line and ("Saved Manual only: a fix for any port is made "
+                                          "automatic only by a person accepting its risk") \
+            in text(line), text(line)
         assert "Mercury will handle this automatically" not in text(line)
         r = walk["client"].post(f"{base}/save-script?list={NET}", headers=HX, data={
             "name": "Recovery, unticked", "keep_cause": "1", "drawn": drawn,
@@ -506,7 +540,9 @@ class TestNeverAutomaticForAnyPort:
         assert r.status_code == 200, out[:600]
         e = S.read()["plans"]["fix-recovery-unticked"]
         assert "port_role" not in e["match"] and e["mode"] == S.MANUAL, e["mode"]
-        assert "Saved Manual only: Recovery, unticked matches any port" in out, out[:600]
+        assert ("Saved Manual only: Recovery, unticked matches any port, not only access ports, "
+                "so it runs by itself only once a person accepts that risk with Promote…") \
+            in out, out[:600]
         assert started == [], "nothing retried by itself"
 
     def test_a_save_of_a_run_already_saved_never_raises_it_to_automatic(self, walk,
@@ -605,7 +641,9 @@ class TestTheReviewsOtherFindings:
 
 # ── The operator's ruling, 2026-11-28 (OPERATOR.md#automatic-port-roles; C4311, C4312) ──────
 
-#: Each port role a match may name, and whether its fix may be Automatic (an allowlist).
+#: Each port role a match may name, and whether a person's Save makes its fix Automatic with
+#: no risk to accept (2026-11-28's allowlist; since the operator's ruling of 2026-11-29, C4366,
+#: every other role is made Automatic by a person's own press accepting its risk).
 ROLES = [("access", True), ("trunk", False), ("routed", False), ("", False),
          ("uplink-ish", False)]
 
@@ -639,26 +677,40 @@ class TestTheAccessAllowlist:
         e = S.save_script(NET, run_id=store["run"](), name=f"Recovery {role or 'any'}",
                           match=matched(role), fills=FILLS, **WHO)
         assert e["mode"] == ("auto" if allowed else S.MANUAL), e["mode"]
-        line = S.runs_on(NET, matched(role), "")
+        line = S.runs_on(NET, matched(role), "", parameters=RECOVER.parameters)
         assert line["manual"] is (not allowed), line
         if not allowed:
+            # C4366: the words name the person's acceptance (the operator's ruling of
+            # 2026-11-29 replaced "never automatic").
             scope = f"{role} ports" if role else "any port"
             assert line["words"].startswith(
-                f"Saved Manual only: a fix for {scope} is never automatic"), line["words"]
+                f"Saved Manual only: a fix for {scope} is made automatic only by a person "
+                "accepting its risk"), line["words"]
 
     @pytest.mark.parametrize("role,allowed", ROLES)
     def test_promote_refuses_every_role_but_access(self, store, role, allowed):  # noqa: F811
+        """Without its risk accepted, promote refuses every role but access, nothing changed;
+        since the operator's ruling of 2026-11-29 (C4366) the same press accepting the risk its
+        line states promotes every role, the acceptance kept on the fix."""
         e = S.save_script(NET, run_id=store["run"](), name=f"Recovery {role or 'any'}",
                           match=matched(role), fills=FILLS, dry_run=True, **WHO)
         if allowed:
-            assert S.promote(e["key"], network=NET, **WHO)["mode"] == "auto"
+            assert S.promote_line(NET, e["key"])["risk"] == "", "access has no risk to accept"
+            got = S.promote(e["key"], network=NET, **WHO)
+            assert got["mode"] == "auto"
+            assert "risk_accepted" not in S.read()["plans"][e["key"]]
             return
         with pytest.raises(S.Refused) as got:
             S.promote(e["key"], network=NET, **WHO)
         named = (f"{role} ports" if role else "any port (its match names no port role)")
-        assert f"matches {named}, so it stays Manual" in str(got.value), str(got.value)
-        assert "only a fix for access ports may be automatic" in str(got.value)
+        assert (f"is made Automatic only by a person accepting its risk: it runs by itself on "
+                f"{named}, not only access ports") in str(got.value), str(got.value)
         assert S.read()["plans"][e["key"]]["mode"] == "dry_run"
+        line = S.promote_line(NET, e["key"])
+        assert line["risk_words"] == S.automatic_risk(S.fixes(NET)[e["key"]]) and line["risk"]
+        assert S.promote(e["key"], network=NET, accepted=line["risk"], **WHO)["mode"] == "auto"
+        took = S.read()["plans"][e["key"]]["risk_accepted"]
+        assert (took["by"], took["words"]) == (PERSON, line["risk_words"]), took
 
     def test_a_fix_the_rule_marked_once_runs_automatically_after_it_is_promoted(
             self, store):  # noqa: F811
@@ -693,7 +745,10 @@ class TestTheAccessAllowlist:
         if allowed:
             assert why == "", why
             return
-        assert why.startswith("its automatic run is refused: ") and "stays Manual" in why, why
+        # Planted Automatic with no person's accepted risk (a store from before the ruling of
+        # 2026-11-29): its words now say a person may make it Automatic again (C4366).
+        assert why.startswith("its automatic run is refused: ") and \
+            "was made Automatic before a person could accept that risk" in why, why
         monkeypatch.setattr("modules.connection.with_temp_connection",
                             lambda *a, **kw: pytest.fail("a session was opened"))
         monkeypatch.setattr("modules.connection.get_persistent_connection",
@@ -735,13 +790,17 @@ class TestAStoredAutomaticFixTheRuleRefuses:
         assert S.script_for(NET, found)[0]["key"] == walk["access"], "the batch's pick"
         row = row_of(walk, walk["anyport"])
         assert "Manual only" in text(row) and "data-recommended" not in row, text(row)
-        assert "Make this fix automatic?" not in text(row)
+        # C4366: the mark no longer refuses: Make this fix automatic? is offered, stating the
+        # risk its press accepts (the operator's ruling of 2026-11-29).
+        assert "Make this fix automatic?" in text(row) and 'data-risk="' in row, text(row)
         listed = {r["key"]: r for r in fix_page.listing(NET)["rows"]}
         assert listed[trunk]["how"] == "manual", listed[trunk]["how"]
         r = walk["client"].get(f"/v2/fixes/{trunk}?list={NET}")
         page_text = text(r.get_data(as_text=True))
         assert r.status_code == 200 and "Manual only" in page_text, page_text[:400]
-        assert "made Manual only under the operator's ruling of 2026-11-28" in page_text
+        assert ("made Manual only under the operator's ruling of 2026-11-28 (C4312), which let "
+                "only a fix for access ports be automatic; since the ruling of 2026-11-29 "
+                "(C4366) a person may make it Automatic again with Set Automatic…") in page_text
 
     def test_the_next_write_converts_it_with_a_record_and_leaves_access_alone(self, walk):
         trunk = self._planted(walk)
@@ -750,7 +809,8 @@ class TestAStoredAutomaticFixTheRuleRefuses:
         after = stored_raw()
         for key in (walk["anyport"], trunk):
             e = after[key]
-            assert e["mode"] == S.MANUAL and "stays Manual" in e["manual_by_rule"], key
+            assert e["mode"] == S.MANUAL and ("was made Automatic before a person could "
+                                              "accept that risk") in e["manual_by_rule"], key
             ch = e["changes"][-1]
             assert (ch["action"], ch["by"]) == ("made_manual", S.RULED_BY), ch
             # The third review's finding 3: the ruling's sentence alone, never cut mid-sentence
@@ -758,3 +818,334 @@ class TestAStoredAutomaticFixTheRuleRefuses:
             assert ch["words"] == S.RULED_WHY and ch["at"], ch
         assert after[walk["access"]] == before, "an Automatic access-port fix is untouched"
         assert after[walk["access"]]["mode"] == "auto"
+
+
+# ── The operator's ruling, 2026-11-29 (C4366, closing C4320) ─────────────────────────────────
+# "Any port fix is eligible for automated code (not just access) as long as its human approved
+# first. That is risk assumed by a person. It should never be implemented automatically without
+# human approval."
+
+#: Every port condition a fix acts on (C4320), each with a match that is not access ports.
+PORT_MATCHES = [matched("trunk"), matched("routed"), matched(""), matched("uplink-ish"),
+                {"condition": "port_stuck"}, {"condition": "port_flapping"},
+                {"condition": "interface_shut"}, {"condition": "link_down"}]
+
+
+def _ids(m: dict) -> str:
+    return f"{m['condition']}-{m.get('port_role', 'any')}"
+
+
+def promoted_by_a_person(store, match: dict, name: str = "Recovery") -> dict:
+    """*match*'s fix saved from a verified run (in Dry run) and made Automatic by a verified
+    person's press accepting the risk its line states, as the press sends it."""
+    e = S.save_script(NET, run_id=store["run"](), name=name, match=dict(match), fills=FILLS,
+                      dry_run=True, **WHO)
+    line = S.promote_line(NET, e["key"])
+    assert line["risk"], "floor: a match that is not access ports has a risk to accept"
+    return S.promote(e["key"], network=NET, accepted=line["risk"], **WHO)
+
+
+class TestAnyPortFixAPersonApproved:
+    @pytest.mark.parametrize("match", PORT_MATCHES, ids=_ids)
+    def test_a_person_makes_it_automatic_and_the_fire_time_check_runs_it(
+            self, store, match):  # noqa: F811
+        """Every port role and every port condition may be Automatic once a verified person's
+        press accepted its risk: the record keeps who, when and the statement, the store's
+        next write converts nothing (a fix whose risk a person accepted never is), and the
+        fire-time check every Automatic run passes authorises its run."""
+        e = promoted_by_a_person(store, match)
+        assert e["mode"] == "auto", e["mode"]
+        S._update(lambda doc: None)
+        got = stored_raw()[e["key"]]
+        assert (got["mode"], got["promoted_by"]) == ("auto", PERSON)
+        assert "manual_by_rule" not in got, got.get("manual_by_rule")
+        took = got["risk_accepted"]
+        assert (took["by"], took["verified"], took["scope"], took["at"]) == (
+            PERSON, "access", S.port_scope(got), got["promoted_at"]), took
+        assert took["words"] == S.automatic_risk(got) and S.port_scope(got) in took["words"]
+        assert S.authority_refusal(e["key"], {"script": e["key"]}, NET) == ""
+
+    @pytest.mark.parametrize("match", [m for m in PORT_MATCHES if m.get("condition") !=
+                                       "err_disabled"], ids=_ids)
+    def test_a_save_of_any_port_condition_is_manual_until_a_person_accepts_its_risk(
+            self, store, match):  # noqa: F811
+        """C4320: a stuck port's bounce, a flapping port, an interface shut and a link down
+        carry no port role, so their fix runs on any port: Save saves it Manual, said before
+        the press, and promote refuses it without the risk accepted."""
+        e = S.save_script(NET, run_id=store["run"](), name="Bounce", match=dict(match),
+                          fills=FILLS, **WHO)
+        assert e["mode"] == S.MANUAL, e["mode"]
+        assert S.runs_on(NET, dict(match), "", parameters=RECOVER.parameters)["manual"]
+        with pytest.raises(S.Refused) as got:
+            S.promote(e["key"], network=NET, **WHO)
+        assert "accepting its risk: it runs by itself on any port" in str(got.value)
+        assert stored_raw()[e["key"]]["mode"] == S.MANUAL
+
+    def test_set_automatic_on_a_fix_page_states_the_risk_and_its_press_accepts_it(self, walk):
+        """A fix's page's Set Automatic… for the any-port fix: the risk drawn before the press,
+        sent with it, and the fix Automatic with the acceptance kept."""
+        from tests.test_fix_manual_controls import LATER, run_at
+        run_at(LATER, walk["anyport"])
+        html = walk["client"].get(f"/v2/fixes/{walk['anyport']}?list={NET}").get_data(
+            as_text=True)
+        form = re.search(r'<form[^>]*/automatic[^>]*>.*?</form>', html, re.S)
+        assert form, text(html)[:600]
+        risk = S.automatic_risk(S.fixes(NET)[walk["anyport"]])
+        assert f"The risk: {risk[:1].upper()}{risk[1:]}." in text(form.group(0))
+        data = dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"',
+                               form.group(0)))
+        assert data.get("risk") == S.risk_digest(S.fixes(NET)[walk["anyport"]]), data
+        r = walk["client"].post(f"/v2/fixes/{walk['anyport']}/automatic?list={NET}",
+                                headers=HX, data=data)
+        assert r.status_code == 200, text(r.get_data(as_text=True))[:600]
+        e = S.read()["plans"][walk["anyport"]]
+        assert e["mode"] == "auto" and e["risk_accepted"]["words"] == risk, e.get("mode")
+
+    @pytest.mark.parametrize("who", [
+        dict(actor=PERSON, actor_verified="access", person=False),
+        dict(actor=PERSON, actor_verified="none", person=True),
+        dict(actor=identity.UNVERIFIED, actor_verified="access", person=True),
+        dict(actor="ai:assistant", actor_verified="access", person=True),
+        dict(actor="Mercury: self-healing", actor_verified="none", person=True)],
+        ids=["no-press", "not-verified", "unverified", "the-ai", "mercury"])
+    def test_nothing_but_a_verified_person_makes_a_fix_automatic(self, store, who):  # noqa: F811
+        """Each path that sets Automatic (Save, whose second save of a run already saved,
+        `_again`, runs after the same check; Promote with or without a risk accepted) refuses
+        anything but a verified person's press, nothing saved or changed; and the AI acting
+        refuses a person's own request too."""
+        e = S.save_script(NET, run_id=store["run"](), name="Recovery", match=matched("trunk"),
+                          fills=FILLS, dry_run=True, **WHO)
+        line = S.promote_line(NET, e["key"])
+        before = stored_raw()
+        for attempt in (
+                lambda: S.save_script(NET, run_id=store["run"](), name="Another",
+                                      match=matched("access"), fills=FILLS, **who),
+                lambda: S.promote(e["key"], network=NET, accepted=line["risk"], **who),
+                lambda: S.promote(e["key"], network=NET, **who)):
+            with pytest.raises(S.Refused) as got:
+                attempt()
+            assert str(got.value).startswith("Refused: "), str(got.value)
+        with identity.as_ai("assistant"):
+            with pytest.raises(S.Refused) as got:
+                S.promote(e["key"], network=NET, accepted=line["risk"], **WHO)
+            assert "proposes and never approves" in str(got.value), str(got.value)
+        assert stored_raw() == before, "nothing written"
+
+    def test_no_other_writer_raises_a_fix_to_automatic(self, store):  # noqa: F811
+        """Edit…, Delete… and Restore…, and the store's own conversion, never make a fix
+        Automatic: an edit of a Manual fix keeps it Manual, an edit of an Automatic one drops it
+        to Manual, a restored fix keeps the mode a person set, and `_ruled` writes only
+        Manual."""
+        from tests.test_fix_manual_controls import edit, with_pair_check
+        e = S.save_script(NET, run_id=store["run"](), name="Recovery", match=matched("trunk"),
+                          fills=FILLS, **WHO)
+        assert stored_raw()[e["key"]]["mode"] == S.MANUAL
+        edit(e, words="the trunk recovery, edited")
+        assert stored_raw()[e["key"]]["mode"] == S.MANUAL
+        for restore in (False, True):
+            S.retire(e["key"], network=NET, reason="checking that it stays as it was set",
+                     restore=restore, **WHO)
+            assert stored_raw()[e["key"]]["mode"] == S.MANUAL
+        a = promoted_by_a_person(store, matched("routed"), name="Routed recovery")
+        edit(a, template=with_pair_check(stored_raw()[a["key"]]["template"]))
+        assert stored_raw()[a["key"]]["mode"] == S.MANUAL, "an edit drops Automatic"
+        doc = {"plans": {"x": {"mode": "auto", "match": matched("trunk"), "name": "x"},
+                         "y": {"mode": "manual", "match": matched("access"), "name": "y"}}}
+        S._ruled(doc)
+        assert [p["mode"] for p in doc["plans"].values()] == [S.MANUAL, S.MANUAL]
+
+    @pytest.mark.parametrize("promoted_by", ["", identity.UNVERIFIED, "ai:assistant",
+                                             "service:heal", "Mercury: self-healing",
+                                             S.RULED_BY])
+    def test_an_automatic_entry_no_person_made_so_runs_nothing(self, store, monkeypatch,
+                                                               promoted_by):  # noqa: F811
+        """An Automatic entry written past every writer (an import, a restored store) whose
+        promotion names no verified person authorises no run, even with access rights unset
+        (every verified person holding self-healing); nothing is sent."""
+        from modules.nsot import command_plan_run as CR
+        e = S.save_script(NET, run_id=store["run"](), name="Recovery", match=matched("access"),
+                          fills=FILLS, dry_run=True, **WHO)
+
+        def planted(doc):
+            got = doc["plans"][e["key"]]
+            got.update(mode="auto", promoted_at=got["saved_at"],
+                       digest=CP.parse(got["template"]).digest)
+            if promoted_by:
+                got["promoted_by"] = promoted_by
+        raw(planted)
+        assert store["rights"] == {}, "floor: every verified person holds self-healing"
+        why = S.authority_refusal(e["key"], {"script": e["key"]}, NET)
+        assert why.startswith("its automatic run is refused: ") and (
+            f"Recovery was Automatic with no person recorded as making it so (promoted by "
+            f"{promoted_by or 'nobody recorded'})") in why, why
+        # The review of C4366: drawn as it runs, Manual by rule, never as Automatic (C4311's
+        # way, the same `_ruled` seam), and the next write records it once.
+        assert S.fixes(NET)[e["key"]]["how"] == "manual", S.fixes(NET)[e["key"]]["how"]
+        monkeypatch.setattr("modules.connection.with_temp_connection",
+                            lambda *a, **kw: pytest.fail("a session was opened"))
+        monkeypatch.setattr("modules.connection.get_persistent_connection",
+                            lambda *a, **kw: pytest.fail("a session was opened"))
+        rec = CR.run(NET, e["key"], {"device": "s1", "interface": "Gi0/2",
+                                     "cause": "bpduguard"}, actor=PERSON, actor_verified="",
+                     person=False, confirmed="0" * 16, reason="a planted fire",
+                     authority={"script": e["key"]})
+        assert rec["outcome"] == "refused" and why in rec["why"], rec["why"]
+        S._update(lambda doc: None)
+        S._update(lambda doc: None)
+        got = stored_raw()[e["key"]]
+        assert got["mode"] == S.MANUAL and [
+            (c["by"], c["words"]) for c in got["changes"] if c["action"] == "made_manual"] == [
+            (S.RULED_BY, S.RULED_WHY_NO_PERSON)], got.get("changes")
+
+
+# ── The independent review of C4366 (M1, M2, L3 to L5) ──────────────────────────────────────
+
+#: The port conditions a Save made Automatic before the ruling of 2026-11-29 (their problem names
+#: no port role, so the 2026-11-28 rule never reached them).
+BEFORE_THE_RULING = [{"condition": c} for c in ("port_flapping", "port_stuck", "interface_shut",
+                                                "link_down")]
+
+
+class TestTheReviewOfThePortRule:
+    @pytest.mark.parametrize("match", BEFORE_THE_RULING, ids=_ids)
+    def test_m1_a_port_fix_saved_automatic_before_the_ruling_reads_manual_and_runs_nothing(
+            self, store, match):  # noqa: F811
+        """M1: an Automatic port fix no person accepted the risk of reads Manual by rule, its
+        automatic run is refused, and the next write converts it once, in the 2026-11-29
+        ruling's words."""
+        e = S.save_script(NET, run_id=store["run"](), name="Bounce", match=dict(match),
+                          fills=FILLS, dry_run=True, **WHO)
+
+        def planted(doc):
+            got = doc["plans"][e["key"]]
+            got.update(mode="auto", promoted_by=PERSON, promoted_at=got["saved_at"],
+                       digest=CP.parse(got["template"]).digest)
+        raw(planted)
+        assert stored_raw()[e["key"]]["mode"] == "auto", "floor: stored Automatic"
+        assert S.fixes(NET)[e["key"]]["how"] == "manual"
+        why = S.authority_refusal(e["key"], {"script": e["key"]}, NET)
+        assert why.startswith("its automatic run is refused: Bounce matches any port"), why
+        S._update(lambda doc: None)
+        S._update(lambda doc: None)
+        got = stored_raw()[e["key"]]
+        assert got["mode"] == S.MANUAL and [
+            (c["by"], c["words"]) for c in got["changes"] if c["action"] == "made_manual"] == [
+            (S.RULED_BY, S.RULED_WHY_RISK)], got.get("changes")
+
+    @pytest.mark.parametrize("condition", ["ospf_neighbour_stuck", "neighbour_down",
+                                           "security_broke_neighbour"])
+    def test_m2_a_fix_whose_plan_takes_an_interface_is_a_port_fix_whatever_it_matches(
+            self, store, condition):  # noqa: F811
+        """M2: the rule keys on what the fix does: its plan takes an interface (the err-disable
+        recovery's does), so a Save matched on a neighbour's problem is Manual, its risk any
+        port; a plan taking no interface, matched on no port condition, acts on no port."""
+        e = S.save_script(NET, run_id=store["run"](), name="Bounce", match={
+            "condition": condition}, fills=FILLS, **WHO)
+        assert e["mode"] == S.MANUAL, e["mode"]
+        assert S.port_scope(e) == "any port" and S.automatic_risk(e)
+        assert S.runs_on(NET, {"condition": condition}, "",
+                         parameters=CP.template_of("errdisable-recover").parameters)["manual"]
+        no_port = {"match": {"condition": condition}, "template": {"parameters": {
+            "device": {"type": "device", "words": "a device"}}}}
+        assert not S.acts_on_a_port(no_port) and S.automatic_risk(no_port) == ""
+
+    def test_a_port_condition_makes_a_port_fix_whatever_its_plan_takes(self, store):  # noqa: F811
+        """The union, the safe direction (the coordinator's decision on the review's M2): an
+        err-disable fix whose plan takes no interface is still a port fix, and one the
+        2026-11-28 rule converted (stored Manual by rule) stays Manual, its run refused."""
+        no_iface = {"device": {"type": "device", "words": "a device"}}
+        for cond in S.PORT_CONDITIONS:
+            f = {"match": {"condition": cond}, "template": {"parameters": dict(no_iface)}}
+            assert S.acts_on_a_port(f) and S.port_scope(f) == "any port", cond
+            assert S.automatic_risk(f), cond
+        e = S.save_script(NET, run_id=store["run"](), name="Recovery", match=matched("trunk"),
+                          fills=FILLS, dry_run=True, **WHO)
+
+        def converted_without_an_interface(doc):
+            got = doc["plans"][e["key"]]
+            got["template"] = dict(got["template"], parameters=dict(no_iface))
+            got.update(mode="auto", promoted_by=PERSON, promoted_at=got["saved_at"])
+        raw(converted_without_an_interface)
+        assert S.fixes(NET)[e["key"]]["how"] == "manual", "read Manual by rule"
+        why = S.authority_refusal(e["key"], {"script": e["key"]}, NET)
+        assert why.startswith("its automatic run is refused: Recovery matches trunk ports"), why
+        S._update(lambda doc: None)
+        got = stored_raw()[e["key"]]
+        assert got["mode"] == S.MANUAL and got["changes"][-1]["words"] == S.RULED_WHY, got
+
+    def test_l3_a_person_named_mercury_is_a_person_and_mercury_itself_is_refused_at_the_press(
+            self, store):  # noqa: F811
+        """L3: "MercuryOps" is a person: promoted, its run is authorised; an actor in Mercury's
+        own form is refused at the press, nothing changed, never silently at every fire."""
+        named = dict(WHO, actor="MercuryOps@example.invalid")
+        e = S.save_script(NET, run_id=store["run"](), name="Recovery", match=matched("access"),
+                          fills=FILLS, dry_run=True, **WHO)
+        assert S.promote(e["key"], network=NET, **named)["mode"] == "auto"
+        assert S.authority_refusal(e["key"], {"script": e["key"]}, NET) == ""
+        f = S.save_script(NET, run_id=store["run"](), name="Recovery two",
+                          match=matched("access"), fills=FILLS, dry_run=True, **WHO)
+        with pytest.raises(S.Refused) as got:
+            S.promote(f["key"], network=NET, **dict(WHO, actor="Mercury: self-healing"))
+        assert "is no person, and a fix is made Automatic only by a person's press" in \
+            str(got.value), str(got.value)
+        assert stored_raw()[f["key"]]["mode"] == "dry_run"
+        # The same at a Save that would make it Automatic (the re-review's LOW 1): a verified
+        # request under Mercury's own name passes `right_refusal`, so the press refuses it.
+        before = stored_raw()
+        with pytest.raises(S.Refused) as got:
+            S.save_script(NET, run_id=store["run"](), name="Recovery three",
+                          match=matched("access"), fills=FILLS,
+                          **dict(WHO, actor="Mercury: self-healing"))
+        assert "is no person, and a fix is made Automatic only by a person's press" in \
+            str(got.value), str(got.value)
+        assert stored_raw() == before, "nothing stored"
+
+    def test_l4_an_acceptance_is_for_its_own_fix_and_version(self, store):  # noqa: F811
+        """L4: the risk accepted for one fix is refused for another of the same scope, and one
+        accepted for a version since changed is refused, naming both digests."""
+        from tests.test_fix_manual_controls import LATER, edit, run_at, with_pair_check
+        a = S.save_script(NET, run_id=store["run"](), name="Trunk A", match=matched("trunk"),
+                          fills=FILLS, dry_run=True, **WHO)
+        b = S.save_script(NET, run_id=store["run"](), name="Trunk B", match=matched("trunk"),
+                          fills=FILLS, dry_run=True, **WHO)
+        for_a = S.promote_line(NET, a["key"])["risk"]
+        for_b = S.promote_line(NET, b["key"])["risk"]
+        assert for_a and for_b and for_a != for_b
+        with pytest.raises(S.Refused) as got:
+            S.promote(b["key"], network=NET, accepted=for_a, **WHO)
+        assert f"({for_a}) is not the one this fix's version carries now ({for_b};" in \
+            str(got.value), str(got.value)
+        edit(a, template=with_pair_check(stored_raw()[a["key"]]["template"]))
+        run_at(LATER, a["key"])
+        now = S.promote_line(NET, a["key"])["risk"]
+        assert now != for_a, "a new version, a new binding"
+        with pytest.raises(S.Refused) as got:
+            S.promote(a["key"], network=NET, accepted=for_a, **WHO)
+        assert f"({for_a}) is not the one this fix's version carries now ({now};" in \
+            str(got.value), str(got.value)
+        assert {stored_raw()[k]["mode"] for k in (a["key"], b["key"])} <= {"dry_run", S.MANUAL}
+
+    def test_l5_one_name_for_the_press_each_conditions_reason_and_who_approved(
+            self, store):  # noqa: F811
+        """L5: Save's line names the press its answer names (Promote…); the risk gives the
+        condition's own reason; the Fixes list's Automatic hover says who approved it, and
+        how."""
+        from modules import fix_page
+        params = CP.template_of("errdisable-recover").parameters
+        flap = {"match": {"condition": "port_flapping"},
+                "template": {"parameters": dict(params)}}
+        assert "(a flapping uplink is a failing link or a loop" in S.automatic_risk(flap)
+        assert "err-disable" not in S.automatic_risk(flap)
+        assert "(an err-disable on an uplink is a loop or a rogue switch)" in S.automatic_risk(
+            dict(flap, match=matched("trunk")))
+        e = promoted_by_a_person(store, matched("trunk"), name="Trunk recovery")
+        s = S.save_script(NET, run_id=store["run"](), name="Access recovery",
+                          match=matched("access"), fills=FILLS, **WHO)
+        rows = {r["key"]: r for r in fix_page.listing(NET)["rows"]}
+        assert rows[e["key"]]["hover"].endswith(
+            "set Automatic by person, who accepted its risk: it runs on trunk ports"), \
+            rows[e["key"]]["hover"]
+        assert rows[s["key"]]["hover"].endswith("and saving it was the approval"), \
+            rows[s["key"]]["hover"]
+        line = S.runs_on(NET, matched("trunk"), "", parameters=params)["words"]
+        assert "with Promote… once it is saved" in line and "Make this fix" not in line, line

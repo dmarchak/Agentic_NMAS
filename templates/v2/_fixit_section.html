@@ -133,17 +133,22 @@
 {#- Make this fix automatic? (C4304): its own action, what the fix would then do by itself and
     what it runs on now said before the press (`fix_page.with_automatic`, where the card is
     drawn), posted to the one promote path (`saved_plans_v2.promote`, ``view=fixit``: its
-    answer drawn on this card). Never drawn for
-    a fix whose match leaves the port's role unset (`saved_plans.automatic_refusal`, which the
-    store refuses by too). -#}
+    answer drawn on this card). For a fix whose match is not access ports (trunk, routed, any
+    port, a role Mercury does not recognise), the risk the press accepts is stated before it
+    and bound to it (C4366, the operator, 2026-11-29: "Any port fix is eligible for automated
+    code (not just access) as long as its human approved first"; `saved_plans.automatic_risk`,
+    which the store reads again). -#}
 {%- macro make_auto(key, a) -%}
 {%- if a and a.offer and a.then %}
 <details class="simple-menu menu-wrap fix-auto" data-keep="fix-auto-{{ x.id }}-{{ key }}" data-auto="{{ key }}"><summary role="button" title="Opens what this fix would then do by itself, and Make it automatic">Make this fix automatic?</summary>
   <div class="menu simple-promote" role="group" aria-label="Make this fix automatic">
     <p class="small">{{ a.then }}.</p>
     <p class="small" data-runs-on="{{ key }}">{{ a.runs_on_words }}.</p>
+    {%- if a.risk_words %}
+    <p class="small" data-risk="{{ key }}"><strong>The risk:</strong> {{ a.risk_words | capital }}.</p>
+    {%- endif %}
     {%- if a.ran %}
-    {{ press(url_for('saved_plans_v2.promote', incident=x.id, list=x.network, key=key, runs_on=a.runs_on, view='fixit'), 'Make it automatic', 'Making it automatic…', 'automatic-fix', 'Make this fix automatic', a.then ~ "; nothing is sent to a device by this press itself", primary=True, kind='approve', off=a.right) }}
+    {{ press(url_for('saved_plans_v2.promote', incident=x.id, list=x.network, key=key, runs_on=a.runs_on, risk=a.risk or none, view='fixit'), 'Make it automatic', 'Making it automatic…', 'automatic-fix', 'Make this fix automatic', a.then ~ ("; " ~ a.risk_words if a.risk_words else "") ~ "; nothing is sent to a device by this press itself", primary=True, kind='approve', off=a.right) }}
     {%- else %}
     <p class="small muted" data-auto-why>Not yet: {{ a.why }}.</p>
     {%- endif %}
@@ -163,8 +168,7 @@
     <li class="fix-row" data-fix="{{ r.key }}" data-mode="{{ r.how }}"{% if r.recommended %} data-recommended{% endif %}>
       <div class="fix-row-head">
         <span class="fix-row-name"><a data-fix-page="{{ r.key }}" href="{{ url_for('fixes_v2.fix', key=r.key, list=x.network) }}">{{ r.name }}</a>{% if r.recommended %} <span class="fix-row-rec" data-why="{{ r.why }}">{{ badge('Recommended', 'info') }} <span class="small muted">{{ r.why }}</span></span>{% endif %}</span>
-        {#- Why it is never offered as automatic, on its mode's hover (a match on any port). -#}
-        <span class="fix-row-mode"{% if (r.auto or {}).never %} data-never-automatic{% endif %}>{{ badge(r.mode, r.badge, title=(r.auto or {}).never or none) }}</span>
+        <span class="fix-row-mode">{{ badge(r.mode, r.badge) }}</span>
         <span class="fix-row-runs small muted" data-runs="{{ r.runs }}">{% if r.runs %}Ran {{ r.runs }} time{{ '' if r.runs == 1 else 's' }}, {{ 'all' if r.verified == r.runs else r.verified }} verified{% else %}Not run yet{% endif %}{% if r.last %} · last: {% if r.last.ok %}verified{% elif r.last.dry %}a dry run, nothing changed{% else %}{{ r.last.words or 'not verified' }}{% endif %}{% if r.last.at %} <span>{{ clock(r.last.at) }}</span>{% endif %}{% endif %}</span>
         <span class="fix-row-run">{{ press(url_for('fixit_v2.fix_with_script', incident_id=x.id, list=x.network, key=r.key, hash=r.hash), 'Run', 'Running…', 'fixes', 'Run ' ~ r.name, "Runs " ~ r.name ~ " once as you: the device held, its checks read again, sent, verified and recorded; no AI", kind='approve') }}</span>
       </div>

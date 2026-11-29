@@ -164,11 +164,15 @@ Run, on every incident it matches (…) while <network>'s self-healing is in Aut
 open incidents it would run on now, and **Make it automatic** promotes it, bound to that list,
 through the same path as a fix page's Set Automatic…; its answer is drawn on the card. It needs
 a verified run of the fix's current version first (until then it says so), and the
-self-healing right. It is offered only for a fix whose match names access ports: a fix for
-trunk or routed ports, any port (no role named) or an unrecognised role is always Manual, and
-Mercury refuses it too, naming why: an uplink's err-disable is never re-enabled
-automatically. A saved fix that ran is saved already: nothing offers to save it
-again.
+self-healing right. Any port fix may be made Automatic this way, but only by a person (the
+operator's ruling of 2026-11-29). For a port fix (its plan acts on an interface, whatever
+problem it matches) whose match is not access ports (trunk or routed ports, any port with no
+role named, an unrecognised role) it also states **the risk**: it would run by itself on those
+ports, uplinks among them, where acting with no one pressing Run can cut off everything beyond
+the port, with the problem's own reason. **Make it automatic** then accepts that risk, bound
+to the statement drawn, that fix and its version; Mercury refuses a promotion that accepted
+none (or another fix's), and keeps who accepted it, when, and the statement on the fix. A saved
+fix that ran is saved already: nothing offers to save it again.
 
 **Approve** runs the plan exactly as drawn, held to the plan's hash: a step that moved since it
 was drawn is refused, naming what moved. Everything that hash binds is drawn before you press:

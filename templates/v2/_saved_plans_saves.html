@@ -102,20 +102,25 @@
       promote, said and pressed in place (a disclosure, as the plan card's Modify or deny…). -#}
   <div class="simple-acts simple-saved">
     <p class="simple-status" role="status" data-saved="script">{{ icon('tick', 14) }} Saved: <a data-fix-page="{{ SV.script.key }}" href="{{ url_for('fixes_v2.fix', key=SV.script.key, list=c.list) }}">{{ SV.script.name }}</a>, {{ 'Automatic when self-healing is on' if SV.script.mode == 'auto' else 'Manual only' if SV.script.mode == 'manual' else 'Dry run' }}.</p>
-    {#- C4306: a fix whose match runs on any port is never promoted: why, in place of Promote…. -#}
-    {%- if SV.script.never %}
-    <p class="small muted" data-never-automatic>{{ SV.script.never }}.</p>
-    {%- elif SV.script.mode != 'auto' %}
+    {#- C4366 (the operator, 2026-11-29): any port fix may be promoted, by a person; for a match
+        that is not access ports the risk the press accepts is stated before it and bound to it
+        (`saved_plans.promote_line`'s *risk*, read again by the store). -#}
+    {%- if SV.script.mode != 'auto' %}
     <details class="simple-menu menu-wrap" data-keep="saved-promote-{{ c.incident }}"><summary role="button" title="Opens Promote: the script then runs, verified and recorded, when its match holds, while self-healing is in Auto">Promote…</summary>
       <div class="menu simple-promote" role="group" aria-label="Promote {{ SV.script.name }}">
         <p class="small">From Dry run to Auto: when its match holds it runs, its own preview, verify and rollback, recorded, while self-healing is in Auto.</p>
         <p class="small" data-runs-on="{{ SV.script.key }}">{{ SV.script.runs_on_words }}.</p>
-        <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-post="{{ url_for('saved_plans_v2.promote', incident=c.incident, list=c.list) }}" hx-vals='{{ {"key": SV.script.key, "list": c.list, "runs_on": SV.script.runs_on} | tojson }}' hx-target="#saved-plans-{{ c.incident }}" hx-swap="outerHTML" hx-disabled-elt="this"{% if c.rights.script %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Promote {{ SV.script.name }}</span><span class="op-busy">Promoting…</span></button>{{ how('plans', compact=True, op='a saved plan') }}</span>
+        {%- if SV.script.risk_words %}
+        <p class="small" data-risk="{{ SV.script.key }}"><strong>The risk:</strong> {{ SV.script.risk_words | capital }}.</p>
+        {%- endif %}
+        {%- set pv = {"key": SV.script.key, "list": c.list, "runs_on": SV.script.runs_on} %}
+        {%- if SV.script.risk %}{% set pv = dict(pv, risk=SV.script.risk) %}{% endif %}
+        <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-post="{{ url_for('saved_plans_v2.promote', incident=c.incident, list=c.list) }}" hx-vals='{{ pv | tojson }}' hx-target="#saved-plans-{{ c.incident }}" hx-swap="outerHTML" hx-disabled-elt="this"{% if c.rights.script %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Promote {{ SV.script.name }}</span><span class="op-busy">Promoting…</span></button>{{ how('plans', compact=True, op='a saved plan') }}</span>
       </div>
     </details>
     {%- endif %}
   </div>
-  {%- if c.rights.script and SV.script.mode != 'auto' and not SV.script.never %}<p class="small bluf-refused" data-refused="script">{{ c.rights.script | people }}</p>{% endif %}
+  {%- if c.rights.script and SV.script.mode != 'auto' %}<p class="small bluf-refused" data-refused="script">{{ c.rights.script | people }}</p>{% endif %}
   {%- if not SV.action or more %}
   <details class="simple-details" data-card-details data-keep="saved-more-{{ c.incident }}"><summary>Details</summary>
     {{ action_part() }}
