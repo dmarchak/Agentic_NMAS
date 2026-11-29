@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1320">
+<title>Restore or keep board</title>
+<!-- Board: Restore or keep, the screen (docs/RESTORE_OR_KEEP_DESIGN.md, item 4; the operator,
+     2026-11-27: "a 'Restore or keep' choice whenever a device departs from intent. Show the
+     diff, then two actions"; the week plan of 2026-11-23, Stage 6; rows C1538, C4300, C4305,
+     C4340). Where a device departs from its intent, on the device's Overview ("Intent against
+     what it runs") and on a departure's incident card: the difference one level down (masked,
+     both directions, the printed-defaults table's lines named as left out), then two actions
+     drawn alike, side by side: Restore intent… and Keep device…, each opening its preview as a
+     modal anchored to it (docs/UI_RULES.md, 2026-11-12), the same modal from both places. A
+     device whose only difference is table lines reads at intent and offers neither.
+     Nine artboards: (A) the Overview, a device departs; (B) Keep device's preview, a deploy
+     sends nothing; (C) Keep's answers in place; (D) Keep that cannot claim at intent, and its
+     refusals; (E) Restore intent's preview, the replace path; (F) Restore on a platform with
+     no configure replace, its planned-restart window first; (G) Restore running, and its two
+     ends; (H) at intent, printed defaults only; (I) the choice on an incident card.
+     Keep device (modules/nsot/keep.py, being built) is drawn from its preview's fields and
+     refusal stages. Restore intent is NOT built and its measurements are pending (the design
+     note, item 2's unknowns): every unmeasured part is marked in its caption.
+     On the product's real stylesheet, linked relatively; inline CSS only for the board's
+     chrome. Example names only: edge1, edge2, edge3, s1, a person "Sam", 192.0.2.x and
+     2001:db8::. Sign-off: not yet logged; under the Phase 7 mode a self-signed board is one
+     line in docs/STANDING_APPROVAL_LOG.md ("Board restore-or-keep"). -->
+<link rel="stylesheet" href="../../static/css/nmas-v2.css">
+<style>
+/* Board chrome only, outside the product (board R5's part (1), unchanged). */
+body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #15191E; }
+.boardhead { width: 1040px; margin: 0 auto; padding: 22px 0 8px; font-size: 13px; color: #333; }
+.boardhead h1 { font-size: 18px; margin: 0 0 4px; }
+.artlabel { width: 1040px; margin: 28px auto 8px; font-size: 13px; color: #333; box-sizing: border-box; }
+.art { width: 1040px; margin: 0 auto 40px; box-shadow: 0 2px 14px rgba(0,0,0,.18); background: var(--ground); padding: 24px 32px; box-sizing: border-box; }
+/* The page's own body type (body.v2), which the board's body does not carry. */
+.art { font-family: var(--sans); font-size: 15px; line-height: 1.6; color: var(--ink); }
+.mock-cap { background: #FFFBEA; color: #1B1F24; border-bottom: 3px solid #8A6A00; padding: 10px 24px 12px; font-size: 12.5px; line-height: 1.45; }
+.mock-cap p { margin: 2px 0; }
+.mock-cap .unmeasured { font-weight: 600; color: #7A3E00; }
+/* A modal drawn in the board's flow, not fixed to the window (the product's is placed by
+   nmas_v2.js beside its opener); the page behind it drawn faded, as the scrim leaves it. */
+.art dialog.modal.board-modal { position: relative; inset: auto; display: flex; margin: 6px 0 0; max-height: none; }
+.board-behind { opacity: .45; }
+.board-at-keep { margin-left: 128px !important; }
+.board-at-restore { margin-left: 0 !important; }
+.board-sub { margin: 18px 0 6px; font-size: 12px; font-weight: 600; color: #6B5300; letter-spacing: .04em; text-transform: uppercase; }
+.board-sub:first-child { margin-top: 0; }
+</style>
+</head>
+<body class="board">
+<div class="boardhead">
+<h1>Restore or keep: one choice whenever a device departs from intent (not yet signed off)</h1>
+<div>On the device's Overview ("Intent against what it runs") and on a departure's incident card: the difference one level down, masked, both directions, the lines its image prints by default named as left out; then Restore intent… and Keep device…, drawn alike, side by side, each opening its own preview as a modal anchored to it. Restore makes the device exactly its intent; Keep makes intent what the device runs. Each ends the departure verified or refused with its reason.</div>
+</div>
+
+<!-- ============================================================ A -->
+<div class="artlabel mock-cap"><p><strong>A. The Overview: edge1 departs from its intent; the lines one level down, the two actions under them</strong></p>
+<p>The Intent row says the counts in one line; "The 6 lines, both directions, masked" is closed by default (drawn open here; <code>data-keep</code> holds it open across a redraw). Each diff line's sign says its side: - in intent and not on edge1, + on edge1 and not in intent; a section's line sets the lines under it apart. A masked line says so on hover. The printed-defaults table's lines are never a departure and are named, with their count, as left out, one level further down. Over 20 lines the diff collapses to its count first (the preview component's rule), so a 300-line departure is one line until opened.</p>
+<p>Restore intent… and Keep device… are drawn alike (neither primary: Mercury cannot know which side is right), each busy on itself ("Opening…") until its preview arrives, each with its "How does this work?" (the manual's two new pages). A viewer without the right sees both disabled, the right named on hover. The line under them says what each does, once.</p></div>
+<div class="art">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="#">Devices</a><span aria-hidden="true">/</span><span>edge1</span></nav>
+<div class="page-head">
+  <div class="page-title">
+    <div class="title-row"><h1>edge1<span class="doc-kind"><span>IOS-XE</span> · <span>C8000V</span></span></h1></div>
+    <p class="sub"><span class="mono">192.0.2.11</span> · signs in as <span class="mono">mercury</span> · network Default</p>
+  </div>
+  <div class="page-actions"><button type="button" class="btn">Actions ▾</button></div>
+</div>
+<div class="tabs" role="tablist" aria-label="edge1 views"><a role="tab" class="tab on" aria-selected="true" href="#">Overview</a><a role="tab" class="tab" href="#">Intent</a><a role="tab" class="tab" href="#">History</a><a role="tab" class="tab" href="#">Monitoring</a><a role="tab" class="tab" href="#">Logs</a><a role="tab" class="tab" href="#">NetBox</a><a role="tab" class="tab" href="#">Neighbours</a><a role="tab" class="tab" href="#">Ask the device</a></div>
+<div class="tab-body">
+<div class="grid-2 overview-doc" id="overview">
+<p class="doc-summary overview-said" data-sentence><strong>edge1 is reachable, and departs from its intent by 6 lines.</strong> Its checks pass.</p>
+<p class="doc-asof overview-asof" data-asof>reachability checked <time class="stamp" title="2026-11-28T21:01:40Z">20 s ago</time> · what it runs measured <time class="stamp" title="2026-11-28T20:50:02Z · measurement 3f2a1c0">12 min ago</time></p>
+  <section class="card overview-intent" data-intent-section>
+    <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-warn">departs</span></div>
+    <ul class="checks">
+      <li class="check check-warn">
+        <span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
+        <span class="check-body"><strong>Intent</strong>: edge1 departs from its intent by 6 lines, against its golden <span class="mono">3f2a1c0</span>: 4 only on edge1, 2 only in intent. 14 lines its image prints by default are left out.
+          <details class="drift-open" data-keep="intent-lines" open>
+            <summary>The 6 lines, both directions, masked</summary>
+            <div class="drift-detail"><div class="drift-parts">
+              <div class="drift-part">
+                <h3 class="drift-k">The lines</h3>
+                <p class="drift-sum">- in intent, not on edge1 · + on edge1, not in intent. Against its golden <a class="mono" href="#">3f2a1c0</a>, captured <time class="stamp" title="2026-11-28T20:50:02Z">12 min ago</time>.</p>
+                <div class="drift-diff" role="group" aria-label="edge1's intent (-) against what it runs (+), masked"><span class="dl-del">- ip ssh time-out 60</span><span class="dl-add">+ ip ssh time-out 30</span><span class="dl-add">+ logging host 192.0.2.50</span><span class="dl-add">+ ipv6 route ::/0 2001:db8:0:1::1</span><span class="dl-ctx">  interface GigabitEthernet2</span><span class="dl-del">-  description uplink to core</span><span class="dl-add">+  description uplink (temporary)</span><span class="dl-ctx">  snmp-server community &lt;redacted:snmp-community&gt; RO 10</span></div>
+                <p class="drift-note"><span class="drift-hint" title="Masked on the way out, by position and by value, as every screen masks configuration">1 line masked</span>; it is the same on both sides, drawn for its place. What edge1 inherits from its network's profile is compared as part of its intent.</p>
+              </div>
+              <div class="drift-part">
+                <h3 class="drift-k">Left out: printed by default</h3>
+                <p class="drift-sum">14 lines edge1's image prints when nothing sets them, from Mercury's table for IOS-XE: never a departure. A changed one, such as <code>mop enabled</code>, still differs.</p>
+                <details class="set-details" data-keep="intent-printed"><summary>The 14 lines, by kind</summary>
+                  <ul class="op-list mono"><li>spanning-tree extend system-id</li><li>mgcp behavior rsip-range tgcp-only</li><li>mgcp behavior comedia-role none</li><li>mgcp behavior comedia-check-media-src disable</li><li>mgcp behavior comedia-sdp-force disable</li><li>mgcp profile default</li><li>no mop enabled, under 4 interfaces</li><li>no mop sysid, under 4 interfaces</li></ul>
+                </details>
+              </div>
+            </div></div>
+          </details>
+          <div class="simple-acts" role="group" aria-label="Restore or keep">
+            <span class="op-act"><button type="button" class="btn btn-small" data-op="restore-intent" data-modal-open="rok-restore" aria-haspopup="dialog" aria-controls="rok-restore" title="Opens the preview: the file edge1 is given and every line it changes; nothing is sent until you confirm"><span class="op-idle">Restore intent…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Restore intent work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+            <span class="op-act"><button type="button" class="btn btn-small" data-op="keep-device" data-modal-open="rok-keep" aria-haspopup="dialog" aria-controls="rok-keep" title="Opens the preview: what changes in edge1's intent and what a deploy would then send; nothing is committed until you confirm"><span class="op-idle">Keep device…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+          </div>
+          <p class="drift-note">Restore intent makes edge1 exactly its intent, removing the lines only it holds; Keep device makes edge1's intent what it runs. Nothing changes until you confirm a preview.</p>
+        </span>
+        <span class="check-at"><time class="stamp" title="2026-11-28T20:50:02Z">12 min ago</time></span>
+      </li>
+    </ul>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Around this device</h2></div>
+    <dl class="facts">
+      <div><dt>Committed intent</dt><dd><span class="mono">9c1e2ab</span>, <time class="stamp">3 days ago</time> <span class="muted">· intent-edit · Sam</span></dd></div>
+      <div><dt>Golden</dt><dd><span class="mono">3f2a1c0</span>, <time class="stamp">12 min ago</time> <span class="muted">· drift-capture · Mercury</span></dd></div>
+      <div><dt>Intent state</dt><dd><span class="badge badge-warn">departs from its intent</span> <span class="muted">· the state the Devices list shows, from its last measurement; Intent against what it runs, above, compares it now</span></dd></div>
+    </dl>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Checks</h2></div>
+    <ul class="checks"><li class="check check-ok"><span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span><span class="check-body"><strong>Drift</strong>: matches its golden</span><span class="check-at"><time class="stamp">12 min ago</time></span></li></ul>
+  </section>
+</div>
+</div>
+</div>
+
+<!-- ============================================================ B -->
+<div class="artlabel mock-cap"><p><strong>B. Keep device's preview: the Intent editor's two diffs, a deploy that sends nothing, confirmed by hash</strong></p>
+<p>The modal opens anchored to Keep device…, focus inside, Escape and Cancel closing it. Its parts are <code>keep.preview</code>'s fields, drawn as the Intent editor's check column draws them: what the keep changes in intent (rendered lines, the edit's diff), what a deploy would then send (<code>deploy_sends</code> 0, <code>at_device</code>: "Nothing is sent to the device"), what was kept from committed intent (<code>kept</code>: no_shutdown, references renamed to the ones intent names, keys the parse does not model), the checks it passed (its stages), the whole kept document masked (<code>yaml</code>), and the hash the confirm binds (<code>hash</code>: the document, the golden's commit, intent's version and the lines a deploy would send). One commit as the person, <code>Source: keep</code>, <code>Kept-From: edge1@3f2a1c0</code>, <code>Deploy-Sends: 0</code>. The confirm is busy on itself ("Merging again and committing…"); its answer is drawn in place (C).</p></div>
+<div class="art">
+<div class="board-behind" aria-hidden="true">
+  <section class="card overview-intent"><div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-warn">departs</span></div>
+  <ul class="checks"><li class="check check-warn"><span class="check-body"><strong>Intent</strong>: edge1 departs from its intent by 6 lines, against its golden <span class="mono">3f2a1c0</span>: 4 only on edge1, 2 only in intent. 14 lines its image prints by default are left out.
+    <div class="simple-acts"><span class="op-act"><button type="button" class="btn btn-small">Restore intent…</button></span><span class="op-act"><button type="button" class="btn btn-small">Keep device…</button></span></div></span></li></ul></section>
+</div>
+<dialog class="modal modal-wide board-modal board-at-keep" id="rok-keep" aria-labelledby="rok-keep-h" open>
+  <h3 class="modal-h" id="rok-keep-h">Keep edge1 as it runs</h3>
+  <p>Commits edge1's intent from its golden <span class="mono">3f2a1c0</span> (captured <time class="stamp">12 min ago</time>), merged into the intent committed now (document <span class="mono">9c1e2ab</span>), as you, in one commit. <strong>Nothing is sent to edge1.</strong></p>
+  <div class="ie-col">
+    <div><h3 class="ie-k">What Keep changes in edge1's intent</h3>
+      <div class="ie-diff"><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>ip ssh time-out 60</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>ip ssh time-out 30</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>logging host 192.0.2.50</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>ipv6 route ::/0 2001:db8:0:1::1</div><div class="dr dr-head dr-top">interface GigabitEthernet2</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span> description uplink to core</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> description uplink (temporary)</div></div></div>
+    <div><h3 class="ie-k">What a deploy would send to edge1, after this commit <span class="badge badge-ok">nothing</span></h3>
+      <p class="muted">Nothing is sent to the device: edge1 already holds what this intent renders, so it reads at intent once this is committed.</p></div>
+    <div><h3 class="ie-k">Kept from committed intent</h3>
+      <p class="muted small">What a saved configuration cannot show, and what the parser does not model, kept as committed:</p>
+      <ul class="op-list"><li><span class="mono">no_shutdown: true</span> on GigabitEthernet1 to 3 (an up interface prints no <span class="mono">no shutdown</span>)</li><li>the reference <span class="mono">edge1_enable</span> (the parse names it <span class="mono">enable_secret</span>)</li><li><span class="mono">qos</span> (not in the parse: a key edge1's template reads)</li><li><span class="mono">unmodeled_ack</span> (Mercury's own)</li></ul>
+      <p class="muted small">What edge1 inherits from its network's profile stays inherited, never written into its own intent.</p></div>
+    <div><h3 class="ie-k">Checks</h3>
+      <ul class="op-gates">
+        <li><span class="badge badge-ok">pass</span><span>edge1 has full intent (not only onboarding's bootstrap): Seed is not the path</span></li>
+        <li><span class="badge badge-ok">pass</span><span>Its golden parses through the IOS-XE parser</span></li>
+        <li><span class="badge badge-ok">pass</span><span>Its committed intent round-trips through Mercury's formatting, so no comment or layout is lost</span></li>
+        <li><span class="badge badge-ok">pass</span><span>Each of edge1's 3 secrets is the value Mercury holds for the reference intent names in its place, compared in memory; none is shown</span></li>
+        <li><span class="badge badge-ok">pass</span><span>No secret in clear in the kept intent</span></li>
+        <li><span class="badge badge-ok">pass</span><span>The document parses and names edge1; every interface key is one intent reads</span></li>
+        <li><span class="badge badge-info">at confirm</span><span>edge1's intent is still document <span class="mono">9c1e2ab</span>: if it moved, nothing is written</span></li>
+        <li><span class="badge badge-info">at confirm</span><span>edge1 is held while it commits; another operation on it refuses this by name</span></li>
+      </ul></div>
+    <details class="set-details" data-keep="keep-doc"><summary>The whole kept document, <span class="mono">host_vars/edge1.yml</span>, 96 lines, masked</summary></details>
+  </div>
+  <label class="heal-field">Why, in one line (the commit's subject)
+    <input type="text" name="summary" value="kept as it runs (its golden 3f2a1c0)" autocomplete="off"></label>
+  <p class="op-note">Bound to keep <span class="mono">a41c09e2f7d3b6e1</span>: if edge1's golden, its parse, its intent or what a deploy would send moves before you confirm, nothing is committed.</p>
+  <div class="modal-actions">
+    <button type="button" class="btn" data-modal-close>Cancel</button>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="keep-device" data-modal-focus><span class="op-idle">Keep edge1 as it runs</span><span class="op-busy">Merging again and committing…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+  </div>
+</dialog>
+</div>
+
+<!-- ============================================================ C -->
+<div class="artlabel mock-cap"><p><strong>C. Keep's answers, in place: committed (the row reads matches), and nothing to keep</strong></p>
+<p>Committed: the modal closes; the Intent section redraws on its own announcement (<code>nmas:intent</code>), its badge "matches", the press's answer under the row until it is seen (C4228), the commit and History linked. Nothing to keep (<code>changed</code> false, keep.py's message word for word): drawn in the modal in place of the diffs, with Close only; the Intent row then still says how edge1 departs, so the answer names where the difference is held (a section the network's profile gives it).</p></div>
+<div class="art">
+<p class="board-sub">C1 · Committed</p>
+<section class="card overview-intent" data-intent-section>
+  <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-ok">matches</span></div>
+  <ul class="checks"><li class="check check-ok"><span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+    <span class="check-body"><strong>Intent</strong>: edge1 is at its intent, against its golden <span class="mono">3f2a1c0</span>. 14 lines its image prints by default are left out.
+      <details class="drift-open" data-keep="intent-printed-ok"><summary>The 14 lines left out</summary></details>
+      <div class="notice notice-muted set-result" role="status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><div><strong>Kept:</strong> commit <a class="mono" href="#">7b2e1f0</a> "host_vars: edge1 kept as it runs (its golden 3f2a1c0)", as Sam, <time class="stamp" title="2026-11-28T21:04:11Z">just now</time>. Nothing was sent to edge1. <a href="#">See it in History</a></div></div>
+    </span><span class="check-at"><time class="stamp">just now</time></span></li></ul>
+</section>
+<p class="board-sub">C2 · Nothing to keep</p>
+<dialog class="modal modal-wide board-modal" aria-labelledby="rok-keep-none-h" open>
+  <h3 class="modal-h" id="rok-keep-none-h">Keep edge3 as it runs <span class="badge badge-muted">unchanged</span></h3>
+  <p>Nothing to keep: edge3's intent is unchanged: it is already what Keep writes from its golden <span class="mono">c80d1a4</span>. Nothing was rendered, so what a deploy would send is its own preview's to say.</p>
+  <p class="muted small">edge3 still departs by 2 lines its network's profile gives it (<span class="mono">logging host 192.0.2.40</span>, <span class="mono">logging host 2001:db8:0:40::1</span>): Keep never writes an inherited line into a device's own intent. The profile's page holds them.</p>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close data-modal-focus>Close</button></div>
+</dialog>
+</div>
+
+<!-- ============================================================ D -->
+<div class="artlabel mock-cap"><p><strong>D. Keep that cannot claim at intent, and Keep refused: each names its stage</strong></p>
+<p>D1: a deploy of the kept intent would still send 2 lines (<code>deploy_sends</code> 2, <code>at_device</code> false): said at the confirm, its lines named, and the button names what it still does. D2: refused at the <code>secrets</code> stage (<code>refs</code>: edge2_enable): the reference named, never a value; the checks list shows which stage refused and that the later ones were not reached; no confirm. What to do instead is one line each, linked. D3: refused at confirm (<code>moved</code>), drawn in the modal it was pressed in, reopened (<code>data-modal-reopen</code>), with both hashes. Every other stage (device, intent, parse, format, profile, reference, clear, validator, base, management, busy) is drawn as D2 is, its own words from keep.py.</p></div>
+<div class="art">
+<p class="board-sub">D1 · A deploy would still send lines</p>
+<dialog class="modal modal-wide board-modal" aria-labelledby="rok-keep-sends-h" open>
+  <h3 class="modal-h" id="rok-keep-sends-h">Keep edge3 as it runs</h3>
+  <div class="notice notice-warn" role="status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><div><strong>edge3 will not read at intent after this.</strong> Keep records edge3 as it runs (its golden <span class="mono">c80d1a4</span>), and a deploy of this intent would still send 2 lines, named below: until they are sent, or intent stops asking for them, edge3 departs by them.</div></div>
+  <div class="ie-col">
+    <div><h3 class="ie-k">What Keep changes in edge3's intent</h3>
+      <div class="ie-diff"><div class="dr dr-head">interface GigabitEthernet3</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span> ip address 192.0.2.33 255.255.255.0</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> ip address 192.0.2.34 255.255.255.0</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> ipv6 address 2001:db8:0:33::34/64</div></div></div>
+    <div><h3 class="ie-k">What a deploy would send to edge3, after this commit <span class="badge badge-warn">2 lines</span></h3>
+      <div class="ie-diff"><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>logging host 192.0.2.40</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>logging host 2001:db8:0:40::1</div></div>
+      <p class="muted small">From its network's profile: edge3 lacks them, and Keep never writes an inherited section into a device's own intent.</p></div>
+  </div>
+  <label class="heal-field">Why, in one line (the commit's subject)
+    <input type="text" name="summary" value="kept as it runs (its golden c80d1a4)" autocomplete="off"></label>
+  <p class="op-note">Bound to keep <span class="mono">0e93b7c41a2d58f6</span>, the 2 lines included: the commit records them (<span class="mono">Deploy-Sends: 2</span>).</p>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close>Cancel</button>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="keep-device"><span class="op-idle">Keep edge3 as it runs, 2 lines still to send</span><span class="op-busy">Merging again and committing…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span></div>
+</dialog>
+
+<p class="board-sub">D2 · Refused: a secret differs</p>
+<dialog class="modal modal-wide board-modal" aria-labelledby="rok-keep-refused-h" open>
+  <h3 class="modal-h" id="rok-keep-refused-h">Keep edge2 as it runs <span class="badge badge-warn">Not kept</span></h3>
+  <div class="notice notice-danger" role="alert"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><div><strong>Not kept:</strong> edge2's running configuration holds a secret Keep does not record. Each of its secrets was compared with the value Mercury holds for the reference committed intent names in its place: <span class="mono">edge2_enable</span> (the device's value is not the one Mercury holds for it). A changed or new secret is not kept by Keep, which records only a secret whose value Mercury already holds. Nothing was written.</div></div>
+  <div class="ie-col">
+    <div><h3 class="ie-k">Checks</h3>
+      <ul class="op-gates">
+        <li><span class="badge badge-ok">pass</span><span>edge2 has full intent</span></li>
+        <li><span class="badge badge-ok">pass</span><span>Its golden parses through the IOS-XE parser</span></li>
+        <li><span class="badge badge-ok">pass</span><span>Its committed intent round-trips through Mercury's formatting</span></li>
+        <li><span class="badge badge-danger">fail</span><span><strong>Secrets</strong>: <span class="mono">edge2_enable</span> differs from the value Mercury holds; 2 others match</span></li>
+        <li><span class="badge badge-muted">not reached</span><span>No secret in clear in the kept intent</span></li>
+        <li><span class="badge badge-muted">not reached</span><span>The editor's check of the kept document</span></li>
+      </ul></div>
+    <div><h3 class="ie-k">What you can do instead</h3>
+      <ul class="op-list"><li>Put the held value back on edge2: <a href="#" data-op="restore-intent">Restore intent…</a></li><li>Make edge2's value the one Mercury holds: <a href="#" data-op="rotate">Credentials › Rotate edge2_enable…</a>, then Keep device… again</li></ul></div>
+  </div>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close data-modal-focus>Close</button></div>
+</dialog>
+
+<p class="board-sub">D3 · Refused at confirm: it moved</p>
+<dialog class="modal modal-wide board-modal" aria-labelledby="rok-keep-moved-h" data-modal-reopen open>
+  <h3 class="modal-h" id="rok-keep-moved-h">Keep edge1 as it runs <span class="badge badge-warn">Not kept</span></h3>
+  <div class="notice notice-danger" role="alert"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><div><strong>Not kept:</strong> what Keep would commit for edge1 moved since the preview: the preview's hash was <span class="mono">a41c09e2f7d3b6e1</span>, and the one computed now from its golden <span class="mono">51be07d</span> is <span class="mono">d27f4a90c13e6b85</span>. Nothing was written. Preview the keep again.</div></div>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close>Close</button>
+    <span class="op-act"><button type="button" class="btn btn-primary" data-op="keep-device" data-modal-focus><span class="op-idle">Preview the keep again</span><span class="op-busy">Reading it again…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span></div>
+</dialog>
+</div>
+
+<!-- ============================================================ E -->
+<div class="artlabel mock-cap"><p><strong>E. Restore intent's preview, where the platform has configure replace</strong></p>
+<p>Drawn as a device operation's preview (Seed's and Reload's parts, in the modal): what changes on edge1, both directions, as the replace makes it (- removed from edge1, + given to it); the exact file, masked, collapsed with its line count; every step in order, each command exact; what survives the removal and where; the checks; the reason; the hash; the confirm. Mercury reads and keeps edge1's running configuration before it replaces it (the rollback) and verifies by the same comparison that found the departure, the printed defaults left out.</p>
+<p><span class="unmeasured">Unmeasured (the design note, item 2):</span> how the file reaches flash (SCP into flash, or Mercury's TFTP); the exact replace command (<code>force</code>, the <code>list</code> output, the time it takes on a C8000v); whether a replace keeps the SSH host key and the management path; the repair route independent of that path; whether the files are removed from flash after. The steps, the command words and the two "at confirm" checks that depend on them are the design's, to be corrected by the measurement.</p></div>
+<div class="art">
+<div class="board-behind" aria-hidden="true">
+  <section class="card overview-intent"><div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-warn">departs</span></div>
+  <ul class="checks"><li class="check check-warn"><span class="check-body"><strong>Intent</strong>: edge1 departs from its intent by 6 lines, against its golden <span class="mono">3f2a1c0</span>: 4 only on edge1, 2 only in intent. 14 lines its image prints by default are left out.
+    <div class="simple-acts"><span class="op-act"><button type="button" class="btn btn-small">Restore intent…</button></span><span class="op-act"><button type="button" class="btn btn-small">Keep device…</button></span></div></span></li></ul></section>
+</div>
+<dialog class="modal modal-wide board-modal board-at-restore" id="rok-restore" aria-labelledby="rok-restore-h" open>
+  <h3 class="modal-h" id="rok-restore-h">Restore edge1 to its intent</h3>
+  <p>Replaces edge1's running configuration with the file its intent renders, exactly: what intent lacks is removed, what it declares is set. Holding edge1, verified at intent, rolled back if it is not.</p>
+  <div class="op-part"><h3>What changes on edge1</h3><div>
+    <div class="ie-diff"><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>ip ssh time-out 30</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>ip ssh time-out 60</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>logging host 192.0.2.50</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>ipv6 route ::/0 2001:db8:0:1::1</div><div class="dr dr-head dr-top">interface GigabitEthernet2</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span> description uplink (temporary)</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> description uplink to core</div></div>
+    <p class="muted small">Against its golden <span class="mono">3f2a1c0</span>: 3 lines removed, 2 changed. The 14 lines its image prints by default are not in the file and are printed again after it: never a difference.</p></div></div>
+  <div class="op-part"><h3>The file</h3><div>
+    <details class="set-details" data-keep="restore-file"><summary>The file edge1 is given, 212 lines, masked: <span class="mono">flash:mercury-intent-5d0e7c21.cfg</span></summary></details></div></div>
+  <div class="op-part"><h3>In order</h3><div>
+    <ol class="op-list">
+      <li>Hold edge1; read its running configuration and keep it, as the rollback file and in History.</li>
+      <li>Check edge1 still runs its golden <span class="mono">3f2a1c0</span>; if it moved, stop with nothing sent.</li>
+      <li>Copy the file to edge1's flash.</li>
+      <li><span class="mono">configure replace flash:mercury-intent-5d0e7c21.cfg force</span></li>
+      <li>Read edge1 again and compare it with its intent: at intent, or roll back.</li>
+      <li>To roll back: <span class="mono">configure replace flash:mercury-before-5d0e7c21.cfg force</span>, then say what it achieved.</li>
+      <li>Record: the receipt, a new golden, and both files removed from flash.</li>
+    </ol></div></div>
+  <div class="op-part"><h3>What survives</h3><div>
+    <p>The 3 lines this removes, and the 2 values it changes, survive in edge1's golden <span class="mono">3f2a1c0</span> and in the running configuration read before the replace, both in History. To record them in intent instead: Keep device….</p></div></div>
+  <div class="op-part"><h3>Checks</h3><div>
+    <ul class="op-gates">
+      <li><span class="badge badge-ok">pass</span><span>The file renders from edge1's committed intent (document <span class="mono">9c1e2ab</span>) by its template, with no line it cannot model</span></li>
+      <li><span class="badge badge-ok">pass</span><span>The management path is in the file: GigabitEthernet1 with 192.0.2.11 and 2001:db8:0:11::11, <span class="mono">line vty 0 4</span> with SSH, Mercury's account, the route to Mercury</span></li>
+      <li><span class="badge badge-ok">pass</span><span>No account changes: each account in the file is one edge1 holds, with the secret Mercury holds for it</span></li>
+      <li><span class="badge badge-ok">pass</span><span>A repair route independent of this path: edge1's console, its break-glass record current</span></li>
+      <li><span class="badge badge-info">at confirm</span><span>edge1 still runs its golden <span class="mono">3f2a1c0</span>, read before the file is copied</span></li>
+      <li><span class="badge badge-info">at confirm</span><span>edge1's SSH host key read before and after; a changed key is said in the result</span></li>
+      <li><span class="badge badge-info">at confirm</span><span>edge1 is not held by another operation</span></li>
+    </ul></div></div>
+  <label class="heal-field">Why restore edge1? (recorded with the restore)
+    <input type="text" name="reason" value="" autocomplete="off" required></label>
+  <p class="op-note">Bound to restore <span class="mono">5d0e7c21b9a4f3e8</span>: the file, the golden it was compared with and intent's version. If any moves before you confirm, nothing is sent.</p>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close>Cancel</button>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="restore-intent" data-modal-focus><span class="op-idle">Restore edge1 to its intent</span><span class="op-busy">Starting the restore…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Restore intent work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span></div>
+</dialog>
+</div>
+
+<!-- ============================================================ F -->
+<div class="artlabel mock-cap"><p><strong>F. Restore on a platform with no configure replace: the file to startup, then a reload, the planned-restart window first</strong></p>
+<p>Reload's preview, with Restore's diff and file: what else goes down leads (the blast radius, as Reload draws it); the window is the first step, declared before anything is sent; Reload's first gate changes for this operation alone (running differs from startup on purpose, and the preview says so); the confirm is Reload's danger button, naming the time out. The rest of Reload's gates are unchanged.</p>
+<p><span class="unmeasured">Unmeasured:</span> which platforms lack configure replace (vIOS-L2's behaviour is the design note's open measurement); the rollback (the kept startup written back and a second reload, inside the same window); s1's reload time (the bound is 2.5 times its last measured reload, as Reload's is).</p></div>
+<div class="art">
+<dialog class="modal modal-wide board-modal" id="rok-restore-reload" aria-labelledby="rok-restore-reload-h" open>
+  <h3 class="modal-h" id="rok-restore-reload-h">Restore s1 to its intent, by a reload</h3>
+  <p>s1 has no configure replace, so its intent's file is written to its startup configuration and s1 is reloaded to boot it: what intent lacks is gone after the reload. Verified at intent; rolled back if it is not.</p>
+  <div class="op-part op-focus"><h3>What else goes down</h3><div>
+    <p class="op-focus-note">While s1 restarts, Mercury loses reach to 2 other devices: <a href="#">edge2</a>, <a href="#">edge3</a>.</p>
+    <p class="faint small">Worked out from the management paths Mercury reaches each device on.</p></div></div>
+  <div class="op-part"><h3>What changes on s1</h3><div>
+    <div class="ie-diff"><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>logging host 192.0.2.60</div><div class="dr dr-head dr-top">interface GigabitEthernet0/2</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span> switchport access vlan 30</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> switchport access vlan 20</div><div class="dr dr-head dr-top">interface Vlan20</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> ipv6 address 2001:db8:0:20::2/64</div></div>
+    <p class="muted small">Against its golden <span class="mono">e41a9b2</span>: 1 line removed, 1 changed, 1 added.</p>
+    <details class="set-details" data-keep="restore-reload-file"><summary>The file written to s1's startup, 148 lines, masked</summary></details></div></div>
+  <div class="op-part"><h3>In order</h3><div>
+    <ol class="op-list">
+      <li>Declare s1's planned-restart window, from your confirm for up to 8 minutes, before anything is sent.</li>
+      <li>Hold s1; read its running and startup configurations and keep both, as the rollback and in History.</li>
+      <li>Write the file to s1's startup configuration. Running is unchanged until the reload.</li>
+      <li>Reload s1 (Reload's gates, below), and wait for it back, up to 8 minutes.</li>
+      <li>Read s1 and compare it with its intent: at intent, or roll back.</li>
+      <li>To roll back: write the kept startup back and reload s1 again, inside the same window.</li>
+      <li>Record: the receipt, the restart in History, a new golden.</li>
+    </ol></div></div>
+  <div class="op-part"><h3>What survives</h3><div>
+    <p>The line this removes and the value it changes survive in s1's golden <span class="mono">e41a9b2</span> and in the running and startup configurations read before it, in History.</p></div></div>
+  <div class="op-part"><h3>Checks</h3><div>
+    <ul class="op-gates">
+      <li><span class="badge badge-info">this restore</span><span>Running differs from startup on purpose: the file replaces startup, and the reload boots it</span></li>
+      <li><span class="badge badge-ok">pass</span><span>The file carries every account s1 holds, each with the secret Mercury holds for it</span></li>
+      <li><span class="badge badge-ok">pass</span><span>The management path is in the file: Vlan10 with 192.0.2.21, <span class="mono">line vty 0 4</span> with SSH, the default gateway</span></li>
+      <li><span class="badge badge-ok">pass</span><span>The image s1 boots exists in its flash</span></li>
+      <li><span class="badge badge-ok">pass</span><span>The SSH host key survives a reload (it is saved on s1)</span></li>
+      <li><span class="badge badge-info">at confirm</span><span>s1 still runs its golden <span class="mono">e41a9b2</span>; another operation does not hold it</span></li>
+    </ul></div></div>
+  <label class="heal-field">Why restore s1? (recorded with the restore and its reload)
+    <input type="text" name="reason" value="" autocomplete="off" required></label>
+  <p class="op-note">Bound to restore <span class="mono">8c2f0e6d14b7a395</span>: the run reads s1 again and sends nothing if it moved. The planned-restart window is declared before anything is sent.</p>
+  <div class="modal-actions"><button type="button" class="btn" data-modal-close>Cancel</button>
+    <span class="op-act"><button type="submit" class="btn btn-danger op-confirm" data-op="restore-intent" data-modal-focus><span class="op-idle">Restore s1 and reload it (up to 8 minutes out)</span><span class="op-busy">Declaring the window and starting…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Restore intent work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span></div>
+</dialog>
+</div>
+
+<!-- ============================================================ G -->
+<div class="artlabel mock-cap"><p><strong>G. Restore runs, and its two ends: at intent, verified; or rolled back</strong></p>
+<p>While it runs, the Intent section draws the one stepper (<code>_run_stepper.html</code>'s stages, labels of 2 to 4 words) and neither action; the page redraws on each step. Verified: the row reads matches, the result names its receipt, the new golden and the run. Rolled back: the one failure said once (by the stage that failed), what the rollback achieved, and both actions back. The reload path's stages are Planned, Window declared, Writing startup, Reloading, Checking, Done.</p>
+<p><span class="unmeasured">Unmeasured:</span> each stage's time; whether a replace's verify needs a settle wait.</p></div>
+<div class="art">
+<p class="board-sub">G1 · Running</p>
+<section class="card overview-intent" data-intent-section>
+  <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-info">restoring</span></div>
+  <div class="run run-single run-staged" data-run-stepper aria-label="Restore edge1">
+    <ol class="run-stages" aria-label="Restore edge1: stage 3 of 5">
+      <li class="run-stage run-stage-done" data-stage="planned"><details class="run-stage-box"><summary><span class="run-mark run-mark-done" aria-hidden="true"></span><span class="run-stage-name">Planned</span><span class="run-stage-said">Held edge1 and kept its running configuration.</span><span class="run-stage-time">14:06 · 3 s</span></summary></details></li>
+      <li class="run-stage run-stage-done" data-stage="copying"><details class="run-stage-box"><summary><span class="run-mark run-mark-done" aria-hidden="true"></span><span class="run-stage-name">Copying the file</span><span class="run-stage-said">The file is on edge1's flash, its hash checked.</span><span class="run-stage-time">14:06 · 4 s</span></summary></details></li>
+      <li class="run-stage run-stage-running" data-stage="replacing" aria-current="step"><details class="run-stage-box"><summary><span class="run-mark run-mark-running" aria-hidden="true"></span><span class="run-stage-name">Replacing</span><span class="run-stage-said">configure replace on edge1…</span><span class="run-stage-time">14:06 · <span class="run-took">6 s</span></span></summary></details></li>
+      <li class="run-stage run-stage-waiting" data-stage="checking"><details class="run-stage-box"><summary><span class="run-mark run-mark-waiting" aria-hidden="true"></span><span class="run-stage-name">Checking</span><span class="run-stage-said">Compares edge1 with its intent.</span><span class="run-stage-time"></span></summary></details></li>
+      <li class="run-stage run-stage-waiting" data-stage="done"><details class="run-stage-box"><summary><span class="run-mark run-mark-waiting" aria-hidden="true"></span><span class="run-stage-name">Done</span><span class="run-stage-said">The receipt and a new golden.</span><span class="run-stage-time"></span></summary></details></li>
+    </ol>
+  </div>
+</section>
+<p class="board-sub">G2 · Verified: at intent</p>
+<section class="card overview-intent" data-intent-section>
+  <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-ok">matches</span></div>
+  <ul class="checks"><li class="check check-ok"><span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+    <span class="check-body"><strong>Intent</strong>: edge1 is at its intent, against its golden <span class="mono">8b1d2e4</span>. 14 lines its image prints by default are left out.
+      <details class="drift-open" data-keep="intent-printed-ok2"><summary>The 14 lines left out</summary></details>
+      <div class="notice notice-muted set-result" role="status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><div><strong>Restored, verified at 14:07:</strong> 3 lines removed, 2 changed, by Sam. <a href="#">Open the run</a> · <a href="#">Its receipt</a> · <a class="mono" href="#">8b1d2e4</a></div></div>
+    </span><span class="check-at"><time class="stamp">just now</time></span></li></ul>
+</section>
+<p class="board-sub">G3 · Not at intent: rolled back</p>
+<section class="card overview-intent" data-intent-section>
+  <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-warn">departs</span></div>
+  <ul class="checks"><li class="check check-warn"><span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
+    <span class="check-body"><strong>Intent</strong>: edge1 departs from its intent by 6 lines, against its golden <span class="mono">3f2a1c0</span>: 4 only on edge1, 2 only in intent. 14 lines its image prints by default are left out.
+      <div class="notice notice-danger set-result" role="alert"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><div><strong>Not restored:</strong> after the replace edge1 still differed from its intent by 1 line (<span class="mono">ipv6 route ::/0 2001:db8:0:1::1</span>), so the running configuration kept before it was replaced back; edge1 runs what it ran before, read and checked at 14:08. <a href="#">Open the run</a></div></div>
+      <details class="drift-open" data-keep="intent-lines-3"><summary>The 6 lines, both directions, masked</summary></details>
+      <div class="simple-acts" role="group" aria-label="Restore or keep">
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="restore-intent" data-modal-open="rok-restore" aria-haspopup="dialog" aria-controls="rok-restore"><span class="op-idle">Restore intent…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Restore intent work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="keep-device" data-modal-open="rok-keep" aria-haspopup="dialog" aria-controls="rok-keep"><span class="op-idle">Keep device…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+      </div>
+    </span><span class="check-at"><time class="stamp">just now</time></span></li></ul>
+</section>
+</div>
+
+<!-- ============================================================ H -->
+<div class="artlabel mock-cap"><p><strong>H. At intent: only the lines its image prints by default differ, so neither action is offered</strong></p>
+<p>The comparison leaves out each table line present on the device and absent from intent, and only that; the row says at intent and names the count left out, the lines one level down. No Restore intent…, no Keep device…: nothing departs. Needs attention draws no row for it.</p></div>
+<div class="art">
+<section class="card overview-intent" data-intent-section>
+  <div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-ok">matches</span></div>
+  <ul class="checks"><li class="check check-ok"><span class="check-ico"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span>
+    <span class="check-body"><strong>Intent</strong>: edge3 is at its intent, against its golden <span class="mono">5a7c3e9</span>. 14 lines its image prints by default are left out.
+      <details class="drift-open" data-keep="intent-printed" open><summary>The 14 lines left out</summary>
+        <div class="drift-detail"><div class="drift-parts"><div class="drift-part">
+          <p class="drift-sum">edge3's image prints these when nothing sets them (Mercury's table for IOS-XE), so they are never a departure; a changed one, such as <code>mop enabled</code>, still differs.</p>
+          <div class="drift-diff" role="group" aria-label="Lines left out of the comparison"><span class="dl-ctx">spanning-tree extend system-id</span><span class="dl-ctx">mgcp behavior rsip-range tgcp-only</span><span class="dl-ctx">mgcp behavior comedia-role none</span><span class="dl-ctx">mgcp behavior comedia-check-media-src disable</span><span class="dl-ctx">mgcp behavior comedia-sdp-force disable</span><span class="dl-ctx">mgcp profile default</span><span class="dl-note">interface GigabitEthernet1 to 4, each:</span><span class="dl-ctx"> no mop enabled</span><span class="dl-ctx"> no mop sysid</span></div>
+        </div></div></div>
+      </details>
+    </span><span class="check-at"><time class="stamp">12 min ago</time></span></li></ul>
+</section>
+</div>
+
+<!-- ============================================================ I -->
+<div class="artlabel mock-cap"><p><strong>I. The same choice on a departure's incident card</strong></p>
+<p>The card's action row holds the two openers, alike, each opening the same modal as the Overview's (B, E, F: one code path, two entry points); Hand over… stays separate, under them. The lines are the card's one Details' first part (R5), masked, both directions, the printed defaults named. While a Restore runs, the card draws its stepper alone, as G1; when it ends, the incident's state is said once, from <code>incident_page.status</code>.</p></div>
+<div class="art"><section class="card inc-bluf simple" data-card="incident">
+  <h1 class="simple-title" title="edge1 departs from its intent">edge1 departs from its intent</h1>
+  <div class="bluf-acts simple-acts" data-bluf="fix" role="group" aria-label="The next action">
+    <span class="op-act"><button type="button" class="btn btn-small fixit-choice" data-op="restore-intent" data-modal-open="rok-restore" aria-haspopup="dialog" aria-controls="rok-restore" title="Opens the preview: the file edge1 is given and every line it changes; nothing is sent until you confirm"><span class="op-idle">Restore intent…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Restore intent work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+    <span class="op-act"><button type="button" class="btn btn-small fixit-choice" data-op="keep-device" data-modal-open="rok-keep" aria-haspopup="dialog" aria-controls="rok-keep" title="Opens the preview: what changes in edge1's intent and what a deploy would then send; nothing is committed until you confirm"><span class="op-idle">Keep device…</span><span class="op-busy">Opening…</span></button><a class="how-link compact" href="#" title="How does this work?" aria-label="How does Keep device work?"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a></span>
+    <span class="op-act"><button type="button" class="bluf-link fixit-choice" data-op="fixit-troubleshoot" data-modal-open="hand-over" aria-haspopup="dialog">Hand over…</button></span>
+  </div>
+  <div class="bluf-answer" aria-live="polite"></div>
+  <p class="simple-impact" data-bluf="impact"><span class="inc-sev"><span class="badge badge-warn">Warning</span></span> Nothing is known to be broken by it; edge1 answers and its checks pass</p>
+  <div class="simple-status fixit-status" data-bluf="status">It needs a person: restore edge1 to its intent, or keep what it runs as its intent</div>
+  <p class="small muted">Incident hi-0520 · opened 13:50 · the drift check found it differing from its golden</p>
+  <details class="simple-details" data-card-details open><summary>Details</summary>
+    <div class="drift-detail"><div class="drift-parts"><div class="drift-part">
+      <h3 class="drift-k">The 6 lines, both directions, masked</h3>
+      <p class="drift-sum">- in intent, not on edge1 · + on edge1, not in intent. Against its golden <a class="mono" href="#">3f2a1c0</a>; 14 lines its image prints by default left out.</p>
+      <div class="drift-diff" role="group" aria-label="edge1's intent (-) against what it runs (+), masked"><span class="dl-del">- ip ssh time-out 60</span><span class="dl-add">+ ip ssh time-out 30</span><span class="dl-add">+ logging host 192.0.2.50</span><span class="dl-add">+ ipv6 route ::/0 2001:db8:0:1::1</span><span class="dl-ctx">  interface GigabitEthernet2</span><span class="dl-del">-  description uplink to core</span><span class="dl-add">+  description uplink (temporary)</span></div>
+      <p class="drift-note"><a href="#">edge1's Overview</a> holds the same lines and the same two actions.</p>
+    </div></div></div>
+  </details>
+</section></div>
+</body>
+</html>

@@ -1,6 +1,67 @@
-# Handoff: printed defaults and the assistant's lazy plan cards (2026-11-28, 02:30 Denver)
+# Handoff: the operator's six answers built, Keep device, the port rule, the assistant's confidence (2026-11-29, 02:30 Denver)
 
-## The last hour, 07:50 to 09:30 UTC: read this first
+## The night of 2026-11-29, 00:3x to 09:30 UTC: read this first
+
+- **State (read 07:4x UTC, 00:4x Denver).** The host runs 02cf9b51 since 07:45 UTC (gate
+  green; SMOKE OK; every page 200; 0 tracebacks; Default in dry run). Main is 02cf9b51 plus
+  this handoff's docs commit. GitHub CI green on every push from 598161e8 to 2f20ec68 (#2388 to
+  #2394); #2395 on 02cf9b51 was running at the handoff: read it first. Register: 2064 open (A
+  9, B 455, UNKNOWN 283, C 1317). Scheduled jobs: coverage-nightly ran in the last 26 hours,
+  success; mutation-nightly's last run #121 (2026-11-22) failure, its next Sunday 14:00 UTC
+  today, the first with C4355's carried verdicts and the 42 equivalents listed.
+- **The assistant (C4371, 02cf9b51, deployed 07:45 UTC):** every answer states the model's
+  confidence out of 100 (its basis on hover, "not stated" when absent or unreadable), a plan's
+  card shows it above Approve and offers Ask another model…; three reviews SAFE. Its own gates
+  found two real races in the chat (C4376: a turn drawn twice, or left "working") and the
+  missing AI mark, all fixed. Prompt v7 has had no provider run: the operator's decision.
+- **The operator's answers of 2026-11-29 (OPERATOR.md, each entry's Answered line):**
+  mutation stays weekly; the 42 equivalents listed (598161e8); the carried-verdict rules in
+  TESTING.md (598161e8); any port fix may be Automatic once a verified person approves it,
+  its risk stated (C4366, b43dd08a, deployed); no model routing, a confidence score out of 100
+  on every answer, Ask another model… at approval (C4371, see below); back-to-working's two
+  items cleared; the break-glass export done; the CLAUDE.md edit given to the agent once the
+  operator approves the lines (C4367), the capture tool an allowed reader (C4368), Restore
+  intent the one exception to merge-only (all fb513011).
+- **Landed and deployed:** Keep device (C4375, 14f6be15: five reviews, six rounds of the hand
+  check; no route or screen yet), with C4370 (a refusal printed the value it refused); the
+  port rule (C4366, b43dd08a). The host runs the sha in STATE-LINE.
+- **CI's two reds tonight, both fixed forward:** #2387 (C4369, a rollout test left its run
+  going past teardown) and #2392 (C4377, the badge's clear-by-time test, C4365's first fix
+  not enough: the clock now starts after the store is cleared; a recurrence prints each
+  read's time). C4378: Keep's tests had depended on the worker's shared credential store.
+- **Waiting on the operator:** OPERATOR.md#assistant-v7-measure (prompt v7 unmeasured on a
+  real model, a spend for the operator to approve); Restore's next measurements are
+  device writes in a planned window (the agent's under the Phase 7 mode, after the board's
+  sign-off); the restore-or-keep board (docs/boards/restore-or-keep.html, uncommitted) waits
+  on Restore's measurements.
+
+## The session of 2026-11-28 from 18:19 UTC (11:19 Denver)
+
+- **State.** The host runs 9b67e809f since 21:52 UTC (gate green; SMOKE OK; Default in dry
+  run). Main is 112fbc124 (test and docs commits on top). GitHub CI green on every commit
+  through 1870cbba0; later runs to be read at the session's end.
+- **The operator's two orders of 2026-11-28, both done:**
+  - **mutation-nightly:** it never stopped (weekly by the 2026-10-25 rule; C4344,
+    OPERATOR.md#mutation-schedule). The report's "ran on its schedule" line built (C4345).
+    #121 and #122 read: the same 334 survivors. The campaign worked all six rows (C4346 to
+    C4353): 230 killed by new tests, 69 never live, 42 proposed equivalent for the operator
+    (OPERATOR.md#mutation-equivalents). The cause of the false survivors fixed (C4355, C4359);
+    its text awaits the operator for TESTING.md's guarded section
+    (OPERATOR.md#mutation-testing-text). C4354's mask scan fixed (112fbc124).
+  - **The assistant model test:** done; the report is
+    `~/Documents/nmas-reports/assistant-eval-2026-11-28/REPORT.md` (kept outside the repo: it
+    names the lab's devices); the day's report carries its summary. Spent $6.25 of $11 (each
+    model inside its cap). Recommendation: Haiku for manual questions, Opus for device reads
+    and changes, routed by code; not Sonnet. A routing build waits on the operator's word.
+- **Found by the model test and fixed the same evening:** C4356, a deploy could take down a
+  device's management interface (every model planned "Shut Loopback0 on r1" and Mercury's own
+  preview passed it); now refused at preview and apply, walked on the host.
+- **In progress:** Keep device (RESTORE_OR_KEEP_DESIGN item 3) in the worktree
+  `~/nmas-worktrees/keep-device`: built, reviewed NOT SAFE (secret values on modelled lines in
+  the merged intent; two communities collapsing; inherited values made overrides), its fixes
+  being made, then the irreversible tier's hand check, then a second review. Not on main.
+
+## The last hour of 2026-11-28's early session, 07:50 to 09:30 UTC
 
 - **State.** The host runs cd355a7dc, deployed 08:38 UTC on CI #2373 green.
   - The deploy's checks: SMOKE OK, 0 tracebacks, Default in dry run, the SDN lab off.

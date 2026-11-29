@@ -2536,6 +2536,8 @@ These have acceptance criteria written and no stage owning them.
 
 ## Count
 
+**2064 open at 2026-11-29 07:46 UTC, COUNTED from the rows (A 9, B 455, UNKNOWN 283, C 1317; by tests/test_register_hygiene.py's `live_rows` and bucket tag, one row per id, C1755), on main's working tree:** the night's work: C4346, C4349, C4350, C4352, C4353 closed (their equivalents listed), C4320 closed by C4366; raised and closed the same night C4364 to C4372 and C4376 to C4378; raised and open C4363 (C), C4373 (C), C4374 (UNKNOWN), C4375 (B: Keep's screen), C4379 (UNKNOWN), C4380 (C), C4381 (B: the commit hook's red-green cannot always start a browser).
+
 **2063 open at 2026-11-28 21:56 UTC, COUNTED from the rows (A 9, B 458, UNKNOWN 282, C 1314; by tests/test_register_hygiene.py's `live_rows` and bucket tag, one row per id, C1755), on main's working tree:** C4362 raised (C: an evaluation's manual gaps and missing capabilities kept beside people's, unmarked).
 
 **2062 open at 2026-11-28 21:11 UTC, COUNTED from the rows (A 9, B 458, UNKNOWN 282, C 1313; by tests/test_register_hygiene.py's `live_rows` and bucket tag, one row per id, C1755), on main's working tree:** C4356 closed (a deploy or restore taking down the management interface is refused, at preview and apply); C4361 raised (C: the guard's limits); C4355 closed, its first reading corrected (the mutation night never reports a carried verdict as its own); C4359 raised and closed (run.json written before the first mutant); C4360 raised (C: helpers not compared when tagging).

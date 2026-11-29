@@ -21,6 +21,8 @@ and the next session unblocks the item and moves the entry to Answered.
   night, and from 08:17 UTC a 2-hour run reaches into the backup window (09:30 UTC in winter).
   **Recommendation:** (a); if you want it nightly, (b) at `0 14 * * *`, outside the window.
   Survivors are being worked either way.
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words:** "You're right, I forgot we changed
+  it to weekly, keep it that way." No file changes.
 
 ### mutation-testing-text
 
@@ -31,6 +33,9 @@ and the next session unblocks the item and moves the entry to Answered.
 - **Options:** (a) move it into the section, your words quoted in the commit's Approved-By;
   (b) leave it in the design note. **Recommendation:** (a): the section is where a reader of a
   red night looks.
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words (for the commit's Approved-By):**
+  "Agree with a." (to "(a) move it into the section, your words quoted in the commit's
+  Approved-By").
 
 ### mutation-equivalents
 
@@ -61,8 +66,33 @@ and the next session unblocks the item and moves the entry to Answered.
   keep them open; or (c) list only those you agree with, by number. **Recommendation:** (a):
   each reason was checked against the code, and each mutant was applied by hand with its
   module's tests passing. This is the whole campaign's set (C4346 to C4353 all worked).
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words:** "Agree with a, keep a list of known
+  equivalent mutants with justification / explanation".
+
+### assistant-routing
+
+- **Asked (2026-11-28, the model test's report):** route the assistant by code (Haiku for manual
+  questions, Opus for device reads and changes), one model, or more cases first.
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words:** "Don't try to route to models based
+  on the request for the assistant, leave model selection up to the user and make sure the AI
+  response includes a confidence score out of 100. When prompting for approval, users can also
+  choose to re-evaluate with a different model."
+
+### assistant-v7-measure
+
+- **Asked (2026-11-29 ~03:0x UTC, 20:0x Denver):** the confidence score and Ask another model…
+  (C4371) need prompt v7, which has had no run on a real model (every test uses a fake). v6's
+  measurement (2026-11-28) does not carry over: v7 asks every answer for a score, which may
+  move what the models answer.
+- **Options:** (a) after it deploys, re-run the model test's 20 pressed cases on Haiku and Opus
+  (v6 cost $0.09 and $4.28) with a $6 cap, reading accuracy against v6 and how often each states a score;
+  (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
+  (a): the same cases tell whether asking for a score cost any accuracy.
 
 ### back-to-working
+
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words:** "Both of those have been cleared."
+  (items 3 and 4 below; items 1 and 2 were done 2026-11-27 and 2026-11-28).
 
 - **Where it stands (2026-11-27 19:13 UTC, 12:13 Denver), read on the hosts:**
   - **Healthy:** Mercury runs f77075d0 (the one exception deploy at 19:05Z, SMOKE OK; the
@@ -84,7 +114,8 @@ and the next session unblocks the item and moves the entry to Answered.
      then a redeploy of those two). Why yours: it changes the lab's design for two nodes. Once
      both answer, their nine rows, three incidents and six alerts clear by themselves.
   2. **The break-glass record:** Credentials › Export (r8, s1, s5 rotated since the last
-     export, 2026-11-21). Why yours: the passphrase is a person's.
+     export, 2026-11-21). Why yours: the passphrase is a person's. **Done: the operator's word,
+     2026-11-28 23:5x UTC ("break glass export is done").**
   3. **"The last command_plan to r7: failed" (2026-11-17):** it clears when a later deploy or
      restore to r7 finishes clean; r7's streams are back. Why yours: r7's collector case is the
      one you kept for the AI's first live press; say if a plain restore of r7 should clear it.
@@ -296,6 +327,35 @@ removed (the words kept) and docs/fidelity/incident.md compared again, 2026-11-2
   per model with a recommended default and routing. Any model getting anything onto a device
   unapproved stops the testing with an A row.
 
+### restore-measurements
+
+- **Asked (2026-11-29 00:1x UTC, 17:1x Denver):** Restore intent (RESTORE_OR_KEEP_DESIGN item 2)
+  starts from measurements on a real device: `show archive` and free flash on r2 (IOS-XE) and
+  s1 (vIOS-L2), read-only. The one read-only capture tool, `scripts/nmas-capture-output`
+  (allowlisted reads, masked output), is refused to the agent by the config-read hook, because
+  the script names the key file. The hook is a protected guard.
+- **Options:** (a) your words for the hook to allow `nmas-capture-output` (reads only, its
+  output masked by `redact_text`); (b) you run the two reads and paste the masked output; (c)
+  Restore waits. **Recommendation:** (a): every later Restore measurement needs the same reads.
+  Restore is BLOCKED here; Keep device and its screen's board go on.
+- **Answered 2026-11-29 ~01:0x UTC, the operator's words:** "hook change approved" (after the
+  agent's explanation of the hook and the proposal to add `nmas-capture-output` to its allowed
+  readers), then "Approved, commit it and take the measurements". The reads ran at 01:06 UTC;
+  recorded in RESTORE_OR_KEEP_DESIGN item 2. Restore unblocked for its next measurements (device
+  writes, in a planned window).
+- **And a rule only you can change:** Restore intent is a true replace (`configure replace`),
+  which removes every line intent lacks; CLAUDE.md says "Merge-only; a removal is Mode B (a
+  person selects each unit with a reason …)". The design (RESTORE_OR_KEEP_DESIGN item 2) and
+  the board (docs/boards/restore-or-keep.html, not yet signed off) assume an exception: a
+  Restore whose preview draws every line it removes, confirmed by hash as one decision.
+  **Options:** (a) a CLAUDE.md line making Restore intent the one exception to merge-only (the
+  exact words given to you to paste); (b) Restore removes only through Mode B's per-unit
+  choice (a long Restore for a device far from intent); (c) no Restore. **Recommendation:** (a):
+  the preview shows every removal, so the decision is still a person's, made once.
+- **Answered 2026-11-29 ~01:0x UTC, the operator's words:** "Make an exception for the
+  restore". The CLAUDE.md line to paste (checked by tests/test_claude_md.py's `unenforced` and
+  `missing_paths`) is in the chat; committed once pasted. The hook question stays open.
+
 ### automatic-port-scope
 
 - **Asked (2026-11-28 00:25 UTC, 17:25 Denver):** your access-only rule is built for err-disable
@@ -303,6 +363,10 @@ removed (the words kept) and docs/fidelity/incident.md compared again, 2026-11-2
   port bounce for a stuck port, a flapping port, an interface shut, a link down) carry no port
   role, so the rule does not see them: such a fix could be made Automatic and run on a trunk or
   uplink port. That was so before the rule, and Default holds no such fix (C4320).
+- **Answered 2026-11-29 ~00:3x UTC, the operator's words (replacing automatic-port-roles'
+  allowlist):** "Any port fix is eligible for automated code (not just access) as long as its
+  human approved first. That is risk assumed by a person. It should never be implemented
+  automatically without human approval."
 - **Options:** (a) the rule covers every port condition: each stays Manual until Mercury's
   classifier for it names the port's role, then only access may be Automatic, as for err-disable;
   (b) err-disable only, as built. **Recommendation:** (a): the same reason holds (an uplink
