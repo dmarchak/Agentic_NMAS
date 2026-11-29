@@ -29,6 +29,10 @@
   going past teardown) and #2392 (C4377, the badge's clear-by-time test, C4365's first fix
   not enough: the clock now starts after the store is cleared; a recurrence prints each
   read's time). C4378: Keep's tests had depended on the worker's shared credential store.
+- **The operator's walk** (asked 2026-11-29 08:3x UTC): the assistant's approval and
+  implementation, eight steps, at the end of docs/handoff/reports/2026-11-28.md. Its one device
+  change is r2 GigabitEthernet3's description, put back in step 7. Hold deploys from the walk's
+  start until the operator says it is done.
 - **Waiting on the operator:** OPERATOR.md#assistant-v7-measure (prompt v7 unmeasured on a
   real model, a spend for the operator to approve); OPERATOR.md#gate-browser-path (C4381:
   the gate's commit step lacks the gate's Firefox, so new browser tests read "skipped" at the
