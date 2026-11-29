@@ -367,7 +367,10 @@ def test_a_proposed_change_loads_its_preview_card_in_place_and_nothing_runs(lab,
     assert previewed[0][2] == {"steps": STEPS}, "the plan the conversation keeps"
     posts = [(_endpoint(APP.app, p, m), t) for _a, m, p, q, t in _urls(card_html)
              if m == "POST"]
-    assert posts == [("plans_v2.approve", "")], posts
+    # The card's one plan POST is Approve; the chat's card also offers Ask another model…
+    # (the operator, 2026-11-29: "When prompting for approval, users can also choose to
+    # re-evaluate with a different model"), the chat's own ask, which starts no plan.
+    assert posts == [("plans_v2.approve", ""), ("assistant_v2.ask", "")], posts
     assert f'hx-target="#{card}"' in card_html and '"hash": "' + "cd" * 8 in card_html
     assert f'<input type="hidden" name="card" value="{card}">' in card_html
     every = [_endpoint(APP.app, p, m) for _a, m, p, q, t in got + _urls(card_html)]

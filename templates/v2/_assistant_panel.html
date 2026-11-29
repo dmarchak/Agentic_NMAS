@@ -72,8 +72,11 @@
     {%- for row in thread.rows %}
     {%- with t={'state': 'done', 'row': row, 'turn': row.turn or ''}, oob=False, older=not loop.last %}{% include "v2/_assistant_turn.html" %}{% endwith %}
     {%- endfor %}
+    {#- A question still being answered reads itself once as soon as the panel is drawn
+        (*fresh*, `_assistant_turn.html`): an end announced while the panel was settling, its
+        listener not yet attached, is not missed (the gate of 2026-11-29). -#}
     {%- for tr in turns %}
-    {%- with t=tr, oob=False %}{% include "v2/_assistant_turn.html" %}{% endwith %}
+    {%- with t=dict(tr, fresh=True), oob=False %}{% include "v2/_assistant_turn.html" %}{% endwith %}
     {%- endfor %}
   </div>
   <form class="asst-compose" id="asst-compose" hx-post="{{ url_for('assistant_v2.ask') }}" hx-target="#asst-answer" hx-swap="beforeend" data-place-url="{{ url_for('assistant_v2.place') }}">

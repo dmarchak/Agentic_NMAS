@@ -63,15 +63,18 @@ def _panel(notice: str = "", code: int = 200):
 
 def _models(thread: dict) -> tuple:
     """The box's model selector: the models the assistant offers (`profiles.choices`), and the
-    one chosen, the model this conversation's newest answer ran on while it is still offered
-    (so a choice follows the person across pages and reloads, kept nowhere but the answer),
-    else the pin's."""
+    one chosen, the model this conversation's newest answer to a Send ran on while it is still
+    offered (so a choice follows the person across pages and reloads, kept nowhere but the
+    answer), else the pin's. An answer asked again on another model (Ask another model…) is
+    passed over: its model is that answer's alone, never the box's."""
     from modules.ai import assistant, profiles
 
     models = profiles.choices(assistant.FEATURE)
     offered = {m["model"] for m in models}
     chosen = profiles.task(assistant.FEATURE)["model"]
     for row in reversed(thread.get("rows") or []):
+        if (row or {}).get("again"):
+            continue
         ran = ((row or {}).get("got") or {}).get("model")
         if ran:
             if ran in offered:
@@ -108,15 +111,34 @@ def ask():
     """A person's question: refused at once when it is empty or too long (never kept), else
     its turn kept and its job started (`assistant_turns.start`: one recorded, capped AI call a
     pass as the person who asked, and the reads it asks for of the device or incident in view,
-    each recorded), and the turn drawn working (which puts Stop in the box's place)."""
+    each recorded), and the turn drawn working (which puts Stop in the box's place).
+
+    **Ask another model…** (a plan's card, the operator 2026-11-29: "users can also choose to
+    re-evaluate with a different model") is this same press: *again* names the answer asked
+    again (its call's id), and the question, the page and its sidebar item are that exchange's
+    own, read from the person's own conversation (`_asked_again`), never from the form; *model*
+    is the person's choice, refused when it is the model that answered, not one the assistant
+    offers, or the press is not a person's. Its answer is a new turn, its plan its own card;
+    nothing of the first is approved, discarded or changed. The model is only ever the press's
+    *model* or the pin's: nothing chooses it from the question."""
     from modules import identity
     from modules.ai import assistant, assistant_threads, assistant_turns
 
     question = request.form.get("question", "")
-    place_ = _place(request.form.get("path", ""), request.form.get("nav", ""))
-    screen = place_.get("screen") or request.form.get("screen", "")
+    path, nav = request.form.get("path", ""), request.form.get("nav", "")
     actor = identity.request_actor()
     model = request.form.get("model", "")
+    again = None
+    if request.form.get("again"):
+        asked = _asked_again(actor, request.form.get("again", ""), model)
+        if asked.get("refused"):
+            got = assistant_turns.drawn_of(asked["refused"], asked.get("question", ""), {})
+            return _turn({"state": "done", "row": {"question": got["question"], "got": got,
+                                                   "looking_at": ""}})
+        question, path, nav, again = (asked["question"], asked["page"], asked["nav"],
+                                      asked["again"])
+    place_ = _place(path, nav)
+    screen = place_.get("screen") or request.form.get("screen", "")
     refused = assistant.refusal(question) or _model_refusal(model)
     if refused:
         # A question refused before any call (empty, too long) is said, never kept.
@@ -124,11 +146,55 @@ def ask():
         return _turn({"state": "done", "row": {"question": got["question"], "got": got,
                                                "looking_at": got["looking_at"]}})
     begun = assistant_threads.begin(actor, question, place_.get("label") or "",
-                                    place_.get("asked") or "")
+                                    place_.get("asked") or "", nav=nav, again=again)
     if not begun["ok"]:
         return _turn({"state": "refused", "why": begun["error"]}, 409)
     assistant_turns.start(actor, begun["turn"], question, screen, place_, model=model or None)
-    return _turn(assistant_threads.turn_of(actor, begun["turn"]) | {"turn": begun["turn"]})
+    # *fresh*: the turn as the press first draws it reads itself once more as soon as it is
+    # drawn (`_assistant_turn.html`), so a job that announced its steps or its end before this
+    # answer reached the page (a fast answer: the browser had no turn to re-read yet) is never
+    # left drawn working (measured 2026-11-29: 1 press in 40 in a real browser).
+    return _turn(assistant_threads.turn_of(actor, begun["turn"])
+                 | {"turn": begun["turn"], "fresh": True})
+
+
+def _again_refused(why: str) -> dict:
+    return {"ok": False, "state": "refused", "error": "ask_again",
+            "detail": f"another model was not asked: {why}", "gap": False}
+
+
+def _asked_again(actor: str, call_id: str, model: str) -> dict:
+    """What Ask another model… asks: ``{"question", "page", "nav", "again"}``, the exchange
+    whose answer is the call *call_id* as the person's own conversation keeps it (the question
+    as it left, masked; the page and sidebar item it was asked on), and *again* what the new
+    turn keeps of it (`assistant_threads._again`); or ``{"refused": <answer>}``: the press is
+    not a person's, no model is chosen, no answer of theirs is that call, or *model* is the one
+    that answered it (each refusal names what it compared). Whether *model* is one the
+    assistant offers is the ask's own check (`_model_refusal`), as for Send."""
+    from modules import identity
+    from modules.ai import assistant_threads, profiles
+
+    call_id = str(call_id or "")[:64]
+    if not identity.pressing()["person"]:
+        return {"refused": _again_refused(
+            "asking another model is a person's press, and this request's verified identity "
+            "is not a person's")}
+    if not model:
+        return {"refused": _again_refused("no model was chosen to ask")}
+    row = assistant_threads.answered(actor, call_id)
+    if row is None:
+        return {"refused": _again_refused(
+            f"no answer of yours in this conversation is the call {call_id}")}
+    answered_on = (row.get("got") or {}).get("model") or ""
+    if model == answered_on:
+        return {"refused": _again_refused(
+            f"the model chosen, {model}, is the one that answered it, {answered_on}; choose "
+            "another"),
+            "question": row.get("question") or ""}
+    words = profiles.profile(model)["words"] if model in profiles.MODELS else model
+    return {"question": row.get("question") or "", "page": row.get("page") or "",
+            "nav": row.get("nav") or "",
+            "again": {"of": call_id, "model": model, "words": words}}
 
 
 def _model_refusal(model: str):

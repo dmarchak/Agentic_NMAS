@@ -3427,7 +3427,9 @@ def _plans(client, _lab, mp):
     got = {"ok": True, "state": "answered", "error": "", "detail": "", "answer": "Yes.",
            "cites": [], "passages": [], "call_id": "ai-0123456789abcdef", "gap": False,
            "typed_masked": "", "plan": {"plan": "dhcp-reservation", "title": "Reserve it",
-                                        "params": {"mac": "aa:bb:cc:dd:ee:ff"}}}
+                                        "params": {"mac": "aa:bb:cc:dd:ee:ff"}},
+           "model": "claude-haiku-5-5", "model_words": "Claude Haiku 5.5",
+           "confidence": {"score": 71, "basis": "the MAC is the person's, not read"}}
     mp.setattr(assistant, "answer", lambda *a, **k: dict(got))
     from tests import assistant_ask
     r = assistant_ask.ask(client, {"question": "Reserve it", "screen": ""})
@@ -3436,6 +3438,14 @@ def _plans(client, _lab, mp):
     body = r.get_data(as_text=True)
     assert "data-plan-proposed" in body and 'hx-trigger="load"' in body and _json
     assert "card=plan-card-ai-0123456789abcdef" in body
+    # The chat's card as it loads (board assistant-chat I, 2026-11-29): the answer's confidence
+    # above Approve and Ask another model… under it, offering the models but the one that
+    # answered.
+    r = client.get("/v2/plans/preview", headers={"HX-Request": "true"}, query_string={
+        "plan": "dhcp-reservation", "params": _json.dumps(got["plan"]["params"]),
+        "answer": got["call_id"], "card": "plan-card-" + got["call_id"]})
+    body = r.get_data(as_text=True)
+    assert "plan-confidence" in body and 'class="plan-again"' in body, body[-1500:]
 
 
 def _ai_spend(client, _lab, _mp):

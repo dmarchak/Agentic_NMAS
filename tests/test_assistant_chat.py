@@ -83,8 +83,17 @@ class TestSendAnswersAtOnce:
         turn = assistant_ask.turn_id(html)
         assert turn and 'data-turn-state="working"' in html, html[:600]
         assert re.search(rf'hx-get="/v2/assistant/turn/{turn}[?"]', html), html[:300]
-        assert 'hx-trigger="nmas:assistant from:body"' in html
+        # Re-read on each announced step, and once as soon as the press draws it (an end
+        # announced before the turn reached the page, the pre-gate's race of 2026-11-29).
+        assert 'hx-trigger="load, nmas:assistant from:body"' in html
+        assert 'hx-sync="this:replace"' in html
         assert f'<p class="asst-q">{Q}</p>' in html, "the question is drawn at once"
+        _r, drawn = panel(lab)
+        # Drawn by the panel, it reads itself once too (an end announced while the panel
+        # settled); its own re-read only on an announcement, never a read on every draw.
+        assert 'hx-trigger="load, nmas:assistant from:body"' in drawn
+        again = unescape(lab["client"].get(f"/v2/assistant/turn/{turn}").get_data(as_text=True))
+        assert 'hx-trigger="nmas:assistant from:body"' in again, again[:600]
         _r, drawn = panel(lab)
         assert "asst-working" in _act(drawn), _act(drawn)
         assert "hx-post=\"/v2/assistant/stop" in drawn and \

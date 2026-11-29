@@ -402,6 +402,11 @@ FIELDS = {
         # sent as typed.
         "form.nav": "the page's sidebar item, resolved into a screen's name by "
                     "assistant_context.NAV_SCREENS; only that name is sent",
+        # Ask another model… (2026-11-29): an answer's call id, looked up in the person's own
+        # conversation (`assistant_threads.answered`), whose kept question (masked as it left)
+        # and page are asked again in place of the form's; never sent itself.
+        "form.again": "the call id of an answer in the person's own conversation, whose kept "
+                      "question and page are asked again; never sent",
         # The plan engine (2026-11-14): the page's own network, read after the call for a plan
         # the answer named (its preview's `list`); never a part, never sent.
         "request.<passed to named_list>": "the network the panel was asked from, which a "

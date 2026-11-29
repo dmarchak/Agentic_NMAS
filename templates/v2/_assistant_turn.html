@@ -5,7 +5,19 @@
     announced step, `assistant`, never on a timer), ``done`` (its exchange, *t.row*: the
     question and the answer), ``refused`` (*t.why*: a question already being answered) or
     ``gone`` (not in this conversation). A turn drawn working is what puts Stop in Send's
-    place (`_assistant_act.html`, nmas_assistant.js); once it is drawn ended, Send is back. -#}
+    place (`_assistant_act.html`, nmas_assistant.js); once it is drawn ended, Send is back. A
+    question asked again on another model (a plan card's Ask another model…, board
+    assistant-chat J) is drawn as the person's, saying which model it was asked again of.
+    *t.fresh*, the turn as the press or the panel first draws it (routes/assistant_v2.ask,
+    `_assistant_panel.html`): it reads itself once as soon as it is drawn, so an end announced
+    before it was on the page, or while it settled and listened to nothing yet, is not missed;
+    its re-reads are never fresh, so it reads itself again only on an announcement. Its
+    `hx-swap="outerHTML"` stays on it once ended: a re-read is merged into the turn in place
+    (nmas_v2.js's live merge, which re-wires it), so a read still in flight when the turn ended
+    took its swap from the nearest ancestor naming one, the panel's `innerHTML`, and was drawn
+    INSIDE the turn, two turns where one is (measured 2026-11-29: 1 press in 40). One read at a
+    time, the newest winning (`hx-sync="this:replace"`), so a late read never overwrites a
+    newer one. -#}
 {%- set working = t.state in ('working', 'stopping') %}
 {%- if t.state == 'refused' %}
 <p class="small notice notice-warn asst-turn" role="alert" data-turn-state="refused">Not sent: {{ t.why }}.</p>
@@ -13,9 +25,9 @@
 <p class="small faint asst-turn" data-turn-state="gone">This question is not in this conversation any more.</p>
 {%- else %}
 {%- set row = t.row if t.state == 'done' else t %}
-<div class="asst-turn"{% if t.turn %} id="asst-turn-{{ t.turn }}"{% endif %} data-turn-state="{{ 'working' if working else 'done' }}"{% if working %} hx-get="{{ url_for('assistant_v2.turn', turn=t.turn) }}" hx-trigger="nmas:assistant from:body" hx-swap="outerHTML"{% endif %}>
+<div class="asst-turn"{% if t.turn %} id="asst-turn-{{ t.turn }}"{% endif %} data-turn-state="{{ 'working' if working else 'done' }}" hx-swap="outerHTML"{% if working %} hx-get="{{ url_for('assistant_v2.turn', turn=t.turn) }}" hx-trigger="{{ 'load, ' if t.fresh }}nmas:assistant from:body" hx-sync="this:replace"{% endif %}>
   {%- if row.question %}
-  <div class="asst-me"{% if row.page %} title="Asked on {{ row.page }}"{% endif %}><p class="asst-q">{{ row.question }}</p><span class="asst-where">{% if row.looking_at %}on {{ row.looking_at }}{% endif %}{% if row.at %}{{ ' · ' if row.looking_at }}{{ clock(row.at) }}{% endif %}</span></div>
+  <div class="asst-me"{% if row.page %} title="Asked on {{ row.page }}"{% endif %}><p class="asst-q">{{ row.question }}</p><span class="asst-where">{% if row.again and row.again.words %}<span data-asked-again="{{ row.again.of }}" title="The same question and place, asked again of this model with Ask another model… on the earlier answer's plan">asked again of {{ row.again.words | replace('Claude ', '') }}</span>{{ ' · ' if row.looking_at or row.at }}{% endif %}{% if row.looking_at %}on {{ row.looking_at }}{% endif %}{% if row.at %}{{ ' · ' if row.looking_at }}{{ clock(row.at) }}{% endif %}</span></div>
   {%- endif %}
   {%- if working %}
   {#- One status line, the step it is on now, like a chat's "thinking" line: never a list of

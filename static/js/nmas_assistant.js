@@ -7,9 +7,11 @@
  *    answered (`data-turn-state="working"`), and Send again once none does (`syncAct`);
  *  - grows the box with its text up to MAX_LINES lines, then scrolls inside it;
  *  - keeps the conversation at its newest answer as each one is drawn, unless the person has
- *    scrolled up to read (`nearBottom`);
+ *    scrolled up to read (`nearBottom`; the scroll the browser clamps while a swap redraws a
+ *    turn is put back at once, `onAfterSwap`, so it is never read as theirs);
  *  - empties the box once its question was taken (the press's answer drawn), so the next
- *    question starts blank;
+ *    question starts blank; a plan card's Ask another model… (`[data-asst-again]`) leaves the
+ *    box as it is and takes the conversation to its foot, where its new turn is drawn;
  *  - when the page's address changes without a new page (a tab, Back), sets the panel's page
  *    to the new address and asks the server what it is looking at (routes/assistant_v2.place);
  *  - resizes the panel by its left edge (`[data-asst-resize]`), by pointer or by the arrow
@@ -177,6 +179,14 @@
     var p = panel();
     return !!(p && el && el.nodeType === 1 && p.contains(el));
   }
+  /* A swap (a turn redrawn whole) shortens the conversation for a moment and the browser
+     clamps its scroll (measured 2026-11-29: from 328 px to 87 px). The clamp is done when the
+     swap is (htmx:afterSwap, in the same task), and its scroll event fires a frame later, so
+     the conversation is put back at its foot here, before that event reads it: the event then
+     reads the foot, and a person's own scroll, at any time, is read as theirs. */
+  function onAfterSwap() {
+    if (stick) toFoot();
+  }
   function onSettle(e) {
     var t = e.target;
     syncAct();
@@ -193,6 +203,11 @@
   }
   function onAfterRequest(e) {
     var elt = e.detail && e.detail.elt;
+    if (elt && e.detail.successful && elt.closest && elt.closest('[data-asst-again]')) {
+      stick = true;
+      toFoot();
+      return;
+    }
     if (!elt || elt.id !== 'asst-compose' || !e.detail.successful) return;
     var b = box();
     if (b) { b.value = ''; grow(b); }
@@ -231,6 +246,7 @@
     });
     d.addEventListener('input', onInput);
     d.addEventListener('scroll', onScroll, true);
+    d.addEventListener('htmx:afterSwap', onAfterSwap);
     d.addEventListener('htmx:afterSettle', onSettle);
     d.addEventListener('htmx:afterRequest', onAfterRequest);
     d.addEventListener('htmx:pushedIntoHistory', onAddress);

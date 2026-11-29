@@ -67,22 +67,49 @@ def _answered_plan(call_id: str, network: str) -> tuple:
     proposed, as their conversation keeps it (C4329: the chat asks a card by its answer's id, so
     a long change's parameters never travel in an address); or ``(None, why)``: no answer of
     theirs with that id proposed one, or it was proposed on another network than *network*. A
-    read of the person's own thread only (`assistant_threads.read`)."""
+    read of the person's own thread only (`assistant_threads.answered`)."""
     from modules import identity
     from modules.ai import assistant_threads
 
-    for row in assistant_threads.read(identity.request_actor()).get("rows") or []:
-        got = (row or {}).get("got") or {}
-        plan = got.get("plan") or {}
-        if not call_id or got.get("call_id") != call_id or not plan:
-            continue
-        if (plan.get("list") or "") != network:
-            return None, (f"that answer's plan is for {plan.get('list') or 'no network'}, "
-                          f"not {network}")
-        return {"plan": plan.get("plan") or "",
-                "params": json.dumps(plan.get("params") or {}, sort_keys=True,
-                                     separators=(",", ":"))}, ""
-    return None, "no answer of yours in this conversation proposed that plan"
+    row = assistant_threads.answered(identity.request_actor(), call_id)
+    plan = ((row or {}).get("got") or {}).get("plan") or {}
+    if not plan:
+        return None, "no answer of yours in this conversation proposed that plan"
+    if (plan.get("list") or "") != network:
+        return None, (f"that answer's plan is for {plan.get('list') or 'no network'}, "
+                      f"not {network}")
+    return {"plan": plan.get("plan") or "",
+            "params": json.dumps(plan.get("params") or {}, sort_keys=True,
+                                 separators=(",", ":"))}, ""
+
+
+def _asked(call_id: str, plan: str, params: dict) -> dict:
+    """What the chat's card draws of the answer that proposed it (the operator, 2026-11-29: a
+    confidence score on every answer; "When prompting for approval, users can also choose to
+    re-evaluate with a different model"), from the asking person's own conversation
+    (`assistant_threads.answered`): ``{"call_id", "asked_for", "confidence", "model_words",
+    "others", "same_as_above"}``; ``{}`` when no answer of theirs is *call_id*. *asked_for*
+    whether the answer was asked for a confidence (a v7 answer's ``confidence`` key, its value
+    None when the model stated none or one out of shape); *others* the models the assistant
+    offers other than the one that answered (`profiles.choices`), for Ask another model…;
+    *same_as_above* whether this answer was asked again of one whose plan is this same plan
+    with the same parameters (so the same hash). A read; it previews nothing and asks nothing."""
+    from modules import identity
+    from modules.ai import assistant, assistant_threads, profiles
+
+    actor = identity.request_actor()
+    row = assistant_threads.answered(actor, call_id)
+    if row is None:
+        return {}
+    got = row.get("got") or {}
+    first = assistant_threads.answered(actor, (row.get("again") or {}).get("of") or "")
+    above = ((first or {}).get("got") or {}).get("plan") or {}
+    return {"call_id": call_id, "asked_for": "confidence" in got,
+            "confidence": got.get("confidence"), "model_words": got.get("model_words") or "",
+            "others": [m for m in profiles.choices(assistant.FEATURE)
+                       if m["model"] != got.get("model")],
+            "same_as_above": bool(above) and above.get("plan") == plan
+            and (above.get("params") or {}) == (params or {})}
 
 
 def _kept(rec: dict) -> dict:
@@ -218,6 +245,11 @@ def card(network: str, args, **answer) -> dict:
     c["preview"]["bound"] = ([(label, redact_text(words)) for label, words in E.bound_rows(
         network, got.get("plan") or "", got.get("params") or {}, got.get("steps") or [],
         got.get("hash") or "")] if got.get("ok") else [])
+    # The chat's card (asked by its answer's id, its own card id): the answer's confidence and
+    # Ask another model…, drawn above and under Approve; the plan, its hash and Approve are the
+    # plan engine's as on every card.
+    c["asked"] = (_asked(str(args.get("answer") or "")[:64], c["plan"], params)
+                  if args.get("answer") and c["card"] != CARD and got.get("ok") else {})
     return c
 
 
@@ -248,8 +280,10 @@ def approve():
 
     network, form = _list_name(), request.form
     params, why = _params(form.get("params"))
+    # The chat's card's answer (`answer`), so a refusal redraws its confidence and Ask another
+    # model… with it; the plan run is the form's, never the answer's.
     again = {"plan": form.get("plan") or "", "params": form.get("params") or "",
-             "card": form.get("card") or ""}
+             "card": form.get("card") or "", "answer": form.get("answer") or ""}
     if why:
         return _draw(network, again, 409, error=why + ". Nothing ran")
     actor = identity.request_actor()

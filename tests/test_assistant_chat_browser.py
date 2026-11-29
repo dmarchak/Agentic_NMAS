@@ -25,6 +25,12 @@ PANEL_OPEN = ("var p = document.getElementById('asst-panel');"
               " && !!document.getElementById('asst-q');")
 AT_FOOT = ("var l = document.getElementById('asst-answer');"
            "return l.scrollHeight - l.scrollTop - l.clientHeight <= 32;")
+# A job's announcement is made here as the socket delivers one: `NMAS.invalidate(['assistant'])`
+# (nmas_invalidation.js's registry, which relays it to the page and notes when, so a region
+# that was mid-swap when it came reads itself again: nmas_v2.js `catchUpMissed`). A bare
+# `htmx.trigger(document.body, 'nmas:assistant')` skips that note, and under load (the gate's
+# shards, 4 files at once here: 7 runs in 12) one landing while a turn was swapping was lost
+# for good, a loss the page never has.
 ENTER, SHIFT, NULL = "", "", ""
 
 
@@ -137,7 +143,7 @@ def test_it_keeps_to_the_newest_answer_unless_the_person_scrolled_up(lab, served
     b.wait_for(AT_FOOT, 5)
     long_got = {"state": "answered", "answer": _long(99), "sources": [], "calls": []}
     assistant_threads.finish(TEST_PERSON, turns["a"], long_got)
-    b.js("htmx.trigger(document.body, 'nmas:assistant'); return 1")
+    b.js("NMAS.invalidate(['assistant']); return 1")
     b.wait_for(f"var t = document.getElementById('asst-turn-{turns['a']}');"
                "return !!t && t.getAttribute('data-turn-state') === 'done';", 10)
     b.wait_for("return new Promise(function (r) { setTimeout(function () { r(true); }, 300); });")
@@ -145,7 +151,7 @@ def test_it_keeps_to_the_newest_answer_unless_the_person_scrolled_up(lab, served
     b.js("var l = document.getElementById('asst-answer'); l.scrollTop = 0; return 1")
     b.wait_for("return new Promise(function (r) { setTimeout(function () { r(true); }, 300); });")
     assistant_threads.finish(TEST_PERSON, turns["b"], long_got)
-    b.js("htmx.trigger(document.body, 'nmas:assistant'); return 1")
+    b.js("NMAS.invalidate(['assistant']); return 1")
     b.wait_for(f"var t = document.getElementById('asst-turn-{turns['b']}');"
                "return !!t && t.getAttribute('data-turn-state') === 'done';", 10)
     b.wait_for("return new Promise(function (r) { setTimeout(function () { r(true); }, 300); });")
@@ -211,7 +217,7 @@ def test_stop_is_in_send_s_place_while_a_question_is_answered(lab, served):
     assistant_threads.finish(TEST_PERSON, got["turn"], {"state": "stopped",
                                                         "detail": assistant.STOPPED})
     # The job's end is announced; here the test announces it, as the job would.
-    b.js("htmx.trigger(document.body, 'nmas:assistant'); return 1")
+    b.js("NMAS.invalidate(['assistant']); return 1")
     b.wait_for("return document.getElementById('asst-answer').textContent"
                ".indexOf('Stopped by you.') >= 0;", 10)
     b.wait_for(PAUSE)
@@ -316,3 +322,225 @@ def test_only_the_newest_plan_previews_when_the_panel_opens(lab, served, monkeyp
     assert newest, f"the newest answer's card never asked its preview: {asked}"
     assert len(opened) <= 3, f"the panel's open asked {len(opened)} previews: {opened}"
     assert first, "scrolled to the first answer, its card asked its preview"
+
+
+#: A plan's one step as the model names it (tests/test_assistant_confidence.py's shape).
+_STEPS = [{"operation": "intent-description", "params": [
+    {"name": "device", "value": "s1"}, {"name": "interface", "value": "Gi0/1"},
+    {"name": "description", "value": "s1 to r2"}]}]
+
+
+def _planted_preview(monkeypatch):
+    from modules import plan_engine as E
+
+    def preview(network, plan, params, *a, **k):
+        return {"ok": True, "plan": plan, "title": "Change s1: 1 step", "words": "the steps",
+                "params": params, "hash": "8c41e2d07a93b5f1", "refused": "", "code": "",
+                "steps": [{"n": 1, "kind": "intent-description", "words": "Set a description",
+                           "params": {}, "ok": True, "hash": "ab" * 8, "refused": "",
+                           "drawn": {"title": "s1", "change": "description set"}}]}
+    monkeypatch.setattr(E, "preview", preview)
+
+
+def test_ask_another_model_adds_its_answer_at_the_foot_and_leaves_the_first_card(
+        lab, served, monkeypatch):
+    """Board assistant-chat I and J (the operator, 2026-11-29): the person chooses Opus on a
+    plan's card and presses Ask another model…; the conversation goes to its foot, where the
+    same question is drawn as asked again of Opus 5.5 with its own answer and card; the first
+    card is drawn as it was; the box keeps what the person was typing."""
+    _planted_preview(monkeypatch)
+    q = "Describe s1 Gi0/1 as s1 to r2"
+    assistant_threads.keep(TEST_PERSON, q, "r2 (device) · Lab", {
+        "state": "answered", "answer": "The plan below describes s1's Gi0/1.", "sources": [],
+        "calls": ["ai-00000000000000a1"], "call_id": "ai-00000000000000a1",
+        "model": "claude-haiku-5-5", "model_words": "Claude Haiku 5.5", "cost_usd": 0.0039,
+        "confidence": {"score": 71, "basis": "s1's interface is from intent, not read"},
+        "plan": {"plan": "change", "list": "Lab", "title": "Change s1: 1 step", "params": {
+            "steps": [{"operation": "intent-description", "params": {
+                "device": "s1", "interface": "Gi0/1", "description": "s1 to r2"}}]}}},
+        page="/v2/device/r2?tab=overview&list=Lab")
+    lab["state"]["answer"] = dict(words("The plan below describes s1's Gi0/1."),
+                                  plan={"plan": "change", "params": [], "steps": _STEPS},
+                                  no_tool=None,
+                                  confidence={"score": 90, "basis": "both ends read"})
+    srv, b = served
+    _open(srv, b, "/v2/device/r2?tab=overview&list=Lab")
+    card = "#plan-card-ai-00000000000000a1"
+    b.wait_for(f"return !!document.querySelector('{card} .plan-again') && !document"
+               f".querySelector('{card}.htmx-settling, {card}.htmx-added');", 15)
+    first = b.js(f"return document.querySelector('{card}').outerHTML")
+    shown = b.js(f"return document.querySelector('{card} .plan-confidence').textContent")
+    b.js("var q = document.getElementById('asst-q'); q.value = 'half typed'; return 1")
+    b.js(f"document.querySelector('{card} .plan-again select').value = 'claude-opus-5-5';"
+         "return 1")
+    # The person reads up the conversation, then presses.
+    b.js("document.getElementById('asst-answer').scrollTop = 0; return 1")
+    b.wait_for(PAUSE)
+    b.click(f"{card} .plan-again button")
+    b.wait_for("return document.querySelectorAll('#asst-answer .asst-turn').length === 2;", 15)
+    from tests import assistant_ask
+    assistant_ask.wait_all()
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    b.wait_for("return !!document.querySelector('#asst-answer [data-asked-again]') && "
+               "!document.querySelector('#asst-answer [data-turn-state=working]');", 15)
+    b.wait_for("return document.querySelectorAll('#asst-answer .plan-again').length === 2;", 15)
+    b.wait_for(AT_FOOT, 10)
+    where = b.js("return document.querySelector('#asst-answer [data-asked-again]')"
+                 ".parentNode.textContent")
+    after = b.js(f"return document.querySelector('{card}').outerHTML")
+    second = b.js("var c = document.querySelectorAll('#asst-answer .plan-card');"
+                  "return c[c.length - 1].querySelector('.plan-confidence').textContent")
+    box = b.js("return document.getElementById('asst-q').value")
+    assert "Confidence 71/100 (Haiku 5.5)" in " ".join(shown.split()), shown
+    assert lab["sent"] and lab["sent"][-1]["body"]["model"] == "claude-opus-5-5"
+    assert where.startswith("asked again of Opus 5.5 · on r2 (device) · Lab"), where
+    assert after == first, "the first plan's card is drawn as it was"
+    assert "Confidence 90/100 (Opus 5.5)" in " ".join(second.split()), second
+    assert box == "half typed", "the box keeps what the person was typing"
+
+
+def test_a_person_s_scroll_up_just_after_a_step_is_redrawn_stays_up(lab, served):
+    """The review of 2026-11-29: a guard that ignored every scroll for 300 ms after a swap
+    swallowed a person's own scroll up 150 ms after a step's redraw, and the next step pulled
+    them back down. While a question is answered, the person scrolls up 150 ms after a step is
+    redrawn; the next step's redraw leaves them where they are."""
+    _plant(3)
+    got = assistant_threads.begin(TEST_PERSON, "Is r2 up?", "Devices · Lab", "/v2/devices")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Asking the model")
+    srv, b = served
+    _open(srv, b)
+    b.wait_for(AT_FOOT, 15)
+    # After the step's redraw settles, 150 ms later, the person scrolls to the top.
+    b.js("window.__up = false; document.body.addEventListener('htmx:afterSettle', function f(e)"
+         " { if (!e.target.classList || !e.target.classList.contains('asst-turn')) return;"
+         " document.body.removeEventListener('htmx:afterSettle', f);"
+         " setTimeout(function () { document.getElementById('asst-answer').scrollTop = 0;"
+         " window.__up = true; }, 150); }); return 1")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Running the 2 reads it asked for")
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    b.wait_for("return window.__up === true;", 10)
+    b.wait_for(PAUSE)
+    assistant_threads.step(TEST_PERSON, got["turn"], "Answering from the reads (call 2)")
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    b.wait_for("return document.getElementById('asst-answer').textContent"
+               ".indexOf('Answering from the reads') >= 0;", 10)
+    b.wait_for(PAUSE)
+    top = b.js("return document.getElementById('asst-answer').scrollTop")
+    assert top < 40, f"the person's scroll up was undone by the next step: scrollTop {top}"
+
+
+def test_an_answer_that_ends_before_its_turn_is_drawn_is_still_drawn(lab, served, monkeypatch):
+    """The pre-gate of 2026-11-29 (1 press in 40 here): the fake answer is at once, so the job
+    can end and announce it before the press's own answer, the turn drawn working, reaches the
+    page; nothing then re-read the turn and it stayed working. Here the press's answer is held
+    back 1.5 s (the job ends and announces meanwhile) and nothing announces after it: the turn
+    must still be drawn answered, by itself, with no announcement the test makes."""
+    import time
+
+    from flask import request
+
+    from modules.ai import manual_index
+    from routes import assistant_v2
+    chosen = manual_index.select("How do I reload a device safely?")
+    lab["state"]["answer"] = words("Open the device page, then Actions › Reload….",
+                                   cites=[chosen[0]["link"]])
+    real = assistant_v2._turn
+
+    def held(state, code=200):
+        if request.method == "POST":
+            time.sleep(1.5)
+        return real(state, code)
+    monkeypatch.setattr(assistant_v2, "_turn", held)
+    srv, b = served
+    _open(srv, b)
+    b.js("var q = document.getElementById('asst-q'); q.value = 'How do I reload a device "
+         "safely?'; return 1")
+    b.click("#asst-send")
+    b.wait_for("return document.querySelectorAll('#asst-answer .asst-turn').length === 1;", 15)
+    from tests import assistant_ask
+    assistant_ask.wait_all()
+    b.wait_for("return !!document.querySelector('#asst-answer .asst-answer') && "
+               "!document.querySelector('#asst-answer [data-turn-state=working]');", 10)
+    said = b.js("return document.getElementById('asst-answer').textContent")
+    assert "Actions › Reload…" in said, said
+
+
+def test_two_announcements_close_together_draw_one_turn(lab, served, monkeypatch):
+    """The pre-gate of 2026-11-29 (1 press in 40 here, recorded in the browser): a turn's
+    re-read is merged into the turn in place (nmas_v2.js's live merge), the merge re-wires it,
+    and a read queued behind the first then ran beside a new one. The first to answer drew the
+    turn ended, with no hx-swap left on it; the second's answer then took its swap from the
+    nearest ancestor that names one, the panel's `innerHTML`, and was merged INSIDE the turn:
+    two turns where one is, the test's count never 2. Here each re-read is held 0.6 s,
+    announcements come at 0 and 0.1 s, the answer ends at 0.3 s, and one more comes at 0.8 s:
+    one turn is drawn, ended, none inside another."""
+    import time
+
+    from flask import request
+
+    from modules.ai import assistant
+    from routes import assistant_v2
+    got = assistant_threads.begin(TEST_PERSON, "Is r2 up?", "Devices · Lab", "/v2/devices")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Asking the model")
+    real = assistant_v2._turn
+
+    def held(state, code=200):
+        if request.method == "GET":
+            time.sleep(0.6)
+        return real(state, code)
+    monkeypatch.setattr(assistant_v2, "_turn", held)
+    srv, b = served
+    _open(srv, b)
+
+    def after(ms):
+        b.wait_for("return new Promise(function (r) { setTimeout(function () { r(true); }, "
+                   f"{ms}); }});")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Running the 2 reads it asked for")
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    after(100)
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    after(200)
+    assistant_threads.finish(TEST_PERSON, got["turn"], {"state": "stopped",
+                                                        "detail": assistant.STOPPED})
+    after(500)
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    b.wait_for("return document.getElementById('asst-answer').textContent"
+               ".indexOf('Stopped by you.') >= 0;", 10)
+    after(2500)
+    shape = b.js("return [document.querySelectorAll('#asst-answer .asst-turn').length,"
+                 " document.querySelectorAll('.asst-turn .asst-turn').length,"
+                 " document.querySelectorAll('#asst-answer [data-turn-state=working]').length]")
+    assert shape == [1, 0, 0], f"[turns, turns inside a turn, working]: {shape}"
+
+
+def test_an_answer_that_ends_while_the_panel_settles_is_still_drawn(lab, served, monkeypatch):
+    """The gate of 2026-11-29 (a shard under load): the panel drew a question still being
+    answered, and an announcement made while the panel was settling (the turn not yet
+    listening) was never heard, so nothing re-read the turn. Here the answer ends just after
+    the panel is drawn working, its end announced in the panel's own swap, before it settles:
+    the turn must still be drawn ended, with no announcement after it."""
+    from modules.ai import assistant
+    from routes import assistant_v2
+    got = assistant_threads.begin(TEST_PERSON, "Is r2 up?", "Devices · Lab", "/v2/devices")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Asking the model")
+    real = assistant_v2._panel
+
+    def drawn_then_ended(*a, **k):
+        out = real(*a, **k)
+        assistant_threads.finish(TEST_PERSON, got["turn"], {"state": "stopped",
+                                                            "detail": assistant.STOPPED})
+        return out
+    monkeypatch.setattr(assistant_v2, "_panel", drawn_then_ended)
+    srv, b = served
+    b.go(srv.url("/v2/devices"))
+    b.wait_for("return !!window.Alpine && !!window.htmx", 15)
+    b.js("document.addEventListener('htmx:afterSwap', function f(e) {"
+         " if (!e.detail || !e.detail.target || e.detail.target.id !== 'asst-body') return;"
+         " document.removeEventListener('htmx:afterSwap', f);"
+         " window.__drawn = document.querySelectorAll('#asst-answer [data-turn-state=working]')"
+         ".length; NMAS.invalidate(['assistant']); }); return 1")
+    b.js("document.getElementById('nmas-assistant').click(); return 1")
+    b.wait_for(PANEL_OPEN, 15)
+    b.wait_for("return window.__drawn === 1;", 10)
+    b.wait_for("return document.getElementById('asst-answer').textContent"
+               ".indexOf('Stopped by you.') >= 0;", 10)

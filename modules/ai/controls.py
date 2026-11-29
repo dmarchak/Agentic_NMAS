@@ -107,6 +107,9 @@ CONTROLS = {
         "endpoints": ("assistant_v2.ask",),
         # Drawn in the assistant's panel, opened from the top bar's Assistant (board P7).
         "template": "v2/_assistant_panel.html",
+        # And on a plan's card in the conversation, Ask another model… (board assistant-chat I,
+        # 2026-11-29): the same ask, the earlier question asked again on another model.
+        "also": ("v2/_plan_card.html",),
         "screen": "the toolbar assistant's panel, on every page (board P7)",
         "beside": "the page, unchanged beside the panel",
     },

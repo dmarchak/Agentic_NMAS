@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, stamp, how -%}
+{%- import "v2/_ai.html" as ai -%}
 {#- A plan of Mercury's operations (routes/plans_v2.card, modules/plan_engine.py), drawn in place
     where it was offered (the toolbar assistant's answer). Outcome first: what the plan does, its
     steps in order, each previewed by its own operation (its change, its checks, what it does not
@@ -11,6 +12,9 @@
     plan's program, not progress. Its id is `c.card` (`plans_v2.card_id`): the assistant's
     conversation draws one card per answer that proposed a plan, each Approve its own card's. -#}
 {%- set P = c.preview or {} -%}
+{#- *A*, on the chat's card only: what the answer that proposed it said of itself
+    (`plans_v2._asked`). -#}
+{%- set A = c.asked or {} -%}
 {#- What each step does, exactly: the lines its own run sent (masked), else its parameters. -#}
 {%- macro actions_of(c) -%}
 {%- if c.actions %}<details class="small plan-bound" data-keep="plan-actions-{{ c.run }}"><summary>What each step does</summary>
@@ -55,7 +59,14 @@
       {%- if s.drawn.not_done %}<span class="muted"> ({{ s.drawn.not_done | join('; ') }})</span>{% endif %}</li>
     {%- endfor %}
   </ol>
-  <p class="faint small">The plan is bound to {{ P.hash }}: if any step's own preview moves before you approve, nothing runs.</p>
+  {#- The chat's card (`plans_v2._asked`; board assistant-chat I and J, the operator
+      2026-11-29): the answer's confidence, the model's own statement and its basis, the model
+      named, above Approve; "not stated" when the model gave none Mercury could read. -#}
+  {%- if A.asked_for %}
+  {%- set model = (A.model_words or 'the model') | replace('Claude ', '') %}
+  <p class="plan-confidence" data-plan-confidence="{{ A.confidence.score if A.confidence else 'none' }}">{% if A.confidence %}<span class="asst-conf" title="The model's own statement, not Mercury's measurement">Confidence {{ A.confidence.score }}/100</span> ({{ model }}): {{ A.confidence.basis }}{{ '' if A.confidence.basis[-1:] in '.!?' else '.' }}{% else %}<span class="asst-conf asst-conf-none" title="The model gave no confidence score, or one Mercury could not read (a whole number from 0 to 100, with its basis); none is guessed">Confidence not stated</span> ({{ model }}).{% endif %}</p>
+  {%- endif %}
+  <p class="faint small">The plan is bound to {{ P.hash }}{% if A.same_as_above %} · the same steps as the plan above{% endif %}: if any step's own preview moves before you approve, nothing runs.</p>
   {#- Everything the hash binds, before Approve (C3725): each parameter, what each step's
       preview found (a reservation's subnet) and each step's own hash, one level down. -#}
   {%- if P.bound %}
@@ -64,9 +75,29 @@
   </details>
   {%- endif %}
   <div id="{{ c.card }}-form">
-    <input type="hidden" name="plan" value="{{ c.plan }}">{% if c.card != 'plan-card' %}<input type="hidden" name="card" value="{{ c.card }}">{% endif %}<input type="hidden" name="params" value="{{ c.params_json }}">
+    <input type="hidden" name="plan" value="{{ c.plan }}">{% if c.card != 'plan-card' %}<input type="hidden" name="card" value="{{ c.card }}">{% endif %}{% if A.call_id %}<input type="hidden" name="answer" value="{{ A.call_id }}">{% endif %}<input type="hidden" name="params" value="{{ c.params_json }}">
     <label class="heal-field" for="{{ c.card }}-why">Reason (recorded with the plan and each step)<input id="{{ c.card }}-why" name="reason" type="text" autocomplete="off" placeholder="at least three words, recorded with your name" value="{{ c.reason or '' }}"></label>
   </div>
   <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-post="{{ url_for('plans_v2.approve', list=c.list) }}" hx-vals='{"hash": "{{ P.hash }}"}' hx-include="#{{ c.card }}-form" hx-target="#{{ c.card }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs these {{ P.steps | length }} steps in order as you, with your reason, bound to {{ P.hash }}"{{ gate('confirm') }}><span class="op-idle">Approve the plan on {{ c.list }}: {{ P.title }}</span><span class="op-busy">Starting…</span></button>{{ how('plans', compact=True, op='a plan') }}</span></div>
+  {%- if A.others %}
+  {#- Ask another model… (board assistant-chat I): the same question and place asked again
+      through the chat's one ask (routes/assistant_v2.ask with *again* and *model*), on a model
+      the assistant offers other than the one that answered; one more recorded call on the
+      person's press. Its answer comes below as a new turn with its own card; this card, its
+      hash and its Approve stay as they are. -#}
+  {%- set aic = ai_control('assistant') %}
+  <form class="plan-again" hx-post="{{ url_for('assistant_v2.ask', list=c.list) }}" hx-target="#asst-answer" hx-swap="beforeend" data-asst-again>
+    <input type="hidden" name="again" value="{{ A.call_id }}">
+    <span class="small faint">Not sure? Ask another model the same question:</span><span class="grow"></span>
+    <label for="{{ c.card }}-model" class="sr-only">The model to ask</label>
+    <select id="{{ c.card }}-model" name="model" class="asst-model" title="The model the same question is asked again on; every call counts against the AI spending caps">
+      {%- for m in A.others %}
+      <option value="{{ m.model }}" title="{{ m.price.input | usd }} in, {{ m.price.output | usd }} out, per million tokens">{{ m.words | replace('Claude ', '') }}{{ ' · default' if m.pinned else ' · ' ~ m.times ~ '× the cost' }}</option>
+      {%- endfor %}
+    </select>
+    <span class="op-act">{{ ai.mark(aic) }} <button type="submit" class="btn btn-small" data-op="assistant" hx-disabled-elt="this"{{ ai.attrs(aic, 'configure') }} title="Asks the same question, with what this answer was looking at, on the model chosen: one more recorded call on your press. Its answer and its plan come below this one; this plan stays as it is, and neither is approved by asking."><span class="op-idle">Ask another model…</span><span class="op-busy">Asking…</span></button>{{ how('assistant', 'again', compact=True, op='Ask another model') }}</span>
+    {{ ai.reason(aic) }}
+  </form>
+  {%- endif %}
 {%- endif %}
 </div>

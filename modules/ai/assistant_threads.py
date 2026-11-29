@@ -14,8 +14,9 @@ person's ``<key>.past/`` folder, named by when it was put aside and a random par
 conversation moves the current one aside the same way and moves that one back as the current.
 Nothing is deleted. **Expand, then contract:** the current conversation's file, its name and its
 row shape are the ones the release before the chat reads; the past folder, the turns file and
-the rows' new fields (``turn``, ``page``, ``took_s``) are additions it never reads, so a
-rollback draws the current conversation as it is.
+the rows' new fields (``turn``, ``page``, ``took_s``; ``nav`` and ``again`` with Ask another
+model…, 2026-11-29) are additions it never reads, so a rollback draws the current conversation
+as it is.
 
 **A turn** (the chat's press of Send, run as a job: `assistant_turns`) is kept while it runs in
 ``<key>.turns.json``: its id, the question as it left, what the panel was looking at and the
@@ -130,13 +131,33 @@ def _question(question) -> str:
     return redact.redact_typed(" ".join(str(question or "").split()))[:600]
 
 
+def _again(again) -> dict:
+    """What a question asked again keeps of its asking: the answer it was asked again of (its
+    call's id), the model chosen and that model's name."""
+    again = again if isinstance(again, dict) else {}
+    return {k: str(again.get(k) or "")[:80] for k in ("of", "model", "words")}
+
+
+def answered(actor: str, call_id: str) -> dict:
+    """The exchange of *actor*'s current conversation whose answer is the call *call_id*, or
+    None: a read of the person's own conversation only."""
+    if not call_id:
+        return None
+    for row in read(actor).get("rows") or []:
+        if ((row or {}).get("got") or {}).get("call_id") == call_id:
+            return row
+    return None
+
+
 def keep(actor: str, question: str, looking_at: str, got: dict, now: float = None, *,
-         page: str = "", turn: str = "", took_s: float = None, at: str = "") -> dict:
+         page: str = "", turn: str = "", took_s: float = None, at: str = "", nav: str = "",
+         again: dict = None) -> dict:
     """Keep one exchange in *actor*'s current conversation, the newest `KEEP` kept: ``{"ok",
     "error"}``. The question masked as it left, the answer's words masked again; *page* the
-    page it was asked on (its path and query), *turn* the press's id, *took_s* how long its
-    answer took, *at* when it was asked (else now); nothing kept for a request with no verified
-    person."""
+    page it was asked on (its path and query), *nav* its sidebar item, *turn* the press's id,
+    *took_s* how long its answer took, *at* when it was asked (else now), *again* the answer it
+    asked again on another model (Ask another model…: ``{"of", "model", "words"}``); nothing
+    kept for a request with no verified person."""
     from modules.filestore import PathLock, preserve_corrupt, write_atomic
 
     if not _person(actor):
@@ -145,6 +166,10 @@ def keep(actor: str, question: str, looking_at: str, got: dict, now: float = Non
            "looking_at": str(looking_at or "")[:200], "got": _masked(dict(got or {}))}
     if page:
         row["page"] = str(page)[:600]
+    if nav:
+        row["nav"] = str(nav)[:80]
+    if again:
+        row["again"] = _again(again)
     if turn:
         row["turn"] = turn
     if took_s is not None:
@@ -321,9 +346,12 @@ def settle_lost(actor: str, now: float = None) -> None:
             finish(actor, k, got, t.get("took_s"))
 
 
-def begin(actor: str, question: str, looking_at: str, page: str, now: float = None) -> dict:
+def begin(actor: str, question: str, looking_at: str, page: str, now: float = None, *,
+          nav: str = "", again: dict = None) -> dict:
     """A press's turn, kept while it runs: ``{"ok", "error", "turn"}``. Refused while another
-    of *actor*'s turns is working (one at a time: Send is Stop while one works), naming it."""
+    of *actor*'s turns is working (one at a time: Send is Stop while one works), naming it.
+    *nav* is the page's sidebar item; *again* the answer a question asked again on another
+    model was asked again of (`_again`)."""
     from modules.filestore import PathLock
 
     if not _person(actor):
@@ -344,6 +372,10 @@ def begin(actor: str, question: str, looking_at: str, page: str, now: float = No
                            "question": _question(question),
                            "looking_at": str(looking_at or "")[:200],
                            "page": str(page or "")[:600], "steps": [], "stop_at": None}
+            if nav:
+                turns[turn]["nav"] = str(nav)[:80]
+            if again:
+                turns[turn]["again"] = _again(again)
             _write_turns(actor, turns)
     except OSError as exc:
         log.error("assistant: a turn could not be started: %s", exc)
@@ -419,7 +451,8 @@ def finish(actor: str, turn: str, got: dict, took_s: float = None) -> dict:
     if t is None:
         return {"ok": False, "error": f"turn {turn} is not running"}
     kept = keep(actor, t.get("question") or "", t.get("looking_at") or "", got,
-                page=t.get("page") or "", turn=turn, took_s=took_s, at=t.get("at") or "")
+                page=t.get("page") or "", turn=turn, took_s=took_s, at=t.get("at") or "",
+                nav=t.get("nav") or "", again=t.get("again"))
     try:
         with PathLock(path_of(actor)):
             turns = _turns(actor)
@@ -445,10 +478,11 @@ def turn_of(actor: str, turn: str, now: float = None) -> dict:
     if t is not None:
         if t.get("ended"):
             return {"state": "done", "row": {k: t.get(k) for k in (
-                "at", "question", "looking_at", "page", "turn", "got", "took_s")}}
+                "at", "question", "looking_at", "page", "turn", "got", "took_s", "again")}}
         state = _turn_state(t, now)
         # What the panel draws of it; its sign of life, start and stop are the store's own.
-        shown = {k: t.get(k) for k in ("turn", "at", "question", "looking_at", "page", "steps")}
+        shown = {k: t.get(k) for k in ("turn", "at", "question", "looking_at", "page", "steps",
+                                       "again")}
         if state == "lost":
             return dict(shown, state="lost", got={"state": "lost",
                                                   "detail": LOST_WORDS.format(m=LOST_S // 60)})

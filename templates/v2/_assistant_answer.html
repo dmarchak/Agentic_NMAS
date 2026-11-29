@@ -52,7 +52,7 @@
       newest answer's card loads at once; an older one's when it scrolls into view (C4331: a
       conversation of 20 planned answers previewed all 20 on every open of the panel). -#}
   {%- set pid = 'plan-card-' ~ (got.call_id or 'none') %}
-  <div id="{{ pid }}" class="asst-handoff" data-plan-proposed aria-busy="true" hx-get="{{ url_for('plans_v2.preview', list=got.plan.list, answer=got.call_id, card=pid) if got.plan.plan == 'change' else url_for('plans_v2.preview', list=got.plan.list, plan=got.plan.plan, params=got.plan.params | tojson, card=pid) }}" hx-trigger="{{ 'intersect once' if older | default(false) else 'load' }}" hx-swap="outerHTML"><p class="small"><strong>Proposed for your approval:</strong> {{ got.plan.title }}, on {{ got.plan.list }}. <span class="faint">Previewing {% set n = (got.plan.params or {}).get('steps') | length if (got.plan.params or {}).get('steps') is not none else 0 %}{{ 'each step' if not n else (n ~ ' step' ~ ('' if n == 1 else 's')) }}…</span>{{ how('plans', compact=True, op='a plan') }}</p></div>
+  <div id="{{ pid }}" class="asst-handoff" data-plan-proposed aria-busy="true" hx-get="{{ url_for('plans_v2.preview', list=got.plan.list, answer=got.call_id, card=pid) if got.plan.plan == 'change' else url_for('plans_v2.preview', list=got.plan.list, plan=got.plan.plan, params=got.plan.params | tojson, answer=got.call_id or none, card=pid) }}" hx-trigger="{{ 'intersect once' if older | default(false) else 'load' }}" hx-swap="outerHTML"><p class="small"><strong>Proposed for your approval:</strong> {{ got.plan.title }}, on {{ got.plan.list }}. <span class="faint">Previewing {% set n = (got.plan.params or {}).get('steps') | length if (got.plan.params or {}).get('steps') is not none else 0 %}{{ 'each step' if not n else (n ~ ' step' ~ ('' if n == 1 else 's')) }}…</span>{{ how('plans', compact=True, op='a plan') }}</p></div>
   {%- endif %}
   {%- if got.handoff %}
   {#- A change handed to its gated flow (stage 2): the flow opened pre-filled, nothing started;
@@ -83,7 +83,12 @@
   </details>
   {%- endif %}
   {%- if calls or got.model_words %}
-  <p class="asst-meta" data-calls="{{ calls | length }}">{% if got.model_words %}<span title="{{ got.model }}">{{ got.model_words }}</span>{% endif %}{% if got.cost_usd is defined and got.cost_usd is not none %} · {{ got.cost_usd | usd(true) }}{% endif %}{% if got.took_s is defined and got.took_s is not none %} · <span title="From Send to the answer kept">{{ '%.0f' % got.took_s }} s</span>{% endif %}{% for c in calls %} · <a href="{{ url_for('v2.history_page', call=c) }}" title="Open the call in History">{{ 'History' if calls | length == 1 else 'Call ' ~ loop.index ~ ' in History' }}</a>{% endfor %}</p>
+  {#- The model's own confidence out of 100 (prompt v7; board assistant-chat H), first on the
+      quiet line, its basis on hover: the model's statement, never Mercury's measurement, never
+      coloured as a grade. An answer the model was asked one for (its ``confidence`` key) and
+      gave none, or one out of shape (`assistant.confidence_of`), says so, dashed; an answer
+      from before the score was asked draws none. -#}
+  <p class="asst-meta" data-calls="{{ calls | length }}">{% if got.state == 'answered' and got.confidence is defined %}{% if got.confidence %}<span class="asst-conf" data-confidence="{{ got.confidence.score }}" title="The model's own statement, not Mercury's measurement: {{ got.confidence.basis }}">Confidence {{ got.confidence.score }}/100</span>{% else %}<span class="asst-conf asst-conf-none" data-confidence="none" title="The model gave no confidence score, or one Mercury could not read (a whole number from 0 to 100, with its basis); none is guessed">Confidence not stated</span>{% endif %}{% endif %}{% if got.model_words %}<span title="{{ got.model }}">{{ got.model_words }}</span>{% endif %}{% if got.cost_usd is defined and got.cost_usd is not none %} · {{ got.cost_usd | usd(true) }}{% endif %}{% if got.took_s is defined and got.took_s is not none %} · <span title="From Send to the answer kept">{{ '%.0f' % got.took_s }} s</span>{% endif %}{% for c in calls %} · <a href="{{ url_for('v2.history_page', call=c) }}" title="Open the call in History">{{ 'History' if calls | length == 1 else 'Call ' ~ loop.index ~ ' in History' }}</a>{% endfor %}</p>
   {%- endif %}
   {%- if got.kept %}<p class="small faint" data-not-kept>Not kept in your conversation: {{ got.kept }}.</p>{% endif %}
   {%- if got.call_id and got.state not in ('refused', 'stopped', 'lost') %}

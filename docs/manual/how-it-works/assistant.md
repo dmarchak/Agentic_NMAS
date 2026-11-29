@@ -80,7 +80,8 @@ which).
    code, or after a device's prompt: a read goes through Mercury's reads). An
    answer that fails is never drawn: **Couldn't answer:** says why, and the call is in
    History.
-6. `draw`: the answer is drawn with its sources ([below](#sources)); a plan it proposes is
+6. `draw`: the answer is drawn with its sources ([below](#sources)) and the model's own
+   confidence in it ([below](#confidence)); a plan it proposes is
    previewed in place for you to approve ([below](#handoff)), and what {{product}} has no
    tool for is said and recorded ([below](#no-tool)). When nothing covers your question, it
    says **The manual doesn't cover this.**, names the nearest sections it holds, and records
@@ -126,9 +127,46 @@ them, its sources as small chips, each with **Open**: a manual passage opens its
 read opens the device tab it came from (Intent, Overview for the golden, Neighbours, History,
 Logs, Monitoring, or Ask the device for a device read). The reads it ran are one line, **Ran 2
 reads**, closed; opened, it lists every read asked for, run, refused (with why) or failed, and
-each read opens to its record on History › Reads. Last, one quiet line: the model that answered,
-the cost, how long it took and each call's link in History (for example "Haiku 5.5 · $0.0031 ·
-9 s · History").
+each read opens to its record on History › Reads. Last, one quiet line: the model's confidence
+([below](#confidence)), the model that answered, the cost, how long it took and each call's link
+in History (for example "Confidence 78/100 Haiku 5.5 · $0.0031 · 9 s · History").
+
+## The confidence score {#confidence}
+
+Every answer carries the model's own confidence in it, out of 100: **Confidence 78/100**, first
+on the answer's quiet line, and on a plan's card above **Approve** with the model named and what
+the score rests on ("Confidence 71/100 (Haiku 5.5): edge2's MTU is from its intent, not read").
+Hover the chip on the answer to read that basis. The score is **the model's statement about its
+own answer, not {{product}}'s measurement**: the model is asked for it with every answer (a
+whole number from 0 to 100, and one line on what it rests on and what it could not check), and
+{{product}} only checks its shape and draws it. {{product}} never computes, adjusts, guesses or
+colours it as a grade, and a high score is no proof the answer is right: read the sources, and
+each plan step's own preview, before you approve. When the model gives no score, or one
+{{product}} cannot read (not a whole number from 0 to 100, or no basis, or a basis longer than
+one line), the answer says **Confidence not stated**, dashed; nothing is filled in. The score is
+kept with the answer in your conversation, and History's record of the call says it (or that
+none was stated, and why).
+
+## Ask another model {#again}
+
+On a plan's card, under **Approve**, **Not sure? Ask another model the same question:** offers
+the assistant's other models (never the one that answered) and **Ask another model…**. It asks
+the same question again, with what that answer was looking at (the same page and network), on
+the model you choose: the same press as **Send**, read back from your own conversation, so
+nothing is typed again. The new answer comes at the foot of the conversation as a new question
+of yours, marked "asked again of Opus 5.5", with its own confidence and, when it proposes a
+plan, its own card, its own hash and its own **Approve**. When both plans are the same steps,
+the second card says "the same steps as the plan above".
+
+Asking another model approves nothing and discards nothing: the first plan's card, its hash and
+its **Approve** stay exactly as they were, and you approve either plan, or neither. Approving
+one makes the other's preview move (its steps are then already done, and each step's own
+preview says **Nothing to change**), so approving the other is refused, nothing runs, and the
+same change never runs twice. **It costs one more recorded AI call** (and one more for each
+round of reads it asks for) at the chosen model's rates, on your press, counted against the AI
+spending caps like any other question; the larger models cost about 20 and 40 times the default
+([the model](#model)). The model is always the one you chose: {{product}} never chooses a model
+from your question.
 
 ## The model {#model}
 

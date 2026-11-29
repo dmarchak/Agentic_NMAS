@@ -84,6 +84,7 @@ from modules.ai import fixit_reads as FR
 from modules.ai import read_loop as RL
 from modules.ai import router_reads as RR
 from modules.ai.schemas import StrictModel, register
+from pydantic import ConfigDict
 
 from modules.identity import acts_as_ai  # noqa: E402 (the AI's own identity, its role)
 
@@ -110,7 +111,11 @@ FEATURE = "assistant"
 #: steps Mercury's own operations), never said to be made; what no operation or read of
 #: Mercury's does is ``no_tool``, never a command or a way around Mercury. Its schema is v4
 #: (`AssistantAnswerV4`). v5 stays readable (a recorded case's answers are v5's).
-PROMPT = ("assistant", 6)
+#: v7 (the operator, 2026-11-29: "make sure the AI response includes a confidence score out of
+#: 100"): v6's, and ``confidence`` on every answer, a whole number from 0 to 100 and one line on
+#: what it rests on and what it could not check (`confidence_of` checks its shape; Mercury never
+#: computes one). Its schema is v5 (`AssistantAnswerV5`). v6 stays readable.
+PROMPT = ("assistant", 7)
 #: The kind of subject a call is about (`history_sources.SUBJECT_WORDS`).
 SUBJECT_KIND = "manual_question"
 #: The longest answer drawn, characters; longer is refused at check.
@@ -135,7 +140,8 @@ STEPS = (
              "call with their answers"),
     ("check", "Mercury's check: every citation a passage sent or a read that ran, every screen "
               "named one the manual names, no word saying a change was made"),
-    ("draw", "the answer drawn with its sources' links, the model, the cost and the calls in "
+    ("draw", "the answer drawn with its sources' links, the model's own confidence out of 100 "
+             "as it stated it (or that it stated none), the model, the cost and the calls in "
              "History; a change's plan previewed in place for a person to approve by its hash, "
              "a hand-off offered, Mercury's lack of a tool said and recorded, or the manual's "
              "gap said and recorded"),
@@ -326,6 +332,98 @@ class AssistantAnswerV4(StrictModel):
     no_tool: NoTool | None = None
 
 
+# ── v5: the model's own confidence (the operator, 2026-11-29) ───────────────────────────────
+
+class Confidence(StrictModel):
+    """The model's own confidence in its answer: a whole number out of 100, and one line on
+    what it rests on and what it could not check. Held to no range here, so an answer whose
+    score is out of shape is still an answer: Mercury's check of its shape (`confidence_of`)
+    draws it as not stated, never refusing the answer for it."""
+    score: int
+    basis: str
+
+
+def _confidence_required(schema: dict) -> None:
+    """v5's schema as sent: ``confidence`` in ``required`` (its value nullable), so the
+    provider's structured output always carries the key and a model states a score or null."""
+    if "confidence" not in schema.setdefault("required", []):
+        schema["required"].append("confidence")
+
+
+@register("assistant", 5)
+class AssistantAnswerV5(StrictModel):
+    """v5 (2026-11-29): v4's answer, and ``confidence`` (the model's own score out of 100 and
+    its basis, or null): checked for shape by Mercury and drawn, never computed. Required in
+    the schema the provider is sent (`_confidence_required`: the key always present, null
+    allowed); Mercury reads an answer without it (one recorded before v5, or a test's) as null,
+    "not stated", never refusing the answer for it."""
+    model_config = ConfigDict(strict=True, extra="forbid",
+                              json_schema_extra=_confidence_required)
+    answer: str
+    cites: list[str]
+    covered: bool
+    screens: list[str]
+    plan: PlanAskV4 | None = None
+    handoff: Handoff | None = None
+    reads: list[ReadAsk] = []
+    no_tool: NoTool | None = None
+    confidence: Confidence | None = None
+
+
+#: The longest basis a confidence carries, in characters: one line.
+MAX_BASIS = 200
+#: Said and recorded when the model gave no confidence, or one out of shape: never guessed.
+NOT_STATED = "Confidence: not stated by the model"
+
+
+def confidence_of(words) -> tuple:
+    """``(confidence, why)``: the model's own confidence in *words* (v5's ``confidence``) as the
+    panel draws it, ``{"score", "basis"}``, *score* a whole number from 0 to 100 (a bool or a
+    number in text is not one) and *basis* 1 to `MAX_BASIS` printable characters, masked
+    (`redact.redact_text`); else ``(None, why)``, *why* naming what was compared. Mercury
+    checks its shape only: it never computes, guesses or defaults a score. Reads nothing."""
+    from modules import redact
+
+    got = getattr(words, "confidence", None)
+    if got is None:
+        return None, "the model gave none"
+    if hasattr(got, "model_dump"):
+        got = got.model_dump()
+    if not isinstance(got, dict):
+        return None, f"its confidence is a {type(got).__name__}, not a score and a basis"
+    score, basis = got.get("score"), got.get("basis")
+    if type(score) is not int:
+        return None, (f"its score is {score!r}, a {type(score).__name__}, not a whole number "
+                      "from 0 to 100")
+    if not 0 <= score <= 100:
+        return None, f"its score is {score}, outside 0 to 100"
+    if not isinstance(basis, str) or not basis.strip():
+        return None, "its basis is empty"
+    if len(basis) > MAX_BASIS:
+        return None, f"its basis is {len(basis)} characters, past {MAX_BASIS}"
+    if not basis.isprintable():
+        return None, "its basis holds a character that is not printable (one line of text)"
+    # The basis is the model's words, drawn above Approve: held to `check`'s rules for the
+    # answer's words, by the same two (`_CLAIMS_MADE`, `device_command`): never a claim that a
+    # change was made, never a device command.
+    claim = _CLAIMS_MADE.search(basis)
+    if claim:
+        return None, (f"its basis says a change was made (\"{claim.group(0)}\"), and the "
+                      "assistant makes none")
+    command = device_command(basis)
+    if command:
+        return None, f"its basis names a device command (\"{command[:80]}\")"
+    return {"score": score, "basis": redact.redact_text(basis.strip())}, ""
+
+
+def confidence_words(confidence, why: str = "") -> str:
+    """The confidence as History's record of the answer's use says it: "Confidence 72/100, the
+    model's own: <basis>", or `NOT_STATED` with why."""
+    if confidence:
+        return f"Confidence {confidence['score']}/100, the model's own: {confidence['basis']}"
+    return f"{NOT_STATED} ({why})" if why else NOT_STATED
+
+
 #: Each read's operation and the device tab it opens on (Open, beside the source): Mercury's
 #: own reads their tab, a device read the device's Ask the device tab (its record on History ›
 #: Reads beside it).
@@ -376,7 +474,7 @@ def loop_feature(chosen: list) -> "RL.LoopFeature":
     def check_(answer, *, read_ids):
         return check(answer, chosen, read_ids=read_ids)
 
-    spec = (PROMPT, AssistantAnswerV4)
+    spec = (PROMPT, AssistantAnswerV5)
     return RL.LoopFeature(task=FEATURE, first=spec, second=spec, plain=spec, check=check_,
                           cites=lambda a: list(a.cites), one_shape=True,
                           shared_context={"read_set": read_set(),
@@ -964,15 +1062,20 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     # in nothing Mercury sent, so its free words are never drawn: only its plan (each step
     # previewed by Mercury's own operation) or what it has no tool for.
     grounded = bool(passages) or bool(records)
+    # The model's own confidence (v5, the operator 2026-11-29), checked for shape only: kept
+    # with the answer, and said in History's record of what became of the call. A not-covered
+    # answer's is recorded, never drawn beside words that are not its answer's.
+    confidence, unstated = confidence_of(words)
+    said = confidence_words(confidence, unstated)
     if plan is None and no_tool is None and (not words.covered or not words.cites
                                              or not grounded):
-        calls.record_use(call_id, "shown: not covered", actor=actor)
+        calls.record_use(call_id, "shown: not covered", actor=actor, detail=said)
         return {"ok": True, "state": "not_covered", "error": "", "detail": NOT_COVERED,
                 "call_id": call_id, "passages": passages, "gap": True,
                 "plan_dropped": plan_dropped,
                 "cost_usd": cost_usd, "typed_masked": typed_masked}
     calls.record_use(call_id, "shown: no tool" if no_tool and plan is None
-                     else "shown: answered", actor=actor)
+                     else "shown: answered", actor=actor, detail=said)
     cited = [d for d in passages if d["link"] in set(words.cites)]
     by_id = {r["id"]: r for r in _reads_drawn(list(records or ()), place)}
     sources = ([dict(c, kind="manual") for c in cited]
@@ -987,7 +1090,7 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
             "answer": words.answer if grounded else "", "cites": cited, "sources": sources,
             "passages": passages,
             "call_id": call_id, "cost_usd": cost_usd, "gap": False,
-            "typed_masked": typed_masked}
+            "typed_masked": typed_masked, "confidence": confidence}
 
 
 def button_state() -> dict:

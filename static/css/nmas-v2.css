@@ -1330,6 +1330,15 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 .asst-meta { margin: 0; font-size: 11.5px; color: var(--ink-3); }
 .asst-meta a { color: var(--ink-3); }
 .asst-meta a:hover { color: var(--accent); }
+/* The model's own confidence (board assistant-chat H, I): a quiet chip, never a colour scale;
+   one the model did not state is dashed. */
+.asst-conf { display: inline-block; font-size: 11.5px; color: var(--ink-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 0 7px; margin-right: 4px; white-space: nowrap; }
+.asst-conf-none { color: var(--ink-3); border-style: dashed; }
+.plan-confidence { font-size: 12px; color: var(--ink-2); margin: 0 0 4px; }
+.plan-again { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line);
+  padding-top: 6px; margin-top: 6px; }
+.plan-again .grow { flex: 1 1 auto; }
 .asst-handoff { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); }
 .asst-handoff p { margin: 0 0 4px; }
 .asst-handoff p:last-child { margin: 0; }
