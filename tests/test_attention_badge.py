@@ -398,15 +398,21 @@ class TestInARealBrowser:
         source again at the row's `clears_at` and pushes the count (C3166); the page asks
         for nothing."""
         b = served["b"]
-        until, asked = time.time() + 6, []
+        # The approval expires 6 s after the store FIRST reads it, not 6 s after the test
+        # starts: CI #2386 (2026-11-28) read it first about 5 s in, so the row lived under a
+        # second, two pushes 0.8 s apart, and the wait polled past the 1 (C4365).
+        until, asked = [None], []
 
         def approvals_source():
-            asked.append(time.time())
+            now = time.time()
+            asked.append(now)
+            if until[0] is None:
+                until[0] = now + 6
             rows = [attention.row(source="approvals", kind="pending", key="q1",
                                   level="warning", what="An approval is waiting",
-                                  cause="a test's approval, expiring", clears_at=until,
+                                  cause="a test's approval, expiring", clears_at=until[0],
                                   action={"label": "Review the approval"})] \
-                if time.time() < until else []
+                if now < until[0] else []
             return attention.source_result("approvals", "Approvals", read_at=time.time(),
                                            took_ms=0, rows=rows, checked="a test's queue")
         monkeypatch.setattr(attention, "SOURCES", (approvals_source,))
@@ -420,7 +426,7 @@ class TestInARealBrowser:
         b.js("window.__notReloaded = 1; return 1")
         _wait(b, f"return {COUNT}.textContent.trim() === '0'", 20)
         assert b.js("return window.__notReloaded") == 1
-        assert [t for t in asked if t >= until], "its source was read again at its clear time"
+        assert [t for t in asked if t >= until[0]], "its source was read again at its clear time"
 
     def test_it_says_it_may_be_out_of_date_and_catches_up(self, served):
         """A value past its promise, and a live channel that dropped, each mark the count
