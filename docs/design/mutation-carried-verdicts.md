@@ -1,10 +1,10 @@
 # A mutation night's carried verdicts (C4355, C4359)
 
 How `scripts/nmas-mutation` and `scripts/nmas_mutation.py` tell a survivor measured tonight
-from one carried from an earlier night, since 2026-11-28. docs/TESTING.md's "Mutation testing"
-section is a guard (docs/TEST_INTEGRITY.md, item 2): this text joins it only on the operator's
-words (OPERATOR.md#mutation-testing-text); until then it is here, and the section's rules
-stand as written.
+from one carried from an earlier night, since 2026-11-28. The rules are in docs/TESTING.md's
+"Mutation testing" section ("A carried verdict is not tonight's"), on the operator's words of
+2026-11-29 (OPERATOR.md#mutation-testing-text); this note keeps the narrative and the
+measurements behind them.
 
 ## What was wrong
 

@@ -600,6 +600,35 @@ and any function mutmut made no mutant of (nothing in it was tested that night).
 `mutation-report` holds `report.json` (every mutant's status), `run.json` (each mutmut run's
 exit, the tests that start a child) and the plan.
 
+**A carried verdict is not tonight's (C4355, C4359; since 2026-11-28).** A night whose budget
+ends mid-run reports results it did not measure: #121 (2026-11-22) listed 334 "new" survivors,
+264 measured that night and 70 carried from earlier nights, and could not tell them apart. So:
+- **Where each result was measured.** Each function in the record keeps `measured`
+  (`{commit: {"date", "mutants"}}`); a record from before it names none, which is unknown,
+  never guessed from `since`. report.json's `ran_tonight` names the mutants run that night.
+- **Tagged to be measured again.** At the plan, an open survivor the record carries in is
+  tagged (`tag_changed_tests`) when a test file run against its function changed since its
+  measured commit, or its measurement is unknown, or git cannot compare. Its status never
+  changes. Known debt at its listed text and listed equivalents are never tagged (a night
+  never re-runs them: the rule of 2026-10-14), nor is a kill (only a weakened test undoes one,
+  which the test-weakening check refuses). Its limit: C4360 (helpers, fixtures and called
+  modules are not compared).
+- **Run first.** The tagged survivors, MESSAGE ones excepted, run first, in a mutmut run of
+  their own (`first_mutants`), since mutmut orders one run's mutants by their tests' measured
+  time whatever order they are named in. It costs about 105 s of generation and one more clean
+  run of that run's tests (at most about 13 of the 120 minutes, measured on #121's logs).
+- **Listed apart, still red.** A survivor not run tonight is listed apart ("carried from
+  <commit>, <day>[; its tests changed since (<files>)]; not re-run tonight"), never among the
+  night's new survivors, and it still turns the night red: its last measurement is a survival
+  (a false red is the safe direction); a tagged one runs first again the next night.
+- **The debt.** `debt add` takes a carried survivor whose verdict stands (a known commit, its
+  tests unchanged), never a tagged one.
+- **The kinds first.** run.json, the mutants' kinds included, is written before the night's
+  first mutant, so a budget's end cannot leave every survivor counted VERDICT (#121: 87 of 334
+  change only a string's text).
+The narrative and the measurements: docs/design/mutation-carried-verdicts.md. Tests:
+tests/test_nmas_mutation.py `TestACarriedVerdictIsNotTonights`.
+
 **How to triage a survivor:** read its diff (the summary's lines, or `mutmut show <name>`). If
 some behaviour a person relies on changed and no test failed, write the test that pins it (a
 docstring naming the behaviour) and run the mutant again to see it killed. If no behaviour can

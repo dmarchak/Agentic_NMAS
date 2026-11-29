@@ -979,4 +979,209 @@ EQUIVALENT = [
            ('dhcp = (address or "XXXX").strip().lower() == "dhcp"',),
            "the result is compared only with \"dhcp\", so a missing address reads as not DHCP "
            "either way"),
+    # ── The survivor campaign of 2026-11-28 (C4346 to C4353, mutation-nightly #121): judged
+    # equivalent, each mutant applied by hand with its module's tests passing; listed on the
+    # operator's word of 2026-11-29 ("Agree with a, keep a list of known equivalent mutants
+    # with justification / explanation").
+    # open_ssh 13
+    *_each('modules.connection.open_ssh',
+           'driver = params.get("device_type") or ""',
+           (
+            'driver = params.get("device_type") or "XXXX"',
+           ),
+           "only a missing or empty device_type changes, and Netmiko's ConnectHandler "
+           'refuses that before any session exists, so the write guard and the driver check '
+           'are never reached'),
+    # open_ssh 117, 119, 122
+    *_each('modules.connection.open_ssh',
+           '_guard_writes(conn, ip, params.get("device_type", ""))',
+           (
+            '_guard_writes(conn, ip, params.get("device_type", None))',
+            '_guard_writes(conn, ip, params.get("device_type", ))',
+            '_guard_writes(conn, ip, params.get("device_type", "XXXX"))',
+           ),
+           "only a missing or empty device_type changes, and Netmiko's ConnectHandler "
+           'refuses that before any session exists, so the write guard and the driver check '
+           'are never reached'),
+    # open_ssh 88, 90
+    *_each('modules.connection.open_ssh',
+           'info = _sessions.get(ip, {}).get(sid)',
+           (
+            'info = _sessions.get(ip, None).get(sid)',
+            'info = _sessions.get(ip, ).get(sid)',
+           ),
+           'the {} default of _sessions.get(ip, {}) is never read: _claim always sets the '
+           "address's entry first and nothing removes it"),
+    # verify_kickstart 3
+    *_each('modules.nsot.console_ztp.verify_kickstart',
+           'host = (params or {}).get("hostname") if "hostname" in profile.kickstart_params else None',
+           (
+            'host = (params or {}).get("hostname") if ("hostname" in profile.kickstart_params) or True else None',
+           ),
+           "its one caller passes the preview's params, which hold a hostname only when the "
+           'profile declares one (553 console tests pass with it applied)'),
+    # kickstart_apply 20, 27
+    *_each('modules.nsot.console_ztp.kickstart_apply',
+           'values=values, onboarding=onboarding)',
+           (
+            'values=values, onboarding=None)',
+            'values=values, )',
+           ),
+           "the one caller never passes onboarding, and None is kickstart_preview's own "
+           'default'),
+    # kickstart_apply 99
+    *_each('modules.nsot.console_ztp.kickstart_apply',
+           'console = None',
+           (
+            'console = ""',
+           ),
+           'the initial console = None is never read: every path assigns it before its first'
+           ' read'),
+    # _apply 21
+    *_each('modules.nsot.adopt._apply',
+           '"steps": [], "remaining": [], "reason": "", "tool_account": tool_username,',
+           (
+            '"steps": [], "remaining": [], "reason": "XXXX", "tool_account": tool_username,',
+           ),
+           'every return sets the reason before it is read'),
+    # _apply 302
+    *_each('modules.nsot.adopt._apply',
+           'tool_username=tool_username, actor=actor,',
+           (
+            'tool_username=tool_username, actor=None,',
+           ),
+           "actor is read by nothing of _apply's"),
+    # _apply 337
+    *_each('modules.nsot.adopt._apply',
+           '_step("account", False, added["reason"])',
+           (
+            '_step("account", None, added["reason"])',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 388
+    *_each('modules.nsot.adopt._apply',
+           '_step("owner_account", False, f"could not log in as \'{supplied_username}\': {exc}")',
+           (
+            '_step("owner_account", None, f"could not log in as \'{supplied_username}\': {exc}")',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 568
+    *_each('modules.nsot.adopt._apply',
+           '_step("profile", False, sent.get("error") or "the profile program failed")',
+           (
+            '_step("profile", None, sent.get("error") or "the profile program failed")',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 665
+    *_each('modules.nsot.adopt._apply',
+           '_step("profile", False, why)',
+           (
+            '_step("profile", None, why)',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 772
+    *_each('modules.nsot.adopt._apply',
+           '_step("golden", False, cap.get("error", ""))',
+           (
+            '_step("golden", None, cap.get("error", ""))',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 914
+    *_each('modules.nsot.adopt._apply',
+           '_step("netbox", False, existing.get("error", ""))',
+           (
+            '_step("netbox", None, existing.get("error", ""))',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 972
+    *_each('modules.nsot.adopt._apply',
+           '_step("netbox", False, nb.get("reason", ""))',
+           (
+            '_step("netbox", None, nb.get("reason", ""))',
+           ),
+           '_step(..., None) for False: _step stores bool(ok), and bool(None) is False'),
+    # _apply 627, 629, 632
+    *_each('modules.nsot.adopt._apply',
+           'list_name, hostname, platform, p.get("role", ""), back["config"],',
+           (
+            'list_name, hostname, platform, p.get("role", None), back["config"],',
+            'list_name, hostname, platform, p.get("role", ), back["config"],',
+            'list_name, hostname, platform, p.get("role", "XXXX"), back["config"],',
+           ),
+           'a p.get("role", ...) default never read: _plan sets the role first'),
+    # _apply 826, 828, 831
+    *_each('modules.nsot.adopt._apply',
+           'adopted=True, role=p.get("role", ""))',
+           (
+            'adopted=True, role=p.get("role", None))',
+            'adopted=True, role=p.get("role", ))',
+            'adopted=True, role=p.get("role", "XXXX"))',
+           ),
+           'a p.get("role", ...) default never read: _plan sets the role first'),
+    # _apply 1084
+    *_each('modules.nsot.adopt._apply',
+           '_m.upsert_device(repo, identity, hostname, netbox_id=nb["device_id"])',
+           (
+            '_m.upsert_device(repo, identity, None, netbox_id=nb["device_id"])',
+           ),
+           'upsert_device keeps the existing name for None'),
+    # _apply 1097, 1105
+    *_each('modules.nsot.adopt._apply',
+           'device_type=device_type, username=user,',
+           (
+            'device_type=None, username=user,',
+            'username=user,',
+           ),
+           'promote derives the driver from the platform itself'),
+    # _apply 1159, 1161
+    *_each('modules.nsot.adopt._apply',
+           'prom.get("error", "") or onboard.record_detail(kept, "in the inventory")):',
+           (
+            'prom.get("error", None) or onboard.record_detail(kept, "in the inventory")):',
+            'prom.get("error", ) or onboard.record_detail(kept, "in the inventory")):',
+           ),
+           'None or X is "" or X: both falsy, so X either way'),
+    # _plan_add 85, 86, 88, 89, 90, 91
+    *_each('modules.dhcp_subnets._plan_add',
+           'entries =((intent or {}).get(family) or {}).get(prefix.lower() if family == "IPv6"',
+           (
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if (family == "IPv6") and False',
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if (family == "IPv6") or True',
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if family != "IPv6"',
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if family == "XXIPv6XX"',
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if family == "ipv6"',
+            'entries =((intent or {}).get(family) or {}).get(prefix.lower() if family == "IPV6"',
+           ),
+           'prefix is str(ip_network(...)), already lower case, so .lower() changes nothing'),
+    # _plan_add 117
+    *_each('modules.dhcp_subnets._plan_add',
+           'for m in [re.match(r"^vlan(\\d+)$", e.get("iface", ""), re.I)] if m), None)',
+           (
+            'for m in [re.match(r"^VLAN(\\d+)$", e.get("iface", ""), re.I)] if m), None)',
+           ),
+           "the VLAN match is made with re.I, so the pattern's case changes nothing"),
+    # _plan_add 119, 121, 124
+    *_each('modules.dhcp_subnets._plan_add',
+           'for m in [re.match(r"^vlan(\\d+)$", e.get("iface", ""), re.I)] if m), None)',
+           (
+            'for m in [re.match(r"^vlan(\\d+)$", e.get("iface", None), re.I)] if m), None)',
+            'for m in [re.match(r"^vlan(\\d+)$", e.get("iface", ), re.I)] if m), None)',
+            'for m in [re.match(r"^vlan(\\d+)$", e.get("iface", "XXXX"), re.I)] if m), None)',
+           ),
+           'every intent entry carries iface, set by readers.dhcp.facts_from, so the default'
+           ' is never read'),
+    # _plan_add 210
+    *_each('modules.dhcp_subnets._plan_add',
+           '_settings(s, after, {}, family, prefix, config, sid, intent)',
+           (
+            '_settings(s, after, {}, family, prefix, config, None, intent)',
+           ),
+           "a new subnet's id is in no subnet of Kea's, so sid skips nothing"),
+    # _plan_add 211
+    *_each('modules.dhcp_subnets._plan_add',
+           '_settings(s, after, {}, family, prefix, config, sid, intent)',
+           (
+            '_settings(s, after, {}, family, prefix, config, sid, None)',
+           ),
+           '_settings never reads intent'),
 ]
