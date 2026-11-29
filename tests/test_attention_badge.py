@@ -397,22 +397,28 @@ class TestInARealBrowser:
         """Nothing announces the moment an approval expires: the background store reads its
         source again at the row's `clears_at` and pushes the count (C3166); the page asks
         for nothing."""
+        import threading
+
         b = served["b"]
-        # The approval expires 6 s after the store FIRST reads it, not 6 s after the test
-        # starts: CI #2386 (2026-11-28) read it first about 5 s in, so the row lived under a
-        # second, two pushes 0.8 s apart, and the wait polled past the 1 (C4365).
-        until, asked = [None], []
+        # The approval expires LIFE s after the store's first read AFTER the clear below
+        # (C4365, C4377): CI #2386 and #2392 drew the count's first push about 5.3 s after the
+        # page connected, then a second 0.8 s later, and the page never read 1. A worker pass
+        # already running when the test cleared the store could read this source first and
+        # start the clock before the page loaded; so the clock starts only once armed, and
+        # LIFE is about 2 x CI's measured 5.3 s.
+        LIFE = 10
+        armed, until, asked = threading.Event(), [None], []
 
         def approvals_source():
             now = time.time()
             asked.append(now)
-            if until[0] is None:
-                until[0] = now + 6
+            if armed.is_set() and until[0] is None:
+                until[0] = now + LIFE
             rows = [attention.row(source="approvals", kind="pending", key="q1",
                                   level="warning", what="An approval is waiting",
                                   cause="a test's approval, expiring", clears_at=until[0],
                                   action={"label": "Review the approval"})] \
-                if now < until[0] else []
+                if until[0] and now < until[0] else []
             return attention.source_result("approvals", "Approvals", read_at=time.time(),
                                            took_ms=0, rows=rows, checked="a test's queue")
         monkeypatch.setattr(attention, "SOURCES", (approvals_source,))
@@ -421,10 +427,20 @@ class TestInARealBrowser:
         # count stayed at the fixture's 0 for its 20 s cadence, past this test's wait).
         from modules import attention_store
         attention_store.clear()
+        armed.set()
+        t0 = time.time()
         b.go(served["srv"].url("/v2/help/about"))
-        _wait(b, f"return {COUNT} && {COUNT}.textContent.trim() === '1'")
+        try:
+            _wait(b, f"return {COUNT} && {COUNT}.textContent.trim() === '1'", 15)
+        except AssertionError as exc:
+            # Each read of the source, relative to the page's load, and when the clock started:
+            # what the next failure needs to say which stage was late.
+            raise AssertionError(f"{exc}\nthe source's reads, s from the page's load: "
+                                 f"{[round(t - t0, 2) for t in asked]}; the clock started at "
+                                 f"{round(until[0] - LIFE - t0, 2) if until[0] else None}") \
+                from None
         b.js("window.__notReloaded = 1; return 1")
-        _wait(b, f"return {COUNT}.textContent.trim() === '0'", 20)
+        _wait(b, f"return {COUNT}.textContent.trim() === '0'", LIFE + 15)
         assert b.js("return window.__notReloaded") == 1
         assert [t for t in asked if t >= until[0]], "its source was read again at its clear time"
 
