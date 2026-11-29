@@ -33,6 +33,12 @@
   implementation, eight steps, at the end of docs/handoff/reports/2026-11-28.md. Its one device
   change is r2 GigabitEthernet3's description, put back in step 7. Hold deploys from the walk's
   start until the operator says it is done.
+- **Found by the walk's step 1 (08:51 UTC), the morning's first work:** C4382 (B: Haiku and
+  Sonnet asked for `show interfaces GigabitEthernet3 description`, not a listed form, so it was
+  refused; Haiku then called a device question a manual gap; only Opus picked listed forms; the
+  form to be captured on r2 first, then listed; whether a refused read gets one more pass) and
+  C4383 (B: a "not covered" answer draws no confidence at all; the chip is drawn only for
+  `answered`). No deploy until the operator says the walk is done.
 - **Waiting on the operator:** OPERATOR.md#assistant-v7-measure (prompt v7 unmeasured on a
   real model, a spend for the operator to approve); OPERATOR.md#gate-browser-path (C4381:
   the gate's commit step lacks the gate's Firefox, so new browser tests read "skipped" at the
