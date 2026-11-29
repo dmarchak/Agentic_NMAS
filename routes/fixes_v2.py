@@ -235,6 +235,31 @@ def automatic(key):
         f"{ref.name}'s self-healing is in Auto"))
 
 
+@bp.route("/<key>/mode", methods=["POST"])
+def mode(key):
+    """Dry run or Manual only in How it runs (C4385; the operator, 2026-11-29: lowering "is one
+    press, no confirm, recorded with who and when"): the fix set to the mode the press names,
+    whatever it is now (`saved_plans.lower`); Automatic stays Set Automatic…'s, its risk stated.
+    The self-healing right; the AI none. Sends nothing to a device."""
+    from modules.nsot import saved_plans as S
+    from routes.saved_plans_v2 import _who as who
+
+    ref = _page_ref()
+    key = str(key)[:64]
+    to = (request.form.get("to") or "").strip()
+    try:
+        e = S.lower(key, network=ref.name, to=to, **who())
+    except S.Refused as exc:
+        return _how(ref.name, key, 403 if "may not" in str(exc) or "does not hold" in str(exc)
+                    or "verified person" in str(exc) else 409, level="danger",
+                    words=f"Not changed: {exc}")
+    log.info("fixes: %s set %s on %s", key, to, ref.name)
+    return _how(ref.name, key, level="ok", words=(
+        f"Set {S.LOWER_TO[to]}: {e.get('name') or key} "
+        + ("records what it would do on a matching incident and changes nothing"
+           if to == "dry_run" else "never runs by itself; a person runs it")))
+
+
 @bp.route("/<key>", methods=["GET"])
 def fix(key):
     """One fix's page, for the page's network; a key it does not hold is a 404 saying so."""
@@ -247,8 +272,10 @@ def fix(key):
     p = fix_page.page(ref.name, key)
     form = fix_page.delete_form(ref.name, key, person()) if p["kind"] == "saved" else None
     auto = fix_page.automatic_form(ref.name, key, person()) if p["kind"] == "saved" else None
+    modes = fix_page.mode_form(ref.name, key, person()) if p["kind"] == "saved" else None
     # A Fixes row's Delete… (or Restore…) opens this page with its confirm open (C3859).
-    return _strict(render_template("v2/fix.html", p=p, form=form, auto=auto, said={},
+    return _strict(render_template("v2/fix.html", p=p, form=form, auto=auto, modes=modes,
+                                   said={},
                                    open_delete=request.args.get("delete") == "1",
                                    who=_who(), active_nav="fixes"),
                    404 if p["kind"] == "unknown" else 200)
@@ -297,8 +324,8 @@ def _how(network: str, key: str, code: int = 200, **said):
 
     p = fix_page.page(network, key)
     return _strict(render_template("v2/_fix_how.html", p=p, form=fix_page.delete_form(
-        network, key, who()), auto=fix_page.automatic_form(network, key, who()), said=said,
-        open_fold=True), code)
+        network, key, who()), auto=fix_page.automatic_form(network, key, who()),
+        modes=fix_page.mode_form(network, key, who()), said=said, open_fold=True), code)
 
 
 def _delete_or_restore(key: str, restore: bool):

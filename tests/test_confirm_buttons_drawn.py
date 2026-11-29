@@ -2720,6 +2720,10 @@ class TestFixPageCards(_Cards):
         "delete": ("_fix_how.html",
                    "{{ 'Restore this fix' if restoring else 'Delete this fix' }}",
                    r"Delete this fix", "data: the viewer lacks self-healing rights"),
+        # C4385: Set Dry run and Set Manual only, one press each; the fix here is in Dry run,
+        # so Manual only is the one offered.
+        "mode": ("_fix_how.html", "Set {{ m.words }}", r"Set Manual only",
+                 "data: the viewer lacks self-healing rights"),
         "run": ("_fix_run.html", "Run on {{ where }}", r"Run on s1 Gi1/0",
                 "data: the AI's identity is acting"),
         "save": ("_fix_form.html", "{{ c.save }}", r"Save",
@@ -2765,6 +2769,19 @@ class TestFixPageCards(_Cards):
 
     def drawn_delete(self, request):
         return self.drawn_automatic(request)
+
+    def drawn_mode(self, request):
+        html = self.drawn_automatic(request)
+        assert 'data-mode-to="manual"' in html and 'data-mode-to="dry_run"' not in html, \
+            "floor: the fix is in Dry run, so Manual only is the mode offered"
+        return html
+
+    def blocked_mode(self, request, monkeypatch):
+        c = self._fix(request, monkeypatch)
+        c["rights"]["self_healing"] = ["other@example.invalid"]
+        html = self._page(c)
+        assert 'data-refused="mode"' in html, "floor: the refusal is drawn beside it"
+        return html
 
     def blocked_delete(self, request, monkeypatch):
         c = self._fix(request, monkeypatch)
@@ -2943,9 +2960,10 @@ class TestThePopulation:
         merged forward onto overnight/gui); 107 until the saved-plans card's scripts list and
         its Promote <script> moved onto the incident card's Fixes for this problem as each
         row's Make this fix automatic? (C4301 to C4304, the operator, 2026-11-27), pressed
-        through the section's `press`, outside this population)."""
+        through the section's `press`, outside this population); 106 until a fix's How it
+        runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 106, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 107, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

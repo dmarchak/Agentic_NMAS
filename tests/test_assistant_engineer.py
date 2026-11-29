@@ -279,22 +279,19 @@ class TestTheDeployInAChange:
         assert ("whether the deploy cuts Mercury's path to a device is unknown (needed: known): "
                 "this host's addresses could not be read (x)") in got["refused"], got["refused"]
 
-    def test_a_description_then_a_deploy_of_one_device_is_refused_naming_intent_edit(
-            self, host):  # noqa: F811
-        """A deploy's program is computed from the intent an earlier step would commit only
-        when that step hands it on (intent-edit does); intent-description does not, so a
-        change that sets a description and then deploys the same device is refused, naming
-        intent-edit as the way, before anything is previewed."""
+    def test_a_description_then_a_deploy_of_one_device_deploys_the_description(
+            self, host, monkeypatch):  # noqa: F811
+        """C4384 (the operator's walk, 2026-11-29, step 2): intent-description hands the intent
+        it would commit to a later deploy step, as intent-edit does, so a change that sets a
+        description and then deploys the same device previews the description in the deploy's
+        program (tests/test_plan_description_deploy.py replays the walk's own plans)."""
         steps = [{"operation": "intent-description", "params": {
-                     "device": "r2", "interface": "GigabitEthernet2", "description": "x"}},
+                     "device": "r2", "interface": "GigabitEthernet2", "description": "x y"}},
                  {"operation": "intent-deploy", "params": {"device": "r2"}}]
+        self._cut_is(monkeypatch, {"state": "known", "cut": [], "why": "measured"})
         got = E.preview("Lab", CHANGE, {"steps": steps})
-        assert (got["ok"], got["steps"]) == (False, []), got
-        assert got["refused"] == (
-            "step 2 deploys r2 after step 1 changes its intent by Set an interface's "
-            "description in a device's intent, whose change a later step of the same plan "
-            "does not see: name that change as an intent-edit step, whose intent the deploy "
-            "is computed from"), got["refused"]
+        assert got["ok"], got["refused"]
+        assert " description x y" in got["steps"][1]["drawn"]["program"], got["steps"][1]
 
 
 # ── presented for approval in the conversation ──────────────────────────────────────────────
@@ -542,8 +539,10 @@ class TestAChangeRequestReachesTheModel:
         assert said["state"] == "answered" and said["answer"] == "" and said["no_tool"], said
         dropped = self._drawn(plan=_asked(steps=[{"operation": "reboot-the-world-now",
                                                  "params": {}}]))
-        assert dropped["state"] == "not_covered" and "Mercury dropped the plan" in \
-            dropped["plan_dropped"], dropped
+        # C4384 (the operator, 2026-11-29): a dropped plan is Mercury's failure, never the
+        # manual's gap.
+        assert dropped["state"] == "plan_dropped" and dropped["gap"] is False, dropped
+        assert dropped["detail"] == assistant.PLAN_DROPPED and "is refused" in dropped["why"]
 
     def test_with_no_passage_and_nothing_to_read_a_change_is_asked_a_question_is_not(self):
         asked = assistant.prepare(self.RESERVE, screen="", place={})

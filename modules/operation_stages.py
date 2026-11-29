@@ -192,6 +192,11 @@ STAGES = {
         "fixes_v2.fix", "n/a: the promotion binds the plan's digest",
         NO_DEVICE, "n/a: each run it makes rolls itself back on a failed verify (the runner)",
         "modules.nsot.saved_plans.promote"),
+    # C4385: Dry run or Manual only, one press (the operator, 2026-11-29).
+    "fixes_v2.mode": Stages(
+        "fixes_v2.fix", "n/a: the mode the press names, the fix read again under the store's "
+        "lock", NO_DEVICE, "n/a: another press sets it back; Automatic again only by Set "
+        "Automatic…, its risk stated again", "modules.nsot.saved_plans.lower"),
     "resubscribe_v2.close_confirm": Stages(
         "resubscribe_v2.preview", "program",
         "modules.heal.resubscribe.verify", "modules.heal.resubscribe.put_back",
@@ -670,6 +675,7 @@ HISTORY = {
     "fixes_v2.new_save": ("saved_fixes",),
     "fixes_v2.edit_save": ("saved_fixes",),
     "fixes_v2.automatic": ("saved_fixes",),
+    "fixes_v2.mode": ("saved_fixes",),
     "saved_plans_v2.not_now": ("n/a: a person's choice not to save a verified fix, kept as a "
                                "line of the incident's troubleshooting record; no device"),
     "saved_plans_v2.approve_shape": ("n/a: a shape of Mercury's rule for raw lines, never one "

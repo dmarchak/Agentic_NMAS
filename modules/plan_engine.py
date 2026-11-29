@@ -504,13 +504,23 @@ def _description_patch(p: dict):
     return patch
 
 
-def _description_preview(network: str, p: dict) -> dict:
+def _description_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
+    """The description change's own preview: intent's own patch (`intent_patch.preview`) on
+    committed intent. ``candidate`` is the patched text, handed to a deploy step of the same plan
+    so its program is computed from intent with the description in it (C4384: "change a
+    description, then deploy" was refused as a change the deploy could not see), as an intent
+    change's is (`_intent_edit_preview`). Writes nothing."""
     from modules.nsot import intent_patch
 
     try:
         patch = _description_patch(p)
     except Refused as exc:
         return {"ok": False, "refused": str(exc)}
+    if p["device"] in (candidate or {}):
+        return {"ok": False, "refused": (
+            f"an earlier step of this plan changes {p['device']}'s intent already: one intent "
+            "change per device in a plan, so several changes to one device go in one "
+            "intent-edit step")}
     # The Intent tab's own authority check (`sdn.authority`, its route DIRECT): a device only
     # its SDN controller configures is never edited here, naming its controller.
     from modules.device import load_saved_devices
@@ -533,14 +543,15 @@ def _description_preview(network: str, p: dict) -> dict:
         return {"ok": False, "refused": got.get("message") or "intent already holds it"}
     return {"ok": True, "hash": _digest({"base": got["base"], "patch": got["patch"],
                                          "yaml": got["yaml"]}),
-            "base": got["base"],
+            "base": got["base"], "candidate": {p["device"]: got["yaml"]},
             "drawn": {"title": f"{p['device']} {p['interface']}: description "
                                f"\"{p['description']}\"",
                       "change": "; ".join(c.get("summary") or "" for c in got.get("changes")
                                           or []),
                       "checks": [f"intent's version {got['base'][:12]}, the one patched"],
-                      "not_done": ["deploys nothing: the device changes only when this intent "
-                                   "is deployed"]}}
+                      "not_done": [f"deploys nothing by itself: {p['device']} changes only "
+                                   "when a deploy step of this plan, or a person's Deploy…, "
+                                   "sends this intent"]}}
 
 
 def _description_apply(network: str, p: dict, confirmed: str, *, actor: str,
@@ -1471,7 +1482,7 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
              "dhcp_v2.reservation_confirm", announces=("dhcp",), optional=("subnet",)),
     StepKind("intent-description", "Set an interface's description in a device's intent",
              (DEVICE, INTERFACE, DESCRIPTION), _description_preview, _description_apply,
-             "intent_v2.commit", announces=("intent", "remote")),
+             "intent_v2.commit", announces=("intent", "remote"), candidate=True),
     StepKind("ztp-create", "Create a device by ZTP (Add device's Create)", ZTP_PARAMS,
              _ztp_preview, _ztp_apply, "onboard_v2.create", done_level="partial",
              done_words="created and pending: Verify is its own approval",
@@ -1615,7 +1626,8 @@ def _change_steps(p: dict) -> list:
     """A change's steps, each its step kind with its parameters as named (the step kind's own
     schema holds them again, `checked`: no incident and no proposal). A deploy of a device after
     a step that changes the device's intent without handing that intent on (a step kind with no
-    ``candidate``: an interface's description, Add device's Create) is refused: its program
+    ``candidate``: Add device's Create; an interface's description hands it on, C4384) is
+    refused: its program
     would be computed from intent without that change, so what is approved is not what runs."""
     unseen = {}
     for n, s in enumerate(p["steps"], 1):
@@ -1624,9 +1636,9 @@ def _change_steps(p: dict) -> list:
         if s["operation"] == "intent-deploy" and params.get("device") in unseen:
             m, words = unseen[params["device"]]
             raise Refused("unseen_intent", (
-                f"step {n} deploys {params['device']} after step {m} changes its intent by "
-                f"{words}, whose change a later step of the same plan does not see: name that "
-                "change as an intent-edit step, whose intent the deploy is computed from"))
+                f"step {n} deploys {params['device']}, but step {m} ({words}) does not hand "
+                "the intent it writes to a later step, so the deploy would send intent without "
+                f"it. Deploy {params['device']} as its own change once step {m} is done"))
         if "intent" in kind.announces and not kind.candidate:
             device = params.get("device") or params.get("hostname")
             if device:

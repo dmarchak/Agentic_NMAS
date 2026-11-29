@@ -8,6 +8,21 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### check5-check3
+
+- **Asked (2026-11-29 19:0x UTC, 12:0x Denver):** the order "fix the duplicated check 5 /
+  check 3 as in my last message" arrived without that message: this session never received
+  the one naming which screen draws check 5 and check 3 twice, or what the fix is.
+- **Options:** paste that message again (the screen and the two checks' words are enough).
+  **Recommendation:** paste it; the fix is taken as soon as it arrives, behind the walk's two.
+- **Answered 2026-11-29 ~19:1x UTC, the operator's words:** "on Fixes › "BPDU guard recovery
+  (any port)", the "Checks before" list shows check 5 identical to check 3: "The switch does
+  not recover the cause itself · reads show errdisable recovery (its timer table) at the run;
+  the golden's errdisable recovery cause lines at the preview". Find out whether it's stored
+  twice or drawn twice, fix it, and check every saved fix for the same duplicate." Taken behind
+  the walk's two fixes. Also answered: the NetBox source-of-truth plan is parked, out of next
+  week's plan, no code or audit work until the operator says.
+
 ### assistant-v7-measure
 
 - **Asked (2026-11-29 ~03:0x UTC, 20:0x Denver):** the confidence score and Ask another model…

@@ -20,6 +20,13 @@
       {%- endif %}
       <dt>Changed</dt><dd>{% for c in p.changed %}{{ c.words }}, {{ clock(c.at, 'date') }}{{ ' · ' if not loop.last }}{% endfor %}</dd>
     </dl>
+    {%- if modes is defined and modes and modes.offer and not p.deleted %}
+    {#- C4385 (the operator, 2026-11-29, the walk's step 8): every mode it is not in now is
+        offered; Dry run and Manual only are one press each, no confirm, recorded with who and
+        when (`saved_plans.lower`); Automatic is Set Automatic…'s below, its risk stated. -#}
+    <div class="att-action" data-modes>{% for m in modes.offer %}<span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-mode-to="{{ m.to }}" hx-post="{{ url_for('fixes_v2.mode', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ m.to }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if modes.right %} disabled{% endif %} title="{{ modes.right if modes.right else ('Records what it would do on a matching incident and changes nothing; recorded with your name' if m.to == 'dry_run' else 'Never runs by itself, only when a person runs it; recorded with your name') }}"{{ gate('approve') }}><span class="op-idle">Set {{ m.words }}</span><span class="op-busy">Setting…</span></button>{{ how('plans', compact=True, op="changing a fix's mode") }}</span>{% endfor %}</div>
+    {%- if modes.right %}<p class="small bluf-refused" data-refused="mode">{{ modes.right }}</p>{% endif %}
+    {%- endif %}
   {%- else %}
     <dl class="tl-record">
       <dt>{{ p.words }}</dt><dd>{{ p.hover }}</dd>

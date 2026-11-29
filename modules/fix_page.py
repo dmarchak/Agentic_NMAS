@@ -953,6 +953,27 @@ def automatic_form(network: str, key: str, who: dict, *, press: str = "") -> dic
                                    "it can be set Automatic")}
 
 
+def mode_form(network: str, key: str, who: dict) -> dict:
+    """How it runs' one-press modes for a saved fix (C4385; the operator, 2026-11-29: "Every
+    fix's How it runs offers all three modes whatever it is now", lowering "one press, no
+    confirm"): ``{"offer", "right"}``, *offer* each of Dry run and Manual only it is not in
+    now (`saved_plans.LOWER_TO`; Dry run only for a fix with a match), each ``{"to",
+    "words"}``; *right* the viewer's refusal for the self-healing right (the AI none), as Set
+    Automatic…'s. Automatic stays Set Automatic…'s (`automatic_form`). A read."""
+    from modules import identity
+    from modules.nsot import saved_plans as S
+
+    f = S.fixes(network).get(key) or {}
+    if not f or f.get("retired"):
+        return {"offer": [], "right": ""}
+    now = f.get("how") or S.how_of(f)
+    offer = [{"to": to, "words": words} for to, words in S.LOWER_TO.items()
+             if S._LOWER_HOW[to] != now and (to != "dry_run" or f.get("match"))]
+    return {"offer": offer,
+            "right": (identity.ai_acting_refusal("change a fix's mode")
+                      or identity.right_refusal("self_healing", **who))}
+
+
 def delete_form(network: str, key: str, who: dict) -> dict:
     """Delete…'s (or Restore…'s) form for a saved fix: ``{"action", "right", "rule"}``, *right*
     the viewer's refusal for the right changing it takes (`saved_plans.change_right`), *rule*

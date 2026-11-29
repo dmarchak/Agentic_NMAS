@@ -148,6 +148,11 @@ STEPS = (
 )
 #: Said when the manual does not cover a question, whichever way that was found.
 NOT_COVERED = "The manual doesn't cover this."
+#: A change whose plan Mercury could not build (C4384): Mercury's failure, said as one, its
+#: reason (the plan engine's words) one level down.
+PLAN_DROPPED = ("Mercury couldn't build a plan from the model's answer, so nothing was "
+                "proposed and nothing changed. The problem is in Mercury or in the model's "
+                "answer, not in how you asked")
 #: Why no read is asked when the page is about no device or incident.
 NO_PLACE = ("no device or incident is in view and the question names no device of the network, "
             "so no device is read")
@@ -1057,7 +1062,9 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     plan, dropped = plan_of(words)
     # What Mercury has no tool for (v4): said and recorded (`record_no_tool`), never padded.
     no_tool = no_tool_of(words)
-    plan_dropped = f"Mercury dropped the plan the answer named: {dropped}" if dropped else ""
+    # Beside an answer that stands on its own sources: the same plain words as a dropped plan's
+    # own state (C4384), its reason after them.
+    plan_dropped = f"{PLAN_DROPPED}: {dropped}" if dropped else ""
     # C4330's review: a change request asked with no passage chosen and no read run is grounded
     # in nothing Mercury sent, so its free words are never drawn: only its plan (each step
     # previewed by Mercury's own operation) or what it has no tool for.
@@ -1069,10 +1076,18 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     said = confidence_words(confidence, unstated)
     if plan is None and no_tool is None and (not words.covered or not words.cites
                                              or not grounded):
+        if dropped:
+            # C4384 (the operator's walk, 2026-11-29): a plan Mercury could not build is said
+            # as that, its reason one level down; never the manual's gap, never recorded as
+            # one, and the model's own words never drawn (they would say a change is coming).
+            calls.record_use(call_id, "shown: plan dropped", actor=actor, detail=dropped[:400])
+            return {"ok": True, "state": "plan_dropped", "error": "", "detail": PLAN_DROPPED,
+                    "why": dropped, "call_id": call_id, "passages": passages, "gap": False,
+                    "cost_usd": cost_usd, "typed_masked": typed_masked,
+                    "confidence": confidence}
         calls.record_use(call_id, "shown: not covered", actor=actor, detail=said)
         return {"ok": True, "state": "not_covered", "error": "", "detail": NOT_COVERED,
                 "call_id": call_id, "passages": passages, "gap": True,
-                "plan_dropped": plan_dropped,
                 "cost_usd": cost_usd, "typed_masked": typed_masked}
     calls.record_use(call_id, "shown: no tool" if no_tool and plan is None
                      else "shown: answered", actor=actor, detail=said)

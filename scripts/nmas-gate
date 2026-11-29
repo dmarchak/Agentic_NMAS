@@ -351,6 +351,15 @@ RATCHET = ("{py} -m coverage combine --keep --data-file={cov}/.coverage {files} 
 RATCHET_HEADER = "THE RATCHET:"
 BROWSER_DIR = os.environ.get("NMAS_GATE_BROWSER_DIR",
                              os.path.expanduser("~/.local/share/nmas-browser"))
+
+
+def browser_path() -> str:
+    """PATH with the gate's Firefox and geckodriver first (BROWSER_DIR): the one home for it,
+    the suite's (step 4) and the commit's hooks' (step 7, C4381) alike."""
+    return os.pathsep.join([BROWSER_DIR, os.path.join(BROWSER_DIR, "firefox"),
+                            os.environ.get("PATH", "")])
+
+
 #: The records tests' PostgreSQL, unpacked without root (docs/TESTING.md, "CI's interpreter
 #: here"): CI installs libpq5, so here its unpacked libpq goes on the suite's library path. The
 #: suite requires them as CI does (NMAS_REQUIRE_PG=1): a laptop without it fails the gate,
@@ -749,7 +758,10 @@ def commit_judged_by_parent(repo, snap, parent, message):
     judge = os.path.join(base, "tree")
     try:
         git(repo, "worktree", "add", "-q", "--detach", judge, parent)
-        env = dict(os.environ, NMAS_CHECKS_ROOT=judge)
+        # The gate's Firefox first on PATH, as step 4 and the pre-gate give it (C4381): the
+        # hook's red-green runs a new browser test on the parent, confined, where the laptop's
+        # snap Firefox cannot start, so the test read "skipped" there, never red.
+        env = dict(os.environ, NMAS_CHECKS_ROOT=judge, PATH=browser_path())
         return git(snap, "-c", f"core.hooksPath={os.path.join(judge, 'scripts', 'hooks')}",
                    "commit", "-q", "-F", message, check=False, env=env)
     finally:
@@ -1245,9 +1257,7 @@ def _tested(a, repo, snap, gitdir, tree, head, branch, first_line):
     cov = os.path.join(gitdir, "nmas-gate-coverage")
     shutil.rmtree(cov, ignore_errors=True)          # step 3's rule, for the measurement too
     os.makedirs(os.path.join(cov, "tiers"))
-    path = os.pathsep.join([BROWSER_DIR, os.path.join(BROWSER_DIR, "firefox"),
-                            os.environ.get("PATH", "")])
-    env = dict(os.environ, PATH=path)
+    env = dict(os.environ, PATH=browser_path())
     if os.path.isdir(PG_LIB):
         env["LD_LIBRARY_PATH"] = os.pathsep.join(
             p for p in (PG_LIB, os.environ.get("LD_LIBRARY_PATH", "")) if p)

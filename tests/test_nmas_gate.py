@@ -1244,6 +1244,31 @@ def test_with_what_the_parent_s_hook_asks_the_same_commit_is_made(judged):
     assert _git(judged["snap"], "rev-parse", "HEAD^") == judged["parent"]
 
 
+def test_the_commit_s_hooks_get_the_gate_s_browser_first_on_path(judged, monkeypatch):
+    """C4381: the commit's hooks run red-green, which runs a new browser test on the parent;
+    with the laptop's PATH alone its confined run found the snap Firefox, which cannot start
+    there, so the test read "skipped" and the commit was refused. The commit step gives the
+    hooks the gate's own Firefox first on PATH, as the suite's step does."""
+    gate = _gate_module()
+    # The laptop's own PATH, without the gate's browser: the pre-gate's hook run already puts
+    # BROWSER_DIR first, which would hide the commit step's own omission.
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        p for p in os.environ.get("PATH", "").split(os.pathsep)
+        if not p.startswith(gate.BROWSER_DIR)))
+    seen, real = [], gate.git
+
+    def recording(*args, **kw):
+        if "commit" in args:
+            seen.append((kw.get("env") or {}).get("PATH", ""))
+        return real(*args, **kw)
+    monkeypatch.setattr(gate, "git", recording)
+    gate.commit_judged_by_parent(judged["repo"], judged["snap"], judged["parent"],
+                                 _message(judged["tmp"], "Loosen the hook\n\nAPPROVED\n"))
+    assert seen, "the commit ran"
+    assert seen[0].split(os.pathsep)[:2] == [gate.BROWSER_DIR,
+                                            os.path.join(gate.BROWSER_DIR, "firefox")], seen[0]
+
+
 def test_the_parent_s_worktree_is_removed_whatever_happens(judged, tmp_path, monkeypatch):
     # Its own temporary folder (C2389's shape): in the shared one, another worker's gate makes
     # its own judge folder between the commit and the count (2026-11-04, once C2457's gates ran

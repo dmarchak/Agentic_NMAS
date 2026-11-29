@@ -126,7 +126,7 @@ PAGE_RECORD = {
     **{f"fixes_v2.{name}": ("templates/v2/_fix_how.html",
                             ('data-holds-live="review"', "said.words", "p.changed"),
                             "fixes_v2.fix")
-       for name in ("automatic", "delete", "restore")},
+       for name in ("automatic", "mode", "delete", "restore")},
     "fixes_v2.new_save": ("templates/v2/_fix_form.html",
                           ('data-holds-live="review"', "saved.name", "said.words"),
                           "fixes_v2.fix"),

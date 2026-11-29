@@ -53,7 +53,15 @@ hidden field the press sends (a deviation from board fix-bpdu-guard, logged: "Se
 states the risk its press accepts for a fix that is not access ports"). No other region moves.
 Compared by the template's diff and tests/test_fix_choice.py, not by new shots. Templates
 sha256 before: `ba0a17635648de11b61f1395be13684dab7a011e2faadfa10060ae335c504a69`.
-Templates sha256: `6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`
+Compared again 2026-11-29 (C4385, the operator's walk, step 8): How it runs draws one row of
+buttons under the modes' list, Set Dry run and Set Manual only for each mode the fix is not in
+(Dry run only for a fix with a match), each one press with its (i), the reason drawn under
+them for a viewer without the self-healing right; Set Automatic… is unchanged below (a
+deviation from board fix-bpdu-guard, logged: "A fix's How it runs offers every mode it is not
+in"). No other region moves. Compared by the template's diff and tests/test_fix_mode_lower.py
+and tests/test_confirm_buttons_drawn.py, not by new shots. Templates sha256 before:
+`6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`.
+Templates sha256: `ba290b77ed4f0d110e9b2f39bc7dce2d946e2d62872b0ef76dc7bf773563eb88`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with

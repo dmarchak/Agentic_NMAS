@@ -1027,11 +1027,69 @@ def promote(key: str, *, actor: str, actor_verified: str, person: bool,
     return _update(change)
 
 
+#: The modes a fix is lowered to by one press (`lower`), and their words: Automatic is
+#: `promote`'s alone, behind its stated risk.
+LOWER_TO = {"dry_run": "Dry run", MANUAL: "Manual only"}
+#: `how_of`'s answer for each mode `lower` sets.
+_LOWER_HOW = {"dry_run": "matched", MANUAL: "manual"}
+
+
+def lower(key: str, *, to: str, actor: str, actor_verified: str, person: bool,
+          network: str = "") -> dict:
+    """Set the fix *key* of *network* to Dry run or Manual only (*to*, `LOWER_TO`), whatever it
+    is now (the operator, 2026-11-29, the walk's step 8: "Every fix's How it runs offers all
+    three modes whatever it is now", "Lowering (Automatic → Dry run or Manual) is one press, no
+    confirm, recorded with who and when"; C4385). One press: the self-healing right, as
+    `promote`'s, and a person's. Leaving Automatic drops what its promotion bound (who, when,
+    the plan's digest, the risk accepted), so only `promote`, stating the risk again, makes it
+    Automatic again; the change is kept on its ``changes`` (History) with who and when.
+    Refused (`Refused`), nothing changed: a key of another network, a deleted fix, the mode it
+    is in already, and Dry run for a fix with no match (nothing to match). Sends nothing to a
+    device."""
+    from modules import identity
+
+    if to not in LOWER_TO:
+        raise Refused(f"{to!r} is not a mode a fix is set to by one press (Dry run or Manual "
+                      "only; Automatic is Set Automatic…'s, with its risk stated)")
+    why = identity.right_refusal("self_healing", actor=actor, actor_verified=actor_verified,
+                                 person=person)
+    if why:
+        raise Refused(why)
+    if _not_a_person(actor):
+        raise Refused(f"Refused: {actor or 'nobody'} is no person, and a fix's mode is changed "
+                      "only by a person's press; nothing was changed")
+
+    def change(doc):
+        e = doc["plans"].get(key)
+        if not e or e.get("retired"):
+            raise Refused(f"{key} is no saved fix"
+                          + (" (it is deleted: Restore… on its page brings it back)"
+                             if (e or {}).get("retired") else ""))
+        if network and e.get("network") != network:
+            raise Refused(f"{key} is a fix of {e.get('network')}, not of {network}")
+        name = e.get("name") or key
+        now = how_of(e)
+        if now == _LOWER_HOW[to]:
+            raise Refused(f"{name} is in {LOWER_TO[to]} already; nothing was changed")
+        if to == "dry_run" and not e.get("match"):
+            raise Refused(f"{name} matches no problem, so Dry run has nothing to match: a fix "
+                          "with no match is Manual only; nothing was changed")
+        was = {"automatic": "Automatic", "matched": "Dry run", "manual": "Manual only"}[now]
+        for k in ("promoted_by", "promoted_at", "digest", "risk_accepted", "held_manual",
+                  "manual_by_rule"):
+            e.pop(k, None)
+        e.update(mode=to, lowered_by=actor, lowered_at=_iso())
+        _change(e, "dry_run" if to == "dry_run" else "made_manual", actor,
+                f"set {LOWER_TO[to]} from {was}")
+        return as_fix(e)
+    return _update(change)
+
+
 #: Each change kept on a fix (`_change`), in words: THE one table its page's How it runs
 #: (`fix_page.page`) and History (`history_sources.saved_fixes`) draw it by.
 CHANGE_WORDS = {"written": "written on the Fixes page", "edited": "edited",
                 "new_version": "saved as a new version", "automatic": "set Automatic",
-                "made_manual": "made Manual only"}
+                "made_manual": "made Manual only", "dry_run": "set to Dry run"}
 
 
 def _change(e: dict, action: str, by: str, words: str) -> None:

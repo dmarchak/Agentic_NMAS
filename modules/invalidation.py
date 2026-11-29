@@ -374,6 +374,7 @@ DECLARED = {
     "fixes_v2.new_save": ("saved_plans",),
     "fixes_v2.edit_save": ("saved_plans",),
     "fixes_v2.automatic": ("saved_plans",),
+    "fixes_v2.mode": ("saved_plans",),
     # Not now (board R5's screen 5): the offer hidden for the incident, its choice a line of the
     # incident's troubleshooting record; the incident's page draws its card again.
     "saved_plans_v2.not_now": ("saved_plans", "drift"),

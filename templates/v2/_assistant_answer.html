@@ -68,7 +68,12 @@
   {%- endif %}
   {%- elif got.state == 'not_covered' %}
   <p class="small"><strong>{{ got.detail }}</strong> It is recorded as a gap in the manual.{% if got.passages %} The nearest it holds: {% for c in got.passages[:3] %}<a href="{{ c.link }}">{{ c.page }} › {{ c.heading }}</a>{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}</p>
-  {%- if got.plan_dropped %}<p class="small warn-text" data-plan-dropped>{{ got.plan_dropped }}.</p>{% endif %}
+  {%- elif got.state == 'plan_dropped' %}
+  {#- C4384: a change whose plan Mercury could not build is Mercury's failure, said as one,
+      never the manual's gap; the plan engine's reason one level down. The model's own words
+      are never drawn here: they would say a change is coming. -#}
+  <div class="small notice notice-warn" role="alert" data-plan-dropped><p><strong>{{ got.detail }}.</strong></p>
+    {%- if got.why %}<details class="small" data-keep="asst-dropped-{{ got.call_id or 'none' }}"><summary>Details</summary><p class="small">{{ got.why[:1] | upper }}{{ got.why[1:] }}{{ '' if got.why[-1:] in '.!?' else '.' }}</p></details>{% endif %}</div>
   {%- elif got.state == 'stopped' %}
   <p class="small" data-stopped><strong>{{ got.detail }}.</strong></p>
   {%- elif got.state == 'lost' %}
