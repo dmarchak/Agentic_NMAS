@@ -40,6 +40,17 @@ ACTOR = "person@example.invalid"
 PLANTED = "Pl4ntedCommunity7"
 
 
+@pytest.fixture(autouse=True)
+def _own_credential_store(monkeypatch, tmp_path):
+    """Each test its own, empty credential store (C4378): the leak guard
+    (`hostvars.assert_no_secret_values`) enumerates the store's keys, and the committed
+    fixtures' SECRETS are masked placeholders, so a key another test in the same worker left
+    behind (`lab:r2:snmp_community_ro`) made a commit holding that placeholder refuse, and the
+    test passed or failed by which tests ran before it (the gate of 2026-11-29, shard
+    browser1)."""
+    monkeypatch.setattr("modules.credentials._FILE", str(tmp_path / "credential_profiles.json"))
+
+
 def _text(name):
     with open(os.path.join(FIX, name), encoding="utf-8") as fh:
         return fh.read()
