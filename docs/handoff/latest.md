@@ -30,7 +30,10 @@
   not enough: the clock now starts after the store is cleared; a recurrence prints each
   read's time). C4378: Keep's tests had depended on the worker's shared credential store.
 - **Waiting on the operator:** OPERATOR.md#assistant-v7-measure (prompt v7 unmeasured on a
-  real model, a spend for the operator to approve); Restore's next measurements are
+  real model, a spend for the operator to approve); OPERATOR.md#gate-browser-path (C4381:
+  the gate's commit step lacks the gate's Firefox, so new browser tests read "skipped" at the
+  commit; the fix is parked in ~/Documents/nmas-reports/parked/, needing the operator's words
+  because the guard check protects scripts/nmas-gate); Restore's next measurements are
   device writes in a planned window (the agent's under the Phase 7 mode, after the board's
   sign-off); the restore-or-keep board (docs/boards/restore-or-keep.html, uncommitted) waits
   on Restore's measurements.

@@ -19,6 +19,20 @@ and the next session unblocks the item and moves the entry to Answered.
   (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
   (a): the same cases tell whether asking for a score cost any accuracy.
 
+### gate-browser-path
+
+- **Asked (2026-11-29 08:1x UTC, 01:1x Denver):** the gate's commit step runs the commit-msg
+  hook without the gate's own Firefox on PATH (the pre-gate and the gate's suite step put it
+  first), so red-green reads a new browser test as "skipped on the parent" and refuses it even
+  when the pre-gate showed it red (C4381; tonight's assistant commit needed four
+  Guards-Existing lines saying the opposite of what those tests are). The fix is one function,
+  `browser_path()`, used by both steps, with a test red against today's gate. The guard check
+  protects scripts/nmas-gate, so it needs your words.
+- **Options:** (a) your words for that change ("approve the C4381 gate PATH fix" is enough),
+  quoted in the commit's Approved-By; (b) leave it, and every new browser test needs a
+  Guards-Existing line at the commit step. **Recommendation:** (a). The fix waits as
+  `~/Documents/nmas-reports/parked/c4381-gate-browser-path.patch` (with its message).
+
 ## Answered
 
 ### mutation-schedule
