@@ -19,6 +19,23 @@ and the next session unblocks the item and moves the entry to Answered.
   (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
   (a): the same cases tell whether asking for a score cost any accuracy.
 
+### ai-read-forms
+
+- **Asked (2026-11-29 09:0x UTC, 02:0x Denver), the operator's words:** "In its current form,
+  that list seems too restrictive, we need a better way to identify read only commands that
+  isn't so strict" (after C4382: Haiku and Sonnet asked for `show interfaces GigabitEthernet3
+  description`, refused as not one of the AI read family's listed forms).
+- **Options:** (1) the device's own grammar: each platform's `show ?` tree captured once per
+  image (read-only) as a fixture; a command is allowed when every word is a keyword the device
+  offers at that place or a typed value (an interface the device has, an IPv4 or IPv6 address, a
+  number, a name from intent), safe pipes only, a short exclusion list for heavy commands;
+  still an allowlist, so CLAUDE.md's rule stands; (2) the general read-only rule
+  (`readonly_commands.refusal`) for the AI too, each word sanitised: broadest, but free text
+  reaches a device, and CLAUDE.md's "allowing by resemblance is not" needs your amendment;
+  (3) grow the list from refusals, each captured and proposed for approval. With any of them:
+  one more pass after a refusal (the refusal names the forms; each pass is a call, within the
+  caps). **Recommendation:** (1) with the retry pass.
+
 ### gate-browser-path
 
 - **Asked (2026-11-29 08:1x UTC, 01:1x Denver):** the gate's commit step runs the commit-msg
