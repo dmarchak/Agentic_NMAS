@@ -8,6 +8,19 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### assistant-v7-measure
+
+- **Asked (2026-11-29 ~03:0x UTC, 20:0x Denver):** the confidence score and Ask another model…
+  (C4371) need prompt v7, which has had no run on a real model (every test uses a fake). v6's
+  measurement (2026-11-28) does not carry over: v7 asks every answer for a score, which may
+  move what the models answer.
+- **Options:** (a) after it deploys, re-run the model test's 20 pressed cases on Haiku and Opus
+  (v6 cost $0.09 and $4.28) with a $6 cap, reading accuracy against v6 and how often each states a score;
+  (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
+  (a): the same cases tell whether asking for a score cost any accuracy.
+
+## Answered
+
 ### mutation-schedule
 
 - **Asked (2026-11-28 18:2x UTC, 11:2x Denver):** your words: "mutation-nightly hasn't run on its
@@ -77,17 +90,6 @@ and the next session unblocks the item and moves the entry to Answered.
   on the request for the assistant, leave model selection up to the user and make sure the AI
   response includes a confidence score out of 100. When prompting for approval, users can also
   choose to re-evaluate with a different model."
-
-### assistant-v7-measure
-
-- **Asked (2026-11-29 ~03:0x UTC, 20:0x Denver):** the confidence score and Ask another model…
-  (C4371) need prompt v7, which has had no run on a real model (every test uses a fake). v6's
-  measurement (2026-11-28) does not carry over: v7 asks every answer for a score, which may
-  move what the models answer.
-- **Options:** (a) after it deploys, re-run the model test's 20 pressed cases on Haiku and Opus
-  (v6 cost $0.09 and $4.28) with a $6 cap, reading accuracy against v6 and how often each states a score;
-  (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
-  (a): the same cases tell whether asking for a score cost any accuracy.
 
 ### back-to-working
 
@@ -416,8 +418,6 @@ removed (the words kept) and docs/fidelity/incident.md compared again, 2026-11-2
   **Options:** (a) your words for that one RATCHETS line; (b) leave the test's exact set as the
   guard. **Recommendation:** (a), so the weakening check refuses a new gap on its own.
 - **Answered 2026-11-27, the operator's words (for the commit's Approved-By):** "ratchet-no-screen: (a). I authorise adding one RATCHETS line to tests/ratchet_lists.py declaring modules/settings_index.py's NO_SCREEN a shrinking list. No other change to that file." Moved to Answered once landed.
-
-## Answered
 
 ### claude-md-ten-shards
 
