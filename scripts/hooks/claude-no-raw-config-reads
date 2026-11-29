@@ -31,8 +31,9 @@ broken hook must not stop every command.
   scratch store from `.claude/settings.json`'s `env`.
 
 **Allowed:** a segment that runs an allowed reader (`READERS`), directly or as the file
-redirected into a host's `python3 -`: `nmas-config-read`, and `nmas-git-text-audit` (C2340,
-the operator's approval of 2026-11-03, for that tool only). Each masks every line it prints,
+redirected into a host's `python3 -`: `nmas-config-read`, `nmas-git-text-audit` (C2340,
+the operator's approval of 2026-11-03, for that tool only) and `nmas-capture-output` (C4368,
+the operator's approval of 2026-11-29, for that tool only). Each masks every line it prints,
 so piping its output on is fine. A reader is added only by the operator's approval.
 """
 
@@ -48,8 +49,12 @@ READER = "nmas-config-read"
 #: - `nmas-config-read` (C536): goldens, configs and backups, masked;
 #: - `nmas-git-text-audit` (C2340; the operator's approval of 2026-11-03, for this tool only,
 #:   docs/STANDING_APPROVAL_LOG.md): every network repository's commit messages and `.nsot/`
-#:   records, each line printed through `redact.redact_typed`; it takes no path.
-READERS = (READER, "nmas-git-text-audit")
+#:   records, each line printed through `redact.redact_typed`; it takes no path;
+#: - `nmas-capture-output` (C4368; the operator's approval of 2026-11-29, "hook change
+#:   approved", for this tool only): a device's output for allowlisted read-only commands
+#:   (`readonly_commands`, refused before any connection), each output and each failure's
+#:   words printed through `redact.redact_text`.
+READERS = (READER, "nmas-git-text-audit", "nmas-capture-output")
 SEPARATORS = {";", "&&", "||", "&", ";;"}
 
 #: A path inside a store holding device configuration, on any machine. Each store is a

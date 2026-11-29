@@ -196,9 +196,14 @@ Each rule ends with where it is enforced; `[not mechanised]` means only this fil
   the agent: hook scripts/hooks/claude-no-host-writes, tests/test_claude_host_writes_hook.py]
 - **Prose goes through the Edit and Write tools, never a heredoc into an interpreter.**
   [hook: scripts/hooks/claude-no-heredoc-interpreter (.claude/settings.json); tests/test_claude_heredoc_hook.py] [why](docs/LESSONS.md#text-through-file-tools)
-- **CLAUDE.md is the operator's: a change it needs is given to the operator as the exact
-  lines to paste, and committed after they have pasted them.**
-  [hook: scripts/hooks/claude-no-claude-md-edits (.claude/settings.json); tests/test_claude_md_edit_hook.py]
+- **A CLAUDE.md change is presented to the operator as its exact lines first; once they
+  approve those lines, the agent makes the edit with the Edit or Write tool, never a shell
+  write, and quotes the approval in the commit** (the operator, 2026-11-29: "I give you
+  permission to make the claude.md edit directly this time and going forward but changes must
+  be presented to me first for approval"). Cost: one approval per change, as before, without
+  the operator's paste. Prevents: a CLAUDE.md line the operator never saw.
+  [the file tools only: hook scripts/hooks/claude-no-claude-md-edits (.claude/settings.json);
+  tests/test_claude_md_edit_hook.py; presented first: not mechanised]
 - **A diff must not remove a definition something still calls.**
   [scripts/check_removed_definitions.py in hooks/pre-commit and CI; tests/test_check_removed_definitions.py] [why](docs/LESSONS.md#removed-definitions-still-called)
 - **A commit touching a host-installed file** (`deploy/update/`, `scripts/nmas-deploy`, `scripts/nmas-oxidized-cred`,
@@ -378,7 +383,15 @@ Each rule ends with where it is enforced; `[not mechanised]` means only this fil
 - **What is confirmed is what is sent, byte for byte;** recomputed at apply and refused, naming
   what moved. [tests/test_deploy_contract.py; tests/test_deploy_plan_apply_seam.py] [why](docs/LESSONS.md#what-is-confirmed-is-what-is-sent)
 - **Merge-only; a removal is Mode B** (a person selects each unit with a reason, and only a shape
-  measured to remove exactly itself). [tests/test_deploy_safety.py; tests/test_removal.py] [why](docs/LESSONS.md#merge-only-and-mode-b)
+  measured to remove exactly itself). **The one exception is Restore intent** (the operator,
+  2026-11-29: "Make an exception for the restore"): a true replace of the device's
+  configuration by its rendered intent, whose preview draws every line it removes and adds,
+  masked, confirmed by hash as one decision, applied holding the device, verified at intent,
+  rolled back by replacing the pre-change running configuration, and recorded; built only
+  after its measurements on a real device (docs/RESTORE_OR_KEEP_DESIGN.md, item 2). Cost: one
+  operation that removes lines without a per-unit choice. Prevents: a device far from intent
+  left there because removing unit by unit is too long to finish. [tests/test_deploy_safety.py;
+  tests/test_removal.py; Restore's exception: not mechanised yet] [why](docs/LESSONS.md#merge-only-and-mode-b)
 - **A deploy or restore may add an account, never change one;** a dangerous line or re-added
   secret needs a stated reason, in the hash and the receipt.
   [tests/test_credential_never_changes_on_deploy.py; tests/test_authorised_lines.py] [why](docs/LESSONS.md#accounts-reasons-and-authorisations)

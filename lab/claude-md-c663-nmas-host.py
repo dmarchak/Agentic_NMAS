@@ -44,7 +44,9 @@ CHANGES = (
     ("- **Prose goes through the Edit and Write tools, never a heredoc into an interpreter.**",
      "  [hook: scripts/hooks/claude-no-heredoc-interpreter (.claude/settings.json); "
      "tests/test_claude_heredoc_hook.py] [why](docs/LESSONS.md#text-through-file-tools)",
-     "- **CLAUDE.md is the operator's: a change it needs is given to the operator as the exact",
+     # The rule after it, as rewritten on 2026-11-29 (C4367; it was "CLAUDE.md is the
+     # operator's: a change it needs is given to the operator as the exact").
+     "- **A CLAUDE.md change is presented to the operator as its exact lines first; once they",
      "  [hooks: scripts/hooks/claude-no-heredoc-interpreter and "
      "scripts/hooks/claude-no-shell-prose-edits (.claude/settings.json); "
      "tests/test_claude_heredoc_hook.py, tests/test_claude_prose_edit_hook.py] "

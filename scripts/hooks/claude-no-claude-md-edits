@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: CLAUDE.md is the operator's to change, never the agent's.
+"""Claude Code PreToolUse hook: CLAUDE.md changes only through the file tools, after the operator
+approves the exact lines; never by a shell write.
 
 Wired in `.claude/settings.json` for the file tools (Edit, Write, MultiEdit, NotebookEdit)
 and for Bash. Claude Code passes the tool call as JSON on stdin; exit 2 refuses the call and
@@ -12,16 +13,24 @@ it got past the guard: there was no guard. When a change needs CLAUDE.md edited 
 deleted, a bracket to update), the agent stops, gives the operator the exact lines to paste,
 and commits after the operator has.
 
+**Since 2026-11-29** (the operator: "I give you permission to make the claude.md edit directly
+this time and going forward but changes must be presented to me first for approval"; C4367):
+the agent presents the exact lines first, and once the operator approves them makes the edit
+itself through Edit, Write or MultiEdit, the approval quoted in the commit. That it was
+presented first is the agent's rule, which no hook can see; this hook keeps every other write
+out, so a CLAUDE.md change is always a reviewable file-tool edit.
+
 **Refused:**
-- a file tool whose target's name is `CLAUDE.md` (any directory);
+- NotebookEdit on a `CLAUDE.md`; any file tool on the Phase 7 mode's flag;
 - a Bash command that would change a `CLAUDE.md`: a `>`/`>>` redirect onto it, `sed -i`,
   `perl -i` or `tee` naming it, `cp`/`install`/`rsync`/`ln` with it as the destination,
   `mv`/`rm`/`truncate`/`shred` naming it, `dd of=` it, `git checkout`/`restore`/`rm`/`mv`/
   `apply`/`reset`/`stash` naming it, and an interpreter given it as an argument or writing it
   from inline code.
 
-**Allowed:** reading it (`cat`, `grep`, `sed -n`, `head`, `git diff`, `git show`, `git log`,
-`git add` and `git commit` of the operator's own edit).
+**Allowed:** Edit, Write and MultiEdit on a `CLAUDE.md` (an approved change, above); reading it
+(`cat`, `grep`, `sed -n`, `head`, `git diff`, `git show`, `git log`, `git add` and
+`git commit`).
 
 **The Phase 7 mode's flag** (`phase7-mode`, in the checkout's `.claude/` folder; the operator,
 2026-10-09) is protected the same way, and `touch` too: while it exists claude-no-host-writes
@@ -46,10 +55,14 @@ PROTECTED = (NAME, FLAG)
 ON_SCRIPT = "phase7-mode-on.sh"
 SHELLS = {"bash", "sh", "dash", "zsh", "source", "."}
 FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+#: The file tools that may change CLAUDE.md, once the operator has approved the exact lines
+#: (the operator, 2026-11-29; C4367).
+CLAUDE_MD_TOOLS = {"Edit", "Write", "MultiEdit"}
 MESSAGE = (
     "Refused by the project's PreToolUse hook (scripts/hooks/claude-no-claude-md-edits): "
-    "CLAUDE.md is the operator's to change ({why}). Stop, give the operator the exact lines "
-    "to paste, and commit after they have (the operator, 2026-10-05).")
+    "CLAUDE.md changes only through Edit, Write or MultiEdit ({why}). Present the exact lines "
+    "to the operator, and once they approve them make the edit with a file tool, quoting the "
+    "approval in the commit (the operator, 2026-11-29).")
 MESSAGE_FLAG = (
     "Refused by the project's PreToolUse hook (scripts/hooks/claude-no-claude-md-edits): "
     "the Phase 7 mode's flag is the operator's to set and remove ({why}), with "
@@ -144,7 +157,10 @@ def verdict(payload: dict) -> str:
     inp = payload.get("tool_input") or {}
     if tool in FILE_TOOLS:
         target = inp.get("file_path") or inp.get("notebook_path") or ""
-        return f"{tool} on {target}" if os.path.basename(target) in PROTECTED else ""
+        name = os.path.basename(target)
+        if name == NAME and tool in CLAUDE_MD_TOOLS:
+            return ""
+        return f"{tool} on {target}" if name in PROTECTED else ""
     if tool == "Bash":
         return bash_writes(inp.get("command") or "")
     return ""

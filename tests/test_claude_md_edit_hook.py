@@ -1,5 +1,6 @@
-"""scripts/hooks/claude-no-claude-md-edits: CLAUDE.md is the operator's to change, so the
-agent's tools are refused on it (the operator, 2026-10-05, after an agent edit met no guard).
+"""scripts/hooks/claude-no-claude-md-edits: CLAUDE.md changes only through the file tools, after
+the operator approves the exact lines (the operator, 2026-11-29); every shell write onto it is
+refused (the operator, 2026-10-05, after an agent edit met no guard).
 
 Driven the way Claude Code drives it: the tool call as JSON on stdin, exit 2 and a message on
 stderr to refuse, 0 to allow, 1 (a visible hook error) for input it cannot read."""
@@ -21,7 +22,14 @@ def run(tool, tool_input=None, raw=None):
                           text=True, timeout=20)
 
 
+#: The operator, 2026-11-29 (C4367): "I give you permission to make the claude.md edit directly
+#: this time and going forward but changes must be presented to me first for approval". The
+#: file tools that make a reviewable edit run; NotebookEdit stays refused, as does every shell
+#: write (REFUSED_BASH).
 REFUSED_FILE = [
+    ("NotebookEdit", {"notebook_path": f"{ROOT}/CLAUDE.md", "new_source": "x"}),
+]
+APPROVED_EDIT = [
     ("Edit", {"file_path": f"{ROOT}/CLAUDE.md", "old_string": "a", "new_string": "b"}),
     ("Write", {"file_path": f"{ROOT}/CLAUDE.md", "content": "x"}),
     ("MultiEdit", {"file_path": f"{ROOT}/sub/CLAUDE.md", "edits": []}),
@@ -68,7 +76,15 @@ ALLOWED_BASH = [
 def test_a_file_tool_on_claude_md_is_refused(tool, tool_input):
     out = run(tool, tool_input)
     assert out.returncode == 2, (tool, tool_input, out.stderr)
-    assert "the operator's to change" in out.stderr and "exact lines to paste" in out.stderr
+    assert "only through Edit, Write or MultiEdit" in out.stderr
+    assert "Present the exact lines" in out.stderr
+
+
+@pytest.mark.parametrize("tool, tool_input", APPROVED_EDIT)
+def test_an_approved_edit_through_a_file_tool_runs(tool, tool_input):
+    """C4367: the agent makes an edit the operator approved with Edit, Write or MultiEdit."""
+    out = run(tool, tool_input)
+    assert out.returncode == 0, (tool, tool_input, out.stderr)
 
 
 @pytest.mark.parametrize("tool, tool_input", ALLOWED_FILE)

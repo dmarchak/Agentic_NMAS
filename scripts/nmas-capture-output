@@ -181,6 +181,16 @@ def store_report(before: dict, after: dict, own: list, pids: list) -> tuple:
     return 0, lines
 
 
+def failure_line(host: str, exc: BaseException) -> str:
+    """What a failed capture prints, its error's words masked (C4368): a driver's error can
+    carry the device's output whole (Netmiko's "Pattern not detected … in output"), and the
+    agent's config-read hook lets this tool's output on unread because every line it prints
+    is masked."""
+    from modules.redact import redact_text
+
+    return f"== {host}: could not capture: {type(exc).__name__}: {redact_text(str(exc))}"
+
+
 def capture(dev: dict, commands: list, connect=None) -> dict:
     """``{command: {"text", "masked"}}`` for one device, on a fresh session."""
     from modules.commands import run_device_command
@@ -253,7 +263,7 @@ def main(argv=None) -> int:
         try:
             got = capture(inventory[host], args.command)
         except Exception as exc:  # noqa: BLE001
-            print(f"== {host}: could not capture: {type(exc).__name__}: {exc}")
+            print(failure_line(host, exc))
             code = 2
             continue
         for command, r in got.items():

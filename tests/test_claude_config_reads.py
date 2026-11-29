@@ -191,7 +191,14 @@ def scripts(tmp_path):
     local = tmp_path / "peek.py"
     local.write_text("from modules.config import LISTS_DIR\nprint(LISTS_DIR)\n",
                      encoding="utf-8")
-    return {"slip": str(slip), "loki": str(loki), "local": str(local)}
+    # C4368: a script that runs the capture tool AND reads a golden raw is refused for the raw
+    # read; the tool's name allows its own segment only.
+    capture_and_raw = tmp_path / "arch.sh"
+    capture_and_raw.write_text(
+        "python3 ~/app/scripts/nmas-capture-output --device r2 --command 'show archive'\n"
+        "cat ~/app/data/lists/x/config_repo/golden/r2.cfg\n", encoding="utf-8")
+    return {"slip": str(slip), "loki": str(loki), "local": str(local),
+            "capture_and_raw": str(capture_and_raw)}
 
 
 def refused_bash(scripts):
@@ -213,6 +220,11 @@ def refused_bash(scripts):
         "scripts/nmas-config-read golden/s1.cfg; cat /x/lists/default/golden_configs/s1.cfg",
         # Nor the git audit's (C2340): an allowed reader's name allows its own segment only.
         "scripts/nmas-git-text-audit; cat /x/lists/default/config_repo/golden/s1.cfg",
+        # Nor the capture tool's (C4368): its own segment only, never a raw read beside it.
+        "scripts/nmas-host nmas -- /srv/app/scripts/nmas-capture-output --device r1 "
+        "--command 'show version'; scripts/nmas-host nmas -- cat /srv/app/x/r1.cfg",
+        # A scratch script naming the capture tool is still read for what else it does.
+        f"scripts/nmas-host nmas -- bash -s < {s['capture_and_raw']}",
         f"python3 {s['local']}",
         # C1685: the stores of sealed secrets. The slip: a host grep of the settings file
         # ran past the window it wanted and printed the sealed key.
@@ -238,6 +250,16 @@ def allowed_bash(scripts):
         # only): it prints every line through the typed mask and takes no path.
         "scripts/nmas-host nmas -- /srv/app/scripts/nmas-git-text-audit",
         "scripts/nmas-git-text-audit | head -40",
+        # C4368's capture tool, allowed by name (the operator's approval of 2026-11-29, this
+        # tool only): allowlisted read-only commands, every output and failure masked.
+        "scripts/nmas-host nmas -- /opt/venv/bin/python /srv/app/scripts/nmas-capture-output "
+        "--list Default --device r2 --command 'show archive' --command 'dir bootflash:'",
+        "scripts/nmas-host nmas -- env PYTHONDONTWRITEBYTECODE=1 python3 - --device r2 "
+        "--command 'show running-config' < scripts/nmas-capture-output",
+        # The checkout's own copy named: its text (which mentions the key file and the
+        # inventory's credential file) is a reader's, never read as a scratch script's.
+        "scripts/nmas-host nmas -- /opt/venv/bin/python scripts/nmas-capture-output "
+        "--device r2 --command 'show archive'",
         f"scripts/nmas-host nmas -- env PYTHONDONTWRITEBYTECODE=1 python3 - < {scripts['loki']}",
         "scripts/nmas-host nmas -- git -C /srv/app log -1 --format=%h",
         "scripts/nmas-host nmas -- bash -c 'cd /srv/app && git status --porcelain | wc -l'",

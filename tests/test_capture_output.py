@@ -78,6 +78,16 @@ class TestACaptureSaysWhenItIsNotFaithful:
         got = self._capture("snmp-server location lab\n")
         assert got["show run | include snmp"]["masked"] is False
 
+    def test_a_failures_words_are_masked_too(self):
+        """C4368: the agent's hook lets this tool's output on unread, so a driver's error that
+        carries the device's output (Netmiko's "Pattern not detected … in output") is printed
+        masked like a capture; the host and the error's kind stay readable."""
+        exc = TimeoutError("Pattern not detected in output:\n"
+                           "snmp-server community Sup3rS3cretValue RO\nr2#")
+        line = _script().failure_line("r2", exc)
+        assert "Sup3rS3cretValue" not in line, line
+        assert line.startswith("== r2: could not capture: TimeoutError: Pattern not detected")
+
 
 class TestItsFilesAreTheFixtures:
     def test_the_slug_names_an_existing_fixture(self):

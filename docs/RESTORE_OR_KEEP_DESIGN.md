@@ -114,6 +114,19 @@ would send.
    Mercury's TFTP), `configure replace`'s behaviour on vIOS-L2, and whether a replace keeps the
    SSH host key and the management path (it is a change to the path the tool reaches the device
    on, so it needs the independent repair route that rule names, or the reload revert's own).
+
+   **Measured 2026-11-29 01:06 UTC, read-only** (`scripts/nmas-capture-output`, masked; the
+   operator allowed it to the agent the same night, C4368): the IOS-XE router (IOS XE 17.6.1a,
+   Virtual XE) answers `show archive` with "Archive feature not enabled", and its bootflash
+   holds 4,012,085,248 of 5,183,766,528 bytes free; the vIOS-L2 switch (15.2, vios_l2
+   ADVENTERPRISEK9) has an archive already configured, naming its next file
+   `flash0:mercury-arch-<timestamp>-0`, maximum 10, none saved, and flash0 holds 2,018,598,912
+   of 2,142,715,904 bytes free. So a rendered file of a few kilobytes fits either device's own
+   storage many times over, and the switch already carries an archive path Mercury configured.
+   Still unmeasured, each a device write in a planned window, never on the switch carrying the
+   fleet's management path: the file transfer onto flash, `configure replace` accepted and its
+   result on each dialect, whether the SSH host key and the management path survive it, and
+   the timer's rollback.
 3. **Keep device: intent from the running configuration.** Seed's parse, offered for a device
    with full intent: the capture parsed through the platform parser and merged into committed
    intent section by section, keeping what a saved configuration cannot show (`no_shutdown`,

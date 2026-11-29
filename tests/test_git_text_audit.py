@@ -97,4 +97,6 @@ def test_it_lists_the_prose_password_the_old_mask_let_through(repo):
 def test_the_hook_names_it_among_its_readers():
     import runpy
     hook = runpy.run_path(os.path.join(ROOT, "scripts", "hooks", "claude-no-raw-config-reads"))
-    assert hook["READERS"] == ("nmas-config-read", "nmas-git-text-audit")
+    # A third reader, `nmas-capture-output`, joined on the operator's approval of 2026-11-29
+    # (C4368); this tool's place among them is unchanged.
+    assert hook["READERS"] == ("nmas-config-read", "nmas-git-text-audit", "nmas-capture-output")
