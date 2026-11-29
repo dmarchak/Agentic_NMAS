@@ -739,8 +739,11 @@ class TestTheRolloutOnTheStepper:
 
         p = RA.rollout_plan("Lab", ["a", "b", "c"], "b", 4)
         assert p["batches"] == [["b"], ["a"], ["c"]] and p["confirm_at"] == [2]
+        from modules.nsot import capture_job
+
         heard = announced(monkeypatch)
         at, go = stepping(monkeypatch, self._one, block_at="a")
+        job = None
         try:
             job = self._press(lab, p)
             assert at.wait(10), "a's turn came"
@@ -748,6 +751,11 @@ class TestTheRolloutOnTheStepper:
             moved = list(heard)
         finally:
             go.set()
+            # C4369: the run is waited for before this test's patches are undone; released and
+            # left running, it resolved the real store's list folder after teardown, and the
+            # next test's store check failed on `lists/lab/` (CI #2387).
+            if job:
+                assert capture_job.wait(job, 10), "the released run finished"
         assert "data-ra-progress" not in html, "the text line is retired"
         assert "Rolling out to Lab · 3 devices" in html, html
         assert "nmas:device_progress from:body" in html, "it redraws as each device moves"
