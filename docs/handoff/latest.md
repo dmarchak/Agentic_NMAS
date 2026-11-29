@@ -33,6 +33,13 @@
   implementation, eight steps, at the end of docs/handoff/reports/2026-11-28.md. Its one device
   change is r2 GigabitEthernet3's description, put back in step 7. Hold deploys from the walk's
   start until the operator says it is done.
+- **The morning's first build, decided (OPERATOR.md#ai-read-forms, 09:1x UTC):** the AI's
+  device reads by each platform's own CLI grammar, not a hand-kept list: capture `show ?` trees
+  on a real device per platform and image (read-only; never s3), allow a command whose every
+  word is a keyword the device offers there or a typed value (an interface it has, an IPv4 or
+  IPv6 address, a number, a name from intent), safe pipes only, a short exclusion list for
+  heavy commands; plus one retry pass after a refusal; an independent review before deploy.
+  The operator's reason: the cheaper models get more value and the calls cost less.
 - **Found by the walk's step 1 (08:51 UTC), the morning's first work:** C4382 (B: Haiku and
   Sonnet asked for `show interfaces GigabitEthernet3 description`, not a listed form, so it was
   refused; Haiku then called a device question a manual gap; only Opus picked listed forms; the
