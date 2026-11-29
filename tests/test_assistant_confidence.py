@@ -210,13 +210,22 @@ class TestDrawnOnTheAnswer:
         assert "asst-conf" not in html and "Confidence" not in html
         assert "Confidence not stated" in stated, "the property's control"
 
-    def test_a_not_covered_answer_draws_no_score_beside_words_not_its_own(self, lab):
+    def test_a_not_covered_answer_draws_its_score_too(self, lab):
+        """C4383 (the operator's walk, 2026-11-29, step 1): every AI response carries a score,
+        a not-covered one's too, the model's statement of that answer."""
         lab["state"]["answer"] = dict(words("Not covered.", cites=[], covered=False),
                                       no_tool=None, confidence={"score": 90, "basis": BASIS})
         r, html = _post(lab, {"question": "How do I reload a device safely?"})
         assert "The manual doesn't cover this." in html, html[-600:]
-        assert "asst-conf" not in html
+        assert '<span class="asst-conf" data-confidence="90"' in html, html[-900:]
         assert f"Confidence 90/100, the model's own: {BASIS}" in _uses_detail()
+
+    def test_a_not_covered_answer_with_no_score_says_not_stated(self, lab):
+        lab["state"]["answer"] = dict(words("Not covered.", cites=[], covered=False),
+                                      no_tool=None, confidence=None)
+        r, html = _post(lab, {"question": "How do I reload a device safely?"})
+        assert "The manual doesn't cover this." in html, html[-600:]
+        assert 'data-confidence="none"' in html and "Confidence not stated" in html
 
 
 # ── drawn on a plan's card, and Ask another model… ───────────────────────────────────────────

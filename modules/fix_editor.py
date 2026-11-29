@@ -91,6 +91,8 @@ def checks(own: str = "") -> dict:
     writes it, *id* its digest, deduplicated, *from* the plan it was read from. A check whose
     parameters the editor cannot fill is left out, unless it is the edited fix *own*'s (kept,
     so an edit of its name or match keeps its template as it is). A read."""
+    from modules.nsot import saved_plans as S
+
     out = {"pre": [], "ver": []}
     seen = set()
     every = _templates()
@@ -105,9 +107,14 @@ def checks(own: str = "") -> dict:
                 needs = _needs(t, raw)
                 if needs is None and t.key == own:
                     needs = {}
-                if (kind, iid) in seen or needs is None:
+                # One choice per check (C4387: the same whole item, `saved_plans.check_key`),
+                # the edited fix's own copy first, then a built-in's, then a saved one's: an old
+                # saved script's older read of the same check was offered beside the
+                # built-in's, and both were saved.
+                same = (kind, S.check_key(raw, "preconditions" if kind == "pre" else "verify"))
+                if same in seen or needs is None:
                     continue
-                seen.add((kind, iid))
+                seen.add(same)
                 out[kind].append({"id": iid, "name": str(raw.get("name") or ""),
                                   "read": str(raw.get("read") or ""), "raw": dict(raw),
                                   "needs": needs, "from": t.key, "fixes": list(t.fixes),
@@ -376,9 +383,10 @@ def build(network: str, draft: dict, *, fix: dict = None, held=None, opts=None) 
                "words": (base or {}).get("words") or draft["words"] or draft["name"]
                or "A fix written on the Fixes page",
                "net_zero": True, "parameters": params,
-               "preconditions": [c["raw"] for c in pre],
+               # Each check once (C4387), whatever the form sent.
+               "preconditions": S.unrepeated([c["raw"] for c in pre]),
                "steps": [{"mode": "config", "commands": lines}],
-               "verify": [c["raw"] for c in ver],
+               "verify": S.unrepeated([c["raw"] for c in ver], "verify"),
                "reason": (base or {}).get("reason") or (
                    f"{title_name}: sent in one batch, never saved; the configuration after "
                    "equals the one before, or it is rolled back"),

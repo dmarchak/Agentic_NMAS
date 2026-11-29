@@ -262,6 +262,22 @@ def _targets(line: str, chain: tuple) -> tuple:
 
 
 def management_path_refusals(device: str, mgmt_ip: str, captured: str, commands) -> list:
+    """THE deploy's management-path guard (C4356), its sentences (`management_path_findings`'
+    ``words``), one each naming what was compared and both operands, or ``[]``."""
+    return [f["words"] for f in management_path_findings(device, mgmt_ip, captured, commands)]
+
+
+def _plain_effect(text: str, gone: bool, what: str = "it") -> str:
+    """What sending *text* does to the interface (*what*: "it", or "its parent <name>"), in a
+    person's words (C4386)."""
+    if gone:
+        return f"removing {what}"
+    if text.lower() in ("shutdown", "shut"):
+        return f"shutting {what}"
+    return f"sending `{text}` to {what}"
+
+
+def management_path_findings(device: str, mgmt_ip: str, captured: str, commands) -> list:
     """THE deploy's management-path guard (C4356): why *commands* would take down the
     interface Mercury manages *device* on, one sentence each naming what was compared and both
     operands, or ``[]``. Every deploy's plan and apply asks it (`routes.deploy.plan_devices`,
@@ -310,11 +326,15 @@ def management_path_refusals(device: str, mgmt_ip: str, captured: str, commands)
             done.add(header)
             what = names[0] if names and len(names) == 1 else f"`{header}`"
             where = "" if gone else f" under {header}"
-            out.append(f"{device}'s management address could not be read ({mgmt_ip!r} is not "
-                       f"an IPv4 or IPv6 address), so whether {what} carries it cannot be "
-                       f"compared: the program sends `{text}`{where}, and a change to an "
-                       "interface's state or address is refused until the address reads (an "
-                       "unreadable read neither passes nor fails)")
+            out.append({"words": (
+                f"{device}'s management address could not be read ({mgmt_ip!r} is not "
+                f"an IPv4 or IPv6 address), so whether {what} carries it cannot be "
+                f"compared: the program sends `{text}`{where}, and a change to an "
+                "interface's state or address is refused until the address reads (an "
+                "unreadable read neither passes nor fails)"), "plain": (
+                f"Mercury won't do this: it cannot read the address it reaches {device} on, so "
+                f"it cannot tell whether changing {what} would cut Mercury off from {device}. "
+                f"Correct {device}'s management address in its inventory first")})
         return out
     running = _chains(captured or "")
     found = {}
@@ -333,11 +353,15 @@ def management_path_refusals(device: str, mgmt_ip: str, captured: str, commands)
             if header not in done and held and _CHANGES_INTERFACE.match(text):
                 done.add(header)
                 mine = ", ".join(h.split(None, 1)[1] for h in sorted(held))
-                out.append(f"`{header}` cannot be expanded into the interfaces it names, so "
-                           f"whether it includes {mine}, which carries {device}'s management "
-                           f"address {address}, cannot be compared: the program sends `{text}` "
-                           f"under it, and Mercury refuses what it cannot compare; "
-                           f"{REPAIR_ROUTE}")
+                out.append({"words": (
+                    f"`{header}` cannot be expanded into the interfaces it names, so "
+                    f"whether it includes {mine}, which carries {device}'s management "
+                    f"address {address}, cannot be compared: the program sends `{text}` "
+                    f"under it, and Mercury refuses what it cannot compare; "
+                    f"{REPAIR_ROUTE}"), "plain": (
+                    f"Mercury won't do this: {mine} carries {address}, the address Mercury "
+                    f"reaches {device} on, and Mercury cannot tell whether `{header}` includes "
+                    f"it. Name the interfaces one by one, leaving {mine} out")})
             continue
         for held_header, (holding, is_static) in sorted(held.items()):
             mine = held_header.split(None, 1)[1]
@@ -359,10 +383,17 @@ def management_path_refusals(device: str, mgmt_ip: str, captured: str, commands)
             done.add(held_header)
             holds = (f"holds {address}" if is_static else
                      f"is addressed by `{holding}`, so it may hold {address}")
-            out.append(f"{mine} carries {device}'s management address {address}, the address "
-                       f"Mercury reaches it on (the captured configuration: interface {mine} "
-                       f"{holds}; the program sends `{text}`{where}, which {effect}), so this "
-                       f"deploy would cut Mercury's own path to {device}; {REPAIR_ROUTE}")
+            target = mine if any(ifnames.same_interface(n, mine) for n in names) else parent
+            out.append({"words": (
+                f"{mine} carries {device}'s management address {address}, the address "
+                f"Mercury reaches it on (the captured configuration: interface {mine} "
+                f"{holds}; the program sends `{text}`{where}, which {effect}), so this "
+                f"deploy would cut Mercury's own path to {device}; {REPAIR_ROUTE}"), "plain": (
+                f"Mercury won't do this: {mine} carries {address}, the address Mercury reaches "
+                f"{device} on, so "
+                + _plain_effect(text, gone, "it" if target == mine else f"its parent {parent}")
+                + f" would cut Mercury off from {device}. Change the management path from "
+                "another route first")})
     return out
 
 

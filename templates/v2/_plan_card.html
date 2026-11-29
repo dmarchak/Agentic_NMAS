@@ -50,7 +50,10 @@
   {#- Opened with no plan named: the page's sentence, in words (Stage 5 step 6). -#}
   <p class="doc-summary" data-none-chosen>No plan was chosen: a plan starts from the page it acts on (a discovered device on Onboard, a link on Topology, a reservation on DHCP, or an incident's fix).</p>
 {%- elif not P.ok %}
-  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>This plan is not offered:</strong> {{ P.refused }}</p></div>
+  {#- C4386 (the operator, 2026-11-29): the reason and what to do first, in a person's words
+      (`plan_engine.preview`'s *plain*), the step's own words behind Details. -#}
+  <div class="notice notice-danger" role="alert" data-plan-refused>{{ icon('warn', 16) }}<div><p><strong>{{ P.plain or 'This plan is not offered' }}.</strong></p>
+    {%- if P.plain %}<details class="small" data-keep="plan-refused-{{ c.card }}"><summary>Details</summary><p class="small">{{ P.refused | capital }}.</p></details>{% else %}<p>{{ P.refused }}</p>{% endif %}</div></div>
 {%- else %}
   <p><strong>{{ P.title }}, on {{ c.list }}.</strong> {{ P.words }}: {{ P.steps | length }} step{{ 's' if P.steps | length != 1 }}, run in order, each through its own operation; the first that does not pass stops the plan, and nothing is retried.</p>
   <ol class="small plan-program">

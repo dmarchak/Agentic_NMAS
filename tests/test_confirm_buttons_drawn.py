@@ -2567,7 +2567,9 @@ class TestPlanCards(_Cards):
         request.getfixturevalue("kea")
         monkeypatch.setattr("modules.list_settings.kea_owner", lambda ln: ("Core", "set"))
         html = self._card(request)
-        assert "This plan is not offered:" in html, "floor: the refused plan is drawn"
+        # C4386: the refused card leads with its plain reason when it has one, "This plan is
+        # not offered" otherwise; both carry the card's refused mark.
+        assert "data-plan-refused" in html, "floor: the refused plan is drawn"
         return html
 
 

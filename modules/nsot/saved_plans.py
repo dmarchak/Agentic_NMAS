@@ -127,9 +127,18 @@ def _update(change):
     with PathLock(path):
         doc = read_json_for_write(path, empty={"plans": {}})
         doc.setdefault("plans", {})
-        # C4311: the conversion kept and recorded, under the lock, by every write.
+        # C4311: the conversion kept and recorded, under the lock, by every write; and kept
+        # BEFORE the change runs (C4387's review: a change refused because of it, an Edit… opened
+        # on the version before the collapse, or Set Manual only on a fix it already held, threw
+        # the collapse away with it, so every such press was refused again).
+        was = json.dumps(doc, sort_keys=True)
         _ruled(doc, record=True)
+        if json.dumps(doc, sort_keys=True) != was:
+            write_atomic(path, json.dumps(doc, indent=1))
         out = change(doc)
+        # A save carrying a repeated check (an older run's record) is collapsed in its own write.
+        for e in doc["plans"].values():
+            _without_repeats(e)
         # In the order written: a template's parameters keep their own order (as a person
         # reads them, and as its steps take them).
         write_atomic(path, json.dumps(doc, indent=1))
@@ -918,8 +927,11 @@ def _ruled(doc: dict, record: bool = False) -> dict:
     store's one write path (`_update`, under its lock), which keeps the conversion and records
     it once as a change (`_change`: Mercury, the rule's words, `ruled_words`, when). It
     converts only to Manual, never to Automatic. The store's normalise seam. *doc* is changed
-    in place."""
+    in place. With *record*, each entry's repeated checks are collapsed first
+    (`_without_repeats`: the write's alone, never a read's)."""
     for e in (doc.get("plans") or {}).values():
+        if record:
+            _without_repeats(e)
         why = ruled_manual(e)
         if why:
             words = ruled_words(e)
@@ -930,6 +942,113 @@ def _ruled(doc: dict, record: bool = False) -> dict:
                 # keeps 300 characters).
                 _change(e, "made_manual", RULED_BY, words)
     return doc
+
+
+#: Who collapses a fix's repeated check (`_without_repeats`), as History names it.
+REPEATS_BY = "Mercury: a repeated check removed"
+
+
+#: The named checks that read what they judge themselves, whatever a check item's own ``read``
+#: (C4387), each with where that is so. Only for these may two items differing in their read
+#: alone be the same check; every other check judges the answer of its item's own read
+#: (`command_plan.matched`), so a different read is a different check.
+READ_IGNORED = {
+    "errdisable.not_recovering_itself": "it reads `show errdisable recovery` itself, whatever "
+    "the item's read (heal.errdisable `_ahead_no_recovery` and `check_no_recovery`'s fallback: "
+    "the old saved scripts' `show running-config | include errdisable recovery` is never "
+    "judged)",
+}
+
+
+def check_key(item, kind: str = "preconditions") -> str:
+    """What makes two of a fix's checks the same check (C4387): the whole item, every key and
+    value (its name, read, expect, expect_line, poll, within, after), its read left out only
+    for a precondition that reads for itself (`READ_IGNORED`; in verify the item's own read is
+    judged when its answer holds the table, so there a different read is another check: the
+    second review's LOW-5). Refusing to merge by resemblance is safe; merging by it is not,
+    so anything else that differs keeps both."""
+    if not isinstance(item, dict):
+        return repr(item)
+    same = dict(item)
+    same["name"] = " ".join(str(item.get("name") or "").split())
+    if kind == "preconditions" and str(item.get("expect") or "") in READ_IGNORED:
+        same.pop("read", None)
+    return json.dumps(same, sort_keys=True, default=str)
+
+
+def unrepeated(items, kind: str = "preconditions") -> list:
+    """*items* (a template's *kind*: preconditions or verify) with each check after its first
+    copy left out (`check_key`), in their order. PURE."""
+    seen, out = set(), []
+    for item in items or []:
+        k = check_key(item, kind)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(item)
+    return out
+
+
+def _new_version(e: dict, template: dict, digest: str, *, by: str, why: str, at: str,
+                 was_auto: bool) -> tuple:
+    """THE one step a stored fix takes to a new version (`edit_fix`'s and `_without_repeats`'):
+    the version kept on ``versions`` with *template* run from now; an Automatic fix held Manual
+    only until that version has a verified run, and a fix held already waiting for that
+    version's run instead. ``(n, held)``, *held* whether it was held here. Changed in place."""
+    n = versions(e)[-1]["version"] + 1
+    e["versions"] = versions(e) + [{"version": n, "digest": digest, "at": at, "by": by,
+                                    "why": why, "template": template}]
+    e["template"] = template
+    return n, _hold_for_a_run(e, n, at, was_auto)
+
+
+def _hold_for_a_run(e: dict, n: int, at: str, was_auto: bool) -> bool:
+    """An Automatic fix that now runs differently held Manual only until version *n* has a
+    verified run; one held already waits for that version's run. Whether it was held here."""
+    if was_auto:
+        e.update(mode=MANUAL, held_manual={"from": "auto", "version": n, "at": at})
+        return True
+    if e.get("held_manual"):
+        e["held_manual"] = dict(e["held_manual"], version=n, at=at)
+    return False
+
+
+def _without_repeats(e: dict) -> None:
+    """The stored fix *e* with each repeated check collapsed to its first copy (C4387: New
+    fix… offered the same check twice, once from an old saved script with an older read, and
+    "BPDU guard recovery (any port)" was saved with check 5 the same as check 3). The checks
+    change, so it is a new version, Mercury's (`_new_version`, as an edit's), kept as a change
+    (`_change`). Only the store's write does it (`_update`, under its lock), never a read, so
+    the version's time is the write's. A deleted fix or a catalog action is left as it is.
+    Changed in place."""
+    from modules.nsot import command_plan as CP
+
+    t = e.get("template") if isinstance(e, dict) else None
+    if not isinstance(t, dict) or e.get("retired") or e.get("kind") not in (FIX, "script"):
+        return
+    new = dict(t)
+    for kind in ("preconditions", "verify"):
+        if isinstance(t.get(kind), list):
+            new[kind] = unrepeated(t[kind], kind)
+    gone = sum(len(t.get(k) or []) - len(new.get(k) or []) for k in ("preconditions", "verify")
+               if isinstance(t.get(k), list))
+    if not gone:
+        return
+    try:
+        digest = CP.parse(new).digest
+        int(versions(e)[-1]["version"])
+    except (CP.Refused, KeyError, TypeError, ValueError, IndexError) as exc:
+        # Left as it is, said: one malformed entry never breaks the store's every write (the
+        # second review's LOW-3).
+        log.warning("saved fixes: %s's repeated checks are left as they are: %s",
+                    e.get("key") or e.get("name") or "an entry", type(exc).__name__)
+        return
+    words = f"{gone} repeated check{'s' if gone != 1 else ''} removed"
+    n, held = _new_version(e, new, digest, by=REPEATS_BY, why=words, at=_iso(),
+                           was_auto=e.get("mode") == "auto")
+    _change(e, "new_version", REPEATS_BY,
+            f"version {n} saved, version {n - 1} kept: {words} (the same check twice)"
+            + ("; Manual only until its next verified run" if held else ""))
 
 
 def _not_a_person(who: str) -> bool:
@@ -1302,18 +1421,15 @@ def edit_fix(key: str, *, network: str, version: int, name: str, words: str, mat
             # A match added starts Manual only; one removed leaves no promotion standing.
             e["mode"] = MANUAL
         at = _iso()
-        n = versions(e)[-1]["version"] + (1 if bump else 0)
+        n = versions(e)[-1]["version"]
         if bump:
-            e["versions"] = versions(e) + [{"version": n, "digest": t.digest, "at": at,
-                                            "by": actor,
-                                            "why": "commands, checks or verify changed",
-                                            "template": new_doc}]
-            e["template"] = new_doc
-        if was_auto and runs_differently:
-            e.update(mode=MANUAL, held_manual={"from": "auto", "version": n, "at": at})
-        elif runs_differently and e.get("held_manual"):
-            # Held already: the run it waits for is one after this edit too.
-            e["held_manual"] = dict(e["held_manual"], version=n, at=at)
+            # THE one version step (`_new_version`, the repeated checks' collapse's too); held
+            # already, the run it waits for is one after this edit too.
+            n, _held = _new_version(e, new_doc, t.digest, by=actor,
+                                    why="commands, checks or verify changed", at=at,
+                                    was_auto=was_auto)
+        elif runs_differently:
+            _hold_for_a_run(e, n, at, was_auto)
         held = "; Manual only until its next verified run" if (was_auto and runs_differently) \
             else ""
         if bump:

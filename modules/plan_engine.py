@@ -1121,11 +1121,19 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
             "layout. Normalise the formatting… on its Intent tab first")}
     moved = [c for c in changes if B._norm(B.get_path(doc, c["path"])) != B._norm(c["before"])]
     if moved:
+        first = moved[0]
         return {"ok": False, "refused": _masked("the intent patch expects what intent no longer "
                                                 "holds: " + "; ".join(
             f"{'.'.join(c['path'])}: the patch expects {_value_words(c['before'])}, and "
             f"{device}'s committed intent ({base[:12]}) holds "
-            f"{_value_words(B.get_path(doc, c['path']))}" for c in moved[:6]))}
+            f"{_value_words(B.get_path(doc, c['path']))}" for c in moved[:6])),
+            # C4386: the lead, in a person's words.
+            "plain": _masked(
+                f"Mercury won't do this: the plan was written for {device}'s intent as it is "
+                f"not ({'.'.join(first['path'])}: the plan expected "
+                f"{_value_words(first['before'])}, and intent holds "
+                f"{_value_words(B.get_path(doc, first['path']))}). Ask again, so the plan is "
+                f"written from {device}'s intent as it is")}
     after = copy.deepcopy(doc)
     unset = [".".join(c["path"]) for c in changes if not B.set_path(after, c["path"], c["after"])]
     if unset:
@@ -1266,7 +1274,9 @@ def _deploy_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
             f"the deploy's plan refuses it: {entry.get('refused') or entry.get('error')}")}
     if not entry.get("deployable", True) or entry.get("blocking_reasons"):
         return {"ok": False, "refused": _masked("the deploy's plan refuses it: " + "; ".join(
-            entry.get("blocking_reasons") or ["not deployable"]))}
+            entry.get("blocking_reasons") or ["not deployable"])),
+            **({"plain": _masked(". ".join(entry["blocking_said"]))}
+               if entry.get("blocking_said") else {})}
     commands = list(entry.get("commands") or [])
     if not commands:
         return {"ok": False, "refused": (
@@ -1793,7 +1803,7 @@ def preview(network: str, plan, params) -> dict:
         return {"ok": False, "code": exc.code, "refused": str(exc), "steps": [], "hash": ""}
     from modules.redact import redact_payload
 
-    refused = ""
+    refused = plain = ""
     # The intent each intent step would commit (C3646), handed to every later step that takes
     # it: a deploy step's program is computed from it, never from intent as committed before.
     candidate = {}
@@ -1815,7 +1825,14 @@ def preview(network: str, plan, params) -> dict:
             # 500 characters) left no room for them.
             refused = (f"step {s['n']} is refused by its own preview: {s['refused']} "
                        f"(step {s['n']}: {s['words']})")
+            # C4386 (the operator, 2026-11-29): the card leads with the reason and what to do,
+            # in a person's words, the step's own words behind Details.
+            plain = redact_payload(got.get("plain") or "") or (
+                f"Mercury won't run this plan: step {s['n']} "
+                f"({STEP_LABELS.get(s['kind'], s['words'])}) is refused by its own check. What "
+                "it compared is under Details")
     return {"ok": not refused, "code": "step_refused" if refused else "", "refused": refused,
+            "plain": plain if refused else "",
             "plan": p.key, "title": p.title(held), "words": p.words, "params": held,
             "network": network,
             "steps": steps, "hash": "" if refused else plan_hash(p.key, held, steps, network)}

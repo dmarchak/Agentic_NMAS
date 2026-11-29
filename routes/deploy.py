@@ -700,11 +700,14 @@ def plan_devices(list_name: str, hostnames: list, *, authorise: dict = None,
             # refused here, before any confirm, by the one guard the apply and the restore ask
             # too. A cut of another device's path stays Expected effects' words (C2243).
             from modules.nsot import blast_radius as _br
-            cuts = _br.management_path_refusals(
+            found = _br.management_path_findings(
                 hostname, (_device or {}).get("ip", ""), captured, commands)
-            if cuts:
+            if found:
                 entry["deployable"] = False
-                entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + cuts
+                entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + [
+                    f["words"] for f in found]
+                # C4386: each in a person's words, for a plan card to lead with.
+                entry["blocking_said"] = [f["plain"] for f in found]
             if declare_problems:
                 entry["deployable"] = False
                 entry["blocking_reasons"] = list(entry.get("blocking_reasons") or []) + [

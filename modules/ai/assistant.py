@@ -1070,8 +1070,9 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     # previewed by Mercury's own operation) or what it has no tool for.
     grounded = bool(passages) or bool(records)
     # The model's own confidence (v5, the operator 2026-11-29), checked for shape only: kept
-    # with the answer, and said in History's record of what became of the call. A not-covered
-    # answer's is recorded, never drawn beside words that are not its answer's.
+    # with the answer, and said in History's record of what became of the call. Drawn on every
+    # answer the model gave (C4383, the operator's order: every AI response carries a score),
+    # a not-covered or dropped one's too: the score is the model's statement of that answer.
     confidence, unstated = confidence_of(words)
     said = confidence_words(confidence, unstated)
     if plan is None and no_tool is None and (not words.covered or not words.cites
@@ -1086,9 +1087,10 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
                     "cost_usd": cost_usd, "typed_masked": typed_masked,
                     "confidence": confidence}
         calls.record_use(call_id, "shown: not covered", actor=actor, detail=said)
+        # C4383: the model answered, so its confidence is drawn too (or "not stated").
         return {"ok": True, "state": "not_covered", "error": "", "detail": NOT_COVERED,
                 "call_id": call_id, "passages": passages, "gap": True,
-                "cost_usd": cost_usd, "typed_masked": typed_masked}
+                "cost_usd": cost_usd, "typed_masked": typed_masked, "confidence": confidence}
     calls.record_use(call_id, "shown: no tool" if no_tool and plan is None
                      else "shown: answered", actor=actor, detail=said)
     cited = [d for d in passages if d["link"] in set(words.cites)]
