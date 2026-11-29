@@ -5912,3 +5912,26 @@ harness reads it: the test's id holds a space, and the id is cut at it.
 | 8 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(None))` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
 | 9 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(word not in value for word in _WORDS.findall(head)))` | killed | `tests/test_hostvars_secrets.py::TestWhereAValueStands::test_the_line_and_its_key_are_named` |
 | 10 | `- or any(word in value for word in _WORDS.findall(head)))`<br>`+ or any(word in value for word in _WORDS.findall(None)))` | killed | `tests/test_keep_device.py::TestAValueInClearIsRefused::test_a_capture_holding_one_is_refused_naming_the_line_masked[a` |
+
+## 2026-11-29: the assistant's press marked and its answer sized at its pin (the cost diet, C4388), by hand
+**What touches the tier.** `gateway.py` (egress: the body sent): the toolbar assistant joins
+`CACHED_PRESSES`, so a person's assistant press carries the cache mark (C2261 amended for the
+assistant alone; the prompt's bytes unchanged, only the mark); `PIN_SIZED` and `pin_sized`, read
+in the one sizing path `asked_tokens` by a press's visible call, a thinking call's judge and a
+batched request, ask the assistant's pin's 2,000 tokens whichever model. No part, no prompt text
+and no mask moves. **The method:** as C2261's: each mutant one exact text replacement required
+to match once, in one `scripts/nmas-control` throwaway worktree (snapshot 4a36ba503f, the
+working tree untouched), the file restored and compared byte for byte after each, then
+tests/test_assistant_diet.py and tests/test_assistant_cases.py run with `-x` in CI's interpreter
+(`scratchpad/ai-cost/hand_check.py`, run 2026-11-29 ~22:0x UTC). Baseline: 32 passed.
+| mutant | result | killed by |
+| C0 canary: `pin_sized` raises | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
+| M1 the assistant left out of `CACHED_PRESSES` | killed | `test_an_assistant_press_is_marked_another_tasks_is_not` |
+| M2 every press marked (`or feature in CACHED_PRESSES` → `or True`) | killed | `test_an_assistant_press_is_marked_another_tasks_is_not` |
+| M3 `PIN_SIZED = ()` | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
+| M4 `pinned < top` → `pinned > top` | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
+| M5 `pin_sized` returns 0 | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
+| M6 a press's visible call not told its feature | killed | `test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same` |
+| M7 a batched request not told its feature | killed | `test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same` |
+| M8 every task pin-sized (`if feature not in PIN_SIZED` → `if False`) | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
+**The result: 8 mutants with the canary; every one killed; the file restored byte for byte.**

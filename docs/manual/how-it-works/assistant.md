@@ -64,15 +64,26 @@ which).
    is asked all the same, and answered with a plan of {{product}}'s operations or what it has no
    tool for. The ranking
    reads your question with any secret masked out, so a pasted value never ranks the manual.
+   **Passages go only to a question about how to do something or what a screen means**, at
+   most 6, the best first: none to a change you ask for, and none to a question about a device
+   whose reads may be asked (the device in view, "this router", an interface of it, or a device
+   of the network you name), which is answered from the reads and the plans.
 3. `ask`: one recorded, capped call through {{product}}'s AI gateway, as you (trigger
    person): the instructions, the list of screens, the plans and the reads it may ask for
-   first, the same on every question and cached, then your question, what you are looking at
-   and the passages. Your question is masked before it leaves: a value in a secret's place,
+   first, the same on every question and cached (a second call within five minutes, the
+   answer to its reads or your next question, reads them from the provider's cache at a
+   tenth of the price or less), then your question, what you are looking at and the passages.
+   An answer is at most 2,000 tokens, whichever model answers. Your question is masked before
+   it leaves: a value in a secret's place,
    and any credential {{product}} holds wherever it appears. The answer says what was masked,
    by its kind and never its value.
 4. `read`: when your question is about the device in view, or a device of the network it
    names, the answer may ask for up to three reads ([below](#reads)); {{product}} checks
-   each, runs those it allows, and makes one more recorded call with their answers.
+   each, runs those it allows, and makes one more recorded call with their answers. When your
+   question names an interface of that device, {{product}} reads that interface's part of the
+   device's committed intent before the first call, as a read of its own (checked and recorded
+   like the others), so a change to it needs no second call; a read of intent may ask for one
+   interface's part alone, never the whole document.
 5. `check`: {{product}} checks the answer before it is drawn: every section it cites is one
    it was sent, every read it cites is one that ran, every screen it names is one this
    manual names, no word of it says a change was made (the assistant makes none), and
@@ -87,6 +98,13 @@ which).
    says **The manual doesn't cover this.**, names the nearest sections it holds, and records
    the question as a gap in the manual. **Was this right?** under the answer records whether
    it was.
+
+**Before any of this**, a request that is one of an interface's common changes ("change the
+description of edge1 GigabitEthernet3 to uplink", "shut Gi3 on edge1", "put Gi1/0 in VLAN 20"),
+naming a device of the network (or with its page open) and one of its interfaces, is answered
+**Mercury does this without AI**: the change's own form, filled from your words, whose
+**Preview the plan** draws the plan's card. No model is asked, nothing is spent, and nothing is
+recorded as a gap. See [an interface's common changes](plans#interface-actions).
 
 While it works, the conversation shows where it is, under your question: "Choosing the
 manual's passages", "Asking the model", "Running the 2 reads it asked for", "Answering from the

@@ -174,6 +174,16 @@ lines identical by keyed hash, the new text round-tripping) before **Commit the 
 only** is offered. Any line that differs stops the commit and is listed, masked. See
 [Normalise the formatting](edit-intent#normalise).
 
+**Interfaces**, under the document, lists each interface the committed intent holds: its
+description, its state as intent declares it, its mode and access VLAN, and its IPv4 and IPv6
+addresses, with a count of those shut and the access ports first (a device of more than 12
+interfaces opens the list on a press). Each row offers **Edit description…**, **Shut** or **No
+shut** (both where intent declares neither, each saying what it sets), and, on an access port,
+**Access VLAN…**, with no AI: each draws a plan under its row,
+an intent change computed from the intent committed now and then its deploy, approved by its
+hash with your reason like every plan. See
+[An interface's common changes](plans#interface-actions).
+
 **Change it in words** (marked **AI**), above the document, drafts a change from a sentence
 ("shut G4", "describe the host port as desk 4", "add VLAN 40 named LAB") and shows it in the
 editor's own preview: how your words were read, the changes, what a deploy would send, the

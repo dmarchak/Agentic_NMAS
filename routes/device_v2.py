@@ -424,6 +424,9 @@ def device(name):
                _neighbours_ctx(ref, dev) if tab == "neighbours" else
                _logs_ctx(ref, dev) if tab == "logs" else
                _netbox_ctx(ref, dev) if tab == "netbox" else _monitoring_ctx(ref, dev))
+    if tab == "intent" and not ctx.get("ed"):
+        # The Interfaces card under the document (board interface-actions).
+        ctx.update(_interfaces_ctx(ref, dev))
     # An action's card opened without script (the menu row's href): drawn in place of the
     # tab, starting as the row's own request would.
     op = request.args.get("op")
@@ -933,6 +936,129 @@ def intent(name):
         return refusal
     ref, dev = found
     return _strict(render_template("v2/_intent.html", **_intent_ctx(ref, dev)))
+
+
+# ---------------------------------------------------------------------------
+# The Intent tab's Interfaces card (the operator's cost diet, 2026-11-29, C4388;
+# docs/design/ai-cost-diet.md 2 items 1 and 2; board interface-actions): Edit description…,
+# Shut / No shut and Access VLAN…, each building THE plan a model's change builds
+# (`modules/interface_actions.py`), drawn by the plan's own card. Three reads: the card, an
+# action's small form, and the plan's card; Approve is the plan card's own
+# (`plans_v2.approve`).
+# ---------------------------------------------------------------------------
+
+def _interfaces_ctx(ref, dev) -> dict:
+    from modules import interface_actions as IA
+
+    return {"ifa": IA.rows(ref, dev.get("hostname", ""))}
+
+
+@bp.route("/device/<name>/interfaces", methods=["GET"])
+def interfaces(name):
+    """The Interfaces card alone, from committed intent, re-read when intent changes. A READ."""
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    return _strict(render_template("v2/_interfaces.html", device={"hostname": dev.get(
+        "hostname", "")}, **_interfaces_ctx(ref, dev)))
+
+
+def _interface_args() -> tuple:
+    """The request's interface, action and value as sent, never cut: one longer than any action
+    takes is refused in place, naming its length and the limit (`interface_actions.too_long`)."""
+    return (str(request.args.get("interface") or ""), str(request.args.get("do") or ""),
+            str(request.args.get("value") or ""))
+
+
+def _form_row(rows: dict, interface: str):
+    """*interface*'s row of `interface_actions.rows` as its form draws it (its name, its key,
+    and the value the field opens with), or None."""
+    row = next((r for r in rows["rows"] if r["name"] == interface), None)
+    return {k: row[k] for k in ("name", "key", "description", "vlan")} if row else None
+
+
+def _interface_card(interface: str) -> str:
+    """The plan card's id for an interface action: the request's ``card`` when it is one of a
+    card's shape (the assistant's answer names its own), else the row's."""
+    from modules import interface_actions as IA
+    from routes import plans_v2
+
+    asked = plans_v2.card_id(request.args.get("card"))
+    return asked if asked != plans_v2.CARD else f"plan-card-ifa-{IA.key_of(interface)[:60]}"
+
+
+def _form(ref, host: str, interface: str, action: str, value: str, error: str, row=None,
+          plan_html: str = ""):
+    """The action's form (`_interface_form.html`) with its refusal said in place, or the plan's
+    own card in its place (*plan_html*, the plan card's drawing): held from a live redraw either
+    way (`data-holds-live`), so intent's announcement never wipes a form or a preview under
+    review, its typed reason included."""
+    from markupsafe import Markup
+
+    from modules import interface_actions as IA
+
+    return _strict(render_template("v2/_interface_form.html", c={
+        "device": host, "list": ref.name, "action": action, "row": row, "value": value,
+        "words": IA.ACTIONS.get(action, ("", False))[0], "sets": IA.SETS.get(action, ""),
+        "error": error, "plan_html": Markup(plan_html),
+        "card": _interface_card(interface) if request.args.get("card") else ""}))
+
+
+@bp.route("/device/<name>/interfaces/form", methods=["GET"])
+def interface_form(name):
+    """An action's small form in place under its row (Edit description…, Access VLAN…), its
+    field filled with what intent holds, or with *value* (the assistant's pre-filled form). A
+    READ: its submit asks the plan's card (`interface_plan`)."""
+    from modules import interface_actions as IA
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    interface, action, value = _interface_args()
+    host = dev.get("hostname", "")
+    rows = IA.rows(ref, host)
+    row = _form_row(rows, interface)
+    error = IA.too_long(interface, action, value)
+    if error:
+        pass
+    elif row is None:
+        error = rows.get("why") or (f"{interface or '(none given)'} is not an interface "
+                                    f"{host}'s committed intent holds")
+    elif action not in ("description", "access_vlan"):
+        error = f"{action or '(none given)'} is not an action that takes a value first"
+    return _form(ref, host, interface, action, value, error, row)
+
+
+@bp.route("/device/<name>/interfaces/plan", methods=["GET"])
+def interface_plan(name):
+    """THE plan a model's change builds for an interface action (`interface_actions.
+    plan_params`: intent's own patch op applied to committed intent, then its deploy), drawn by
+    the plan's own card with its preview, hash, reason and Approve, in the form's place; or the
+    refusal in place, naming what was compared. A READ: a preview writes nothing and makes no AI
+    call."""
+    import json
+
+    from modules import interface_actions as IA
+    from routes import plans_v2
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    interface, action, value = _interface_args()
+    host = dev.get("hostname", "")
+    params, why = IA.plan_params(ref, host, action, interface, value)
+    if params is None:
+        # Said in place, the form drawn again with what was asked, so the value can be put right.
+        return _form(ref, host, interface, action, value, why,
+                     _form_row(IA.rows(ref, host), interface))
+    # The plan's own card (`plans_v2.card`), drawn in the form's place and held as it is.
+    card = render_template("v2/_plan_card.html", c=plans_v2.card(ref.name, {
+        "plan": IA.PLAN, "card": _interface_card(interface),
+        "params": json.dumps(params, sort_keys=True, separators=(",", ":"))}))
+    return _form(ref, host, interface, action, value, "", plan_html=card)
 
 
 @bp.route("/device/<name>/ask", methods=["GET"])

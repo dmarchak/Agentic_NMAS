@@ -1960,6 +1960,26 @@ button.menu-item[disabled]:hover { background: none; }
 .intent-profile { margin: 6px 0; font-size: 13px; }
 .intent-from { margin: 6px 0 10px; font-size: 13px; }
 .intent-from td:first-child { white-space: nowrap; }
+/* The Intent tab's Interfaces card (board interface-actions): each row's changes, and the slot
+   under it where a form or the plan's card opens; an empty slot takes no room. */
+.ifa { margin-top: 14px; }
+.ifa-table { font-size: 13px; }
+.ifa-table td:first-child { white-space: nowrap; }
+.ifa-acts .op-act { display: inline-flex; margin: 0 4px 4px 0; }
+.ifa-slot > td:empty { display: none; }
+.ifa-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.ifa-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+@media (max-width: 700px) {
+  /* The Interfaces card at phone width: each interface a wrapped block, its changes on their
+     own line under it (the Logs tables' pattern; the v2 rule that a screen reads at phone
+     width). */
+  .ifa-table thead { display: none; }
+  .ifa-table tr { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
+    padding: 8px 0; border-bottom: 1px solid var(--line-2); }
+  .ifa-table td { display: block; border: 0; padding: 0; overflow-wrap: anywhere; }
+  .ifa-table td.ifa-acts { flex: 1 1 100%; }
+  .ifa-table tr.ifa-slot > td { flex: 1 1 100%; }
+}
 /* Source of Truth › Intent, the layers (board FC2, C2283). */
 .il-grid { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 16px; align-items: start; }
 .il-list { display: flex; flex-direction: column; gap: 2px; padding: 8px; }

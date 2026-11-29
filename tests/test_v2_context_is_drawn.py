@@ -126,7 +126,10 @@ UNDRAWN = {
     "GET /v2/device/<name>": [
         ("datasource field_mappings gridPos mappings max min no_value organize targets "
          "thresholds", GRAFANA),
-        ("description", DESCRIPTION), ("transformations", TRANSFORMS),
+        # "description" left this list on 2026-11-29: the Intent tab's Interfaces card draws an
+        # interface's description (the key, by name, as this check reads it; a Grafana panel's
+        # own description is still drawn nowhere, DESCRIPTION).
+        ("transformations", TRANSFORMS),
         ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
         ("checked not_reporting", COVERAGE_ROW), ("reporting sections", COVERAGE_FACTS),
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
@@ -385,7 +388,9 @@ UNDRAWN = {
 #: the tab or the device page) and no RIP `source` marker.
 #: -2 2026-11-26: Stage 5 step 6, History's Ask logs and Ask metrics regions no longer carry
 #: the repository header's `remote` (Query's pages neither read nor draw it).
-UNDRAWN_CEILING = 369
+#: -1 2026-11-29: the cost diet's Interfaces card draws an interface's `description` on the
+#: device page (C4388).
+UNDRAWN_CEILING = 368
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

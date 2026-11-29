@@ -115,7 +115,13 @@ FEATURE = "assistant"
 #: 100"): v6's, and ``confidence`` on every answer, a whole number from 0 to 100 and one line on
 #: what it rests on and what it could not check (`confidence_of` checks its shape; Mercury never
 #: computes one). Its schema is v5 (`AssistantAnswerV5`). v6 stays readable.
-PROMPT = ("assistant", 7)
+#: v9 (the operator's cost diet, 2026-11-29, docs/design/ai-cost-diet.md; v8 is another
+#: change's number): v7's, and: passages come only for a how-to question; the interface a
+#: question names, of a device in view or named, comes already read in the first pass's
+#: ``mercury_reads`` (its stanza of committed intent); ``intent`` takes an interface for its
+#: stanza alone; an answer with a plan is two or three sentences, its card carrying the detail.
+#: Its schema is v6 (`AssistantAnswerV6`). v7 stays readable.
+PROMPT = ("assistant", 9)
 #: The kind of subject a call is about (`history_sources.SUBJECT_WORDS`).
 SUBJECT_KIND = "manual_question"
 #: The longest answer drawn, characters; longer is refused at check.
@@ -128,16 +134,18 @@ MAX_HANDOFF = 300
 STEPS = (
     ("place", "what the person is looking at, from the page's path by Mercury's own URL map: "
               "the screen, the network, the device and the incident"),
-    ("choose", "the manual's passages chosen by code for the question (BM25 with the aliases "
-               "and the screen's boost; none below the floor and nothing to read: a manual "
-               "gap, no call)"),
+    ("choose", "the manual's passages chosen by code for a how-to question, at most 6 (BM25 "
+               "with the aliases and the screen's boost; none for a change, or for a question "
+               "about a device whose reads may be asked; none below the floor and nothing to "
+               "read: a manual gap, no call)"),
     ("ask", "one recorded AI call: the instructions, the screens, the plans and the read set "
             "cached, then the question (masked on its way out), what it is looking at and the "
             "passages"),
     ("read", "the reads the answer asks for, of the device or incident in view and of any "
              "device of the network the question names, each judged by Mercury's check and run "
              "through its reads engine and its own records, recorded, then one more recorded "
-             "call with their answers"),
+             "call with their answers; the interface a question names read from committed "
+             "intent before the first call, so a change to it needs no second"),
     ("check", "Mercury's check: every citation a passage sent or a read that ran, every screen "
               "named one the manual names, no word saying a change was made"),
     ("draw", "the answer drawn with its sources' links, the model's own confidence out of 100 "
@@ -263,13 +271,23 @@ class AssistantAnswerV2(StrictModel):
 #: The assistant's read family: AI troubleshooting's operations exactly, its runner and one
 #: session a device a round (`fixit_reads.FAMILY`'s), held by the loop's check to the device
 #: or incident in view (`scope_of`). Its own name, so its requests and the send log say whose.
-FAMILY = RL.ReadFamily(
+FAMILY_V5 = RL.ReadFamily(
     name="assistant", transport="local", egress_class="device_state",
     operations=FR.FAMILY.operations, run=FR.run, run_many=RR.run_many,
     words="the toolbar assistant's reads: AI troubleshooting's, of the device or incident in "
           "view")
-#: One entry of the answer's ``reads`` (`read_loop.request_model`).
-ReadAsk = RL.request_model(FAMILY)
+#: One entry of the answer's ``reads`` up to schema v5 (`read_loop.request_model`).
+ReadAsk = RL.request_model(FAMILY_V5)
+#: The family the assistant reads by since schema v6 (the operator's cost diet, 2026-11-29):
+#: v5's, its ``intent`` taking an optional interface for that interface's stanza alone
+#: (`fixit_reads.INTENT_SCOPED`).
+FAMILY = RL.ReadFamily(
+    name="assistant", transport="local", egress_class="device_state",
+    operations=tuple(FR.INTENT_SCOPED if op.name == "intent" else op
+                     for op in FR.FAMILY.operations),
+    run=FR.run, run_many=RR.run_many, words=FAMILY_V5.words)
+#: One entry of schema v6's ``reads``.
+ReadAskV6 = RL.request_model(FAMILY)
 
 
 class HandoffFlow(str, Enum):
@@ -371,6 +389,23 @@ class AssistantAnswerV5(StrictModel):
     plan: PlanAskV4 | None = None
     handoff: Handoff | None = None
     reads: list[ReadAsk] = []
+    no_tool: NoTool | None = None
+    confidence: Confidence | None = None
+
+
+@register("assistant", 6)
+class AssistantAnswerV6(StrictModel):
+    """v6 (the operator's cost diet, 2026-11-29): v5's answer, its ``reads`` by the family
+    whose ``intent`` takes an optional interface (`ReadAskV6`). v5 stays readable."""
+    model_config = ConfigDict(strict=True, extra="forbid",
+                              json_schema_extra=_confidence_required)
+    answer: str
+    cites: list[str]
+    covered: bool
+    screens: list[str]
+    plan: PlanAskV4 | None = None
+    handoff: Handoff | None = None
+    reads: list[ReadAskV6] = []
     no_tool: NoTool | None = None
     confidence: Confidence | None = None
 
@@ -479,7 +514,7 @@ def loop_feature(chosen: list) -> "RL.LoopFeature":
     def check_(answer, *, read_ids):
         return check(answer, chosen, read_ids=read_ids)
 
-    spec = (PROMPT, AssistantAnswerV5)
+    spec = (PROMPT, AssistantAnswerV6)
     return RL.LoopFeature(task=FEATURE, first=spec, second=spec, plain=spec, check=check_,
                           cites=lambda a: list(a.cites), one_shape=True,
                           shared_context={"read_set": read_set(),
@@ -843,6 +878,148 @@ def asks_a_change(question: str) -> bool:
     return words[0].lower().strip(",.;!?") in CHANGE_VERBS
 
 
+#: The most manual passages one call is sent, the retriever's best first (the operator's cost
+#: diet, 2026-11-29: one change request was sent 59 passages, 82,169 characters, 64% of its
+#: cost).
+MOST_PASSAGES = 6
+#: The first words of a question that asks how to do something in Mercury or what one of its
+#: screens means (after a polite lead in): the manual's to answer, so its passages are sent.
+HOW_TO_WORDS = frozenset(("how", "where", "explain", "describe"))
+#: "What does … mean", "What do the colours …", "What is the History screen …", "What are the
+#: tabs …": a screen's meaning, the manual's too.
+_WHAT_MEANS = re.compile(r"^what\s+(?:does|do|is\s+the|are\s+the)\b", re.I)
+#: The device in view named without its name.
+_THIS_DEVICE = re.compile(r"\b(?:this|the)\s+(?:device|router|switch)\b", re.I)
+#: An interface's name in a question, as a device's prompt reads one (`router_reads.IFNAME`).
+_IFNAME_WORD = re.compile(r"(?<![\w/.-])(" + RR.IFNAME + r")")
+
+
+def asks_how_to(question: str) -> bool:
+    """Whether *question* asks how to do something in Mercury or what a screen means
+    (`HOW_TO_WORDS`, `_WHAT_MEANS`), not a change (`asks_a_change`): the questions the manual's
+    passages answer."""
+    text = _LEAD_IN.sub("", (question or "").strip())
+    words = text.split()
+    if not words or asks_a_change(question):
+        return False
+    return (words[0].lower().strip(",.:;!?") in HOW_TO_WORDS
+            or bool(_WHAT_MEANS.match(text)))
+
+
+def interfaces_named(question: str) -> list:
+    """The words of *question* (masked as it leaves) in an interface name's shape, in the order
+    named, trailing punctuation off; a device's name may be among them (a later comparison with
+    committed intent decides)."""
+    from modules import redact
+
+    text = redact.redact_typed(question or "")
+    return list(dict.fromkeys(m.group(1).rstrip(".,;:") for m in _IFNAME_WORD.finditer(text)))
+
+
+def named_interface(question: str, devices: list, network: str) -> tuple:
+    """``(device, interface)``: the first of *devices* (the one in view first, then those the
+    question names) whose committed intent holds an interface *question* names
+    (`interfaces_named`, compared in any of its forms, `ifnames.same_interface`), the interface
+    as intent spells it; ``("", "")`` for none, or when intent cannot be read (said in the
+    log). Reads committed intent once a commit (`router_reads._committed`)."""
+    from modules.nsot.ifnames import same_interface
+
+    words = interfaces_named(question)
+    if not (words and devices and network):
+        return "", ""
+    try:
+        intents, _goldens = RR._committed(network, list(devices))
+    except Exception as exc:                          # noqa: BLE001 (none: said)
+        log.warning("assistant: %s's committed intent could not be read for the interface a "
+                    "question names: %s", network, exc)
+        return "", ""
+    for device in devices:
+        names = [str(i.get("name") or "") for i in (intents.get(device) or {}).get(
+            "interfaces") or [] if isinstance(i, dict)]
+        for word in words:
+            held = next((n for n in names if n and same_interface(n, word)), "")
+            if held:
+                return device, held
+    return "", ""
+
+
+def about_a_device(question: str, place: dict) -> bool:
+    """Whether *question* is about a device: it names one a read may be of (*place*'s
+    ``devices``: the one in view and those named), names the one in view without its name
+    ("this device"), or names an interface with a device in view."""
+    place = place or {}
+    words = {w.casefold().rstrip("._-") for w in
+             re.findall(r"[A-Za-z0-9][A-Za-z0-9_.-]*", question or "")}
+    if any(d.casefold() in words for d in place.get("devices") or ()):
+        return True
+    if not place.get("device"):
+        return False
+    return bool(_THIS_DEVICE.search(question or "")) or bool(interfaces_named(question))
+
+
+def wants_passages(question: str, place: dict, reads_off: str) -> bool:
+    """Whether the manual's passages are sent (the operator's cost diet, 2026-11-29: "manual
+    passages only for a how-to question"): never for a change (`asks_a_change`), nor for a
+    question about a device (`about_a_device`) when its reads may be asked; a how-to question
+    always (`asks_how_to`); any other question too, as before."""
+    if asks_a_change(question):
+        return False
+    if asks_how_to(question):
+        return True
+    return bool(reads_off) or not about_a_device(question, place)
+
+
+#: Why Mercury reads the interface a question names before the first call: the request's own
+#: words, kept in the send log and drawn on History as every read's are.
+STANZA_WHY = "the interface the question names, from the device's committed intent"
+STANZA_HYPOTHESIS = "what Mercury's intent holds for it now, the base of any change to it"
+
+
+def pregather_of(question: str, place: dict, reads_off: str) -> list:
+    """The read Mercury runs before the first call (the operator's cost diet, 2026-11-29: "one
+    round trip where possible"): with reads allowed, the stanza of the interface *question*
+    names on a device of *place* (`named_interface`), as one ``intent`` read in the model's own
+    shape, judged, run and logged by the read loop as every read is; ``[]`` for none."""
+    place = place or {}
+    if reads_off:
+        return []
+    device, interface = named_interface(question, list(place.get("devices") or ()),
+                                        place.get("network") or "")
+    if not device:
+        return []
+    return [{"op": "intent", "args": {"device": device, "interface": interface},
+             "why": STANZA_WHY, "hypothesis": STANZA_HYPOTHESIS}]
+
+
+#: Said above a request Mercury answers with its own form (`direct_answer`).
+DIRECT = "Mercury does this without AI"
+
+
+def direct_answer(question: str, place: dict) -> dict:
+    """A request that is one of the interface actions Mercury does without AI (the operator's
+    cost diet, 2026-11-29, item 2: "the change's words" for a device and an interface Mercury
+    holds; `interface_actions.direct_of`), answered with that action's form pre-filled: no model
+    call, nothing spent, nothing recorded as the manual's gap. ``{}`` for any other request,
+    which goes to the model as before. A person's press only (`answer`): `prepare`, which an
+    evaluation shares, never asks it, so a recorded case still reaches the model. Reads the network's inventory (`named_devices`) and
+    committed intent only when the request is worded as one of the actions."""
+    import secrets
+
+    from modules import interface_actions as IA
+
+    place = place or {}
+    if not IA.words_of(question)[0]:
+        return {}
+    network = place.get("network") or ""
+    got = IA.direct_of(question, place, named_devices(question, network) if network else [])
+    if not got:
+        return {}
+    key = IA.key_of(got["interface"])
+    got = dict(got, key=key, card=f"plan-card-asst-{key[:40]}-{secrets.token_hex(4)}")
+    return {"ok": True, "state": "direct", "error": "", "detail": DIRECT, "direct": got,
+            "passages": [], "gap": False, "calls": [], "cost_usd": 0.0}
+
+
 def prepare(question: str, *, screen: str = "", place: dict = None,
             reads_off: str = NO_PLACE) -> dict:
     """`answer`'s steps before its call, the one code path a person's press and an evaluation's
@@ -852,8 +1029,10 @@ def prepare(question: str, *, screen: str = "", place: dict = None,
     when no read may be asked, *reads_off* saying why).
     ``{"done": <answer's result, no call>}`` when it is refused (empty, too long) or no passage
     is chosen and nothing may be read (a manual gap); else ``{"chosen", "drawn", "data",
-    "ctx", "feature", "place", "request"}``, *request* what `gateway.ask` takes for it:
-    ``{"feature", "prompt", "schema", "parts", "context", "subject"}``."""
+    "ctx", "feature", "place", "pregather", "request"}``, *request* what `gateway.ask` takes for
+    it: ``{"feature", "prompt", "schema", "parts", "context", "subject"}``; *pregather* the
+    read Mercury runs before the first call (`pregather_of`). The passages are chosen only when
+    the question wants them (`wants_passages`), at most `MOST_PASSAGES`."""
     from modules.ai import manual_index
 
     place = dict(place or {})
@@ -861,11 +1040,17 @@ def prepare(question: str, *, screen: str = "", place: dict = None,
     refused = refusal(question)
     if refused:
         return {"done": refused}
+    # No direct answer here (`direct_answer`): that is a person's press's only (`answer`, before
+    # this), so an evaluation's case worded as one of the interface actions still asks the
+    # model, as it was recorded to.
     # Chosen from the question as it leaves (`redact.redact_egress`), its placeholders taken
     # out: neither a pasted secret's value nor the mask's own words rank the manual.
     from modules import redact
     ranked_by = re.sub(r"<redacted[^>]*>", " ", redact.redact_typed(question))
-    chosen = manual_index.select(ranked_by, screen=screen)
+    # The diet (the operator, 2026-11-29): the passages only for a how-to question, at most
+    # `MOST_PASSAGES`, the retriever's best first.
+    chosen = (manual_index.select(ranked_by, screen=screen)[:MOST_PASSAGES]
+              if wants_passages(question, place, reads_off) else [])
     drawn = [{"link": p["link"], "page": p["page"], "heading": p["heading"]} for p in chosen]
     if not chosen and (reads_off or not place.get("devices")) and not asks_a_change(question):
         return {"done": {"ok": True, "state": "not_covered", "error": "", "detail": NOT_COVERED,
@@ -875,7 +1060,7 @@ def prepare(question: str, *, screen: str = "", place: dict = None,
     feature = loop_feature(chosen)
     prompt, schema, sent, ctx_ = RL.first_request(feature, data, ctx, plain=True)
     return {"chosen": chosen, "drawn": drawn, "data": data, "ctx": ctx, "feature": feature,
-            "place": place,
+            "place": place, "pregather": pregather_of(question, place, reads_off),
             "request": {"feature": FEATURE, "prompt": prompt, "schema": schema, "parts": sent,
                         "context": ctx_, "subject": subject(screen, place)}}
 
@@ -908,6 +1093,11 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
     # pin's own model is no choice); None for the pin's.
     chosen = model or None
     place = dict(place or {})
+    if not refusal(question):
+        # One of the actions Mercury does without AI: its form, before any read or call.
+        direct = direct_answer(question, place)
+        if direct:
+            return direct
     scope, devices, reads_off = scope_of(place, actor, question)
     place["devices"] = devices
     say("Choosing the manual's passages")
@@ -944,7 +1134,7 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
         got = RL.run(FAMILY, prep["feature"], ask=ask, network=net_id, data=prep["data"],
                      actor=actor, trigger=trigger, context=prep["ctx"],
                      subject=prep["request"]["subject"], scope=scope, send=send, today=today,
-                     reads_off=reads_off)
+                     reads_off=reads_off, pregather=prep.get("pregather") or ())
     except Stopped as stopped:
         return stopped_result(stopped.calls, stopped.cost_usd, prep["drawn"], actor,
                               model=chosen)
@@ -1075,8 +1265,13 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     # a not-covered or dropped one's too: the score is the model's statement of that answer.
     confidence, unstated = confidence_of(words)
     said = confidence_words(confidence, unstated)
-    if plan is None and no_tool is None and (not words.covered or not words.cites
-                                             or not grounded):
+    # A change asked for that no plan expresses, handed to its gated flow (stage 2): offered as
+    # a plan is, needing no citation (the cost diet, 2026-11-29: a change request is sent no
+    # passage to cite), its free words still drawn only when grounded.
+    handoff, handoff_dropped = handoff_of(words, place)
+    handed = handoff is not None and asks_a_change((prep.get("data") or {}).get("question"))
+    if plan is None and no_tool is None and not handed and (
+            not words.covered or not words.cites or not grounded):
         if dropped:
             # C4384 (the operator's walk, 2026-11-29): a plan Mercury could not build is said
             # as that, its reason one level down; never the manual's gap, never recorded as
@@ -1097,7 +1292,6 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     by_id = {r["id"]: r for r in _reads_drawn(list(records or ()), place)}
     sources = ([dict(c, kind="manual") for c in cited]
                + [dict(by_id[c], kind="read") for c in words.cites if c in by_id])
-    handoff, handoff_dropped = handoff_of(words, place)
     return {"ok": True, "state": "answered", "error": "", "detail": "", "plan": plan,
             "no_tool": no_tool,
             "plan_dropped": plan_dropped,

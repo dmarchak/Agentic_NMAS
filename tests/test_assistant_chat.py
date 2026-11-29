@@ -131,11 +131,13 @@ class TestProgressSteps:
                                                               real_step(actor, turn, w, now)))
         monkeypatch.setattr(invalidation, "announce",
                             lambda keys, by, ok=True: heard.append((tuple(keys), by)) or {})
-        chosen = _chosen("What version is r2 running? reload")
+        # A how-to beside the device's state, so the manual's passages are sent as well as the
+        # read run (the cost diet, 2026-11-29: a question about the device alone is sent none).
+        q = "How do I reload r2, and what version is it running?"
+        chosen = _chosen(q)
         lab["queue"].extend([words("Reading r2's version first.", covered=False, reads=[show()]),
                              words("r2 runs 17.09.01a.", cites=[chosen[0]["link"], "read:1"])])
-        r = assistant_ask.ask(lab["client"], {"question": "What version is r2 running? reload",
-                                              "screen": "", "path": DEVICE_PATH},
+        r = assistant_ask.ask(lab["client"], {"question": q, "screen": "", "path": DEVICE_PATH},
                               query_string={"list": "Lab"})
         assert "r2 runs 17.09.01a." in unescape(r.get_data(as_text=True))
         assert steps == ["Choosing the manual's passages", "Asking the model",

@@ -87,11 +87,15 @@ def test_the_passages_chosen_are_sent_after_the_cached_screens(world):
                              "heading": chosen[0]["heading"]}]
     (req,) = world["sent"]
     text = req["bytes"]
-    # Every passage relevance keeps is sent whole (7b0bb884: no passage count or budget), each
-    # as its text appears in the passages part (the part's list drawn as `gateway._delimited`
-    # draws it: a passage with an apostrophe is quoted as Python quotes it).
+    # The best passages relevance keeps, at most `assistant.MOST_PASSAGES` (the cost diet,
+    # 2026-11-29; 7b0bb884 had sent every one), each sent whole as its text appears in the
+    # passages part (the part's list drawn as `gateway._delimited` draws it: a passage with an
+    # apostrophe is quoted as Python quotes it), and none past them.
     content = req["body"]["messages"][0]["content"]
-    assert all(repr(p["text"]) in content for p in chosen), "every passage chosen"
+    sent = chosen[:assistant.MOST_PASSAGES]
+    assert all(repr(p["text"]) in content for p in sent), "every passage chosen"
+    assert not any(repr(p["text"]) in content for p in chosen[assistant.MOST_PASSAGES:]
+                   if p["text"] not in {q["text"] for q in sent})
     assert text.index('\\"screens\\"') < text.index('\\"passages\\"') or \
         text.index('"screens"') < text.index('"passages"'), "the screens, cached, first"
     assert "203.0.113" not in text, "nothing of the network: no device's address"

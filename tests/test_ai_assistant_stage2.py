@@ -258,13 +258,16 @@ class TestEveryAnswerShows:
     def test_sources_model_cost_and_the_calls_in_history(self, lab, monkeypatch):
         reads_on(monkeypatch)
         from modules.ai import manual_index
-        chosen = manual_index.select("What version is r2 running? reload", screen="Devices")
+        # A how-to beside the device's state, so the manual's passages are sent as well as the
+        # read run (the cost diet, 2026-11-29: a question about the device alone is sent none).
+        q = "How do I reload r2, and what version is it running?"
+        chosen = manual_index.select(q, screen="Devices")
         assert chosen, "the premise: a passage is chosen"
         lab["queue"].extend([
             words("Reading r2's version first.", covered=False, reads=[show()]),
             words("r2 runs 17.09.01a; reload it from Actions.",
                   cites=[chosen[0]["link"], "read:1"])])
-        r, html = post(lab, "What version is r2 running? reload")
+        r, html = post(lab, q)
         assert r.status_code == 200, html[:400]
         # The chat (board assistant-chat B): the sources are chips, each with Open; the read's
         # record on History › Reads is in its expandable line under "Ran 1 read".
@@ -288,14 +291,13 @@ class TestEveryAnswerShows:
 
 class TestAChangeIsHandedOff:
     def test_change_it_in_words_links_the_device_s_intent_tab_with_its_words(self, lab):
-        from modules.ai import manual_index
         q = "shut GigabitEthernet4 on r2 intent change in words"
-        chosen = manual_index.select(q)
-        assert chosen, "the premise: a passage is chosen"
+        # A change asked for is sent no passage (the cost diet, 2026-11-29): its hand-off is
+        # offered as a plan is, with nothing to cite.
+        assert not assistant.wants_passages(q, {"device": "r2", "devices": ["r2"]}, "")
         lab["state"]["answer"] = words(
             "Change it on r2's Intent tab: you preview and commit it there.",
-            cites=[chosen[0]["link"]], handoff={"flow": "intent_words",
-                                                "words": "shut GigabitEthernet4"})
+            handoff={"flow": "intent_words", "words": "shut GigabitEthernet4"})
         r, html = post(lab, q)
         assert r.status_code == 200, html[:400]
         link = re.search(r'<a class="btn btn-small" data-op="assistant" href="([^"]+)"[^>]*>'
@@ -629,12 +631,11 @@ class TestWhatLeavesAndWhatIsKeptIsMasked:
         assert sorted(sent) == ["device", "devices", "incident", "network", "screen"], sent
 
     def test_a_hand_off_s_words_are_masked_in_its_address_and_on_the_page(self, lab):
-        from modules.ai import manual_index
         q = "change r2's enable secret intent change in words"
-        chosen = manual_index.select(q)
-        assert chosen, "the premise: a passage is chosen"
+        # A change asked for is sent no passage (the cost diet, 2026-11-29): its hand-off is
+        # offered as a plan is, with nothing to cite.
+        assert not assistant.wants_passages(q, {"device": "r2", "devices": ["r2"]}, "")
         lab["state"]["answer"] = words("Change it on r2's Intent tab.",
-                                       cites=[chosen[0]["link"]],
                                        handoff={"flow": "intent_words", "words": SECRET_LINE})
         r, html = post(lab, q)
         assert r.status_code == 200 and "Change it in words…" in html, html[-1200:]

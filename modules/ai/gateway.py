@@ -348,8 +348,24 @@ def _delimited(tag: str, parts: dict) -> str:
 #: 2026-11-16: "prompt caching on the fixed prefix ... for every call, person-pressed and
 #: automatic alike"): one press of an investigation makes two to four calls within minutes over
 #: one prefix, so what call 1 writes, calls 2 on read (C2261's reason, one call a press, does
-#: not hold for it).
-CACHED_PRESSES = ("fixit_troubleshoot",)
+#: not hold for it). **The toolbar assistant** too (the operator's cost diet, 2026-11-29,
+#: docs/design/ai-cost-diet.md 2 item 3, amending C2261 for the assistant alone: its fixed
+#: prefix, the prompt, the contexts and the schema, about 11,000 tokens, was sent uncached
+#: twice in one exchange; a two-pass exchange, a retry and a follow-up within 5 minutes read it
+#: at a tenth of the input price or less).
+CACHED_PRESSES = ("fixit_troubleshoot", "assistant")
+#: The tasks whose every call asks its pin's ``max_tokens`` at most (the operator's cost diet,
+#: 2026-11-29: "max_tokens sized to the answer (2,000, not the model's 128K)"), whichever model
+#: answers and thinking or not; less when the model's window or a cap pays less (`_capped_send`).
+#: Every other task asks the model's maximum, as the operator's order of 2026-11-16 has it.
+PIN_SIZED = ("assistant",)
+
+
+def pin_sized(feature: str) -> int:
+    """*feature*'s pin's ``max_tokens`` when it is one of `PIN_SIZED`, else 0."""
+    if feature not in PIN_SIZED:
+        return 0
+    return int((profiles.TASKS.get(feature) or {}).get("max_tokens") or 0)
 #: Each task's context blocks that differ from one request to the next (an incident's own):
 #: sent in a system block AFTER the fixed context, each block marked, so the fixed prefix (the
 #: prompt, the formats, the read set) is byte-identical across every request of the task and
@@ -397,7 +413,8 @@ def build_request(prompt: dict, schema_model, parts: dict, pin: dict, context: d
     request's: `ask_batch`) is the one cache mark's TTL; none is the 5-minute default, the mark
     sent as it always was. *cache* False sends no mark at all (C2261, the operator's decision
     of 2026-11-01: a person's single press, more than five minutes from the next, wrote a
-    prefix nothing read); the prompt's bytes are the same either way, only the mark differs.
+    prefix nothing read; amended for the toolbar assistant by the cost diet of 2026-11-29,
+    `CACHED_PRESSES`); the prompt's bytes are the same either way, only the mark differs.
     *volatile* names the context blocks a request's own (`PER_REQUEST_CONTEXT`): they follow
     the fixed context in a block of their own, and with *cache* both blocks are marked."""
     system = [{"type": "text", "text": prompt["text"]}]
@@ -755,7 +772,8 @@ def request_body(feature: str, prompt: tuple, schema_model, parts: dict, *,
     one home of what is sent:** `_prepared` (every call and batched request) builds its body
     here, and so does AI troubleshooting's preview (`fixit_troubleshoot.preview`), so the
     preview cannot drift from what a press sends. *kind* is the trigger's kind (a person's
-    single press is sent without the cache mark, C2261); *cache_ttl* a batched request's TTL.
+    single press is sent without the cache mark, C2261, but a task of `CACHED_PRESSES`'s);
+    *cache_ttl* a batched request's TTL.
     *model*, a person's choice of model for this call (`ask`), replaces the pin's model and,
     where that model cannot send it, its thinking (`profiles.chosen_pin`), or is refused
     (``model_choice``, `profiles.choice_refusal`).
@@ -843,7 +861,9 @@ def request_body(feature: str, prompt: tuple, schema_model, parts: dict, *,
     # A call's request is built as it always was; only a batched one names its TTL. A person's
     # single press is sent without the cache mark (C2261, the operator, 2026-11-01): presses
     # come minutes apart, so the prefix each wrote went unread; a batch, an evaluation and a
-    # background feature's calls share their prefix and keep it.
+    # background feature's calls share their prefix and keep it, and so do the presses of
+    # `CACHED_PRESSES` (an investigation's; the toolbar assistant's since the cost diet of
+    # 2026-11-29, C2261 amended for it).
     ttl = {"cache_ttl": cache_ttl} if cache_ttl else {}
     marked = bool(cache_ttl) or kind != triggers.PERSON or feature in CACHED_PRESSES
     from modules import display_names
@@ -1105,10 +1125,11 @@ def cap_sized_tokens(remaining: float, prompt_usd: float, rate: float, typical_t
 
 
 def asked_tokens(model: str, prompt_tokens: int, bound: dict = None, *,
-                 visible: bool = False) -> tuple:
+                 visible: bool = False, feature: str = "") -> tuple:
     """THE max_tokens a request asks before any cap, ``(tokens, kind, by)``: the model's
     maximum output inside what its context window leaves after *prompt_tokens*, then, for a
-    thinking call, its task's *bound* (`background.output_bound`) where that is smaller. A
+    thinking call, its task's *bound* (`background.output_bound`) where that is smaller, and
+    for a task of `PIN_SIZED` (*feature*), its pin's max_tokens where that is smaller. A
     press's sizing (`_capped_send`, where a thinking call is cut further to what the tightest
     cap can pay) and a batched request's (`ask_batch`; ruling 13, the operator, 2026-11-18:
     "Size batched evaluations to the model's maximum"), one code path. *visible*: a
@@ -1124,6 +1145,12 @@ def asked_tokens(model: str, prompt_tokens: int, bound: dict = None, *,
         top = int(bound["tokens"])
         kind = "fixed_bound" if bound.get("fixed") else "measured_bound"
         by = f"its {'fixed' if bound.get('fixed') else 'measured'} bound ({bound['basis']})"
+    pinned = pin_sized(feature)
+    if pinned and pinned < top:
+        # A task sized to its answer (the operator's cost diet, 2026-11-29): its pin's
+        # max_tokens, whichever model answers.
+        top, kind = pinned, "pin"
+        by = f"its pin's max_tokens ({pinned:,}: {feature}'s answer, sized to it)"
     return top, kind, by
 
 
@@ -1262,7 +1289,7 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
                     + "; nothing was sent")}
         if not thinking:
             return None
-        top, kind, by = asked_tokens(model, size["tokens"], bound)
+        top, kind, by = asked_tokens(model, size["tokens"], bound, feature=feature)
         tight = None
         cap_words = ""
         if caps_left and kind != "fixed_bound":
@@ -1316,7 +1343,8 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
     else:
         # A visible-output call: max_tokens the model's maximum, inside what the context
         # window leaves; the cap is enforced live (`progress`).
-        max_tokens, max_kind, max_by = asked_tokens(model, size["tokens"], visible=True)
+        max_tokens, max_kind, max_by = asked_tokens(model, size["tokens"], visible=True,
+                                                    feature=feature)
         hold_usd = hold_now()
     body["max_tokens"] = max_tokens
     row["sized"] = {"max_tokens": max_tokens, "by": max_by, "kind": max_kind,
@@ -1811,7 +1839,7 @@ def ask_batch(requests: list, *, actor: str, trigger: dict, today: str = None,
         bound = (background.output_bound(r["feature"])
                  if prep["row"].get("thinking") != "off" else None)
         prep["body"]["max_tokens"] = prep["max_tokens"] = asked_tokens(
-            prep["model"], prep["est"], bound)[0]
+            prep["model"], prep["est"], bound, feature=r["feature"])[0]
         worst = batch_worst_case_usd(prep["model"], prep["body"], prep["est"])
         ready.append(dict(prep, custom_id=cid, worst=worst, schema_model=r["schema"],
                           feature=r["feature"]))

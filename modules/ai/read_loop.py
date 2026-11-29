@@ -1438,7 +1438,10 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
     plain = bool(off) and feature.plain is not None
     prompt, schema, parts, ctx = first_request(feature, data, ctx, reads_context, plain=plain)
     pre = []
-    if (pregather or pregathered) and not plain and feature.iterative:
+    # Mercury's standard reads before the first call: an iterative feature's, and a one-shape
+    # feature's (the toolbar assistant's interface stanza, the operator's cost diet of
+    # 2026-11-29: "one round trip where possible"), judged, run and logged alike.
+    if (pregather or pregathered) and not plain and (feature.iterative or feature.one_shape):
         pre = _pregathered(family, feature, out, pregather, reuse, network=network,
                            scope=scope, subject=subject, trigger=trigger,
                            records=pregathered)
@@ -1533,14 +1536,19 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
                             common=common, data=data, ctx=ctx, network=network, scope=scope,
                             actable=actable, subject=subject, trigger=trigger, asked=asked,
                             records=pre, room=room, lap=lap)
-    records = run_reads(family, check(family, wanted, network=network, scope=scope), scope)
+    # The reads asked for, numbered after the standard reads pass 1 carried (a one-shape
+    # feature's, above), which pass 2 carries again beside them.
+    new = run_reads(family, check(family, wanted, network=network, scope=scope,
+                                  start=len(pre) + 1), scope)
+    records = list(pre) + new
     out["reads"] = records
-    summary = _summary(records)
+    summary = _summary(new)
     # Every request is logged, and every answer to be sent is logged BEFORE pass 2 is asked
-    # (`read_log`, H26): its sizes and digests, never its text. Nothing is sent unlogged.
-    unlogged = _log_sending(out, family, feature, records, network=network, subject=subject,
+    # (`read_log`, H26): its sizes and digests, never its text. Nothing is sent unlogged (the
+    # standard reads were logged before pass 1).
+    unlogged = _log_sending(out, family, feature, new, network=network, subject=subject,
                             trigger=trigger)
-    if not any(r["verdict"] == "run" for r in records):
+    if not any(r["verdict"] == "run" for r in new):
         out["words"] = f"AI analysis: {summary}; second pass not run: no read was run"
         return out
     if unlogged:

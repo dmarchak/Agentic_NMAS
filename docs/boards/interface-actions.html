@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Interface actions board</title>
+<!-- Board for the operator's cost diet, 2026-11-29 (C4388; docs/design/ai-cost-diet.md section 2,
+     items 1 and 2): common changes to an interface with no AI. Artboard A: the Intent tab's
+     Interfaces card, each interface of committed intent with Edit description…, Shut or No shut,
+     and Access VLAN… on an access port, a form open under one row. B: the plan's own card drawn
+     in place under the row (THE plan a model's change builds: an intent change, then its deploy),
+     its hash, a reason and Approve. C: a switch's access and trunk ports, Access VLAN…'s form,
+     and a refusal in place. D: the toolbar assistant answering one of these requests with the
+     form pre-filled, no model asked. Every control and link the built card has is drawn.
+     Self-contained: no external fonts or scripts. Example names and documentation addresses
+     only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--ok-soft:#E7F5EE;--warn:#8A5A00;--warn-soft:#FFF4DB;--danger:#B42318;--danger-soft:#FDECEA;--muted-soft:#E9EBE7;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1040px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1040px;margin:0 auto;background:var(--ground);padding:24px 32px;box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:15px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;color:var(--ink-2);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line-2);padding:6px 8px;vertical-align:top}
+td.slot{background:var(--ground);padding:10px 14px}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 9px;font-size:12.5px;margin:0 2px 2px 0}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.i{display:inline-block;width:14px;height:14px;border:1px solid var(--ink-3);border-radius:50%;font-size:10px;line-height:14px;text-align:center;color:var(--ink-2);margin-right:6px}
+.badge{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;max-width:420px}
+.field input{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.faint{color:var(--ink-3)}.muted{color:var(--ink-2)}.small{font-size:13px}.mono,code{font-family:var(--mono);font-size:12.5px}
+.notice{border-radius:6px;padding:8px 12px;font-size:13px}.notice.bad{background:var(--danger-soft)}
+ol{margin:0;padding-left:20px;font-size:13px}
+.panel{width:440px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.q{align-self:flex-end;background:var(--muted-soft);border-radius:10px;padding:6px 10px;font-size:13px;max-width:340px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Interface actions, with no AI (the cost diet, items 1 and 2)</h1>
+The device page's Intent tab, under the committed document; and the toolbar assistant. Signed off under the Phase 7 mode
+(docs/STANDING_APPROVAL_LOG.md, "Board interface-actions").</div>
+
+<div class="artlabel"><strong>A. The Interfaces card on edge1's Intent tab, Edit description… open under GigabitEthernet3</strong></div>
+<div class="art"><div class="card">
+  <h2>Interfaces</h2>
+  <p class="small">4 interfaces in edge1's committed intent, 1 shut. <span class="muted">Each change here is a plan: previewed, approved by its hash with your reason, then committed to intent and deployed. No AI is asked.</span></p>
+  <p class="small"><strong>▾ The 4 interfaces</strong> <span class="faint">(open by default up to 12; more, closed, opened on a press)</span></p>
+  <table>
+    <tr><th>Interface</th><th>Description</th><th>State</th><th>Mode</th><th>Addresses</th><th></th></tr>
+    <tr><td><code>Loopback0</code></td><td>mgmt identity</td><td><span class="faint">not set</span></td><td>routed</td><td class="small">192.0.2.1 255.255.255.255<br>2001:DB8:1::1/128</td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span></td></tr>
+    <tr><td><code>GigabitEthernet2</code></td><td>to core</td><td><span class="badge warn">shut</span></td><td>routed</td><td class="small">192.0.2.10 255.255.255.0<br>2001:DB8:3::1/64</td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">No shut</span><span class="i">i</span></td></tr>
+    <tr><td><code>GigabitEthernet3</code></td><td>P2P to edge2</td><td><span class="badge ok">no shutdown</span></td><td>routed</td><td class="small">192.0.2.20 255.255.255.254<br>2001:DB8:2:C::1/64</td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span></td></tr>
+    <tr><td colspan="6" class="slot">
+      <div class="field"><label>edge1 GigabitEthernet3's description</label><input value="P2P to edge2"></div>
+      <p><span class="btn primary">Preview the plan</span><span class="i">i</span></p></td></tr>
+    <tr><td><code>GigabitEthernet4</code></td><td><span class="faint">none</span></td><td><span class="faint">not set</span></td><td><span class="faint">not set</span></td><td class="small"><span class="faint">none</span></td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span></td></tr>
+  </table>
+  <p class="callout">Each button is busy on itself while it asks ("Opening…", "Previewing…"); each (i) opens "An interface's common changes, with no AI" on the manual's plan page. Shut and No shut take no value: they draw the plan under the row at once. The card redraws itself when intent changes; a form being typed in or a card under review holds that redraw.</p>
+</div></div>
+
+<div class="artlabel"><strong>B. Preview the plan: the plan's own card in place of the form</strong></div>
+<div class="art"><div class="card">
+  <p class="small"><strong>Change edge1: 2 steps, on Lab.</strong> Make a change: the steps named, in order: 2 steps, run in order, each through its own operation; the first that does not pass stops the plan, and nothing is retried.</p>
+  <ol>
+    <li><strong>Change a device's intent</strong>: edge1's intent: 1 change. interfaces.GigabitEthernet3.description from "P2P to edge2" to "uplink to edge2" <span class="muted">(deploys nothing by itself)</span></li>
+    <li><strong>Deploy a device's intent</strong>: edge1, from this plan's intent change: interface GigabitEthernet3 / description uplink to edge2 / exit</li>
+  </ol>
+  <p class="faint small">The plan is bound to 5f0c…e21a: if any step's own preview moves before you approve, nothing runs.</p>
+  <p class="small">▸ What its hash binds</p>
+  <div class="field"><label>Reason (recorded with the plan and each step)</label><input placeholder="at least three words, recorded with your name"></div>
+  <p><span class="btn primary">Approve the plan on Lab: Change edge1: 2 steps</span><span class="i">i</span></p>
+  <p class="callout">The plan engine's card, unchanged: the same preview, hash, reason and Approve a model's change gets. Approved, it runs and draws its stepper in place, as every plan's card does.</p>
+</div></div>
+
+<div class="artlabel"><strong>C. A switch: Access VLAN… on an access port only, and a refusal in place</strong></div>
+<div class="art"><div class="card">
+  <h2>Interfaces</h2>
+  <p class="small">3 interfaces in sw1's committed intent, 2 access ports. <span class="muted">Each change here is a plan: …</span></p>
+  <table>
+    <tr><th>Interface</th><th>Description</th><th>State</th><th>Mode</th><th>Addresses</th><th></th></tr>
+    <tr><td><code>GigabitEthernet0/3</code></td><td>trunk to sw2</td><td><span class="faint">not set</span></td><td>trunk</td><td class="small"><span class="faint">none</span></td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span></td></tr>
+    <tr><td><code>GigabitEthernet1/0</code></td><td>desk 4</td><td><span class="faint">not set</span></td><td>access, VLAN 10</td><td class="small"><span class="faint">none</span></td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span> <span class="btn">Access VLAN…</span><span class="i">i</span></td></tr>
+    <tr><td colspan="6" class="slot">
+      <div class="notice bad"><strong>No plan built:</strong> the VLAN '5000' is not a whole number from 1 to 4094.</div>
+      <div class="field"><label>sw1 GigabitEthernet1/0's access VLAN</label><input value="5000"></div>
+      <p><span class="btn primary">Preview the plan</span><span class="i">i</span></p></td></tr>
+    <tr><td><code>GigabitEthernet1/1</code></td><td>desk 5</td><td><span class="faint">not set</span></td><td>access, VLAN 20</td><td class="small"><span class="faint">none</span></td>
+      <td><span class="btn">Edit description…</span><span class="i">i</span> <span class="btn">Shut</span><span class="i">i</span> <span class="btn">Access VLAN…</span><span class="i">i</span></td></tr>
+  </table>
+  <p class="callout">Other refusals said the same way, the form drawn again with what was asked: "sw1's committed intent already holds this for GigabitEthernet1/0", an interface intent does not hold (naming those it holds), a description of more than 240 characters or one that reads as a secret.</p>
+</div></div>
+
+<div class="artlabel"><strong>D. The toolbar assistant: one of these requests answered with the form, no model asked</strong></div>
+<div class="art">
+  <div class="panel">
+    <p class="q">Change the description of edge1 GigabitEthernet3 to uplink to edge2</p>
+    <div class="card">
+      <p class="small"><strong>Mercury does this without AI:</strong> Edit description on edge1 GigabitEthernet3. Check it, then preview the plan; nothing changes until you approve it on its card. No model was asked, and nothing was spent.</p>
+      <div class="field"><label>edge1 GigabitEthernet3's description</label><input value="uplink to edge2"></div>
+      <p><span class="btn primary">Preview the plan</span><span class="i">i</span></p>
+    </div>
+    <p class="callout">No meta line (no model, no cost, no call in History) and no "Was this right?": no call was made. Preview the plan draws B's card here, its own id. "shut Gi3 on edge1" draws "Shut edge1 GigabitEthernet3." with Preview the plan alone. A request worded otherwise, a device or interface Mercury does not hold, or Access VLAN… on a port that is not an access port goes to the model as before.</p>
+  </div>
+</div>
+</body>
+</html>

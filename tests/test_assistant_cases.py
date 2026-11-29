@@ -107,23 +107,26 @@ def test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same(worl
     got = _ask([{"n": 2, "q": Q, "screen": SCREEN}], 2, fake)
     assert got["ok"] and got["batch_id"] == "msgbatch_0test", got["detail"]
     (sent,) = fake.created
-    # The press asks prompt v7 since the confidence score (2026-11-29: prompt v7, schema v5, one
-    # shape every pass; v6 was the engineer's role's), so the evaluation measures v7 too.
-    assert [r["custom_id"] for r in sent] == ["a2-assistant-v7-r0", "a2-assistant-v7-r1"]
+    # The press asks prompt v9 since the cost diet (2026-11-29: prompt v9, schema v6, one shape
+    # every pass; v7 was the confidence score's), so the evaluation measures v9 too.
+    assert [r["custom_id"] for r in sent] == ["a2-assistant-v9-r0", "a2-assistant-v9-r1"]
 
     def unmarked(body):
         return dict(body, system=[{k: v for k, v in b.items() if k != "cache_control"}
                                   for b in body["system"]])
-    # Byte for byte, max_tokens included (7b0bb884, the operator 2026-11-16: a press asks the
-    # model's maximum; ruling 13, 2026-11-18: "Size batched evaluations to the model's
-    # maximum"), so an evaluation measures the press's own request.
-    assert live_body["max_tokens"] == profiles.max_output(profiles.TASKS["assistant"]["model"])
+    # Byte for byte, max_tokens included (ruling 13, 2026-11-18: an evaluation measures the
+    # press's own request; the cost diet, 2026-11-29: the assistant's max_tokens its pin's
+    # 2,000, not the model's maximum, press and batch alike, `gateway.asked_tokens`).
+    assert live_body["max_tokens"] == profiles.TASKS["assistant"]["max_tokens"] == 2000
     for r in sent:
         assert r["params"]["messages"] == live_body["messages"]
         assert r["params"]["max_tokens"] == live_body["max_tokens"]
         assert json.dumps(unmarked(r["params"])) == json.dumps(unmarked(live_body))
         assert r["params"]["system"][-1]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
-    assert "cache_control" not in live_body["system"][-1], "a press is sent unmarked (C2261)"
+    # The cost diet (2026-11-29) amends C2261 for the assistant: its press is marked too, the
+    # 5-minute TTL; the batch's is the hour.
+    assert live_body["system"][-1]["cache_control"] == {"type": "ephemeral"}, \
+        "an assistant press carries the cache mark (C2261 amended by the cost diet)"
     for r in got["results"].values():
         assert (r["state"], r["cites"], r["passages"]) == (live["state"], live["cites"],
                                                            live["passages"])

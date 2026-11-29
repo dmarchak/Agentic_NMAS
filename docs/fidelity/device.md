@@ -226,7 +226,8 @@ Compared again 2026-11-25 (Stage 5 step 5, slice 1; the operator's GUI pick of 2
 `9651b4b1c6053939170074a03807f43cedd3504317b483576cce9774f9c0147c`.
 Compared again 2026-11-26 (Stage 5 step 5, C's head): the platform in words and the model sit beside the device's name in its title, muted ("r2 IOS-XE · C8000V"), each one's source and the platform's key on hover; the line under the title keeps the address, the account and the network. Shot in Firefox at 1366. One deviation logged (Stage 5 step 5: the device's kind beside its name). Templates sha256 before:
 `e7b3c511235ad58f52900489f0a1bd303f5c247da2a66435b545c8bf1cd2c660`.
-Templates sha256: `1b6c565c5f8d8356610c742b7e149ecf1fb282f13a29c736fa0440e8ee28d834`
+Compared again 2026-11-29 (the operator's cost diet, C4388; board interface-actions): on the Intent tab, `device.html` draws the Interfaces card (`_interfaces.html`) under the document's section, outside it, when the tab is not editing; the card's regions are compared in tab-intent.md. Nothing else on the page moves and no region's verdict here moved; compared by the template's diff, not by new shots. Templates sha256 before: `1b6c565c5f8d8356610c742b7e149ecf1fb282f13a29c736fa0440e8ee28d834`.
+Templates sha256: `a70a96066854de34915964afd99b5186d6647c39f49f5ca217aed8c46bd0b8a9`
 
 **Hashed again 2026-11-12 for the reopened card's banner** (the operator's F1 smoke test of r3,
 "no "Reopened" label"; his words of 2026-11-11, "Your run, started 13:01"; C3162, C3122, and

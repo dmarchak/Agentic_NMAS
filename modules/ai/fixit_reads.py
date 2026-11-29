@@ -167,9 +167,49 @@ def _own(name: str, words: str, cls) -> RL.Operation:
 
 OWN_READS = tuple(_own(*o) for o in OWN)
 
+#: The ``intent`` read with an optional interface (the operator's cost diet, 2026-11-29,
+#: docs/design/ai-cost-diet.md 2 item 3: "a read returns the part asked"): given one, only that
+#: interface's stanza of the device's committed intent and its hostname, never the whole
+#: document (a router's whole intent was 10,047 characters for one description). The toolbar
+#: assistant's family takes it (`assistant.FAMILY`); AI troubleshooting's keeps `OWN_READS`'
+#: as its committed schema declares it. One read path either way (`_own_read`).
+INTENT_WORDS = ("the device's committed intent (its host vars, secrets as references) and the "
+                "Intent check of its committed golden against it; with an interface (one the "
+                "device's intent holds), that interface's stanza of its intent and the "
+                "device's hostname alone")
+INTENT_SCOPED = RL.Operation(
+    "intent", args={"device": RL.Arg(RL.Text(RR.DEVICE, "a device name"),
+                                     against=_scope_device),
+                    "interface": RL.Arg(RL.Text(RR.IFNAME, "optional: an interface name, for "
+                                                "its stanza alone", most=48),
+                                        required=False)},
+    sends=("local intent {device}",), words=INTENT_WORDS, transport="local")
+#: `OWN_READS` with the interface-scoped ``intent`` in its place.
+OWN_READS_SCOPED = tuple(INTENT_SCOPED if op.name == "intent" else op for op in OWN_READS)
 
-def _own_read(op: str, host: str, scope: dict):
-    """Mercury's own read *op* of *host*, through the evidence pack's builder for it."""
+
+def interface_stanza(network: str, host: str, interface: str) -> dict:
+    """``{"device", "hostname", "interface"}``: *interface*'s stanza of *host*'s committed
+    intent (matched in any of its forms, `ifnames.same_interface`) and the document's hostname;
+    raises naming the interfaces it holds when it holds no such interface. Reads committed
+    intent once a commit (`router_reads._committed`); writes nothing."""
+    from modules.nsot.ifnames import same_interface
+
+    intents, _goldens = RR._committed(network, [host])
+    doc = intents.get(host) or {}
+    items = [i for i in doc.get("interfaces") or [] if isinstance(i, dict)]
+    found = next((i for i in items if same_interface(str(i.get("name") or ""), interface)), None)
+    if found is None:
+        held = [str(i.get("name") or "") for i in items]
+        raise LookupError(f"{interface} is not an interface {host}'s committed intent holds (it "
+                          f"holds {RR._listed(held) if held else 'none'})")
+    return {"device": host, "hostname": str(doc.get("hostname") or host),
+            "interface": dict(found)}
+
+
+def _own_read(op: str, host: str, scope: dict, interface: str = ""):
+    """Mercury's own read *op* of *host*, through the evidence pack's builder for it; the
+    intent of one *interface* alone (`interface_stanza`) when the read names one."""
     import time
 
     from modules import evidence_pack as EP
@@ -177,6 +217,8 @@ def _own_read(op: str, host: str, scope: dict):
     from modules.nsot import listref
 
     network = (scope or {}).get("network") or ""
+    if op == "intent" and interface:
+        return interface_stanza(network, host, interface)
     # The pack's own sections of this device, read seconds before (the operator, 2026-11-16:
     # "the pack's intent and history from values already held, or read once"): its Intent check
     # and its History answer the same read again, never read twice in one investigation.
@@ -336,7 +378,7 @@ def run(op: str, args: dict, requests: list, scope: dict):
     reads engine, `router_reads.run`), a local one through Mercury's own read of it, handed
     exactly the request the check allowed."""
     if op in OWN_OPS:
-        got = _own_read(op, args["device"], scope)
+        got = _own_read(op, args["device"], scope, args.get("interface") or "")
         if op == "golden" or not isinstance(got, dict):
             # The golden is the device's configuration as committed, sent as the
             # configuration class's (masked for secrets as it leaves), never rewritten.

@@ -122,13 +122,17 @@ class TestTheScoresShape:
         assert got and "Pl4nted-Value-7" not in got["basis"], got
 
     def test_prompt_v7_asks_for_it_and_schema_v5_carries_it(self):
+        """v7 and v5 asked for it first; the press now asks v9 and v6 (the cost diet,
+        2026-11-29), which ask and carry it too."""
         from modules.ai import prompts, schemas
-        assert assistant.PROMPT == ("assistant", 7)
-        text = prompts.load(*assistant.PROMPT)["text"]
-        assert '"confidence"' in text and '"score"' in text and '"basis"' in text
-        model = schemas.REGISTRY[("assistant", 5)]
-        assert "confidence" in schemas.schema_for(model)["properties"]
-        assert assistant.loop_feature([]).first == (assistant.PROMPT, model)
+        for prompt, schema in ((7, 5), (9, 6)):
+            text = prompts.load("assistant", prompt)["text"]
+            assert '"confidence"' in text and '"score"' in text and '"basis"' in text, prompt
+            model = schemas.REGISTRY[("assistant", schema)]
+            assert "confidence" in schemas.schema_for(model)["properties"], schema
+        assert assistant.PROMPT == ("assistant", 9)
+        assert assistant.loop_feature([]).first == (assistant.PROMPT,
+                                                    schemas.REGISTRY[("assistant", 6)])
         # Out of range is still an answer (the shape is Mercury's check, not the schema's).
         model.model_validate(dict(words(), no_tool=None, confidence={"score": 101,
                                                                      "basis": BASIS}))

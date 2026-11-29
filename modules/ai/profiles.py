@@ -18,7 +18,8 @@ an answer's ``max_tokens`` is sized per call by the gateway to what the remainin
 for, at most the model's maximum (`max_output`). A pin's ``max_prompt_tokens`` is kept in the
 file (the pin's keys are exact, `PIN_KEYS`) and enforced by nothing; its ``max_tokens`` is the
 stand-in for a task's typical answer until its calls are measured
-(`background.typical_output`). Changing a task's model re-runs the task's recorded cases (their
+(`background.typical_output`), and, for a task of `gateway.PIN_SIZED` alone (the toolbar
+assistant: the operator's cost diet of 2026-11-29), the most every call asks. Changing a task's model re-runs the task's recorded cases (their
 recorded model must be the pinned one: tests/test_ai_gateway.py). The rule: a task runs on the
 cheapest model that meets its floor.
 """

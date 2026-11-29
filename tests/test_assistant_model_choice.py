@@ -171,13 +171,17 @@ class TestWhatIsSent:
 
     def test_opus_thinking_is_sized_by_its_own_maximum_never_the_pins_measured_bound(
             self, world):
-        from modules.ai import background
+        """The model's own maximum, less the assistant's answer size: since the cost diet
+        (2026-11-29) every assistant call asks its pin's 2,000 whichever model (`gateway.
+        PIN_SIZED`), by its pin, never by the pinned model's measured bound."""
+        from modules.ai import profiles
         _answer(world)
-        pinned = background.output_bound("assistant")
         got = _ask(OPUS)
         assert got["state"] == "answered", got
         (req,) = world["sent"]
-        assert req["body"]["max_tokens"] > pinned["tokens"], (req["body"]["max_tokens"], pinned)
+        assert req["body"]["max_tokens"] == profiles.TASKS["assistant"]["max_tokens"] == 2000
+        assert "thinking" not in req["body"] or req["body"]["thinking"] != {"type": "disabled"}, \
+            "Opus thinks: the pin's 2,000 holds a thinking call too"
 
     @pytest.mark.parametrize("feature,model,kind,why", [
         ("assistant", "claude-unknown-1", triggers.PERSON, "is not one of the models"),

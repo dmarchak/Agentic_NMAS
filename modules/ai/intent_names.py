@@ -138,16 +138,23 @@ def definite(kind: str, m, before: str, device: str) -> bool:
 
 
 def interfaces_of(doc: dict) -> list:
-    """The device's interfaces from its committed intent: name, description, shut,
-    switchport mode and access VLAN."""
+    """The device's interfaces from its committed intent: name, description, shut, no
+    shutdown, switchport mode (and ``no switchport``), access VLAN, and the IPv4 and IPv6
+    addresses (the Intent tab's Interfaces card, `interface_actions.rows`, reads them here
+    too: one reader of an interface's state from intent)."""
     out = []
     for i in (doc or {}).get("interfaces") or []:
-        if not i.get("name"):
+        if not isinstance(i, dict) or not i.get("name"):
             continue
+        ipv6 = i.get("ipv6") or []
         out.append({"name": i["name"], "description": str(i.get("description") or ""),
                     "shutdown": bool(i.get("shutdown")),
+                    "no_shutdown": bool(i.get("no_shutdown")),
                     "mode": str(i.get("switchport_mode") or ""),
-                    "access_vlan": str(i.get("switchport_access_vlan") or "")})
+                    "no_switchport": bool(i.get("no_switchport")),
+                    "access_vlan": str(i.get("switchport_access_vlan") or ""),
+                    "ipv4": str(i.get("ipv4") or ""),
+                    "ipv6": [str(a) for a in (ipv6 if isinstance(ipv6, list) else [ipv6])]})
     return out
 
 

@@ -47,6 +47,37 @@ else is refused, and nothing is drawn.
   approved; it is its own approval, on the device's page. The one-time credential is
   Mercury's: minted at Create, never in a plan, never shown to the assistant.
 
+## An interface's common changes, with no AI {#interface-actions}
+
+A device's **Intent** tab lists each interface its committed intent holds, under **Interfaces**:
+its description, its state as intent declares it (shut, no shutdown, or not set: the
+platform's own default), its mode and access VLAN, and its IPv4 and IPv6 addresses. Each row
+offers the common changes, and no AI is asked for any of them:
+
+- **Edit description…** opens a small form under the row, filled with the description intent
+  holds; **Preview the plan** draws the plan.
+- **Shut** (or **No shut**, on a port intent shuts) draws the plan at once. Shut sets
+  shutdown in intent and clears no shutdown; No shut does the reverse. A port whose state is
+  **not set** (intent declares neither) offers both, and each says on hover what it sets.
+- **Access VLAN…**, on an access port only, opens a form with its VLAN (1 to 4094).
+
+Each builds the same plan the assistant's change builds: **Make a change**, two steps. Step 1
+changes the device's intent, its changes computed by applying intent's own patch to the intent
+committed now (the value it holds, and the value it becomes), held to intent's schema and to
+what is committed by the step's own preview; step 2 deploys that intent (the deploy's own plan,
+merge-only). The plan's card draws in place under the row: each step's preview, the plan's hash,
+a reason and **Approve the plan**, as on every plan. Nothing changes until you approve it. While
+a form or a plan is open under a row, a change to intent made elsewhere does not redraw the
+card over it: the card says newer data is waiting. A change intent holds already, an interface
+intent does not hold, a VLAN on a port that is not an access port, or a value longer than the
+change takes (it is never cut) is refused in place, naming what was compared.
+
+Ask the toolbar's **Assistant** for one of these ("change the description of edge1
+GigabitEthernet3 to uplink", "shut Gi3 on edge1", "put Gi1/0 in VLAN 20"), naming a device of the
+network (or with its page open) and one of its interfaces, and it answers **Mercury does this
+without AI** with the same form, filled from your words: no model is asked, nothing is spent,
+and nothing is recorded as a gap in the manual. Anything else goes to the model as before.
+
 ## Intent changes and their deploys, in an incident's fix
 
 An incident's fix is a plan too, approved on the incident's page. Besides Mercury's catalog

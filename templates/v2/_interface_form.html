@@ -1,0 +1,34 @@
+{%- from "v2/_macros.html" import icon, how -%}
+{#- An interface action's small form (board interface-actions; modules/interface_actions.py),
+    drawn in place under its row on the Intent tab's Interfaces card, or in the toolbar
+    assistant's answer pre-filled from the request (no model asked): the one value the action
+    takes (a description, an access VLAN), filled with what intent holds or what was asked.
+    Its submit asks THE plan a model's change builds and draws the plan's own card in place of
+    this form (`c.plan_html`, the plan card's drawing); Shut and No shut take no value and ask
+    their plan at once. A refusal is said in place, naming what was compared. The form, its
+    refusal and the plan's card each hold a live redraw of the card around them
+    (`data-holds-live`): what they show came by the person's request, a typed reason with it. -#}
+{%- set r = c.row or {} -%}
+<div class="ifa-form" data-ifa-form="{{ c.action }}"{% if c.card %} data-card="{{ c.card }}"{% endif %} data-holds-live="review">
+  {%- if c.error %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>No plan built:</strong> {{ c.error }}.</p></div>
+  {%- endif %}
+  {%- if c.plan_html %}
+  {{ c.plan_html }}
+  {%- elif not r %}
+  {%- elif c.action in ('description', 'access_vlan') %}
+  <form class="ifa-fields" hx-get="{{ url_for('device_v2.interface_plan', name=c.device, list=c.list) }}" hx-target="closest .ifa-form" hx-swap="outerHTML">
+    <input type="hidden" name="interface" value="{{ r.name }}"><input type="hidden" name="do" value="{{ c.action }}">{% if c.card %}<input type="hidden" name="card" value="{{ c.card }}">{% endif %}
+    {%- set fid = 'ifa-' ~ (c.card or 'row') ~ '-' ~ r.key ~ '-' ~ c.action %}
+    {%- if c.action == 'description' %}
+    <label class="heal-field" for="{{ fid }}">{{ c.device }} {{ r.name }}'s description<input id="{{ fid }}" name="value" type="text" maxlength="240" autocomplete="off" value="{{ c.value if c.value else r.description }}" placeholder="1 to 240 printable characters"></label>
+    {%- else %}
+    <label class="heal-field" for="{{ fid }}">{{ c.device }} {{ r.name }}'s access VLAN<input id="{{ fid }}" name="value" type="number" min="1" max="4094" step="1" inputmode="numeric" value="{{ c.value if c.value else r.vlan }}"></label>
+    {%- endif %}
+    <span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="plans" hx-disabled-elt="this" title="Previews the plan: the intent change from committed intent, then its deploy; nothing changes until you approve it"><span class="op-idle">Preview the plan</span><span class="op-busy">Previewing…</span></button>{{ how('plans', 'interface-actions', compact=True, op='an interface change') }}</span>
+  </form>
+  {%- elif c.action in ('shut', 'no_shut') %}
+  <p class="small"><strong>{{ c.words }} {{ c.device }} {{ r.name }}.</strong>{% if c.sets %} {{ c.sets }}, then deploys it.{% endif %}</p>
+  <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ url_for('device_v2.interface_plan', name=c.device, list=c.list, interface=r.name, do=c.action, card=c.card or none) }}" hx-target="closest .ifa-form" hx-swap="outerHTML" hx-disabled-elt="this" title="Previews the plan: the intent change from committed intent, then its deploy; nothing changes until you approve it"><span class="op-idle">Preview the plan</span><span class="op-busy">Previewing…</span></button>{{ how('plans', 'interface-actions', compact=True, op='an interface change') }}</span>
+  {%- endif %}
+</div>

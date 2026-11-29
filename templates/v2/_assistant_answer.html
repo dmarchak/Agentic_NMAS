@@ -66,6 +66,15 @@
     {%- endif %}
   </div>
   {%- endif %}
+  {%- elif got.state == 'direct' %}
+  {#- One of the interface actions Mercury does without AI (the operator's cost diet,
+      2026-11-29; modules/interface_actions.py): the request answered with the action's own
+      form, pre-filled from it, no model asked and nothing spent. Its submit draws THE plan a
+      model's change builds, on the plan's own card, approved by its hash or not. -#}
+  {%- set d = got.direct %}
+  <div class="asst-handoff" data-direct="{{ d.action }}"><p class="small"><strong>{{ got.detail }}:</strong> {{ d.words | replace('…', '') }} on {{ d.device }} {{ d.interface }}. Check it, then preview the plan; nothing changes until you approve it on its card. No model was asked, and nothing was spent.</p>
+    {% with c={"device": d.device, "list": d.network, "action": d.action, "row": {"name": d.interface, "key": d.key, "description": "", "vlan": ""}, "value": d.value, "words": d.words, "error": "", "card": d.card} %}{% include "v2/_interface_form.html" %}{% endwith %}
+  </div>
   {%- elif got.state == 'not_covered' %}
   <p class="small"><strong>{{ got.detail }}</strong> It is recorded as a gap in the manual.{% if got.passages %} The nearest it holds: {% for c in got.passages[:3] %}<a href="{{ c.link }}">{{ c.page }} › {{ c.heading }}</a>{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}</p>
   {%- elif got.state == 'plan_dropped' %}
