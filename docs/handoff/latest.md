@@ -3,10 +3,14 @@
 ## The session of 2026-11-29 18:19 UTC to 2026-11-30 09:30 UTC: read this first
 
 - **Last, 08:24 UTC (01:24 Denver): Stage 5 step 6 deployed, 4b59693f** (SMOKE OK, Default in
-  dry run, 0 tracebacks; GitHub run #2415 pending at the handoff: read it first). Thirteen
+  dry run, 0 tracebacks; GitHub run #2415 on it **success**, read 08:38 UTC; scheduled jobs
+  none failing). C4398 raised (C: four pages' own words for a missing integration). Thirteen
   pages say their state as the sentence under the title, no box; `not_read_yet` has a sentence
   and a words form (the first gate refused three pages' own never-read words, the one-home
-  scan). What is left of step 6, each with its reason: design/review/index.md.
+  scan). What is left of step 6, each with its reason: design/review/index.md. Templates'
+  sentence was looked at and not started: its counts are re-read live inside the table partial
+  (C516), so a sentence under the title needs the page head to update with it; decide that
+  first.
 - **State (read 2026-11-30 ~06:1x UTC).** The host ran **9dac3d02** until 08:24 UTC (SMOKE OK,
   Default in dry run). Main is 462c063b2 (the probe's stop text; a script, not deployed) plus this handoff's
   docs commit. CI green on every run read (#2406 to #2408 and later). mutation-nightly #123
