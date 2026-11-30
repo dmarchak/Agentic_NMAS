@@ -49,6 +49,13 @@ and the next session unblocks the item and moves the entry to Answered.
   (v6 cost $0.09 and $4.28) with a $6 cap, reading accuracy against v6 and how often each states a score;
   (b) deploy and watch Was this right?; (c) hold v7 back until measured. **Recommendation:**
   (a): the same cases tell whether asking for a score cost any accuracy.
+- **Answered 2026-11-29 ~18:2x UTC, the operator's words:** "approved, cap $6 (Haiku and Opus).
+  Run it after ai-read-forms lands". **Done 2026-11-30 ~04:1x UTC** on 794e2c4ac with prompt
+  v10 (v7's score with the diet and the read forms): the 20 pressed cases, graded blind against
+  v6: Opus 14 pass / 4 partly / 1 fail (v6 14/4/2), Haiku 8/3/8 (v6 8/5/7), no invented fact
+  found, every plan stopped at approval; $0.0141 (Haiku) and $0.877 (Opus), $0.89 of the $6;
+  confidence stated on 13 of 29 Haiku calls and 19 of 33 Opus calls (median 85). Report:
+  ~/Documents/nmas-reports/assistant-eval-2026-11-30/REPORT.md. Found: C4396, C4397.
 
 ### gate-browser-path
 

@@ -550,17 +550,31 @@ def test_a_tick_changed_draws_the_card_again_and_the_button_sends_it_in_a_real_b
         try:
             b.go(srv.url("/v2/help/telemetry-resubscribe"))
             b.wait_for("return !!window.htmx && !!document.body", 15)
-            b.js("window.__settled = 0; document.addEventListener('htmx:afterSettle',"
-                 " function () { window.__settled++; }); return 1")
+            b.js("window.__settled = 0; window.__asked = 0;"
+                 " document.addEventListener('htmx:afterSettle',"
+                 " function () { window.__settled++; });"
+                 " document.addEventListener('htmx:beforeRequest',"
+                 " function () { window.__asked++; }); return 1")
 
             def drawn(act, subs):
                 """*act* done, and the card it draws SETTLED: htmx gives a swapped-in control
                 its trigger in the settle step, 20 ms after the swap, so a tick made on a
-                card whose label is already drawn can be one the page does not hear yet."""
-                b.js("window.__settled = 0; return 1")
+                card whose label is already drawn can be one the page does not hear yet.
+                C4395 (a miss under the gate's load, three passes of three alone): a miss
+                says whether the act sent a request, how many settles came, and the label
+                then, so the slow side can be told."""
+                b.js("window.__settled = 0; window.__asked = 0; window.__t0 = Date.now();"
+                     " return 1")
                 act()
-                b.wait_for("return window.__settled > 0 && "
-                           f"{label} === \"Re-subscribe r2's telemetry ({subs})\"", 15)
+                try:
+                    b.wait_for("return window.__settled > 0 && "
+                               f"{label} === \"Re-subscribe r2's telemetry ({subs})\"", 15)
+                except AssertionError as exc:
+                    seen = b.js("return [window.__asked, window.__settled,"
+                                f" {label}, Date.now() - window.__t0]")
+                    raise AssertionError(
+                        f"{exc}; after the act: {seen[0]} request(s) sent, {seen[1]} "
+                        f"settle(s), the label {seen[2]!r}, {seen[3]} ms") from exc
 
             def tick():
                 b.click('#resub-r2 input[name="sub"][value="101"]')
