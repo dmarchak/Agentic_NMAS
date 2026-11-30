@@ -12,7 +12,8 @@
   (C516), so a sentence under the title needs the page head to update with it; decide that
   first. Walked on the host after the deploy (read-only GETs, 08:57 UTC): all twelve changed
   pages 200; SDN › Switches still draws its no-export state in a box (C4399, the next step 6
-  slice, small).
+  slice, small). Needs attention on the host at 09:14 UTC: no CRITICAL row; Default 9 items,
+  the worst a warning. CI green through #2419 (b3a1a208, the last push).
 - **State (read 2026-11-30 ~06:1x UTC).** The host ran **9dac3d02** until 08:24 UTC (SMOKE OK,
   Default in dry run). Main is 462c063b2 (the probe's stop text; a script, not deployed) plus this handoff's
   docs commit. CI green on every run read (#2406 to #2408 and later). mutation-nightly #123
