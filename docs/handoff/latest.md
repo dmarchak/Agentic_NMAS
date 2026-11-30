@@ -1,6 +1,40 @@
-# Handoff: the operator's six answers built, Keep device, the port rule, the assistant's confidence (2026-11-29, 02:30 Denver)
+# Handoff: the operator's walk done, the cost diet, the AI's reads by each device's grammar (2026-11-30, 02:30 Denver)
 
-## The night of 2026-11-29, 00:3x to 09:30 UTC: read this first
+## The session of 2026-11-29 18:19 UTC to 2026-11-30 09:30 UTC: read this first
+
+- **State (read 2026-11-30 ~06:1x UTC).** The host runs **9dac3d02** (SMOKE OK, Default in dry
+  run). Main is 462c063b2 (the probe's stop text; a script, not deployed) plus this handoff's
+  docs commit. CI green on every run read (#2406 to #2408 and later). mutation-nightly #123
+  (Sunday's, 7.5 h late) **success**, the first green since C4355's carried verdicts;
+  coverage-nightly green; scheduled jobs: none failing.
+- **Deployed today, each through the capped gate:** de8794333 (C4384 a description-then-deploy
+  plan runs; C4385 a fix's mode lowered by one press; C4381 the gate's Firefox), e2c7e69a0
+  (C4386 plan refusals in plain words; C4383 confidence on every answer; C4387 a fix's repeated
+  check collapsed), d8220c83 (C4388 the cost diet and an interface's common changes with no AI:
+  the Intent tab's Interfaces card), 794e2c4ac (C4382, C4389, C4391: the AI's `show` judged by
+  each platform's captured CLI grammar, narrowed by shape; one retry; prompt v10), 9dac3d02
+  (C4397 an answer citing a read that ran is answered).
+- **The operator's walk:** done ("walk done"). Step 2 failed and was fixed (C4384); step 8 found
+  no way back from Automatic (C4385); the operator set "BPDU guard recovery (any port)" Manual
+  19:55 UTC; its repeated check collapsed to version 2 (C4387).
+- **Measured:** the assistant's cost (docs/design/ai-cost-diet.md section 1: 64% of a $0.38
+  change was manual passages); prompt v10 on the 20 pressed cases, graded blind against v6
+  (Opus 14/4/1, Haiku 8/3/8; $0.0141 and $0.877; $0.90 of the operator's $6 spent in all;
+  report outside the repository, ~/Documents/nmas-reports/assistant-eval-2026-11-30/REPORT.md).
+- **The PC froze from memory at ~20:13 UTC** (three agents testing at once). The rule since,
+  in memory (agent-concurrency-memory): every test run and gate through
+  `flock ~/.cache/nmas-test-run.lock` and a capped scope (`scripts/nmas-workers --beside`, or
+  `~/Documents/nmas-reports/capped-gate.sh … -- scripts/nmas-gate …`); at most two agents, one
+  a builder; nothing under 14 GiB free. Every gate after it ran capped, peak about 9.5 GB, no
+  OOM.
+- **Open, for the next session:** C4390 (the probe's stops: intermittent; the next stop's
+  masked text is now recorded by itself); C4395 (a browser test missing under the gate's load:
+  its miss now prints what it saw); C4392, C4393, C4394, C4396 (C, recorded); the NetBox
+  source-of-truth plan parked by the operator (no work until they say).
+- **Waiting on the operator:** next week's plan, drafted (docs/plan/week-2026-11-30.md), for
+  their review; OPERATOR.md has nothing else open.
+
+## The night of 2026-11-29, 00:3x to 09:30 UTC
 
 - **State (read 07:4x UTC, 00:4x Denver).** The host runs 02cf9b51 since 07:45 UTC (gate
   green; SMOKE OK; every page 200; 0 tracebacks; Default in dry run). Main is 02cf9b51 plus
