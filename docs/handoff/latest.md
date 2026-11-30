@@ -10,7 +10,9 @@
   scan). What is left of step 6, each with its reason: design/review/index.md. Templates'
   sentence was looked at and not started: its counts are re-read live inside the table partial
   (C516), so a sentence under the title needs the page head to update with it; decide that
-  first.
+  first. Walked on the host after the deploy (read-only GETs, 08:57 UTC): all twelve changed
+  pages 200; SDN › Switches still draws its no-export state in a box (C4399, the next step 6
+  slice, small).
 - **State (read 2026-11-30 ~06:1x UTC).** The host ran **9dac3d02** until 08:24 UTC (SMOKE OK,
   Default in dry run). Main is 462c063b2 (the probe's stop text; a script, not deployed) plus this handoff's
   docs commit. CI green on every run read (#2406 to #2408 and later). mutation-nightly #123
