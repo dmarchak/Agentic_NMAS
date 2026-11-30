@@ -24,7 +24,9 @@ Compared again 2026-11-26 (Stage 5 step 6): the repository's header (what is unc
 `d4ddc460c2d9807a67190a32260f3849ff2ae7c18739c20b98debf86b5c369f5`.
 Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not set up, it links the network's own Integrations tab (`integrations_link`: "Settings › <network> › Integrations"), where it said "(Settings › Integrations › Kea)" or similar in plain text. Every verdict unchanged. Templates sha256 before:
 `47a5b9a6621c767710e2cf726b3a35ca7cc8fb0232a68f294c87e7c4444a9440`.
-Templates sha256: `990fe157180670305f71ccb98fb56941a06e014e79aa17f50d2fa64b40db6c22`
+Compared again 2026-11-30 (Stage 5 step 6, the survey's Syslog line: "one banner", "The logs reader", "reads Loki"): with nothing to count, the view's answer is the sentence under its title in plain words, never a box: "Syslog by device: not counted yet. Mercury counts each device's lines every 5 minutes, and this view fills itself when it has.", or "Syslog by device can't be shown: Loki is not configured for this network. Set its log store in Settings › <network> › Integrations" (a link); a store that cannot be read is the shared red alert ("What Mercury last read of the log counts cannot be read: …"). The board draws none of these states; the counted view does not move. Compared by the template's diff and the view's tests, not a new shot. Templates sha256 before:
+`990fe157180670305f71ccb98fb56941a06e014e79aa17f50d2fa64b40db6c22`.
+Templates sha256: `66aa56d1e9cc514f26c93d019494d416c7185e7efceb48f2cb615b9c71daf6eb`
 (2026-11-12, the two comparisons below merged: the tail slice's stale line and local times'
 clock in the same `_logs_view.html` line pair, each kept; their own hashes were
 `e82b7456ce24c06e6e712faabf681e0424e15c73f85b7e574c283c0001349b10` (the tail slice) and

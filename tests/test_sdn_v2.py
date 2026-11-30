@@ -235,6 +235,41 @@ class TestControllers:
         assert ">Add one in Settings › Integrations</a>." in html
         assert "sdn-sum" not in html and "sdn-ctl" not in html, "and nothing else drawn"
 
+    def test_the_empty_state_is_the_sentence_under_the_tabs(self, lab):
+        """Stage 5 step 6 (the survey's SDN line: "make the banner the sentence under the
+        title"): on Controllers, Flows and Responses, a network with no controller is said in
+        the page's sentence under its tabs, never a box; a view asks no controller."""
+        import re
+        sent = len(lab["sessions"]["session"].sent)
+        for path, words in (("/v2/sdn?list=Branch", "No SDN controller is connected to this "
+                             "network."),
+                            ("/v2/sdn/flows?list=Branch", "No SDN controller is connected to "
+                             "this network."),
+                            ("/v2/sdn/responses?list=Branch", "No SDN controller is connected "
+                             "to Branch, so its loop has nothing to watch.")):
+            _r, html = get(lab, path)
+            said = re.search(r'<p class="doc-summary sdn-empty" data-said>(.*?)</p>', html, re.S)
+            assert said and said.group(1).startswith(words), (path, html[-2000:])
+            assert said.start() > html.index('class="tabs sdn-tabs"'), (path, "under the tabs")
+            assert "notice-muted sdn-empty" not in html, path
+        assert len(lab["sessions"]["session"].sent) == sent, "a page view asks no controller"
+
+    def test_responses_draws_its_sections_with_no_box(self, lab):
+        """Stage 5 step 6 (the survey's Responses line: "unbox Incidents and Mode"): each of
+        Responses' sections is the region's own, which the stylesheet draws with no box, a rule
+        above it; a view asks no controller."""
+        import re
+        sent = len(lab["sessions"]["session"].sent)
+        _r, html = get(lab, "/v2/sdn/responses?list=Default")
+        drawn = re.findall(r'<section class="card (sdn-[a-z]+)"', html)
+        assert {"sdn-incs", "sdn-mode", "sdn-loop", "sdn-rules"} <= set(drawn), drawn
+        with open("static/css/nmas-v2.css", encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"(#sdn > \.card\.sdn-incs,[^{]*)\{([^}]*)\}", css)
+        assert rule and "background: none" in rule.group(2) and "border: 0" in rule.group(2)
+        assert all(f"#sdn > .card.{k}" in rule.group(1) for k in drawn), (drawn, rule.group(1))
+        assert len(lab["sessions"]["session"].sent) == sent, "a page view asks no controller"
+
     def test_a_network_with_none_names_the_network_that_has_one(self, lab):
         """C2325 (the operator's walk, 2026-11-03: SDN opened on a network with no controller
         drew an empty loop): Branch has none and Default has one, a click away, on the same

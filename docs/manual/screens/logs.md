@@ -39,11 +39,13 @@ configuration text; the heartbeat lines are left out.
 - **Older than 15 minutes** opens History › Query's Syslog by device with the same filters.
   **Open these lines on Logs** there comes back here filtered to that device, and says so.
 
-When the log store cannot be read, the page says so: it has not been read yet (Mercury reads it
-every 5 seconds), what Mercury last read of it cannot be read (nothing is drawn rather than
-lines that may be wrong), no log
-store is configured or applies to the network (its Loki card in Settings), or the last read
-failed, which shows the error and its time over the last window that was read.
+When there is nothing to draw, the sentence under the title says why: **Live device logs have
+not been read yet** (and why the last attempt failed, if it did; Mercury reads them every 5 seconds, and the page fills itself when it has), or
+**Live device logs can't be shown** because no log store is configured for the network, with a
+link to the network's Settings › Integrations, where its Loki is set. When what Mercury last
+read of the log store cannot be read, a red notice says so (nothing is drawn rather than lines
+that may be wrong); when the last read failed, the page shows the error and its time over the
+last window that was read.
 
 ## Syslog by device {#syslog-by-device}
 
@@ -67,9 +69,12 @@ Asking Loki for months of counts on every visit would take tens of seconds, and 
 most 30 days at a time. A line is the device's when it names the device in its own syslog origin
 (as the device page's Logs tab matches it); a line from a name that is not one of this
 network's devices is counted apart, below the table, and a line whose fields name no device or
-no mnemonic is counted by the reader but not drawn on this view. The heartbeat lines are left out. When the reader has not counted yet, or
-its store cannot be read, or no log store applies, the view says so and draws no counts; when
-its last read failed, it draws the last good counts and says when they were read.
+no mnemonic is counted by the reader but not drawn on this view. The heartbeat lines are left out. When nothing has been counted yet
+(**Syslog by device: not counted yet**; Mercury counts every 5 minutes), or no log store is
+configured for the network (**Syslog by device can't be shown**, with a link to its Settings ›
+Integrations), the sentence under the title says so and no counts are drawn; when what Mercury
+last counted cannot be read, a red notice says so; when its last read failed, it draws the last
+good counts and says when they were read.
 
 ### What the range can hold {#coverage}
 

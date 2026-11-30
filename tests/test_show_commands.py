@@ -112,6 +112,25 @@ class TestThePick:
         assert "2 devices" in html and ">r3<" in html and ">r9<" in html
         assert "Nothing here changes a device" in html
 
+    @pytest.mark.parametrize("loki", [True, False])
+    def test_what_the_logging_test_sends_is_its_button_s_help(self, sc, monkeypatch, loki):
+        """Stage 5 step 6 (the survey's Show commands line: "the logging-path test's words into
+        its button's help"): what Test the logging path sends is its button's hover, after the
+        reason when it cannot run, never a paragraph under the form; drawing it asks no device."""
+        monkeypatch.setattr("modules.nsot.logging_path.loki_configured", lambda: loki)
+        _r, html = _get(sc, "/v2/show-commands?list=Lab")
+        raw = sc["client"].get("/v2/show-commands?list=Lab").get_data(as_text=True)
+        button = re.search(r'<button type="submit" class="btn" data-op="logging-path"[^>]*>',
+                           raw).group(0)
+        title = html_mod.unescape(re.search(r'title="([^"]*)"', button).group(1))
+        assert "MERCURY-LOGTEST and the test's id" in title, title
+        assert "changes no configuration" in title, title
+        assert title.startswith("Sends each chosen device") if loki else \
+            title.startswith("Loki is not configured"), title
+        foot = html[html.index('class="sc-ft"'):html.index('id="sc-run"')]
+        assert "MERCURY-LOGTEST" not in foot and "Every command must pass" in foot, foot
+        assert sc["fleet"].sent == [], "drawing the page asks no device"
+
     def test_a_filter_narrows_the_devices_and_the_fingerprint_moves(self, sc):
         _r, html = _get(sc, "/v2/show-commands/pick?list=Lab&q=r3")
         assert "1 device" in html and ">r3<" in html and ">r9<" not in html

@@ -20,6 +20,7 @@ Compared again 2026-11-27 (Stage 5 step 6, the survey's Switches line, "merge th
 `69caafafa78ee64dc64ef6215cdd5c00b9be5669fb1c1832a4742cea078774ac`.
 Compared again 2026-11-27, the same day: the controller's link corrected to Settings › Integrations (the network's SDN card), where the Controllers tab itself says a controller is added, in place of SDN › Controllers; its words "connected to", as the Controllers tab's. Templates sha256 before:
 `00197ca7868cc26c5435d2b0c0ac9ebcfdba41d90edf605e00269822fb549306`.
+Compared again 2026-11-30 (Stage 5 step 6, the same layout pattern as SDN's other tabs): the switches, grouped, and the OpenFlow templates are drawn with a rule above each and no box (the stylesheet's `#sdn > .card.of-switches, #sdn > .card.of-templates`); an operation's card keeps its box; the templates are unchanged, so their hash is too. Every region's content and order unchanged; artboard A's card frames are the deviation logged ("SDN › Switches as sections").
 Templates sha256: `838b5ea57d02794eca9fe4da3b35cd1b9a21f6d2f85a053c45706f2d77a150e3`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the

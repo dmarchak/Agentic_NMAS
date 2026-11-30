@@ -291,7 +291,7 @@ def test_why_it_inherits_is_the_owner_line_s_hover_said_once(web):
     """Stage 5 step 6 (each fact once): why a network uses another's Kea is the owner line's
     hover, where it followed the line in small type and said the same thing again."""
     html = web["client"].get("/v2/dhcp?list=Branch").get_data(as_text=True)
-    line = re.search(r'<div class="notice notice-muted dh-owner"[^>]*>(.*?)</div>', html, re.S)
+    line = re.search(r'<p class="doc-summary dh-said" data-said>(.*?)</p>', html, re.S)
     assert line, html[:3000]
     strong = re.search(r'<strong title="([^"]+)">Branch uses Default', line.group(1))
     assert strong and strong.group(1), line.group(1)
@@ -307,7 +307,7 @@ def test_the_owner_s_page_draws_its_controls_and_no_owner_line(web, tab):
     """Control: Default's own page draws its Add (the fixture holds no Mercury subnet, so the
     subnets tab has none to draw) and no "uses <owner>'s Kea"."""
     html = web["client"].get(f"/v2/dhcp?list=Default&tab={tab}").get_data(as_text=True)
-    assert "dh-owner" not in html
+    assert not re.search(r"uses \w+(&#39;|')s Kea", html), "no owner line"
     assert [u for u in _write_links(html) if "op=add" in u], _write_links(html)
 
 

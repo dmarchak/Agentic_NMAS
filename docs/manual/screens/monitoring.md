@@ -56,7 +56,8 @@ Every device against every monitoring section, read from each device's committed
 line above the grid gives the answer first: how many devices are fully covered, how many
 templates are missing, and how many are not reporting.
 
-Each cell is an icon. Hover over it to see why:
+Each cell is an icon. Hover over it to see why. The legend under the grid names each mark on
+one line; hover a mark there for what it means and what a click on its cell opens:
 
 - **A tick:** configured.
 - **A quiet ring:** not configured.

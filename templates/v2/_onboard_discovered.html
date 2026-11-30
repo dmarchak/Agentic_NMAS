@@ -18,12 +18,15 @@
   <a class="tab on" aria-current="page" href="{{ url_for('onboard_v2.page', list=g.list) }}">Discovered{% if g.state == 'ok' %} ({{ g.total }}){% endif %}</a>
 </nav>
 
+{#- Stage 5 step 6 (the survey's Discovered line: "banner only"): with nothing to draw, the
+    page's sentence under its tabs says why, never a box; a store that cannot be read stays its
+    red alert. -#}
 {%- if g.state == 'never' %}
-{{ not_read_yet("The DHCP server's requests from unknown devices", '30 seconds', g.failed, plural=True) }}
+{{ not_read_yet("Unknown devices' requests to the DHCP server", '30 seconds', g.failed, plural=True, form='sentence') }}
 {%- elif g.state == 'unreadable' %}
 {{ read_unreadable("the DHCP server's requests", g.why, 'Nothing is drawn rather than a list that may be wrong.') }}
 {%- elif g.state in ('not_configured', 'not_applicable') %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ g.why }}: there is no DHCP server to read here (its Kea card, on {{ integrations_link(g.list) }}).</p></div>
+<p class="doc-summary" data-said>Unknown devices can't be listed: {{ g.why }}.{% if g.state == 'not_configured' %} Set its Kea in {{ integrations_link(g.list) }}.{% endif %}</p>
 {%- else %}
 {%- set r = g.range %}
 <section class="card dv-sum" aria-label="Summary">

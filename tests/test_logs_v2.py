@@ -309,9 +309,37 @@ def test_a_refused_filter_says_why_and_asks_nothing(web, monkeypatch):
 
 
 @pytest.mark.parametrize("value,ok,words", [
-    (None, True, "The logs reader has not counted yet"),
+    (None, True, "Syslog by device: not counted yet"),
     ({"configured": False}, True, "Loki is not configured for this network"),
 ])
 def test_each_state_has_its_words(web, value, ok, words):
     _store(value, ok)
     assert words in _get(web)
+
+
+def test_with_nothing_to_count_its_sentence_says_why_under_the_title(web):
+    """Stage 5 step 6, the survey's Syslog line ("one banner"; "say 'Not read yet' under the
+    title"): never counted, or with no log store, the view's answer is the sentence under its
+    title in plain words (never "the logs reader", "reads Loki"), with where to set the store
+    as a link, and no box says it again; drawing it writes nothing."""
+    _store(None, ok=False)
+    html = _get(web)
+    said = re.search(r'<p class="doc-summary" data-said data-not-read>(.*?)</p>', html, re.S)
+    assert said and said.start() > html.index("</h2>"), "the sentence under the title"
+    assert said.group(1) == ("Syslog by device: not counted yet, the last attempt failed (Loki "
+                             "could not be asked). Mercury counts each device's lines every 5 "
+                             "minutes, and this view fills itself when it has.")
+    assert "notice-warn" not in html and "logs reader" not in html and "reads Loki" not in html
+    path = reader_job.store_path("logs-summary")
+    _store({"configured": False})
+    with open(path, "rb") as fh:
+        kept = fh.read()
+    html = _get(web)
+    from modules import logs_page
+    why = logs_page.stored("Lab")["why"]
+    assert (f'<p class="doc-summary" data-said>Syslog by device can\'t be shown: {why}. Set its '
+            'log store in <a href="/v2/settings/network/Lab?tab=integrations" '
+            'data-set-integration>Settings › Lab › Integrations</a>.</p>') in html
+    assert "notice-warn" not in html and "no logs to ask here" not in html
+    with open(path, "rb") as fh:
+        assert fh.read() == kept, "drawing it wrote nothing"

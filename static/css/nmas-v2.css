@@ -1669,6 +1669,11 @@ section.card.apply.apply-empty > .cov-head { font-size: 16px; font-weight: 400; 
 #profile.card.prof { background: none; border: 0; border-top: 1px solid var(--line);
   border-radius: 0; padding: 14px 0 10px; }
 #profile.card.prof > .prof-hd h2 { font-size: 19px; font-weight: 700; }
+/* Monitoring › IP SLA's parts likewise (Stage 5 step 6, the same layout pattern as Profile and
+   Coverage beside it): the policy, probes not on their device, re-tunes and suggestions, no
+   box; Decline…'s card keeps its own. */
+.tab-body > section.card.ipsla { background: none; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; padding: 14px 0 10px; }
 /* Show commands' parts as sections of C's document (Stage 5 step 6): no box. */
 #sc-pick.card, #sc-runs.card { background: none; border: 0; border-top: 1px solid var(--line);
   border-radius: 0; padding: 14px 0 10px; }
@@ -1688,6 +1693,14 @@ section.card.apply.apply-empty > .cov-head { font-size: 16px; font-weight: 400; 
    editor opened in its place (`_intent_edit.html`) keeps its own. */
 #tab-body > #intent.card.intent { background: none; border: 0; border-top: 1px solid var(--line);
   border-radius: 0; padding: 10px 0 0; }
+/* The Logs tab likewise (Stage 5 step 6, the survey's device Logs line: "unbox"): its
+   heartbeat line, then the lines, no box. */
+#tab-body > #logs.card.logs { background: none; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; padding: 10px 0 0; }
+/* The NetBox tab likewise (Stage 5 step 6, the survey's device NetBox line: "unbox"): the
+   record, then what NetBox lacks of the golden, no box; Import's card keeps its own. */
+#tab-body > #netbox.card.netbox-rec { background: none; border: 0;
+  border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 0; }
 /* Source of truth › NetBox as C's document (Stage 5 step 6): its sentence, then Connection and
    Networks as sections, no box. */
 #netbox-state.card, #netbox-networks.card { background: none; border: 0; border-top: 1px solid var(--line);
@@ -2964,6 +2977,12 @@ a.topo-ent:hover { background: var(--hover); }
 .dh-tabs { margin-top: 2px; }
 .dh-sec { display: flex; flex-direction: column; gap: 10px; }
 .dh-sec h2 { margin: 0; font-size: 16px; font-weight: 600; }
+/* DHCP as sections (Stage 5 step 6, the same layout pattern as the device tabs and SDN): the
+   counts with their tabs, and the tab's table, each a rule above it and no box; a change's card
+   opened in place (a wrapper with no heading of its own, or the card inside a section) keeps
+   its box. */
+#dhcp > .card.dh-sum, #dhcp > .card.dh-sec[aria-labelledby] { background: none; border: 0;
+  border-top: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
 .dh-scroll { overflow-x: auto; }
 /* Board A keeps its tables whole and scrolls them in their box: a date or an address never
    breaks mid-way, and a phone scrolls the table rather than crushing its columns. */
@@ -3409,6 +3428,16 @@ summary.lq-chip::-webkit-details-marker { display: none; }
    table of one-line rows (severity, rule, source, switches, age, AI verdict, proposed), each
    a <details> whose detail opens on expand; at phone width each row wraps to two lines. */
 .sdn-incs { padding: 0; display: flex; flex-direction: column; }
+/* SDN › Responses as sections (Stage 5 step 6, the survey's Responses line: "unbox Incidents
+   and Mode"): incidents, link failures, the mode, the loop, the rules and what each switch can
+   do, a rule above each and no box; a response's preview keeps its own card. */
+#sdn > .card.sdn-incs, #sdn > .card.sdn-links, #sdn > .card.sdn-mode, #sdn > .card.sdn-loop,
+#sdn > .card.sdn-rules, #sdn > .card.sdn-caps { background: none; border: 0;
+  border-top: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
+/* SDN › Switches likewise (Stage 5 step 6): the switches, grouped, and the OpenFlow templates,
+   a rule above each and no box; a group and an operation's card keep theirs. */
+#sdn > .card.of-switches, #sdn > .card.of-templates { background: none; border: 0;
+  border-top: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
 .sdn-inc-find { padding: 10px 18px 4px; }
 .sdn-inc-sum { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .sdn-inc-sum .chip-link { text-decoration: none; border-radius: 10px; }
@@ -3696,6 +3725,11 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
    help directly under it, then the actions. */
 .pol-field textarea { width: 100%; resize: vertical; }
 .pol-help { margin: 4px 0 8px; }
+/* Describe a policy and Committed policies as sections (Stage 5 step 6, the survey's Policies
+   line: "the form as a section"): a rule above each, no box; the preview drawn in #pol-op keeps
+   its own card. */
+.sdn-policies > .pol-describe.card, .sdn-policies > .pol-committed.card { background: none;
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 10px; }
 .heal-kind-pick { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .heal-kind-pick .set-switch, .heal-events .set-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
 .heal-events { display: flex; flex-wrap: wrap; gap: 4px 14px; }

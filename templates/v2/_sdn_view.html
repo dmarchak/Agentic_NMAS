@@ -27,19 +27,21 @@
 {%- macro elsewhere_links(names, endpoint) -%}
 {%- if names %} {{ names | length }} other network{{ 's' if names | length != 1 }} {{ 'have' if names | length != 1 else 'has' }} one: {% for n in names %}<a class="sdn-elsewhere" href="{{ url_for(endpoint, list=n) }}">Open {{ n }}'s SDN</a>{{ ', ' if not loop.last }}{% endfor %}.{% endif %}
 {%- endmacro %}
-{#- Every instant its builders wrote into its words is drawn by the clock (C3290). -#}
+{#- Every instant its builders wrote into its words is drawn by the clock (C3290). A network
+    with no controller is said in the page's sentence under its tabs, never a box (Stage 5 step
+    6, the survey's SDN line: "make the banner the sentence under the title"). -#}
 {%- filter times %}
 {%- if g.tab == 'apps' %}
 {% include "v2/_sdn_apps.html" %}
 {%- elif g.tab == 'responses' %}
 {%- if no_controller %}
-<div class="notice notice-muted sdn-empty" role="status">{{ icon('info', 16) }}<p>No SDN controller is connected to {{ g.network }}, so its loop has nothing to watch.{{ elsewhere_links(elsewhere, here_tab) }} <a href="{{ settings_url }}">Add one in Settings › Integrations</a>.</p></div>
+<p class="doc-summary sdn-empty" data-said>No SDN controller is connected to {{ g.network }}, so its loop has nothing to watch.{{ elsewhere_links(elsewhere, here_tab) }} <a href="{{ settings_url }}">Add one in Settings › Integrations</a>.</p>
 {%- endif %}
 {% include "v2/_sdn_responses.html" %}
 {%- elif g.listed == 'unreadable' %}
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ g.network }}'s controller connections could not be read: {{ g.listed_error }}. Nothing is drawn as known.</p></div>
 {%- elif not g.controllers %}
-<div class="notice notice-muted sdn-empty" role="status">{{ icon('info', 16) }}<p>No SDN controller is connected to this network.{{ elsewhere_links(elsewhere, here_tab) }} <a href="{{ settings_url }}">Add one in Settings › Integrations</a>.</p></div>
+<p class="doc-summary sdn-empty" data-said>No SDN controller is connected to this network.{{ elsewhere_links(elsewhere, here_tab) }} <a href="{{ settings_url }}">Add one in Settings › Integrations</a>.</p>
 {%- else %}
 {%- set rd = g.read %}
 {%- if rd.state == 'unreadable' %}

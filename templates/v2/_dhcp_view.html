@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, not_read_yet, read_unreadable, icon, badge, stamp, info, how, clock -%}
+{%- from "v2/_macros.html" import read_unreadable, icon, badge, stamp, info, how, clock -%}
 {#- The DHCP page's region (C529 step 1), drawn to board A: the network, the counts and the read,
     the tabs Subnets, Leases, Reservations and Exclusions. Everything from the DHCP reader's
     stored value; never a Kea call per view. -#}
@@ -11,16 +11,16 @@
     draw it again, is held with "Paused while you review this" and Show it now (C2001's rule). -#}
 <div id="dhcp" class="dh" hx-get="{{ url_for('dhcp_v2.region') }}{{ g.qs() }}" hx-trigger="nmas:dhcp from:body" hx-swap="outerHTML">
 <div class="dh-head">
-  <h1>DHCP {{ info('dhcp') }} <span class="chip dh-net">network: {{ g.list }}</span></h1>
+  {#- The heading names the view drawn, as SDN's do (Stage 5 step 6, the survey's DHCP views
+      line: "name the open view in the title"); with nothing read there is none to name. -#}
+  <h1>DHCP{% if g.state == 'ok' %} · {{ g.tabs[g.s.tab] }}{% endif %} {{ info('dhcp') }} <span class="chip dh-net">network: {{ g.list }}</span></h1>
 </div>
 {% include "v2/_dhcp_owner.html" %}
 
-{%- if g.state == 'never' %}
-{{ not_read_yet('The DHCP server', '5 minutes', g.failed) }}
+{#- Never read, or with no Kea, the sentence above says why and nothing more is drawn. -#}
+{%- if g.state in ('never', 'not_configured', 'not_applicable') %}
 {%- elif g.state == 'unreadable' %}
 {{ read_unreadable('the DHCP server', g.why, 'Nothing is drawn rather than a picture of it that may be wrong.') }}
-{%- elif g.state in ('not_configured', 'not_applicable') %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ g.why }}: there is no DHCP server to read here (its Kea card, on {{ integrations_link(g.list) }}).</p></div>
 {%- else %}
 {%- set m = g.summary %}
 <section class="card dh-sum" aria-label="Summary">

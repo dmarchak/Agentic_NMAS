@@ -41,7 +41,9 @@ described; compared by the template's diff and tests/test_sdn_policies_v2.py, no
 `22f2f4f4dd4dea5c1cbbf8a53bbe6b4660cd5d624b3df0e0d1c3ebc0174bb295`.
 Compared again 2026-11-27 (C4286): the policy field's words and its AI mark are one line, the mark beside the words at its own size; as the stacked label's own child it had stretched to the field's whole width (a full-width teal bar). Shot at 1366 in the suite's world; no other region moves. Templates sha256 before:
 `54e15dcf4b61f9331c94abf2afb54230ef9793a0d00992c9899be34e99531f1e`.
-Templates sha256: `a78c07864a27b4fced227f9256aafcd3938febab7d5ee5590317f76d4f449bae`
+Compared again 2026-11-30 (Stage 5 step 6, the survey's Policies line: "lead with 'No policy can be drafted yet: export first'; the form as a section"): with no committed export, the page's sentence under its tabs says "No policy can be drafted yet: <network> has no committed NSOT export to check one against. Export it from NetBox on SDN › Apps." (the link), where a warning box said it; Describe a policy and Committed policies are sections with a rule above each and no box (the stylesheet), the preview in their slot keeping its card; Draft's hover points at "the sentence above". Every region's content and order unchanged; the board's card frames are the deviation logged ("SDN › Policies leads with its sentence"). Templates sha256 before:
+`a78c07864a27b4fced227f9256aafcd3938febab7d5ee5590317f76d4f449bae`.
+Templates sha256: `37763f999abdae3a1f40734127960057bcd0a9e8acf57fcd0c4f6f6a7aea368c`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_sdn_policies.html`, the policies table's "by" column

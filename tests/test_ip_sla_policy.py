@@ -943,3 +943,19 @@ def test_a_network_mercury_does_not_hold_is_said_once_in_words(lab, monkeypatch)
     assert "no list named" not in page
     assert 'id="ipsla-policy"' not in page and 'id="ipsla-suggestions"' not in page
     assert _head(lab) == before, "drawing it wrote nothing"
+
+
+def test_its_parts_are_sections_with_no_box(lab):
+    """Stage 5 step 6 (the same layout pattern as Monitoring › Profile and Coverage beside it):
+    the page's parts are sections of its tab body, which the stylesheet draws with no box;
+    drawing it writes nothing."""
+    before = _head(lab)
+    page = lab["client"].get("/v2/monitoring/ip-sla").get_data(as_text=True)
+    body = page.split('<div class="tab-body">', 1)[1]
+    assert re.search(r'<section class="card ipsla" id="ipsla-policy"', body), body[:600]
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    rule = re.search(r"\.tab-body > section\.card\.ipsla \{([^}]*)\}", css)
+    assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+    assert _head(lab) == before, "drawing it wrote nothing"

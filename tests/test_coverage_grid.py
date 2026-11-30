@@ -190,6 +190,31 @@ class TestNtpAndLldp:
         assert 'data-missing="1"' in _box(html, "r6"), "r6 offered for SNMP alone, never LLDP"
         assert 'id="cov-legend-unknown"' in html
 
+    def test_the_legend_names_each_mark_and_says_the_rest_on_hover(self, lab, monkeypatch):
+        """Stage 5 step 6 (the survey's Coverage line: "shorten the 4-line legend"): each mark's
+        name is its visible words, what it means and what it opens its hover; drawing the grid
+        commits nothing."""
+        import subprocess
+        _commit_proposal()
+        repo = lab["repo"]
+        head = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True,
+                              text=True).stdout
+        html = _table(lab, monkeypatch)
+        legend = re.search(r'<p class="cov-legend muted">(.*?)</p>', html, re.S).group(1)
+        items = re.findall(r'<span(?: id="[^"]+")? title="([^"]+)">(.*?)</span>\s*(?=<span|$)',
+                           legend, re.S)
+        shown = {" ".join(re.sub(r"<[^>]+>", " ", words).split()): title
+                 for title, words in items}
+        assert {"configured", "not configured", "! not reporting", "n/a not applicable",
+                "declined by a person"} <= set(shown), shown
+        assert all(":" not in words for words in shown), "the meaning is on the hover"
+        assert "Tick its device to deploy it" in shown["not configured"]
+        assert "Undo decline" in shown["declined by a person"]
+        assert "Hover a mark above for what it means, or a cell for why." in html
+        assert head and subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
+                                       capture_output=True, text=True).stdout == head, \
+            "drawing it committed nothing"
+
     def test_where_the_default_is_measured_off_it_is_missing(self, lab, monkeypatch, tmp_path):
         from modules.nsot import profile_propose
         planted = tmp_path / "defaults.json"

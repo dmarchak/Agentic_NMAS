@@ -9,8 +9,8 @@ and the detection rules).
 
 The connections are the network's own, set in Settings › Integrations' SDN controllers card
 ([Settings](settings#sdn-controllers)): a network never takes Default's controllers. With none
-set the page says so, "No SDN controller is connected to this network. Add one in Settings ›
-Integrations.", with the link, and draws nothing else.
+set, the sentence under the tabs says so, "No SDN controller is connected to this network. Add
+one in Settings › Integrations.", with the link, and nothing else is drawn.
 
 ## How it is read {#read}
 

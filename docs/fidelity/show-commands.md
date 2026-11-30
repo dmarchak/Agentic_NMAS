@@ -30,7 +30,8 @@ screen), `show-commands-logpath` (board F and the page at 1440), `show-commands-
 C582 and the page at 1440 and 390), `show-commands-reason-given` (the page at 1440).
 Compared 2026-10-16.
 Templates compared: templates/v2/show_commands.html, templates/v2/_sc_pick.html, templates/v2/_sc_devices.html, templates/v2/_sc_check.html, templates/v2/_sc_reason.html, templates/v2/_sc_run.html
-Templates sha256: `cd8ab99122b99528beac9dc077d3eebc9d42143acfb6692710a65e31a667489b`
+Compared again 2026-11-30 (Stage 5 step 6, the survey's Show commands line: "the logging-path test's words into its button's help"): what Test the logging path sends ("one send log line, MERCURY-LOGTEST and the test's id, at the level its logging trap forwards …; it needs no command, and changes no configuration") is the button's hover, after the reason when it is off, where the card's footer said it in a paragraph; the footer keeps "Every command must pass before any device is asked. Recorded in History as yours." and says the hover holds the rest. Board F's footer drew the paragraph: the deviation logged ("Show commands: the logging test's words on its button"). Templates sha256 before: `cd8ab99122b99528beac9dc077d3eebc9d42143acfb6692710a65e31a667489b`.
+Templates sha256: `b81f034ecfdbc4dd36caec4f4ef1efb1e2dfff0225a5e2feeebe15c9e7897a97`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `show_commands.html`, the runs table's who now draws the

@@ -14,6 +14,7 @@ the host step added (pools as Kea reports them), and leases from the capture wit
 import html
 import json
 import os
+import re
 
 import pytest
 
@@ -87,11 +88,38 @@ def _region(web, query=""):
 class TestTheStates:
 
     def test_never_read_says_so(self, web):
+        """Stage 5 step 6, the survey's Discovered line ("banner only"): the page's sentence
+        under its tabs says it, never a box."""
         store(None, ok=False, error="Kea (dhcp4) could not be asked: refused")
         text = _page(web)
-        assert ("The DHCP server's requests from unknown devices have not been read yet: the "
-                "last attempt failed, Kea") in text
+        said = re.search(r'<p class="doc-summary" data-said data-not-read>(.*?)</p>', text, re.S)
+        assert said and said.start() > text.index('aria-label="Onboard devices"'), "under the tabs"
+        assert said.group(1).startswith(
+            "Unknown devices' requests to the DHCP server have not been read yet: the last "
+            "attempt failed, Kea")
+        assert "notice-warn" not in text
         assert "Asking now" not in text
+
+    def test_no_kea_says_so_as_the_sentence_with_where_to_set_it(self, web):
+        """No Kea for the network: the sentence says the stored reason and links to where Kea
+        is set, never a box; drawing it writes nothing."""
+        store(None)  # `store` marks every value configured; this one is written as read
+        path = reader_job.store_path(Z.READER_NAME)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"last_attempt": {"at": "2026-10-11T23:20:00Z", "ok": True, "error": ""},
+                       "last_good": {"value": {"configured": False},
+                                     "value_at": "2026-10-11T23:20:00Z"}}, fh)
+        with open(path, "rb") as fh:
+            kept = fh.read()
+        text = _page(web)
+        from modules import discovery_page
+        why = discovery_page.view("Lab", {})["why"]
+        assert why and (f"<p class=\"doc-summary\" data-said>Unknown devices can't be listed: "
+                        f"{why}. Set its Kea in <a href=") in text
+        assert "data-set-integration>Settings › Lab › Integrations</a>." in text
+        assert "notice-warn" not in text and "no DHCP server to read here" not in text
+        with open(path, "rb") as fh:
+            assert fh.read() == kept, "drawing it wrote nothing"
 
     def test_a_range_kea_does_not_run_says_so_first(self, web):
         v = value()

@@ -106,6 +106,30 @@ def test_the_field_is_stacked_and_draft_waits_on_an_export(ui, monkeypatch):
     assert r.status_code == 409 and ui.sent == [], (r.status_code, len(ui.sent))
 
 
+def test_with_no_export_the_page_leads_with_its_sentence_and_draws_sections(ui, monkeypatch):
+    """Stage 5 step 6 (the survey's Policies line: "lead with 'No policy can be drafted yet:
+    export first'; the form as a section"): with no committed export, the sentence under the
+    tabs says so with the link to export, never a warning box, and Describe a policy and
+    Committed policies are sections the stylesheet draws with no box; the view calls no model."""
+    from modules.nsot import export as X
+    monkeypatch.setattr(X, "read", lambda network: {"ok": False, "absent": True,
+                                                    "error": "no committed export"})
+    html = _text(ui.client.get(f"/v2/sdn/policies?list={NET}"))
+    said = re.search(r'<p class="doc-summary" data-said>(.*?)</p>', html, re.S)
+    assert said and said.start() > html.index('class="tabs sdn-tabs"'), html[:3000]
+    assert said.start() < html.index('id="h-pol-describe"'), "it leads"
+    assert said.group(1).startswith(f"No policy can be drafted yet: {NET} has no committed NSOT "
+                                    "export to check one against. <a href=")
+    assert "Export it from NetBox on SDN › Apps</a>." in said.group(1)
+    assert "every policy is checked against it, so none can be drafted" not in html
+    with open("static/css/nmas-v2.css", encoding="utf-8") as fh:
+        css = fh.read()
+    rule = re.search(r"\.sdn-policies > \.pol-describe\.card, \.sdn-policies > "
+                     r"\.pol-committed\.card \{([^}]*)\}", css)
+    assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+    assert ui.sent == [], "the view calls no model"
+
+
 def test_the_ai_control_in_each_state(ui, monkeypatch):
     def get_html():
         return ui.client.get(f"/v2/sdn/policies?list={NET}").get_data(as_text=True)

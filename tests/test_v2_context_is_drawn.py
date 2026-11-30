@@ -333,13 +333,13 @@ UNDRAWN = {
     # P7-05 (2026-10-16): the scope bar alone, read again on `lists`.
     "GET /v2/show-commands/check": [
         ("list max_commands message platform platforms q role roles rows sets sets_unreadable "
-         "site sites test_command test_wait workers", SC_PICK),
+         "site sites workers", SC_PICK),
         ("shown total", "the matched devices and their count, drawn by `_sc_devices.html`"),
         ("fingerprint", "the matched devices' hash, a hidden input `_sc_devices.html` carries "
                         "and Run checks again")],
     "GET /v2/show-commands/devices": [
         ("heavy list max_commands message platforms roles rows sets sets_unreadable sites "
-         "test_command test_wait workers", SC_PICK),
+         "workers", SC_PICK),
         ("reason", "drawn by `_sc_reason.html`, rendered by the check route and inside the pick "
                    "card")],
     "GET /v2/templates/coverage/card": [
@@ -390,7 +390,9 @@ UNDRAWN = {
 #: the repository header's `remote` (Query's pages neither read nor draw it).
 #: -1 2026-11-29: the cost diet's Interfaces card draws an interface's `description` on the
 #: device page (C4388).
-UNDRAWN_CEILING = 368
+#: -4 2026-11-30: Stage 5 step 6, Show commands' Test the logging path says what it sends on
+#: its own button's hover, so the check and devices routes draw `test_command` and `test_wait`.
+UNDRAWN_CEILING = 364
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

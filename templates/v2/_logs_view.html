@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, icon, badge, stamp, info, clock -%}
+{%- from "v2/_macros.html" import integrations_link, read_unreadable, icon, badge, stamp, info, clock -%}
 {%- from "v2/_log_run.html" import log_run -%}
 {#- History › Query › Syslog by device (C652; moved under History by C667, its board's home),
     drawn to AskLogs: the question (range, severity), what the range can hold, the devices by
@@ -16,12 +16,15 @@
   {%- endif %}
 </div>
 
+{#- Stage 5 step 6 (the survey's Syslog line: "one banner", "the logs reader", "reads Loki"):
+    with nothing to count, the view's answer is the sentence under its title in plain words,
+    never a box; a store that cannot be read stays a red alert, in the shared words. -#}
 {%- if g.state == 'never' %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>The logs reader has not counted yet{% if g.failed %}: its last attempt failed, {{ g.failed }}{% endif %}. It reads Loki every 5 minutes; this view redraws when it has.</p></div>
+<p class="doc-summary" data-said data-not-read>Syslog by device: not counted yet{% if g.failed %}, the last attempt failed ({{ g.failed }}){% endif %}. Mercury counts each device's lines every 5 minutes, and this view fills itself when it has.</p>
 {%- elif g.state == 'unreadable' %}
-<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>The logs reader's store cannot be read: {{ g.why }}. Nothing is drawn rather than counts that may be wrong.</p></div>
+{{ read_unreadable('the log counts', g.why, 'Nothing is drawn rather than counts that may be wrong.') }}
 {%- elif g.state in ('not_configured', 'not_applicable') %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ g.why }}: there are no logs to ask here (its Loki card, on {{ integrations_link(g.list) }}).</p></div>
+<p class="doc-summary" data-said>Syslog by device can't be shown: {{ g.why }}.{% if g.state == 'not_configured' %} Set its log store in {{ integrations_link(g.list) }}.{% endif %}</p>
 {%- else %}
 {%- if g.failed %}<div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The reader's last attempt failed ({{ g.failed }}); these are its last good counts, {{ stamp(g.value_at) }}.</p></div>{% endif %}
 {%- set c = g.coverage %}

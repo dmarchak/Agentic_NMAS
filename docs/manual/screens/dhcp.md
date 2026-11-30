@@ -4,7 +4,9 @@ The network's DHCP server, Kea: its subnets, every lease it has given, and its r
 under SOURCE OF TRUTH because a reservation is a statement of intent, with the leases as the
 evidence beside it. The page names its network (`/v2/dhcp?list=<network>`) and draws what the
 DHCP reader last read from Kea's Control Agent; it never asks Kea while you look. The reader
-reads every five minutes, and the page redraws by itself when Kea's answer changes.
+reads every five minutes, and the page redraws by itself when Kea's answer changes. Its
+heading names the view open, **DHCP · Subnets**, **Leases**, **Reservations** or
+**Exclusions**, one tab each.
 
 ## What it is for {#what-it-is-for}
 
@@ -32,6 +34,12 @@ Default's DHCP page"), and nothing is written. Settings refuses a second network
 same Kea as its own, naming the network that already has it.
 
 ## The read {#read}
+
+When there is nothing to draw, the sentence under the heading says why, before whose Kea it
+is: **The DHCP server has not been read yet** (Mercury reads it every 5 minutes, and the page
+fills itself when it has), or **The DHCP server can't be shown** because Kea is not configured
+for the network, with a link to the network's Settings › Integrations, where its Kea is set.
+When what Mercury last read cannot be read, a red notice says so and nothing is drawn.
 
 Under the counts, the page says which of Kea's services were read (`dhcp4` for IPv4, `dhcp6` for
 IPv6), Kea's version, and how old the read is. Each family is read on its own. One that Kea did

@@ -119,6 +119,23 @@ class TestTheVerifyView:
         assert tab["opened"] == [] and tab["ctl"].reads == 0
         assert len(flow_intent.operations(LIST)["rows"]) == 2
 
+    def test_the_switches_and_the_templates_are_sections_with_no_box(self, tab):
+        """Stage 5 step 6 (the same layout pattern as SDN's other tabs): the switches, grouped,
+        and the OpenFlow templates are sections the stylesheet draws with no box; drawing the
+        view opens no session and asks no controller."""
+        import os
+        import re
+        html = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
+        assert '<section class="card of-switches"' in html
+        assert '<section class="card of-templates"' in html
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"#sdn > \.card\.of-switches, #sdn > \.card\.of-templates \{([^}]*)\}",
+                         css)
+        assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+        assert tab["opened"] == [] and tab["ctl"].reads == 0
+
     def test_an_export_committed_since_a_configuration_draws_it_as_differing(self, tab):
         _record("arista-sw1", "verified", "f" * 64, f"{DPIDS['arista-sw1']:016x}")
         html = tab["client"].get(f"{BASE}/view?list={LIST}").get_data(as_text=True)

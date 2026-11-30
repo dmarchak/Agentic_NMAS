@@ -123,20 +123,22 @@
       </table>
     </div>
   </form>
+  {#- Each mark's name on one line, what it means and what a click on it opens on its hover
+      (Stage 5 step 6, the survey's Coverage line: "shorten the 4-line legend"). -#}
   <p class="cov-legend muted">
-    <span><span class="m-ok">{{ icon('check', 14) }}</span> configured</span>
-    <span><span class="m-no"></span> not configured: tick its device to deploy it; IP SLA's ring opens the IP SLA page</span>
-    <span><span class="m-nr">!</span> not reporting: configured, its data not arriving; opens where to find why</span>
-    <span><span class="m-na">n/a</span> not applicable: the profile scopes it away from the device's platform or role, or the network has no connector for it; the reason on hover</span>
-    <span><span class="m-decl">declined</span> a person declined it: who, when and why on hover; opens its Undo decline row</span>
+    <span title="Configured on the device"><span class="m-ok">{{ icon('check', 14) }}</span> configured</span>
+    <span title="Tick its device to deploy it; IP SLA's ring opens the IP SLA page"><span class="m-no"></span> not configured</span>
+    <span title="Configured, its data not arriving; opens where to find why"><span class="m-nr">!</span> not reporting</span>
+    <span title="The profile scopes it away from the device's platform or role, or the network has no connector for it; the cell's hover says which"><span class="m-na">n/a</span> not applicable</span>
+    <span title="A person declined it: the cell's hover says who, when and why; it opens its Undo decline row"><span class="m-decl">declined</span> by a person</span>
     {%- if c.not_rendered %}
-    <span id="cov-legend-dropped"><span class="m-drop">{{ icon('warn', 14) }}</span> not rendered: the profile supplies it and the device's template drops it; opens Templates</span>
+    <span id="cov-legend-dropped" title="The profile supplies it and the device's template drops it; opens Templates"><span class="m-drop">{{ icon('warn', 14) }}</span> not rendered</span>
     {%- endif %}
     {%- if c.unknown_cells %}
-    <span id="cov-legend-unknown"><span class="m-unk">{{ icon('info', 14) }}</span> unknown: what decides it could not be read or is not measured; hover for which</span>
+    <span id="cov-legend-unknown" title="What decides it could not be read or is not measured; the cell's hover says which"><span class="m-unk">{{ icon('info', 14) }}</span> unknown</span>
     {%- endif %}
   </p>
-  <p class="cov-legend muted">Hover a cell for why. A device with nothing the profile can supply has no box to tick; a template not reporting is never redeployed from here.</p>
+  <p class="cov-legend muted">Hover a mark above for what it means, or a cell for why. A device with nothing the profile can supply has no box to tick; a template not reporting is never redeployed from here.</p>
   {%- if c.ip_sla_missing and c.profile.committed %}
   <p class="cov-actions" id="cov-ipsla">IP SLA: {{ c.ip_sla_missing | length }} device(s) run no probe ({{ c.ip_sla_missing | join(', ') }}). A probe's target is chosen per device: they are suggested from the profile's policy on their own page, and once committed, deployed from here with the device's other missing templates.
     <a class="btn" data-op="monitoring-templates" href="{{ url_for('v2.ip_sla', list=c.list, device=c.ip_sla_missing) }}">Suggest IP SLA probes for them…</a>{{ how('monitoring-templates', compact=True, op='an IP SLA probe') }}</p>

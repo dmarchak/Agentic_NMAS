@@ -1,7 +1,17 @@
-{%- from "v2/_macros.html" import icon -%}
-{#- Whose Kea this network uses (C1181: one owning network per Kea, the one where it is set).
-    On a network that inherits Kea the page is read-only: every Add, Edit and Remove is the
-    owner's, and its record is in the owner's repository. -#}
-{%- if not g.writable %}
-<div class="notice notice-muted dh-owner" role="status">{{ icon('info', 16) }}<p>{%- if g.owner %}<strong title="{{ g.owner_why }}">{{ g.list }} uses {{ g.owner }}'s Kea</strong>; changes are made on <a href="{{ url_for('dhcp_v2.page', list=g.owner) }}">{{ g.owner }}'s DHCP page</a> and recorded in {{ g.owner }}'s repository. This page shows the same Kea and changes nothing.{%- else %}<strong>This page changes nothing</strong>: {{ g.owner_why }}.{% endif %}</p></div>
+{%- from "v2/_macros.html" import integrations_link, not_read_yet -%}
+{#- The page's sentence under its title (Stage 5 step 6, the survey's DHCP line: "two banners,
+    no sentence"): whose Kea this network uses (C1181: one owning network per Kea, the one where
+    it is set; on a network that inherits Kea the page is read-only: every Add, Edit and Remove
+    is the owner's, and its record is in the owner's repository), then, when there is nothing to
+    draw, why. One paragraph, never a box; a store that cannot be read stays its red alert. -#}
+{%- set owner_said -%}
+{%- if not g.writable %}{% if g.owner %}<strong title="{{ g.owner_why }}">{{ g.list }} uses {{ g.owner }}'s Kea</strong>; changes are made on <a href="{{ url_for('dhcp_v2.page', list=g.owner) }}">{{ g.owner }}'s DHCP page</a> and recorded in {{ g.owner }}'s repository. This page shows the same Kea and changes nothing.{% else %}<strong>This page changes nothing</strong>: {{ g.owner_why }}.{% endif %}{% endif -%}
+{%- endset -%}
+{%- set state_said -%}
+{%- if g.state == 'never' %}{{ not_read_yet('The DHCP server', '5 minutes', g.failed, form='words') }}
+{%- elif g.state in ('not_configured', 'not_applicable') %}The DHCP server can't be shown: {{ g.why }}.{% if g.state == 'not_configured' %} Set its Kea in {{ integrations_link(g.list) }}.{% endif %}
+{%- endif -%}
+{%- endset -%}
+{%- if owner_said or state_said %}
+<p class="doc-summary dh-said" data-said>{{ state_said }}{{ ' ' if state_said and owner_said }}{{ owner_said }}</p>
 {%- endif %}

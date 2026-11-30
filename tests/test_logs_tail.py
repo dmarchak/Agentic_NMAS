@@ -207,12 +207,41 @@ class TestThePage:
                                                          "'from': 'query'"))
 
     @pytest.mark.parametrize("value,ok,words", [
-        (None, True, "The log store has not been read yet"),
+        (None, True, "Live device logs have not been read yet"),
         ({"configured": False}, True, "no log store is configured for this network"),
     ])
     def test_each_state_has_its_words(self, web, value, ok, words):
         web["store"](value, ok)
         assert words in _get(web)
+
+    def test_with_nothing_to_draw_its_sentence_says_why_under_the_title(self, web):
+        """Stage 5 step 6, the survey's Logs line ("banner only, no sentence"): never read, or
+        with no log store, the page's answer is the sentence under its title (`doc-summary`),
+        with where to set the store as a link, and no box says it again."""
+        web["store"](None)
+        html = _get(web)
+        head = html.index("</h1>")
+        said = re.search(r'<p class="doc-summary" data-said data-not-read>Live device logs have '
+                         r'not been read yet\. Mercury reads them every 5 seconds', html)
+        assert said and said.start() > head, "the sentence under the title"
+        assert "notice-warn" not in html, "no box says it again"
+        web["store"](None, ok=False, error="Loki could not be asked: connection refused")
+        assert ("not been read yet: the last attempt failed, Loki could not be asked: "
+                "connection refused.") in _get(web)
+        web["store"]({"configured": False})
+        with open(reader_job.store_path("logs-tail"), "rb") as fh:
+            kept = fh.read()
+        html = _get(web)
+        from modules import logs_tail_page
+        why = logs_tail_page.stored("Lab")["why"]
+        assert f"Live device logs can't be shown: {why}." in html, "the stored reason, said"
+        with open(reader_job.store_path("logs-tail"), "rb") as fh:
+            assert fh.read() == kept, "drawing it wrote nothing"
+        assert re.search(r'<p class="doc-summary" data-said>Live device logs can\'t be shown: no '
+                         r'log store is configured for this network\. Set its log store in <a '
+                         r'href="/v2/settings/network/Lab\?tab=integrations" '
+                         r'data-set-integration>Settings › Lab › Integrations</a>\.</p>', html)
+        assert "notice-warn" not in html and "Loki card in Settings" not in html
 
     def test_a_failed_read_draws_the_last_window_with_its_error(self, web):
         web["store"](_read(), ok=False, error="Loki could not be asked: connection refused")

@@ -15,7 +15,11 @@ Compared again 2026-11-26 (Stage 5 step 6): a background read not read yet, or w
 `fb65689ab7d668e6dad8230ca14b918344b3f6567b93b41129c1b58074bda427`.
 Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not set up, it links the network's own Integrations tab (`integrations_link`: "Settings › <network> › Integrations"), where it said "(Settings › Integrations › Kea)" or similar in plain text. Every verdict unchanged. Templates sha256 before:
 `d936845885cee4306854a6e71ffb8e7a194a6764b051d1dc04a0679d5bb955a4`.
-Templates sha256: `81be47d079ba433200df7e42500f7e2e0d21a33b9faa61cf00edb00368f1341d`
+Compared again 2026-11-30 (Stage 5 step 6, the survey's Discovered line: "banner only"): with nothing to draw, the page's sentence under its tabs says why, never a box: "No unknown device's request has been read yet. Mercury reads the DHCP server's requests every 30 seconds, and this page fills itself when it has.", or "Unknown devices can't be listed: Kea is not configured for this network. Set its Kea in Settings › <network> › Integrations" (a link). The board draws neither state; an unreadable store stays its red alert, and the read page does not move. Compared by the template's diff and the page's tests, not a new shot. Templates sha256 before:
+`81be47d079ba433200df7e42500f7e2e0d21a33b9faa61cf00edb00368f1341d`.
+Compared again 2026-11-30 (Stage 5 step 6, one set of words for a read not done yet): the never-read sentence is `not_read_yet`'s, in its sentence form ("Unknown devices' requests to the DHCP server have not been read yet. Mercury reads them every 30 seconds, and this fills itself when it has."), the same words every page draws; still under the tabs, no box. Every verdict unchanged. Templates sha256 before:
+`090b1e79a985e3e18cc46db923586d224faadcf9aca273a31bd9e61aedfa4c48`.
+Templates sha256: `958850083901b327180a484c5a7b764acac8aad93282927e2a794d37617cbcb9`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_onboard_discovered.html`, board L's clock times are `_macros.clock`'s: the viewer's own time, the zone named once on the screen, the UTC instant on hover, in the same element and position; nothing else moves. Compared by the template's diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `7920d4c90e218fe88103424f1ac91e784f9b71d1a0653bfcafa95e2eabda776b`.
 Hashed again 2026-11-08 ~20:5x UTC for C2810, for one attribute: each device row of Discovered

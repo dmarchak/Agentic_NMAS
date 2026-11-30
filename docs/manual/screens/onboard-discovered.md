@@ -7,11 +7,12 @@ discovery reader last read from Kea; it never asks Kea while you look. The reade
 30 seconds, and the page redraws by itself when a device asks anew. Its two tabs are **Plan
 devices** (the Devices page) and **Discovered (N)**.
 
-When there is nothing to draw it says why instead: the DHCP server's requests from unknown
-devices have not been read yet (and why the last attempt failed, if it did); what Mercury last
-read of them cannot be read, so nothing is drawn
-rather than a list that may be wrong; or there is no DHCP server to read here (Settings ›
-Integrations › Kea).
+When there is nothing to draw, the sentence under the tabs says why instead: **Unknown
+devices' requests to the DHCP server have not been read yet** (and why the last attempt failed, if it did; Mercury reads
+them every 30 seconds), or **Unknown devices can't be listed** because Kea is not configured for
+the network, with a link to the network's Settings › Integrations, where its Kea is set. When
+what Mercury last read of them cannot be read, a red notice says so, and nothing is drawn rather
+than a list that may be wrong.
 
 ## What it is for {#what-it-is-for}
 

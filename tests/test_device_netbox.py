@@ -224,6 +224,20 @@ class TestThePage:
         assert "Settings &gt; Integrations" not in html
         assert _view("r3")["configured"] is False
 
+    def test_the_tab_is_a_section_with_no_box(self, page, nb):
+        """Stage 5 step 6 (the survey's device NetBox line: "unbox"): the tab's section is the
+        tab body's own, which the stylesheet draws with no box, as the Overview, History,
+        Intent, Neighbours, Ask and Logs tabs; opening it only reads NetBox."""
+        _r, html = page("/v2/device/r3?tab=netbox")
+        body = html.split('<div id="tab-body" class="tab-body">', 1)[1]
+        assert re.match(r'\s*(<p class="op-reopened">.*?</p>\s*)?<section class="card netbox-rec" '
+                        r'id="netbox"', body, re.S), body[:300]
+        with open(os.path.join(ROOT, "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"#tab-body > #netbox\.card\.netbox-rec \{([^}]*)\}", css)
+        assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+        assert all(u.startswith(BASE) for u, _p in nb.asked), "only NetBox was read"
+
     def test_the_tab_is_built_and_redraws_on_netbox_writes(self, page):
         from modules import invalidation
         _r, html = page("/v2/device/r3?tab=netbox")

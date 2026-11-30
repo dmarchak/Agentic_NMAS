@@ -23,6 +23,7 @@ Compared again 2026-11-26 (Stage 5 step 6): with Loki (or Prometheus) not set up
 `d832db8a6f57b46395b77c6a21a6287fa19b0286050f18712842a57bc2925939`.
 Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not set up, it links the network's own Integrations tab (`integrations_link`: "Settings › <network> › Integrations"), where it said "(Settings › Integrations › Kea)" or similar in plain text. Every verdict unchanged. Templates sha256 before:
 `413f66ab73dcee6ede1e622b6985a1260e1b5d706a7687d71b7da1baeb1854e1`.
+Compared again 2026-11-30 (Stage 5 step 6, the survey's device Logs line: "unbox"): the tab body is drawn with no box, a rule above it, as the Overview, History, Intent, Neighbours and Ask tabs (the stylesheet's `#tab-body > #logs.card.logs`); the template is unchanged, so its hash is too. Every region's content and order unchanged; the board's card frame is the deviation logged (docs/STANDING_APPROVAL_LOG.md, "the device Logs tab has no box").
 Templates sha256: `97e979d43239a380ede6018b1aa27982e61be8a622d1f0b1952bd94f137b1c7a`
 (2026-11-12, C3330, by the template diff and the pages tests/test_logs_held_stale.py draws, not
 a new shot: once the logs-tail reader's last good read is older than its promise (its interval

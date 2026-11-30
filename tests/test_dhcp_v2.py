@@ -485,6 +485,71 @@ def test_each_state_has_its_words(web, value, words):
     assert words in _get(web)
 
 
+@pytest.mark.parametrize("tab", ["sub", "lea", "res", "exc"])
+def test_the_counts_and_each_tab_are_sections_with_no_box(web, tab):
+    """Stage 5 step 6 (the same layout pattern): the counts with their tabs, and each tab's
+    table, are sections the stylesheet draws with no box, as the device tabs and SDN's; a
+    change's card opened in place keeps its own. Drawing writes nothing."""
+    with open(web["path"], "rb") as fh:
+        kept = fh.read()
+    html = _get(web, f"&tab={tab}")
+    drawn = re.findall(r'<section class="card (dh-sum|dh-sec)"( aria-label(?:ledby)?="[^"]+")?',
+                       html)
+    assert ("dh-sum", ' aria-label="Summary"') in drawn, drawn
+    assert any(k == "dh-sec" and a.startswith(" aria-labelledby=") for k, a in drawn), drawn
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+        css = fh.read()
+    rule = re.search(r"#dhcp > \.card\.dh-sum, #dhcp > \.card\.dh-sec\[aria-labelledby\] "
+                     r"\{([^}]*)\}", css)
+    assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+    with open(web["path"], "rb") as fh:
+        assert fh.read() == kept, "drawing it wrote nothing"
+
+
+@pytest.mark.parametrize("tab,words", [("", "Subnets"), ("sub", "Subnets"), ("lea", "Leases"),
+                                       ("res", "Reservations"), ("exc", "Exclusions")])
+def test_the_title_names_the_open_view(web, tab, words):
+    """Stage 5 step 6, the survey's DHCP views line ("name the open view in the title"): the
+    heading names the tab drawn, as SDN's do ("DHCP · Leases"), and a tab pressed redraws it;
+    with nothing read there is no view to name. Drawing writes nothing."""
+    with open(web["path"], "rb") as fh:
+        kept = fh.read()
+    html = _get(web, f"&tab={tab}" if tab else "")
+    assert re.search(rf"<h1>DHCP · {words} <", html), html[:1500]
+    assert re.search(rf'<a class="tab on" [^>]*aria-pressed="true"[^>]*>{words}', html), words
+    with open(web["path"], "rb") as fh:
+        assert fh.read() == kept, "drawing it wrote nothing"
+    _store(None)
+    assert re.search(r"<h1>DHCP <", _get(web, f"&tab={tab}" if tab else "")), "no view to name"
+
+
+def test_with_nothing_to_draw_its_sentence_says_why_under_the_title(web):
+    """Stage 5 step 6, the survey's DHCP line ("two banners, no sentence"): never read, or with
+    no Kea, the page's answer is one sentence under its title (`doc-summary`), with where to
+    set Kea as a link, and no box says it again."""
+    path = _store(None)
+    html = _get(web)
+    said = re.search(r'<p class="doc-summary dh-said" data-said>(.*?)</p>', html, re.S)
+    assert said and said.start() > html.index("</h1>"), "the sentence under the title"
+    assert said.group(1).startswith("The DHCP server has not been read yet. Mercury reads it "
+                                    "every 5 minutes, and this fills itself when it has.")
+    assert "notice-warn" not in html and "notice-muted" not in html
+    _store({"configured": False})
+    with open(path, "rb") as fh:
+        kept = fh.read()
+    html = _get(web)
+    from modules import dhcp_page
+    why = dhcp_page.view("Lab", {})["why"]
+    said = re.search(r'<p class="doc-summary dh-said" data-said>(.*?)</p>', html, re.S)
+    assert said and said.group(1).startswith(f"The DHCP server can't be shown: {why}. Set its "
+                                             "Kea in <a href="), said
+    assert "data-set-integration>Settings › Lab › Integrations</a>" in said.group(1)
+    assert "notice-warn" not in html and "there is no DHCP server to read here" not in html
+    with open(path, "rb") as fh:
+        assert fh.read() == kept, "drawing it wrote nothing"
+
+
 def test_an_unreadable_store_draws_nothing(web):
     with open(web["path"], "w", encoding="utf-8") as fh:
         fh.write("{not json")

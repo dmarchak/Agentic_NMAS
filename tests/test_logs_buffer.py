@@ -273,6 +273,21 @@ class TestNoPageAsksLoki:
         assert f'data-age="{read_at}"' in html and "held by Mercury" in html
         assert "nmas:logs from:body" in html
 
+    def test_the_tab_is_a_section_with_no_box(self, lab, page):
+        """Stage 5 step 6 (the survey's device Logs line: "unbox"): the tab's section is the
+        tab body's own, which the stylesheet draws with no box, as the Overview, History,
+        Intent, Neighbours and Ask tabs; opening it asks Loki nothing."""
+        store(fill())
+        html = lab["client"].get("/v2/device/r3?tab=logs").get_data(as_text=True)
+        body = html.split('<div id="tab-body" class="tab-body">', 1)[1]
+        assert re.match(r'\s*(<p class="op-reopened">.*?</p>\s*)?<section class="card logs" '
+                        r'id="logs"', body, re.S), body[:300]
+        with open("static/css/nmas-v2.css", encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"#tab-body > #logs\.card\.logs \{([^}]*)\}", css)
+        assert rule and "background: none" in rule.group(1) and "border: 0" in rule.group(1)
+        assert page == [], "opening the tab asked Loki nothing"
+
     def test_before_the_first_read_it_says_reading_never_quiet(self, lab, page):
         html = lab["client"].get("/v2/device/r3/logs").get_data(as_text=True)
         # Premise corrected (Stage 5 step 6): in the shared words for a read not done yet.
