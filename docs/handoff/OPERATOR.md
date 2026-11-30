@@ -8,6 +8,22 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### grammar-paths-ratchet
+
+- **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three
+  reviews, the last SAFE) is refused by the ratchet scan: `tests/test_ai_read_grammar.py`'s
+  `ALLOWED_PATHS = {"cisco_iosxe__17.6.json": 105, "cisco_ios__15.2.json": 264}`, how many
+  reads each shipped grammar allows, is shaped like a ratchet, and `tests/ratchet_lists.py` (a
+  protected guard) must declare it. Nothing is deployed until it does.
+- **Options:** (a) declare it a ratchet that only shrinks (more allowed reads needs a
+  Test-Weakened trailer, as an allowlist's growth does): one RATCHETS line; (b) excuse it in
+  NOT_RATCHETS as an exact count that fails both ways. **Recommendation:** (a): a grammar that
+  allows more reads is the change a person should see named. Your words for that line
+  ("approve the ALLOWED_PATHS ratchet" is enough) go in the commit's Approved-By.
+- **Answered 2026-11-30 ~02:4x UTC, the operator's words:** "recommendation approved", then
+  "approve the allowed_paths ratchet" (the guard check needs three words quoted). (a)
+  built: one RATCHETS line, ALLOWED_PATHS as `ceilings`, in the read-forms landing commit.
+
 ### check5-check3
 
 - **Asked (2026-11-29 19:0x UTC, 12:0x Denver):** the order "fix the duplicated check 5 /

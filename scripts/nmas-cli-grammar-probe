@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Measure a device's own `show` grammar, read-only (C4382): the command line of
+`modules/cli_grammar_probe.py`, the probe's one home. Every word of what it sends, refuses and
+writes is that module's (its docstring).
+
+**Refused before anything connects:** a device the run's `--refuse` list names, a run inside the
+hypervisor's nightly backup window, 02:30 to 03:30 America/Denver (the window `nmas-tier2-probe`
+states and decides: this lab tool's own `in_backup_window`, beside the installation's no-change
+windows the module asks); and the walk stops, typing nothing more, when the window opens.
+
+    nmas-cli-grammar-probe --network Default --device edge1 --refuse <name>        # the preview
+    nmas-cli-grammar-probe --network Default --device edge1 --refuse <name> \\
+        --confirm <hash> --actor you@example.com --out <folder>
+
+Exit 0 the grammar written (or the preview), 1 refused before anything connected, 2 could not
+sign in, 3 the walk stopped before it finished (what it read is written, said).
+"""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+from modules import cli_grammar_probe as _M  # noqa: E402
+
+
+def _sibling(name: str):
+    """Another probe's helpers, loaded from its file (one home: the backup window is
+    `nmas-tier2-probe`'s)."""
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    path = os.path.join(ROOT, "scripts", name)
+    loader = SourceFileLoader(name.replace("-", "_"), path)
+    spec = importlib.util.spec_from_file_location(loader.name, path, loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+_T2 = _sibling("nmas-tier2-probe")
+
+
+def refusal(args, now: float = None) -> str:
+    """The module's refusal, then the lab's nightly backup window for a run."""
+    why = _M.refusal(args, now)
+    if why:
+        return why
+    if args.confirm and _T2.in_backup_window(now):
+        return ("REFUSED: it is inside the hypervisor's nightly backup window, "
+                f"{_T2.backup_window_words(now)}; a measurement taken now measures the "
+                "backup. Run it after the window's end.")
+    return ""
+
+
+def window_open(now: float = None) -> str:
+    """The walk's stop: the backup window's opening, in its words, or ``""``."""
+    if _T2.in_backup_window(now):
+        return f"the nightly backup window, {_T2.backup_window_words(now)}"
+    return ""
+
+
+def main(argv=None) -> int:
+    return _M.main(argv, refuse=refusal, stop_if=window_open)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

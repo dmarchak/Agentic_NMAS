@@ -143,6 +143,10 @@ RATCHETS = (
     ("tests/test_v2_one_confirm.py", "SECOND_IMPLEMENTATIONS_CEILING", "ceiling"),
     ("tests/todays_page_links.py", "CEILING", "ceiling"),
     ("tests/test_results_are_drawn.py", "CEILINGS", "ceilings"),
+    # How many reads each shipped CLI grammar allows (C4382; the operator, 2026-11-30:
+    # "recommendation approved", OPERATOR.md#grammar-paths-ratchet): a grammar allowing more
+    # is named in its commit.
+    ("tests/test_ai_read_grammar.py", "ALLOWED_PATHS", "ceilings"),
     ("tests/coverage_baseline.json", "modules", "uncovered"),
     # ── Floors: they never fall (a population a scan must keep finding) ─────────────────────
     ("tests/test_concepts_are_taught.py", "MIN_WORDS", "floor"),

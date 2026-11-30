@@ -28,6 +28,10 @@ REASONS = {
 
 #: (path, line hash) -> (reason key, rules excused)
 EXEMPT = {
+    # modules/ai/cli_grammars/ (C4382, a switch's captured CLI grammar, 2026-11-29): IOS's own
+    # help for a prefix slot, its example of a classful network and of a /8 prefix
+    ('modules/ai/cli_grammars/cisco_ios__15.2.json', '2115ea2aa868'): ('CAPTURE', ('address',)),
+    ('modules/ai/cli_grammars/cisco_ios__15.2.json', 'a34d39287d15'): ('CAPTURE', ('address',)),
     # docs/LESSONS.md (moved from CLAUDE.md, 2026-10-02)
     ('docs/LESSONS.md', 'a126bf59a559'): ('VRNETLAB', ('address',)),
     ('docs/LESSONS.md', '41fddedeca84'): ('VRNETLAB', ('address',)),

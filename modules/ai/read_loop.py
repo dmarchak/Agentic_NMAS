@@ -660,6 +660,14 @@ class LoopFeature:
     #: or the plain pass's answer is never run. *first_only* is then unused.
     one_shape: bool = False
     shared_context: Optional[dict] = None
+    #: One retry after a refused read (C4382; the operator, 2026-11-29: "Agree with your
+    #: recommendation 1", its one more pass): a two-pass loop whose first pass had a read
+    #: refused asks one pass more before the last, with every read so far attached (the
+    #: refusals naming what the device offers at the failing word), whose reads are run; then
+    #: the last pass. Each pass is one more call, judged by the gateway's caps like any other.
+    #: Only a one-shape feature (its again pass is its first's prompt and schema) may declare
+    #: it.
+    retry_refused: bool = False
 
     def __post_init__(self):
         name = self.task if isinstance(self.task, str) and self.task else _shown(self.task)
@@ -701,6 +709,9 @@ class LoopFeature:
                 refuse(f"its {which} is not callable")
         if self.acts_on is not None and not callable(self.acts_on):
             refuse("its acts_on is not callable")
+        if self.retry_refused and (self.iterative or not self.one_shape):
+            refuse("its retry after a refused read is a one-shape two-pass loop's (an "
+                   "iterative loop asks again already)")
 
 
 def estimate_spec(spec: dict) -> dict:
@@ -1548,6 +1559,13 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
     # standard reads were logged before pass 1).
     unlogged = _log_sending(out, family, feature, new, network=network, subject=subject,
                             trigger=trigger)
+    # The retry is for a read the answer asked and Mercury refused (`new`), never for one of
+    # the standard reads Mercury chose itself; it carries them all (`records`).
+    if feature.retry_refused and not unlogged and any(r["verdict"] == "refused"
+                                                      for r in new):
+        return _retry(family, feature, out, records, ask=ask, common=common, data=data,
+                      ctx=ctx, network=network, scope=scope, actable=actable, subject=subject,
+                      trigger=trigger, asked=asked)
     if not any(r["verdict"] == "run" for r in new):
         out["words"] = f"AI analysis: {summary}; second pass not run: no read was run"
         return out
@@ -1575,6 +1593,86 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
     out.update(answer=final, words=f"AI analysis: {summary}; second pass answered",
                answer_call=got.get("call_id") or "")
     out["pass"] = 2
+    return out
+
+
+def _retry(family: ReadFamily, feature: LoopFeature, out: dict, records: list, *, ask,
+           common: dict, data: dict, ctx: dict, network: str, scope, actable, subject, trigger,
+           asked) -> dict:
+    """The one retry after a refused read (`LoopFeature.retry_refused`, C4382): pass 2 is the
+    *again* pass with every read so far (`again_request`: its reads are run), so the model may
+    correct a command the check refused, the refusal naming what the device offers at the
+    word; the reads it asks are judged (ids continuing), run and logged before anything of them
+    is sent, a read it already holds answered from it (`_unread`); then the last pass with all
+    of them (`second_request`). No paid pass without new evidence: when none of the retry's
+    reads ran, the retry's answer stands. Each pass is the gateway's to judge (its caps), and
+    an answer that does not stand leaves the one before it, said, as `run`'s passes do."""
+    summary = _summary(records)
+    prompt, schema, parts, ctx2 = again_request(feature, data, ctx, records)
+    got = ask(feature.task, prompt, schema, parts, context=ctx2, **common)
+    out["second"] = asked(got)
+    out["pass"] = 2
+    _log_answered(out, got)
+    if not got.get("ok"):
+        out["state"] = "first_pass"
+        out["words"] = f"AI analysis: {summary}; the retry {_second_failed(got)}"
+        return out
+    answer = got["output"]
+    why = second_check(feature, answer, records, actable)
+    if why:
+        out["second"]["why"] = why
+        out["state"] = "first_pass"
+        out["words"] = (f"AI analysis: {summary}; the retry pass refused by Mercury's check: "
+                        f"{why}; the first pass's answer is shown")
+        return out
+    out.update(answer=answer, answer_call=got.get("call_id") or "", retried=True)
+    wanted, repeated = _unread(family, _reads_of(answer), records, network=network,
+                               scope=scope)
+    if repeated:
+        out["repeated"] = repeated
+    # The retry's answer was asked under the again pass's words, so one that asked for reads
+    # and gets none is said as a stop (`_stopped`, the iterative path's; the review of
+    # 2026-11-29, LOW-4), never as an answer still reading.
+    if not wanted:
+        out["words"] = f"AI analysis: {summary}; the retry pass answered"
+        if repeated and not _names_a_fix(answer):
+            return _stopped(out, 1, no_new_evidence([], repeated))
+        return out
+    more = run_reads(family, check(family, wanted, network=network, scope=scope,
+                                   start=len(records) + 1), scope)
+    records = list(records) + more
+    out["reads"] = records
+    summary = _summary(records)
+    unlogged = _log_sending(out, family, feature, more, network=network, subject=subject,
+                            trigger=trigger, asking_call=got.get("call_id") or "")
+    if unlogged:
+        out["words"] = (f"AI analysis: {summary}; last pass not run: the send log could not be "
+                        f"written ({unlogged}), so nothing of the retry's reads is sent")
+        return _stopped(out, 1, f"the send log could not be written ({unlogged}), so nothing "
+                                "of the retry's reads was sent")
+    if not any(r["verdict"] == "run" for r in more):
+        out["words"] = (f"AI analysis: {summary}; last pass not run: none of the retry's reads "
+                        "ran, so the AI stopped there")
+        return _stopped(out, 1, no_new_evidence(wanted, [], more))
+    prompt, schema, parts, ctx3 = second_request(feature, data, ctx, records)
+    got = ask(feature.task, prompt, schema, parts, context=ctx3, **common)
+    out["second"] = asked(got)
+    out["pass"] = 3
+    _log_answered(out, got)
+    if not got.get("ok"):
+        out["state"] = "first_pass"
+        out["words"] = f"AI analysis: {summary}; the last {_second_failed(got)}"
+        return out
+    final = got["output"]
+    why = second_check(feature, final, records, actable)
+    if why:
+        out["second"]["why"] = why
+        out["state"] = "first_pass"
+        out["words"] = (f"AI analysis: {summary}; the last pass refused by Mercury's check: "
+                        f"{why}; the retry pass's answer is shown")
+        return out
+    out.update(answer=final, answer_call=got.get("call_id") or "",
+               words=f"AI analysis: {summary}; retried once, then answered")
     return out
 
 
@@ -1767,6 +1865,16 @@ def _stopped(out: dict, rounds: int, why: str) -> dict:
     so far, never that answer's own "reading first" words. Returns *out*."""
     out["stopped"] = {"rounds": int(rounds), "why": str(why or "")}
     return out
+
+
+def stopped_lead(stopped: dict) -> str:
+    """How a feature says *stopped* (`_stopped`'s): "The AI stopped after N rounds of reads:
+    <why>"; ``""`` for none. Every feature that draws a stop says it in these words."""
+    if not stopped:
+        return ""
+    n = int(stopped.get("rounds") or 0)
+    return (f"The AI stopped after {n} round{'s' if n != 1 else ''} of reads: "
+            f"{stopped.get('why') or 'no reason recorded'}")
 
 
 def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: list, *,

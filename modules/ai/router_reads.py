@@ -588,7 +588,8 @@ AI_READS = RL.ReadFamily(name="router_cli", transport="cli", egress_class="devic
 # code decides whether it runs, in this order:
 # 1. Mercury's one allowlist (`readonly_commands.refusal`, the whole command, no Tier 1 extra), as
 #    for Show commands, and a `;` refused; the read loop's transport rule asks it again;
-# 2. the left-out list (`COMMAND_LEFT_OUT`), a second layer under the families;
+# 2. the left-out lists (`COMMAND_LEFT_OUT`, `HEAVY`, `HEAVY_WHOLE`), a second layer under
+#    the families;
 # 3. a configuration form is `show_config`'s alone, under the configuration class (off on every
 #    network until C1720), and `show_config` takes nothing else (`CONFIG_FAMILIES`);
 # 4. `show` takes only a family of `SHOW_FAMILIES`: its words (each abbreviated as IOS takes
@@ -598,7 +599,13 @@ AI_READS = RL.ReadFamily(name="router_cli", transport="cli", egress_class="devic
 #    netmask only right after an address, a subscription the device's intent declares and the
 #    incident names, a VLAN or a number. Anything else is refused, naming the families, and is a
 #    missing capability for review (`modules/ai/missing.py`): that is how Mercury learns what to
-#    add. Spanning tree only of a known switch; the telemetry connections only on IOS-XE;
+#    add. Spanning tree only of a known switch; the telemetry connections only on IOS-XE.
+#    Where Mercury holds the device's grammar (`show_refusal`), a form inside a family it fills
+#    (`GRAMMAR_FAMILIES`) may be any the grammar holds (`grammar_refusal`): never a word
+#    `grammar_word_left_out` refuses, a word only the grammar allows written whole and taken
+#    only after an object narrowing the answer (`NARROWING`: an interface the golden holds, an
+#    address of the network, a prefix inside its subnets no wider than `GRAMMAR_WIDEST`), and
+#    beyond the families' forms nothing without one;
 # 5. a ping's or traceroute's target is an address of the network, its source an interface the
 #    golden holds or an address of the network, its worst case inside 19.5's bounds; under the
 #    read-only account its options need the installation choice `PING_CHOICE`.
@@ -624,6 +631,180 @@ COMMAND_LEFT_OUT = (
     (("show", "crypto"), "it prints keys and key material"),
     (("show", "vtp", "password"), "it prints a secret's position"),
 )
+#: Heavy or unsafe forms a device's own grammar offers (C4382: a platform's `show ?` tree lists
+#: them beside the reads), refused as `COMMAND_LEFT_OUT` is, each by its whole words and its
+#: reason; the grammar probe does not walk them either (`modules/cli_grammar_probe.py`).
+HEAVY = (
+    (("show", "memory"), "it prints every block of the memory pools, thousands of lines, and "
+                         "loads the device's CPU"),
+    (("show", "buffers"), "its dump forms print packets' bytes, which may hold a secret"),
+    (("show", "monitor", "capture"), "it prints captured packets' bytes, which may hold a "
+                                     "secret"),
+    (("show", "file"), "a file may be configuration"),
+    # The independent review of 2026-11-29 (LOW-1): heavy forms a captured grammar offered.
+    (("show", "ip", "cef", "internal"), "it prints every prefix's internal forwarding "
+                                        "structures, thousands of lines"),
+    (("show", "ipv6", "cef", "internal"), "it prints every prefix's internal forwarding "
+                                          "structures, thousands of lines"),
+    (("show", "ip", "ospf", "rib"), "it prints OSPF's whole local RIB, every route of it"),
+    (("show", "ipv6", "ospf", "rib"), "it prints OSPF's whole local RIB, every route of it"),
+    (("show", "ospfv3", "rib"), "it prints OSPF's whole local RIB, every route of it"),
+)
+#: Heavy forms refused only as these whole words (each abbreviated or not): a word more names a
+#: narrower read (`show ip bgp summary`). The review of 2026-11-29, LOW-1: the whole BGP table,
+#: which on a router holding the Internet's routes is a million lines.
+HEAVY_WHOLE = (
+    (("show", "ip", "bgp"), "it prints the whole BGP table: ask for a prefix, a neighbor or "
+                            "the summary"),
+    (("show", "ip", "bgp", "all"), "it prints every address family's whole BGP table"),
+    (("show", "ip", "bgp", "ipv4", "unicast"), "it prints the whole BGP table: ask for a "
+                                               "prefix, a neighbor or the summary"),
+    (("show", "ip", "bgp", "ipv6", "unicast"), "it prints the whole IPv6 BGP table: ask for "
+                                               "a prefix, a neighbor or the summary"),
+    (("show", "bgp", "ipv6", "unicast"), "it prints the whole IPv6 BGP table: ask for a "
+                                         "prefix, a neighbor or the summary"),
+)
+#: Forms a device's grammar never opens (C4382): read only as the hand-kept families list them
+#: (`SHOW_FAMILIES`, where ``standby brief`` and ``vrrp brief`` are), never in any other form
+#: the device offers. Tier 1's review of 2026-11-14 planted each: with Mercury's account a show
+#: of these prints a secret's position or a piece of configuration (tests/test_ai_engineer_reads
+#: .py's planted table). The grammar probe walks none of them.
+GRAMMAR_LEFT_OUT = (
+    (("show", "standby"), "beyond its brief form it prints the group's authentication text"),
+    (("show", "vrrp"), "beyond its brief form it prints the group's authentication text"),
+    (("show", "glbp"), "it prints the group's authentication text"),
+    (("show", "aaa"), "it may print a server's key"),
+    (("show", "radius"), "it may print a server's key"),
+    (("show", "tacacs"), "it may print a server's key"),
+    (("show", "sdwan"), "its forms print the running configuration"),
+    (("show", "policy-map"), "it prints a piece of configuration"),
+    (("show", "class-map"), "it prints a piece of configuration"),
+    # Never HEAVY: a hand-kept family's refusal names it (Tier 1's planted `parser macro`).
+    (("show", "parser"), "it prints a piece of configuration (its macros), and its dump forms "
+                         "the command parser's own tree, minutes of output"),
+    (("show", "alias"), "it prints a piece of configuration"),
+    (("show", "event"), "it prints a piece of configuration (its policies)"),
+)
+#: Words a grammar form never holds, at any depth (the independent review of 2026-11-29,
+#: HIGH-1: IOS 15.2's grammar offered `show ip bgp template peer-session`, whose template may
+#: hold a neighbor's password, and `show vlan access-map`, `show vlan filter`, `show ip bgp
+#: neighbors <a> policy`: configuration under `show`). Each refused as the word the device
+#: offers or as the word typed, with everything under it; the grammar probe walks none of them.
+GRAMMAR_DEEP_LEFT_OUT = (
+    ("template", "a template is configuration, and a BGP peer-session template may hold a "
+                 "neighbor's password"),
+    ("policy", "it prints configured policy, a piece of configuration"),
+    ("access-map", "it prints a VLAN access map, a piece of configuration"),
+    ("filter", "it prints a configured filter, a piece of configuration"),
+    ("access-log", "it prints configured access logging, a piece of configuration"),
+    ("config", "it prints a piece of configuration"),
+    ("configuration", "it prints a piece of configuration"),
+    ("running-config", "it prints the running configuration: show_config's"),
+    ("startup-config", "it prints the startup configuration: show_config's"),
+    ("password", "it prints a secret's position"),
+    ("key", "it prints a key or a secret's position"),
+    ("secret", "it prints a secret's position"),
+    ("community", "it prints configured communities, and an SNMP community is a secret"),
+    ("crypto", "it prints keys and key material"),
+    ("rib", "it prints a routing protocol's whole local RIB, every route of it"),
+    # The third review of 2026-11-29: `show interfaces <if> monitor`, even after its interface.
+    ("monitor", "it prints continuously, a read that never ends"),
+)
+#: A grammar keyword whose own help (the device's description of it, in the grammar file) names
+#: configuration or a secret's position (HIGH-1): refused with everything under it, unless a
+#: hand-kept family takes that word at that place (`show interfaces`, whose help is "Interface
+#: status and configuration", is a family's own word). By resemblance, which is safe: a read
+#: described as "configured dampening parameters" is refused with the rest. Each a word's
+#: beginning (``config`` of "configured", ``key`` of "keyring", ``polic`` of the device's own
+#: "polices"). Since the third review of 2026-11-29, also help naming packets, a capture, a log
+#: or a buffer (packets' bytes, a device's log outside Loki: "Packets received with a bad
+#: checksum", "Log Buffer", "Event log") or a read that goes on ("Show interface
+#: continuously"), at any place, an object narrowing the answer before it or not.
+GRAMMAR_HELP_LEFT_OUT = re.compile(
+    r"\b(?:config|password|secret|key|communit|certificate|crypto|credential|template|polic"
+    r"|access-map|access[- ]?list|filter|aaa|user|histor|packet|captur|log|buffer|continu)\w*",
+    re.I)
+#: The one help word allowed where it names no configuration: an interface's own rate history,
+#: directly after the interface (`show interfaces GigabitEthernet1 history`).
+_HISTORY_AFTER_INTERFACE = "history"
+
+
+def grammar_word_left_out(word: str, help_text: str = "", *, after_interface: bool = False,
+                          a_family_word: bool = False) -> str:
+    """Why a grammar never takes *word* (a keyword the device offers, or a word typed into one
+    of its slots), its help *help_text*, or ``""``: a `GRAMMAR_DEEP_LEFT_OUT` word, at any
+    depth; else, for a word no hand-kept family takes at that place (*a_family_word* False), a
+    help `GRAMMAR_HELP_LEFT_OUT` matches, except ``history`` directly after an interface
+    (*after_interface*). The check (`grammar_refusal`) and the probe (`modules/cli_grammar_probe
+    .py`) share it."""
+    low = (word or "").lower()
+    for deep, reason in GRAMMAR_DEEP_LEFT_OUT:
+        if low == deep:
+            return f"`{deep}` is never read through a grammar: {reason}"
+    if a_family_word:
+        return ""
+    if after_interface and low == _HISTORY_AFTER_INTERFACE:
+        return ""
+    m = GRAMMAR_HELP_LEFT_OUT.search(help_text or "")
+    if m:
+        return (f"`{word}` is never read through a grammar: the device describes it as "
+                f"\"{' '.join(str(help_text).split())[:80]}\", which names "
+                f"{m.group(0).lower()} (configuration, a secret's position, packets' bytes, "
+                "a log or a read that goes on)")
+    return ""
+
+
+def family_takes(taken: list, word: str) -> bool:
+    """Whether a hand-kept family (`SHOW_FAMILIES`) takes the keyword *word* right after
+    *taken* (the words after `show` so far: each a keyword as the grammar holds it, or None for
+    a value: an interface, an address, a number, a name), every literal compared whole and a
+    family's slot matched only by a value."""
+    low = (word or "").lower()
+    n = len(taken)
+    for pattern in _FAMILY_PATTERNS:
+        if len(pattern) <= n or pattern[n] != low:
+            continue
+        if all((p.startswith("{") and t is None) or (t is not None and p == t.lower())
+               for p, t in zip(pattern, taken)):
+            return True
+    return False
+
+
+#: The widest prefix a grammar's place takes, by IP version (the third review of 2026-11-29: a
+#: `/0` or a wide prefix before `longer-prefixes` is the whole table). A narrower bound than
+#: the families' own `{p4}` `{p6}`, which are exact lookups (`_prefix_of_network`).
+GRAMMAR_WIDEST = {4: 16, 6: 48}
+#: What narrows an answer, said in a refusal (`grammar_refusal`).
+NARROWING = ("an interface the golden holds, an IPv4 or IPv6 address of the network (an IPv4 "
+             "address with its mask where the device takes one: without it the device reads "
+             "the address's classful network), or a prefix inside a subnet of the network no "
+             "wider than /16 (IPv4) or /48 (IPv6)")
+
+#: The families whose forms the device's grammar may fill (the independent review of
+#: 2026-11-29, HIGH-1; STANDING_APPROVAL_LOG "The AI's grammar check fills a known family's
+#: forms only"): a show the grammar allows must begin with one of these words, so a grammar
+#: never opens a top-level keyword the families do not name (`show route-map`, `show
+#: object-group`: configuration; `show platform software trace …`: process logs). The rest of
+#: `SHOW_FAMILIES` (`platform`, `processes`, `environment`, `version`, `inventory`, telemetry,
+#: `errdisable recovery`, `standby`, `vrrp`) takes its listed forms alone. A positive list: a
+#: family joins it by name.
+GRAMMAR_FAMILIES = (
+    "interfaces", "port-security", "ip interface", "ipv6 interface", "ip route", "ipv6 route",
+    "ip cef", "ipv6 cef", "ip bgp", "bgp ipv6 unicast", "ip ospf", "ipv6 ospf", "ospfv3",
+    "ip protocols", "bfd neighbors", "cdp neighbors", "lldp neighbors", "ip arp",
+    "ipv6 neighbors", "mac address-table", "spanning-tree", "vlan", "etherchannel",
+    "ntp associations", "ntp status", "ip sla statistics", "ip sla summary", "track", "clock",
+)
+
+
+def _grammar_family(words: list) -> str:
+    """The `GRAMMAR_FAMILIES` family *words* (after `show`) begin with, each word as IOS takes
+    it (`_word_is`), the longest first; ``""`` for none."""
+    for family in sorted(GRAMMAR_FAMILIES, key=lambda f: -len(f.split())):
+        fixed = family.split()
+        if len(words) >= len(fixed) and all(_word_is(t, w) for t, w in zip(words, fixed)):
+            return family
+    return ""
 
 #: `show`'s families: ``(words, (tail, ...))``, each tail a space-separated pattern of literal
 #: words and slots: ``{if}`` an interface the golden holds, ``{a4}`` ``{a6}`` an address of the
@@ -688,6 +869,9 @@ SHOW_FAMILIES = (
     ("standby", ("brief",)),
     ("vrrp", ("brief",)),
 )
+#: Every `SHOW_FAMILIES` form as its words, literal or ``{slot}`` (`family_takes`).
+_FAMILY_PATTERNS = tuple(tuple(f"{family} {tail}".split()) for family, tails in SHOW_FAMILIES
+                         for tail in tails)
 #: `show_config`'s families: the configuration forms, under the configuration class.
 CONFIG_FAMILIES = (
     ("running-config", ("", "interface {if}")),
@@ -789,6 +973,11 @@ def _is_netmask(token: str) -> bool:
 
 
 def _prefix_of_network(net, scope) -> str:
+    """The families' ``{p4}`` ``{p6}`` (`_slot`): a prefix holding or inside a subnet of the
+    network. Kept as it is (the third review of 2026-11-29): the forms using it, `ip route`,
+    `ipv6 route`, `ip cef`, `ipv6 cef`, `ip bgp` and `bgp ipv6 unicast` with a prefix, are
+    exact lookups (a supernet, ``/0`` among them, prints its own one entry); a grammar's place
+    takes `_grammar_prefix` instead."""
     network = (scope or {}).get("network") or "the network"
     for prefix in (scope or {}).get("prefixes") or ():
         held = ipaddress.ip_network(prefix, strict=False)
@@ -796,6 +985,26 @@ def _prefix_of_network(net, scope) -> str:
             return ""
     return (f"{net} is not a prefix of {network}: it neither holds nor lies inside a subnet "
             "its interfaces carry")
+
+
+def _grammar_prefix(net, scope, typed: str = "") -> str:
+    """``""`` when *net* may fill a grammar's place: no wider than `GRAMMAR_WIDEST` and inside
+    a subnet the network's interfaces carry (never a supernet of one, as the families' exact
+    lookups take, `_prefix_of_network`), else why, naming *typed* (what was written: a prefix,
+    or an address and its mask)."""
+    network = (scope or {}).get("network") or "the network"
+    shown = f"`{typed}` ({net})" if typed and typed != str(net) else f"`{net}`"
+    widest = GRAMMAR_WIDEST[net.version]
+    if net.prefixlen < widest:
+        return (f"{shown} is wider than /{widest}, the widest IPv{net.version} prefix a "
+                f"grammar's place takes" + (" (a /0 is every address)" if not net.prefixlen
+                                             else "") + ": ask for a narrower prefix")
+    for prefix in (scope or {}).get("prefixes") or ():
+        held = ipaddress.ip_network(prefix, strict=False)
+        if held.version == net.version and net.subnet_of(held):
+            return ""
+    return (f"{shown} does not lie inside a subnet {network}'s interfaces carry, as a prefix in "
+            "a grammar's place must (the families' own forms take the subnet's exact entry)")
 
 
 def _slot(slot: str, token: str, host: str, scope: dict) -> str:
@@ -861,6 +1070,252 @@ def family_refusal(words: list, host: str, scope: dict, families=SHOW_FAMILIES) 
                     and _NUMBERS.fullmatch(words[i + 1]):
                 return (f"write the interface as one word, `{token}{words[i + 1]}`, so "
                         f"Mercury can compare it with {host}'s golden")
+    return why
+
+
+def grammar_of(host: str, scope: dict):
+    """The committed grammar of *host*'s platform and image train (`cli_grammar.shipped`: the
+    scope's ``dialect`` and ``image``, the golden's ``version`` line), or None: none kept, or the
+    scope does not say (then `SHOW_FAMILIES` decide, the closed side)."""
+    from modules.ai import cli_grammar
+
+    dev = ((scope or {}).get("devices") or {}).get(host) or {}
+    platform, train = dev.get("dialect") or "", dev.get("image") or ""
+    return cli_grammar.shipped(platform, train) if platform and train else None
+
+
+def _offered(node: dict, most: int = 40) -> str:
+    """What a grammar *node* offers, in the device's order: its keywords, an interface (its
+    types, as one word), its typed slots, ``|`` and ``<cr>``."""
+    items = list((node.get("keywords") or {}))
+    types = list(node.get("types") or {})
+    if types:
+        items.append("an interface as one word (" + ", ".join(types[:12])
+                     + (", ..." if len(types) > 12 else "") + ")")
+    items += [s.get("text") or s.get("kind") for s in node.get("slots") or ()]
+    items += (["| (an output modifier)"] if node.get("pipe") else []) + (
+        ["<cr> (the command ends here)"] if node.get("cr") else [])
+    return _listed(items, most=most)
+
+
+def _a_mask_slot(slot: dict) -> bool:
+    """A grammar slot taking an IPv4 netmask: an IPv4 slot whose own help names a mask."""
+    return slot.get("kind") == "ipv4" and "mask" in str(slot.get("help") or "").lower()
+
+
+def _fills(slot: dict, token: str, scope: dict = None, before: str = "") -> tuple:
+    """``(fits, why, narrows)``: whether *token* has *slot*'s shape; when it has, why its value
+    is still refused (``""``: it fills the slot); and whether it narrows the answer
+    (`grammar_refusal`). An address is compared with the network as the families' ``{a4}``
+    ``{a6}`` are (`_of_network`; the review of 2026-11-29, LOW-2), and narrows, but an IPv4
+    address where the device takes a mask after it narrows only with that mask (without it the
+    device reads the address's classful network). A prefix, and an IPv4 address *before* with
+    its netmask, fills only as `_grammar_prefix` takes it (the third review: never a ``/0``, a
+    prefix wider than `GRAMMAR_WIDEST` or a supernet of the network's subnets), and narrows. A
+    slot whose help names a mask takes only a netmask. A name is never one of
+    `GRAMMAR_DEEP_LEFT_OUT`'s words; a number, a name or a MAC never narrows."""
+    kind = slot.get("kind")
+    if kind == "range":
+        if not (token.isdigit() and len(token) <= 20):
+            return False, "", False
+        low, high = int(slot.get("low", 0)), int(slot.get("high", -1))
+        return True, ("" if low <= int(token) <= high else
+                      f"{token} is outside {slot.get('text') or f'<{low}-{high}>'}"), False
+    if kind in ("ipv4", "ipv6", "prefix4", "prefix6"):
+        if "%" in token:
+            return False, "", False
+        got, value = _address_token(token)
+        want = "prefix" if kind.startswith("prefix") else "address"
+        if not (got == want and value.version == int(kind[-1])):
+            return False, "", False
+        if want == "prefix":
+            why = _grammar_prefix(value, scope)
+            return True, why, not why
+        if _a_mask_slot(slot):
+            if not _is_netmask(token):
+                return False, "", False
+            got, address = _address_token(before or "")
+            if got != "address" or address.version != 4:
+                net = ipaddress.ip_network(f"0.0.0.0/{token}")
+                return True, ("" if net.prefixlen >= GRAMMAR_WIDEST[4] else _grammar_prefix(
+                    net, scope, token)), False
+            why = _grammar_prefix(ipaddress.ip_network(f"{address}/{token}", strict=False),
+                                  scope, f"{before} {token}")
+            return True, why, not why
+        why = _of_network(str(value), scope)
+        masked = kind == "ipv4" and any(_a_mask_slot(s) for s in
+                                        (slot.get("node") or {}).get("slots") or ())
+        return True, why, not why and not masked
+    if kind == "mac":
+        return bool(_MAC.fullmatch(token)), "", False
+    if kind == "word":
+        if not _VRF.fullmatch(token):
+            return False, "", False
+        return True, grammar_word_left_out(token), False
+    if kind == "line":
+        return True, (f"`{token}` would fill {slot.get('text') or 'LINE'}, free text to the "
+                      "line's end, which Mercury never sends to a device"), False
+    return False, "", False
+
+
+def _type_of(name: str) -> str:
+    from modules.nsot.ifnames import canonical
+
+    m = _IF_TOKEN.fullmatch(canonical(name or ""))
+    return m.group(1).lower() if m else ""
+
+
+def grammar_refusal(doc: dict, words: list, host: str, scope: dict, *, pipe: bool = False) -> str:
+    """``""`` when *words* (after `show`) are a command *doc*'s grammar holds: each word, at its
+    place, a keyword the device offers there (IOS's abbreviation: the word itself, or a prefix
+    of exactly one of that place's keywords), an interface as one word that `resolve_interface`
+    finds in *host*'s golden and whose type the place offers, or a value of one of the place's
+    typed slots (a number in its range, an IPv4 or IPv6 address or prefix, a MAC, a name of
+    `_VRF`'s shape; never LINE's free text); then ``<cr>`` offered where the words end, or
+    ``|`` when an output modifier follows (*pipe*: the modifier itself is
+    `readonly_commands.refusal`'s). A keyword no hand-kept family takes at its place
+    (`family_takes`) is taken only after an object narrowing the answer, and a command holding
+    none is refused where it ends (`NARROWING`, `_fills`; the third review of 2026-11-29, a
+    positive constraint in place of word lists): with nothing narrowing it, a command is read
+    only as a family's own form, which `show_refusal` asks the families for. Else why, from the
+    furthest place reached: the word, its place and what the device offers there."""
+    label = f"{doc.get('platform') or 'the platform'} {doc.get('train') or ''}".strip()
+    best = [-1, ""]
+
+    def fail(i, why):
+        if i > best[0]:
+            best[:] = [i, why]
+
+    def at(i):
+        return f"`show {' '.join(words[:i])}`" if i else "`show`"
+
+    def accepts(node, i, taken=(), after_if=False, narrowed=False) -> bool:
+        # *taken*: the words so far as `family_takes` reads them; *after_if*: this place is
+        # directly after an interface; *narrowed*: an object narrowing the answer came before
+        # this place (`NARROWING`).
+        if not node.get("walked"):
+            fail(i, f"Mercury's grammar for {label} does not hold what follows {at(i)} "
+                    f"({node.get('why') or 'not measured'})")
+            return False
+        if node.get("error"):
+            fail(i, f"{label}'s device refused {at(i)} when its grammar was measured "
+                    f"({node['error']})")
+            return False
+        if i == len(words):
+            if pipe and not node.get("pipe"):
+                fail(i, f"{at(i)} takes no output modifier on {label}: it offers "
+                        f"{_offered(node)}")
+                return False
+            if not pipe and not node.get("cr"):
+                fail(i, f"{at(i)} is not a whole command on {label}: after it the device "
+                        f"offers {_offered(node)}")
+                return False
+            if not narrowed:
+                # The third review of 2026-11-29: a command with nothing narrowing it is read
+                # only as a family's own form (`show_refusal` asks the families when the
+                # grammar refuses): an end only the grammar has (`show mac address-table`, a
+                # family's words alone; `show vlan id 1-4094`, a name where the family takes a
+                # VLAN) is a whole table too.
+                fail(i, f"{at(i)} holds nothing narrowing the answer and is not one of the "
+                        f"families' forms, and on {label} such a command is read only after an "
+                        f"object narrowing the answer: {NARROWING}")
+                return False
+            return True
+        token, low = words[i], words[i].lower()
+        deep = grammar_word_left_out(token)
+        if deep:
+            fail(i, deep)
+            return False
+        keywords = node.get("keywords") or {}
+        hits = [k for k in keywords if k.lower() == low] or [
+            k for k in keywords if k.lower().startswith(low)]
+        if len(hits) == 1:
+            hit = hits[0]
+            if hit.endswith(":"):
+                fail(i, f"`{hit}` is a file system, and a file may be configuration")
+                return False
+            takes = family_takes(taken, hit)
+            why = grammar_word_left_out(hit, (keywords[hit] or {}).get("help") or "",
+                                        after_interface=after_if, a_family_word=takes)
+            if why:
+                fail(i, why)
+                return False
+            if hit.lower() != low and not takes:
+                # The review of 2026-11-29, MEDIUM-1: a grammar is applied by platform and
+                # train, so a prefix unique on the image measured may name another command on
+                # another image of the train. Allowing by resemblance is not safe.
+                fail(i, f"`{token}` after {at(i)} abbreviates `{hit}`, a word only {label}'s "
+                        "grammar allows there, and such a word is written whole (the grammar "
+                        "was measured on one image of its train, and on another a prefix may "
+                        f"name another command): write `{hit}`")
+                return False
+            if not takes and not narrowed:
+                # The third review of 2026-11-29 (NOT SAFE: word lists kept leaving whole
+                # tables open), by shape: a word only the grammar allows comes after an
+                # object narrowing the answer, or not at all.
+                fail(i, f"`{hit}` after {at(i)} is a word only {label}'s grammar allows there, "
+                        "and such a word is read only after an object narrowing the answer "
+                        f"comes before it: {NARROWING}")
+                return False
+            return accepts(keywords[hit].get("node") or {}, i + 1, tuple(taken) + (hit,),
+                           False, narrowed)
+        if len(hits) > 1:
+            fail(i, f"`{token}` after {at(i)} is ambiguous on {label}: it begins "
+                    f"{_listed(hits)}; write more of the word")
+            return False
+        types = node.get("types") or {}
+        if types and _IF_TOKEN.fullmatch(token):
+            name, why = resolve_interface(token, host, scope)
+            offered = {(_interface_type(t) or t).lower() for t in types}
+            if why:
+                fail(i, why)
+            elif _type_of(name) not in offered:
+                fail(i, f"{token} is an interface of a type {label} does not offer after "
+                        f"{at(i)} (it offers {_listed(list(types))})")
+            elif accepts(node.get("after_interface") or {}, i + 1, tuple(taken) + (None,),
+                         True, True):
+                return True
+        elif types and i + 1 < len(words) and _interface_type(token) \
+                and _NUMBERS.fullmatch(words[i + 1]):
+            fail(i, f"write the interface as one word, `{token}{words[i + 1]}`, so Mercury can "
+                    f"compare it with {host}'s golden")
+            return False
+        for slot in node.get("slots") or ():
+            fits, why, narrows = _fills(slot, token, scope, words[i - 1] if i else "")
+            if not fits:
+                continue
+            if why:
+                fail(i, why)
+            elif accepts(slot.get("node") or {}, i + 1, tuple(taken) + (None,), False,
+                         narrowed or narrows):
+                return True
+        fail(i, f"`{token}` (word {i + 1} after `show`, after {at(i)}) is not one {label} "
+                f"offers there: it offers {_offered(node)}")
+        return False
+
+    return "" if accepts(doc.get("tree") or {}, 0) else best[1]
+
+
+def show_refusal(words: list, host: str, scope: dict, *, pipe: bool = False) -> str:
+    """``""`` when `show` *words* may be read on *host*, else why. Where Mercury holds the
+    device's grammar (`grammar_of`), any form the grammar holds (`grammar_refusal`), and the
+    hand-kept forms beside it (`SHOW_FAMILIES`: a place the grammar's walk did not reach keeps
+    what was read before), the grammar's refusal said when both refuse (it names what the
+    device offers at the word). Without one, the hand-kept forms alone."""
+    doc = grammar_of(host, scope)
+    if doc is None:
+        return family_refusal(words, host, scope)
+    for full, reason in GRAMMAR_LEFT_OUT:
+        if _abbreviates(["show"] + list(words), full):
+            why = family_refusal(words, host, scope)
+            return (f"`{' '.join(full)}` is read only in the AI's listed forms, never in another "
+                    f"its grammar offers ({reason}): {why}") if why else ""
+    if not _grammar_family(words):
+        # Outside the families a grammar fills: the listed forms alone (HIGH-1).
+        return family_refusal(words, host, scope)
+    why = grammar_refusal(doc, words, host, scope, pipe=pipe)
+    if why and not family_refusal(words, host, scope):
+        return ""
     return why
 
 
@@ -956,8 +1411,11 @@ def command_refusal(command: str, host: str, scope: dict, *, config: bool = Fals
     head = command.split("|", 1)[0]
     words = head.split()
     verb = words[0].lower() if words else ""
-    for full, reason in COMMAND_LEFT_OUT:
+    for full, reason in COMMAND_LEFT_OUT + HEAVY:
         if _abbreviates(words, full):
+            return f"`{' '.join(full)}` is left out of the AI's reads on purpose: {reason}"
+    for full, reason in HEAVY_WHOLE:
+        if len(words) == len(full) and _abbreviates(words, full):
             return f"`{' '.join(full)}` is left out of the AI's reads on purpose: {reason}"
     rest = words[1:]
     if verb in ("ping", "traceroute"):
@@ -969,7 +1427,8 @@ def command_refusal(command: str, host: str, scope: dict, *, config: bool = Fals
     if is_config and not config:
         return (f"`{head.strip()}` prints the device's configuration: it is show_config's, "
                 "under the configuration class")
-    why = family_refusal(rest, host, scope, CONFIG_FAMILIES if config else SHOW_FAMILIES)
+    why = (family_refusal(rest, host, scope, CONFIG_FAMILIES) if config
+           else show_refusal(rest, host, scope, pipe="|" in command))
     if why:
         return why
     if _abbreviates(rest, ("telemetry", "internal", "connection")):
@@ -1001,9 +1460,11 @@ def _command_op(name: str, verb: str, words: str, cls=None, config: bool = False
 #: The device's reads by Mercury's allowlist (C3661): each names its verb, and the model gives
 #: the words after it.
 COMMAND_OPS = (
-    _command_op("show", "show", "a show of one of the AI's command families, in one of its "
-                "forms (listed below; its output filtered only by include, exclude, begin, "
-                "section or count); a configuration form is show_config's"),
+    _command_op("show", "show", "a show the device's own CLI offers, each word checked against "
+                "its command grammar where Mercury holds one, or one of the AI's command "
+                "families in one of its forms (listed below; its output filtered only by "
+                "include, exclude, begin, section or count); a configuration form is "
+                "show_config's"),
     _command_op("show_config", "show", "a configuration form (running-config, startup-config, "
                 "derived-config, archive, access lists), under the configuration class",
                 cls="configuration", config=True),
@@ -1112,6 +1573,9 @@ def scope_for(network: str, hosts, *, incident: str = "", turned_on_by: str = ""
             "interfaces": golden_interfaces((goldens or {}).get(host) or ""),
             "peers": [str(a) for a, _ in bgp_peers((intents or {}).get(host) or {})],
             "dialect": (dialects or {}).get(host) or "",
+            # The image train its golden's `version` line names: with the dialect, which
+            # committed grammar its `show` is judged by (`grammar_of`, C4382).
+            "image": _golden_train((goldens or {}).get(host) or ""),
             "subscriptions": _declared_subscriptions((intents or {}).get(host) or {}),
             "vlan_database": (capabilities.get(host) or (None, ""))[0],
             "vlan_database_words": (capabilities.get(host) or (None, ""))[1],
@@ -1132,6 +1596,12 @@ def scope_for(network: str, hosts, *, incident: str = "", turned_on_by: str = ""
             "ping_traceroute": ping_traceroute is True,
             "addresses": sorted(str(a) for a in addresses(intents or {})),
             "prefixes": sorted(prefixes), "actor": actor}
+
+
+def _golden_train(text: str) -> str:
+    from modules.ai.cli_grammar import golden_train
+
+    return golden_train(text)
 
 
 def _declared_subscriptions(hv: dict) -> list:

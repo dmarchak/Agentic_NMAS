@@ -84,6 +84,14 @@ HEAL_BOUNDS = {
 
 
 WAITS = {
+    # ── The CLI grammar probe (C4382) ────────────────────────────────────────────────────
+    "modules/cli_grammar_probe.py::_read_until": _w(
+        "a device's help for one typed `show … ?` line to be redrawn (or the line confirmed "
+        "empty after Ctrl-U), read every POLL_S until it is or the help's bound passes; then "
+        "the walk stops with nothing more typed (`Unclear`, C4390)",
+        "within `read_account_probe.RAW_WAIT` (30 s), the raw step's bound reused; the longest "
+        "help measured on the first captures (a router and a switch, 2026-11-29) took 5.9 s",
+        "measured", True, ("POLL_S",)),
     # ── The heal and its operations ──────────────────────────────────────────────────────
     "modules/heal/act.py::read_symptom": _w(
         "a heal's symptom gone from its reader's store, re-read every POLL_SECONDS until gone "

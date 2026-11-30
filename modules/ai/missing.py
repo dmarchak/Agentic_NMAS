@@ -48,7 +48,10 @@ ABOUT = ("incident", "question")
 #: A refused read's reason that says Mercury lacks it (`router_reads.command_refusal` and
 #: `read_loop._judge`'s own words), each the start of the reason after its operation's name.
 LACKING = ("Mercury's read-only allowlist refuses", "is left out of the AI's reads on purpose",
-           "is not an operation of the", "is not one of the AI's read families")
+           "is not an operation of the", "is not one of the AI's read families",
+           # A place a device's grammar was not measured at (`router_reads.grammar_refusal`,
+           # C4382): Mercury lacks it until the probe reads it.
+           "does not hold what follows")
 #: The most rows one investigation records (three reads a pass, and a gap).
 MOST_PER_ASK = 4
 TEXT_MAX = 300

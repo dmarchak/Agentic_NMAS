@@ -107,9 +107,10 @@ def test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same(worl
     got = _ask([{"n": 2, "q": Q, "screen": SCREEN}], 2, fake)
     assert got["ok"] and got["batch_id"] == "msgbatch_0test", got["detail"]
     (sent,) = fake.created
-    # The press asks prompt v9 since the cost diet (2026-11-29: prompt v9, schema v6, one shape
-    # every pass; v7 was the confidence score's), so the evaluation measures v9 too.
-    assert [r["custom_id"] for r in sent] == ["a2-assistant-v9-r0", "a2-assistant-v9-r1"]
+    # The press asks prompt v10 since the device's own read forms joined the cost diet (C4382,
+    # 2026-11-29: prompt v10, schema v6, one shape every pass; v8 and v9 were each one's), so
+    # the evaluation measures v10 too.
+    assert [r["custom_id"] for r in sent] == ["a2-assistant-v10-r0", "a2-assistant-v10-r1"]
 
     def unmarked(body):
         return dict(body, system=[{k: v for k, v in b.items() if k != "cache_control"}

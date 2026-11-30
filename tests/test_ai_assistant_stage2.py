@@ -224,9 +224,14 @@ class TestTheReads:
     def test_a_read_of_another_device_is_refused_by_name_and_never_run(self, lab, monkeypatch):
         reads_on(monkeypatch)
         lab["queue"].append(words("Reading r6 first.", covered=False, reads=[show("r6")]))
+        # C4382 (the operator, 2026-11-29): a refused read gets one more pass, its refusal
+        # attached; this one asks nothing more, so it is the answer.
+        lab["queue"].append(words("r6 is not a device I may read here.", covered=False))
         got = ask(lab)
         assert lab["ran"] == [], "nothing reached the reads engine"
-        assert len(lab["sent"]) == 1, "no read ran: no second call"
+        assert len(lab["sent"]) == 2, "one retry after the refusal, and no call after it"
+        assert "a pass with every read so far" in lab["sent"][1]["bytes"]
+        assert "r6 is not a device" in lab["sent"][1]["bytes"], "the refusal is sent back"
         (r,) = got["reads"]
         assert r["verdict"] == "refused" and "r6 is not a device" in r["reason"], r
 

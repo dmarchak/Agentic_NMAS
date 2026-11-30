@@ -79,7 +79,9 @@ which).
    by its kind and never its value.
 4. `read`: when your question is about the device in view, or a device of the network it
    names, the answer may ask for up to three reads ([below](#reads)); {{product}} checks
-   each, runs those it allows, and makes one more recorded call with their answers. When your
+   each, runs those it allows, and makes one more recorded call with their answers. When it
+   refused one, that call may ask once more with the command corrected, and those reads run
+   before a last call: three calls at most, each within the caps. When your
    question names an interface of that device, {{product}} reads that interface's part of the
    device's committed intent before the first call, as a read of its own (checked and recorded
    like the others), so a change to it needs no second call; a read of intent may ask for one
@@ -136,6 +138,37 @@ reads do, and the egress classes: while the device state class is off for the ne
 default, **Settings › AI**), nothing is read and the answer comes from the manual alone. Every
 read is recorded: on History beside the calls, and a device read on History › Reads. A read's
 answer is masked before it is sent, a line with a secret's shape withheld.
+
+**Which shows.** The AI's read families list the forms a show may take, and on a device with no
+grammar they alone decide. Where {{product}} holds the device's own command grammar (its `show`
+help, measured once per platform and software train), a show inside one of the families the
+grammar fills (interfaces, IP and IPv6 routes, CEF, BGP, OSPF, neighbours, ARP, MAC addresses,
+spanning tree, VLANs and a few more) may also take another form the device offers: each word a
+keyword the device offers at its place, or a value of the kind it takes there (an interface its
+golden configuration holds, written as one word; an IPv4 or IPv6 address or prefix of the
+network; a number in its range; a name). Such a form must name the object it reads first: a
+word only the grammar allows is taken only after an interface the golden holds, an address of
+the network
+(an IPv4 address with its mask where the device takes one, since without it the device reads
+the address's classful network), or a prefix inside a subnet of the network no wider than /16
+(IPv4) or /48 (IPv6). So `show interfaces GigabitEthernet3 description` is read, and
+`show ip bgp detail` or `show ip bgp 0.0.0.0/0 longer-prefixes` is not: a `/0`, a wider prefix
+or a 0.0.0.0 mask never fills a grammar's place. A word only the grammar allows is written
+whole, never abbreviated: the grammar was measured on one software image, and on another a
+short form may name another command. Whatever the grammar offers, {{product}} still leaves out
+what prints a secret, the device's log (`show logging`; and a keyword the device describes as
+a log, a buffer, packets or a capture is never taken from a grammar), configuration (a
+configuration form is its own read; a keyword the device itself describes as configuration, a
+template, a policy, a filter, a key or a community is never taken from a grammar), a read that
+never ends (`monitor`), and heavy output: memory dumps, `show tech-support`, CEF's internal
+structures asked whole (`show ip cef internal`), a routing protocol's local RIB, and the BGP
+table asked whole (`show ip bgp`, `show ip bgp all`, `show ip bgp ipv4 unicast`, `show ip bgp
+ipv6 unicast`, `show bgp ipv6 unicast`). The families' own forms are read as they list them,
+and some of those print a whole table (`show ip route`, `show ip cef`, a BGP neighbor's
+routes); a few of the grammar's forms after a prefix relate it to other entries
+(`show ip cef <prefix> dependents`, `same-routing`, IPv6's `similar-prefixes`) and can print
+up to as much as `show ip cef` itself. A refused read says the word, its place and why, and the answer's next call may ask
+once more; when none of that call's reads can run, the answer says the AI stopped, and why.
 
 ## Its sources, model, cost and calls {#sources}
 

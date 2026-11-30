@@ -121,7 +121,17 @@ FEATURE = "assistant"
 #: ``mercury_reads`` (its stanza of committed intent); ``intent`` takes an interface for its
 #: stanza alone; an answer with a plan is two or three sentences, its card carrying the detail.
 #: Its schema is v6 (`AssistantAnswerV6`). v7 stays readable.
-PROMPT = ("assistant", 9)
+#: v8 (C4382; the operator, 2026-11-29: "Agree with your recommendation 1"): v7's, and a show
+#: may be any form the device's own CLI offers (each word checked against its grammar where
+#: Mercury holds one, `router_reads.show_refusal`), interfaces as one word; a refused read names
+#: what the device offers at the word, and the pass after it may ask once more
+#: (`read_loop.LoopFeature.retry_refused`). Asked on schema v6, the loop's one shape. v9 and v7
+#: stay readable.
+#: v10 (C4382 and the cost diet together, 2026-11-29): v9's text with v8's two read bullets
+#: added after v9's interface-intent bullet, nothing else changed: the diet's passages, stanza
+#: and short-answer lines, and v8's show forms and one retry. Its schema is v6 (v8 added no
+#: field). v8 and v9 stay readable, never asked.
+PROMPT = ("assistant", 10)
 #: The kind of subject a call is about (`history_sources.SUBJECT_WORDS`).
 SUBJECT_KIND = "manual_question"
 #: The longest answer drawn, characters; longer is refused at check.
@@ -483,8 +493,11 @@ def read_set() -> str:
         "read_set is the read-only reads Mercury may run for this question, as a person reads "
         "through Mercury, and only of a device in looking_at's devices: the device's own "
         "(show, show_config, ping, traceroute: give the command's words after its verb in "
-        "words, for example \"interfaces GigabitEthernet1\" for show; Mercury runs a show of "
-        "one of its command families, listed below, through its own reads engine), and "
+        "words, for example \"interfaces GigabitEthernet3 description\" for show; Mercury runs "
+        "any show form the device's own CLI offers, each word checked against the device's "
+        "command grammar where Mercury holds one, and the command families listed below on "
+        "every device, through its own reads engine; a refused read names what the device "
+        "offers at the word, and you may ask once more), and "
         "Mercury's own of what it holds about the device (intent, golden, neighbours, history, "
         "logs, metrics; collector_sessions and stream_series only on an incident about a lost "
         "telemetry stream). To ask for one, add it to reads: op is one of the operations "
@@ -516,7 +529,7 @@ def loop_feature(chosen: list) -> "RL.LoopFeature":
 
     spec = (PROMPT, AssistantAnswerV6)
     return RL.LoopFeature(task=FEATURE, first=spec, second=spec, plain=spec, check=check_,
-                          cites=lambda a: list(a.cites), one_shape=True,
+                          cites=lambda a: list(a.cites), one_shape=True, retry_refused=True,
                           shared_context={"read_set": read_set(),
                                           "reads_format": RL.READS_FORMAT})
 
@@ -1210,6 +1223,12 @@ def settle(got: dict, prep: dict, *, actor: str, typed_masked="") -> dict:
     if got["state"] == "first_pass":
         out["note"] = ("Mercury's reads were not answered on: " + (got.get("words") or "")
                        .replace("AI analysis: ", ""))[:400]
+    elif got.get("stopped"):
+        # The retry's answer asked for reads none of which ran (`read_loop._retry`, the review
+        # of 2026-11-29, LOW-4): said as a stop, in the iterative path's words, so it never
+        # reads as an answer still reading.
+        out["note"] = (RL.stopped_lead(got["stopped"]) + "; what it answered so far is "
+                       "above")[:400]
     return dict(base, **out)
 
 

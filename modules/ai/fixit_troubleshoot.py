@@ -2600,13 +2600,13 @@ def stopped_words(stopped: dict, answer) -> str:
     (`read_loop._stopped`; the operator, 2026-11-16): "The AI stopped after N rounds of reads:
     <why>; what it found so far: <its hypotheses' claims>", never that answer's own rationale
     (which says it is reading first). ``""`` for no *stopped*."""
+    from modules.ai.read_loop import stopped_lead
+
     if not stopped:
         return ""
-    n = int(stopped.get("rounds") or 0)
     found = "; ".join(" ".join(str(h.claim or "").split())
                       for h in (answer.hypotheses or [])[:MAX_HYPOTHESES] if h.claim)
-    return _cut(f"The AI stopped after {n} round{'s' if n != 1 else ''} of reads: "
-                f"{stopped.get('why') or 'no reason recorded'}; what it found so far: "
+    return _cut(f"{stopped_lead(stopped)}; what it found so far: "
                 + (found or "no hypothesis yet") + ".")
 
 

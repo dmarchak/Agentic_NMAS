@@ -1,0 +1,742 @@
+{
+ "format": 1,
+ "platform": "cisco_iosxe",
+ "train": "17.6",
+ "image": "17.6.1a",
+ "handmade": "HAND-MADE FOR TESTS, NOT A CAPTURE: the probe's own walk (modules/cli_grammar_probe.py) over help written by hand in IOS's format, through tests/test_cli_grammar_probe.py's stand-in device; the real grammars come from the probe's run on a device",
+ "signed_in_as": "mercury",
+ "roots": [
+  "bgp ipv6 unicast",
+  "cdp neighbors",
+  "interfaces",
+  "ip bgp",
+  "ip route",
+  "ipv6 route",
+  "mac address-table",
+  "spanning-tree",
+  "vlan",
+  "version"
+ ],
+ "complete": true,
+ "stats": {
+  "helps": 61
+ },
+ "tree": {
+  "walked": true,
+  "keywords": {
+   "bgp": {
+    "help": "BGP information",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "ipv6": {
+       "help": "Address family",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "unicast": {
+          "help": "Address Family modifier",
+          "node": {
+           "walked": true,
+           "keywords": {
+            "neighbors": {
+             "help": "Detailed information on TCP and BGP neighbor connections",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [
+               {
+                "kind": "ipv6",
+                "text": "X:X:X:X::X",
+                "help": "Neighbor to display information about",
+                "node": {
+                 "walked": true,
+                 "keywords": {
+                  "advertised-routes": {
+                   "help": "Display the routes advertised to a BGP neighbor",
+                   "node": {
+                    "walked": true,
+                    "keywords": {},
+                    "types": {},
+                    "slots": [],
+                    "cr": true,
+                    "pipe": true
+                   }
+                  },
+                  "routes": {
+                   "help": "Display routes learned from neighbor",
+                   "node": {
+                    "walked": true,
+                    "keywords": {},
+                    "types": {},
+                    "slots": [],
+                    "cr": true,
+                    "pipe": true
+                   }
+                  }
+                 },
+                 "types": {},
+                 "slots": [],
+                 "cr": true,
+                 "pipe": true
+                }
+               }
+              ],
+              "cr": true,
+              "pipe": true
+             }
+            },
+            "summary": {
+             "help": "Summary of BGP neighbor status",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           },
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        },
+        "types": {},
+        "slots": [],
+        "cr": false,
+        "pipe": false
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": false,
+     "pipe": false
+    }
+   },
+   "cdp": {
+    "help": "CDP information",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "neighbors": {
+       "help": "CDP neighbor entries",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "detail": {
+          "help": "Show detailed information",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        },
+        "types": {
+         "GigabitEthernet": {
+          "help": "GigabitEthernet IEEE 802.3z",
+          "number_error": "no number offered"
+         },
+         "Loopback": {
+          "help": "Loopback interface",
+          "number_error": "no number offered"
+         }
+        },
+        "slots": [],
+        "cr": true,
+        "pipe": true,
+        "after_interface": {
+         "walked": true,
+         "keywords": {
+          "detail": {
+           "help": "Show detailed information",
+           "node": {
+            "walked": true,
+            "keywords": {},
+            "types": {},
+            "slots": [],
+            "cr": true,
+            "pipe": true
+           }
+          }
+         },
+         "types": {},
+         "slots": [],
+         "cr": true,
+         "pipe": true
+        }
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": true,
+     "pipe": true
+    }
+   },
+   "interfaces": {
+    "help": "Interface status and configuration",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "counters": {
+       "help": "Show interface counters",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      },
+      "description": {
+       "help": "Show interface description",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      },
+      "status": {
+       "help": "Show interface line status",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      }
+     },
+     "types": {
+      "GigabitEthernet": {
+       "help": "GigabitEthernet IEEE 802.3z",
+       "number": "<1-3>"
+      },
+      "Loopback": {
+       "help": "Loopback interface",
+       "number": "<0-2147483647>"
+      },
+      "Tunnel": {
+       "help": "Tunnel interface"
+      }
+     },
+     "slots": [],
+     "cr": true,
+     "pipe": true,
+     "after_interface": {
+      "walked": true,
+      "keywords": {
+       "counters": {
+        "help": "Show interface counters",
+        "node": {
+         "walked": true,
+         "keywords": {},
+         "types": {},
+         "slots": [],
+         "cr": true,
+         "pipe": true
+        }
+       },
+       "description": {
+        "help": "Show interface description",
+        "node": {
+         "walked": true,
+         "keywords": {},
+         "types": {},
+         "slots": [],
+         "cr": true,
+         "pipe": true
+        }
+       },
+       "switchport": {
+        "help": "Show interface switchport information",
+        "node": {
+         "walked": true,
+         "keywords": {},
+         "types": {},
+         "slots": [],
+         "cr": true,
+         "pipe": true
+        }
+       },
+       "status": {
+        "help": "Show interface line status",
+        "node": {
+         "walked": true,
+         "keywords": {},
+         "types": {},
+         "slots": [],
+         "cr": true,
+         "pipe": true
+        }
+       }
+      },
+      "types": {},
+      "slots": [],
+      "cr": true,
+      "pipe": true
+     }
+    }
+   },
+   "ip": {
+    "help": "IP information",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "bgp": {
+       "help": "BGP information",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "neighbors": {
+          "help": "Detailed information on TCP and BGP neighbor connections",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [
+            {
+             "kind": "ipv4",
+             "text": "A.B.C.D",
+             "help": "Neighbor to display information about",
+             "node": {
+              "walked": true,
+              "keywords": {
+               "advertised-routes": {
+                "help": "Display the routes advertised to a BGP neighbor",
+                "node": {
+                 "walked": true,
+                 "keywords": {},
+                 "types": {},
+                 "slots": [],
+                 "cr": true,
+                 "pipe": true
+                }
+               },
+               "received-routes": {
+                "help": "Display the received routes from neighbor",
+                "node": {
+                 "walked": true,
+                 "keywords": {},
+                 "types": {},
+                 "slots": [],
+                 "cr": true,
+                 "pipe": true
+                }
+               },
+               "routes": {
+                "help": "Display routes learned from neighbor",
+                "node": {
+                 "walked": true,
+                 "keywords": {},
+                 "types": {},
+                 "slots": [],
+                 "cr": true,
+                 "pipe": true
+                }
+               }
+              },
+              "types": {},
+              "slots": [],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           ],
+           "cr": true,
+           "pipe": true
+          }
+         },
+         "regexp": {
+          "help": "Display routes matching the AS path regular expression",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [
+            {
+             "kind": "line",
+             "text": "LINE",
+             "help": "A regular-expression to match the BGP AS paths"
+            }
+           ],
+           "cr": false,
+           "pipe": false
+          }
+         },
+         "summary": {
+          "help": "Summary of BGP neighbor status",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        },
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      },
+      "route": {
+       "help": "IP routing table",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "connected": {
+          "help": "Connected networks",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         },
+         "vrf": {
+          "help": "Display routing table for a VPN Routing/Forwarding instance",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [
+            {
+             "kind": "word",
+             "text": "WORD",
+             "help": "VPN Routing/Forwarding instance name",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [
+               {
+                "kind": "ipv4",
+                "text": "Hostname or A.B.C.D",
+                "help": "Network to display information about or hostname",
+                "node": {
+                 "walked": true,
+                 "keywords": {},
+                 "types": {},
+                 "slots": [],
+                 "cr": true,
+                 "pipe": true
+                }
+               }
+              ],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           ],
+           "cr": false,
+           "pipe": false
+          }
+         }
+        },
+        "types": {},
+        "slots": [
+         {
+          "kind": "ipv4",
+          "text": "Hostname or A.B.C.D",
+          "help": "Network to display information about or hostname",
+          "node": {
+           "walked": true,
+           "keywords": {
+            "longer-prefixes": {
+             "help": "Show route matching the specified Network/Mask pair only",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           },
+           "types": {},
+           "slots": [
+            {
+             "kind": "ipv4",
+             "text": "A.B.C.D",
+             "help": "Network mask",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           ],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        ],
+        "cr": true,
+        "pipe": true
+       }
+      },
+      "ospf": {
+       "help": "OSPF information",
+       "node": {
+        "walked": false,
+        "why": "outside the walk's roots"
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": false,
+     "pipe": false
+    }
+   },
+   "ipv6": {
+    "help": "IPv6 information",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "route": {
+       "help": "Show IPv6 route table entries",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "connected": {
+          "help": "Show only connected routes",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        },
+        "types": {},
+        "slots": [
+         {
+          "kind": "ipv6",
+          "text": "X:X:X:X::X",
+          "help": "IPv6 Address",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         },
+         {
+          "kind": "prefix6",
+          "text": "X:X:X:X::X/<0-128>",
+          "help": "IPv6 prefix",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        ],
+        "cr": true,
+        "pipe": true
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": false,
+     "pipe": false
+    }
+   },
+   "mac": {
+    "help": "MAC configuration",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "address-table": {
+       "help": "MAC forwarding table",
+       "node": {
+        "walked": true,
+        "keywords": {
+         "address": {
+          "help": "address keyword",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [
+            {
+             "kind": "mac",
+             "text": "H.H.H",
+             "help": "48 bit mac address",
+             "node": {
+              "walked": true,
+              "keywords": {},
+              "types": {},
+              "slots": [],
+              "cr": true,
+              "pipe": true
+             }
+            }
+           ],
+           "cr": false,
+           "pipe": false
+          }
+         }
+        },
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": false,
+     "pipe": false
+    }
+   },
+   "memory": {
+    "help": "Memory statistics",
+    "node": {
+     "walked": false,
+     "why": "left out of the AI's reads: it prints every block of the memory pools, thousands of lines, and loads the device's CPU"
+    }
+   },
+   "platform": {
+    "help": "Show platform information",
+    "node": {
+     "walked": true,
+     "keywords": {},
+     "types": {},
+     "slots": [],
+     "cr": true,
+     "pipe": true
+    }
+   },
+   "spanning-tree": {
+    "help": "Spanning tree topology",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "summary": {
+       "help": "Summary of port states",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": true,
+     "pipe": true
+    }
+   },
+   "tech-support": {
+    "help": "Show system information for Tech-Support",
+    "node": {
+     "walked": false,
+     "why": "left out of the AI's reads: it runs for minutes, loads the device's CPU and prints its configuration"
+    }
+   },
+   "version": {
+    "help": "System hardware and software status",
+    "node": {
+     "walked": true,
+     "keywords": {},
+     "types": {},
+     "slots": [],
+     "cr": true,
+     "pipe": true
+    }
+   },
+   "vlan": {
+    "help": "VTP VLAN status",
+    "node": {
+     "walked": true,
+     "keywords": {
+      "brief": {
+       "help": "VTP all VLAN status in brief",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [],
+        "cr": true,
+        "pipe": true
+       }
+      },
+      "id": {
+       "help": "VTP VLAN status by VLAN id",
+       "node": {
+        "walked": true,
+        "keywords": {},
+        "types": {},
+        "slots": [
+         {
+          "kind": "range",
+          "low": 1,
+          "high": 4094,
+          "text": "<1-4094>",
+          "help": "ID number of the VLAN shown",
+          "node": {
+           "walked": true,
+           "keywords": {},
+           "types": {},
+           "slots": [],
+           "cr": true,
+           "pipe": true
+          }
+         }
+        ],
+        "cr": false,
+        "pipe": false
+       }
+      }
+     },
+     "types": {},
+     "slots": [],
+     "cr": true,
+     "pipe": true
+    }
+   }
+  },
+  "types": {},
+  "slots": [],
+  "cr": false,
+  "pipe": false
+ }
+}
