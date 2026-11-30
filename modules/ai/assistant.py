@@ -1289,7 +1289,15 @@ def drawn(words, prep: dict, *, actor: str, call_id: str, cost_usd: float, recor
     # passage to cite), its free words still drawn only when grounded.
     handoff, handoff_dropped = handoff_of(words, place)
     handed = handoff is not None and asks_a_change((prep.get("data") or {}).get("question"))
-    if plan is None and no_tool is None and not handed and (
+    # C4397 (the blind grading of prompt v10, 2026-11-30): ``covered`` says whether the MANUAL'S
+    # passages cover the question; an answer that cites a read Mercury ran stands on that read
+    # whatever the flag (Haiku set it false on every read-grounded answer, so 4 of 20 device
+    # answers were drawn as the manual's gap). Only a read that ran counts: a refused or failed
+    # one grounds nothing.
+    ran = {str(r.get("id") or "") for r in records or ()
+           if r.get("verdict") == "run" and r.get("id")}
+    on_reads = bool(ran & set(words.cites or ()))
+    if plan is None and no_tool is None and not handed and not on_reads and (
             not words.covered or not words.cites or not grounded):
         if dropped:
             # C4384 (the operator's walk, 2026-11-29): a plan Mercury could not build is said
