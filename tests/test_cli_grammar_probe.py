@@ -425,6 +425,23 @@ class TestTheWalk:
         _dev, _tree, stats = _walk(dev, wait_s=0.5, clock=Clock(step=0.1))
         assert "was not redrawn" in stats["stopped"] and _typed(dev) == ["show ?"]
 
+    def test_a_stop_keeps_what_the_device_sent_masked(self):
+        """C4390: the walk's record keeps the last of what the device sent at its stop, masked,
+        so the reply shape it missed can be told: here a pager prompt, and a planted secret
+        in the help never kept."""
+        class Paged(FakeIOS):
+            def read_channel(self):
+                self.out = ""
+                return ("  snmp-server community Pl4nted-Value-7 RO\n"
+                        "  summary   Summary of the table\n --More-- ")
+
+        dev = Paged()
+        _dev, _tree, stats = _walk(dev, wait_s=0.5, clock=Clock(step=0.1),
+                                   values={"Pl4nted-Value-7": "community"})
+        assert "--More--" in stats["stopped_read"], stats
+        assert "Pl4nted-Value-7" not in stats["stopped_read"], stats["stopped_read"]
+        assert len(stats["stopped_read"]) <= 400
+
     def test_a_devices_refusal_is_kept_as_its_error(self):
         refusal = _fix("operational", "r3__show_foobar.txt")   # a capture
         helps = dict(HELPS, **{"show vlan ?": refusal})

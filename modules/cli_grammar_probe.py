@@ -85,7 +85,12 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 class Unclear(RuntimeError):
     """A help answer, or the line's clearing, that the probe could not confirm: the walk stops
-    there, nothing more typed."""
+    there, nothing more typed. *read* is what the device had sent by then (C4390: the stop's
+    text, kept masked in the walk's record, tells which reply shape was missed)."""
+
+    def __init__(self, message: str, read: str = ""):
+        super().__init__(message)
+        self.read = read
 
 
 # ---------------------------------------------------------------------------- the terminal
@@ -140,7 +145,7 @@ def _read_until(conn, done, wait_s: float, clock, sleep, start: str = "") -> str
         if done(text):
             return text
         if clock() >= deadline:
-            raise Unclear(f"no answer within {wait_s:g} s")
+            raise Unclear(f"no answer within {wait_s:g} s", read=text)
         sleep(POLL_S)
 
 
@@ -165,7 +170,8 @@ def ask_help(conn, line: str, prompts, *, wait_s: float, clock, sleep) -> tuple:
     try:
         text = _read_until(conn, done, wait_s, clock, sleep)
     except Unclear as exc:
-        raise Unclear(f"`{line}`: {exc}: the line was not redrawn after its help") from exc
+        raise Unclear(f"`{line}`: {exc}: the line was not redrawn after its help",
+                      read=exc.read) from exc
     return text, found["prompt"]
 
 
@@ -183,7 +189,8 @@ def clear_line(conn, line: str, prompt: str, *, wait_s: float, clock, sleep) -> 
     try:
         _read_until(conn, done, wait_s, clock, sleep, start=redraw)
     except Unclear as exc:
-        raise Unclear(f"after `{line}`: {exc}: the line was not confirmed empty") from exc
+        raise Unclear(f"after `{line}`: {exc}: the line was not confirmed empty",
+                      read=exc.read) from exc
 
 
 # ---------------------------------------------------------------------------- the walk
@@ -306,6 +313,9 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
             clear_line(conn, line, prompt, wait_s=wait_s, clock=clock, sleep=sleep)
         except Unclear as exc:
             stats["stopped"] = f"stopped: {exc}"
+            # C4390: the last of what the device had sent, masked, so the reply shape the walk
+            # missed can be told (a pager prompt, an error line, a redraw it did not know).
+            stats["stopped_read"] = redact_text(exc.read or "", values or {})[-400:]
             for _k, _p, rest in [(kind, path, node)] + list(queue):
                 if _k == "place":
                     rest.update(walked=False, why=stats["stopped"])
