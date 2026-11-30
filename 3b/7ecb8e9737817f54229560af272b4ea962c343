@@ -1,0 +1,80 @@
+{
+ "at": "2026-11-30T09:19:49Z",
+ "base": "b3a1a2088dae5e45a9c3aedc8417b3bfdebea402",
+ "gate": "b3a1a2088dae5e45a9c3aedc8417b3bfdebea402",
+ "host": "workstation",
+ "python": "3.12.3",
+ "schema": 1,
+ "scope": "docs",
+ "sha": "3b7ecb8e9737817f54229560af272b4ea962c343",
+ "state": "passed",
+ "steps": [
+  {
+   "name": "the staged tree, as staged",
+   "number": "1",
+   "result": "staged; nothing staged by the gate"
+  },
+  {
+   "name": "the stage guard",
+   "number": "2",
+   "result": "passed"
+  },
+  {
+   "name": "the snapshot",
+   "number": "2b",
+   "result": "tree ce4d6bddf905dd5fd4d48e60e6f4c0b9d6844c05 of b3a1a2088dae5e45a9c3aedc8417b3bfdebea402"
+  },
+  {
+   "name": "CI's interpreter holds what CI installs",
+   "number": "3",
+   "result": "it does"
+  },
+  {
+   "name": "the suite, docs only",
+   "number": "4",
+   "result": "4197 passed in 322.26s (0:05:22)"
+  },
+  {
+   "name": "the tests of root's real files",
+   "number": "4c",
+   "result": "not run, docs only"
+  },
+  {
+   "name": "every skip declared",
+   "number": "4d",
+   "result": "nmas-skip-check: 0 skip(s) in 1 file(s), 0 undeclared for gate"
+  },
+  {
+   "name": "the coverage ratchet",
+   "number": "4b",
+   "result": "not run, docs only"
+  },
+  {
+   "name": "the browser tests, unconfined",
+   "number": "5",
+   "result": "not run, --browser not given"
+  },
+  {
+   "name": "the container harness on Python 3.5, 3.9",
+   "number": "4e",
+   "result": "not run, docs only"
+  },
+  {
+   "name": "the message",
+   "number": "6",
+   "result": "its first line starts with --expect"
+  },
+  {
+   "name": "commit, judged by the parent commit's hooks",
+   "number": "7",
+   "result": "committed 3b7ecb8e9737817f54229560af272b4ea962c343"
+  },
+  {
+   "name": "push",
+   "number": "8",
+   "result": "pushed 3b7ecb8e9737817f54229560af272b4ea962c343"
+  }
+ ],
+ "tree": "ce4d6bddf905dd5fd4d48e60e6f4c0b9d6844c05",
+ "workers": 4
+}
