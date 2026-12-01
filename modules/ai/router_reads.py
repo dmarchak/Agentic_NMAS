@@ -143,6 +143,10 @@ def _device_named(value, scope) -> str:
     devices = (scope or {}).get("devices") or {}
     network = (scope or {}).get("network") or "the network"
     if value not in devices:
+        if "inventory" in (scope or {}):
+            # A scope any device of the network may join (the toolbar assistant's, C4414).
+            return (f"{value} is not a device of {network}'s inventory (it holds "
+                    f"{_listed(sorted(scope['inventory']))})")
         return (f"{value} is not a device the incident names in {network} (it names "
                 f"{_listed(sorted(devices))})")
     # Whom the reads sign in as (C3661): the account is asked of a device only under the

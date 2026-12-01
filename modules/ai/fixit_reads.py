@@ -152,6 +152,10 @@ OWN_WINDOW_SECONDS = 15 * 60
 def _scope_device(value, scope) -> str:
     devices = (scope or {}).get("devices") or {}
     if value not in devices:
+        if "inventory" in (scope or {}):
+            # A scope any device of the network may join (the toolbar assistant's, C4414).
+            return (f"{value} is not a device of {(scope or {}).get('network') or 'the network'}"
+                    f"'s inventory (it holds {RR._listed(sorted(scope['inventory']))})")
         return (f"{value} is not a device in this investigation's scope (it holds "
                 f"{RR._listed(sorted(devices))})")
     return ""

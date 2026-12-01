@@ -140,8 +140,11 @@ class TestProgressSteps:
         r = assistant_ask.ask(lab["client"], {"question": q, "screen": "", "path": DEVICE_PATH},
                               query_string={"list": "Lab"})
         assert "r2 runs 17.09.01a." in unescape(r.get_data(as_text=True))
+        # C4413: each round of reads says which round and what it reads, and the next call how
+        # many rounds of reads it carries.
         assert steps == ["Choosing the manual's passages", "Asking the model",
-                         "Running the 1 read it asked for", "Answering from the reads (call 2)"]
+                         "Running the 1 read it asked for", "Round 1: reading r2's version",
+                         "Asking the model with the reads of 1 round (call 2)"]
         assert heard.count((assistant_turns.STEP_KEYS, assistant_turns.ANNOUNCER)) == len(steps)
 
 

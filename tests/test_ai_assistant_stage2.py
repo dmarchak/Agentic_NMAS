@@ -208,7 +208,9 @@ class TestTheReads:
         assert run["by"] == "ai_analysis", "the reads engine's AI kind, its read-only account"
         assert run["actor"] == f"the toolbar assistant, asked by {PERSON}"
         first, second = lab["sent"]
-        assert "first pass" in first["bytes"] and "the last pass" in second["bytes"]
+        # C4413: the loop is iterative, so the pass after a round of reads may ask for more.
+        assert "first pass" in first["bytes"] and "a pass with every read so far" in \
+            second["bytes"]
         assert "17.09.01a" in second["bytes"] and "17.09.01a" not in first["bytes"]
         assert got["calls"] == [c for c in got["calls"] if c] and len(got["calls"]) == 2
         assert len(got["sources"]) == 1, got["sources"]
@@ -223,17 +225,32 @@ class TestTheReads:
 
     def test_a_read_of_another_device_is_refused_by_name_and_never_run(self, lab, monkeypatch):
         reads_on(monkeypatch)
-        lab["queue"].append(words("Reading r6 first.", covered=False, reads=[show("r6")]))
-        # C4382 (the operator, 2026-11-29): a refused read gets one more pass, its refusal
-        # attached; this one asks nothing more, so it is the answer.
-        lab["queue"].append(words("r6 is not a device I may read here.", covered=False))
+        # C4414 (the operator, 2026-12-01): any device of the network's inventory may be read;
+        # r9 is no device of it, so its read is refused by name.
+        lab["queue"].append(words("Reading r9 first.", covered=False, reads=[show("r9")]))
+        # A refused read gets one more pass, its refusal attached (C4382; the iterative loop's
+        # last pass since C4413, the round having added no new evidence); it is the answer.
+        lab["queue"].append(words("r9 is not a device I may read here.", covered=False))
         got = ask(lab)
         assert lab["ran"] == [], "nothing reached the reads engine"
-        assert len(lab["sent"]) == 2, "one retry after the refusal, and no call after it"
-        assert "a pass with every read so far" in lab["sent"][1]["bytes"]
-        assert "r6 is not a device" in lab["sent"][1]["bytes"], "the refusal is sent back"
+        assert len(lab["sent"]) == 2, "one more pass after the refusal, and no call after it"
+        assert "the investigation stops at no new evidence" in lab["sent"][1]["bytes"]
+        assert "r9 is not a device of Lab" in lab["sent"][1]["bytes"], "the refusal is sent"
         (r,) = got["reads"]
-        assert r["verdict"] == "refused" and "r6 is not a device" in r["reason"], r
+        assert r["verdict"] == "refused" and "r9 is not a device of Lab" in r["reason"], r
+
+    def test_any_device_of_the_network_may_be_read_named_or_not(self, lab, monkeypatch):
+        """C4414: on r2's page, a read of r6 (a device of the network's inventory the
+        question does not name) joins the scope and runs, as r2's would."""
+        asked = reads_on(monkeypatch)
+        lab["queue"].extend([
+            words("Reading r6's version.", covered=False, reads=[show("r6")]),
+            words("r6 runs IOS XE 17.09.01a.", cites=["read:1"])])
+        got = ask(lab)
+        assert (got["ok"], got["state"]) == (True, "answered"), got
+        assert ("Lab", ["r6"]) in asked, "r6 joined the scope when its read named it"
+        (run,) = lab["ran"]
+        assert run["hosts"] == ["r6"] and run["commands"] == ["show version"]
 
     def test_with_the_class_off_the_one_pass_is_plain_and_nothing_is_read(self, lab,
                                                                          monkeypatch):
@@ -247,14 +264,27 @@ class TestTheReads:
         assert "the only pass: reads are off for this network" in only["bytes"]
         assert got["reads"] == []
 
-    def test_with_no_device_in_view_nothing_is_read(self, lab, monkeypatch):
+    def test_with_no_device_in_view_a_device_of_the_network_is_read(self, lab, monkeypatch):
+        """C4414 (the operator, 2026-12-01: "it should have access to all of mercurys
+        resources"): on a network's page with no device in view, a read of one of its devices
+        runs; looking_at names no device and lists the network's."""
         reads_on(monkeypatch)
-        lab["queue"].append(words(cites=[], covered=False, reads=[show()]))
+        lab["queue"].extend([words(cites=[], covered=False, reads=[show()]),
+                             words("r2 runs IOS XE 17.09.01a.", cites=["read:1"])])
         ask(lab, "How do I reload a device safely?", where="/v2/devices")
-        (only,) = lab["sent"]
-        assert "the only pass" in only["bytes"] and lab["ran"] == []
-        sent = only["body"]["messages"][0]["content"]
+        first = lab["sent"][0]
+        assert "first pass" in first["bytes"] and [r["hosts"] for r in lab["ran"]] == [["r2"]]
+        sent = first["body"]["messages"][0]["content"]
         assert '"device": ""' in sent or "'device': ''" in sent, "looking_at names no device"
+        assert "network_devices" in sent and "r6" in sent, "the network's devices are named"
+
+    def test_with_no_network_in_view_nothing_is_read(self, lab, monkeypatch):
+        reads_on(monkeypatch)
+        lab["state"]["answer"] = words(cites=[], covered=False, reads=[show()])
+        got = assistant.answer("Explain how a reload works", screen="", place={},
+                               actor=PERSON, trigger=triggers.person(PERSON))
+        assert lab["ran"] == [] and got.get("reads", []) == []
+        assert all("the only pass" in s["bytes"] for s in lab["sent"]), "no reads pass"
 
 
 # ── what every answer shows ───────────────────────────────────────────────────────────────────
@@ -633,7 +663,8 @@ class TestWhatLeavesAndWhatIsKeptIsMasked:
         (only,) = lab["sent"]
         assert "zebra-marker-words" not in only["bytes"]
         sent = assistant.looking_at(place("/v2/device/r2?tab=intent&words=zebra-marker-words"))
-        assert sorted(sent) == ["device", "devices", "incident", "network", "screen"], sent
+        assert sorted(sent) == ["device", "devices", "incident", "network", "network_devices",
+                                "screen"], sent
 
     def test_a_hand_off_s_words_are_masked_in_its_address_and_on_the_page(self, lab):
         q = "change r2's enable secret intent change in words"

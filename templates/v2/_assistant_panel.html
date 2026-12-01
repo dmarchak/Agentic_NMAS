@@ -81,7 +81,7 @@
   </div>
   <form class="asst-compose" id="asst-compose" hx-post="{{ url_for('assistant_v2.ask') }}" hx-target="#asst-answer" hx-swap="beforeend" data-place-url="{{ url_for('assistant_v2.place') }}">
     <label for="asst-q" class="sr-only">Ask about this screen, or how to do something in Mercury</label>
-    <textarea id="asst-q" name="question" maxlength="600" rows="1" required placeholder="{{ 'Ask a follow-up…' if thread.rows else 'Ask a question…' }}" aria-describedby="asst-keys"{{ ai.input_attrs(aic) }}></textarea>
+    <textarea id="asst-q" name="question" maxlength="200000" rows="1" required placeholder="{{ 'Ask a follow-up…' if thread.rows else 'Ask a question…' }}" aria-describedby="asst-keys"{{ ai.input_attrs(aic) }}></textarea>
     <input type="hidden" name="screen" value="{{ place.screen }}">
     <input type="hidden" name="path" value="{{ place.asked }}">
     <input type="hidden" name="nav" value="{{ nav }}">

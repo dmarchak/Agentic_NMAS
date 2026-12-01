@@ -34,7 +34,8 @@ Compared again 2026-11-29 (C4383 and C4386, the walk's steps 1 and 6): the quiet
 Compared again 2026-11-29 (the two above, merged: build/ai-cost onto main e2c7e69a0): the templates as both left them; no region moves beyond what each says. Templates sha256 before: `f4dd857c7c96e19d0a4feb97cbd7379f1cce753f7d0496d234890a9a57299302` (the cost diet's) and `b387832002f120e6294916fb57864ba2180fc4d8017db4a1ddf42567b8e33c75` (the walk's).
 Compared again 2026-12-01 (C4411): the plan card the chat draws shows an intent change as a diff under its step (docs/fidelity/plan.md's line of the same date); the chat's own regions do not move. Every verdict unchanged. Templates sha256 before:
 `e8d62c72533b834bc69870a0eef6e7c11500eb76f0bd01b5ac61a468c36f86ef`.
-Templates sha256: `a1a34564991e3da15985435d37a2853f354cb3b8d018040204757550cbf9bad9`
+Compared again 2026-12-01 (C4415, the operator's order of that day: "Don't limit what the assistant can do"): the question box's `maxlength` is 200,000 characters (`assistant.MAX_QUESTION`; it was 600), so a pasted configuration or log fits. An attribute only: nothing drawn moves, every verdict stands. Compared by the template's diff and tests/test_assistant_unbounded.py, not by shots. Templates sha256 before: `a1a34564991e3da15985435d37a2853f354cb3b8d018040204757550cbf9bad9`.
+Templates sha256: `0d0a2898f224a1d9db6f87e1a09179847edb28982c37dcb425bfa18b2ae1d3c6`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step, named).

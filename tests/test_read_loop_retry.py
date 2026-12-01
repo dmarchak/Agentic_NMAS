@@ -148,7 +148,11 @@ def test_the_assistant_declares_it_and_its_prompt_v8_says_so():
 
     # v10 asks v8's words on v9's diet (the rebase onto the cost diet, 2026-11-29); v8 stays.
     assert assistant.PROMPT == ("assistant", 10)
-    assert assistant.loop_feature([]).retry_refused is True
+    # C4413: the assistant's loop is iterative, so every pass after a refused read may ask
+    # again (the retry is part of it; an iterative feature may not also declare it).
+    feature = assistant.loop_feature([])
+    assert feature.iterative is True and feature.again is not None
+    assert feature.retry_refused is False
     for version in (8, 10):
         text = prompts.load("assistant", version)["text"]
         assert "any show form the device's own CLI offers" in text, version

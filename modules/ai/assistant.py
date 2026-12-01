@@ -11,8 +11,9 @@ and names no command to type.
 
 **Where the person is** (stage 2) is the page's path, resolved by the server
 (`assistant_context.resolve`) into the screen, the network, the device and the incident. The
-reads are scoped to that device, or to the incident's, and to the devices of the network the
-question names (`scope_of`).
+reads may be of any device of that network's inventory (C4414, `scope_of` and `grow_scope`),
+as many as the investigation needs, round after round (C4413, `read_loop.UNBOUNDED`): the
+only limit is that nothing changes without a person's approval (the operator, 2026-12-01).
 
 **The reads** (stage 2; the operator, 2026-11-23: the same read-only tools a person has, device
 reads included) run through the generic read loop (`read_loop.run`) over the assistant's read
@@ -21,9 +22,9 @@ device's reads by Mercury's allowlist, `router_reads.COMMAND_OPS`, and Mercury's
 what it holds, `fixit_reads.OWN_READS`), their runner (`fixit_reads.run`, which hands a device
 read to the reads engine, `router_reads.run`, recorded on History › Reads) and one session a
 device a round (`router_reads.run_many`). Each read is judged by the loop's check (the
-allowlist, the device in scope, the egress classes), logged in the send log before anything of
-it is sent, and drawn on History beside the calls. With no device or incident in view, or the
-device state class off for the network, the one pass is the plain one and no read is asked.
+allowlist, the device of the network's inventory, the egress classes), logged in the send log
+before anything of it is sent, and drawn on History beside the calls. With no network in view,
+or every read class off for the network, the one pass is the plain one and no read is asked.
 
 **What leaves the host.** The question, a typed part (`gateway.TYPED_PARTS`): masked on its way
 out, the person told what was removed. The passages chosen, the screen's name, what the person
@@ -73,6 +74,7 @@ network the question names, `named_devices`), says what it found, and:
   drawn as "Mercury has no tool for this", and recorded for review as an operation Mercury
   lacks (`record_no_tool`, `missing`), never a device command or a way around Mercury.
 """
+import dataclasses
 import json
 import logging
 import os
@@ -134,10 +136,16 @@ FEATURE = "assistant"
 PROMPT = ("assistant", 10)
 #: The kind of subject a call is about (`history_sources.SUBJECT_WORDS`).
 SUBJECT_KIND = "manual_question"
-#: The longest answer drawn, characters; longer is refused at check.
-MAX_ANSWER = 2400
-#: The longest question asked, characters: a question, not a pasted file.
-MAX_QUESTION = 600
+#: No longest answer (C4415; the operator, 2026-12-01: "I need it to work as well as possible"):
+#: an answer is never refused for its length (the 2,400 characters it was held to are gone);
+#: its schema bounds no string either (schemas/ai/assistant.v6.json has no maxLength).
+#: The longest question asked, characters (C4415): a pasted configuration or log fits. The
+#: largest capture Mercury's tests hold is 192,586 characters (tests/fixtures/lab9_captures/
+#: arista-sw1.txt, a switch's whole capture), the largest router running configuration 9,274
+#: (tests/fixtures/transcripts/r1/show_running-config.txt); 200,000 holds the first and about
+#: 21 of the second, about 50,000 tokens at 4 characters a token, inside every pinned model's
+#: context window (the gateway refuses a request past it by name, `prompt_too_long`). It was 600.
+MAX_QUESTION = 200_000
 #: The longest hand-off sentence: the Intent tab's Change it in words box takes 300.
 MAX_HANDOFF = 300
 #: The steps a press runs, each named on the manual's page (`modules/manual.py`).
@@ -151,11 +159,12 @@ STEPS = (
     ("ask", "one recorded AI call: the instructions, the screens, the plans and the read set "
             "cached, then the question (masked on its way out), what it is looking at and the "
             "passages"),
-    ("read", "the reads the answer asks for, of the device or incident in view and of any "
-             "device of the network the question names, each judged by Mercury's check and run "
-             "through its reads engine and its own records, recorded, then one more recorded "
-             "call with their answers; the interface a question names read from committed "
-             "intent before the first call, so a change to it needs no second"),
+    ("read", "the reads the answer asks for, of any device of the network's inventory, each "
+             "judged by Mercury's check and run through its reads engine and its own records, "
+             "recorded, then one more recorded call with every read so far, round after round "
+             "until the model answers, a round adds nothing new, a spending cap stops it or "
+             "the reads fill the model's context window; the interface a question names read "
+             "from committed intent before the first call"),
     ("check", "Mercury's check: every citation a passage sent or a read that ran, every screen "
               "named one the manual names, no word saying a change was made"),
     ("draw", "the answer drawn with its sources' links, the model's own confidence out of 100 "
@@ -171,12 +180,9 @@ NOT_COVERED = "The manual doesn't cover this."
 PLAN_DROPPED = ("Mercury couldn't build a plan from the model's answer, so nothing was "
                 "proposed and nothing changed. The problem is in Mercury or in the model's "
                 "answer, not in how you asked")
-#: Why no read is asked when the page is about no device or incident.
-NO_PLACE = ("no device or incident is in view and the question names no device of the network, "
-            "so no device is read")
-#: The most devices of the network a question may name for its reads (each one's committed
-#: stores and read-only account are read for the scope, `router_reads.scope_for`).
-MOST_NAMED = 6
+#: Why no read is asked when the page names no network (C4414: with a network in view, any
+#: device of its inventory may be read, in view, named or neither).
+NO_PLACE = "no network is in view, so no device of one is read"
 #: The longest "Mercury has no tool for this" said: what was wanted, and why.
 MAX_NO_TOOL = 300
 #: What Mercury records as its reason for a "no tool" answer (`missing.wanted`).
@@ -288,14 +294,40 @@ FAMILY_V5 = RL.ReadFamily(
           "view")
 #: One entry of the answer's ``reads`` up to schema v5 (`read_loop.request_model`).
 ReadAsk = RL.request_model(FAMILY_V5)
+
+
+def grow_scope(names, scope: dict) -> None:
+    """The read family's `read_loop.ReadFamily.grow` (C4414; the operator, 2026-12-01: "it
+    should have access to all of mercurys resources"): each of *names* (the devices a round's
+    requests name) that *scope* does not hold yet and the network's inventory does
+    (``scope["inventory"]``, read once at the press, `scope_of`) is added to *scope* in place, as
+    a device page's is (`router_reads.scope_for`: its golden's interfaces, its intent's peers,
+    its dialect, its VLAN database, its read account). A name the inventory does not hold is
+    not added, so the device check refuses its read by name; a scope with no inventory (an
+    incident's, AI troubleshooting's own) grows nothing. Reads the committed stores and the
+    accounts only, and writes nothing."""
+    held = scope.setdefault("devices", {})
+    inventory = set(scope.get("inventory") or ())
+    new = [n for n in dict.fromkeys(names or ()) if n not in held and n in inventory]
+    if not new:
+        return
+    extra = RR.scope_for(scope.get("network") or "", new,
+                         turned_on_by=scope.get("asked_by") or "")
+    held.update(extra.get("devices") or {})
+    for key in ("addresses", "prefixes"):
+        scope[key] = sorted(set(scope.get(key) or ()) | set(extra.get(key) or ()))
+
+
 #: The family the assistant reads by since schema v6 (the operator's cost diet, 2026-11-29):
 #: v5's, its ``intent`` taking an optional interface for that interface's stanza alone
-#: (`fixit_reads.INTENT_SCOPED`).
+#: (`fixit_reads.INTENT_SCOPED`). Since C4413 and C4414 (the operator, 2026-12-01): no bound on
+#: the reads a pass asks (`read_loop.UNBOUNDED`), and any device of the network's inventory
+#: (`grow_scope`).
 FAMILY = RL.ReadFamily(
     name="assistant", transport="local", egress_class="device_state",
     operations=tuple(FR.INTENT_SCOPED if op.name == "intent" else op
                      for op in FR.FAMILY.operations),
-    run=FR.run, run_many=RR.run_many, words=FAMILY_V5.words)
+    run=FR.run, run_many=RR.run_many, words=FAMILY_V5.words, limit=None, grow=grow_scope)
 #: One entry of schema v6's ``reads``.
 ReadAskV6 = RL.request_model(FAMILY)
 
@@ -491,7 +523,8 @@ def read_set() -> str:
     operations and their arguments), the same bytes on every call. Mercury's own words."""
     lines = [
         "read_set is the read-only reads Mercury may run for this question, as a person reads "
-        "through Mercury, and only of a device in looking_at's devices: the device's own "
+        "through Mercury, of any device of the network in looking_at's network_devices (as "
+        "many reads, and as many rounds of them, as the question needs): the device's own "
         "(show, show_config, ping, traceroute: give the command's words after its verb in "
         "words, for example \"interfaces GigabitEthernet3 description\" for show; Mercury runs "
         "any show form the device's own CLI offers, each word checked against the device's "
@@ -523,13 +556,19 @@ def read_set() -> str:
 def loop_feature(chosen: list) -> "RL.LoopFeature":
     """The assistant as the read loop asks it: one prompt and one schema every pass (v5, v3),
     the read set and the reads' format in the cached context, Mercury's check
-    (`check`) given the reads that ran."""
+    (`check`) given the reads that ran. **Iterative and unbounded** (C4413; the operator,
+    2026-12-01): every pass may ask for more reads, as many as it needs, round after round, with
+    no read count and no time bound (`read_loop.UNBOUNDED`); a refused read is answered by the
+    next round as any read is (the iterative loop asks again, so C4382's one retry is part of
+    it). It stops when the model answers, when a round adds no new evidence, at a spending cap
+    or at the context window, each said."""
     def check_(answer, *, read_ids):
         return check(answer, chosen, read_ids=read_ids)
 
     spec = (PROMPT, AssistantAnswerV6)
     return RL.LoopFeature(task=FEATURE, first=spec, second=spec, plain=spec, check=check_,
-                          cites=lambda a: list(a.cites), one_shape=True, retry_refused=True,
+                          cites=lambda a: list(a.cites), one_shape=True, iterative=True,
+                          again=spec, max_reads=None, wall_s=None,
                           shared_context={"read_set": read_set(),
                                           "reads_format": RL.READS_FORMAT})
 
@@ -680,11 +719,13 @@ def context() -> dict:
 
 def looking_at(place: dict, screen: str = "") -> dict:
     """What the model is told the person is looking at: the screen, the network, the device,
-    the incident and the devices a read may be of (names only)."""
+    the incident, the devices in view or named, and every device of the network's inventory a
+    read may be of (C4414; names only)."""
     place = place or {}
     return {"screen": place.get("screen") or screen or "", "network": place.get("network") or "",
             "device": place.get("device") or "", "incident": place.get("incident") or "",
-            "devices": list(place.get("devices") or [])}
+            "devices": list(place.get("devices") or []),
+            "network_devices": list(place.get("network_devices") or [])}
 
 
 def parts(question: str, screen: str, chosen: list, place: dict = None) -> dict:
@@ -696,7 +737,7 @@ def parts(question: str, screen: str, chosen: list, place: dict = None) -> dict:
 def check(words, chosen: list, read_ids=()) -> str:
     """Why *words* (an `AssistantAnswer` of any version) is refused, or ``""``: a citation that
     is neither a passage sent nor a read that ran (*read_ids*), a screen the manual does not
-    name, an answer past `MAX_ANSWER`."""
+    name, words saying a change was made, a device command; never the answer's length (C4415)."""
     from modules import manual
 
     sent = {p["link"] for p in chosen} | set(read_ids or ())
@@ -706,8 +747,7 @@ def check(words, chosen: list, read_ids=()) -> str:
     unknown = [s for s in words.screens if s not in manual.SCREENS]
     if unknown:
         return f"it names {', '.join(unknown)}, which is no screen the manual names"
-    if len(words.answer) > MAX_ANSWER:
-        return f"its answer is {len(words.answer)} characters, past {MAX_ANSWER}"
+    # No length refused (C4415): an answer as long as the investigation needs is drawn whole.
     claim = _CLAIMS_MADE.search(words.answer or "")
     if claim:
         # The assistant makes no change; a plan it proposes runs only once a person approves
@@ -741,34 +781,42 @@ def model_words(model: str = None) -> dict:
     return {"model": model, "model_words": profiles.profile(model)["words"]}
 
 
-def named_devices(question: str, network: str) -> list:
+def named_devices(question: str, network: str, names: list = None) -> list:
     """The devices of *network*'s inventory that *question* names (the operator, 2026-11-28: a
     senior engineer reads the device the person names, not only the one on screen): each word of
     the question as it leaves (masked, `redact.redact_typed`) that is a device's name in the
-    inventory, compared without case, in the order named, at most `MOST_NAMED`, each as the
-    inventory spells it. A name the inventory does not hold names nothing (a read of it is
-    refused by the read loop's check); an inventory that cannot be read names none, said in the
-    log. Reads the inventory only."""
+    inventory, compared without case, in the order named, every one (C4414: no longer at most
+    six), each as the inventory spells it. A name the inventory does not hold names nothing (a
+    read of it is refused by the read loop's check); an inventory that cannot be read names
+    none, said in the log. Reads the inventory only (`inventory_names`), unless *names* gives
+    it already read."""
     from modules import redact
-    from modules.nsot.restore import _devices_of
 
     words = re.findall(r"[A-Za-z0-9][A-Za-z0-9_.-]*", redact.redact_typed(question or ""))
     if not words or not network:
         return []
-    try:
-        # The network's own inventory, as every per-network operation reads it.
-        names = [str(d.get("hostname") or "") for d in _devices_of(network)]
-    except Exception as exc:                          # noqa: BLE001 (none named: said)
-        log.warning("assistant: %s's inventory could not be read for the names a question "
-                    "gives: %s", network, exc)
-        return []
+    names = inventory_names(network) if names is None else names
     by_case = {n.casefold(): n for n in names if n}
     out = []
     for w in words:
         name = by_case.get(w.rstrip("._-").casefold())
         if name and name not in out:
             out.append(name)
-    return out[:MOST_NAMED]
+    return out
+
+
+def inventory_names(network: str) -> list:
+    """Every device name of *network*'s inventory, as every per-network operation reads it
+    (`restore._devices_of`), in its order; ``[]`` when it cannot be read (said in the log)."""
+    from modules.nsot.restore import _devices_of
+
+    if not network:
+        return []
+    try:
+        return [n for n in (str(d.get("hostname") or "") for d in _devices_of(network)) if n]
+    except Exception as exc:                          # noqa: BLE001 (none: said)
+        log.warning("assistant: %s's inventory could not be read: %s", network, exc)
+        return []
 
 
 def scope_of(place: dict, actor: str, question: str = "") -> tuple:
@@ -779,15 +827,23 @@ def scope_of(place: dict, actor: str, question: str = "") -> tuple:
     devices a read may be of; and why no read may be asked ("" when one may). Read only at a
     press, and only when the device state class is on for the network (`read_loop.reads_off`);
     each read is still judged by the read loop's check, a device outside the scope refused, and
-    every read it allows is recorded as the assistant's, asked by the person."""
+    every read it allows is recorded as the assistant's, asked by the person.
+
+    **Any device of the network** (C4414; the operator, 2026-12-01: "Don't limit what the
+    assistant can do, it should have access to all of mercurys resources"): with a network in
+    view, the scope carries its inventory's names (``inventory``) and grows by each device a
+    round's reads name (`grow_scope`, the family's), in view, named or neither; a name the
+    inventory does not hold is refused by name. Only a page with no network reads nothing
+    (`NO_PLACE`)."""
     from modules.nsot import listref
 
     place = place or {}
     network = place.get("network") or ""
     device, incident = place.get("device") or "", place.get("incident") or ""
-    named = [n for n in named_devices(question, network) if n != device] if network else []
-    if not network or not (device or incident or named):
+    if not network:
         return None, [device] if device else [], NO_PLACE
+    inventory = inventory_names(network)
+    named = [n for n in named_devices(question, network, names=inventory) if n != device]
     try:
         net_id = listref.network_id(network)
     except Exception as exc:                          # noqa: BLE001 (no read: said)
@@ -816,12 +872,15 @@ def scope_of(place: dict, actor: str, question: str = "") -> tuple:
                 for key in ("addresses", "prefixes"):
                     scope[key] = sorted(set(scope.get(key) or ()) | set(extra.get(key) or ()))
     except Exception as exc:                          # noqa: BLE001 (no read: said)
-        about = device or incident or ", ".join(named)
+        about = device or incident or ", ".join(named) or network
         log.error("assistant: the reads' scope of %s could not be built: %s", about, exc)
         return None, [device] if device else [], (f"what Mercury holds about {about} could "
                                                   f"not be read ({type(exc).__name__})")
     scope["actor"] = f"the toolbar assistant, asked by {actor or 'nobody named'}"
     scope["purpose"] = "the toolbar assistant's read"
+    # Every device a round's reads name may join the scope (`grow_scope`, C4414).
+    scope["inventory"] = list(inventory)
+    scope["asked_by"] = actor or ""
     return scope, sorted(scope.get("devices") or {}), ""
 
 
@@ -1065,7 +1124,9 @@ def prepare(question: str, *, screen: str = "", place: dict = None,
     chosen = (manual_index.select(ranked_by, screen=screen)[:MOST_PASSAGES]
               if wants_passages(question, place, reads_off) else [])
     drawn = [{"link": p["link"], "page": p["page"], "heading": p["heading"]} for p in chosen]
-    if not chosen and (reads_off or not place.get("devices")) and not asks_a_change(question):
+    # Nothing to answer from: no passage, and no read may be asked (no network in view, or the
+    # network's classes off). With a network in view any device of it may be read (C4414).
+    if not chosen and (reads_off or not place.get("network")) and not asks_a_change(question):
         return {"done": {"ok": True, "state": "not_covered", "error": "", "detail": NOT_COVERED,
                          "passages": [], "gap": True}}
     data = parts(question, screen, chosen, place)
@@ -1113,6 +1174,17 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
             return direct
     scope, devices, reads_off = scope_of(place, actor, question)
     place["devices"] = devices
+    # Every device a read may be of, by name (C4414): the network's inventory.
+    place["network_devices"] = list((scope or {}).get("inventory") or ())
+    rounds = [0]
+
+    def on_round(verdicts):
+        # Each round of reads as it starts (C4413): which round, and what it reads, in a
+        # person's words (`fixit_reads.checked_words`), never a command.
+        rounds[0] += 1
+        say(f"Round {rounds[0]}: reading {FR.checked_words(list(verdicts))}")
+
+    family = dataclasses.replace(FAMILY, step=on_round)
     say("Choosing the manual's passages")
     prep = prepare(question, screen=screen, place=place, reads_off=reads_off)
     if "done" in prep:
@@ -1124,7 +1196,9 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
         if stop_if is not None and stop_if():
             raise Stopped(seen["calls"], seen["cost"])
         n = len(seen["calls"]) + 1
-        say("Asking the model" if n == 1 else f"Answering from the reads (call {n})")
+        say("Asking the model" if n == 1 else
+            f"Asking the model with the reads of {rounds[0]} round"
+            f"{'s' if rounds[0] != 1 else ''} (call {n})")
         # The gateway's own result, its typed part's mask kept to say what was removed.
         got = gateway.ask(*a, trigger=trigger, stop_if=stop_if, model=chosen, **k)
         seen["calls"].append(got.get("call_id") or "")
@@ -1144,7 +1218,7 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
     except Exception:                                  # noqa: BLE001 (the installation's)
         net_id = ""
     try:
-        got = RL.run(FAMILY, prep["feature"], ask=ask, network=net_id, data=prep["data"],
+        got = RL.run(family, prep["feature"], ask=ask, network=net_id, data=prep["data"],
                      actor=actor, trigger=trigger, context=prep["ctx"],
                      subject=prep["request"]["subject"], scope=scope, send=send, today=today,
                      reads_off=reads_off, pregather=prep.get("pregather") or ())
@@ -1236,6 +1310,12 @@ def settle(got: dict, prep: dict, *, actor: str, typed_masked="") -> dict:
         # reads as an answer still reading.
         out["note"] = (RL.stopped_lead(got["stopped"]) + "; what it answered so far is "
                        "above")[:400]
+    elif got.get("bound"):
+        # The unbounded investigation's last pass was asked at its context window or with no
+        # new evidence (C4413): said, so an answer at a stop never reads as one at its end.
+        out["note"] = (f"The investigation stopped at {got['bound']}, after "
+                       f"{got.get('rounds') or 0} round{'s' if got.get('rounds') != 1 else ''} "
+                       "of reads; the answer is from what it had read")[:400]
     return dict(base, **out)
 
 

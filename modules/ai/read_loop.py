@@ -64,6 +64,13 @@ sees at Turn on counts both). What stops spend is the spending limits, judged by
 at each pass's start and live while it streams; an iterative loop also stops, with no further
 paid call, once a pass adds no new evidence (`no_new_evidence`).
 
+**Unbounded (C4413; the operator, 2026-12-01: "the only limit should be no changes without human
+approval. Don't limit number of reads, tokens, costs").** A feature and a family `UNBOUNDED`
+names (the toolbar assistant's) declare no reads-a-pass limit, no read count and no time bound:
+its investigation runs round after round until the model answers, a round adds no new evidence,
+a spending cap stops a pass, or its reads fill the model's context window, the last pass saying
+which. Every other feature keeps its bounds; one not named that declares none is refused.
+
 **The loop never imports the gateway.** The feature passes its `ask` (`gateway.ask`), so the
 way into a model stays the feature's own background job or press (tests/test_ai_entry_points.py
 scans for unreferenced callers of the gateway); every call carries the trigger it was given.
@@ -123,8 +130,21 @@ CALLS_PER_FINDING = 2
 #: 2026-11-16): `no_new_evidence` ends the loop.
 MAX_LOOP_READS = 12
 MAX_WALL_S = 600.0
-#: A read's id: its place in the requests pass 1 made.
-READ_ID = re.compile(r"read:[1-9][0-9]{0,2}")
+#: The features (by task) and the read families (by name) that run with NO read count, NO
+#: reads-a-pass bound and NO time bound (C4413; the operator, 2026-12-01: "Don't limit number of
+#: reads, tokens, costs, etc"; "the only limit should be no changes without human approval"):
+#: the toolbar assistant's. Its investigation stops only when the model answers, when a round
+#: adds no new evidence (`no_new_evidence`, the same read asked again included), at a spending
+#: cap (the gateway's, judged before every pass and live while it streams) or at the model's
+#: context window (its room for reads, `counted_room`), each said. Every other feature and
+#: family keeps `MAX_READS`, `MAX_LOOP_READS` and `MAX_WALL_S`: a family or feature not named
+#: here that declares no bound is refused at its declaration.
+UNBOUNDED = ("assistant",)
+#: How many of an unbounded family's reads run at once (`fanout.MAX_WORKERS`'s figure): how many
+#: run AT ONCE, never how many may be asked; one device's reads still share one session, in order.
+UNBOUNDED_AT_ONCE = 16
+#: A read's id: its place in the requests of the investigation (an unbounded one may pass 999).
+READ_ID = re.compile(r"read:[1-9][0-9]{0,5}")
 #: A read request's keys, in the order a refusal names them.
 REQUEST_KEYS = ("op", "args", "why", "hypothesis")
 #: A request's why and hypothesis: at most this many characters each.
@@ -449,16 +469,24 @@ class ReadFamily:
     """A read family, declared: its *name*, its *transport* (a key of `TRANSPORTS`), the
     egress class its answers go out under (a key of `CLASSES`), its *operations*, *run* (the
     executor: ``run(op, args, requests, scope) -> answer``, text or JSON-able, handed exactly
-    the rendered requests the check allowed), and its *limit* (at most `MAX_READS`). Refused
-    at declaration (`Undeclarable`) unless every operation is a read by its transport's rule."""
+    the rendered requests the check allowed), and its *limit* (at most `MAX_READS`; None, no
+    bound on the reads a pass asks, only for a family `UNBOUNDED` names). Refused at
+    declaration (`Undeclarable`) unless every operation is a read by its transport's rule."""
 
     name: str
     transport: str
     egress_class: str
     operations: tuple
     run: Callable
-    limit: int = MAX_READS
+    limit: Optional[int] = MAX_READS
     words: str = ""
+    #: The scope widened by the devices a round's requests name (C4414): ``grow(names,
+    #: scope)``, called by `check` with the caller's own scope before any request is judged,
+    #: adding in place what each comparison reads for a device the scope does not hold yet and
+    #: the caller allows (the toolbar assistant's: any device of the network's inventory). A
+    #: device it does not add is refused by the operation's own device check, by name. None:
+    #: the scope is as the caller built it.
+    grow: Optional[Callable] = field(default=None, repr=False, compare=False)
     #: Told of each round of reads before it is sent (``step(allowed_verdicts)``), in the
     #: caller's own thread, so its job can say what it is reading (board R5's screen 3).
     step: Optional[Callable] = field(default=None, repr=False, compare=False)
@@ -497,10 +525,16 @@ def _declare(family: ReadFamily) -> dict:
     if family.egress_class not in CLASSES:
         refuse(f"its egress class {_shown(family.egress_class)} is not one a read goes out "
                f"under ({', '.join(sorted(CLASSES))})")
-    if (isinstance(family.limit, bool) or not isinstance(family.limit, int)
+    if family.limit is None:
+        if name not in UNBOUNDED:
+            refuse(f"it declares no limit, and only {_listed(UNBOUNDED)}'s reads are unbounded "
+                   f"(read_loop.UNBOUNDED); its limit is 1 to {MAX_READS}")
+    elif (isinstance(family.limit, bool) or not isinstance(family.limit, int)
             or not 1 <= family.limit <= MAX_READS):
         refuse(f"its limit {family.limit!r} is not 1 to {MAX_READS}, the most reads a pass may "
                "ask for")
+    if family.grow is not None and not callable(family.grow):
+        refuse("its grow is not callable")
     if not callable(family.run):
         refuse("its run is not callable")
     if not family.operations:
@@ -635,12 +669,13 @@ class LoopFeature:
     #: loop goes on past two passes (only AI troubleshooting's does) until a pass adds no new
     #: evidence (`no_new_evidence`; the operator, 2026-11-16: no rounds bound, no calls bound);
     #: *max_reads* the most reads in all, *wall_s* the most seconds from the first pass's start
-    #: before the last pass is asked (`modules/waits.py`, ``read_loop.py::run``). Each pass's
-    #: spend is the gateway's to judge, at its start and live (no feature bound beside it).
+    #: before the last pass is asked (`modules/waits.py`, ``read_loop.py::run``); each None, no
+    #: bound, for a task `UNBOUNDED` names only (C4413). Each pass's spend is the gateway's to
+    #: judge, at its start and live (no feature bound beside it).
     again: Optional[tuple] = None
     iterative: bool = False
-    max_reads: int = 0
-    wall_s: float = 0.0
+    max_reads: Optional[int] = 0
+    wall_s: Optional[float] = 0.0
     #: The most characters every pass's ``mercury_reads`` part may take, as it is sent (`_sent_
     #: chars`): the room the model's context window leaves after pass 1 (None: none declared,
     #: nothing cut; 0 or less: no room, so a new read is cut to nothing and the loop stops,
@@ -680,10 +715,18 @@ class LoopFeature:
                     and isinstance(self.again[1], type) and _has_reads(self.again[1])):
                 refuse("an iterative loop's again pass is not ((prompt name, version), a "
                        "schema with a reads field)")
-            if not (isinstance(self.max_reads, int) and 1 <= self.max_reads <= MAX_LOOP_READS):
-                refuse(f"its max_reads ({self.max_reads!r}) are not 1 to {MAX_LOOP_READS}")
-            if not (isinstance(self.wall_s, (int, float)) and 0 < self.wall_s <= MAX_WALL_S):
-                refuse(f"its wall_s ({self.wall_s!r}) is not above 0 and at most {MAX_WALL_S}")
+            # No read count and no time bound only where `UNBOUNDED` names the task (C4413).
+            unbounded = self.task in UNBOUNDED
+            if not ((unbounded and self.max_reads is None) or (
+                    isinstance(self.max_reads, int) and not isinstance(self.max_reads, bool)
+                    and 1 <= self.max_reads <= MAX_LOOP_READS)):
+                refuse(f"its max_reads ({self.max_reads!r}) are not 1 to {MAX_LOOP_READS}"
+                       + ("" if unbounded else " (only read_loop.UNBOUNDED's are None)"))
+            if not ((unbounded and self.wall_s is None) or (
+                    isinstance(self.wall_s, (int, float)) and not isinstance(self.wall_s, bool)
+                    and 0 < self.wall_s <= MAX_WALL_S)):
+                refuse(f"its wall_s ({self.wall_s!r}) is not above 0 and at most {MAX_WALL_S}"
+                       + ("" if unbounded else " (only read_loop.UNBOUNDED's are None)"))
 
         for which, spec in (("first", self.first), ("second", self.second),
                             ("plain", self.plain)):
@@ -776,7 +819,7 @@ def _judge(family: ReadFamily, raw, n: int, network: str, scope: dict, off: dict
     marked = off.setdefault(":marking", _marking(network))
     if marked:
         return refused(marked)
-    if n > family.limit:
+    if family.limit is not None and n > family.limit:
         return refused(f"past the {_plural(family.limit, 'read')} a pass may ask for")
     if not isinstance(raw, dict):
         return refused("a read request is an object of op, args, why and hypothesis, not "
@@ -880,10 +923,22 @@ def check(family: ReadFamily, requests, *, network: str, scope: dict = None,
     its earlier rounds gave (C3797), so every read of one investigation has its own id."""
     from modules import redact
 
+    requests = list(requests or ())
+    if family.grow is not None and scope is not None:
+        # The caller's own scope widened, in place, by the devices these requests name (C4414),
+        # so the round's executor reads the same scope the check judged by.
+        named = [str(r["args"]["device"]) for r in requests
+                 if isinstance(r, dict) and isinstance(r.get("args"), dict)
+                 and isinstance(r["args"].get("device"), str) and r["args"]["device"]]
+        if named:
+            try:
+                family.grow(list(dict.fromkeys(named)), scope)
+            except Exception as exc:                    # noqa: BLE001 (refused by name below)
+                log.warning("read loop %s: the scope could not be widened: %s", family.name, exc)
     scope = dict(scope or {})
     off = {cls: "" for cls in assume_on}
     out = []
-    for n, raw in enumerate(list(requests or ()), 1):
+    for n, raw in enumerate(requests, 1):
         got = _judge(family, raw, n, network, scope, off)
         texts = raw if isinstance(raw, dict) else {}
         row = {"id": f"read:{start + n - 1}", "op": got.get("op", ""),
@@ -1083,7 +1138,8 @@ def run_reads(family: ReadFamily, verdicts: list, scope: dict = None, reuse: dic
     results = [None] * len(allowed)
     for turn, got in zip(turns, fanout.read_each(in_turn, turns,
                                                  name=f"read_loop.{family.name}",
-                                                 max_workers=family.limit) if turns else ()):
+                                                 max_workers=family.limit or UNBOUNDED_AT_ONCE)
+                         if turns else ()):
         for i, answer in zip(turn, [got] * len(turn) if isinstance(got, fanout.Failed)
                              else got):
             results[i] = answer
@@ -1276,26 +1332,33 @@ def first_request(feature: LoopFeature, data: dict, context: dict, reads_context
     return prompt, schema, dict(data), ctx
 
 
-def _shaped(feature: LoopFeature, kind: str, parts: dict, context: dict) -> tuple:
+def _shaped(feature: LoopFeature, kind: str, parts: dict, context: dict,
+            why: str = "") -> tuple:
     """A one-shape feature's pass *kind* (`PASS_WORDS`' key): ``(prompt, schema, parts,
     context)``, the prompt and schema *first*'s, the context the caller's with the feature's
     *shared_context* (the same bytes every pass, so the provider's cache holds), and *parts*
-    with the pass said in `PASS_PART`."""
+    with the pass said in `PASS_PART`. A last pass with *why* (an iterative loop's bound, C4413)
+    says that bound in place of "the investigation's bounds are reached"."""
     prompt, schema = feature.first
     ctx = dict(context or {}, **dict(feature.shared_context or {}))
-    return prompt, schema, dict(parts, **{PASS_PART: PASS_WORDS[kind]}), ctx
+    said = PASS_WORDS[kind]
+    if kind == "last" and why:
+        said = (f"the last pass: the investigation stops at {why}; reads asked in this answer "
+                "are not run")
+    return prompt, schema, dict(parts, **{PASS_PART: said}), ctx
 
 
-def second_request(feature: LoopFeature, data: dict, context: dict, records: list) -> tuple:
+def second_request(feature: LoopFeature, data: dict, context: dict, records: list,
+                   why: str = "") -> tuple:
     """Pass 2's ``(prompt, schema, parts, context)`` as `run` asks it: *data* with the read
     records as sent (`as_sent`) in the ``mercury_reads`` part, and pass 1's *context* with the
     reads' format. AI troubleshooting's preview builds the same. A one-shape feature's last
-    pass (`_shaped`)."""
+    pass (`_shaped`), *why* the bound that made it the last."""
     parts = dict(data)
     parts[READS_PART] = json.dumps(as_sent(records), sort_keys=True, ensure_ascii=False,
                                    separators=(",", ":"))
     if feature.one_shape:
-        return _shaped(feature, "last", parts, context)
+        return _shaped(feature, "last", parts, context, why=why)
     prompt, schema = feature.second
     ctx = {k: v for k, v in (context or {}).items() if k not in set(feature.first_only or ())}
     return prompt, schema, parts, dict(ctx, reads_format=READS_FORMAT)
@@ -1312,8 +1375,9 @@ def pregather_run(family: ReadFamily, requests, reuse: dict = None, *, network: 
     code, and the investigation's `LoopFeature.max_reads` counts them."""
     requests = list(requests or ())
     judged = []
-    for i in range(0, len(requests), family.limit):
-        judged += check(family, requests[i:i + family.limit], network=network, scope=scope,
+    step = family.limit or max(1, len(requests))
+    for i in range(0, len(requests), step):
+        judged += check(family, requests[i:i + step], network=network, scope=scope,
                         start=i + 1)
     records = run_reads(family, judged, scope, reuse=reuse)
     for r in records:
@@ -1903,12 +1967,14 @@ def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: li
     # *records*: the reads run before the first call (`run`'s *pregather*), ids continuing.
     records, rounds, asking = list(records or ()), 0, out["first"].get("call_id") or ""
     room_ = feature.read_room if room is None else room
-    # The wall-time bound as a deadline (`modules/waits.py`, ``read_loop.py::_investigate``).
-    deadline = started + float(feature.wall_s)
+    # The wall-time bound as a deadline (`modules/waits.py`, ``read_loop.py::_investigate``);
+    # none for an unbounded feature (`UNBOUNDED`, C4413), nor a read count.
+    deadline = None if feature.wall_s is None else started + float(feature.wall_s)
     lap = lap or (lambda step: None)              # measurement only (the speed pass)
     while True:
         rounds += 1
-        room = max(0, feature.max_reads - len(records))
+        room = (len(wanted) if feature.max_reads is None
+                else max(0, feature.max_reads - len(records)))
         judged = check(family, wanted[:room], network=network, scope=scope,
                        start=len(records) + 1)
         over = wanted[room:]
@@ -1941,9 +2007,10 @@ def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: li
         if nothing and _names_a_fix(out.get("answer")):
             out["words"] = f"AI analysis: {summary}; not asked again: {nothing}"
             return out                           # its last answer stands as the final one
-        bound = ("its reads" if len(records) >= feature.max_reads else
+        bound = ("its reads" if (feature.max_reads is not None
+                                 and len(records) >= feature.max_reads) else
                  "its room for reads in the context window" if full else
-                 "its time" if time.monotonic() >= deadline else "")
+                 "its time" if deadline is not None and time.monotonic() >= deadline else "")
         if nothing:
             # The operator, 2026-11-17: "The AI always ends with a plan (or a plain 'I can't
             # fix this, here's why'). Refused reads or 'no new evidence' never stop it before
@@ -1951,8 +2018,8 @@ def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: li
             # cannot ask for reads, never a stop with no answer.
             bound = bound or f"no new evidence ({nothing})"
         last = bool(bound)
-        prompt, schema, parts, ctx2 = (second_request(feature, data, ctx, records) if last
-                                       else again_request(feature, data, ctx, records))
+        prompt, schema, parts, ctx2 = (second_request(feature, data, ctx, records, why=bound)
+                                       if last else again_request(feature, data, ctx, records))
         lap(f"round {rounds}: fitted, logged, pass {out['pass'] + 1}'s prompt built"
             + (f" (final: {bound})"[:60] if last else ""))
         got = ask(feature.task, prompt, schema, parts, context=ctx2, **common)
@@ -1978,8 +2045,8 @@ def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: li
             return (f"reads trimmed to fit the context window by {over['what']} "
                     f"({over['tokens']:,} over {over['bound']:,})")
 
-        def resend(last=last):
-            p_ = (second_request(feature, data, ctx, records) if last
+        def resend(last=last, bound=bound):
+            p_ = (second_request(feature, data, ctx, records, why=bound) if last
                   else again_request(feature, data, ctx, records))
             again = ask(feature.task, p_[0], p_[1], p_[2], context=p_[3], **common)
             out["second"] = asked(again)
