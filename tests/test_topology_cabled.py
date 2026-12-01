@@ -15,7 +15,16 @@ DEVS = ["SDNGroup1Router", "SDNGroup1MGMTSwitch", "SDNGroup1Controller"]
 
 
 def _cable(a, pa, b, pb, status="connected", label=""):
-    return {"a": [a, pa], "b": [b, pb], "status": status, "label": label}
+    """A cable as the committed export holds it: built by the export's own projection
+    (`export._cable`) from NetBox's terminations, so the shape is the export's, never typed
+    here (the kit, 2026-12-01: each end is a list of ``[device, interface]``, and a test that
+    typed one pair hid a reader that skipped every real cable)."""
+    from modules.nsot import export as X
+
+    def term(dev, port):
+        return [{"object": {"device": {"name": dev}, "name": port}}]
+    return X._cable({"a_terminations": term(a, pa), "b_terminations": term(b, pb),
+                     "status": {"value": status}, "label": label})
 
 
 def test_cabled_devices_are_drawn_on_their_cables_never_as_not_scraped():

@@ -1032,8 +1032,10 @@ def _cabled(cables: list, nodes: dict, phys: list) -> int:
                    not in nodes})
     added = 0
     for c in cables:
+        # Each end is the cable's terminations on that side (`export._cable`: a list of
+        # ``[device, interface]``); a cable drawn as a link has one on each side.
         try:
-            (da, pa), (db, pb) = c["a"], c["b"]
+            ((da, pa),), ((db, pb),) = c["a"], c["b"]
         except (KeyError, TypeError, ValueError):
             continue
         da, db = key_of.get(da, da), key_of.get(db, db)
