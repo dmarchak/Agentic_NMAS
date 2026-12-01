@@ -133,7 +133,16 @@ FEATURE = "assistant"
 #: added after v9's interface-intent bullet, nothing else changed: the diet's passages, stanza
 #: and short-answer lines, and v8's show forms and one retry. Its schema is v6 (v8 added no
 #: field). v8 and v9 stay readable, never asked.
-PROMPT = ("assistant", 10)
+#: v11 (C4416, C4410; the operator, 2026-12-01: "This assistant needs to be smarter and more
+#: able to investigate like a real network engineer would"): v10's, and the engineer's method:
+#: a hypothesis read to confirm or rule out, both ends of a link, both address families where
+#: the device runs IPv6, a protocol's intent beside its state, every unknown next hop or address
+#: resolved to its device before concluding, no network-wide claim ("only", "no other path")
+#: without reads covering it (C4410), and a change designed from what was read as one plan of
+#: intent-edit and intent-deploy steps, never "the manual doesn't cover this"; reads of any
+#: device of "network_devices", as many as needed (C4413, C4414). Its schema is v6. v10 stays
+#: readable, never asked.
+PROMPT = ("assistant", 11)
 #: The kind of subject a call is about (`history_sources.SUBJECT_WORDS`).
 SUBJECT_KIND = "manual_question"
 #: No longest answer (C4415; the operator, 2026-12-01: "I need it to work as well as possible"):

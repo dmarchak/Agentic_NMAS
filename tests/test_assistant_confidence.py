@@ -127,12 +127,12 @@ class TestTheScoresShape:
         from modules.ai import prompts, schemas
         # v8 (C4382, the device's own read forms) keeps v7's confidence lines whole, and v10
         # (v9 with v8's read lines) keeps them too.
-        for prompt, schema in ((7, 5), (9, 6), (8, 6), (10, 6)):
+        for prompt, schema in ((7, 5), (9, 6), (8, 6), (10, 6), (11, 6)):
             text = prompts.load("assistant", prompt)["text"]
             assert '"confidence"' in text and '"score"' in text and '"basis"' in text, prompt
             model = schemas.REGISTRY[("assistant", schema)]
             assert "confidence" in schemas.schema_for(model)["properties"], schema
-        assert assistant.PROMPT == ("assistant", 10)
+        assert assistant.PROMPT == ("assistant", 11)
         assert assistant.loop_feature([]).first == (assistant.PROMPT,
                                                     schemas.REGISTRY[("assistant", 6)])
         # Out of range is still an answer (the shape is Mercury's check, not the schema's).
