@@ -5935,3 +5935,21 @@ tests/test_assistant_diet.py and tests/test_assistant_cases.py run with `-x` in 
 | M7 a batched request not told its feature | killed | `test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same` |
 | M8 every task pin-sized (`if feature not in PIN_SIZED` → `if False`) | killed | `test_an_assistant_call_asks_its_pins_2000_whichever_model` |
 **The result: 8 mutants with the canary; every one killed; the file restored byte for byte.**
+
+## 2026-12-01: the assistant's token cap removed (C4412, the operator's order), by hand
+
+**The change:** `PIN_SIZED` and `pin_sized` are gone; `asked_tokens` no longer applies a pin's
+size to any task, and leaves out a thinking call's measured or fixed bound for a task of
+`UNCAPPED` (the assistant), so every assistant call asks the model's maximum inside its context
+window, less only where the spend caps' remaining pays less (`_capped_send`, unchanged). No part,
+no prompt text and no mask moves; nothing more leaves the host. **The method:** each mutant one
+`perl` replacement in its own `scripts/nmas-control` throwaway worktree (the working tree
+untouched), then the aimed tests of tests/test_assistant_diet.py, test_ai_cost_targets.py,
+test_assistant_model_choice.py, test_assistant_cases.py and test_assistant_read_grounded.py in
+CI's interpreter (`control_uncapped.sh`, run 2026-12-01 ~18:2x UTC). Baseline: 473 passed.
+| mutant | result | killed by |
+| C0 canary: `asked_tokens` raises | killed (6 failed) | every aimed test |
+| M1 `UNCAPPED = ()` | killed (4 failed) | `test_an_assistant_call_asks_the_models_maximum_whichever_model` |
+| M2 the bound applied to every task | killed (4 failed) | `test_an_assistant_call_asks_the_models_maximum_whichever_model` |
+| M3 the assistant capped at 2,000 again | killed (6 failed) | the four sizing tests and `test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same` |
+**The result: 3 mutants with the canary; every one killed.**

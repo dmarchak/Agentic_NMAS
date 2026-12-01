@@ -354,18 +354,14 @@ def _delimited(tag: str, parts: dict) -> str:
 #: twice in one exchange; a two-pass exchange, a retry and a follow-up within 5 minutes read it
 #: at a tenth of the input price or less).
 CACHED_PRESSES = ("fixit_troubleshoot", "assistant")
-#: The tasks whose every call asks its pin's ``max_tokens`` at most (the operator's cost diet,
-#: 2026-11-29: "max_tokens sized to the answer (2,000, not the model's 128K)"), whichever model
-#: answers and thinking or not; less when the model's window or a cap pays less (`_capped_send`).
-#: Every other task asks the model's maximum, as the operator's order of 2026-11-16 has it.
-PIN_SIZED = ("assistant",)
-
-
-def pin_sized(feature: str) -> int:
-    """*feature*'s pin's ``max_tokens`` when it is one of `PIN_SIZED`, else 0."""
-    if feature not in PIN_SIZED:
-        return 0
-    return int((profiles.TASKS.get(feature) or {}).get("max_tokens") or 0)
+#: Every task asks the model's maximum output, as the operator's order of 2026-11-16 has it.
+#: The toolbar assistant's 2,000 (the cost diet of 2026-11-29, `PIN_SIZED`) is gone (the
+#: operator, 2026-12-01: "Remove token caps, I need it to work as well as possible"): with
+#: Opus thinking, its answer was cut off at 2,000 with nothing written. The spend caps stay.
+#: The tasks never sized below the model's maximum: no measured or fixed output bound either
+#: (the assistant's bound is measured from short, thinking-off answers, so it would cut Opus's
+#: thinking the same way).
+UNCAPPED = ("assistant",)
 #: Each task's context blocks that differ from one request to the next (an incident's own):
 #: sent in a system block AFTER the fixed context, each block marked, so the fixed prefix (the
 #: prompt, the formats, the read set) is byte-identical across every request of the task and
@@ -1128,9 +1124,9 @@ def asked_tokens(model: str, prompt_tokens: int, bound: dict = None, *,
                  visible: bool = False, feature: str = "") -> tuple:
     """THE max_tokens a request asks before any cap, ``(tokens, kind, by)``: the model's
     maximum output inside what its context window leaves after *prompt_tokens*, then, for a
-    thinking call, its task's *bound* (`background.output_bound`) where that is smaller, and
-    for a task of `PIN_SIZED` (*feature*), its pin's max_tokens where that is smaller. A
-    press's sizing (`_capped_send`, where a thinking call is cut further to what the tightest
+    thinking call, its task's *bound* (`background.output_bound`) where that is smaller, except
+    for a task of `UNCAPPED` (*feature*), which asks the model's maximum always. A press's
+    sizing (`_capped_send`, where a thinking call is cut further to what the tightest
     cap can pay) and a batched request's (`ask_batch`; ruling 13, the operator, 2026-11-18:
     "Size batched evaluations to the model's maximum"), one code path. *visible*: a
     visible-output call's words for the window."""
@@ -1141,16 +1137,10 @@ def asked_tokens(model: str, prompt_tokens: int, bound: dict = None, *,
     by = (f"the model's maximum output ({most // 1000}K)" if top == most else
           f"what {model}'s context window ({window:,}) leaves after the prompt" if visible
           else f"what {model}'s context window leaves")
-    if bound and int(bound["tokens"]) < top:
+    if bound and int(bound["tokens"]) < top and feature not in UNCAPPED:
         top = int(bound["tokens"])
         kind = "fixed_bound" if bound.get("fixed") else "measured_bound"
         by = f"its {'fixed' if bound.get('fixed') else 'measured'} bound ({bound['basis']})"
-    pinned = pin_sized(feature)
-    if pinned and pinned < top:
-        # A task sized to its answer (the operator's cost diet, 2026-11-29): its pin's
-        # max_tokens, whichever model answers.
-        top, kind = pinned, "pin"
-        by = f"its pin's max_tokens ({pinned:,}: {feature}'s answer, sized to it)"
     return top, kind, by
 
 

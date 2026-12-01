@@ -52,7 +52,13 @@ second round trip, which doubles the fixed part.
    - one round trip where possible: the device or interface in view or named goes in the first
      pass's data (its stanza), so a change needs no read pass;
    - shorter answers: max_tokens sized to the answer (2,000, not the model's 128K), the prompt
-     asking for two or three sentences when a plan card carries the detail.
+     asking for two or three sentences when a plan card carries the detail. **The 2,000 cap is
+     removed (the operator, 2026-12-01: "Remove token caps, I need it to work as well as
+     possible"; then "I want this assistant to run at full capability, the only limit should be
+     no changes without human approval. Don't limit number of reads, tokens, costs"):** with
+     Opus thinking it cut an answer off with nothing written. Every assistant call asks the
+     model's maximum (`gateway.UNCAPPED`); the targets below no longer bind the assistant's
+     answers.
 
 ## 3. Expected after, and the targets (checked on every release)
 

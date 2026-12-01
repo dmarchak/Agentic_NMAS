@@ -55,3 +55,36 @@ def test_with_no_read_cited_the_manuals_flag_still_decides(monkeypatch):
     """The property's control: an answer citing no read, ``covered`` false, is not covered."""
     got, _uses = _drawn(_words(cites=[]), [_read()], monkeypatch)
     assert got["state"] == "not_covered", got
+
+
+import pytest  # noqa: E402 (beside the cases below, the file's only parametrized ones)
+
+
+@pytest.mark.parametrize("second,said", [
+    ({"ok": False, "error": "max_tokens", "detail": "", "call_id": "ai-2"},
+     "it stopped at the most it may write, with no answer"),
+    ({"ok": False, "error": "timeout", "detail": "no answer in 120 s", "call_id": "ai-2"},
+     "the call failed (timeout: no answer in 120 s)"),
+    ({"ok": True, "why": "it cites read:9, which never ran", "call_id": "ai-2"},
+     "Mercury's check refused it (it cites read:9, which never ran)"),
+])
+def test_an_answer_after_the_reads_that_could_not_be_used_is_said_never_a_gap(monkeypatch,
+                                                                              second, said):
+    """The operator, 2026-12-01: "propose changes to s1 and s2 …" read three things, then the
+    answer after them was cut off at the 2,000 tokens then capped (Opus thinking); the first
+    pass's "I'm reading …" was drawn as "The manual doesn't cover this" and recorded as a gap.
+    A second pass that failed, was cut off or was refused is said as that, the reads it ran
+    listed, nothing recorded as the manual's gap."""
+    from modules.ai import calls
+    monkeypatch.setattr(calls, "record_use", lambda *a, **k: {})
+    first = _words(answer="Before proposing a change I'm reading s1's and s2's intent.",
+                   cites=[], covered=True)
+    records = [_read(rid=f"read:{n}") for n in (1, 2, 3)]
+    got = {"state": "first_pass", "answer": first, "reads": records, "call_ids": ["ai-1", "ai-2"],
+           "first": {"ok": True, "call_id": "ai-1"}, "second": second, "cost_usd": 0.1}
+    out = assistant.settle(got, {"place": {}, "drawn": [], "model": None}, actor=PERSON)
+    assert out["state"] == "refused" and out["gap"] is False, out
+    assert out["detail"].startswith("Mercury ran 3 reads, but the model's answer after them "
+                                    "could not be used: " + said), out["detail"]
+    assert "Nothing was proposed or changed" in out["detail"]
+    assert [r["id"] for r in out["reads"]] == ["read:1", "read:2", "read:3"]

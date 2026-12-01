@@ -8,7 +8,7 @@
   "why": {
     "model": "Haiku 5.5, board P7's approved answer 1 and PHASE8_PLAN 15.12 (b): an answer drawn from passages code chose and checks cite; a larger model only if Haiku misses the floor on the recorded cases.",
     "max_prompt_tokens": "Stated, not yet measured by the provider: the passages are at most manual_index.BUDGET_CHARS (12,000 characters), with the prompt, the screens and a question of at most assistant.MAX_QUESTION (600), about 13,500 characters: about 3,400 tokens at 4 characters a token, 5,200 at C1798's 2.585, 7,500 at the gateway's 1.8 fallback; 12,000 is past each. Re-derived from the provider's counts once the cases are run (C1898's rule).",
-    "max_tokens": "The operator's cost diet, 2026-11-29 (docs/design/ai-cost-diet.md 2 item 3: max_tokens sized to the answer, 2,000, not the model's 128K): sent as every assistant call's max_tokens, whichever model answers (gateway.PIN_SIZED). The largest answer on the host's ledger that day was 836 output tokens (the walk's Opus pass 2), for an answer of at most assistant.MAX_ANSWER (2,400 characters) with a plan; 2,000 is about 2.4x that, with thinking off.",
+    "max_tokens": "The stand-in for a typical answer only (background.typical_output), never a cap: every assistant call asks the model's maximum (gateway.UNCAPPED; the operator, 2026-12-01: \"Remove token caps, I need it to work as well as possible\", after Opus's thinking cut a 2,000 answer off with nothing written). The largest thinking-off answer measured on 2026-11-29 was 836 output tokens; 2,000 is about 2.4x that.",
     "thinking": "Off: steps from passages already chosen, checked by citation; nothing to reason through that a check does not hold."
   }
 }

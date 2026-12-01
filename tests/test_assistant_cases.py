@@ -116,9 +116,9 @@ def test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same(worl
         return dict(body, system=[{k: v for k, v in b.items() if k != "cache_control"}
                                   for b in body["system"]])
     # Byte for byte, max_tokens included (ruling 13, 2026-11-18: an evaluation measures the
-    # press's own request; the cost diet, 2026-11-29: the assistant's max_tokens its pin's
-    # 2,000, not the model's maximum, press and batch alike, `gateway.asked_tokens`).
-    assert live_body["max_tokens"] == profiles.TASKS["assistant"]["max_tokens"] == 2000
+    # press's own request; the operator, 2026-12-01: no token cap, the model's maximum, press
+    # and batch alike, `gateway.asked_tokens`).
+    assert live_body["max_tokens"] == profiles.max_output(live_body["model"])
     for r in sent:
         assert r["params"]["messages"] == live_body["messages"]
         assert r["params"]["max_tokens"] == live_body["max_tokens"]

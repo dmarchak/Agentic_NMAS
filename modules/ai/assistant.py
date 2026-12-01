@@ -1216,6 +1216,13 @@ def settle(got: dict, prep: dict, *, actor: str, typed_masked="") -> dict:
     if second.get("ok") and second.get("why"):
         calls.record_use(second.get("call_id") or "", "refused by validation", actor=actor,
                          detail=second["why"])
+    if got["state"] == "first_pass" and second and (not second.get("ok") or second.get("why")):
+        # The answer after the reads could not be used (the operator, 2026-12-01: Opus was cut
+        # off at the 2,000 then capped, with nothing written): said as that, the reads it ran
+        # listed, never the first pass's "I'm reading…" drawn as the manual's gap.
+        return dict(base, ok=False, state="refused", error="second_failed",
+                    detail=_second_failed_words(second, records),
+                    call_id=second.get("call_id") or first.get("call_id") or "", gap=False)
     call_id = got.get("answer_call") or first.get("call_id") or ""
     out = drawn(got["answer"], prep, actor=actor, call_id=call_id,
                 cost_usd=float(got.get("cost_usd") or 0.0), records=records,
@@ -1230,6 +1237,22 @@ def settle(got: dict, prep: dict, *, actor: str, typed_masked="") -> dict:
         out["note"] = (RL.stopped_lead(got["stopped"]) + "; what it answered so far is "
                        "above")[:400]
     return dict(base, **out)
+
+
+def _second_failed_words(second: dict, records) -> str:
+    """Why the answer after the reads could not be used, in a person's words: the reads ran
+    (how many), the model's answer after them was cut off, failed or refused by Mercury's
+    check, and nothing was proposed or changed."""
+    ran = sum(1 for r in records or () if r.get("verdict") == "run")
+    if second.get("why"):
+        how = f"Mercury's check refused it ({second['why']})"
+    elif second.get("error") == "max_tokens":
+        how = "it stopped at the most it may write, with no answer"
+    else:
+        how = (f"the call failed ({second.get('error') or 'failed'}"
+               + (f": {second['detail']}" if second.get("detail") else "") + ")")
+    return (f"Mercury ran {ran} read{'s' if ran != 1 else ''}, but the model's answer after "
+            f"them could not be used: {how}. Nothing was proposed or changed; ask again")
 
 
 def judge(got: dict, prep: dict, *, actor: str) -> dict:

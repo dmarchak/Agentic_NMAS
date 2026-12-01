@@ -111,12 +111,16 @@ class TestTheCacheMarkAndTheAnswersSize:
 
     @pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-sonnet-5-5",
                                        "claude-opus-5-5"])
-    def test_an_assistant_call_asks_its_pins_2000_whichever_model(self, model):
+    def test_an_assistant_call_asks_the_models_maximum_whichever_model(self, model):
+        """The operator, 2026-12-01: "Remove token caps, I need it to work as well as possible"
+        (Opus's thinking had cut a 2,000 answer off with nothing written): every model's
+        maximum, never a pin's size or a measured bound, thinking or not."""
         from modules.ai import gateway, profiles
-        tokens, kind, by = gateway.asked_tokens(model, 12_000, feature="assistant")
-        assert (tokens, kind) == (2000, "pin") and "2,000" in by
-        assert gateway.asked_tokens(model, 12_000, feature="explain")[0] == \
-            profiles.max_output(model), "every other task asks the model's maximum"
+        bound = {"tokens": 1500, "basis": "a measured bound", "fixed": False}
+        tokens, kind, _by = gateway.asked_tokens(model, 12_000, bound, feature="assistant")
+        assert (tokens, kind) == (profiles.max_output(model), "model")
+        assert gateway.asked_tokens(model, 12_000, bound, feature="explain")[0] == 1500, \
+            "another task's thinking call keeps its measured bound"
 
 
 class TestOneRoundTrip:

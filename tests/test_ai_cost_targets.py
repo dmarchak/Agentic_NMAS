@@ -164,10 +164,18 @@ class TestASimpleChange:
         _got, (body,) = press(CHANGE, _answer(plan=CHANGE_PLAN))
         assert body["system"][-1].get("cache_control") == {"type": "ephemeral"}, body["system"]
 
-    def test_its_answer_is_sized_to_the_pin(self, press):
-        from modules.ai import gateway
+    def test_its_answer_is_never_capped_below_the_models_maximum(self, press):
+        """The operator, 2026-12-01: "Remove token caps" (the diet's 2,000 cut Opus off). The
+        body this fixture captures is built before the send sizes it (the pin's figure stands
+        in), so the press's own sizing is asked as the send asks it (`gateway.asked_tokens`):
+        the model's maximum, a measured bound ignored."""
+        from modules.ai import gateway, profiles
         _got, (body,) = press(CHANGE, _answer(plan=CHANGE_PLAN))
-        assert body["max_tokens"] == 2000 == gateway.pin_sized(assistant.FEATURE)
+        bound = {"tokens": 1500, "basis": "measured", "fixed": False}
+        for visible in (True, False):
+            tokens, kind, _by = gateway.asked_tokens(body["model"], 5000, bound,
+                                                     visible=visible, feature=assistant.FEATURE)
+            assert (tokens, kind) == (profiles.max_output(body["model"]), "model")
 
 
     def test_worded_as_one_of_mercurys_own_actions_it_costs_nothing(self, press):

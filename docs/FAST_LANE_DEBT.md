@@ -160,3 +160,11 @@ this one fix, until 2026-12-01 19:30 UTC.
 | What it skipped | What still held | Paid by |
 |---|---|---|
 | C4409 (a routing process found by its number): the local gate, GitHub CI before the deploy, and an independent review of the intent-edit path | the touched files' tests (489 passed: bulk intent, every plan and assistant file but the browser one), the new tests shown red (name-only matching, 4 failed), the commit hooks (red-green), nmas-deploy's smoke check with its automatic revert | GitHub CI on the pushed sha, a full gate and an independent review of `bulk_intent.list_item` before the next ordinary deploy |
+
+**2026-12-01, the operator** (about 18:2x UTC): "no gates, I only have 30 minutes left, if the
+code is ready just push it". The fast lane on again for what is ready in that time, until
+2026-12-01 19:30 UTC; the running gate of C4412 was stopped.
+
+| What it skipped | What still held | Paid by |
+|---|---|---|
+| C4412 (the assistant uncapped; an answer cut off after its reads said as that): the local gate (stopped mid-suite), GitHub CI before the deploy, an independent review | the assistant, gateway and cost tests (473 passed), the irreversible tier's hand check (a canary and 3 mutants killed; docs/TIER_HAND_CHECK.md), the settle control (3 failed), the commit hooks, nmas-deploy's smoke check with its automatic revert | GitHub CI on the pushed sha and a full gate before the next ordinary deploy |
