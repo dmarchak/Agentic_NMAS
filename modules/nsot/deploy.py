@@ -21,6 +21,7 @@ documented future option, not built.
 """
 
 import logging
+import re
 import threading
 from dataclasses import dataclass, field
 from typing import NamedTuple
@@ -196,6 +197,11 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
     """
     from modules.nsot import ifnames, platform_defaults
 
+    def _forms(verbatim):
+        # Each line as an access list's entry compares (`acl_entry_form`, C4429): an entry the
+        # device numbered, or printed without the number it was sent with, is the same entry.
+        return {(c, acl_entry_form(c, l)) for c, l in verbatim}
+
     def _index(text):
         precise, broad, verbatim, negations, prefixes = {}, {}, set(), {}, {}
         for leaf in config_leaves(text):
@@ -210,6 +216,7 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
 
     target_index, target_verbatim = _index(target_config)
     run_index, run_verbatim = _index(running_config)
+    target_forms, run_forms = _forms(target_verbatim), _forms(run_verbatim)
 
     def _counterpart(chain_key, canonical, index):
         precise_index, broad_index, negations, prefixes = index
@@ -239,7 +246,7 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
         line = leaf.line
         canonical = ifnames.canonicalise_line(line)
         chain_key = tuple(ifnames.canonicalise_line(c) for c in leaf.chain)
-        if (chain_key, canonical) in run_verbatim:
+        if (chain_key, canonical) in run_verbatim                 or (chain_key, acl_entry_form(chain_key, canonical)) in run_forms:
             continue
         current = _counterpart(chain_key, canonical, run_index)
         if current is None and chain_key in held_sections \
@@ -260,7 +267,7 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
         line = leaf.line
         canonical = ifnames.canonicalise_line(line)
         chain_key = tuple(ifnames.canonicalise_line(c) for c in leaf.chain)
-        if (chain_key, canonical) in target_verbatim:
+        if (chain_key, canonical) in target_verbatim                 or (chain_key, acl_entry_form(chain_key, canonical)) in target_forms:
             continue
         # Being replaced is not being left behind.
         mate = _counterpart(chain_key, canonical, target_index)
@@ -1401,6 +1408,27 @@ def program_leaves(commands: list) -> list:
     """The configuration-bearing lines of a program, as :class:`Leaf` values."""
     return [Leaf(e["line"], tuple(e["chain"]))
             for e in program_structure(commands) if e["leaf"]]
+
+
+#: An access list's header: IPv4's (`ip access-list standard|extended <name>`) and IPv6's.
+_ACL_HEADER = re.compile(r"^\s*(ip|ipv6) access-list\b")
+#: An entry's number as a device prints it or a program sends it: IPv4's bare `10 permit ...`,
+#: IPv6's `sequence 10 permit ...` (and IPv4's `sequence` form some releases take).
+_ACL_NUMBER = re.compile(r"^(?:sequence\s+)?\d+\s+(?=(?:permit|deny|remark|evaluate)\b)")
+
+
+def acl_entry_form(chain, line: str) -> str:
+    """*line* as an access-list entry compares, under an ``ip``/``ipv6 access-list`` header
+    (*chain*'s first): its number dropped, whether sent with one or printed with one; any
+    other line as it is. The one rule the deploy's plan (`classify` above), its verify
+    (`verify_scope.read_back`) and the Intent check (`roundtrip._sections`) share (C4426,
+    C4429, 2026-12-01: a switch printed `permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8` for the
+    sent `10 permit ...`, and a router printed `sequence 10 permit ipv6 ...` for the sent
+    `permit ipv6 ...`; each verify failed and each Intent check said "differs"). An entry's
+    place in the list is the device's to number; the entry is what intent asks for."""
+    if chain and _ACL_HEADER.match(str(chain[0])):
+        return _ACL_NUMBER.sub("", line.strip(), count=1)
+    return line
 
 
 def config_leaves(text: str) -> list:

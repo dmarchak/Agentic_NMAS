@@ -95,18 +95,48 @@ class TestTheReadBack:
                 " permit ip host 192.0.2.8 10.10.10.0 0.0.0.255"]
         rb = V.read_back(sent, self.R1_V6_ACL)
         assert rb["missing"] == [], rb
-        # The control: an entry the device does not hold is still missing, and an IPv4 line's
-        # words are never stripped.
+        # The control: an entry the device does not hold is still missing, IPv4 and IPv6 (an
+        # IPv4 entry's number is the device's too since C4429).
         absent = ["ipv6 access-list PBR-WEB6-RET",
                   " permit ipv6 host 2001:4860:4860::8888 2001:DB8:30::/64",
                   "ip access-list extended PBR-WEB-RET",
-                  " sequence 5 permit ip host 192.0.2.8 10.10.10.0 0.0.0.255"]
+                  " 5 deny ip host 192.0.2.99 any"]
         rb = V.read_back(absent, self.R1_V6_ACL)
         assert rb["missing"] == [
             "ipv6 access-list PBR-WEB6-RET > permit ipv6 host 2001:4860:4860::8888 "
             "2001:DB8:30::/64",
-            "ip access-list extended PBR-WEB-RET > sequence 5 permit ip host 192.0.2.8 "
-            "10.10.10.0 0.0.0.255"], rb
+            "ip access-list extended PBR-WEB-RET > 5 deny ip host 192.0.2.99 any"], rb
+
+    def test_a_numbered_ipv4_entry_the_device_printed_bare_reads_back(self):
+        """C4429 (the operator's screenshot, 2026-12-01, s1's capture read masked): a switch
+        printed `permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8` for the sent `10 permit ...`."""
+        printed = ("ip access-list extended PBR-WEB-OUT\n"
+                   " permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                   " permit ip 10.10.20.0 0.0.0.255 host 8.8.8.8\n")
+        sent = ["ip access-list extended PBR-WEB-OUT",
+                " 10 permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8",
+                " 20 permit ip 10.10.20.0 0.0.0.255 host 8.8.8.8"]
+        assert V.read_back(sent, printed)["missing"] == []
+        assert V.read_back(sent + [" 30 deny ip any host 8.8.8.8"], printed)["missing"] == [
+            "ip access-list extended PBR-WEB-OUT > 30 deny ip any host 8.8.8.8"]
+
+    def test_the_plan_sends_no_entry_the_device_holds_numbered_otherwise_and_intent_matches(
+            self):
+        """C4429: the deploy's plan sends nothing for an entry the device holds under its own
+        number (IPv4 bare, IPv6 `sequence`), and the Intent check's comparison counts it held."""
+        from modules.nsot import roundtrip
+        from modules.nsot.deploy import classify_diff
+        running = ("ip access-list extended PBR-WEB-OUT\n"
+                   " permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                   "ipv6 access-list PBR-WEB6-OUT\n"
+                   " sequence 10 permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n")
+        intent = ("ip access-list extended PBR-WEB-OUT\n"
+                  " 10 permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                  "ipv6 access-list PBR-WEB6-OUT\n"
+                  " permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n")
+        got = classify_diff(intent, running)
+        assert got["add"] == [] and got["replace"] == [] and got["residue"] == [], got
+        assert roundtrip._sections(intent) == roundtrip._sections(running)
 
     def test_every_new_vty_line_reads_back_from_the_merged_config(self):
         rb = V.read_back(VTY, MERGED)

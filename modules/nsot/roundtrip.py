@@ -152,7 +152,10 @@ def _sections(config: str) -> dict:
             # rather than vanishing and taking the difference with it.
             out.setdefault(_sec.path_of(own), [])
         else:
-            out.setdefault(_sec.path_of(chain), []).append(line)
+            # An access list's entry by the one rule the deploy and its verify use
+            # (`deploy.acl_entry_form`, C4429): its number, sent or printed, is the device's.
+            from modules.nsot.deploy import acl_entry_form
+            out.setdefault(_sec.path_of(chain), []).append(acl_entry_form(chain, line))
     return out
 
 
