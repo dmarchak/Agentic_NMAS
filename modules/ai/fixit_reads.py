@@ -191,6 +191,117 @@ INTENT_SCOPED = RL.Operation(
 #: `OWN_READS` with the interface-scoped ``intent`` in its place.
 OWN_READS_SCOPED = tuple(INTENT_SCOPED if op.name == "intent" else op for op in OWN_READS)
 
+#: Mercury's network-wide reads (the operator, 2026-12-01, C4420: the assistant never resolved
+#: an address to the device holding it, and claimed what a whole network does from one
+#: device's reads, C4410). The toolbar assistant's family takes them (`assistant.FAMILY`); AI
+#: troubleshooting's keeps the family its committed schema declares. Each is Mercury's own
+#: record, sends nothing to a device, and names no device it must be scoped to.
+ADDRESS = r"[0-9A-Fa-f:.]{2,45}"
+NETWORK_READS = (
+    RL.Operation(
+        "holder", args={"address": RL.Arg(RL.Text(ADDRESS, "an IPv4 or IPv6 address",
+                                                  most=45))},
+        sends=("local holder {address}",),
+        words="which device and interface of the network holds an address, IPv4 or IPv6, "
+              "from every device's committed intent, and each device interface whose subnet "
+              "holds it (no device argument: the whole network's intent)",
+        transport="local"),
+    RL.Operation(
+        "topology", args={"device": RL.Arg(RL.Text(RR.DEVICE, "optional: a device name, its "
+                                                   "links listed first"), required=False)},
+        sends=("local topology",),
+        words="the network's map as Topology holds it: every device (managed, outside, not "
+              "scraped), every link of every layer (physical by LLDP or the SDN controller, "
+              "OSPF, OSPFv3, BGP, RIP) with its ports, state and sources, and each layer's "
+              "analysis (islands and why, single points of failure, critical devices); read "
+              "it before saying what the network as a whole does or how a device reaches it",
+        transport="local"),
+)
+NETWORK_OPS = tuple(op.name for op in NETWORK_READS)
+
+
+def holder_of(network: str, address: str) -> dict:
+    """Which device and interface of *network*'s committed intent holds *address* (IPv4 or
+    IPv6), the devices that share it, and every interface whose subnet holds it
+    (`diagnose_reach.holders`, the heal's own resolver). Reads committed intent only."""
+    import ipaddress
+
+    from modules.heal import diagnose_reach as DR
+    from modules.neighbours import committed_intents_of
+
+    try:
+        ip = ipaddress.ip_address(str(address).strip())
+    except ValueError:
+        return {"ok": False, "error": f"{address!r} is not an IPv4 or IPv6 address"}
+    intents, error = committed_intents_of(network)
+    if error:
+        return {"ok": False, "error": f"the network's committed intent could not be read: "
+                                      f"{error}"}
+    one, shared = DR.holders(intents, ip.version)
+    key = str(ip)
+    on_subnet = [{"device": host, "interface": iface.get("name") or "",
+                  "address": str(x)}
+                 for host, hv in sorted(intents.items())
+                 for iface in (hv or {}).get("interfaces") or []
+                 for x in DR._addresses(iface, ip.version)
+                 if ip in x.network and x.network.prefixlen < x.max_prefixlen]
+    held = one.get(key)
+    return {"ok": True, "address": key, "family": f"IPv{ip.version}",
+            "held_by": {"device": held[0], "interface": held[1]} if held else None,
+            "shared_by": shared.get(key) or [],
+            "on_subnet": on_subnet, "devices_read": len(intents),
+            "note": "" if held or shared.get(key) else
+                    "no device's committed intent holds this address; on_subnet names the "
+                    "interfaces whose subnet holds it, if any"}
+
+
+#: A node's fields the topology read carries (its layout and the controller's raw records are
+#: the page's, never the model's).
+NODE_FIELDS = ("managed", "role", "polled", "answering", "outside", "not_scraped", "seen_by",
+               "addresses", "down")
+LINK_FIELDS = ("a", "port_a", "b", "port_b", "kind", "state", "sources", "reported_by",
+               "down_at", "external", "cable")
+
+
+def topology_of(network: str, device: str = "") -> dict:
+    """*network*'s map as Topology's reader last stored it (`topology_page.stored`,
+    `topology_graph.network_of`): its nodes, every layer's links (*device*'s first) and each
+    layer's analysis, with the read's time. Reads the stored value only."""
+    from modules import topology_page as P
+    from modules.readers import topology_graph as T
+
+    got = P.stored()
+    if got.get("state") != "ok":
+        return {"ok": False, "error": "Topology holds no read of the network ("
+                                      f"{got.get('state')}): {got.get('failed') or 'never read'}"}
+    graph = T.network_of(got.get("value"), network)
+    if not graph:
+        return {"ok": False, "error": f"Topology's last read holds nothing for {network!r}"}
+    nodes = {}
+    for name, meta in (graph.get("nodes") or {}).items():
+        meta = meta or {}
+        kept = {k: meta[k] for k in NODE_FIELDS if meta.get(k) not in (None, "", [], False)}
+        sdn = meta.get("sdn") or {}
+        if sdn.get("netbox"):
+            kept["netbox_name"] = sdn["netbox"]
+        nodes[name] = kept
+    links = []
+    for layer, items in (graph.get("layers") or {}).items():
+        for l in items or ():
+            kept = {k: l[k] for k in LINK_FIELDS if l.get(k) not in (None, "", [])}
+            links.append({"layer": layer, **kept})
+    if device:
+        links.sort(key=lambda l: device not in (l.get("a"), l.get("b")))
+    analysis = {}
+    for layer, a in (graph.get("analysis") or {}).items():
+        a = a or {}
+        analysis[layer] = {k: a[k] for k in ("islands", "island_why", "spof", "critical",
+                                             "not_scraped", "cabled_only", "attached")
+                           if a.get(k)}
+    return {"ok": True, "network": network, "read_at": got.get("value_at") or "",
+            "last_read_failed": got.get("failed") or "", "nodes": nodes, "links": links,
+            "analysis": analysis, "errors": list(graph.get("errors") or [])}
+
 
 def interface_stanza(network: str, host: str, interface: str) -> dict:
     """``{"device", "hostname", "interface"}``: *interface*'s stanza of *host*'s committed
@@ -271,6 +382,10 @@ def step_words(op: str, args: dict) -> str:
     device = str((args or {}).get("device") or "the device")
     if op in OWN_STEP:
         return f"Reading {device}'s {OWN_STEP[op]}…"
+    if op == "holder":
+        return f"Finding which device holds {(args or {}).get('address') or 'the address'}…"
+    if op == "topology":
+        return "Reading the network's map…"
     if op == "collector_sessions":
         return "Reading the collector's side of the stream…"
     if op == "stream_series":
@@ -327,7 +442,9 @@ READ_NOUN = {"telemetry_brief": "telemetry subscriptions",
              "collector_sessions": "the collector's sessions",
              "stream_series": "the stream's data in Prometheus",
              "show_config": "configuration", "ping": "reachability (a ping)",
-             "traceroute": "path (a traceroute)"}
+             "traceroute": "path (a traceroute)",
+             "holder": "the address's holder in committed intent",
+             "topology": "the network's map (Topology)"}
 #: The show families' plain nouns, where the family's own words are not one.
 SHOW_NOUN = {"telemetry ietf subscription": "telemetry subscriptions",
              "telemetry internal connection": "telemetry connection",
@@ -336,7 +453,7 @@ SHOW_NOUN = {"telemetry ietf subscription": "telemetry subscriptions",
              "ipv6 route": "IPv6 routes", "ip ospf": "OSPF", "ipv6 ospf": "OSPFv3",
              "ospfv3": "OSPFv3", "ip bgp": "BGP", "bgp ipv6 unicast": "BGP for IPv6"}
 #: Mercury's own sources, said without a device.
-OWN_SOURCES = ("collector_sessions", "stream_series")
+OWN_SOURCES = ("collector_sessions", "stream_series", "holder", "topology")
 
 
 def _noun(op: str, args: dict) -> str:
@@ -392,6 +509,11 @@ def run(op: str, args: dict, requests: list, scope: dict):
         # recorded).
         from modules import evidence_pack as EP
         return EP.people_labelled([got])[0]
+    if op in NETWORK_OPS:
+        network = (scope or {}).get("network") or ""
+        if op == "holder":
+            return holder_of(network, args["address"])
+        return topology_of(network, args.get("device") or "")
     if op not in LOCAL_OPS:
         return RR.run(op, args, requests, scope)
     fx = (scope or {}).get("fixit") or {}

@@ -13,11 +13,11 @@ def _text(version):
     return prompts.load("assistant", version)["text"]
 
 
-def test_the_press_asks_v11_on_schema_v6():
+def test_the_press_asks_v11_on_schema_v7():
     from modules.ai import schemas
     assert assistant.PROMPT == ("assistant", 11)
     assert assistant.loop_feature([]).first == (assistant.PROMPT,
-                                                schemas.REGISTRY[("assistant", 6)])
+                                                schemas.REGISTRY[("assistant", 7)])
 
 
 def test_v11_states_the_engineer_s_method():

@@ -332,13 +332,22 @@ def grow_scope(names, scope: dict) -> None:
 #: (`fixit_reads.INTENT_SCOPED`). Since C4413 and C4414 (the operator, 2026-12-01): no bound on
 #: the reads a pass asks (`read_loop.UNBOUNDED`), and any device of the network's inventory
 #: (`grow_scope`).
-FAMILY = RL.ReadFamily(
+FAMILY_V6 = RL.ReadFamily(
     name="assistant", transport="local", egress_class="device_state",
     operations=tuple(FR.INTENT_SCOPED if op.name == "intent" else op
                      for op in FR.FAMILY.operations),
     run=FR.run, run_many=RR.run_many, words=FAMILY_V5.words, limit=None, grow=grow_scope)
 #: One entry of schema v6's ``reads``.
-ReadAskV6 = RL.request_model(FAMILY)
+ReadAskV6 = RL.request_model(FAMILY_V6)
+
+#: The family the assistant reads by since schema v7 (C4420; the operator, 2026-12-01: "it
+#: should have access to all of mercurys resources"): v6's, and Mercury's network-wide reads
+#: (`fixit_reads.NETWORK_READS`: which device holds an address, and the network's map with
+#: each layer's analysis), so a next hop is resolved to its device and a claim about the whole
+#: network rests on a read of the whole of it (C4410).
+FAMILY = dataclasses.replace(FAMILY_V6, operations=FAMILY_V6.operations + FR.NETWORK_READS)
+#: One entry of schema v7's ``reads``.
+ReadAskV7 = RL.request_model(FAMILY)
 
 
 class HandoffFlow(str, Enum):
@@ -461,6 +470,23 @@ class AssistantAnswerV6(StrictModel):
     confidence: Confidence | None = None
 
 
+@register("assistant", 7)
+class AssistantAnswerV7(StrictModel):
+    """v7 (C4420): v6's answer, its ``reads`` by the family with Mercury's network-wide reads
+    (`ReadAskV7`: ``holder`` and ``topology``). v6 stays readable."""
+    model_config = ConfigDict(strict=True, extra="forbid",
+                              json_schema_extra=_confidence_required)
+    answer: str
+    cites: list[str]
+    covered: bool
+    screens: list[str]
+    plan: PlanAskV4 | None = None
+    handoff: Handoff | None = None
+    reads: list[ReadAskV7] = []
+    no_tool: NoTool | None = None
+    confidence: Confidence | None = None
+
+
 #: The longest basis a confidence carries, in characters: one line.
 MAX_BASIS = 200
 #: Said and recorded when the model gave no confidence, or one out of shape: never guessed.
@@ -542,9 +568,15 @@ def read_set() -> str:
         "offers at the word, and you may ask once more), and "
         "Mercury's own of what it holds about the device (intent, golden, neighbours, history, "
         "logs, metrics; collector_sessions and stream_series only on an incident about a lost "
-        "telemetry stream). To ask for one, add it to reads: op is one of the operations "
-        "below, args its arguments by name (device always, and null for an argument the "
-        "operation does not take), why one line on what it would show, and hypothesis what it "
+        "telemetry stream), and Mercury's own of the whole network (holder: which device and "
+        "interface holds an address, so every next hop, peer or address you meet is resolved "
+        "to its device; topology: the network's map, every link of every layer with its "
+        "sources and each layer's islands and single points of failure, read before any claim "
+        "about what the network as a whole does or how a device reaches the rest). To ask for "
+        "one, add it to reads: op is one of the operations below, args its arguments by name "
+        "(device for every read of a device; holder takes an address and no device; topology "
+        "an optional device; null for an argument the operation does not take), why one line "
+        "on what it would show, and hypothesis what it "
         "would confirm or rule out. Mercury checks each request (the allowlist, each address "
         "and interface against the device's golden and intent, the egress classes) and runs "
         "only those it allows.",
@@ -574,7 +606,7 @@ def loop_feature(chosen: list) -> "RL.LoopFeature":
     def check_(answer, *, read_ids):
         return check(answer, chosen, read_ids=read_ids)
 
-    spec = (PROMPT, AssistantAnswerV6)
+    spec = (PROMPT, AssistantAnswerV7)
     return RL.LoopFeature(task=FEATURE, first=spec, second=spec, plain=spec, check=check_,
                           cites=lambda a: list(a.cites), one_shape=True, iterative=True,
                           again=spec, max_reads=None, wall_s=None,
