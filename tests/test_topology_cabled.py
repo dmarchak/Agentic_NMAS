@@ -1,0 +1,56 @@
+"""NetBox's cables on Topology (the operator, 2026-12-01, Lab 9: three devices of the network
+were drawn "not scraped", apart, because Topology read only LLDP scrapes and the SDN controller:
+"topology should reference more than just SDN controller information for non-SDN devices in the
+network"; C1863). A cable of the committed NSOT export between two devices of the map that no
+measured link joins is drawn as its own link, cabled and not measured; a measured link wins; a
+planned cable, or one to a device not on the map, is left out.
+
+**The data.** `network_graph` over three managed devices with no LLDP scrape at all (the kit's
+Prometheus scrapes nothing), the cables in `export._cable`'s shape with the kit's device names.
+"""
+from modules import topology_page as P
+from modules.readers import topology_graph as T
+
+DEVS = ["SDNGroup1Router", "SDNGroup1MGMTSwitch", "SDNGroup1Controller"]
+
+
+def _cable(a, pa, b, pb, status="connected", label=""):
+    return {"a": [a, pa], "b": [b, pb], "status": status, "label": label}
+
+
+def test_cabled_devices_are_drawn_on_their_cables_never_as_not_scraped():
+    cables = [_cable("SDNGroup1MGMTSwitch", "Gi1/0/1", "SDNGroup1Router", "Gi0/0/0", label="c7"),
+              _cable("SDNGroup1Controller", "eno1", "SDNGroup1MGMTSwitch", "Gi1/0/2"),
+              _cable("SDNGroup1Router", "Gi0/0/1", "isp-edge", "ge-0/0/0"),
+              _cable("SDNGroup1Controller", "eno2", "SDNGroup1Router", "Gi0/0/2",
+                     status="planned")]
+    g = T.network_graph(DEVS, {}, {}, {}, {}, cables=cables)
+    cabled = [l for l in g["layers"]["physical"] if l.get("kind") == "cabled"]
+    assert sorted((l["a"], l["b"]) for l in cabled) == [
+        ("SDNGroup1Controller", "SDNGroup1MGMTSwitch"),
+        ("SDNGroup1MGMTSwitch", "SDNGroup1Router")], cabled
+    assert all(l["sources"] == [T.CABLED] and l["state"] == "unknown" for l in cabled)
+    assert g["analysis"]["physical"]["not_scraped"] == [], "every device is cabled"
+    assert not any(n.get("not_scraped") for n in g["nodes"].values())
+    assert "isp-edge" not in g["nodes"], "a cable to a device not on the map is left out"
+
+
+def test_a_measured_link_between_the_two_wins_over_the_cable():
+    phys = [{"a": "SDNGroup1MGMTSwitch", "port_a": "Gi1/0/1", "b": "SDNGroup1Router",
+             "port_b": "Gi0/0/0", "kind": "both", "state": "up", "reported_by": DEVS[:2]}]
+    nodes = {d: {"managed": True} for d in DEVS}
+    added = T._cabled([_cable("SDNGroup1Router", "Gi0/0/0", "SDNGroup1MGMTSwitch", "Gi1/0/1")],
+                      nodes, phys)
+    assert added == 0 and len(phys) == 1
+
+
+def test_the_page_draws_a_cable_as_not_measured_naming_netbox():
+    l = {"a": "SDNGroup1MGMTSwitch", "port_a": "Gi1/0/1", "b": "SDNGroup1Router",
+         "port_b": "Gi0/0/0", "kind": "cabled", "state": "unknown", "sources": [T.CABLED],
+         "reported_by": [], "down_at": [], "cable": "c7"}
+    nodes = {d: {"managed": True} for d in DEVS}
+    drawn = P._link(l, {}, [], nodes)
+    assert "unread" in drawn["cls"], drawn["cls"]
+    assert P.source_words(l) == "NetBox"
+    assert any("cabled in NetBox (cable c7); not measured" in str(r) for r in
+               (drawn.get("rows") or []) + [drawn.get("what"), drawn.get("whats")]), drawn

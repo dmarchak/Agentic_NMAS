@@ -703,7 +703,8 @@ def analyse(nodes: list, links: list) -> dict:
 def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: dict,
                   expected: dict = None, previous: dict = None, now: str = "",
                   at_here: list = None, before_links: dict = None, rip: dict = None,
-                  sdn: dict = None, netbox: dict = None, scraped: bool = True) -> dict:
+                  sdn: dict = None, netbox: dict = None, scraped: bool = True,
+                  cables: list = None) -> dict:
     """One network's graph, every layer and its analysis. *hosts* is the inventory (the
     population: a managed device the graph lacks is still a node, drawn apart with why).
     *expected* is the network's declared islands (``{device: {reason, by, at}}``); *previous*
@@ -738,6 +739,7 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         nodes[o] = {"managed": False, "role": "", "polled": False, "answering": False,
                     "lldp_read": False}
     sdn_said = _controller_layer(sdn, hosts, managed, results, nodes, phys, netbox)
+    _cabled(cables or [], nodes, phys)
     layers = {"physical": phys}
     layers.update(routing_links(intents, hosts, results, up))
     layers.update(rip_links(intents, hosts, rip or {}))
@@ -1005,6 +1007,70 @@ def _name_hosts(hosts: list, netbox, switch_label: dict) -> None:
         h["elsewhere"] = [w for w in where[h["mac"]] if w != here_]
 
 
+#: A cable's link, said by its source (`_cabled`): NetBox records it, nothing measures it.
+CABLED = "NetBox (cabled)"
+
+
+def _cabled(cables: list, nodes: dict, phys: list) -> int:
+    """NetBox's cables between two devices of the map that no measured link joins, added as
+    links of their own (``kind`` "cabled", source `CABLED`, ``state`` unknown: recorded, never
+    measured), so a device no LLDP scrape or controller reads is drawn where it is cabled, not
+    as a device apart (the operator, 2026-12-01, Lab 9: "topology should reference more than
+    just SDN controller information for non-SDN devices in the network"; C1863). A measured
+    link (LLDP, a controller) between the same two devices wins; a cable whose end is no device
+    of the map, or a planned one, is left out. *cables* is the committed NSOT export's
+    (`export._cable`'s ``{"a": [device, interface], "b": [...], "status", "label"}``). Returns
+    how many were added."""
+    joined = {frozenset((l["a"], l["b"])) for l in phys if not l.get("overlay")}
+    added = 0
+    for c in cables:
+        try:
+            (da, pa), (db, pb) = c["a"], c["b"]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if da == db or da not in nodes or db not in nodes or c.get("status") == "planned":
+            continue
+        if frozenset((da, db)) in joined or nodes[da].get("overlay") or nodes[db].get("overlay"):
+            continue
+        joined.add(frozenset((da, db)))
+        a, b = sorted(((da, pa), (db, pb)))
+        phys.append({"a": a[0], "port_a": a[1], "b": b[0], "port_b": b[1], "kind": "cabled",
+                     "state": "unknown", "sources": [CABLED], "reported_by": [],
+                     "down_at": [], "cable": c.get("label") or "",
+                     "cable_status": c.get("status") or ""})
+        added += 1
+    return added
+
+
+def cables_of(list_name: str, errors: list) -> list:
+    """*list_name*'s cables from its committed NSOT export, ``[]`` when it has none committed;
+    read in the network's own repository and only where one is there, as `sdn.known.read`
+    reads it (a read creates no list); an export that cannot be read is said in the read's
+    errors."""
+    import os
+
+    from modules import config
+    from modules.nsot import export as X
+    from modules.nsot import listref
+    from modules.nsot.repo import has_repository
+
+    try:
+        if not listref.exists(list_name):
+            return []
+        repo = os.path.join(config.list_data_path(list_name), "config_repo")
+        if not has_repository(repo):
+            return []
+        got = X.read_in(repo, network=list_name)
+    except Exception as exc:                         # noqa: BLE001 (said as the read's error)
+        errors.append(f"{list_name}: NetBox's cables could not be read ({type(exc).__name__})")
+        return []
+    if not got.get("ok"):
+        log.info("topology: %s's NSOT export not read for cables: %s", list_name,
+                 got.get("error"))
+        return []
+    return list((got.get("export") or {}).get("cables") or [])
+
+
 def _merge_by_dpid(nodes: dict, phys: list, managed: set, nb_names: dict) -> int:
     """One node per device (C3010): a controller's switch whose NetBox device (matched by its
     datapath id, *nb_names*) is one of this network's managed devices is folded into that
@@ -1184,7 +1250,8 @@ def read(source=None, population=None, clock=time.time, previous=None, expected=
             hosts, roles, intents, results, up, expected=declared.get("islands") or {},
             previous=before, now=now, at_here=here() if at_here is None else at_here,
             before_links=before_links, rip=listref.keyed(rip_lists, ref) or {},
-            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors))
+            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors),
+            cables=cables_of(list_name, errors))
     if rip_error:
         errors.append(rip_error)
     return {"configured": True, "networks": networks, "errors": errors, "read_at": now}
@@ -1207,7 +1274,8 @@ def _controllers_only(population, sdn, clock, netbox=None) -> dict:
             continue
         networks[listref.network_id(ref)] = network_graph(
             hosts, {}, {}, {}, {}, expected={}, previous=None, now=now, at_here=[],
-            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors), scraped=False)
+            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors), scraped=False,
+            cables=cables_of(list_name, errors))
     if not networks:
         return {"configured": False, "networks": {}, "errors": []}
     return {"configured": False, "networks": networks, "errors": errors, "read_at": now}

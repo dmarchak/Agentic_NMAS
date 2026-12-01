@@ -199,7 +199,8 @@ def source_words(l: dict) -> str:
         return "measured"
     if not srcs:
         return "LLDP"
-    kinds = ["LLDP" if s.startswith("LLDP") else "controller" for s in srcs]
+    kinds = ["LLDP" if s.startswith("LLDP") else "NetBox" if s.startswith("NetBox")
+             else "controller" for s in srcs]
     return " + ".join(dict.fromkeys(kinds))
 
 
@@ -370,6 +371,13 @@ def _link(l: dict, layers: dict, on: list, nodes: dict, twoway: dict = None) -> 
         classes.append("bad")
         whats.append(("bad", f"link down at {', '.join(label(d) for d in l.get('down_at') or [])}",
                       l.get("since"), l.get("since_seen")))
+    elif l.get("kind") == "cabled":
+        # NetBox's cable, which nothing measures (2026-12-01, Lab 9: a device no scrape or
+        # controller reads is drawn where it is cabled): never drawn as up.
+        classes.append("unread")
+        whats.append(("unread", "cabled in NetBox"
+                      + (f" (cable {l['cable']})" if l.get("cable") else "")
+                      + "; not measured: no LLDP scrape or controller reports it", "", False))
     elif l.get("state") == "unknown" and l.get("kind") == "controller":
         # S14: a link only its controller reports, the controller not read now: kept as last
         # read, never drawn as up.
@@ -459,6 +467,8 @@ def _link(l: dict, layers: dict, on: list, nodes: dict, twoway: dict = None) -> 
                + (", both directions" if l.get("directions", 0) > 1 else ", one direction"))
     elif l.get("kind") == "hybrid":
         how = f"one link, two sources: {' and '.join(l.get('sources') or [])}"
+    elif l.get("kind") == "cabled":
+        how = "cabled in NetBox, not measured"
     else:
         how = ""
     if l.get("sources"):
