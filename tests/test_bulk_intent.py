@@ -373,6 +373,27 @@ class TestAListItemByWhatIdentifiesIt:
                            ["router-id 192.0.2.1", "max-metric router-lsa"])
         assert doc["routing"]["ospfv3"][0]["raw"][-1] == "max-metric router-lsa"
 
+    def test_an_address_family_by_its_afi_or_family_reads_and_sets_ipv4_and_ipv6(self):
+        """C4423 (the operator's screenshot, 2026-12-01): a plan adding r3's IPv6 BGP network
+        at routing.bgp.address_families.ipv6.networks was refused as "intent holds nothing
+        (absent)": BGP's address families are keyed by `afi` (r3's committed intent, read
+        masked on the host), OSPFv3's by `family`."""
+        doc = {"routing": {
+            "bgp": {"asn": 65001, "address_families": [
+                {"afi": "ipv4", "networks": ["network 192.0.2.0 mask 255.255.255.0"]},
+                {"afi": "ipv6", "networks": []}]},
+            "ospfv3": [{"process": "1", "address_families": [{"family": "ipv6",
+                                                              "raw": ["default-information"]}]}]}}
+        bgp = ["routing", "bgp", "address_families"]
+        assert BI.get_path(doc, bgp + ["ipv4", "networks"]) == [
+            "network 192.0.2.0 mask 255.255.255.0"]
+        assert BI.get_path(doc, bgp + ["ipv6", "networks"]) == []
+        assert BI.set_path(doc, bgp + ["ipv6", "networks"], ["network 2001:DB8::/32"])
+        assert doc["routing"]["bgp"]["address_families"][1]["networks"] == [
+            "network 2001:DB8::/32"]
+        assert BI.get_path(doc, ["routing", "ospfv3", "1", "address_families", "ipv6",
+                                 "raw"]) == ["default-information"]
+
     def test_a_name_or_an_id_still_finds_its_item_ipv4_and_ipv6(self):
         doc = copy.deepcopy(self.DOC)
         assert BI.get_path(doc, ["vlans", "200", "name"]) == "EDGE"

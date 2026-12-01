@@ -52,6 +52,8 @@ HOMES = {
     ("catalog", "saved action"): {"endpoint": "saved_plans_v2.save_action",
                                   "via": "modules.nsot.saved_plans"},
     ("step", "ztp-create"): {"endpoint": "onboard_v2.create", "via": "modules.nsot.onboard"},
+    # C4422: a device's NetBox status, the NetBox tab's Set status… confirm.
+    ("step", "netbox-status"): {"endpoint": "netbox_v2.confirm", "via": "modules.netbox_ops"},
     ("step", "telemetry-resubscribe"): {"endpoint": "resubscribe_v2.confirm",
                                         "via": "modules.heal.resubscribe"},
     ("step", "telemetry-readd"): {"endpoint": "resubscribe_v2.readd",

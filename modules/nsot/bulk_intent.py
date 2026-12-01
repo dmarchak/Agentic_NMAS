@@ -113,13 +113,16 @@ def unknown_paths(steps: list) -> list:
 #: on a drain, 2026-12-01: OSPF and OSPFv3 processes are keyed by ``process``, not ``name``,
 #: so ``routing.ospf.1.settings`` could never be found, and every plan editing a routing
 #: process was refused as "intent holds nothing"). An interface, a user or a route map by its
-#: name; a routing process by its number; a VLAN or a track by its id.
-ITEM_KEYS = ("name", "process", "id")
+#: name; a routing process by its number; a VLAN or a track by its id; an address family by its
+#: ``afi`` (BGP's) or ``family`` (OSPFv3's, IPv6's) (C4423, 2026-12-01: a plan adding r3's
+#: IPv6 BGP network at ``routing.bgp.address_families.ipv6.networks`` was refused as "intent
+#: holds nothing", BGP's address families keyed by ``afi``).
+ITEM_KEYS = ("name", "process", "id", "afi", "family")
 
 
 def list_item(items: list, key):
-    """The one item of *items* a path's step *key* names: a dict whose ``name``, ``process``
-    or ``id`` (`ITEM_KEYS`), as text, is *key*; None when none does, or when more than one
+    """The one item of *items* a path's step *key* names: a dict whose ``name``, ``process``,
+    ``id``, ``afi`` or ``family`` (`ITEM_KEYS`), as text, is *key*; None when none does, or when more than one
     does, so an ambiguous step never picks an item for a person (``routing.ospf.1`` beside a
     redistribute of process 1 is two items). Reads nothing."""
     want = str(key)

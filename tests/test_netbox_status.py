@@ -66,6 +66,17 @@ class TestTheTab:
         for value in ("offline", "planned", "staged", "failed", "inventory", "decommissioning"):
             assert f'<option value="{value}">' in form, value
         assert '<span class="op-idle">Set status…</span>' in form
+        # Pressed: the form's own fields, Offline chosen, post to its own action and draw the
+        # preview card in the tab's job slot.
+        action = re.search(r'hx-post="([^"]+)"', html.split('value="status"')[0]
+                           .rsplit('<form', 1)[1]).group(1)
+        fields = dict(re.findall(r'<input type="hidden" name="([a-z]+)" value="([^"]*)"',
+                                 form))
+        r, card = _post(networks, action, dict(fields, operation="status", status="offline"))
+        job = re.search(r'/v2/netbox/job/([0-9a-f]{32})', card).group(1)
+        drawn = _flat(networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
+        assert "Set r9's NetBox status from Active to Offline" in drawn, drawn[:2000]
+        assert _wrote_nothing(rec["fake"])
 
 
 class TestThePreview:
