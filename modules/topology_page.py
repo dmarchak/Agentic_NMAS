@@ -900,6 +900,14 @@ def _coverage(list_name: str, net: dict, value_at: str, now: float = None,
         # A host on a port the loop read down is said, never drawn (2026-12-01, Lab 9).
         if c.get("down_words"):
             chips.append({"text": c["down_words"], "cls": "warn"})
+    # NetBox's cables (C4418): how many were read and drawn, and why the rest were left out,
+    # each reason with the cables it took.
+    cab = net.get("cables") or {}
+    if cab.get("read"):
+        said = "; ".join(f"{len(v)} {why} ({', '.join(v[:3])}{'…' if len(v) > 3 else ''})"
+                         for why, v in sorted((cab.get("left") or {}).items()))
+        chips.append({"text": f"NetBox's cables · {cab['read']} read, {cab['drawn']} drawn"
+                              + (f"; left out: {said}" if said else ""), "cls": ""})
     try:
         got = E.stored(list_name)
     except Exception as exc:                          # noqa: BLE001 (said on the chip)

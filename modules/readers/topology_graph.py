@@ -739,7 +739,7 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         nodes[o] = {"managed": False, "role": "", "polled": False, "answering": False,
                     "lldp_read": False}
     sdn_said = _controller_layer(sdn, hosts, managed, results, nodes, phys, netbox)
-    _cabled(cables or [], nodes, phys)
+    cabled = _cabled(cables or [], nodes, phys)
     layers = {"physical": phys}
     layers.update(routing_links(intents, hosts, results, up))
     layers.update(rip_links(intents, hosts, rip or {}))
@@ -853,6 +853,8 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         except Exception as exc:                     # noqa: BLE001 (the page lays out instead)
             log.warning("topology: the map could not be laid out (%s); the page lays it out", exc)
     out = {"nodes": nodes, "layers": layers, "analysis": analysis, "layout": laid}
+    if cabled["read"]:
+        out["cables"] = cabled
     if sdn_said is not None:
         out["sdn"] = sdn_said
     if not scraped:
@@ -1019,8 +1021,9 @@ def _cabled(cables: list, nodes: dict, phys: list) -> int:
     just SDN controller information for non-SDN devices in the network"; C1863). A measured
     link (LLDP, a controller) between the same two devices wins; a cable whose end is no device
     of the map, or a planned one, is left out. *cables* is the committed NSOT export's
-    (`export._cable`'s ``{"a": [device, interface], "b": [...], "status", "label"}``). Returns
-    how many were added."""
+    (`export._cable`'s ``{"a": [[device, interface], ...], "b": [...], "status", "label"}``).
+    Returns what became of them, for the page's coverage chip (a view showing a subset says
+    so): ``{"read", "drawn", "left": {why: [the cable's ends, in words]}}``."""
     joined = {frozenset((l["a"], l["b"])) for l in phys if not l.get("overlay")}
     # A cable names its devices as NetBox does: a managed device's node is keyed by that name,
     # an SDN switch's by its DPID with NetBox's name beside it (`_controller_layer`'s
@@ -1030,18 +1033,37 @@ def _cabled(cables: list, nodes: dict, phys: list) -> int:
     key_of.update({(v.get("sdn") or {}).get("netbox"): k for k, v in nodes.items()
                    if (v.get("sdn") or {}).get("netbox") and (v.get("sdn") or {})["netbox"]
                    not in nodes})
-    added = 0
+    out = {"read": len(cables), "drawn": 0, "left": {}}
+
+    def left(why, c):
+        ends = " to ".join("/".join(map(str, t)) for side in (c.get("a"), c.get("b"))
+                           for t in (side or [])[:1])
+        out["left"].setdefault(why, []).append(ends)
+
     for c in cables:
         # Each end is the cable's terminations on that side (`export._cable`: a list of
         # ``[device, interface]``); a cable drawn as a link has one on each side.
         try:
             ((da, pa),), ((db, pb),) = c["a"], c["b"]
         except (KeyError, TypeError, ValueError):
+            left("not one interface at each end", c)
             continue
         da, db = key_of.get(da, da), key_of.get(db, db)
-        if da == db or da not in nodes or db not in nodes or c.get("status") == "planned":
+        if c.get("status") == "planned":
+            left("planned", c)
             continue
-        if frozenset((da, db)) in joined or nodes[da].get("overlay") or nodes[db].get("overlay"):
+        if da == db:
+            left("both ends on one device", c)
+            continue
+        missing = [d for d in (da, db) if d not in nodes]
+        if missing:
+            left("an end on no device of the map", c)
+            continue
+        if frozenset((da, db)) in joined:
+            left("the two already joined by a measured link", c)
+            continue
+        if nodes[da].get("overlay") or nodes[db].get("overlay"):
+            left("an end drawn as a controller's host or the controller", c)
             continue
         joined.add(frozenset((da, db)))
         a, b = sorted(((da, pa), (db, pb)))
@@ -1049,8 +1071,8 @@ def _cabled(cables: list, nodes: dict, phys: list) -> int:
                      "state": "unknown", "sources": [CABLED], "reported_by": [],
                      "down_at": [], "cable": c.get("label") or "",
                      "cable_status": c.get("status") or ""})
-        added += 1
-    return added
+        out["drawn"] += 1
+    return out
 
 
 def cables_of(list_name: str, errors: list) -> list:
@@ -1073,11 +1095,14 @@ def cables_of(list_name: str, errors: list) -> list:
             return []
         got = X.read_in(repo, network=list_name)
     except Exception as exc:                         # noqa: BLE001 (said as the read's error)
-        errors.append(f"{list_name}: NetBox's cables could not be read ({type(exc).__name__})")
+        errors.append(f"{list_name}: NetBox's cables could not be read ({type(exc).__name__}: "
+                      f"{exc})")
         return []
     if not got.get("ok"):
-        log.info("topology: %s's NSOT export not read for cables: %s", list_name,
-                 got.get("error"))
+        # Said where a person sees it (the kit, 2026-12-01: a cable never drawn, and nothing
+        # on the page said why): absent is no export committed, never a failure.
+        if "absent" not in str(got.get("state") or "") and got.get("error"):
+            errors.append(f"{list_name}: NetBox's cables were not read: {got.get('error')}")
         return []
     return list((got.get("export") or {}).get("cables") or [])
 

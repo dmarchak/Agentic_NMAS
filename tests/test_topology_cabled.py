@@ -42,6 +42,8 @@ def test_cabled_devices_are_drawn_on_their_cables_never_as_not_scraped():
     assert g["analysis"]["physical"]["not_scraped"] == [], "every device is cabled"
     assert not any(n.get("not_scraped") for n in g["nodes"].values())
     assert "isp-edge" not in g["nodes"], "a cable to a device not on the map is left out"
+    assert (g["cables"]["read"], g["cables"]["drawn"]) == (4, 2)
+    assert sorted(g["cables"]["left"]) == ["an end on no device of the map", "planned"], g["cables"]
 
 
 def test_a_cable_to_an_sdn_switch_finds_its_node_by_netbox_s_name():
@@ -55,7 +57,7 @@ def test_a_cable_to_an_sdn_switch_finds_its_node_by_netbox_s_name():
     phys = []
     added = T._cabled([_cable("SDNGroup1AristaSW2", "Ethernet17", "SDNGroup1Router",
                               "Gi0/0/1")], nodes, phys)
-    assert added == 1, phys
+    assert added["drawn"] == 1 and added["left"] == {}, (added, phys)
     (l,) = phys
     assert {l["a"], l["b"]} == {key, "SDNGroup1Router"}
     assert {l["port_a"], l["port_b"]} == {"Ethernet17", "Gi0/0/1"}
@@ -67,7 +69,8 @@ def test_a_measured_link_between_the_two_wins_over_the_cable():
     nodes = {d: {"managed": True} for d in DEVS}
     added = T._cabled([_cable("SDNGroup1Router", "Gi0/0/0", "SDNGroup1MGMTSwitch", "Gi1/0/1")],
                       nodes, phys)
-    assert added == 0 and len(phys) == 1
+    assert added["drawn"] == 0 and len(phys) == 1
+    assert list(added["left"]) == ["the two already joined by a measured link"], added
 
 
 def test_the_page_draws_a_cable_as_not_measured_naming_netbox():
