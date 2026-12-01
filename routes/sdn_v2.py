@@ -410,13 +410,16 @@ def watch_tripwire(wid):
     # flood rule after its 30 s hold, so its watching row has joined the flood by then).
     row = next((r for r in loop.watching(network)["rows"] + loop.awaiting(network)["rows"]
                 if r.get("id") == wid), None)
-    if row is None or not sdn_ops_page._tripwire_offer(  # noqa: SLF001 (the page's own offer)
-            row.get("detection") or {})["offered"]:
+    # The page's own answer (`tripwire_of`): the row's detection, or on an incident a watching
+    # row joined, the watch's (the Lab 9 demo rehearsal, 2026-12-01).
+    offer, watched_d = sdn_ops_page.tripwire_of(
+        row or {}, loop.watch_detections(network) if row and row.get("began_as") else {})
+    if row is None or not offer["offered"]:
         return _op_card(sdn_ops_page.refused(
             network, "flow", f"no watched row or flood incident {wid} is open on {network}: "
                              "it ended, joined an incident or was dismissed, or is not one a "
                              "tripwire answers"), 409)
-    got = closed_loop.tripwire_ask(network, row.get("detection") or {})
+    got = closed_loop.tripwire_ask(network, watched_d)
     if not got["ok"]:
         return _op_card(sdn_ops_page.refused(network, "flow", got["error"]), 409)
     p = flow_ops.plan(network, got["ask"])

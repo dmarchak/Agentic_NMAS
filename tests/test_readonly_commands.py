@@ -24,6 +24,51 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 C61 = "show running-config | redirect tftp://192.0.2.9/x"
 
 
+class TestTwoCommandsOnOneLine:
+    """The Lab 9 demo rehearsal (2026-12-01): two commands pasted on one line ran as one, the
+    second read as part of the section's pattern, and came back empty ("1 command, 1 empty").
+    The line is refused naming both; a pattern that only searches for a word is the person's."""
+
+    REHEARSAL = "show running-config | section ip dhcp show ip dhcp binding"
+
+    def test_the_rehearsal_s_line_is_refused_naming_both_commands(self):
+        why = rc.refusal(self.REHEARSAL)
+        assert why.startswith("REFUSED: this line holds two commands"), why
+        assert "'show running-config | section ip dhcp'" in why, why
+        assert "'show ip dhcp binding'" in why and "its own line" in why, why
+
+    @pytest.mark.parametrize("line", [
+        "show running-config | include ip dhcp show ip interface brief",
+        "show ip interface brief | exclude unassigned show ipv6 interface brief",
+        "show running-config | begin router bgp show bgp ipv6 unicast summary",
+    ])
+    def test_any_filter_and_an_ipv6_second_command_are_refused(self, line):
+        assert rc.refusal(line).startswith("REFUSED: this line holds two commands"), line
+
+    def test_the_first_command_is_named_whole_when_the_second_repeats_it(self):
+        """The review of the rehearsal's fixes (3): the first command is built from the line's
+        parts, never by splitting the line at the second's text."""
+        why = rc.refusal("show ip route | include x show ip route")
+        assert "'show ip route | include x' and 'show ip route'" in why, why
+
+    @pytest.mark.parametrize("line", [
+        "show running-config | include show",
+        "show running-config | include show ip",
+        "show logging | include SHOWTIME",
+        "show running-config | section ip dhcp",
+        "show ipv6 route | include 2001:db8::/32",
+        # The review of the rehearsal's fixes (2): configuration and log text holding a command.
+        "show running-config | include alias exec sib show ip interface brief",
+        "show running-config | include privilege exec level 7 show running-config",
+        "show running-config | include commands exec include show ip",
+        "show logging | include cmd: show ip route",
+        "show running-config | include description to SH core",
+        "show run | i a show ip(int|route)",
+    ])
+    def test_a_pattern_that_only_searches_for_a_word_runs(self, line):
+        assert rc.refusal(line) == "", line
+
+
 class TestTheCaseThatPassedBefore:
     def test_the_exfiltration_is_refused(self):
         assert rc.refusal(C61).startswith("REFUSED")

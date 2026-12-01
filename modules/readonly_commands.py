@@ -468,7 +468,46 @@ def refusal(command, extra=()) -> str:
                else "")
         return (f"REFUSED: output modifier {word!r} is not a filter.{why} "
                 f"{_TAIL}")
+    return _second_command(head, modifiers)
+
+
+def _second_command(head: str, modifiers: list) -> str:
+    """A filter's pattern that holds a second whole command, refused naming both, or "" (the
+    Lab 9 demo rehearsal, 2026-12-01: "show running-config | section ip dhcp show ip dhcp
+    binding", two commands pasted on one line, ran as one, the second read as part of the
+    section's pattern, and came back empty). The second is the word `show`, after at least one
+    word of the pattern, then a command this policy runs, with no regular-expression
+    characters in it. A search for configuration or log text that itself holds a command is
+    the person's and runs: a word of the pattern before `show` introduces a command there
+    (`AFTER_WHICH_A_COMMAND`: ``alias exec <name> show …``, ``privilege exec level 7 show …``,
+    ``commands exec include show …``, a ``cmd:`` label), and a pattern that is only a word
+    such as "show" (``| include show ip``) stays. Refused, never split: which part is the
+    pattern is the person's to say."""
+    for at, modifier in enumerate(modifiers):
+        parts = modifier.split()
+        for j in range(2, len(parts)):
+            before = [w.lower() for w in parts[1:j]]
+            if parts[j].lower() != "show" or set(before) & AFTER_WHICH_A_COMMAND \
+                    or before[-1].isdigit() or before[-1].endswith(":"):
+                continue
+            second = " ".join(parts[j:])
+            if len(parts[j:]) < 2 or REGEX_CHARS.search(second) or refusal(second):
+                continue
+            first = " | ".join([head.strip()] + [m.strip() for m in modifiers[:at]]
+                               + [" ".join(parts[:j])])
+            return (f"REFUSED: this line holds two commands, {first!r} and {second!r}: the "
+                    f"second would be read as part of the filter's pattern. Put each command "
+                    f"on its own line.")
     return ""
+
+
+#: The words after which `show` is text a configuration or a log holds, never a second command
+#: pasted on the line (`_second_command`; the review of the rehearsal's fixes, 2): an exec
+#: alias, a privilege or parser-view command list, accounting's command records.
+AFTER_WHICH_A_COMMAND = frozenset({"alias", "exec", "include", "include-exclusive", "command",
+                                   "commands", "cmd", "cmd:", "level"})
+#: A regular expression's own characters: a pattern holding them is a search, never a command.
+REGEX_CHARS = re.compile(r"[\\()\[\]*+?^${}]")
 
 
 def bound_seconds(command: str) -> int:

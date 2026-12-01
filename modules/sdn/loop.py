@@ -679,6 +679,15 @@ def watching(network: str) -> dict:
     return dict(got, rows=list(open_rows.values()))
 
 
+def watch_detections(network: str) -> dict:
+    """Every watching row's detection as it opened, open or closed: ``{watch id: detection}``,
+    one read of the store. An incident a watching row joined (``began_as``) keeps the row's
+    Watch its ports… from it (the Lab 9 demo rehearsal, 2026-12-01: the watch joined a flood
+    after its 30 s window and the offer went with it)."""
+    return {r.get("id"): dict(r.get("detection") or {})
+            for r in _read(network, PENDING_FILE)["rows"] if r.get("kind") == "watching"}
+
+
 def same_traffic(a: dict, b: dict) -> bool:
     """Whether detections *a* and *b* name the same traffic: the same connection, switch and
     port, or the same source in one spelling (`canon_source`)."""
@@ -1964,7 +1973,9 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         out.update(watched_now)
         # Link failure (Lab 9 B3, board F): a card per link down, in the network's mode; in
         # AUTO the reroute verified at each pass until it is final; restored when it resolves.
-        out["links"] = link_failure.step(network, linked, resolved, now=now(), line=line)
+        # The pass's collection keeps the hosts' port states a verify excludes by (C4402).
+        out["links"] = link_failure.step(network, linked, resolved, now=now(), line=line,
+                                         collected=collected)
         if len(todo) > 1:
             # The pass's total beside each call's own (one detection's line is its total).
             line("classify", f"classified {len(todo)} detections at once, each its own call "

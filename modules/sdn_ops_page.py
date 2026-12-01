@@ -293,10 +293,13 @@ def incident_rows(awaiting: dict, network: str = "") -> list:
     The switch it is proposed at is named (``switch``, `known.name_of`: NetBox's name, else
     its own description, never "None"; "" when neither names it) on *network*, NetBox's names
     read once and each switch once."""
-    from modules.sdn import closed_loop, incidents
+    from modules.sdn import closed_loop, incidents, loop
 
     switch = switch_namer(network)
     rows = []
+    # The watching rows' detections, read once and only where an incident began as one.
+    watches = (loop.watch_detections(network)
+               if network and any(r.get("began_as") for r in awaiting["rows"]) else {})
     for r in incidents.order(awaiting["rows"]):
         d = r.get("detection") or {}
         inc = r.get("incident") or {}
@@ -322,8 +325,9 @@ def incident_rows(awaiting: dict, network: str = "") -> list:
                      "rate_default": closed_loop.rate_limit_default(
                          closed_loop.answered_rule(d)),
                      # A flood of small packets from one source may be a scan (it meets the
-                     # flood rule after 30 s at the High packet rate's 100 pps): its tripwire.
-                     "tripwire": _tripwire_offer(d),
+                     # flood rule after 30 s at the High packet rate's 100 pps): its tripwire,
+                     # or the watch's it began as (`tripwire_of`).
+                     "tripwire": tripwire_of(r, watches)[0],
                      # The policy's other actions a person may preview, and those withheld
                      # with why (`closed_loop.response_choices`, kept when it was proposed).
                      "choices": list(r.get("choices") or []),
@@ -377,6 +381,43 @@ def _tripwire_offer(d: dict) -> dict:
     except ValueError:
         return {"offered": True, "refusal": "the row names no one source address to watch"}
     return {"offered": True, "refusal": ""}
+
+
+def tripwire_of(row: dict, watches: dict) -> tuple:
+    """``(offer, detection)``: a row's Watch its ports… (`_tripwire_offer`) and the detection
+    its tripwire watches. A row's own detection where it is offered; else, on an incident a
+    watching row joined (``began_as``, its id in *watches*, `loop.watch_detections`), the
+    watch's own, so the offer a person had on the watch stays on the incident it joined (the
+    Lab 9 demo rehearsal, 2026-12-01: it went after the watch's 30 s window). The page and the
+    route ask this one function."""
+    d = row.get("detection") or {}
+    own = _tripwire_offer(d)
+    # One attack of several large-packet sources is withheld on purpose (the review of
+    # d1cb5b71, 4): no watch it began as brings the offer back.
+    if (own["offered"] and not own["refusal"]) or d.get("attack_sources"):
+        return own, d
+    watch = watches.get((row.get("began_as") or {}).get("watch") or "")
+    if watch and _watch_is_the_source(d, watch):
+        theirs = _tripwire_offer(watch)
+        if theirs["offered"] and not theirs["refusal"]:
+            return theirs, watch
+    return own, d
+
+
+def _watch_is_the_source(d: dict, watch: dict) -> bool:
+    """Whether the watch an incident began as names the incident's one source, so its
+    tripwire watches the host the card shows (the review of the rehearsal's fixes, 1): the
+    incident's detection names no source of its own (a transit switch's flood) and at most one
+    among its ``sources``, that one the watch's. A flood naming several sources, or a source
+    of its own (a MAC), is the person's to pick from, never the watch's by the order it
+    joined."""
+    from modules.sdn.loop import canon_source
+
+    if d.get("source"):
+        return False
+    named = [s for s in d.get("sources") or [] if s]
+    return len(named) <= 1 and all(canon_source(s) == canon_source(watch.get("source"))
+                                   for s in named)
 
 
 def watch_rows(watching: dict, network: str = "", pol: dict = None) -> list:

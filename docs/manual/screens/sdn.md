@@ -20,7 +20,9 @@ read finishes. While a card you opened in place is on the page (a response's or 
 preview, its result or refusal, the flow editor), or you are typing (a dismissal's reason), the
 redraw waits: the card says **Paused while you review this: newer data is waiting.** with
 **Show it now**, which closes the card and redraws (nothing is sent); a typed field's redraw
-happens when you send or empty it. When Mercury refuses one of the page's controls (Classify,
+happens when you send or empty it. The rest of the list still draws while the card waits: on
+Responses, an incident that arrives out of sight meanwhile is counted at the top of the window,
+**1 new incident · Show**, and Show brings it into view. When Mercury refuses one of the page's controls (Classify,
 a dismissal, Turn AUTO on or off, the loop's Start or Stop), the refusal is drawn under that
 control ("Not saved: " and why), and the page keeps redrawing by itself; its next redraw shows
 the state that refused it.
@@ -369,7 +371,10 @@ mode and whether the loop is running.
   ports, so no scan can be counted), or on a flood incident of small packets from one source,
   previews Mercury's **tripwire** for the source. A scan over 50 packets a second meets the
   flood rule after its 30 s hold, so by the time you open it, its watching row has usually
-  joined a flood incident: the control is there too.
+  joined a flood incident: the control is there too. An incident a watching row joined
+  ("began as High packet rate") keeps the watch's control even where the flood itself names
+  no one source (a transit switch's), and previews the tripwire for the watch's source; one
+  attack of several large-packet sources on a host offers none.
   - **What it writes:** one flow per TCP port a port scan touches (21, 22, 23, 25, 80, 110,
     135, 139, 143, 443, 445, 993, 995, 3306, 3389 and 8080; 53 is left out), each from the
     source to the subnet NetBox records it in, going on by the switch's own goto to its later
@@ -552,8 +557,9 @@ mode and whether the loop is running.
   naming which bound ended it and how many passes ran; start it again for another run. The
   five-minute demonstration is the 5-minute choice.
 - **Link failures** ([how it works](#link-failure)): a card for each link the topology held
-  that is down, with no AI call. **Verify the reroute** traces every pair of hosts over the
-  controller's flow tables; **Dismiss with this reason** closes the card. Neither sends
+  that is down, with no AI call. **Verify the reroute** traces every pair of hosts that could be
+  delivered over the controller's flow tables, naming the pairs it excluded and why; **Dismiss
+  with this reason** closes the card. Neither sends
   anything.
 - **What each switch can do** ([the capability matrix](#capabilities)): each switch's
   OpenFlow version, tables, meters, fast-failover groups and rewrite, read from its own
@@ -600,21 +606,49 @@ called up or down. One link is one card, whichever end reported it.
 fabric_forwarding) recomputes every path when a port goes down and rewrites its own flows, so
 the response is to **verify** that reroute:
 
-1. Mercury traces every pair of hosts the controller lists (up to 12 pairs) through the
-   controller's stored flow tables ([the trace](sdn-trace)).
-2. Each pair must be **delivered** on a path that leaves by neither end of the failed link.
+1. Mercury takes every pair of hosts the controller lists and counts only the pairs that could
+   be delivered. A pair is **excluded**, never a failure, when:
+   - one of its hosts sits behind a port that is down: the loop's latest pass read that host's
+     own port as link down, administratively down or gone, or its switch has left the
+     controller. The controller keeps listing a host it learned until it restarts, so a host
+     unplugged long ago would otherwise always fail;
+   - the pair was not delivered before the failure. While it runs, the loop traces each new read
+     of the flow tables (every 30 seconds) and keeps the last few. When a link goes down, its
+     card records the newest kept read that still listed the link. That read is from before the
+     failure. If the read could not have traced the pair, the reason says why: the host was not
+     listed then, or its port was down then.
+
+   A host is known by its MAC, so a pair still counts after the controller learns another
+   address for a host, and an old entry that shares a live host's address never excludes the
+   live one.
+2. Mercury traces the counted pairs (up to 12) through the controller's stored flow tables
+   ([the trace](sdn-trace)). Each must be **delivered** on a path that leaves by neither end of
+   the failed link.
 3. The card's **Reroute** line then says one of:
-   - **rerouted**, every pair delivered;
-   - **not rerouted**, naming the first pair and where it ended;
-   - **cannot tell**, naming what the trace could not follow;
+   - **rerouted**, every counted pair delivered;
+   - **not rerouted**, naming the first pair that was delivered before the failure and is not
+     now, and where it ended. This needs both hosts' ports read up by the loop no more than 30
+     seconds before the flow tables. If the loop is stopped, its port states are old or
+     missing. A pair that fails then reads **cannot tell**, and says the ports were not read:
+     the host may have been unplugged since;
+   - **cannot tell**, naming what the trace could not follow, or why no pair could be counted:
+     every pair excluded, or no read from before the failure kept (the loop was not running
+     before it, or the card is older than this check). With no read from before the failure,
+     the answer is final: nothing can make it countable later;
    - **verifying**, while the stored read is from before the failure or still lists the link.
      Mercury never judges the old tables as the new.
+
+   The line names when the loop read the hosts' ports, or that it has not. Excluded pairs are
+   counted and named with their reason at the end of the line.
 4. Under it, the card names the read it judged on and its age: the stored read, or the flow
    tables read again on your press, each against the time the failure was detected.
 
-**Each host pair traced** opens to every pair's outcome. In **AUTO**, on a network marked lab,
-Mercury verifies at every pass until the link is rerouted. If it has not seen a reroute after
-75 seconds, the card says so and leaves it to you. Otherwise, press **Verify the reroute**.
+**Each host pair traced** opens to every pair's outcome, the excluded ones with their reason. In
+**AUTO**, on a network marked lab,
+Mercury verifies at every pass until the answer is final. If it has not seen a reroute after
+75 seconds, the card says **not rerouted** when the reroute was found not done, else **not
+verified as rerouted**, and leaves it to you. Otherwise, press **Verify the reroute**. A press
+on a card with no read from before the failure answers at once, reading nothing again.
 Nothing was written, so nothing is rolled back.
 
 **Your press answers at once.** The SDN reader reads the flow tables every 30 seconds. If its

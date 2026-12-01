@@ -18,7 +18,10 @@ per run. Every command must be in Tier 1 before any device is asked, and `show t
 on its page. An Open vSwitch server is read by its own list (`sudo -n ovs-vsctl show`,
 `sudo -n ovs-ofctl -O OpenFlow13 dump-flows <bridge>` and the others in
 [the command policy](show-commands#ovs)), asked only of such a server; a command typed close
-to one of them (`ovs-vsctl show`) is refused naming the listed form to type instead.
+to one of them (`ovs-vsctl show`) is refused naming the listed form to type instead. Two
+commands pasted on one line (`show running-config | section ip dhcp show ip dhcp binding`) are
+refused naming both, since the second would be read as part of the filter's pattern: put each
+on its own line. A filter that only searches for a word (`| include show`) runs.
 
 **Or a saved set**: the network's saved sets, each with its commands; **Use** fills the card
 with them. **Save these commands as a set…** takes a name and an optional description, and

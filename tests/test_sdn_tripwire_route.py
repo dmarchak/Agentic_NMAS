@@ -133,6 +133,51 @@ def test_a_flood_incident_of_one_source_offers_its_tripwire(world, calls):  # no
     assert world["fake"].writes == []
 
 
+def test_an_incident_a_watch_joined_keeps_the_watch_s_tripwire(world, calls):  # noqa: F811
+    """The Lab 9 demo rehearsal (2026-12-01): a High packet rate watch joined a flood incident
+    after its 30 s window, and Watch its ports… went with it, so the tripwire path needed a
+    press inside 30 s. The flood here names no source (a transit switch's), so its own offer
+    would be refused; the incident the watch began as keeps the watch's, drawn enabled, and
+    pressed it previews the watch's source's tripwires, nothing sent."""
+    from tests.test_sdn_incidents import a_pass, det
+    w = watched(rate())
+    f = dict(det(1, None, "flood", conn="lab-controller"), basis="rate", port=w["detection"]["port"])
+    a_pass([f])
+    (row,) = LP.awaiting(NET)["rows"]
+    assert row["began_as"]["watch"] == w["id"], "premise: the watch joined this incident"
+    html = page(world)
+    i = html.index(f'hx-post="/v2/sdn/watch/{row["id"]}/tripwire')
+    assert "data-refused" not in html[i:i + 1200], html[i:i + 1200]
+    card = world["client"].post(f"/v2/sdn/watch/{row['id']}/tripwire", data={"list": NET})
+    text = unescape(card.get_data(as_text=True))
+    assert card.status_code == 200, text
+    assert f"for {H1}: TCP 21" in text
+    assert world["fake"].writes == []
+
+
+@pytest.mark.parametrize("others", [["198.51.100.12"], ["2001:db8::12"]], ids=["ipv4", "ipv6"])
+def test_a_flood_of_several_sources_a_watch_joined_offers_no_one_host(world, calls, others):  # noqa: F811
+    """The review of the rehearsal's fixes (1): a flood naming several sources on the port is
+    the person's to pick a host from, as its drop and rate limit forms make them; the watch
+    that joined it by the port is never taken as its source. The control stays disabled saying
+    why, and pressed, the route refuses it the same way, nothing sent."""
+    from tests.test_sdn_incidents import a_pass, det
+    w = watched(rate())
+    f = dict(det(1, None, "flood", conn="lab-controller"), basis="rate",
+             port=w["detection"]["port"], sources=[H1] + others)
+    a_pass([f])
+    (row,) = LP.awaiting(NET)["rows"]
+    assert row["began_as"]["watch"] == w["id"], "premise: the watch joined this incident"
+    html = page(world)
+    i = html.index(f'hx-post="/v2/sdn/watch/{row["id"]}/tripwire')
+    assert 'data-refused="Not available: the row names no one source address to watch"' \
+        in html[i:i + 1500]
+    r = world["client"].post(f"/v2/sdn/watch/{row['id']}/tripwire", data={"list": NET})
+    assert r.status_code == 409 and "names no one source address" in unescape(
+        r.get_data(as_text=True))
+    assert world["fake"].writes == []
+
+
 def test_a_large_packet_stream_draws_no_tripwire(world):
     from tests.test_sdn_watch_propose import stream
     w = watched(stream())

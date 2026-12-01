@@ -31,12 +31,35 @@ a port goes down, overwriting its own flows. So Mercury does not install a secon
 writers of one flow would fight, and the app owns its flows by cookie. Mercury's automated
 response is to **verify** that the reroute happened, from the trace over the controller's flow
 tables (`modules/sdn/trace.py`, the SDN reader's stored read: no controller call), for every
-pair of hosts the fabric lists (at most `MAX_PAIRS`, the rest counted): each must be delivered,
-on a path that does not leave by either end of the failed link. The outcome is one of
-`OUTCOMES`:
-- ``rerouted``: every pair checked is delivered on another path;
-- ``not_rerouted``: a pair is not delivered (the trace's words name where it ended);
-- ``cannot_tell``: none failed, and the trace cannot follow at least one (a group, NORMAL);
+pair of hosts the fabric lists that is **countable** (at most `MAX_PAIRS` traced, the rest
+counted): each must be delivered, on a path that does not leave by either end of the failed
+link. A pair is countable only when both its hosts' own edge ports are up and it was delivered
+before the failure (C4402: the Lab 9 rehearsal's verify read "not rerouted" for a reroute that
+worked, because two hosts Ryu still listed sat behind a port that was down, and no trace
+between them could ever deliver; Ryu keeps a host it learned until it restarts, C2026). The
+rest are **excluded**, each named with why, never failures:
+- a host whose own edge port the loop's latest pass read link down, administratively down or
+  no longer listed, or whose switch left the controller (`_port_state`, over the port
+  descriptions the loop's pass read and `keep_pass` kept: the SDN reader's stored read carries
+  no port state);
+- a pair not delivered, or not traced, before the failure, by the card's ``before``: the
+  newest read of the flow tables the loop kept (`keep_pass`, every pass, each new read of the
+  SDN reader traced once, `KEEP_READS` kept) that still listed the link and is no later than
+  the detection (`before_for`, recorded on the card when it opens). A card opened before the
+  loop kept reads, or with no such read, cannot count a pair, and says why, final at once.
+A host is known by its MAC, its address for words only (`_mac`; the independent review of
+e538e0990): Ryu learns an IPv4 by ARP after an IPv6, and keeps a stale entry sharing a live
+host's address under another MAC; each pair is traced by its MACs.
+The outcome is one of `OUTCOMES`:
+- ``rerouted``: every countable pair checked is delivered on another path;
+- ``not_rerouted``: a pair delivered before the failure is not delivered now (the trace's words
+  name where it ended), both its hosts' ports read up by the loop no more than `PORTS_SLACK_S`
+  before the flow tables judged; with the port states unknown or older, a pair that fails is
+  ``cannot_tell``, its words saying the ports were not read (a host unplugged while the loop
+  was stopped is not a failed reroute). Every answer past the ``before`` names the port
+  states' time, or that they are not known;
+- ``cannot_tell``: none failed, and the trace cannot follow at least one (a group, NORMAL); or
+  no pair is countable (all excluded, or no read from before the failure), the words saying why;
 - ``pending``: the stored read is from before the failure, or still lists the link: Mercury
   waits for the next read (every 30 s), never judging the old tables as the new. A person's
   press does not wait (`verify_now`, the operator's report from the Lab 9 hardware, 2026-11-20:
@@ -56,15 +79,24 @@ never retried as a write.
 
 **The modes** (`modes.decide`, the same guard as every response): in AUTO (on, on a network
 marked lab), the loop verifies at each pass from the detection until the outcome is final
-(``rerouted``, or anything else once `VERIFY_WINDOW_S` has passed), and records each outcome
+(``rerouted``; a card with no ``before``, at once; anything else once `VERIFY_WINDOW_S` has
+passed, "not rerouted within" only for ``not_rerouted``, else "not verified as rerouted
+within"), and records each outcome
 as Mercury's; in HITL (the default) the card awaits a person, whose Verify the reroute runs the
 same check (`sdn_v2.link_verify`). Either way the card stays until the link is listed and up
 again (``restored``, the detection resolving) or a person dismisses it with a reason.
 
 **The store** (``sdn_links.jsonl`` in the network's folder): append-only, owner-only, under a
-cross-process lock: ``down`` (the detection, the mode decided and why), any number of
-``verified`` (who, the outcome, its words, the pairs and the read's time), then one of
-``restored`` or ``dismissed`` (who and why). `open_rows` reads the cards still open.
+cross-process lock: ``down`` (the detection, its ``before`` among it from C4402 on, the mode
+decided and why), any number of ``verified`` (who, the outcome, its words, the pairs and the
+read's time), then one of ``restored`` or ``dismissed`` (who and why). `open_rows` reads the
+cards still open. **The kept reads** (``sdn_link_reads.json``, `READS_FILE`, beside it): per
+connection, the port states the loop's latest pass read and the last `KEEP_READS` reads of the
+SDN reader with the host pairs each delivered; replaced whole under a cross-process lock by the
+loop's pass only, and only when a kept read or a port state changed (a pass that read the same
+port states sets the file's modification time to its own, `kept_ports`' time for them);
+connections the network no longer has dropped. A single-writer cache the next passes rebuild:
+an unreadable one is kept aside once, said once, and rebuilt by the pass (`keep_pass`).
 """
 
 import json
@@ -105,6 +137,27 @@ CLOSED = ("restored", "dismissed")
 READ_AGAIN_FALLBACK_S = 30
 #: The spacing of the press's checks on its read again (`reader_job.request_in_flight`).
 READ_AGAIN_POLL_S = 0.2
+#: The reads the loop keeps for a card's ``before`` (`keep_pass`).
+READS_FILE = "sdn_link_reads.json"
+#: How many of the SDN reader's reads the loop keeps per connection, derived, not measured: a
+#: read is kept at most once a pass, and a link is called down at most `GONE_READS` passes after
+#: the first pass whose collection missed it; one more for a read that landed between the
+#: failure and that first pass's collection, and one for the read from before the failure.
+KEEP_READS = GONE_READS + 2
+#: Why a card with no ``before`` counts no pair: it was opened by a release before C4402.
+NO_BEFORE_WHY = ("this card was opened before Mercury kept which host pairs the fabric "
+                 "delivered before a link failure, so no pair can be judged as broken by it; "
+                 "the next link failure's card can")
+#: How much older than the flow tables judged the hosts' port states may be and still be read
+#: as current (C4402's review): one SDN reader interval
+#: (`readers/sdn_controllers.INTERVAL_SECONDS`). A running loop reads them every pass (10 s by
+#: default, `loop.DEFAULT_INTERVAL`), so they are older than that only when the loop is stopped
+#: or runs slower than the reader; then a pair that fails is never called a failure.
+PORTS_SLACK_S = 30
+#: A pair's state before the failure in an excluded pair's words.
+BEFORE_STATE_WORDS = {"not_delivered": "not delivered",
+                      "cannot_tell": "the trace could not follow it",
+                      "error": "not traced"}
 
 
 # ───────────────────────────────────────────────────────────────────────────── the rule
@@ -363,7 +416,8 @@ def record_verify(network: str, rid: str, got: dict, *, actor: str, now: float =
                              **{k: got.get(k) for k in ("outcome", "words", "pairs", "checked",
                                                        "total", "read_at", "final",
                                                        "failure_at", "judged_on", "fresh",
-                                                       "read_error")}})
+                                                       "read_error", "counted", "excluded",
+                                                       "before_at", "ports_at")}})
 
 
 def close(network: str, rid: str, how: str, *, actor: str, why: str = "",
@@ -391,12 +445,300 @@ def _name(h: dict) -> str:
     return detect.host_address(h) or str(h.get("mac") or "")
 
 
-def verify(network: str, d: dict, *, cached=None, now: float = None) -> dict:
+def _host_pairs(ctl: dict) -> tuple:
+    """``(hosts, pairs, unaddressed)`` of one controller of `trace.fabric`'s: the hosts it lists
+    with an address in name order, every ordered pair of two of them, and how many it lists
+    with none (a host with only a link-local address is not a trace's end: counted, never
+    traced; Ryu keeps a host it learned once until it restarts, C2026)."""
+    from modules.sdn import detect
+
+    listed = list(ctl.get("hosts") or [])
+    hosts = sorted((h for h in listed if detect.host_address(h)),
+                   key=lambda h: (_name(h), h.get("mac", "")))
+    pairs = [(a, b) for a in hosts for b in hosts if a is not b and a.get("mac") != b.get("mac")]
+    return hosts, pairs, len(listed) - len(hosts)
+
+
+def _mac(h: dict) -> str:
+    """A host's key (C4402's review): its MAC, lower case. Its address is for words only: Ryu
+    learns a host's IPv4 by ARP after its IPv6, and keeps a stale entry with the same address
+    as a live one under another MAC until it restarts (C2026)."""
+    return str(h.get("mac") or "").lower()
+
+
+def _trace_pair(fab: dict, network: str, a: dict, b: dict, ends=()) -> dict:
+    """One pair traced over *fab* (`trace.over`, the walk `trace.trace` makes over the stored
+    read), each host asked by its MAC (unambiguous where a stale entry shares its address; the
+    packet's family is IPv4 where both have one, else IPv6, `trace.packet_of`): ``{"source",
+    "destination", "state", "words", "dpids"}``, the ends by address, *state* ``crosses`` when
+    it is delivered by a path leaving by one of *ends* (the failed link's ``(dpid, port)``)."""
+    from modules.sdn import trace
+
+    src, dst = _name(a), _name(b)
+    t = trace.over(fab, network, _mac(a) or src, _mac(b) or dst)
+    crosses = False
+    if t.get("ok") and t.get("state") == "delivered":
+        branch = next(x for x in t["branches"] if x["outcome"] == "delivered")
+        crosses = any((h["dpid"], h["out_port"]) in ends for h in branch["hops"])
+    state = "error" if not t.get("ok") else "crosses" if crosses else t.get("state")
+    words = t.get("words") if t.get("ok") else f"not traced: {t.get('error')}"
+    if crosses:
+        words = f"{words}: it still leaves by an end of the failed link"
+    return {"source": src, "destination": dst, "state": state, "words": words,
+            "dpids": t.get("dpids") or []}
+
+
+def _ports_kept(ctl: dict, at: str) -> dict:
+    """One connection's port states as a pass's collection (`collect_threat_data(links=True)`)
+    read them, in the shape `_port_state` reads, with the collection's time *at*."""
+    out = []
+    for s in ctl.get("switches") or []:
+        sw = {"dpid": s.get("dpid")}
+        if "port_desc" in s:
+            sw.update(port_desc_error=s.get("port_desc_error") or "", port_desc=[
+                {k: p.get(k) for k in ("port_no", "name", "link_up", "admin_up")}
+                for p in s.get("port_desc") or []])
+        out.append(sw)
+    return {"at": at, "switches": out}
+
+
+def _host_port(ctl: dict, ports, h: dict) -> tuple:
+    """``(state, words)`` of host *h*'s own edge port by *ports* (`_ports_kept`'s), as
+    `_port_state` answers (``up``, one of `DOWN_STATES`, ``unread``), its words naming the host
+    by address and the time the loop read it; ``unread`` without *ports*."""
+    from modules.sdn.drivers.base import dpid_hex
+
+    try:
+        dpid = int(h.get("dpid"))
+    except (TypeError, ValueError):
+        return "unread", f"{_name(h)} is listed on no switch"
+    sw = (ctl.get("switches") or {}).get(dpid) or {}
+    end = {"dpid": dpid, "dpid_hex": dpid_hex(dpid), "port_no": h.get("port_no"),
+           "name": str((sw.get("ports") or {}).get(h.get("port_no")) or "")}
+    if not ports:
+        return "unread", f"{_name(h)}'s port {end_words(end)} was not read by the loop"
+    state, words = _port_state(ports, end)
+    return state, (f"{_name(h)}'s port {end_words(end)} {words}, as the loop read it at "
+                   f"{ports.get('at') or 'an unknown time'}")
+
+
+def _down_hosts(ctl: dict, ports: dict) -> dict:
+    """``{host MAC: words}``: each host *ctl* (`trace.fabric`'s) lists whose own edge port
+    *ports* (`_ports_kept`'s) reads link down, administratively down or gone, or whose switch
+    left the controller (`_port_state`, `DOWN_STATES`). Keyed by MAC (`_mac`), never by
+    address: a stale entry sharing a live host's address never excludes the live one."""
+    out = {}
+    if not ports:
+        return out
+    for h in ctl.get("hosts") or []:
+        state, words = _host_port(ctl, ports, h)
+        if state in DOWN_STATES:
+            out[_mac(h)] = words
+    return out
+
+
+def _reads_path(network: str) -> str:
+    from modules.config import list_data_path
+
+    return os.path.join(list_data_path(network), READS_FILE)
+
+
+def _kept(network: str) -> dict:
+    """The kept reads (`READS_FILE`): ``{"state" (ok, absent, unreadable), "error",
+    "connections", "confirmed" (the connections whose port states the loop's latest pass read
+    as kept), "touched" (that pass's time: the file's modification time, `keep_pass`)}``."""
+    path = _reads_path(network)
+    out = {"state": "absent", "error": "", "connections": {}, "confirmed": [], "touched": ""}
+    if not os.path.exists(path):
+        return out
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        return dict(out, state="ok", connections=dict(doc.get("connections") or {}),
+                    confirmed=list(doc.get("confirmed") or []),
+                    touched=_iso(os.path.getmtime(path)))
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        return dict(out, state="unreadable", error=f"{READS_FILE}: {exc}")
+
+
+def kept_ports(network: str, connection: str):
+    """The port states the loop's latest pass read for *connection* (`_ports_kept`'s shape), or
+    None: *at* the latest pass that read them so (the file's modification time while the
+    connection is among the passes' ``confirmed``, else when they were written)."""
+    got = _kept(network)
+    ports = (got["connections"].get(connection) or {}).get("ports")
+    if not ports:
+        return None
+    at = ports.get("at") or ""
+    if connection in got["confirmed"] and (_epoch(got["touched"]) or 0) > (_epoch(at) or 0):
+        at = got["touched"]
+    return dict(ports, at=at)
+
+
+def _record(fab: dict, ctl: dict, ports, network: str, now: float) -> dict:
+    """One read of the SDN reader, kept: its time, the links it listed, the hosts it listed
+    with an address (by MAC) and those whose ports were down then (*ports*, with why), and each
+    countable pair (both hosts' ports up), at most `MAX_PAIRS` traced, each with its hosts' MACs
+    and its state."""
+    hosts, pairs, _none = _host_pairs(ctl)
+    down = _down_hosts(ctl, ports)
+    pairs = [(a, b) for a, b in pairs if _mac(a) not in down and _mac(b) not in down]
+    rows = [dict(_trace_pair(fab, network, a, b), source_mac=_mac(a), destination_mac=_mac(b))
+            for a, b in pairs[:MAX_PAIRS]]
+    return {"read_at": ctl.get("read_at") or "", "kept_at": _iso(now),
+            "links": sorted((list(k) for k in ctl.get("links") or {}), key=str),
+            "hosts": sorted(_mac(h) for h in hosts), "down": down,
+            "pairs": [{k: r[k] for k in ("source", "destination", "source_mac",
+                                         "destination_mac", "state")} for r in rows],
+            "total": len(pairs), "traced": len(rows)}
+
+
+def _load_kept(path: str) -> tuple:
+    """``(doc, broken)``: the kept reads for the loop's pass to write, or, when the file cannot
+    be read or is not their shape, an empty one and why, the file preserved aside once
+    (`filestore.read_json_for_write` / `preserve_corrupt`) before the pass rebuilds it."""
+    from modules.filestore import StoreUnreadable, preserve_corrupt, read_json_for_write
+
+    try:
+        doc = read_json_for_write(path, empty={"connections": {}})
+    except StoreUnreadable as exc:
+        return {"connections": {}}, str(exc)
+    if isinstance(doc, dict) and isinstance(doc.get("connections", {}), dict):
+        return doc, ""
+    why = f"{READS_FILE} is not the kept reads' shape ({type(doc).__name__})"
+    preserve_corrupt(path, why)
+    return {"connections": {}}, why
+
+
+def keep_pass(network: str, collected: dict, *, cached, now: float) -> dict:
+    """The loop's pass keeps what a link-failure card is judged against (the module's "the
+    kept reads"): each connection's port states from *collected* (the pass's collection, when it
+    asked for link status and listed switches; otherwise the last kept stays, with its time),
+    and each new read of the SDN reader (*cached*, `reader_job.read_cached_for`'s) traced once,
+    the last `KEEP_READS` per connection; a connection the network no longer has is dropped.
+    ``{"ok", "why", "kept", "wrote", "rebuilt"}``: *kept* the connections a new read was kept
+    for; *wrote* whether the file was replaced; *rebuilt* why an unreadable file was rebuilt.
+
+    Bounded: the fabric is built and traced only when the stored read's time moved (at most
+    `MAX_PAIRS` traces per connection per new read), and the file is replaced only when a kept
+    read or a port state changed; a pass that read the same port states only sets the file's
+    modification time to its collection's (`kept_ports` reads it as their time)."""
+    from modules.filestore import PathLock, write_atomic
+    from modules.sdn import trace
+
+    path = _reads_path(network)
+    out = {"ok": True, "why": "", "kept": [], "wrote": False, "rebuilt": ""}
+    good = ((cached or {}).get("doc") or {}).get("last_good") or {}
+    value = good.get("value") if isinstance(good.get("value"), dict) else None
+    at = (collected or {}).get("collected_at") or _iso(now)
+    with PathLock(path):
+        doc, broken = _load_kept(path)
+        if broken:
+            # A single-writer cache: only this pass writes it, and the next passes rebuild what
+            # it held (reads every 30 s, port states every pass), so an unreadable one is kept
+            # aside once and rebuilt, never refused. CLAUDE.md's "an unreadable store refuses
+            # writes" is for stores people's data lives in; refusing here would keep a copy
+            # aside at every pass and never rebuild it.
+            log.warning("sdn link failure on %s: %s; kept aside and rebuilt from this pass",
+                        network, broken)
+            out["rebuilt"] = broken
+        was = None if broken else json.dumps(doc, sort_keys=True)
+        conns = doc.setdefault("connections", {})
+        confirmed = []
+        for c in (collected or {}).get("controllers") or []:
+            if "links" in c and c.get("switches"):
+                name = c.get("connection") or ""
+                states = _ports_kept(c, at)
+                mine = conns.setdefault(name, {})
+                if (mine.get("ports") or {}).get("switches") != states["switches"]:
+                    mine["ports"] = states                # the states changed: their time too
+                confirmed.append(name)
+        if collected is not None:
+            doc["confirmed"] = sorted(confirmed)
+        if value is not None:
+            current = {c.get("name") for c in value.get("controllers") or []} | set(confirmed)
+            for name in [n for n in conns if n not in current]:
+                conns.pop(name)
+        if good.get("value_at") and good["value_at"] != doc.get("value_at"):
+            doc["value_at"] = good["value_at"]
+            fab = trace.fabric(network, cached=cached, now=now)
+            for ctl in fab.get("controllers") or [] if fab.get("state") == "read" else []:
+                if ctl.get("state") != "read" or not ctl.get("read_at"):
+                    continue
+                mine = conns.get(ctl["name"]) or {}
+                reads = list(mine.get("reads") or [])
+                if any(r.get("read_at") == ctl["read_at"] for r in reads):
+                    continue
+                ports = mine.get("ports")
+                if ports and ctl["name"] in confirmed:
+                    ports = dict(ports, at=at)            # read so by this pass
+                reads.append(_record(fab, ctl, ports, network, now))
+                conns[ctl["name"]] = dict(mine, reads=reads[-KEEP_READS:])
+                out["kept"].append(ctl["name"])
+        if was is None or json.dumps(doc, sort_keys=True) != was:
+            write_atomic(path, json.dumps(doc, sort_keys=True))
+            out["wrote"] = True
+        if confirmed and os.path.exists(path):
+            stamp = _epoch(at) or now
+            os.utime(path, (stamp, stamp))
+    return out
+
+
+def before_for(network: str, d: dict) -> dict:
+    """What link-down detection *d*'s card is judged against (C4402): the newest read the loop
+    kept for its connection (`keep_pass`) that still lists the link (either end, as `verify`
+    reads a link listed) and is no later than the detection. ``{"state": "recorded", "read_at",
+    "pairs", "total", "traced", "hosts", "down"}`` (`_record`'s; *hosts* and *down* from the
+    review of e538e0990 on), or ``{"state": "none", "why"}``."""
+    conn, at = d.get("connection") or "", d.get("at") or ""
+    ends = {(e.get("dpid"), e.get("port_no")) for e in (d.get("link") or {}).get("ends") or []}
+    got = _kept(network)
+    if got["state"] == "unreadable":
+        return {"state": "none", "why": f"the reads the loop kept could not be read "
+                                        f"({got['error']})"}
+    reads = (got["connections"].get(conn) or {}).get("reads") or []
+    detected = _epoch(at)
+    fits = [r for r in reads
+            if any(tuple(x) in ends for x in r.get("links") or [])
+            and _epoch(r.get("read_at")) is not None
+            and (detected is None or _epoch(r.get("read_at")) <= detected)]
+    if not reads:
+        return {"state": "none", "why": (
+            f"the loop kept no read of {conn}'s flow tables before the failure was detected at "
+            f"{at}: it keeps the SDN reader's reads only while it runs")}
+    if not fits:
+        return {"state": "none", "why": (
+            f"none of the {len(reads)} read(s) of {conn}'s flow tables the loop kept (the "
+            f"oldest at {reads[0].get('read_at')}) still listed the link at or before the "
+            f"failure detected at {at}")}
+    best = max(fits, key=lambda r: _epoch(r.get("read_at")))
+    return {"state": "recorded", **{k: best[k] for k in ("read_at", "pairs", "total", "traced",
+                                                         "hosts", "down") if k in best}}
+
+
+def _excluded_words(excluded: list) -> str:
+    """The excluded pairs in words: how many, and each reason with its count (the first three,
+    the rest counted)."""
+    reasons = {}
+    for p in excluded:
+        reasons[p["words"]] = reasons.get(p["words"], 0) + 1
+    listed = [f"{why} ({n} pair{'s' if n != 1 else ''})" for why, n in list(reasons.items())[:3]]
+    rest = len(reasons) - len(listed)
+    return (f"{len(excluded)} pair{'s' if len(excluded) != 1 else ''} excluded, not counted: "
+            + "; ".join(listed) + (f"; and {rest} more reason{'s' if rest != 1 else ''}"
+                                   if rest else ""))
+
+
+def verify(network: str, d: dict, *, cached=None, now: float = None, ports=None) -> dict:
     """Whether the fabric rerouted around link-down detection *d*: ``{"outcome" (one of
-    `OUTCOMES`), "words", "pairs", "checked", "total", "read_at"}``, each pair ``{"source",
-    "destination", "state", "words", "dpids"}``. Reads the SDN reader's stored value once
-    (*cached*, a test's), through `trace.fabric` and `trace.trace`; asks no controller and
-    writes nothing."""
+    `OUTCOMES`), "words", "pairs", "checked", "total", "read_at", "counted", "excluded",
+    "before_at", "ports_at"}``, each pair ``{"source", "destination", "state", "words",
+    "dpids"}``: the traced ones, then the excluded ones (state ``excluded``, *words* why), at
+    most `MAX_PAIRS` of each. Only a countable pair is judged (the module's docstring): both its
+    hosts' own ports up as the loop's latest pass read them (*ports*, `kept_ports`'s, a test's),
+    and delivered before the failure by *d*'s ``before`` (`before_for`). Reads the SDN reader's
+    stored value once (*cached*, a test's), through `trace.fabric` and `trace.over`, and the
+    kept reads' file; asks no controller and writes nothing."""
     from modules import reader_job
     from modules.readers import sdn_controllers as R
     from modules.sdn import trace
@@ -428,61 +770,132 @@ def verify(network: str, d: dict, *, cached=None, now: float = None) -> dict:
         out["words"] = (f"not yet: the stored read ({out['read_at']}) still lists the link "
                         f"{link_words(link.get('ends') or [])}")
         return out
-    from modules.sdn import detect
-
-    # A host the controller lists with no address but a link-local one is not a trace's end
-    # (Ryu keeps a host it learned once until it restarts, C2026): counted, never traced.
-    listed = list(ctl["hosts"])
-    hosts = sorted((h for h in listed if detect.host_address(h)),
-                   key=lambda h: (_name(h), h.get("mac", "")))
-    pairs = [(a, b) for a in hosts for b in hosts if a is not b and a.get("mac") != b.get("mac")]
+    hosts, pairs, out["unaddressed"] = _host_pairs(ctl)
     out["total"] = len(pairs)
-    out["unaddressed"] = len(listed) - len(hosts)
     if not pairs:
         out.update(outcome="no_pairs", words=(
             f"nothing to verify: the controller lists {len(hosts)} host"
             f"{'s' if len(hosts) != 1 else ''} with an address, so no path between two hosts "
             "can be traced"))
         return out
+    before = d.get("before")
+    if not _recorded(before):
+        return _no_before(out, before)
+    out["before_at"] = before.get("read_at") or ""
+    ports = ports if ports is not None else kept_ports(network, d.get("connection") or "")
+    out["ports_at"] = (ports or {}).get("at") or ""
+    current, ports_words = _ports_current(ports, out["read_at"], d.get("connection") or "")
+    down = _down_hosts(ctl, ports)
+    was = {}
+    for p in before.get("pairs") or []:
+        # By MAC (C4402's review); a pair kept without its MACs, by its addresses.
+        was[(p.get("source_mac") or p.get("source"),
+             p.get("destination_mac") or p.get("destination"))] = p.get("state")
+    counted, excluded = [], []
+    for a, b in pairs:
+        why = down.get(_mac(a)) or down.get(_mac(b))
+        then = was.get((_mac(a), _mac(b)), was.get((_name(a), _name(b))))
+        if not why and then == "delivered":
+            counted.append((a, b))
+            continue
+        excluded.append({"source": _name(a), "destination": _name(b), "state": "excluded",
+                         "words": why or _not_before_words(before, then, a, b), "dpids": []})
+    out["counted"], out["excluded"] = len(counted), len(excluded)
+    left = f"; {_excluded_words(excluded)}" if excluded else ""
+    if not counted:
+        out.update(pairs=excluded[:MAX_PAIRS], outcome="cannot_tell", words=(
+            f"cannot tell: no host pair could be counted: {_excluded_words(excluded)}; "
+            f"{ports_words}"))
+        return out
     failed, unsure = [], []
-    for a, b in pairs[:MAX_PAIRS]:
-        src, dst = _name(a), _name(b)
-        t = trace.trace(network, src, dst, cached=got, now=now)
-        crosses = False
-        if t.get("ok") and t.get("state") == "delivered":
-            branch = next(x for x in t["branches"] if x["outcome"] == "delivered")
-            crosses = any((h["dpid"], h["out_port"]) in ends for h in branch["hops"])
-        state = ("error" if not t.get("ok") else
-                 "crosses" if crosses else t.get("state"))
-        words = t.get("words") if t.get("ok") else f"not traced: {t.get('error')}"
-        if crosses:
-            words = f"{words}: it still leaves by an end of the failed link"
-        row = {"source": src, "destination": dst, "state": state, "words": words,
-               "dpids": t.get("dpids") or []}
+    for a, b in counted[:MAX_PAIRS]:
+        row = _trace_pair(fab, network, a, b, ends)
+        if row["state"] in ("not_delivered", "crosses"):
+            # A failure only where both hosts' ports were read up, and lately (C4402's review:
+            # a host unplugged while the loop is stopped is not a failed reroute).
+            unknown = ([] if current else [ports_words]) + [
+                w for h in (a, b) for s, w in [_host_port(ctl, ports, h)] if s != "up"]
+            if unknown:
+                row = dict(row, state="cannot_tell", words=(
+                    f"{row['words']}; not counted as a failure: {'; '.join(unknown)}"))
         out["pairs"].append(row)
-        if state in ("not_delivered", "crosses"):
+        if row["state"] in ("not_delivered", "crosses"):
             failed.append(row)
-        elif state in ("cannot_tell", "error"):
+        elif row["state"] in ("cannot_tell", "error"):
             unsure.append(row)
     out["checked"] = len(out["pairs"])
-    more = (f" ({out['checked']} of {out['total']} pairs checked, the rest not traced)"
-            if out["total"] > out["checked"] else "")
+    out["pairs"] += excluded[:MAX_PAIRS]
+    more = (f" ({out['checked']} of {len(counted)} countable pairs checked, the rest not "
+            "traced)" if len(counted) > out["checked"] else "")
+    said = f"{more}; {ports_words}{left}"
     if failed:
         f = failed[0]
         out.update(outcome="not_rerouted", words=(
             f"not rerouted: {len(failed)} of {out['checked']} host pairs not delivered; "
-            f"{f['source']} to {f['destination']}: {f['words']}{more}"))
+            f"{f['source']} to {f['destination']}: {f['words']}{said}"))
     elif unsure:
         u = unsure[0]
         out.update(outcome="cannot_tell", words=(
             f"cannot tell: {len(unsure)} of {out['checked']} host pairs could not be followed; "
-            f"{u['source']} to {u['destination']}: {u['words']}{more}"))
+            f"{u['source']} to {u['destination']}: {u['words']}{said}"))
     else:
         out.update(outcome="rerouted", final=True, words=(
             f"rerouted: all {out['checked']} host pairs delivered on paths that avoid "
             f"{link_words(link.get('ends') or [])}, from the controller's flow tables read at "
-            f"{out['read_at']}{more}"))
+            f"{out['read_at']}, each delivered before the failure as read at "
+            f"{out['before_at']}{said}"))
     return out
+
+
+def _recorded(before) -> bool:
+    """Whether a card's ``before`` names a read from before the failure (`before_for`)."""
+    return isinstance(before, dict) and before.get("state") == "recorded"
+
+
+def _no_before(out: dict, before) -> dict:
+    """*out* answered for a card that has no read from before the failure (an older release's
+    card, or the loop kept none): no pair is known to have been delivered, so none can be judged
+    broken, now or later. Final at once (C4402's review): AUTO stops verifying it, and its
+    deadline never calls it not rerouted."""
+    why = (before.get("why") if isinstance(before, dict) else "") or NO_BEFORE_WHY
+    return dict(out, outcome="cannot_tell", final=True,
+                words=f"cannot tell: no host pair could be counted: {why}")
+
+
+def _ports_current(ports, read_at: str, connection: str) -> tuple:
+    """``(current, words)``: whether the hosts' port states *ports* (`kept_ports`'s) are recent
+    enough to call a pair that fails a failure (taken no more than `PORTS_SLACK_S` before the
+    flow tables read at *read_at*), and the answer's words for them, naming their time."""
+    at = (ports or {}).get("at") or ""
+    if not ports:
+        return False, (f"the hosts' port states are not known: the loop has kept none for "
+                       f"{connection} (it reads them only while it runs)")
+    seen, read = _epoch(at), _epoch(read_at)
+    if seen is None or (read is not None and read - seen > PORTS_SLACK_S):
+        late = f", {int(read - seen)} s before the flow tables read at {read_at}" \
+            if seen is not None and read is not None else ""
+        return False, (f"the hosts' port states are old: the loop last read them at "
+                       f"{at or 'an unknown time'}{late} (it reads them only while it runs)")
+    return True, f"the hosts' ports as the loop read them at {at}"
+
+
+def _not_before_words(before: dict, then, a: dict, b: dict) -> str:
+    """Why pair *a* to *b* does not count by the card's *before* (C4402's review: the true
+    reason, never "not traced" for a pair the read could not have traced)."""
+    at = before.get("read_at") or ""
+    if then:
+        return (f"not delivered before the failure: {BEFORE_STATE_WORDS.get(then, then)} over "
+                f"the flow tables read at {at}")
+    hosts, down = before.get("hosts"), before.get("down") or {}
+    for h in (a, b):
+        if hosts is not None and _mac(h) not in hosts:
+            return (f"not traced before the failure: the controller did not list "
+                    f"{_name(h)} ({_mac(h)}) with an address in the read at {at}")
+    for h in (a, b):
+        if _mac(h) in down:
+            return f"not traced before the failure: then {down[_mac(h)]}"
+    return (f"not traced before the failure: the read at {at} traced "
+            f"{before.get('traced', 0)} of its {before.get('total', 0)} countable pairs")
 
 
 def read_words(read_at: str, failure_at: str, now: float, fresh: bool = False) -> str:
@@ -578,6 +991,10 @@ def verify_now(network: str, d: dict, *, by: str = "", read_again=None,
     got = verify(network, d, now=clock())
     if not got.pop("stale", False):
         return got
+    if not _recorded(d.get("before")):
+        # No read from before the failure: whatever the flow tables say now, nothing can be
+        # counted, so nothing is read again for it (C4402's review).
+        return _no_before(got, d.get("before"))
     fresh = (read_again or read_flows_again)(network, by)
     if fresh["ok"]:
         now = clock()
@@ -593,21 +1010,36 @@ def verify_now(network: str, d: dict, *, by: str = "", read_again=None,
 # ───────────────────────────────────────────────────────────────────────────── the loop's step
 
 def step(network: str, fired: list, resolved: list, *, now: float, line, decide=None,
-         cached=None) -> dict:
-    """The loop's link-failure step for one pass (`loop.run_pass`): a card for each link-down
-    detection that fired (`open_down`, in the mode `modes.decide` answers for it); each open
-    card whose detection resolved closed as ``restored``; each AUTO card verified (`verify`)
-    until its outcome is final or `VERIFY_WINDOW_S` has passed, each new outcome recorded as
-    Mercury's. *line* is the pass's ``line(step, words)``. ``{"opened", "verified",
-    "restored"}``."""
+         cached=None, collected: dict = None) -> dict:
+    """The loop's link-failure step for one pass (`loop.run_pass`): first what a card is judged
+    against kept (`keep_pass`, over *collected*, the pass's collection, and the SDN reader's
+    stored value, *cached*, read once here when not handed in); a card for each link-down
+    detection that fired (`open_down`, in the mode `modes.decide` answers for it, its
+    ``before`` recorded, `before_for`); each open card whose detection resolved closed as
+    ``restored``; each AUTO card verified (`verify`) until its outcome is final or
+    `VERIFY_WINDOW_S` has passed, each new outcome recorded as Mercury's. *line* is the pass's
+    ``line(step, words)``. ``{"opened", "verified", "restored"}``."""
+    from modules import reader_job
+    from modules.readers import sdn_controllers as R
     from modules.sdn import modes
 
     decide = decide or (lambda d: modes.decide(network, RISK, now, detection=d, action=ACTION))
     out = {"opened": [], "verified": [], "restored": []}
+    try:
+        if cached is None:
+            cached = reader_job.read_cached_for(R.READER_NAME, network)
+        kept = keep_pass(network, collected, cached=cached, now=now)
+        if not kept["ok"]:
+            log.warning("sdn link failure on %s: the reads were not kept: %s", network,
+                        kept["why"])
+    except Exception as exc:                          # noqa: BLE001 (a card says why, never raised)
+        log.warning("sdn link failure on %s: the reads were not kept: %s: %s", network,
+                    type(exc).__name__, exc)
     for d in fired:
         decision = decide(d)
         mode = "auto" if decision.get("auto") else "hitl"
-        row = open_down(network, d, mode=mode, why=decision.get("words") or "", now=now)
+        row = open_down(network, dict(d, before=before_for(network, d)), mode=mode,
+                        why=decision.get("words") or "", now=now)
         out["opened"].append(row["id"])
         line("respond", f"{d.get('words')}; " + (
             f"AUTO: Mercury verifies the reroute ({row['id']}), nothing is sent" if mode == "auto"
@@ -627,9 +1059,13 @@ def step(network: str, fired: list, resolved: list, *, now: float, line, decide=
             continue
         got = verify(network, row["detection"], cached=cached, now=now)
         opened = _epoch(row.get("at")) or now
-        if got["outcome"] not in FINAL and now - opened >= VERIFY_WINDOW_S:
+        if not got.get("final") and now - opened >= VERIFY_WINDOW_S:
+            # Only an answer that found the reroute not done says "not rerouted" (C4402's
+            # review); any other is "not verified as rerouted".
+            how = ("not rerouted" if got["outcome"] == "not_rerouted" else
+                   "not verified as rerouted")
             got = dict(got, final=True, words=(
-                f"{got['words']}; not rerouted within {VERIFY_WINDOW_S} s of the failure: a "
+                f"{got['words']}; {how} within {VERIFY_WINDOW_S} s of the failure: a "
                 "person decides (nothing was sent, so nothing is rolled back)"))
         last = row.get("verify") or {}
         if (last.get("outcome"), last.get("final")) != (got["outcome"], got["final"]):

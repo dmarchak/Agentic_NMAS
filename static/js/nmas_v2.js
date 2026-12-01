@@ -1205,6 +1205,7 @@
         }
         live.insertBefore(made, cur);
         remember(made, o.fresh);
+        markBelow(made, ctx);
         continue;
       }
       var node = o.node || o;
@@ -1226,11 +1227,35 @@
     }
   }
 
-  /* "N new, show them": the rows a merge drew hidden above the window, counted in one quiet
-     control fixed at the top of the window, which moves nothing on the page. Pressed, they are
-     drawn and the window goes to the first of them. */
+  /* A countable row (the region's `data-count-new` selector) a merge drew below the window
+     while a card holds the region (`ctx.paused`): drawn, and counted in the note, since
+     nothing else says it arrived (the Lab 9 demo rehearsal, 2026-12-01: the scan incident that
+     came while a card was open was found only by a reload). */
+  function markBelow(made, ctx) {
+    if (!ctx.paused || !ctx.countable || !made.matches || !made.matches(ctx.countable)) return;
+    if (made.hasAttribute('data-nmas-new')) return;
+    if (made.getBoundingClientRect().top >= root.innerHeight) made.setAttribute('data-nmas-new-below', '1');
+  }
+
+  /* The note's words: "N new, show them", or where the region names what it lists
+     (`data-new-noun`), "1 new incident · Show". */
+  function newWords(region, n) {
+    var noun = region.getAttribute('data-new-noun');
+    return noun ? n + ' new ' + noun + (n === 1 ? '' : 's') + ' · Show' : n + NEW_WORDS;
+  }
+
+  /* "N new, show them": the rows a merge drew hidden above the window (and, while a card holds
+     the region, its countable rows drawn below it, `markBelow`), counted in one quiet control
+     fixed at the top of the window, which moves nothing on the page. Pressed, they are drawn
+     and the window goes to the first of them. */
   function drawNewNote(region) {
-    var waiting = region.querySelectorAll('[data-nmas-new]');
+    if (!holdReason(region)) {
+      // The hold is over: the rows below are where the person will find them as the list
+      // draws again, so they are not counted any more.
+      var below = region.querySelectorAll('[data-nmas-new-below]');
+      for (var k = 0; k < below.length; k++) below[k].removeAttribute('data-nmas-new-below');
+    }
+    var waiting = region.querySelectorAll('[data-nmas-new], [data-nmas-new-below]');
     var note = null;
     for (var i = 0; i < region.children.length; i++) {
       if (region.children[i].classList.contains('live-new')) { note = region.children[i]; break; }
@@ -1243,19 +1268,20 @@
       var b = root.document.createElement('button');
       b.type = 'button';
       b.className = 'btn btn-small live-new-show';
-      b.title = 'Drawn above where you are reading; shown when you ask, so the page does not move';
+      b.title = 'Drawn where you are not reading; shown when you ask, so the page does not move';
       note.appendChild(b);
       region.insertBefore(note, region.firstChild);
     }
-    note.firstChild.textContent = waiting.length + NEW_WORDS;
+    note.firstChild.textContent = newWords(region, waiting.length);
   }
   function showNew(e) {
     var b = e.target && e.target.closest ? e.target.closest('.live-new-show') : null;
     if (!b) return;
     var region = b.parentNode.parentNode;
-    var waiting = region.querySelectorAll('[data-nmas-new]');
+    var waiting = region.querySelectorAll('[data-nmas-new], [data-nmas-new-below]');
     for (var i = 0; i < waiting.length; i++) {
       waiting[i].removeAttribute('data-nmas-new');
+      waiting[i].removeAttribute('data-nmas-new-below');
       waiting[i].removeAttribute('hidden');
     }
     region.removeChild(b.parentNode);
@@ -1297,7 +1323,12 @@
 
   function mergeInto(outer, target, fragment, hold, pressed, drew) {
     var ctx = {hold: hold !== false, keep: heldParts(target), root: target,
-               pointed: pointedAt(target), fresh: null, drew: drew || []};
+               pointed: pointedAt(target), fresh: null, drew: drew || [],
+               // A region a person's card holds (the Lab 9 demo rehearsal, 2026-12-01): the
+               // rows it declares countable (`data-count-new`) that the merge draws out of
+               // sight are counted too (`markBelow`), not only those above the window.
+               paused: !!holdReason(target),
+               countable: target.getAttribute('data-count-new') || ''};
     var before = [];
     if (pressed && pressed.isConnected && target.contains(pressed)) {
       // C4226: what the person pressed in is the answer's, never inside a part kept from it
