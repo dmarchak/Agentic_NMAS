@@ -79,6 +79,35 @@ class TestTheClassification:
 
 
 class TestTheReadBack:
+    #: r1's capture after the deploy of 2026-12-01 (C4426), the ACL as the device printed it
+    #: (read masked from its golden): IOS-XE numbers each IPv6 entry `sequence <n>`.
+    R1_V6_ACL = ("ipv6 access-list PBR-WEB6-RET\n"
+                 " sequence 10 permit ipv6 host 2001:4860:4860::8888 2001:DB8:10::/64\n"
+                 " sequence 20 permit ipv6 host 2001:4860:4860::8888 2001:DB8:20::/64\n"
+                 "ip access-list extended PBR-WEB-RET\n"
+                 " permit ip host 192.0.2.8 10.10.10.0 0.0.0.255\n")
+
+    def test_an_ipv6_acl_entry_the_device_numbered_reads_back_ipv4_unchanged(self):
+        sent = ["ipv6 access-list PBR-WEB6-RET",
+                " permit ipv6 host 2001:4860:4860::8888 2001:DB8:10::/64",
+                " sequence 20 permit ipv6 host 2001:4860:4860::8888 2001:DB8:20::/64",
+                "ip access-list extended PBR-WEB-RET",
+                " permit ip host 192.0.2.8 10.10.10.0 0.0.0.255"]
+        rb = V.read_back(sent, self.R1_V6_ACL)
+        assert rb["missing"] == [], rb
+        # The control: an entry the device does not hold is still missing, and an IPv4 line's
+        # words are never stripped.
+        absent = ["ipv6 access-list PBR-WEB6-RET",
+                  " permit ipv6 host 2001:4860:4860::8888 2001:DB8:30::/64",
+                  "ip access-list extended PBR-WEB-RET",
+                  " sequence 5 permit ip host 192.0.2.8 10.10.10.0 0.0.0.255"]
+        rb = V.read_back(absent, self.R1_V6_ACL)
+        assert rb["missing"] == [
+            "ipv6 access-list PBR-WEB6-RET > permit ipv6 host 2001:4860:4860::8888 "
+            "2001:DB8:30::/64",
+            "ip access-list extended PBR-WEB-RET > sequence 5 permit ip host 192.0.2.8 "
+            "10.10.10.0 0.0.0.255"], rb
+
     def test_every_new_vty_line_reads_back_from_the_merged_config(self):
         rb = V.read_back(VTY, MERGED)
         assert rb == {"missing": [], "skipped": [], "checked": 4, "unread": []}

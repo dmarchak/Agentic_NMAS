@@ -270,6 +270,24 @@ def account_held(line: str, running: str) -> str:
             else "the device prints no enable secret")
 
 
+#: An IPv6 access list's entry as IOS-XE prints it: ``sequence <n>`` before the entry, which
+#: the device numbers itself when an entry is sent without one (C4426, r1 2026-12-01: three
+#: sent `permit ipv6 host 2001:4860:4860::8888 2001:DB8:10::/64` lines printed as
+#: `sequence 10 permit ipv6 ...`, and the deploy's verify said they did not read back).
+_IPV6_ACL = re.compile(r"^ipv6 access-list\b")
+_SEQUENCE = re.compile(r"^sequence \d+ ")
+
+
+def unsequenced(chain: tuple, line: str) -> str:
+    """*line* as a read-back compares it: under an ``ipv6 access-list``, its ``sequence <n>``
+    dropped, whether the program sent one or the device printed one; any other line as it
+    is. The entry's place in the list is the device's to number, and the entry itself is what
+    a program asks for."""
+    if chain and _IPV6_ACL.match(chain[0]):
+        return _SEQUENCE.sub("", line, count=1)
+    return line
+
+
 def read_back(commands: list, running: str, vlans: dict = None) -> dict:
     """Each new line of a program, quick or full (C732), looked for in *running*
     under its section. ``{"missing": [...], "skipped": [{line, why}], "checked": n,
@@ -309,8 +327,8 @@ def read_back(commands: list, running: str, vlans: dict = None) -> dict:
     from modules.redact import redact_positional
 
     def key(chain, line):
-        return (tuple(ifnames.canonicalise_line(c).strip() for c in chain),
-                " ".join(ifnames.canonicalise_line(line).split()))
+        canon = tuple(ifnames.canonicalise_line(c).strip() for c in chain)
+        return canon, unsequenced(canon, " ".join(ifnames.canonicalise_line(line).split()))
 
     leaves = config_leaves(running or "")
     held = {key(l.chain, l.line) for l in leaves}
