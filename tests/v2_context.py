@@ -2733,6 +2733,30 @@ def _netbox_lag(client, _lab, _mp):
         mp.undo()
 
 
+def _netbox_record(client, _lab, _mp):
+    """The device page's NetBox tab with NetBox holding r3's record (Active), so Set status…
+    (C4422) draws NetBox's statuses, the record's own chosen. Its patches are undone before the
+    next provider."""
+    import pytest
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.readers.netbox_lag.stored_for", lambda list_name, host: None)
+        mp.setattr("modules.device_netbox.for_device", lambda ref, dev: {
+            "configured": True, "errors": [], "absent": False, "counts": {},
+            "record": {"id": 7, "status": "Active", "role": "router", "platform": "",
+                       "site": "lab", "model": "", "primary_ip4": "",
+                       "last_updated": "", "created": "", "tags": []},
+            "provenance": {"state": "person", "kind": "muted", "words": "A person's record."},
+            "mods": {"count": 0}, "platform_note": "", "ui_url": "http://netbox.invalid/"})
+        r = client.get("/v2/device/r3/netbox?list=Lab", headers={"Accept": "text/html"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and '<option value="active" selected>Active</option>' in html, \
+            r.status_code
+    finally:
+        mp.undo()
+
+
 def _neighbours_held(client, _lab, _mp):
     """The device page's Neighbours tab drawing the adjacencies reader's stored view (C3166
     slice 3): the REAL reader's one run, its store in a folder of its own, over the nine real
@@ -6207,7 +6231,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
                    _persist_read, _unlinked, _rekey, _drift, _diagnose, _declare_drill,
-                   _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _neighbours_held,
+                   _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,

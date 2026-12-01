@@ -363,7 +363,9 @@ DECLARED = {
     # intent and its remote).
     "plans_v2.approve": ("privileged", "dhcp", "intent", "remote", "pending", "credentials",
                          "in_progress", "deploy_job", "device_state", "baselines", "drift",
-                         "rolled_back", "goldens"),
+                         "rolled_back", "goldens",
+                         # A NetBox status step's (C4422).
+                         "netbox"),
     # Gate 1b: the saved plans an incident's card draws (and a saved action's catalog entry).
     "saved_plans_v2.save_script": ("saved_plans",),
     "saved_plans_v2.device_run": Nothing("starts a job and answers at once; the runner ANNOUNCES privileged as the run records each step and ends (command_plan_run.ANNOUNCE_KEYS)"),
