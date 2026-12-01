@@ -121,7 +121,7 @@ def unknown_paths(steps: list) -> list:
 #: so ``routing.ospf.1.settings`` could never be found, and every plan editing a routing
 #: process was refused as "intent holds nothing"). An interface, a user or a route map by its
 #: name; a routing process by its number; a VLAN or a track by its id; an address family by its
-#: ``afi`` (BGP's) or ``family`` (OSPFv3's, IPv6's) (C4423, 2026-12-01: a plan adding r3's
+#: ``afi`` (BGP's) or ``family`` (OSPFv3's, IPv6's) (C4423, 2026-12-01: a plan adding a router's
 #: IPv6 BGP network at ``routing.bgp.address_families.ipv6.networks`` was refused as "intent
 #: holds nothing", BGP's address families keyed by ``afi``).
 ITEM_KEYS = ("name", "process", "id", "afi", "family")

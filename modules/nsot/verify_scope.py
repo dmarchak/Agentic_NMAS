@@ -271,7 +271,7 @@ def account_held(line: str, running: str) -> str:
 
 
 #: An IPv6 access list's entry as IOS-XE prints it: ``sequence <n>`` before the entry, which
-#: the device numbers itself when an entry is sent without one (C4426, r1 2026-12-01: three
+#: the device numbers itself when an entry is sent without one (C4426, a router 2026-12-01: three
 #: sent `permit ipv6 host 2001:4860:4860::8888 2001:DB8:10::/64` lines printed as
 #: `sequence 10 permit ipv6 ...`, and the deploy's verify said they did not read back).
 _IPV6_ACL = re.compile(r"^ipv6 access-list\b")
