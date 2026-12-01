@@ -89,6 +89,13 @@ def known_top_level() -> set:
     return base | set(BaseParser.SCHEMA_DEFAULTS)
 
 
+#: An interface's fields beside its schema defaults: its name, and the lines intent carries
+#: unmodelled on it (C4425, 2026-12-01: an interface's `ip policy route-map` is held in its
+#: ``unmodeled`` and rendered and deployed from there, and a plan's path to it was refused as
+#: unknown, so policy routing could not be planned).
+INTERFACE_ALSO = ("name", "unmodeled")
+
+
 def unknown_paths(steps: list) -> list:
     """Paths no schema knows. A typo in the change refuses the change."""
     from modules.nsot.parsers.base import BaseParser
@@ -104,7 +111,7 @@ def unknown_paths(steps: list) -> list:
             bad.append(path)
         elif path[0] == "interfaces" and len(path) > 2 \
                 and path[2] not in BaseParser.INTERFACE_DEFAULTS \
-                and path[2] != "name":
+                and path[2] not in INTERFACE_ALSO:
             bad.append(path)
     return bad
 

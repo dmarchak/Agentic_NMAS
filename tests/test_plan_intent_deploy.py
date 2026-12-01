@@ -120,6 +120,44 @@ class TestTheIntentChange:
         assert "candidate" not in s, "the patched text is a later step's, never drawn"
         assert _head(scoped) == before
 
+    def test_policy_routing_is_planned_as_unmodelled_lines_and_rendered(self, scoped):
+        """C4425 (the operator's paste, 2026-12-01): the assistant said "Intent models no
+        route-maps or interface policy (PBR)" and offered no plan for them; intent carries both
+        unmodelled (a route-map device-wide, an interface's `ip policy route-map` on the
+        interface) and the render sends them, but a plan's path to an interface's
+        `unmodeled` was refused as unknown. On r2's committed intent, a route-map, its policy
+        on an interface and their acknowledgement preview, and the render sends all three."""
+        import yaml
+
+        from modules.nsot import hostvars
+        text, _s = hostvars.committed_at_head(scoped["repo"], "r2")
+        committed = yaml.safe_load(text)
+        iface = next(i for i in committed["interfaces"] if i.get("ipv4"))
+        name = iface["name"]
+        rmap = {"line": "route-map PBR-RIGHT permit 10",
+                "children": [" match ip address TO-RIGHT", " set ip next-hop 192.0.2.14"]}
+        policy = "ip policy route-map PBR-RIGHT"
+        before_u = committed.get("unmodeled") or []
+        before_i = iface.get("unmodeled") or []
+        acked = (committed.get("unmodeled_ack") or {}).get("lines") or []
+        new_lines = ["route-map PBR-RIGHT permit 10", " match ip address TO-RIGHT",
+                     " set ip next-hop 192.0.2.14", policy]
+        absent = {"__absent__": True}
+        changes = [
+            {"path": "unmodeled", "before": committed.get("unmodeled", absent),
+             "after": before_u + [rmap]},
+            {"path": f"interfaces.{name}.unmodeled", "before": iface.get("unmodeled", absent),
+             "after": before_i + [policy]},
+            {"path": "unmodeled_ack.lines",
+             "before": (committed.get("unmodeled_ack") or {}).get("lines", absent),
+             "after": acked + new_lines}]
+        got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(*changes)))
+        assert got["ok"], got["refused"]
+        (s,) = got["steps"]
+        render = s["drawn"]["render"]
+        for line in ("route-map PBR-RIGHT permit 10", "set ip next-hop 192.0.2.14", policy):
+            assert line in render, (line, render[-2000:])
+
     def test_a_routing_process_is_found_by_its_number_ospf_and_ospfv3(self, scoped):
         """The assistant's drain plan (2026-12-01): r1's max-metric in OSPF and OSPFv3 was
         refused as "intent holds nothing (absent)" at `routing.ospf.1.settings`, since a list

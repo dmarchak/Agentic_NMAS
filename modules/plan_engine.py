@@ -1093,7 +1093,13 @@ CHANGES = Param("changes", (
     "name, a routing process by its number, a VLAN by its id: "
     "interfaces.GigabitEthernet2.shutdown, routing.ospf.1.settings), the value intent holds "
     "there now, and the "
-    "value it becomes; an absent value is {__absent__: true}"), _changes_refusal)
+    "value it becomes; an absent value is {__absent__: true}. A configuration line intent "
+    "does not model (a route-map and its match and set lines, an interface's ip policy "
+    "route-map, any other line) is carried unmodelled and deployed as written: device-wide in "
+    "unmodeled (a list of {line, children}), on an interface in "
+    "interfaces.<name>.unmodeled (a list of lines); every unmodelled line the device will hold "
+    "is also listed in unmodeled_ack.lines in the same change (the person approving the plan "
+    "acknowledges them), or the deploy refuses it"), _changes_refusal)
 REMOVE = Param("remove", (
     f"optional: the lines the deploy removes (Mode B), at most {MOST_REMOVALS}, each by the id "
     "the deploy's preview gives it; only a shape measured to remove exactly itself is removed, "
