@@ -44,11 +44,11 @@ page, the incident's id on an incident's, and the screen's name on any other pag
 network. {{product}} works it out itself from the page's address, by its own map of its pages:
 the screen, the network, the device and the incident. It changes as you move: another page, or
 a tab of the same page. Each question is kept with the page it was asked on (under it, "on
-edge1 (device) · Default"; the page's address on its hover). The reads are of that device, or
-of the incident's device, and of any device of the network your question names by its name
-("what version is edge2 running?"), on any page; a name the network's inventory does not hold
-is never read. With no device in view and none named, nothing is read (the chip's hover says
-which).
+edge1 (device) · Default"; the page's address on its hover). The reads may be of any device of
+that network's inventory: the one in view, one your question names ("what version is edge2
+running?"), or one the investigation finds it needs (the far end of a link, the device holding a
+next hop), on any page of the network; a name the network's inventory does not hold is never
+read. On a page with no network, nothing is read (the chip's hover says which).
 
 ## How an answer is made {#answer}
 
@@ -77,11 +77,15 @@ which).
    it leaves: a value in a secret's place,
    and any credential {{product}} holds wherever it appears. The answer says what was masked,
    by its kind and never its value.
-4. `read`: when your question is about the device in view, or a device of the network it
-   names, the answer may ask for up to three reads ([below](#reads)); {{product}} checks
-   each, runs those it allows, and makes one more recorded call with their answers. When it
-   refused one, that call may ask once more with the command corrected, and those reads run
-   before a last call: three calls at most, each within the caps. When your
+4. `read`: when your question is about the network or a device of it, the answer may ask for
+   reads ([below](#reads)), as many as it needs; {{product}} checks each, runs those it allows,
+   and makes one more recorded call with every read so far, which may ask for more: round
+   after round, as a network engineer works, from a hypothesis, reading both ends of a link and
+   both address families, a protocol's intent beside its state, every unknown next hop
+   resolved to its device. It stops when the model answers, when a round adds nothing new
+   (every read refused, or one it already holds asked again), when a spending cap in
+   **Settings › AI** stops a call, or when the reads fill the model's context window; the
+   answer says which. The panel says each round and what it reads. When your
    question names an interface of that device, {{product}} reads that interface's part of the
    device's committed intent before the first call, as a read of its own (checked and recorded
    like the others), so a change to it needs no second call; a read of intent may ask for one
