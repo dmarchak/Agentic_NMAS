@@ -2061,6 +2061,106 @@ def netbox_free_result(row: dict, record_status: dict = None) -> dict:
         titles={"sent": "What was written to NetBox", "checks": "What NetBox held after"})
 
 
+def _status_words(value: str) -> str:
+    from modules.netbox_ops import STATUSES
+
+    return STATUSES.get(value or "", value or "no status")
+
+
+def netbox_status_preview(d: dict, confirm: dict) -> dict:
+    """Set status (C4422), drawn by the component (7.1): one NetBox device record's status, from
+    what NetBox holds now to the status chosen. *d* is `netbox_ops.dry_run`'s ``status``."""
+    rec, device = d.get("record") or {}, d.get("device") or "the device"
+    rid, was, to = rec.get("id"), _status_words(rec.get("status")), _status_words(d.get("status"))
+    minutes = max(1, round((d.get("expires_in") or 300) / 60))
+    summary = f"Set {device}'s NetBox status from {was} to {to} (NetBox device {rid})."
+    what_not = [
+        {"target": device, "kind": "status_only", "lines": [],
+         "text": "Only the record's status changes: its name, interfaces, addresses, cables and "
+                 "every other field are left as NetBox holds them."},
+        {"target": device, "kind": "survives", "lines": [],
+         "text": f"Where the data survives: the status before ({was}) is in Mercury's "
+                 "modification record (netbox_modified.json) and NetBox's changelog."},
+        {"target": device, "kind": "no_device", "lines": [],
+         "text": "No device is reached, nothing in git changes, and Mercury's own view of the "
+                 "device (its inventory, intent and monitoring) is unchanged."},
+    ]
+    gates = [
+        gate("the device's NetBox record, read", "pass",
+             f"NetBox device {rid} is named {device}, its status {was}"),
+        gate("NetBox writes permitted for this instance",
+             "pass" if d.get("writes_allowed") else "at_apply",
+             "the saved switch is on" if d.get("writes_allowed") else
+             "the saved switch is OFF: the 'turn NetBox writes on with this confirm' box below "
+             "turns it on when you confirm, and without it the confirm is refused"),
+        gate("NetBox unchanged since this preview", "at_apply",
+             f"the record is read again when you confirm: if its status is no longer {was}, "
+             "nothing is written and you are asked to preview again"),
+        gate("no other NetBox write holds this network", "at_apply",
+             "an import or removal running for it refuses this, naming who"),
+        gate("a one-shot confirmation", "at_apply",
+             f"valid {minutes} minute(s), once, for this plan only"),
+    ]
+    target = {
+        "name": device, "state": "ready", "selectable": True,
+        "program": {"lines": [f"update dcim/devices #{rid} {device}: status {rec.get('status')}"
+                              f" -> {d.get('status')}"],
+                    "dangerous": [], "authorised": [], "authorisation_error": "", "notes": [],
+                    "caption": "What will be written to NetBox", "unit": "write(s) to NetBox",
+                    "none": "Nothing."},
+        "operands": [{"name": "Record", "value": f"{device} (NetBox device {rid})"},
+                     {"name": "Status now", "value": was}, {"name": "Status set", "value": to},
+                     {"name": "Plan hash", "value": (d.get("plan_hash") or "")[:16]}],
+        "gates": gates,
+    }
+    return build(action="netbox_status", summary=summary, targets=[target], what_not=what_not,
+                 nothing_left_out="", confirm=confirm,
+                 titles={"program": "What will be written to NetBox"})
+
+
+def netbox_status_result(row: dict, record_status: dict = None) -> dict:
+    """Set status (C4422), drawn by the result component (7.1) from the job's record of it
+    (`netbox_jobs.set_status`): the status written and the status NetBox read back. Success
+    only when the read-back holds the status set."""
+    device = row.get("device") or "the device"
+    rid = (row.get("record") or {}).get("id")
+    was, to, now = (_status_words(row.get("from")), _status_words(row.get("to")),
+                    row.get("now"))
+    if row.get("ok"):
+        level = "success"
+        summary = f"{device}'s NetBox status is {to} (was {was}), read back from NetBox."
+    else:
+        level = "failed"
+        summary = (f"{device}'s NetBox status was not set to {to}: "
+                   f"{row.get('error') or 'no reason'}.")
+    target = {"name": device, "outcome": {"success": "deployed"}.get(level, level),
+              "words": {"success": "set", "failed": "not set"}[level],
+              "sent": {"lines": [f"update dcim/devices #{rid} {device}: status "
+                                 f"{row.get('from')} -> {row.get('to')}"],
+                       "program_hash": "", "caption": "What was written to NetBox",
+                       "none": "Nothing was written."},
+              "checks": {"ran": now is not None, "ok": now == row.get("to"),
+                         "statements": [f"NetBox device {rid} read back {_status_words(now)}"]
+                         if now is not None else [],
+                         "why": "NetBox could not be read back"}}
+    rs = record_status or {"ok": True}
+    statement = (f"Recorded {row.get('at', '?')} by {row.get('actor') or 'an unrecorded actor'} "
+                 "in this card's record (the NetBox job); the status before in Mercury's "
+                 "modification record; NetBox's changelog holds the write."
+                 if rs.get("ok") else
+                 f"THE JOB RECORD WAS NOT WRITTEN: {rs.get('error') or 'no reason'}. The write "
+                 "happened; the modification record and NetBox's changelog hold it.")
+    return build_result(
+        action="netbox_status", level=level, summary=summary, targets=[target],
+        did_not=[{"target": device, "kind": "status_only", "lines": [],
+                  "text": "Only the record's status was written; no device was reached."}],
+        nothing_left_out="",
+        record={"commit": "", "tags": [], "baseline": "", "statement": statement,
+                "written": _record_written(record_status)},
+        not_watched="NetBox is read back once, here; nothing watches the record afterwards.",
+        titles={"sent": "What was written to NetBox", "checks": "What NetBox held after"})
+
+
 #: What phase 1 of onboarding creates, per completed step, in words (C86).
 _ONBOARD_STEP_WORDS = {
     "credentials": "the bootstrap credential, staged in the credential store for this device",

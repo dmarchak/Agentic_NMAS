@@ -15,6 +15,8 @@ the same preview, and its card draws there.
 An import's preview that finds a device's management address held by a Decommissioning record
 offers Free <address> from <record>… (C1504): its own preview job (`free`) and the same confirm,
 freeing that record's addresses as Retire frees a record's.
+The device page's NetBox tab offers Set status… (C4422): its own preview job (`status`) and the
+same confirm, writing that device's NetBox record's status alone.
 """
 
 import logging
@@ -109,10 +111,10 @@ def preview():
     # A one-device import (C1344): the device page's NetBox tab sends its device. Free (C1504)
     # names the device whose import found its address held.
     device = ((request.form.get("device") or "").strip()
-              if operation in ("import", "free") else "")
-    if operation not in ("import", "import_all", "remove", "forget", "free"):
+              if operation in ("import", "free", "status") else "")
+    if operation not in ("import", "import_all", "remove", "forget", "free", "status"):
         return _card({"state": "refused", "error": f"no operation {operation!r}: import, "
-                      "import_all, remove, forget or free"}, 404)
+                      "import_all, remove, forget, free or status"}, 404)
     if operation != "import_all":
         from modules.nsot import listref
         if not listref.exists(list_name):
@@ -130,9 +132,20 @@ def preview():
                           "error": f"Free needs a NetBox device id and an address: got "
                                    f"{raw_holder[:20]!r} and {address[:60]!r}"}, 400)
         holder = int(raw_holder)
+    status = ""
+    if operation == "status":
+        # Set status (C4422): the device tab's device and one of NetBox's statuses, each one
+        # token of its shape (`netbox_ops.status_facts` holds both again).
+        from modules.netbox_ops import STATUSES
+        status = (request.form.get("status") or "").strip()
+        if status not in STATUSES or not device:
+            return _card({"state": "refused", "operation": "status", "list": list_name,
+                          "error": f"Set status needs a device and one of NetBox's statuses "
+                                   f"({', '.join(STATUSES)}): got {device[:64]!r} and "
+                                   f"{status[:40]!r}"}, 400)
     job_id = netbox_jobs.start_preview(operation, list_name, identity.request_actor(),
                                        confirm_part(request, "approve"), device=device,
-                                       holder=holder, address=address)
+                                       holder=holder, address=address, status=status)
     return _card(netbox_jobs.read(job_id))
 
 
@@ -160,6 +173,8 @@ def confirm(job_id):
             done = netbox_jobs.forget(job_id, data, identity.request_actor())
         elif current.get("operation") == "free":
             done = netbox_jobs.free(job_id, data, identity.request_actor())
+        elif current.get("operation") == "status":
+            done = netbox_jobs.set_status(job_id, data, identity.request_actor())
         else:
             done = netbox_jobs.start_import(job_id, data, identity.request_actor())
     except netbox_ops.Refused as exc:

@@ -211,7 +211,9 @@ ANNOUNCERS = {
     # modules/plan_engine.py: a plan's end, its record and what its steps wrote.
     "plan": ("privileged", "dhcp", "intent", "remote", "pending", "credentials", "in_progress",
              # A deploy step's (C3646): what a deploy changes, as Deploy's own job announces it.
-             "deploy_job", "device_state", "baselines", "drift", "rolled_back", "goldens"),
+             "deploy_job", "device_state", "baselines", "drift", "rolled_back", "goldens",
+             # A NetBox status step's (C4422).
+             "netbox"),
     "reload": ("reload", "restarts", "device_state"),  # modules/nsot/reload_op.py: a preview's or run's end
     "diagnosis": ("diagnosis",),  # modules/heal/diagnose_page.py: a diagnosis run's end (H16)
     "fleet-change": ("fleet_change",),     # modules/nsot/fleet_change.py: a plan's end

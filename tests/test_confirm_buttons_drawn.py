@@ -1322,12 +1322,16 @@ class TestReadAccountProbeCards(_Cards):
 class TestNetBoxCards(_Cards):
     from tests import test_settings_v2 as _st, test_netbox_v2 as _nv
     from tests import test_free_held_address as _fh
+    from tests import test_netbox_status as _ns
     networks, nb, tracked = hosted(_st.networks), hosted(_nv.nb), hosted(_nv.tracked)
     retired_v4 = hosted(_fh.retired_v4)
+    rec = hosted(_ns.rec)
 
     CASES = {
         # C1504: Free <address> from <record>…'s own preview, its confirm Free <address>.
         "free": ("_netbox_job.html", "Free {{ job.address }}", r"Free 192\.0\.2\.9", "viewer"),
+        # C4422: Set status…'s own preview, its confirm Set status.
+        "status": ("_netbox_job.html", "Set status", r"Set status", "viewer"),
         "import": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
                    r"Import", "viewer"),
         "remove": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
@@ -1352,6 +1356,19 @@ class TestNetBoxCards(_Cards):
         from tests.test_free_held_address import _free_card
         retired = request.getfixturevalue("retired_v4")
         return _free_card(request.getfixturevalue("networks"), retired)[2]
+
+    def drawn_status(self, request):
+        from tests.test_netbox_status import _status_card
+        request.getfixturevalue("rec")
+        return _status_card(request.getfixturevalue("networks"))[2]
+
+    def blocked_status(self, request, monkeypatch):
+        from tests.test_netbox_status import _status_card
+        request.getfixturevalue("rec")
+        as_service(monkeypatch)
+        html = _status_card(request.getfixturevalue("networks"))[2]
+        assert "status active -&gt; offline" in html, "floor: the status preview is drawn"
+        return html
 
     def blocked_free(self, request, monkeypatch):
         from tests.test_free_held_address import _free_card
@@ -2963,9 +2980,10 @@ class TestThePopulation:
         its Promote <script> moved onto the incident card's Fixes for this problem as each
         row's Make this fix automatic? (C4301 to C4304, the operator, 2026-11-27), pressed
         through the section's `press`, outside this population); 106 until a fix's How it
-        runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29)."""
+        runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29; 107 until NetBox's
+        job card's Set status, C4422, 2026-12-01)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 107, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 108, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

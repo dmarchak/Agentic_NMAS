@@ -362,6 +362,13 @@ unassigned and kept in NetBox, with the record's primary addresses cleared. Conf
 **Free <address>** (busy as **Freeing…**). The card then offers **Preview the import of
 <device> again…** ([how](netbox-import#free-address)).
 
+**Set status…** sets the record's NetBox status: choose one of NetBox's statuses (Active,
+Offline, Planned, Staged, Failed, Inventory, Decommissioning) and press it. Its own preview
+shows the status now and the status set, writing nothing. Confirm with **Set status** (busy as
+**Setting…**): the record is read again, refused if its status changed, written, and read back
+([how](netbox-import#set-status)). The assistant can propose the same change as a plan, which
+you approve.
+
 ## Neighbours {#neighbours}
 
 The routing adjacencies the network's committed intent implies for this device, against what

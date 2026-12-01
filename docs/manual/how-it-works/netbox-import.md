@@ -167,6 +167,43 @@ unverified caller is refused before anything is read.
    deleted or unassigned. It is drawn in place, and read again from the same card. The card
    then offers **Preview the import of <device> again…**: the import is never run by this.
 
+## Set a device's status {#set-status}
+
+A device's NetBox status (Active, Offline, Planned, Staged, Failed, Inventory,
+Decommissioning) can be set from its page's NetBox tab, or by a plan the assistant proposes and
+a person approves. Nothing else on the record changes, and no device is reached.
+
+**Preview.** Choose the status and press **Set status…**. Its card draws below the record. It
+writes nothing.
+1. **Read the record.** Read: NetBox's device named exactly as the device. A device the
+   network's inventory lacks, a status NetBox does not name, no record, several records of that
+   name, or a record that cannot be read is refused, naming which. A record already at that
+   status is refused too: there is nothing to write.
+2. **Bind a one-time confirmation** to a hash of the write and of the status the record holds
+   now. It is valid for 5 minutes and usable once.
+3. **Draw the preview.** The write by object and id, the status now and the status set, and the
+   gates.
+
+**Confirm and apply.** **Set status** confirms as the verified person. A service or an
+unverified caller is refused before anything is read.
+1. **The permit box and the master switch**, as for the import.
+2. **Hold the network.** One NetBox writer per network: an import or removal running for it
+   refuses this, naming who.
+3. **The confirmation is consumed**, and the record is read again. If its status changed since
+   the preview, the refusal names both hashes and the status now, and nothing is written.
+4. **Write.** One PATCH of the record's status, through the write gate with this confirmation
+   as its authority. Recorded: the status before, in the modification record.
+5. **Read back.** Read: the record. It must hold the status set, or the result says it did not
+   land.
+6. **The result is recorded** in the card's job record: who confirmed it, when, the status
+   before and after, and what NetBox read back. It is drawn in place.
+
+**From a plan.** The assistant may propose a change whose step is **netbox-status** (a device
+and a status). The plan's preview runs step 1 above and draws the write; the person approves
+the plan once by its hash, and the step reads the record again (refused if it moved), writes
+through the same code, and reads back. The master switch must already be on: a plan never turns
+it on.
+
 ## The import: confirm and apply {#apply}
 
 1. **The permit box, if ticked.** Recorded: `netbox_allow_writes` turned on, as a saved

@@ -73,6 +73,25 @@ def modifications(list_name: str, obj_id: int) -> dict:
     return {"count": len(rows), "last": rows[-1] if rows else None, "error": ""}
 
 
+def record_by_name(session, base: str, host: str) -> tuple:
+    """NetBox's device record named exactly *host*: ``("ok", record)``, ``("absent", None)``,
+    ``("several", words)`` naming each id, or ``("unreadable", words)``. The one lookup of a
+    device's record by its name: the NetBox tab's and Set status's (`netbox_ops.status_facts`).
+    """
+    try:
+        r = session.get(f"{base}/api/{ENDPOINT}/", params={"name": host}, timeout=15)
+        r.raise_for_status()
+        hits = [d for d in r.json().get("results") or [] if d.get("name") == host]
+    except Exception as exc:                          # noqa: BLE001 (said by the caller)
+        return "unreadable", f"NetBox could not be asked for {host}: {exc}"
+    if not hits:
+        return "absent", None
+    if len(hits) > 1:
+        return "several", (f"NetBox holds {len(hits)} devices named {host} "
+                           f"(ids {', '.join(str(d.get('id')) for d in hits)})")
+    return "ok", hits[0]
+
+
 def for_device(ref, dev: dict) -> dict:
     """The NetBox tab's view: three reads of NetBox (the device by exact name,
     and two counts) plus NMAS's own records. Never raises; NetBox unreadable is
@@ -86,21 +105,16 @@ def for_device(ref, dev: dict) -> dict:
     if not ok:
         view["configured"] = False
         return view
-    try:
-        r = session.get(f"{base}/api/{ENDPOINT}/", params={"name": host}, timeout=15)
-        r.raise_for_status()
-        hits = [d for d in r.json().get("results") or [] if d.get("name") == host]
-    except Exception as exc:                          # noqa: BLE001
-        view["errors"].append(f"NetBox could not be asked for {host}: {exc}")
+    state, d = record_by_name(session, base, host)
+    if state == "unreadable":
+        view["errors"].append(d)
         return view
-    if not hits:
+    if state == "absent":
         view["absent"] = True
         return view
-    if len(hits) > 1:
-        view["errors"].append(f"NetBox holds {len(hits)} devices named {host} "
-                              f"(ids {', '.join(str(d.get('id')) for d in hits)}), so none is drawn")
+    if state == "several":
+        view["errors"].append(f"{d}, so none is drawn")
         return view
-    d = hits[0]
     view["record"] = {
         "id": d.get("id"), "status": _name(d.get("status")),
         "role": _name(d.get("role") or d.get("device_role")),

@@ -67,6 +67,9 @@ def run_card(job: dict, progress) -> dict:
     elif op == "free":
         # Free reads the retired record and its addresses (C1504); it names no phase.
         steps, current = (("read", "The retired record, read"), ("preview", "The preview")), 0
+    elif op == "status":
+        # Set status reads the device's record (C4422); it names no phase.
+        steps, current = (("read", "The device's record, read"), ("preview", "The preview")), 0
     elif state == "previewing":
         steps = tuple((k, w + (" read and planned" if k == "devices" else ""))
                       for _ph, k, w in PHASES) + (("preview", "The preview"),)
@@ -167,7 +170,8 @@ def history(list_name: str) -> dict:
 
 
 def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
-                  device: str = "", holder: int = 0, address: str = "") -> str:
+                  device: str = "", holder: int = 0, address: str = "",
+                  status: str = "") -> str:
     """Start a preview job; its id. *confirm* is who would confirm, read in the request.
     *device* scopes an import to one device of the list (C1344); the job keeps it, so its
     confirm recomputes the same plan. Free (``free``, C1504) previews freeing *address* (the
@@ -176,34 +180,42 @@ def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
     from modules import netbox_ops, op_progress
     from modules.outbound import mask_payload
     from modules.preview_confirm import (netbox_forget_preview, netbox_free_preview,
-                                         netbox_import_preview, netbox_removal_preview)
+                                         netbox_import_preview, netbox_removal_preview,
+                                         netbox_status_preview)
 
     job_id = new_id()
-    device = device if operation in ("import", "free") else ""
+    device = device if operation in ("import", "free", "status") else ""
     label = "every network" if operation == "import_all" else (
         f"{device} in {list_name}" if device else list_name)
     op_progress.start(job_id, "previewed for " + {"remove": "removal",
                                                   "forget": "stopping tracking",
-                                                  "free": "freeing an address"}.get(
+                                                  "free": "freeing an address",
+                                                  "status": "setting a status"}.get(
                                                       operation, "import"),
                       f"NetBox ({label})", actor=actor)
     op_progress.on_phase(job_id, _announce)           # THE stepper redraws as the phase moves
     scope = {"device": device} if device else {}
     if operation == "free":
         scope.update(holder=holder, address=address)
+    if operation == "status":
+        scope.update(status=status)
     _write(job_id, {"state": "previewing", "operation": operation, "list": list_name,
                     "actor": actor, **scope})
 
     def _run():
         try:
             d = netbox_ops.dry_run(operation, list_name, actor, progress_id=job_id,
-                                   device=device, holder=holder, address=address)
+                                   device=device, holder=holder, address=address,
+                                   status=status)
             extra = {}
             if operation == "remove":
                 # v2's Remove card offers Stop tracking beside it (C954).
                 pv = netbox_removal_preview(d, confirm, forget_offered=FORGET_CONTROL)
             elif operation == "forget":
                 pv = netbox_forget_preview(d, confirm)
+            elif operation == "status":
+                pv = netbox_status_preview(d, confirm)
+                extra = {"record": d.get("record") or {}}
             elif operation == "free":
                 pv = netbox_free_preview(d, confirm)
                 extra = {"holder_name": (d.get("holder") or {}).get("name", "")}
@@ -368,6 +380,37 @@ def free(job_id: str, data: dict, actor: str) -> dict:
         log.error("netbox_jobs: the record of freeing %s could not be written: %s",
                   job.get("address"), exc)
         return dict(record, id=job_id, freed=netbox_free_result(
+            row, {"ok": False, "error": f"the job record could not be written: {exc}"}))
+    _announce()
+    return read(job_id)
+
+
+def set_status(job_id: str, data: dict, actor: str) -> dict:
+    """Confirm the previewed Set status *job_id* (C4422) and run it in the request
+    (`netbox_ops.set_status`: bound to the preview's hash, through the write gate, read back).
+    Its record is this job's: who confirmed it, when, the status before and after, and what
+    NetBox read back (the PATCH's before is in the modification record too). Raises
+    `netbox_ops.Refused`."""
+    from modules import netbox_ops
+    from modules.preview_confirm import netbox_status_result
+
+    job = read(job_id)
+    if job.get("state") != "previewed" or job.get("operation") != "status":
+        raise netbox_ops.Refused({"ok": False, "error": "that preview is not one ready to "
+                                  "confirm: preview again"}, 409)
+    result = netbox_ops.set_status(job["list"], job.get("device") or "", job.get("status") or "",
+                                   dict(data, token=job.get("token", "")), actor)
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    row = dict(result, actor=actor, at=at)
+    record = dict(_confirmed(job, actor), state="imported" if result.get("ok") else "failed",
+                  token="", set_at=at, status_record=result)
+    try:
+        _write(job_id, dict(record, set_result=netbox_status_result(row)))
+    except OSError as exc:
+        # Its record not written is drawn as such (C1221): this answer is all that holds it.
+        log.error("netbox_jobs: the record of setting %s's status could not be written: %s",
+                  job.get("device"), exc)
+        return dict(record, id=job_id, set_result=netbox_status_result(
             row, {"ok": False, "error": f"the job record could not be written: {exc}"}))
     _announce()
     return read(job_id)

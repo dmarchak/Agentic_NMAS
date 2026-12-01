@@ -25,7 +25,12 @@ log = logging.getLogger(__name__)
 #: Pseudo-list name for the all-lists import, so a token issued for it cannot be replayed
 #: against a single named list.
 ALL_LISTS = "__all_lists__"
-OPERATIONS = ("import", "import_all", "remove", "forget", "free")
+OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status")
+
+#: A NetBox device's statuses, as NetBox names them (`dcim.choices.DeviceStatusChoices`), each
+#: with its label: Set status (C4422) takes exactly one.
+STATUSES = {"active": "Active", "offline": "Offline", "planned": "Planned", "staged": "Staged",
+            "failed": "Failed", "inventory": "Inventory", "decommissioning": "Decommissioning"}
 
 
 class Refused(Exception):
@@ -320,8 +325,138 @@ def free(list_name: str, device: str, holder_id: int, address: str, data: dict, 
             409) from None
 
 
+def status_facts(list_name: str, device: str, status: str) -> dict:
+    """Set status's plan (C4422; the operator, 2026-12-01: "we need a way for Mercury and the AI
+    assistant to at least update netbox statuses"): *device* of *list_name*'s inventory, its
+    NetBox record found by its exact name (`device_netbox.record_by_name`, the NetBox tab's
+    lookup), and that record's status set to *status* (one of `STATUSES`). ``{"device",
+    "record": {"id", "name", "status"}, "status", "plan"}``; the plan holds the record's status
+    now, so a status a person changes after the preview moves its hash. Raises `Refused`,
+    naming both operands, for a device the inventory lacks, a status NetBox does not name,
+    NetBox unreadable, no record or several, and a record already at *status*. Reads only."""
+    from modules.device_netbox import _name, record_by_name
+    from modules.netbox_client import _nb_ready
+
+    if status not in STATUSES:
+        raise Refused({"ok": False, "error": f"{str(status)[:40]!r} is not a NetBox device "
+                       f"status: one of {', '.join(STATUSES)}"}, 400)
+    name, devices = list_devices(list_name)
+    if name is None:
+        raise Refused({"ok": False, "error": f"there is no network {list_name!r}"}, 404)
+    if not any(d.get("hostname") == device for d in devices or ()):
+        raise Refused({"ok": False, "error": f"{list_name}'s inventory holds no device named "
+                       f"{str(device)[:64]!r}"}, 404)
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
+    state, record = record_by_name(session, base, device)
+    if state == "unreadable":
+        raise Refused({"ok": False, "error": f"{record}: its status is unknown, and an unknown "
+                       "status is never overwritten"}, 502)
+    if state == "absent":
+        raise Refused({"ok": False, "error": f"NetBox holds no device named {device}: Import "
+                       "into NetBox… records it first"}, 404)
+    if state == "several":
+        raise Refused({"ok": False, "error": f"{record}: which one to set is not known"}, 409)
+    now = _status_of(record)
+    rid = record.get("id")
+    if now == status:
+        raise Refused({"ok": False, "error": f"{device}'s NetBox record (device {rid}) is "
+                       f"{STATUSES.get(now, now)} already: nothing to write"}, 409)
+    return {"device": device,
+            "record": {"id": rid, "name": record.get("name") or device, "status": now,
+                       "site": _name(record.get("site"))},
+            "status": status,
+            # The status now is in the update's name, which the plan's hash covers
+            # (`netbox_authz.compute_plan_hash`: endpoint, name, id and payload), so a status
+            # changed after the preview moves the hash and the confirm is refused.
+            "plan": {"updates": [{"endpoint": "dcim/devices", "id": rid,
+                                  "name": f"{device} (status {now or 'none'})",
+                                  "before": {"status": now},
+                                  "payload": {"status": status}}]}}
+
+
+def _status_of(record: dict) -> str:
+    from modules.netbox_client import _status_value
+
+    return _status_value(record) or ""
+
+
+def write_status(list_name: str, facts: dict, actor: str, authority: str) -> dict:
+    """Set status's write (C4422), the one home both entry points share (the NetBox tab's
+    confirm, `set_status`, and a plan's step, `plan_engine`): *facts*' record PATCHed through
+    the write gate (`_nb_patch`: the master switch, its before in the modification record) as
+    *actor* on *authority*, then read back. Run inside the caller's `list_writer`.
+    ``{"ok", "list", "device", "record", "from", "to", "now", "error"}``."""
+    from modules import netbox_guard as nbg
+    from modules.netbox_client import _nb_patch, _nb_read_by_id, _nb_ready
+
+    rec = facts["record"]
+    out = {"ok": False, "list": list_name, "device": facts["device"], "record": rec,
+           "from": rec.get("status") or "", "to": facts["status"], "now": None, "error": ""}
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        out["error"] = f"NetBox could not be reached: {err}"
+        return out
+    try:
+        with nbg.for_list(list_name, actor=actor, authority=authority):
+            _nb_patch(session, base, f"dcim/devices/{rec['id']}/", {"status": facts["status"]})
+    except Exception as exc:                          # noqa: BLE001 (said in the result)
+        log.exception("netbox_ops: setting %s's NetBox status failed", facts["device"])
+        out["error"] = str(exc)
+    state, back = _nb_read_by_id(session, base, "dcim/devices", rec["id"])
+    if state == "ok":
+        out["now"] = _status_of(back)
+        if not out["error"] and out["now"] != facts["status"]:
+            out["error"] = (f"NetBox read back {out['now'] or 'no status'} on device "
+                            f"{rec['id']}, not {facts['status']}: the write did not land")
+    else:
+        out["error"] = out["error"] or (f"the read-back of NetBox device {rec['id']} failed "
+                                        f"({back}): whether its status changed is unknown")
+    out["ok"] = not out["error"]
+    return out
+
+
+def _status_moved(device: str):
+    def words(approved: str, now: str, plan: dict) -> str:
+        before = ((plan.get("updates") or [{}])[0].get("before") or {}).get("status")
+        return (f"{device}'s NetBox record changed since the preview: the preview's plan hashed "
+                f"{approved[:12]}, NetBox's now hashes {now[:12]} (its status now "
+                f"{before or 'unknown'}): preview again")
+    return words
+
+
+def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
+               where: str = "the device's NetBox tab") -> dict:
+    """Confirm and run Set status (C4422): one network writer held from the check to the
+    read-back, the confirm (`authorize`: the master switch, the token, `status_facts` again,
+    refusing a record that moved), then `write_status`. Raises `Refused` before anything is
+    written."""
+    from modules import netbox_guard as nbg
+
+    if not list_name:
+        raise Refused({"ok": False, "error": "list_name is required"}, 400)
+    read = {}
+
+    def recompute():
+        read["facts"] = status_facts(list_name, device, status)
+        return read["facts"]["plan"]
+    try:
+        with nbg.list_writer(list_name, f"setting {device}'s NetBox status", actor):
+            authorize(data, "status", list_name, recompute, actor,
+                      moved=_status_moved(device))
+            facts = read["facts"]
+            authority = (f"{where}'s one-time confirmation of setting {device}'s NetBox status "
+                         f"from {facts['record']['status'] or 'none'} to {status}, by {actor}")
+            return write_status(list_name, facts, actor, authority)
+    except nbg.NetBoxBusy as exc:
+        raise Refused({"ok": False, "busy": True, "error": (
+            f"Not set: {exc}. Nothing was written; confirm again once it finishes")},
+            409) from None
+
+
 def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
-            device: str = "", holder: int = 0, address: str = "") -> dict:
+            device: str = "", holder: int = 0, address: str = "", status: str = "") -> dict:
     """The preview's facts: ``{"ok", "list", "device"?, "device_count"?, "plan", "cables"?,
     "held"?, ...authorization}``, the raw dry run kept here (the caller masks what it draws).
     *device* scopes an import to one device of the list (C1344). A one-list import carries
@@ -333,6 +468,14 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
 
     if operation not in OPERATIONS:
         raise Refused({"ok": False, "error": f"no operation {operation!r}"}, 404)
+    if operation == "status":
+        if not configured():
+            raise Refused({"ok": False, "error": "NetBox is not configured — set URL and API "
+                           "token first."}, 400)
+        from modules.netbox_guard import writes_allowed
+        facts = status_facts(list_name, device, status)
+        return {"ok": True, "list": list_name, **facts, "writes_allowed": writes_allowed(),
+                **authorization_for("status", list_name, facts["plan"])}
     if operation == "free":
         if not configured():
             raise Refused({"ok": False, "error": "NetBox is not configured — set URL and API "

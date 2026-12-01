@@ -45,7 +45,7 @@ REASON = "the link is described at both ends"
 #: read from the code it checks).
 CHANGE = "change"
 ADMITTED = ("intent-edit", "intent-deploy", "intent-description", "dhcp-reservation",
-            "ztp-create")
+            "ztp-create", "netbox-status")
 #: A change of two steps, an interface's description at each end of a link (the host's own
 #: interfaces: s1's Gi0/1, r2's GigabitEthernet1).
 STEPS = [{"operation": "intent-description",
@@ -143,7 +143,7 @@ class TestTheNevers:
         said = _steps_check(steps)
         assert said == ("a list whose step 1 names an operation that is not one a change "
                         "admits (intent-edit, intent-deploy, intent-description, "
-                        "dhcp-reservation and ztp-create)"), said
+                        "dhcp-reservation, ztp-create and netbox-status)"), said
         plan, why = assistant.plan_of(_v4(plan=_asked(steps=steps)))
         assert plan is None and why.startswith("its plan is refused: change's parameter "
                                                "steps is 1 to 10 steps"), why

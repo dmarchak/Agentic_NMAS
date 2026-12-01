@@ -28,7 +28,13 @@ template and its tests 2026-10-21, no capture or board shot.
 Templates compared: templates/v2/netbox.html, templates/v2/_netbox_job.html
 Compared again 2026-11-26 (Stage 5 step 6): the page opens with C's sentence, the connection's stored health in Settings' own words ("NetBox does not answer.", "NetBox is not set up." with where to set it), which replaces the notice inside the Connection card; Connection and Networks are sections, no box. One deviation logged (Stage 5 step 6: NetBox's sentence). Templates sha256 before:
 `e3f8d445492d10a6b1d8ce3c47e9c057d6df958b33f6e13bb004179bba774a57`.
-Templates sha256: `b04c1f241c5cb5a08be9ae540b2a7c8d4bb6bb468a6bfff3528af6ae4ea4e2c2`
+Compared again 2026-12-01 (C4422): the job card gains Set status (a device's NetBox status,
+started from the device's NetBox tab): its title "Set <device>'s NetBox status", its preview's
+read in words, and its confirm Set status (busy as Setting…), drawn by the template and
+tests/test_netbox_status.py, no capture or board shot. One deviation logged (Set status… on a
+device's NetBox tab). Templates sha256 before:
+`b04c1f241c5cb5a08be9ae540b2a7c8d4bb6bb468a6bfff3528af6ae4ea4e2c2`.
+Templates sha256: `f27fbf25e1591df0b7dfe1282375c97b043c09604dae333ea7796a78f7937c07`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan, named).
@@ -55,4 +61,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Stop tracking instead… (NetboxStopTracking) | its own preview: deletes nothing in NetBox, Mercury forgets N objects it created, each named, counts by type, where the data survives; Stop tracking the one confirm | "Stop tracking instead…" under Remove's card with its line; its preview lists each object forgotten, Forgets 10 and By type, "Deletes in NetBox 0", its gates, What it does not do naming where the data survives, and Stop tracking with "How does stopping tracking work?" (W3 capture 25; not confirmed in either walk) | **same** |
 | Removals column | removals recorded per network | "none" for both networks; a network with removals links "N recorded", opening the removal record in the job slot (compared by the template and `_netbox_removals.html`; neither walk had one) | **same** |
 | Free an address a retired record holds (C1504) | not drawn: no board drew it; drawn under the operating mode | on an import's preview, a warning per device address a Decommissioning record holds ("<address> is held by <record> (NetBox device N, Decommissioning)…") with Free <address> from <record>…; its own preview in the same card, headed "Free <address> in NetBox from <record>", each write by object and id, Record, Status, Address, Deletes, Unassigns and Plan hash, its gates, and Free <address> (busy Freeing…) behind the same writes box; its result in place, then Preview the import of <device> again… (compared by the template and tests/test_free_held_address.py, no capture) | **deviation** (log: NetBox: an import's preview offers Free <address> from <record>… (C1504)) |
+| Set a device's NetBox status (C4422) | not drawn: no board drew it; drawn under the operating mode | started from the device's NetBox tab (a Status select and Set status…), the job card titled "Set r9's NetBox status", its preview naming the status now and the status set and the one write, and its confirm Set status (busy as Setting…), the permit box as Free's; its result the status NetBox read back (compared by the template and tests/test_netbox_status.py) | **deviation** (log: Set status… on a device's NetBox tab) |
 | Phone width | not drawn | the cards stacked; the Networks table in its own scroll, Last import a narrow column, and the second (i) beside Remove from NetBox… cut at the screen's edge (W2 capture 10; C1043) | **deviation** (log: NetBox: at phone width the second (i) is cut at the edge (C1043)) |

@@ -69,7 +69,9 @@ JOB_KIND = "plan"
 #: intent and its remote), through its own declared announcer (`invalidation.ANNOUNCERS`).
 ANNOUNCE_KEYS = ("privileged", "dhcp", "intent", "remote", "pending", "credentials", "in_progress",
                  # A deploy step's (C3646): what Deploy's own job announces at its end.
-                 "deploy_job", "device_state", "baselines", "drift", "rolled_back", "goldens")
+                 "deploy_job", "device_state", "baselines", "drift", "rolled_back", "goldens",
+                 # A NetBox status step's (C4422).
+                 "netbox")
 ANNOUNCER = "plan"
 #: The most steps a plan holds.
 MOST_STEPS = 10
@@ -578,6 +580,94 @@ def _description_apply(network: str, p: dict, confirmed: str, *, actor: str,
             f"committed, and {p['device']}'s intent read back does not hold the description")}
     return {"ok": True, "outcome": "done", "receipt": receipt, "words": (
         f"{p['device']} {p['interface']}'s description committed to intent, read back")}
+
+
+# ── A device's NetBox status (C4422) ────────────────────────────────────────────────────────
+
+def _netbox_status_refusal(value) -> str:
+    from modules.netbox_ops import STATUSES
+
+    return "" if isinstance(value, str) and value in STATUSES else "not one of NetBox's statuses"
+
+
+NETBOX_STATUS = Param("status", "one of NetBox's device statuses: active, offline, planned, "
+                                "staged, failed, inventory or decommissioning",
+                      _netbox_status_refusal)
+
+
+def _list_name(network: str) -> str:
+    from modules.nsot import listref
+
+    return listref.resolve(network).name
+
+
+def _netbox_status_preview(network: str, p: dict) -> dict:
+    """Set status's own preview (`netbox_ops.status_facts`, the NetBox tab's): the device's
+    NetBox record and its status now. Refused while NetBox writes are off: a plan never turns
+    the master switch on (the tab's confirm may, with its permit box). Writes nothing."""
+    from modules import netbox_ops
+    from modules.netbox_guard import writes_allowed
+
+    if not netbox_ops.configured():
+        return {"ok": False, "refused": "NetBox is not configured (Settings › Installation › "
+                                        "Connections)"}
+    try:
+        facts = netbox_ops.status_facts(_list_name(network), p["device"], p["status"])
+    except netbox_ops.Refused as exc:
+        return {"ok": False, "refused": exc.payload.get("error") or str(exc)}
+    if not writes_allowed():
+        return {"ok": False, "refused": (
+            "NetBox writes are off for every network (Writes allowed, on Settings › "
+            "Installation › Connections, NetBox connection): a plan never turns them on; turn "
+            "them on there, or use Set status… on the device's NetBox tab, whose confirm may")}
+    rec, was = facts["record"], netbox_ops.STATUSES.get(facts["record"]["status"],
+                                                        facts["record"]["status"] or "none")
+    to = netbox_ops.STATUSES[p["status"]]
+    return {"ok": True, "hash": _digest(facts["plan"]),
+            "drawn": {"title": f"{p['device']} in NetBox: status {was} → {to}",
+                      "change": f"NetBox device {rec['id']}'s status, from {was} to {to}",
+                      "checks": [f"NetBox device {rec['id']} read: named {p['device']}, "
+                                 f"status {was}", "NetBox writes are on"],
+                      "not_done": ["only the record's status changes: no device is reached "
+                                   "and nothing in git changes"]}}
+
+
+def _netbox_status_apply(network: str, p: dict, confirmed: str, *, actor: str,
+                         reason: str) -> dict:
+    """Set status's own write (`netbox_ops.write_status`, the one home the tab's confirm shares),
+    on the record previewed (refused if its status moved), holding the network's NetBox writer;
+    verified by reading the record back; recorded in Mercury's modification record."""
+    from modules import netbox_guard as nbg
+    from modules import netbox_ops
+
+    list_name = _list_name(network)
+    try:
+        with nbg.list_writer(list_name, f"setting {p['device']}'s NetBox status", actor):
+            try:
+                facts = netbox_ops.status_facts(list_name, p["device"], p["status"])
+            except netbox_ops.Refused as exc:
+                return {"ok": False, "outcome": "moved", "receipt": {}, "words": (
+                    f"{p['device']}'s NetBox record is not the one approved "
+                    f"({exc.payload.get('error') or exc}): nothing was written")}
+            if _digest(facts["plan"]) != confirmed:
+                return {"ok": False, "outcome": "moved", "receipt": {}, "words": (
+                    f"{p['device']}'s NetBox record moved since the plan was approved "
+                    f"(approved {confirmed}, now {_digest(facts['plan'])}): nothing was "
+                    "written")}
+            authority = (f"a plan approved by {actor} by its hash: set {p['device']}'s NetBox "
+                         f"status to {p['status']}" + (f" ({reason})" if reason else ""))
+            got = netbox_ops.write_status(list_name, facts, actor, authority)
+    except nbg.NetBoxBusy as exc:
+        return {"ok": False, "outcome": "refused", "receipt": {},
+                "words": f"not set: {exc}; nothing was written"}
+    receipt = {"netbox_device": facts["record"]["id"], "from": got.get("from"),
+               "to": got.get("to"), "read_back": got.get("now")}
+    if not got.get("ok"):
+        return {"ok": False, "outcome": "failed", "receipt": receipt,
+                "words": got.get("error") or "the status was not set"}
+    return {"ok": True, "outcome": "done", "receipt": receipt, "words": (
+        f"{p['device']}'s NetBox status set to {netbox_ops.STATUSES[p['status']]}, read back "
+        "from NetBox; its before in the modification record")}
 
 
 #: Add device by ZTP, its words a plan says (C3078's tier 3, the operator, 2026-11-14).
@@ -1556,6 +1646,11 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
              optional=("remove", "incident", "proposal"), as_person=True, candidate=True,
              job_announcer="deploy-job", attempt_params=(("remove", "set"), ("program", "one")),
              attempt_of=_deploy_attempt),
+    # C4422 (the operator, 2026-12-01): a device's NetBox status, the NetBox tab's own write.
+    StepKind("netbox-status", "Set a device's NetBox status (its NetBox record's status alone; "
+                              "NetBox writes must be on)",
+             (DEVICE, NETBOX_STATUS), _netbox_status_preview, _netbox_status_apply,
+             "netbox_v2.confirm", announces=("netbox",)),
 ) + _catalog_kinds()})
 
 
@@ -1666,10 +1761,10 @@ INCIDENT_FIX = "incident-fix"
 #: operation is an incident's fix, never a change's.
 CHANGE = "change"
 CHANGE_ADMITTED = ("intent-edit", "intent-deploy", "intent-description", "dhcp-reservation",
-                   "ztp-create")
+                   "ztp-create", "netbox-status")
 CHANGE_STEPS = Param("steps", f"1 to {MOST_STEPS} steps, in order, each exactly {{operation, "
                               "params}: one of intent-edit, intent-deploy, intent-description, "
-                              "dhcp-reservation or ztp-create, its params held to its step "
+                              "dhcp-reservation, ztp-create or netbox-status, its params held to its step "
                               "kind's schema", _change_steps_refusal)
 
 

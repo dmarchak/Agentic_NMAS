@@ -66,6 +66,16 @@
     <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Import into NetBox…</span><span class="op-busy">Starting the dry run…</span></button>{{ how('netbox-import', 'preview', compact=True, op='importing a device') }}</span>
   </form>
   {%- endif %}
+  {%- if nb.record %}
+  <form class="inline nb-status" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
+    <input type="hidden" name="operation" value="status"><input type="hidden" name="list" value="{{ list_name }}"><input type="hidden" name="device" value="{{ device.hostname }}">
+    <label class="set-label" for="nb-status-{{ device.hostname }}">Status</label>
+    <select id="nb-status-{{ device.hostname }}" name="status">
+      {%- for value, label in statuses.items() %}<option value="{{ value }}"{% if value == nb.record.status|lower %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Set status…</span><span class="op-busy">Reading the record…</span></button>{{ how('netbox-import', 'set-status', compact=True, op='setting a status') }}</span>
+  </form>
+  {%- endif %}
   <p class="muted nb-limits">Read from NetBox and {{ brand.short }}'s own records. Import into NetBox… previews the import of {{ device.hostname }} alone against the real NetBox and is confirmed once; removing is the NetBox page's own (the sidebar's NetBox: Remove from NetBox…), behind its preview and one-time confirmation.</p>
 </section>
 {%- if not refetch %}
