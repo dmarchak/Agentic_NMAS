@@ -3361,7 +3361,12 @@ def _plans(client, _lab, mp):
     steps = [{"n": n, "kind": "intent-description", "words": "Set an interface's description",
               "params": {}, "ok": True, "hash": "ab" * 8, "refused": "",
               "drawn": {"title": f"edge{n} Gi1", "change": "description set",
-                        "not_done": ["deploys nothing"]}} for n in (1, 2)]
+                        "not_done": ["deploys nothing"],
+                        # An intent change drawn as its diff (C4411), on the second step.
+                        **({"lines": [("@", "routing.ospf.1.settings"),
+                                      ("+", "max-metric router-lsa"),
+                                      (" ", "3 lines unchanged")]} if n == 2 else {})}}
+             for n in (1, 2)]
     mp.setattr(plan_engine, "preview", lambda *a, **k: {
         "ok": True, "plan": "describe-link", "title": "Describe the link", "words": "both ends",
         "params": {}, "steps": steps, "hash": "cd" * 8, "refused": "", "code": ""})

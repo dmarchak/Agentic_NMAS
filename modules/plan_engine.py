@@ -1049,6 +1049,44 @@ def _value_words(value) -> str:
     return text if len(text) <= 80 else text[:77] + "..."
 
 
+def _one_line(value) -> str:
+    """One value of a change as a diff line's text: a string as it is, anything else as
+    compact JSON."""
+    return value if isinstance(value, str) else json.dumps(value, sort_keys=True, default=str)
+
+
+def _change_lines(changes: list) -> list:
+    """An intent patch as a diff a person reads (the operator, 2026-12-01: "present intent
+    changes as a diff"; the card drew "path from [the whole list] to [the whole list]", cut at
+    80 characters, so the one line a drain adds was hidden): ``[(sign, text)]``, the shape
+    DHCP's previews draw (`op-diff`). Per change, its path (``@``); for a list, each item
+    removed (``-``) and added (``+``) in order, and how many stay (`` ``); for any other value,
+    the old (``-``, none when absent) and the new (``+``, none when removed). Masked by the
+    caller. Reads nothing."""
+    from modules.nsot import bulk_intent as B
+
+    out = []
+    for c in changes:
+        out.append(("@", ".".join(c["path"])))
+        before, after = c["before"], c["after"]
+        if isinstance(before, list) or isinstance(after, list):
+            old = [] if B._is_absent(before) else list(before or [])   # noqa: SLF001
+            new = [] if B._is_absent(after) else list(after or [])     # noqa: SLF001
+            keys_new = [_one_line(i) for i in new]
+            keys_old = [_one_line(i) for i in old]
+            out += [("-", k) for k in keys_old if k not in keys_new]
+            out += [("+", k) for k in keys_new if k not in keys_old]
+            kept = sum(1 for k in keys_new if k in keys_old)
+            if kept:
+                out.append((" ", f"{kept} line{'s' if kept != 1 else ''} unchanged"))
+            continue
+        if not B._is_absent(before):                                   # noqa: SLF001
+            out.append(("-", _one_line(before)))
+        if not B._is_absent(after):                                    # noqa: SLF001
+            out.append(("+", _one_line(after)))
+    return out
+
+
 def _masked(text: str) -> str:
     from modules.redact import redact_text
 
@@ -1186,6 +1224,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
                 "change": _masked("; ".join(
                     f"{'.'.join(c['path'])} from {_value_words(c['before'])} to "
                     f"{_value_words(c['after'])}" for c in changes)),
+                "lines": [(sign, _masked(text)) for sign, text in _change_lines(changes)],
                 "diff": _masked(doc_diff), "render": _masked(shown.get("vs_intent") or ""),
                 "device_keeps": keeps,
                 "checks": [f"intent's version {base[:12]}, the one patched",

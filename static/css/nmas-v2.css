@@ -2112,6 +2112,10 @@ select { max-width: 100%; }
 .op-diff .op-ctx { color: var(--ink-2); }
 .op-diff .op-add { color: var(--ok); font-weight: 500; }
 .op-diff .op-del { color: var(--danger); font-weight: 500; }
+/* A plan's intent change (the operator, 2026-12-01): each path a heading line, in the ink's own
+   colour, above the lines it removes and adds. */
+.op-diff .plan-diff-path { color: var(--ink); font-weight: 600; }
+.plan-diff { margin: 6px 0 4px; white-space: pre-wrap; }
 /* C2700: a program line's depth inside its section, drawn as a guide per level before its own
    leading spaces. Generated content only: nothing here is the line's text, copied or sent. */
 .op-diff .op-nest { color: var(--ink-3); font-weight: 400; user-select: none; }

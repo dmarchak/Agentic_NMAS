@@ -144,6 +144,38 @@ class TestTheIntentChange:
                  if ln.startswith("+") and ln.rstrip().endswith("- max-metric router-lsa")]
         assert len(added) == 2, s["drawn"]["diff"]
 
+    def test_the_card_draws_the_change_as_its_diff_never_two_whole_lists(self, scoped):
+        """The operator, 2026-12-01 ("present intent changes as a diff"): the step drew
+        "routing.ospf.1.settings from [the whole list] to [the whole list, ...]", cut at 80
+        characters, so the one line a drain adds was hidden. Each path, then only the lines it
+        removes and adds, and how many stay; a single value as its old and new; on the card."""
+        import yaml
+        from flask import render_template
+
+        from modules.nsot import hostvars
+        text, _s = hostvars.committed_at_head(scoped["repo"], "r2")
+        ospf = yaml.safe_load(text)["routing"]["ospf"][0]
+        drain = {"path": f"routing.ospf.{ospf['process']}.settings", "before": ospf["settings"],
+                 "after": ospf["settings"] + ["max-metric router-lsa"]}
+        got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(drain, RENAME)))
+        assert got["ok"], got["refused"]
+        (s,) = got["steps"]
+        kept = len(ospf["settings"])
+        assert s["drawn"]["lines"] == [
+            ("@", f"routing.ospf.{ospf['process']}.settings"),
+            ("+", "max-metric router-lsa"),
+            (" ", f"{kept} line{'s' if kept != 1 else ''} unchanged"),
+            ("@", f"{GI2}.description"), ("-", DESC), ("+", DESC + " (plan)")], s["drawn"]
+        import app as A
+        with A.app.test_request_context("/"):
+            html = render_template("v2/_plan_card.html", c={
+                "card": "k", "list": "Lab",
+                "preview": dict(got, title="A change", words="as planned")})
+        diff = html[html.index("data-plan-diff"):html.index("</pre>", html.index("data-plan-diff"))]
+        assert '<span class="op-add">+ max-metric router-lsa</span>' in diff, diff
+        assert f'<span class="op-del">- {DESC}</span>' in diff, diff
+        assert "from [" not in html[html.index('data-plan-step="1"'):], "no two whole lists"
+
     def test_a_yaml_patch_is_the_same_patch(self, scoped):
         """The assistant's parameters are text: the patch's YAML is held as the list it says."""
         text = (f"- path: {GI2}.description\n  before: {DESC}\n  after: {DESC} (plan)\n")

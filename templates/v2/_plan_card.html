@@ -58,7 +58,13 @@
   <p><strong>{{ P.title }}, on {{ c.list }}.</strong> {{ P.words }}: {{ P.steps | length }} step{{ 's' if P.steps | length != 1 }}, run in order, each through its own operation; the first that does not pass stops the plan, and nothing is retried.</p>
   <ol class="small plan-program">
     {%- for s in P.steps %}
-    <li data-plan-step="{{ s.n }}"><strong>{{ s.words }}</strong>{% if s.drawn.title %}: {{ s.drawn.title }}{% endif %}{% if s.drawn.change %}. {{ s.drawn.change }}{% endif %}
+    {#- An intent change is drawn as its diff (the operator, 2026-12-01: "present intent changes
+        as a diff"): each path, then the lines it removes and adds, as DHCP's previews draw
+        theirs (`plan_engine._change_lines`); any other step keeps its words. -#}
+    <li data-plan-step="{{ s.n }}"><strong>{{ s.words }}</strong>{% if s.drawn.title %}: {{ s.drawn.title }}{% endif %}{% if s.drawn.lines %}.
+      <pre class="op-diff plan-diff" data-plan-diff>{% for sign, line in s.drawn.lines %}<span class="{{ {'+': 'op-add', '-': 'op-del', '@': 'plan-diff-path'}.get(sign, 'muted') }}">{{ line if sign in ('@', ' ') else sign ~ ' ' ~ line }}</span>{% if not loop.last %}
+{% endif %}{% endfor %}</pre>
+      {%- elif s.drawn.change %}. {{ s.drawn.change }}{% endif %}
       {%- if s.drawn.not_done %}<span class="muted"> ({{ s.drawn.not_done | join('; ') }})</span>{% endif %}</li>
     {%- endfor %}
   </ol>

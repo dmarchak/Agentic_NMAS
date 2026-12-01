@@ -8,7 +8,9 @@ Ask the toolbar's **Assistant** for something one of Mercury's plans does, givin
 needs ("reserve 192.0.2.50 for printer-3, MAC 00:11:22:33:44:55, in subnet 20"), or to make a
 change. When its answer names a plan, it says **Proposed for your approval** with the plan's
 title, and the plan's card opens in place at once: each step previewed by its own operation,
-and the plan's one hash. A plan the assistant names is only proposed. Mercury holds it to the
+and the plan's one hash. A change to a device's intent is drawn under its step as a diff: each
+path, then the lines it removes (red, `-`) and adds (green, `+`) and how many stay, a single
+value as its old and new. A plan the assistant names is only proposed. Mercury holds it to the
 plan's own schema first (a plan it has, exactly its parameters, each of its shape); anything
 else is refused, and nothing is drawn.
 
