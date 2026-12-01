@@ -1022,12 +1022,21 @@ def _cabled(cables: list, nodes: dict, phys: list) -> int:
     (`export._cable`'s ``{"a": [device, interface], "b": [...], "status", "label"}``). Returns
     how many were added."""
     joined = {frozenset((l["a"], l["b"])) for l in phys if not l.get("overlay")}
+    # A cable names its devices as NetBox does: a managed device's node is keyed by that name,
+    # an SDN switch's by its DPID with NetBox's name beside it (`_controller_layer`'s
+    # ``sdn.netbox``; the Lab 9 kit, 2026-12-01: the router's cable to SDNGroup1AristaSW2 was
+    # skipped, the switch's node keyed "of:…5257").
+    key_of = {k: k for k in nodes}
+    key_of.update({(v.get("sdn") or {}).get("netbox"): k for k, v in nodes.items()
+                   if (v.get("sdn") or {}).get("netbox") and (v.get("sdn") or {})["netbox"]
+                   not in nodes})
     added = 0
     for c in cables:
         try:
             (da, pa), (db, pb) = c["a"], c["b"]
         except (KeyError, TypeError, ValueError):
             continue
+        da, db = key_of.get(da, da), key_of.get(db, db)
         if da == db or da not in nodes or db not in nodes or c.get("status") == "planned":
             continue
         if frozenset((da, db)) in joined or nodes[da].get("overlay") or nodes[db].get("overlay"):

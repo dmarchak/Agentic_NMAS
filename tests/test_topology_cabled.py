@@ -35,6 +35,23 @@ def test_cabled_devices_are_drawn_on_their_cables_never_as_not_scraped():
     assert "isp-edge" not in g["nodes"], "a cable to a device not on the map is left out"
 
 
+def test_a_cable_to_an_sdn_switch_finds_its_node_by_netbox_s_name():
+    """The kit, 2026-12-01: SDNGroup1AristaSW2 is no device of lab9's inventory, so its node is
+    keyed by its DPID with NetBox's name beside it; the router's cable to its Ethernet17 was
+    skipped and the router stayed apart."""
+    key = "of:0000001c73585257"
+    nodes = {"SDNGroup1Router": {"managed": True},
+             key: {"managed": False, "sdn": {"dpid": 0x1C73585257,
+                                            "netbox": "SDNGroup1AristaSW2"}}}
+    phys = []
+    added = T._cabled([_cable("SDNGroup1AristaSW2", "Ethernet17", "SDNGroup1Router",
+                              "Gi0/0/1")], nodes, phys)
+    assert added == 1, phys
+    (l,) = phys
+    assert {l["a"], l["b"]} == {key, "SDNGroup1Router"}
+    assert {l["port_a"], l["port_b"]} == {"Ethernet17", "Gi0/0/1"}
+
+
 def test_a_measured_link_between_the_two_wins_over_the_cable():
     phys = [{"a": "SDNGroup1MGMTSwitch", "port_a": "Gi1/0/1", "b": "SDNGroup1Router",
              "port_b": "Gi0/0/0", "kind": "both", "state": "up", "reported_by": DEVS[:2]}]
