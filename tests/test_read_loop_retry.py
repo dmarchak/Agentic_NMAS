@@ -180,11 +180,12 @@ def test_prompt_v10_is_v9s_diet_with_v8s_read_lines():
     assert all(ln in v10 for ln in v9), "nothing of v9 dropped"
 
 
-def test_the_assistants_retry_pass_reads_pass_1s_cached_prefix_and_asks_2000_tokens():
-    """Under the cost diet (2026-11-29) the retry is one more call at the diet's price: its
-    system prefix (the prompt, the screens, the plans, the read set) is pass 1's byte for byte
-    and marked, so the provider's cache answers it, and it asks the pin's 2,000 tokens like
-    every assistant call; only its user turn differs (the pass's words and the reads)."""
+def test_the_assistants_retry_pass_reads_pass_1s_cached_prefix_and_asks_the_models_maximum():
+    """The retry is one more call whose system prefix (the prompt, the screens, the plans, the
+    read set) is pass 1's byte for byte and marked, so the provider's cache answers it, and it
+    asks the model's maximum like every assistant call (the operator, 2026-12-01: "Remove token
+    caps"; C4412); only its user turn differs (the pass's words and the reads)."""
+    from modules.ai import profiles
     from modules.ai import assistant, gateway, triggers
 
     feature = assistant.loop_feature([])
@@ -201,4 +202,5 @@ def test_the_assistants_retry_pass_reads_pass_1s_cached_prefix_and_asks_2000_tok
     assert bodies[1]["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert again[2][RL.PASS_PART] == RL.PASS_WORDS["again"] != first[2][RL.PASS_PART]
     assert "intrefaces" in again[2][RL.READS_PART], "the refusal rides in the user turn"
-    assert gateway.asked_tokens("claude-opus-5-5", 12_000, feature="assistant")[0] == 2000
+    assert gateway.asked_tokens("claude-opus-5-5", 12_000, feature="assistant")[0] == \
+        profiles.max_output("claude-opus-5-5")
