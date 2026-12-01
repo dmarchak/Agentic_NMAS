@@ -158,6 +158,22 @@ class TestTheIntentChange:
         for line in ("route-map PBR-RIGHT permit 10", "set ip next-hop 192.0.2.14", policy):
             assert line in render, (line, render[-2000:])
 
+    def test_a_new_access_list_is_planned_and_rendered(self, scoped):
+        """C4428: on r2's committed intent, a plan adding a new access list (IPv4 and IPv6)
+        previews, and the render sends it."""
+        changes = [
+            {"path": "acls.PBR-WEB-OUT", "before": {"__absent__": True},
+             "after": {"type": "extended",
+                       "entries": ["permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8"]}},
+            {"path": "acls.PBR-WEB6-OUT", "before": {"__absent__": True},
+             "after": {"type": "ipv6",
+                       "entries": ["permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888"]}}]
+        got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(*changes)))
+        assert got["ok"], got["refused"]
+        render = got["steps"][0]["drawn"]["render"]
+        assert "ip access-list extended PBR-WEB-OUT" in render, render[-1500:]
+        assert "permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8" in render
+
     def test_a_routing_process_is_found_by_its_number_ospf_and_ospfv3(self, scoped):
         """The assistant's drain plan (2026-12-01): r1's max-metric in OSPF and OSPFv3 was
         refused as "intent holds nothing (absent)" at `routing.ospf.1.settings`, since a list

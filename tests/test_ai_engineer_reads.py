@@ -667,3 +667,26 @@ def test_nothing_reads_a_missing_capability_to_act_on_it():
         named = named_in(*writer)
         assert named and named <= {"wanted", "record", "KIND_OPERATION", "KIND_READ"}, (
             writer, sorted(named))
+
+
+@pytest.mark.parametrize("words", ["ip route 8.8.8.8", "ip cef 203.0.113.9",
+                                   "ipv6 route 2001:4860:4860::8888", "ip bgp 203.0.113.9"])
+def test_the_assistant_looks_up_an_outside_destination_and_no_other_family_does(lab, words):
+    """C4427 (the operator, 2026-12-01: the assistant's `show ip route 8.8.8.8` was refused as
+    "not an address of the network", so it planned traffic to 8.8.8.8 without reading the
+    route): a scope that says `lookups_beyond` (the toolbar assistant's) looks up any unicast
+    address, IPv4 and IPv6; every other family's scope keeps the network's own (the control)."""
+    host = "r3"
+    beyond = dict(scope(), lookups_beyond=True)
+    assert R.command_refusal(f"show {words}", host, beyond) == ""
+    assert "is not an address of" in R.command_refusal(f"show {words}", host, scope())
+
+
+@pytest.mark.parametrize("words,said", [
+    ("ip route 224.0.0.5", "is not one unicast address"),
+    ("ipv6 route ff02::1", "is not one unicast address"),
+    ("ip route 0.0.0.0", "is not one unicast address"),
+])
+def test_even_the_assistant_looks_up_no_multicast_or_unspecified_address(lab, words, said):
+    beyond = dict(scope(), lookups_beyond=True)
+    assert said in R.command_refusal(f"show {words}", "r3", beyond)

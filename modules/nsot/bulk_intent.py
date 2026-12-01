@@ -154,26 +154,81 @@ def get_path(doc, path):
     return node
 
 
+#: Intent's lists of named items a change may add an item to (C4428, 2026-12-01: a plan adding
+#: a new access list `acls.PBR-WEB-OUT` was refused as "holds no item of that name", so no
+#: plan could create an ACL, a prefix list, a VLAN or a user). An absent one is made a list.
+#: An interface is never invented: it is hardware, or a logical interface the device makes.
+NEW_ITEM_LISTS = ("acls", "prefix_lists", "vlans", "users", "tracks", "vrfs", "ip_sla",
+                  "static_routes")
+#: The lists whose items a patch never invents.
+NEVER_INVENTED = ("interfaces",)
+
+
+def _new_item(parent_key: str, key) -> dict:
+    """A new item of the list *parent_key* named *key*: a VLAN or a track by its id, a
+    routing process by its number, any other by its name."""
+    if parent_key in ("vlans", "tracks") and str(key).isdigit():
+        return {"id": int(key)}
+    if parent_key in ("ospf", "ospfv3", "rip", "ripng"):
+        return {"process": str(key)}
+    return {"name": str(key)}
+
+
 def set_path(doc, path, value) -> bool:
-    """Set (or, for ABSENT, delete) *path*. Creates missing DICT levels; never
-    invents a named list item, which would be a new interface nobody wrote."""
-    node = doc
+    """Set (or, for ABSENT, delete) *path*. Creates missing DICT levels, an absent list of
+    `NEW_ITEM_LISTS` as a list, and a named item of any list but `NEVER_INVENTED`'s (C4428):
+    an interface nobody wrote is never invented. A path ending at a list item sets that item
+    whole (its identifying key kept), adds it when new, or removes it for ABSENT."""
+    node, parent_key = doc, ""
     for key in path[:-1]:
         if isinstance(node, dict):
-            node = node.setdefault(key, {})
+            if key not in node:
+                node[key] = [] if key in NEW_ITEM_LISTS else {}
+            node, parent_key = node[key], key
         elif isinstance(node, list):
-            node = list_item(node, key)
-            if node is None:
-                return False
+            found = list_item(node, key)
+            if found is None:
+                if parent_key in NEVER_INVENTED or any(
+                        isinstance(x, dict) and str(x.get(k)) == str(key)
+                        for x in node for k in ITEM_KEYS if k in x):
+                    return False                 # never invented, or ambiguous
+                found = _new_item(parent_key, key)
+                node.append(found)
+            node, parent_key = found, key
         else:
             return False
     leaf = path[-1]
+    if isinstance(node, list):
+        return _set_item(node, parent_key, leaf, value)
     if not isinstance(node, dict):
         return False
     if _is_absent(value):
         node.pop(leaf, None)
     else:
         node[leaf] = value
+    return True
+
+
+def _set_item(items: list, parent_key: str, key, value) -> bool:
+    """*items*' item named *key* set to *value* whole (C4428): replaced when one item answers
+    to *key*, appended when none does and the list is not `NEVER_INVENTED`'s, removed for
+    ABSENT. *value* is a mapping; its identifying field is *key*'s (added when it gives none)."""
+    found = list_item(items, key)
+    if _is_absent(value):
+        if found is not None:
+            items.remove(found)
+        return True
+    if not isinstance(value, dict):
+        return False
+    item = dict(_new_item(parent_key, key), **value)
+    if found is not None:
+        items[items.index(found)] = item
+        return True
+    if parent_key in NEVER_INVENTED or any(
+            isinstance(x, dict) and str(x.get(k)) == str(key)
+            for x in items for k in ITEM_KEYS if k in x):
+        return False
+    items.append(item)
     return True
 
 

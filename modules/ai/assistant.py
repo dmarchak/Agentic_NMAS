@@ -586,8 +586,9 @@ def read_set() -> str:
         lines.append(f"- {op.name}: {op.words}; args: {args}")
     lines.append("show's command families: `show <family> <form>`, each family's forms after "
                  "the colon, - for the family alone ({if} an interface the device's golden "
-                 "holds, as one word; {a4} {a6} an address of the network; {p4} {p6} a prefix "
-                 "of it; {mask} a netmask after an address; {vlan} {n} numbers; {sub} a "
+                 "holds, as one word; {a4} {a6} any one unicast address, of the network or "
+                 "beyond it (a route, CEF or BGP lookup of an outside destination such as "
+                 "8.8.8.8); {p4} {p6} a prefix of the network; {mask} a netmask after an address; {vlan} {n} numbers; {sub} a "
                  "subscription; {mac} a MAC; {name} a VRF):")
     for family, tails in RR.SHOW_FAMILIES:
         lines.append(f"- {family}: " + " | ".join(t or "-" for t in tails))
@@ -922,6 +923,9 @@ def scope_of(place: dict, actor: str, question: str = "") -> tuple:
     # Every device a round's reads name may join the scope (`grow_scope`, C4414).
     scope["inventory"] = list(inventory)
     scope["asked_by"] = actor or ""
+    # A show command may look up any unicast address, an outside destination's route included
+    # (`router_reads._looked_up`, C4427): the assistant's scope alone says so.
+    scope["lookups_beyond"] = True
     return scope, sorted(scope.get("devices") or {}), ""
 
 

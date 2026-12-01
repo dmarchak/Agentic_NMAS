@@ -7,6 +7,14 @@ first used from 2026-11-15 to 2026-11-17, for the Lab 10 crunch (the operator's 
 2026-11-18 (the operator: "Turn fastlane off and restore full CI gating"). It is **off by
 default**: `scripts/nmas-deploy --fast-lane` is refused while it is off, naming why.
 
+**On since 2026-12-01, standing until the operator ends it** (the operator, 2026-12-01: "treat
+fast lane as a standing rule until I say otherwise"). Each fix is committed through the hooks,
+pushed, and deployed with `--fast-lane` without waiting for a gate or GitHub's CI; each deploy
+is a row in docs/FAST_LANE_DEBT.md, and a GitHub red after the push is fixed forward before new
+work. The mode file's `until` is renewed while it stands. Cost: deploys go out on aimed tests
+alone, and CI's verdict arrives after them. Prevents: a person testing live waiting 15 to 20
+minutes on CI for each fix.
+
 It has two levels:
 
 | Level | What still runs | What is skipped |

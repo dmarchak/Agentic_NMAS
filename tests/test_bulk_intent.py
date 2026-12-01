@@ -394,6 +394,29 @@ class TestAListItemByWhatIdentifiesIt:
         assert BI.get_path(doc, ["routing", "ospfv3", "1", "address_families", "ipv6",
                                  "raw"]) == ["default-information"]
 
+    def test_a_new_acl_vlan_or_user_is_added_and_an_interface_never_invented(self):
+        """C4428 (the operator's paste, 2026-12-01: "Whats the point of having this if it just
+        refuses everything?? Make it work"): a plan adding the access list `acls.PBR-WEB-OUT`
+        was refused as "holds no item of that name". A new named item of any list but
+        interfaces is added, whole or by a field of it; an interface is still never invented;
+        an ambiguous name still sets nothing."""
+        doc = copy.deepcopy(self.DOC)
+        acl = {"type": "extended", "entries": ["permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8"]}
+        assert BI.set_path(doc, ["acls", "PBR-WEB-OUT"], acl)
+        assert doc["acls"] == [dict(acl, name="PBR-WEB-OUT")]
+        v6 = ["permit ipv6 2001:db8:10::/64 host 2001:4860:4860::8888"]
+        assert BI.set_path(doc, ["acls", "PBR-WEB6-OUT", "entries"], v6)
+        assert BI.get_path(doc, ["acls", "PBR-WEB6-OUT", "entries"]) == v6
+        assert BI.set_path(doc, ["vlans", "300", "name"], "WEB")
+        assert BI.get_path(doc, ["vlans", "300"]) == {"id": 300, "name": "WEB"}
+        assert BI.set_path(doc, ["acls", "PBR-WEB-OUT"], {"__absent__": True})
+        assert [a["name"] for a in doc["acls"]] == ["PBR-WEB6-OUT"]
+        # Never invented; never one of two.
+        assert not BI.set_path(doc, ["interfaces", "GigabitEthernet9", "description"], "x")
+        assert not BI.set_path(doc, ["interfaces", "GigabitEthernet9"], {"shutdown": True})
+        assert [i["name"] for i in doc["interfaces"]] == ["GigabitEthernet2"]
+        assert not BI.set_path(doc, ["twice", "1", "x"], 3)
+
     def test_a_name_or_an_id_still_finds_its_item_ipv4_and_ipv6(self):
         doc = copy.deepcopy(self.DOC)
         assert BI.get_path(doc, ["vlans", "200", "name"]) == "EDGE"

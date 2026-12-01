@@ -183,6 +183,28 @@ def _of_network(value: str, scope) -> str:
             f"inside a subnet its interfaces carry")
 
 
+def _looked_up(value: str, scope) -> str:
+    """``""`` when a show command may look *value* up (a route, a CEF entry, a BGP path, an
+    ARP or neighbour entry), else why: any one unicast address, of the network or not (C4427;
+    the operator, 2026-12-01: "the only limit is that it must ask for approval before making
+    any changes": the assistant's `show ip route 8.8.8.8` was refused as "not an address of
+    the network", so the path to the destination it was asked about could not be read). A
+    lookup sends nothing beyond the device it runs on. Only a scope that says so
+    (``lookups_beyond``: the toolbar assistant's, `assistant.scope_of`) looks beyond the
+    network; every other family's lookups stay an address of the network (`_of_network`). An
+    address with a zone, and the unspecified, multicast and broadcast addresses, are refused
+    by name; a ping's or traceroute's target stays an address of the network, since those
+    send traffic out."""
+    if not (scope or {}).get("lookups_beyond"):
+        return _of_network(value, scope)
+    if "%" in value:
+        return f"{value} carries a zone, and a lookup takes one address without one"
+    address = ipaddress.ip_address(value)
+    if address.is_unspecified or address.is_multicast or str(address) == "255.255.255.255":
+        return f"{value} is not one unicast address, so it names no route or entry to look up"
+    return ""
+
+
 def _address_of_network(args, scope) -> str:
     return _of_network(args["address"], scope)
 
@@ -811,8 +833,9 @@ def _grammar_family(words: list) -> str:
     return ""
 
 #: `show`'s families: ``(words, (tail, ...))``, each tail a space-separated pattern of literal
-#: words and slots: ``{if}`` an interface the golden holds, ``{a4}`` ``{a6}`` an address of the
-#: network, ``{p4}`` ``{p6}`` a prefix of it, ``{mask}`` an IPv4 netmask (only after an address),
+#: words and slots: ``{if}`` an interface the golden holds, ``{a4}`` ``{a6}`` any one unicast
+#: address, of the network or beyond it (`_looked_up`, C4427), ``{p4}`` ``{p6}`` a prefix of the
+#: network, ``{mask}`` an IPv4 netmask (only after an address),
 #: ``{vlan}`` 1 to 4094, ``{n}`` a number of up to 10 digits, ``{sub}`` a telemetry
 #: subscription, ``{mac}`` a MAC in IOS's dotted form, ``{name}`` a VRF's name. ``""`` is the
 #: family's words alone. The floor is the AI read set's shapes and the heal runbooks' commands
@@ -1019,7 +1042,7 @@ def _slot(slot: str, token: str, host: str, scope: dict) -> str:
         kind, value = _address_token(token)
         if kind != "address" or value.version != int(slot[1]):
             return f"{token!r} is not one IPv{slot[1]} address"
-        return _of_network(str(value), scope)
+        return _looked_up(str(value), scope)
     if slot in ("p4", "p6"):
         kind, value = _address_token(token)
         if kind != "prefix" or value.version != int(slot[1]):
@@ -1146,7 +1169,7 @@ def _fills(slot: dict, token: str, scope: dict = None, before: str = "") -> tupl
             why = _grammar_prefix(ipaddress.ip_network(f"{address}/{token}", strict=False),
                                   scope, f"{before} {token}")
             return True, why, not why
-        why = _of_network(str(value), scope)
+        why = _looked_up(str(value), scope)
         masked = kind == "ipv4" and any(_a_mask_slot(s) for s in
                                         (slot.get("node") or {}).get("slots") or ())
         return True, why, not why and not masked
