@@ -10,6 +10,8 @@ No provider, device or store is reached: committed intent (in its own shapes: IP
 as "A/len") and Topology's stored read are
 stood in for by their readers' own shapes.
 """
+import json
+
 from modules.ai import assistant, schemas
 from modules.ai import fixit_reads as FR
 from modules.ai import read_loop as RL
@@ -165,3 +167,46 @@ class TestTheAssistantAsksThem:
         assert FR.checked_words([{"op": "topology", "args": {}},
                                  {"op": "intent", "args": {"device": "s1"}}]) == \
             "s1's committed intent and the network's map (Topology)"
+
+
+class TestTheConversationReachesTheModel:
+    """C4430 (the operator, 2026-12-01: "The assistant isnt keeping chat history, the second
+    message referenced the first"): the panel kept and drew the conversation, and the model
+    was never sent it. A press now sends its earlier exchanges, oldest first."""
+
+    ROWS = [{"at": "2026-12-01T23:30:00Z", "question": "Shape traffic to 8.8.8.8 via r4",
+             "got": {"state": "answered", "answer": "The plan adds PBR on r2.",
+                     "plan": {"plan": "change", "steps": [
+                         {"operation": "intent-edit", "params": {"device": "r2"}}]}}},
+            {"at": "2026-12-01T23:31:00Z", "question": "why?",
+             "got": {"state": "refused", "detail": "Couldn't answer: failed"}}]
+
+    def test_the_earlier_exchanges_are_the_call_s_data(self):
+        earlier = assistant.earlier_of(self.ROWS)
+        assert earlier[0] == {"asked": "Shape traffic to 8.8.8.8 via r4",
+                              "at": "2026-12-01T23:30:00Z",
+                              "answer": "The plan adds PBR on r2.", "state": "answered",
+                              "plan": {"name": "change", "steps": [
+                                  {"operation": "intent-edit", "params": {"device": "r2"}}]}}
+        assert earlier[1]["answer"] == "Couldn't answer: failed"
+        data = assistant.parts("now do IPv6 too", "Devices", [], {"earlier": earlier})
+        assert json.loads(data["conversation"])["exchanges"] == earlier
+        assert "conversation" not in assistant.parts("first question", "Devices", [], {})
+
+    def test_a_press_sends_the_conversation_so_far(self, monkeypatch):
+        from modules.ai import assistant_threads, assistant_turns
+        seen = {}
+        monkeypatch.setattr(assistant_threads, "read",
+                            lambda actor: {"state": "ok", "error": "", "rows": self.ROWS})
+        monkeypatch.setattr(assistant_threads, "finish", lambda *a, **k: {})
+        monkeypatch.setattr(assistant_threads, "step", lambda *a, **k: None)
+        monkeypatch.setattr(assistant_turns, "record_outcome", lambda *a, **k: None)
+
+        def answer(question, **kw):
+            seen["place"] = kw["place"]
+            return {"ok": True, "state": "answered", "answer": "x", "gap": False}
+        monkeypatch.setattr(assistant, "answer", answer)
+        assistant_turns.work("person:a@example.com", "t1", "and for IPv6?", "Devices",
+                             {"network": "Default", "label": "Devices"})
+        assert [e["asked"] for e in seen["place"]["earlier"]] == [
+            "Shape traffic to 8.8.8.8 via r4", "why?"]

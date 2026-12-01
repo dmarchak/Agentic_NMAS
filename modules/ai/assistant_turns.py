@@ -101,6 +101,20 @@ def work(actor: str, turn: str, question: str, screen: str, place: dict, model: 
             assistant_threads.alive(actor, turn)
         return assistant_threads.stop_asked(actor, turn)
 
+    # The conversation so far, for a follow-up's references (C4430), read before this
+    # exchange is kept.
+    thread = assistant_threads.read(actor)
+    rows = thread.get("rows") or []
+    # Ask another model… asks the same exchange again: the conversation as it stood before
+    # that exchange, never the exchange itself or what followed it.
+    of = ((assistant_threads._turns(actor).get(turn) or {}).get("again") or {}).get("of")
+    if of:
+        at = next((i for i, r in enumerate(rows)
+                   if (r.get("got") or {}).get("call_id") == of), None)
+        rows = rows[:at] if at is not None else rows
+    earlier = assistant.earlier_of(rows)
+    if earlier:
+        place = dict(place or {}, earlier=earlier)
     try:
         got = assistant.answer(question, screen=screen, place=place, actor=actor,
                                trigger=triggers.person(actor), progress=progress,

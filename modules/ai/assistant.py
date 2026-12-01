@@ -770,10 +770,42 @@ def looking_at(place: dict, screen: str = "") -> dict:
             "network_devices": list(place.get("network_devices") or [])}
 
 
+def earlier_of(rows: list) -> list:
+    """The conversation's earlier exchanges as the model reads them (C4430; the operator,
+    2026-12-01: "The assistant isnt keeping chat history, the second message referenced the
+    first"), oldest first: each question, its answer's words, and its plan's steps (operation
+    and parameters), as the conversation kept them (masked when kept,
+    `assistant_threads.keep`). A row with no answer says why it has none."""
+    out = []
+    for r in rows or ():
+        got = r.get("got") or {}
+        plan = got.get("plan") or {}
+        steps = [{"operation": s.get("operation") or s.get("kind") or "",
+                  "params": s.get("params") or {}}
+                 for s in (plan.get("steps") or []) if isinstance(s, dict)]
+        one = {"asked": r.get("question") or "", "at": r.get("at") or "",
+               "answer": got.get("answer") or got.get("detail") or "",
+               "state": got.get("state") or ""}
+        if plan:
+            one["plan"] = {"name": plan.get("plan") or "", "steps": steps}
+        out.append(one)
+    return out
+
+
 def parts(question: str, screen: str, chosen: list, place: dict = None) -> dict:
-    """The call's own data, after the cached prefix."""
-    return {"question": question, "screen": screen or "",
-            "looking_at": looking_at(place, screen), "passages": passages_sent(chosen)}
+    """The call's own data, after the cached prefix: the question, what the person is looking
+    at, the passages, and the conversation's earlier exchanges (``conversation``, C4430: what a
+    follow-up question refers to), oldest first."""
+    out = {"question": question, "screen": screen or "",
+           "looking_at": looking_at(place, screen), "passages": passages_sent(chosen)}
+    earlier = (place or {}).get("earlier") or []
+    if earlier:
+        out["conversation"] = json.dumps({
+            "note": "this conversation's earlier exchanges, oldest first: the question asked "
+                    "now may refer to them (\"the first\", \"that plan\", \"do the same for "
+                    "IPv6\"); read again anything whose state may have changed since",
+            "exchanges": earlier}, ensure_ascii=False, sort_keys=True)
+    return out
 
 
 def check(words, chosen: list, read_ids=()) -> str:
