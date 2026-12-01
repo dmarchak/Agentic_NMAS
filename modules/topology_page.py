@@ -887,6 +887,9 @@ def _coverage(list_name: str, net: dict, value_at: str, now: float = None,
         # words, never drawn.
         if c.get("orphans"):
             chips.append({"text": SDN.orphan_words(c["name"], c["orphans"]), "cls": "warn"})
+        # A host on a port the loop read down is said, never drawn (2026-12-01, Lab 9).
+        if c.get("down_words"):
+            chips.append({"text": c["down_words"], "cls": "warn"})
     try:
         got = E.stored(list_name)
     except Exception as exc:                          # noqa: BLE001 (said on the chip)

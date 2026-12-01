@@ -181,8 +181,39 @@ def stored(network: str, now: float = None, cached=None) -> dict:
             entry.update(state="could not read", why=late)
         else:
             entry.update(state="read", why="")
+        entry["down_hosts"] = down_hosts(network, entry) if entry["state"] == "read" else {}
         out.append(entry)
     return {"state": "read", "why": "", "controllers": out}
+
+
+def down_hosts(network: str, c: dict) -> dict:
+    """``{host key: words}``: the hosts controller *c* (`stored`'s entry) lists whose own edge
+    port the SDN loop last read as link down, administratively down or gone (the operator,
+    2026-12-01, Lab 9: 10.200.0.64 was unplugged and Topology still drew it on
+    SDNGroup1AristaSW2's Ethernet19, since Ryu keeps a host it learned until it restarts,
+    C2026). By the loop's kept port states (`link_failure.kept_ports`, C4402's), and only when
+    they are as recent as this read (`link_failure._ports_current`): states older than it, or
+    none kept, leave every host drawn as the controller lists it. A host on a switch that is
+    gone is `placed`'s, never counted here. Reads one local file; asks no controller."""
+    from modules.sdn import link_failure as LF
+
+    ports = LF.kept_ports(network, c.get("name") or "")
+    current, _words = LF._ports_current(ports, c.get("read_at") or "", c.get("name") or "")  # noqa: SLF001
+    if not current:
+        return {}
+    names = c.get("names") or {}
+    out = {}
+    for h in c.get("hosts") or []:
+        try:
+            dpid = int(h["dpid"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        state, words = LF._port_state(ports, {"dpid": dpid, "port_no": h.get("port_no")})  # noqa: SLF001
+        if state in LF.DOWN_STATES and state != "switch_gone":
+            where = names.get(dpid) or short(switch_key(dpid))
+            out[host_key(h)] = (f"{host_label(h, where)} on {where} {port_words(h.get('port_no'))}"
+                                f": its port {words}, as the loop read it at {ports.get('at')}")
+    return out
 
 
 # ───────────────────────────────────────────────────────────────────────────── the layer
@@ -248,13 +279,26 @@ def placed(c: dict) -> tuple:
     teardown it lists hosts on switches it no longer has). A host on a switch that is gone is
     never drawn, located or counted as a host; it is counted apart, in words."""
     have = {int(sw["dpid"]) for sw in c.get("switches") or []}
+    down = c.get("down_hosts") or {}
     kept, gone = [], 0
     for h in c.get("hosts") or []:
-        if int(h["dpid"]) in have:
-            kept.append(h)
-        else:
+        if int(h["dpid"]) not in have:
             gone += 1
+        elif host_key(h) not in down:
+            # A host whose own port is down (`down_hosts`) is said apart, never drawn.
+            kept.append(h)
     return kept, gone
+
+
+def down_words(c: dict) -> str:
+    """The hosts left out because their own port is down (`down_hosts`), in words: "1 host on
+    a port that is down, not drawn: 10.200.0.64 on SDNGroup1AristaSW2 port 19: its port …";
+    ``""`` for none."""
+    down = c.get("down_hosts") or {}
+    if not down:
+        return ""
+    return (f"{_n(len(down), 'host')} on a port that is down, not drawn: "
+            + "; ".join(down[k] for k in sorted(down)))
 
 
 def orphan_words(name: str, count: int) -> str:
@@ -278,7 +322,7 @@ def said(controllers: list) -> list:
                     "switches": len(c.get("switches") or []),
                     "links": len({_pair(l) for l in c.get("links") or []}),
                     "hosts": len({(h["mac"], int(h["dpid"]), h["port_no"]) for h in kept}),
-                    "orphans": gone, "why": c.get("why", ""),
+                    "orphans": gone, "down_words": down_words(c), "why": c.get("why", ""),
                     "links_note": c.get("links_note", ""),
                     "northbound": c.get("northbound", "")})
     return out
