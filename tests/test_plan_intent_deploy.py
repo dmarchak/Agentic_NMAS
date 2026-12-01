@@ -120,6 +120,30 @@ class TestTheIntentChange:
         assert "candidate" not in s, "the patched text is a later step's, never drawn"
         assert _head(scoped) == before
 
+    def test_a_routing_process_is_found_by_its_number_ospf_and_ospfv3(self, scoped):
+        """The assistant's drain plan (2026-12-01): r1's max-metric in OSPF and OSPFv3 was
+        refused as "intent holds nothing (absent)" at `routing.ospf.1.settings`, since a list
+        item was found only by its `name` and a routing process is keyed by `process`. On r2's
+        committed intent, both processes are found by their number and the patch previews."""
+        import yaml
+
+        from modules.nsot import hostvars
+        text, _s = hostvars.committed_at_head(scoped["repo"], "r2")
+        committed = yaml.safe_load(text)
+        ospf, v3 = committed["routing"]["ospf"][0], committed["routing"]["ospfv3"][0]
+        assert ospf["process"] and v3["process"], "premise: r2 runs OSPF and OSPFv3"
+        changes = [
+            {"path": f"routing.ospf.{ospf['process']}.settings", "before": ospf["settings"],
+             "after": ospf["settings"] + ["max-metric router-lsa"]},
+            {"path": f"routing.ospfv3.{v3['process']}.raw", "before": v3["raw"],
+             "after": v3["raw"] + ["max-metric router-lsa"]}]
+        got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(*changes)))
+        assert got["ok"], got["refused"]
+        (s,) = got["steps"]
+        added = [ln for ln in s["drawn"]["diff"].splitlines()
+                 if ln.startswith("+") and ln.rstrip().endswith("- max-metric router-lsa")]
+        assert len(added) == 2, s["drawn"]["diff"]
+
     def test_a_yaml_patch_is_the_same_patch(self, scoped):
         """The assistant's parameters are text: the patch's YAML is held as the list it says."""
         text = (f"- path: {GI2}.description\n  before: {DESC}\n  after: {DESC} (plan)\n")

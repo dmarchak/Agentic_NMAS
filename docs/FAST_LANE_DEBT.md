@@ -151,3 +151,12 @@ deploy ... This one deploy only; every later deploy is on fully green CI."
 | What it skipped | What still held | Paid by |
 |---|---|---|
 | a fully green CI on the sha (C4090's loop scan red, naming `v2/_fixit_section.html (F.more or ())` and `v2/_inc_proof.html P.reads`) | every other CI job and the local full suite green on the same sha; an independent review of 0f7a3d70; nmas-deploy's smoke check with its automatic revert | C4090 landed from the s1 walk's records, and the next deploy on a fully green CI |
+
+**2026-12-01, the operator** (the assistant's drain plan refused): "get this fixed so proposed
+plans will work, we're on a time crunch so skip CI and just deploy the fix immediately", then
+"we dont have 20 minutes, we need to skip local gates too for right now". The fast lane on for
+this one fix, until 2026-12-01 19:30 UTC.
+
+| What it skipped | What still held | Paid by |
+|---|---|---|
+| C4409 (a routing process found by its number): the local gate, GitHub CI before the deploy, and an independent review of the intent-edit path | the touched files' tests (489 passed: bulk intent, every plan and assistant file but the browser one), the new tests shown red (name-only matching, 4 failed), the commit hooks (red-green), nmas-deploy's smoke check with its automatic revert | GitHub CI on the pushed sha, a full gate and an independent review of `bulk_intent.list_item` before the next ordinary deploy |

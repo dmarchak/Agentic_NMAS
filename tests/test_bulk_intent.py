@@ -352,3 +352,37 @@ class TestThePreviewShowsWhatEachStanzaGains:
             "added": ["router ospf 1", " network 192.0.2.0 0.0.0.255 area 1"],
             "removed": ["router ospf 1", " network 192.0.2.0 0.0.0.255 area 0"]}
 
+
+class TestAListItemByWhatIdentifiesIt:
+    """2026-12-01, the assistant's drain plan: a list item was found only by its `name`, so a
+    routing process (keyed by `process`) could never be read or set, and every plan editing
+    one was refused as "intent holds nothing". Each item by its name, process or id; an
+    ambiguous step finds nothing, never the first of two."""
+
+    DOC = {"routing": {"ospf": [{"process": "1", "settings": ["router-id 192.0.2.1"]}],
+                       "ospfv3": [{"process": "1", "raw": ["router-id 192.0.2.1"]}]},
+           "vlans": [{"id": 100, "name": "CORE"}, {"id": 200, "name": "EDGE"}],
+           "interfaces": [{"name": "GigabitEthernet2", "ipv6": ["2001:db8::1/64"]}],
+           "twice": [{"process": "1", "x": 1}, {"name": "1", "x": 2}]}
+
+    def test_a_process_by_its_number_reads_and_sets(self):
+        doc = copy.deepcopy(self.DOC)
+        assert BI.get_path(doc, ["routing", "ospf", "1", "settings"]) == ["router-id 192.0.2.1"]
+        assert BI.get_path(doc, ["routing", "ospfv3", "1", "raw"]) == ["router-id 192.0.2.1"]
+        assert BI.set_path(doc, ["routing", "ospfv3", "1", "raw"],
+                           ["router-id 192.0.2.1", "max-metric router-lsa"])
+        assert doc["routing"]["ospfv3"][0]["raw"][-1] == "max-metric router-lsa"
+
+    def test_a_name_or_an_id_still_finds_its_item_ipv4_and_ipv6(self):
+        doc = copy.deepcopy(self.DOC)
+        assert BI.get_path(doc, ["vlans", "200", "name"]) == "EDGE"
+        assert BI.get_path(doc, ["vlans", "CORE", "id"]) == 100
+        assert BI.get_path(doc, ["interfaces", "GigabitEthernet2", "ipv6"]) == ["2001:db8::1/64"]
+
+    def test_a_step_two_items_answer_finds_nothing_and_sets_nothing(self):
+        doc = copy.deepcopy(self.DOC)
+        assert BI._is_absent(BI.get_path(doc, ["twice", "1", "x"]))
+        assert not BI.set_path(doc, ["twice", "1", "x"], 3)
+        assert doc["twice"] == self.DOC["twice"]
+        assert BI._is_absent(BI.get_path(doc, ["routing", "ospf", "2", "settings"]))
+

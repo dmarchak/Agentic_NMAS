@@ -9,9 +9,10 @@ wrong on one device".
 Each step is ``(path, before, after)``: the value the path must hold now, and
 the value it becomes. A path the change does not name is not touched, so
 ``logging.console`` existing on the switches and not on r2 is irrelevant
-rather than a reason to refuse. Paths use the same keying as "Revert intent"
-(``hostvars._walk``): dict keys, and list items that carry a ``name`` keyed by
-that name.
+rather than a reason to refuse. Paths are dict keys, and list items keyed by
+the one field that identifies them (`list_item`: an interface's ``name``, a
+routing process's ``process``, a VLAN's ``id``; 2026-12-01, the assistant's
+drain plan, whose ``routing.ospf.1.settings`` was never found).
 
 **Refused per device, both operands named, never applied around:**
 
@@ -108,6 +109,25 @@ def unknown_paths(steps: list) -> list:
     return bad
 
 
+#: The fields that identify an item of an intent list, in a path's step (the assistant's plan
+#: on a drain, 2026-12-01: OSPF and OSPFv3 processes are keyed by ``process``, not ``name``,
+#: so ``routing.ospf.1.settings`` could never be found, and every plan editing a routing
+#: process was refused as "intent holds nothing"). An interface, a user or a route map by its
+#: name; a routing process by its number; a VLAN or a track by its id.
+ITEM_KEYS = ("name", "process", "id")
+
+
+def list_item(items: list, key):
+    """The one item of *items* a path's step *key* names: a dict whose ``name``, ``process``
+    or ``id`` (`ITEM_KEYS`), as text, is *key*; None when none does, or when more than one
+    does, so an ambiguous step never picks an item for a person (``routing.ospf.1`` beside a
+    redistribute of process 1 is two items). Reads nothing."""
+    want = str(key)
+    hits = [i for i in items if isinstance(i, dict)
+            and any(k in i and i[k] is not None and str(i[k]) == want for k in ITEM_KEYS)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def get_path(doc, path):
     node = doc
     for key in path:
@@ -116,10 +136,8 @@ def get_path(doc, path):
                 return ABSENT
             node = node[key]
         elif isinstance(node, list):
-            node = next((i for i in node
-                         if isinstance(i, dict) and i.get("name") == key),
-                        ABSENT)
-            if _is_absent(node):
+            node = list_item(node, key)
+            if node is None:
                 return ABSENT
         else:
             return ABSENT
@@ -134,8 +152,7 @@ def set_path(doc, path, value) -> bool:
         if isinstance(node, dict):
             node = node.setdefault(key, {})
         elif isinstance(node, list):
-            node = next((i for i in node
-                         if isinstance(i, dict) and i.get("name") == key), None)
+            node = list_item(node, key)
             if node is None:
                 return False
         else:

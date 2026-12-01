@@ -1000,7 +1000,9 @@ def _or_empty(base: Param) -> Param:
 CHANGES = Param("changes", (
     f"the intent patch: 1 to {MOST_CHANGES} changes (a list, or its YAML text), each exactly "
     "{path, before, after}: the path of a field intent models (dotted names, a list item by its "
-    "name: interfaces.GigabitEthernet2.shutdown), the value intent holds there now, and the "
+    "name, a routing process by its number, a VLAN by its id: "
+    "interfaces.GigabitEthernet2.shutdown, routing.ospf.1.settings), the value intent holds "
+    "there now, and the "
     "value it becomes; an absent value is {__absent__: true}"), _changes_refusal)
 REMOVE = Param("remove", (
     f"optional: the lines the deploy removes (Mode B), at most {MOST_REMOVALS}, each by the id "
