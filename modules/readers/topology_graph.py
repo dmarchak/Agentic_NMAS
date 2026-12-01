@@ -739,7 +739,7 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         nodes[o] = {"managed": False, "role": "", "polled": False, "answering": False,
                     "lldp_read": False}
     sdn_said = _controller_layer(sdn, hosts, managed, results, nodes, phys, netbox)
-    cabled = _cabled(cables or [], nodes, phys)
+    cable_summary = _cabled(cables or [], nodes, phys)
     layers = {"physical": phys}
     layers.update(routing_links(intents, hosts, results, up))
     layers.update(rip_links(intents, hosts, rip or {}))
@@ -806,18 +806,26 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
             # host had joined them, hiding r6's island and naming itself a weak point). A
             # controller's hosts and the controller itself (S14's overlay) forward nothing
             # either.
-            carrying = [l for l in links if not l.get("manager") and not l.get("overlay")]
+            # NetBox's cables (C4418) place a device on the map but are not measured paths: a
+            # management network's cables would join every switch through its management
+            # switch and hide a data path's single point of failure, so they carry nothing in
+            # the analyses.
+            carrying = [l for l in links if not l.get("manager") and not l.get("overlay")
+                        and l.get("kind") != "cabled"]
             # C3010: a managed device with no LLDP series at all, that no link names and no
             # controller reads, was never measured: "not scraped", never an island.
             linked = {e for l in carrying for e in (l["a"], l["b"])}
+            cabled = {e for l in links if l.get("kind") == "cabled" for e in (l["a"], l["b"])}
             unscraped = sorted(n for n in names if nodes[n].get("managed")
                                and not nodes[n].get("lldp_read") and not nodes[n].get("sdn")
                                and n not in linked)
             for n in unscraped:
-                nodes[n]["not_scraped"] = True
+                # Drawn on its cables, said as placed by NetBox; else "not scraped" as before.
+                nodes[n]["cabled_only" if n in cabled else "not_scraped"] = True
             a = analyse([n for n in names if n != MANAGER and n not in unscraped], carrying)
             a.update(mercury_reach(links, nodes))
-            a["not_scraped"] = unscraped
+            a["not_scraped"] = [n for n in unscraped if n not in cabled]
+            a["cabled_only"] = [n for n in unscraped if n in cabled]
         else:
             a = analyse(names, links)
         # An island is of the FLEET: an outside peer cut off is not one of ours.
@@ -853,8 +861,8 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         except Exception as exc:                     # noqa: BLE001 (the page lays out instead)
             log.warning("topology: the map could not be laid out (%s); the page lays it out", exc)
     out = {"nodes": nodes, "layers": layers, "analysis": analysis, "layout": laid}
-    if cabled["read"]:
-        out["cables"] = cabled
+    if cable_summary["read"]:
+        out["cables"] = cable_summary
     if sdn_said is not None:
         out["sdn"] = sdn_said
     if not scraped:
@@ -1104,7 +1112,10 @@ def cables_of(list_name: str, errors: list) -> list:
         if "absent" not in str(got.get("state") or "") and got.get("error"):
             errors.append(f"{list_name}: NetBox's cables were not read: {got.get('error')}")
         return []
-    return list((got.get("export") or {}).get("cables") or [])
+    # The records are the export's ``body`` (`export.build`: ``{"schema_version", "network",
+    # "netbox_version", "body"}``; the kit, 2026-12-01: read from the top, every network had
+    # no cables and nothing said so).
+    return list(((got.get("export") or {}).get("body") or {}).get("cables") or [])
 
 
 def _merge_by_dpid(nodes: dict, phys: list, managed: set, nb_names: dict) -> int:

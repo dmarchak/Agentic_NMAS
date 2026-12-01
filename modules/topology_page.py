@@ -906,7 +906,11 @@ def _coverage(list_name: str, net: dict, value_at: str, now: float = None,
     if cab.get("read"):
         said = "; ".join(f"{len(v)} {why} ({', '.join(v[:3])}{'…' if len(v) > 3 else ''})"
                          for why, v in sorted((cab.get("left") or {}).items()))
+        placed = ((net.get("analysis") or {}).get("physical") or {}).get("cabled_only") or []
         chips.append({"text": f"NetBox's cables · {cab['read']} read, {cab['drawn']} drawn"
+                              + (f"; {len(placed)} device{'s' if len(placed) != 1 else ''} "
+                                 f"placed by them, not measured, so not counted in weak "
+                                 f"points: {', '.join(placed)}" if placed else "")
                               + (f"; left out: {said}" if said else ""), "cls": ""})
     try:
         got = E.stored(list_name)
