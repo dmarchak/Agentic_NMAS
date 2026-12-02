@@ -740,3 +740,19 @@ def test_a_neighbours_advertised_and_received_routes_are_read_past_the_stalled_w
     neighbors`, its walk having stalled, C4434): the hand-kept family lists each, so the real
     grammar's gap no longer refuses it. IPv6 beside IPv4."""
     assert refusal(command) == "", command
+
+
+@pytest.mark.parametrize("command,config", [
+    ("show i b", False),                       # an abbreviation: allowing by resemblance is not
+    ("show b i u", False),
+    ("show ip bgp", True),                     # as show_config's: not a configuration form
+    ("show bgp ipv6 unicast", True),
+])
+def test_the_whole_table_is_its_whole_words_and_never_a_configuration_read(lab, command,
+                                                                            config):
+    """The independent review of 2026-12-02 (C4446): C4440's early return allowed a whole
+    table by any abbreviation, past the family and the grammar, and as `show_config`'s, so
+    device state's table went out under the configuration class while device state was off.
+    Only the whole words, and only as `show`'s."""
+    assistant = dict(scope(goldens=GOLDENS), engine_bounds=True)
+    assert R.command_refusal(command, "r3", assistant, config=config) != "", command

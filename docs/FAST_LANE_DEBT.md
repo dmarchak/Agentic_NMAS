@@ -181,3 +181,37 @@ code is ready just push it". The fast lane on again for what is ready in that ti
 | C4435, C4436 and C4437 (a policy's reads, show_config's; a switch's traceroute in its plain form; CI's reds fixed forward) | a full gate, an independent review, a provider run of "verify the plan" with configuration on | the engineer-reads, router-reads, read-grammar, rounds, assistant, settings-index, differs, publication, device-name and manual tests (548 and 339 passed), the shapes measured on s1 and r2 through the reads engine, red-green in the commit's hook, nmas-deploy's smoke check | a full gate, the review and the provider run |
 | C4439 (the assistant's ping and traceroute bounded by the reads engine's limit) | a full gate, an independent review, a provider run of "verify the plan" | the engineer-reads and assistant tests (540 passed), red-green in the commit's hook, nmas-deploy's smoke check | a full gate, the review and the provider run |
 | C4440 (the assistant reads a whole BGP table and a neighbour's advertised and received routes) | a full gate, an independent review, a provider run of "verify the plan" | the read-grammar, engineer-reads, router-reads and assistant tests (541 passed), red-green in the commit's hook, nmas-deploy's smoke check | a full gate, the review and the provider run |
+
+## The catch-up, 2026-12-02 (the operator: "No new features for now, focus on getting the CI and other checks that were skipped during the fastlane caught up and green again")
+
+**Paid on d155891f:**
+- **The new tests' controls** (`scripts/nmas-control`, one exact replacement each in a throwaway
+  worktree, the aimed tests in CI's interpreter, 2026-12-02 ~07:3x to 07:5x UTC). Each
+  property broken, its aimed tests failed: C4413 (a family declaring no bound accepted:
+  `test_only_the_unbounded_may_declare_no_bound`; breaking the other way stops the import, a
+  crash, not counted), C4414 (`grow_scope` past the inventory), C4420 (`holder_of` naming no
+  holder: 3 failed), C4422 (Set status written without its confirm: 3 failed), C4427
+  (`lookups_beyond` ignored: 8 failed), C4431 (the class allowed whatever its state: 6 failed;
+  the golden withheld whole: 1 failed), C4432 (no correction pass: 2 failed), C4435 (no
+  `route-map` form: 2 failed), C4436 (no plain-form re-ask: 3 failed), C4439 (the 40 s bound
+  for every scope: 3 failed; the assistant's flag unset: 1 failed), C4440 (the whole table
+  refused: 4 failed; no IPv6 advertised/received tails: 2 failed). **Two survivors, each
+  registered:** C4433's `_target_of` replaced by `_of_network` (8 passed: an equivalent mutant,
+  every scope that reaches the shape operations lacks `lookups_beyond`; C4441), and
+  `UNBOUNDED_AT_ONCE` 16 to 1 (11 passed: how many reads run at once is not tested; C4442).
+- **The irreversible tier's hand check of C4431** (docs/TIER_HAND_CHECK.md, 2026-12-02): the
+  canary and six mutants, every one killed.
+
+- **The two independent reviews** (2026-12-02 ~08:0x UTC, each an agent reading the code and
+  diffs of C4409 to C4440 without the builder's conclusions): write paths (C4409, C4411,
+  C4422 to C4429) and the AI's reads and egress (C4412 to C4440). Their findings: C4443 (A, a
+  reordered ACL equal device against device), C4444 (Set status's statuses with a meaning),
+  C4445 (topology under its own class), C4446 (A, the whole table's early return), C4447 (the
+  plain re-ask unbounded for other families) and C4448 (duplicated purpose), each fixed with
+  its test in the catch-up's commit; C4449 to C4451, their nits, registered.
+
+**Still owed:** GitHub CI green on a sha (every failing job since 89cb7be3 is C4438's dpkg step,
+in ci.yml, the operator's words); a full gate on the catch-up's commit; the board shot of C4431's card; the
+provider runs (a follow-up question, "verify the plan" with configuration on: the operator's
+own presses on 2026-12-02 05:1x to 05:2x UTC were those runs, each refusal since fixed); a real
+deploy of an unmodelled line through a plan (C4425); a real NetBox write of Set status (C4422).

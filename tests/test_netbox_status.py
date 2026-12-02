@@ -63,8 +63,10 @@ class TestTheTab:
         form = html.split('name="operation" value="status"')[1].split("</form>")[0]
         assert '<input type="hidden" name="device" value="r9">' in form
         assert '<option value="active" selected>Active</option>' in form, form
-        for value in ("offline", "planned", "staged", "failed", "inventory", "decommissioning"):
+        for value in ("offline", "planned", "staged", "failed", "inventory"):
             assert f'<option value="{value}">' in form, value
+        # Decommissioning is Retire's (C4444): never offered here.
+        assert 'value="decommissioning"' not in form, form
         assert '<span class="op-idle">Set status…</span>' in form
         # Pressed: the form's own fields, Offline chosen, post to its own action and draw the
         # preview card in the tab's job slot.
@@ -211,3 +213,43 @@ class TestThePlanStep:
         from modules import netbox_ops, plan_engine
         assert "netbox_ops.write_status(" in inspect.getsource(plan_engine._netbox_status_apply)
         assert "write_status(" in inspect.getsource(netbox_ops.set_status)
+
+
+class TestStatusesWithAMeaning:
+    """C4444 (the independent review of 2026-12-02): Mercury gives two statuses a meaning, so
+    Set status, the tab's and the plan step's one path (`status_facts`), never writes them:
+    Decommissioning reads as retired (Free… unassigns a Decommissioning holder's addresses, an
+    import skips its record), and a status the network's own NetBox inventory filter excludes
+    takes the device out of the inventory, where nothing could set it back."""
+
+    def test_decommissioning_is_retires_and_nothing_is_written(self, networks, rec):
+        _r, job, card = _status_card(networks, status="decommissioning")
+        assert job is None and "Decommissioning is Retire's" in card, card[:3000]
+        assert _wrote_nothing(rec["fake"])
+
+    def test_a_status_the_inventorys_own_filter_excludes_is_refused(self, networks, rec,
+                                                                     monkeypatch):
+        from modules.inventory import source_config
+
+        loaded = dict(source_config.DEFAULT_CONFIG,
+                      filters={"site": "", "role": "", "tag": "", "status": "active"})
+        monkeypatch.setattr(source_config, "is_netbox_sourced", lambda name: True)
+        monkeypatch.setattr(source_config, "load", lambda name: dict(loaded))
+        _r, job, card = _status_card(networks, status="offline")
+        assert job is None, card[:3000]
+        assert ("Branch's inventory reads only NetBox devices whose status is active (its "
+                "filter): Offline would take r9 out of the inventory") in card, card[:3000]
+        assert _wrote_nothing(rec["fake"])
+
+    def test_with_no_filter_every_settable_status_is_previewed(self, networks, rec):
+        """The control: the default filter is empty (source_config), so Offline previews."""
+        _r, job, card = _status_card(networks, status="offline")
+        assert job and "Set r9's NetBox status from Active to Offline" in card, card[:3000]
+
+    def test_the_plan_step_refuses_decommissioning_by_name(self):
+        from modules import plan_engine
+
+        assert plan_engine._netbox_status_refusal("decommissioning") == \
+            "Decommissioning is Retire's, never a plan's"
+        assert plan_engine._netbox_status_refusal("offline") == ""
+        assert plan_engine._netbox_status_refusal("drained") == "not one of NetBox's statuses"

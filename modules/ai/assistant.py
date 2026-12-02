@@ -937,14 +937,10 @@ def scope_of(place: dict, actor: str, question: str = "") -> tuple:
             if got["incident"] is None:
                 return None, [], got["why"]
             scope = FR.scope_for(network, got["incident"], actor=actor)
-            more = [n for n in named if n not in (scope.get("devices") or {})]
-            if more:
-                # The devices the question names beside the incident's, each as a device
-                # page's is read (`router_reads.scope_for`).
-                extra = RR.scope_for(network, more, turned_on_by=actor)
-                scope["devices"] = dict(scope.get("devices") or {}, **extra["devices"])
-                for key in ("addresses", "prefixes"):
-                    scope[key] = sorted(set(scope.get(key) or ()) | set(extra.get(key) or ()))
+            # The devices the question names beside the incident's join by the one path a
+            # round's reads use (`grow_scope`; *named* is the inventory's names already).
+            scope["inventory"], scope["asked_by"] = list(inventory), actor or ""
+            grow_scope(named, scope)
     except Exception as exc:                          # noqa: BLE001 (no read: said)
         about = device or incident or ", ".join(named) or network
         log.error("assistant: the reads' scope of %s could not be built: %s", about, exc)

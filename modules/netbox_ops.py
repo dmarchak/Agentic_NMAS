@@ -31,6 +31,10 @@ OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status")
 #: with its label: Set status (C4422) takes exactly one.
 STATUSES = {"active": "Active", "offline": "Offline", "planned": "Planned", "staged": "Staged",
             "failed": "Failed", "inventory": "Inventory", "decommissioning": "Decommissioning"}
+#: The statuses Set status offers and writes: every one but Decommissioning, which Mercury reads
+#: as retired (Free… unassigns a Decommissioning holder's addresses; the import's matching
+#: skips its record), so it is Retire's alone (the independent review of 2026-12-02, C4444).
+SETTABLE = {k: v for k, v in STATUSES.items() if k != "decommissioning"}
 
 
 class Refused(Exception):
@@ -340,9 +344,24 @@ def status_facts(list_name: str, device: str, status: str) -> dict:
     if status not in STATUSES:
         raise Refused({"ok": False, "error": f"{str(status)[:40]!r} is not a NetBox device "
                        f"status: one of {', '.join(STATUSES)}"}, 400)
+    if status not in SETTABLE:
+        raise Refused({"ok": False, "error": f"{STATUSES[status]} is Retire's: Mercury reads a "
+                       "Decommissioning record as retired (Free… unassigns its addresses, and "
+                       "an import skips it), so Set status never writes it"}, 409)
     name, devices = list_devices(list_name)
     if name is None:
         raise Refused({"ok": False, "error": f"there is no network {list_name!r}"}, 404)
+    from modules.inventory import source_config
+    if source_config.is_netbox_sourced(list_name):
+        wanted = str((source_config.load(list_name).get("filters") or {}).get("status") or "")
+        kept = {s.strip().lower() for s in wanted.split(",") if s.strip()}
+        if kept and status not in kept:
+            # The inventory's own filter would drop the device, and Set status could then
+            # never set it back: the self-sealing loop source_config's default closed (C4444).
+            raise Refused({"ok": False, "error": f"{list_name}'s inventory reads only NetBox "
+                           f"devices whose status is {wanted} (its filter): "
+                           f"{STATUSES[status]} would take {device} out of the inventory, and "
+                           "nothing could set it back"}, 409)
     if not any(d.get("hostname") == device for d in devices or ()):
         raise Refused({"ok": False, "error": f"{list_name}'s inventory holds no device named "
                        f"{str(device)[:64]!r}"}, 404)

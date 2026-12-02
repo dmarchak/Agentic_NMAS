@@ -574,3 +574,44 @@ class TestTheCompiledCodeIsKept:
         os.utime(path, ns=(mtime, mtime))
         assert os.stat(path).st_mtime_ns == mtime, "the premise: the same mtime"
         assert roundtrip.render({"hostname": "r1"}, "cisco_ios", template_root=root) == "two r1\n"
+
+
+# ── An access list's order, device against device (the review of 2026-12-02) ─────────────────
+
+V6_ACL = ("hostname edge1\n"
+          "ipv6 access-list V6-EDGE\n"
+          " sequence 10 deny ipv6 host 2001:DB8::6 any\n"
+          " sequence 20 permit ipv6 any any\n")
+V6_SWAPPED = ("hostname edge1\n"
+              "ipv6 access-list V6-EDGE\n"
+              " sequence 10 permit ipv6 any any\n"
+              " sequence 20 deny ipv6 host 2001:DB8::6 any\n")
+V4_ACL = ("hostname edge1\n"
+          "ip access-list extended EDGE-IN\n"
+          " 10 deny ip host 192.0.2.6 any\n"
+          " 20 permit ip any any\n")
+V4_SWAPPED = ("hostname edge1\n"
+              "ip access-list extended EDGE-IN\n"
+              " 10 permit ip any any\n"
+              " 20 deny ip host 192.0.2.6 any\n")
+
+
+@pytest.mark.parametrize("left,right", [(V6_ACL, V6_SWAPPED), (V4_ACL, V4_SWAPPED)])
+def test_a_reordered_access_list_is_never_equivalent_device_against_device(left, right):
+    """The independent review of 2026-12-02 (C4443): C4429 dropped an entry's number inside
+    the shared `_sections`, and `configs_equivalent` (the drift checks: the deploy's "device
+    moved since its capture", Reload's drift gate, a heal's nothing-else-changed, Restore's
+    residual) compares a section by membership, where the number is the entry's only record of
+    its place: two devices whose entries swapped compared equal. IPv6 beside IPv4."""
+    assert not roundtrip.configs_equivalent(left, right)["equal"]
+    assert not roundtrip.stored_is_device(left, right)["equal"]
+    assert roundtrip.configs_equivalent(left, left)["equal"], "the control: same is same"
+
+
+def test_the_intent_check_still_reads_a_renumbered_entry_as_the_same():
+    """C4429 kept where it belongs: the Intent check (`compare`, order-aware) and
+    `canonical_lines` read an entry without its number, so a device's own numbering is never a
+    difference from intent."""
+    sent = "ipv6 access-list V6-EDGE\n permit ipv6 any any\n"
+    printed = "ipv6 access-list V6-EDGE\n sequence 20 permit ipv6 any any\n"
+    assert roundtrip.canonical_lines(sent) == roundtrip.canonical_lines(printed)

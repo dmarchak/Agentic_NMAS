@@ -197,6 +197,17 @@ OWN_READS_SCOPED = tuple(INTENT_SCOPED if op.name == "intent" else op for op in 
 #: troubleshooting's keeps the family its committed schema declares. Each is Mercury's own
 #: record, sends nothing to a device, and names no device it must be scoped to.
 ADDRESS = r"[0-9A-Fa-f:.]{2,45}"
+
+
+def _topology_off(network: str) -> str:
+    """Why the network model may not go out for *network* (the topology class off, or
+    unreadable: `egress_classes.topology_allowed`, closed), or ``""``."""
+    from modules.ai import egress_classes
+
+    got = egress_classes.topology_allowed(network)
+    return "" if got.get("allowed") else f"the topology class is off for {network}: {got['why']}"
+
+
 NETWORK_READS = (
     RL.Operation(
         "holder", args={"address": RL.Arg(RL.Text(ADDRESS, "an IPv4 or IPv6 address",
@@ -215,6 +226,11 @@ NETWORK_READS = (
               "OSPF, OSPFv3, BGP, RIP) with its ports, state and sources, and each layer's "
               "analysis (islands and why, single points of failure, critical devices); read "
               "it before saying what the network as a whole does or how a device reaches it",
+        # The network model goes out under device state (the family's class, off by default)
+        # AND only while the topology class is on: an admin who turns topology off stops this
+        # read (the independent review of 2026-12-02, C4445). Never the topology class alone,
+        # which is on by default and would send the map with device state off.
+        against=lambda args, scope: _topology_off((scope or {}).get("network") or ""),
         transport="local"),
 )
 NETWORK_OPS = tuple(op.name for op in NETWORK_READS)

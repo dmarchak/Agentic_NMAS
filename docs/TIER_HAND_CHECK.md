@@ -5953,3 +5953,24 @@ CI's interpreter (`control_uncapped.sh`, run 2026-12-01 ~18:2x UTC). Baseline: 4
 | M2 the bound applied to every task | killed (4 failed) | `test_an_assistant_call_asks_the_models_maximum_whichever_model` |
 | M3 the assistant capped at 2,000 again | killed (6 failed) | the four sizing tests and `test_a_batched_request_is_the_press_s_byte_for_byte_and_judged_the_same` |
 **The result: 3 mutants with the canary; every one killed.**
+
+## 2026-12-02: the configuration egress class and the leaf masking (C4431), by hand, owed by the fast lane
+
+**The change:** the configuration class is a person class, off by default, turned on per network
+(`egress_classes.class_allowed`, `configuration_allowed`; the read loop's `CLASSES` maps each
+class to its check); a multi-line leaf the mask changes (a golden) is masked as text, each
+secret line dropped and counted (`read_loop._masked_leaves`, through `_masked_text`), never sent
+whole. **The method:** each mutant one exact replacement in its own `scripts/nmas-control`
+throwaway worktree of d155891f (the working tree untouched; `control.sh` and `mutate.py`, which
+refuse a replacement not found exactly once), then tests/test_configuration_class.py,
+test_device_state_class.py, test_ai_engineer_reads.py and test_ai_read_loop.py in CI's
+interpreter, confined (`scripts/nmas-test`), run 2026-12-02 ~07:5x UTC. Baseline: 255 passed.
+| mutant | result | killed by |
+| C0 canary: `configuration_allowed` raises | killed (17 failed) | every configuration-class test |
+| M1 `class_allowed` allows configuration whatever its state | killed (6 failed) | `test_off_by_default_saying_why_and_the_loop_refuses_naming_the_class`, `test_each_class_its_own` |
+| M2 the multi-line branch removed (a golden withheld whole) | killed (1 failed) | `test_a_golden_leaf_keeps_every_line_but_the_secret` |
+| M3 the multi-line branch returns the leaf unmasked | killed (1 failed) | `test_a_golden_leaf_keeps_every_line_but_the_secret` |
+| M4 the dropped lines not counted | killed (1 failed) | `test_a_golden_leaf_keeps_every_line_but_the_secret` |
+| M5 the read loop maps configuration to the device state check | killed (14 failed) | `test_off_by_default_saying_why_and_the_loop_refuses_naming_the_class`, the policy forms' tests |
+| M6 `configuration_allowed` asks the device state class | killed (16 failed) | the same, and `test_the_card_turns_configuration_on_then_off` |
+**The result: 6 mutants with the canary; every one killed.**

@@ -150,11 +150,11 @@ def _overview_ctx(ref, dev):
 def _netbox_ctx(ref, dev):
     from modules import device_netbox
     from modules.readers import netbox_lag
-    from modules.netbox_ops import STATUSES
+    from modules.netbox_ops import SETTABLE
     # C1344: what NetBox lacks of its committed golden, from the reader's stored value.
-    # C4422: NetBox's device statuses, for Set status….
+    # C4422: the statuses Set status writes (every one but Retire's Decommissioning, C4444).
     return {"device": dev, "list_name": ref.name, "nb": device_netbox.for_device(ref, dev),
-            "statuses": STATUSES,
+            "statuses": SETTABLE,
             "lag": netbox_lag.stored_for(ref.name, dev.get("hostname", ""))}
 
 

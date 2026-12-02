@@ -766,8 +766,9 @@ def test_a_device_that_refuses_a_traceroutes_options_is_asked_its_plain_form(
 
     monkeypatch.setattr("modules.commands.run_device_command", device)
     _state_on()
+    assistant = dict(scope(), engine_bounds=True)
     got = R.run("traceroute", {"device": "s1", "words": asked.split(" ", 1)[1]}, [asked],
-                scope())
+                assistant)
     assert sent == [asked, plain]
     assert got.answer.endswith(trace_capture(answered)), got.answer
     assert got.answer.startswith(f"(Mercury: s1 answered `{asked}` with % Invalid input"), \
@@ -781,8 +782,15 @@ def test_a_device_that_refuses_a_traceroutes_options_is_asked_its_plain_form(
     # The control: a device that takes the options is asked once, its answer untouched.
     sent.clear()
     xe = "traceroute 8.8.8.8 source Loopback0 numeric timeout 2 probe 1 ttl 1 16"
-    got = R.run("traceroute", {"device": "r3", "words": xe.split(" ", 1)[1]}, [xe], scope())
+    got = R.run("traceroute", {"device": "r3", "words": xe.split(" ", 1)[1]}, [xe], assistant)
     assert sent == [xe] and got.answer == trace_capture("r2_trace_options.txt")
+    # The other control (the independent review of 2026-12-02): a scope held to 40 s (heal
+    # analysis, AI troubleshooting) never re-asks the plain form, 270 s at worst; the
+    # device's own refusal is its answer.
+    sent.clear()
+    got = R.run("traceroute", {"device": "s1", "words": asked.split(" ", 1)[1]}, [asked],
+                scope())
+    assert sent == [asked] and got.answer == trace_capture(refused)
 
 
 def test_several_reads_in_one_run_fall_back_only_where_the_device_refused(lab, monkeypatch):
@@ -796,7 +804,7 @@ def test_several_reads_in_one_run_fall_back_only_where_the_device_refused(lab, m
     _state_on()
     items = [("traceroute", {"device": "s1", "words": asked.split(" ", 1)[1]}, [asked]),
              ("show", {"device": "s1", "words": "version"}, ["show version"])]
-    trace, show = R.run_many(items, scope())
+    trace, show = R.run_many(items, dict(scope(), engine_bounds=True))
     assert trace.answer.endswith(trace_capture("s1_trace_plain.txt"))
     assert "asked the plain form `traceroute 8.8.8.8`" in trace.answer
     assert show.answer == answers["show version"]

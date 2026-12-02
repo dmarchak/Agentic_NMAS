@@ -108,7 +108,7 @@ def _leaf_of(path: str) -> str:
     return path.split(PATH_SEPARATOR)[-1] if path else ""
 
 
-def _sections(config: str) -> dict:
+def _sections(config: str, entries_unnumbered: bool = False) -> dict:
     """``{container path: [normalised lines directly under it]}``.
 
     **Depth-aware.** The key is a line's full ancestor path
@@ -152,10 +152,15 @@ def _sections(config: str) -> dict:
             # rather than vanishing and taking the difference with it.
             out.setdefault(_sec.path_of(own), [])
         else:
-            # An access list's entry by the one rule the deploy and its verify use
-            # (`deploy.acl_entry_form`, C4429): its number, sent or printed, is the device's.
-            from modules.nsot.deploy import acl_entry_form
-            out.setdefault(_sec.path_of(chain), []).append(acl_entry_form(chain, line))
+            # *entries_unnumbered*: an access list's entry by the one rule the deploy and its
+            # verify use (`deploy.acl_entry_form`, C4429), for the comparisons that keep a
+            # section's order (`compare`, `canonical_lines`). `configs_equivalent` compares by
+            # membership, where the number is the entry's only record of its place: it keeps
+            # it, so a reordered list still differs (the independent review of 2026-12-02).
+            if entries_unnumbered:
+                from modules.nsot.deploy import acl_entry_form
+                line = acl_entry_form(chain, line)
+            out.setdefault(_sec.path_of(chain), []).append(line)
     return out
 
 
@@ -506,7 +511,7 @@ def canonical_lines(text: str) -> list:
     from modules.nsot import platform_defaults
     stripped = normalize.strip_for_diff(platform_defaults.strip(
         "\n".join(normalize.strip_for_roundtrip(text or ""))))
-    sections = _sections("\n".join(stripped))
+    sections = _sections("\n".join(stripped), entries_unnumbered=True)
     out = []
     for path in sorted(sections):
         children = sections[path]
@@ -659,9 +664,9 @@ def compare(running_config: str, rendered_config: str, host_vars: dict = None, *
     # read the up interface as intent ahead of the device (C1401).
     from modules.nsot import platform_defaults
     running = _sections(platform_defaults.strip(
-        "\n".join(normalize.strip_for_roundtrip(running_config))))
+        "\n".join(normalize.strip_for_roundtrip(running_config))), entries_unnumbered=True)
     rendered = _sections(platform_defaults.strip(
-        "\n".join(normalize.strip_for_roundtrip(rendered_config))))
+        "\n".join(normalize.strip_for_roundtrip(rendered_config))), entries_unnumbered=True)
     # The lines an image prints when nothing sets them (`platform_defaults.PRINTED`, Restore or
     # keep's prerequisite): left out of the DEVICE's side only, where intent lacks the line, so
     # a first boot from a startup file reads at intent (C4300: 27 such lines on a C8000v). A

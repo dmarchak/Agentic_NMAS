@@ -555,6 +555,7 @@ def _with_plain_traces(record: dict, host: str, scope: dict) -> dict:
     History › Reads as its own run), its answer led by what Mercury did and why. A device that
     takes the options is asked once, as before; one that refuses the plain form too answers
     with that refusal."""
+    from modules import readonly_commands
     from modules.nsot import reads
 
     got = (record.get("results") or {}).get(host) or {}
@@ -562,7 +563,12 @@ def _with_plain_traces(record: dict, host: str, scope: dict) -> dict:
     for a in got.get("answers") or []:
         plain = plain_trace(a.get("command") or "")
         if plain and a.get("state") == "answered" and INVALID_INPUT in (a.get("answer") or ""):
-            redo[a["command"]] = plain
+            # Only where the scope's own bound admits the plain form's worst case (the
+            # independent review of 2026-12-02: heal analysis and AI troubleshooting keep 40 s,
+            # so their refused traceroute stays the device's answer, never a 270 s hold).
+            worst = readonly_commands.bound_seconds(plain) - readonly_commands.SLACK_SECONDS
+            if worst <= target_bound(scope):
+                redo[a["command"]] = plain
     if not redo:
         return record
     again = reads.run(scope["network"], [host], list(dict.fromkeys(redo.values())),
@@ -1550,7 +1556,11 @@ def command_refusal(command: str, host: str, scope: dict, *, config: bool = Fals
         # of reads, tokens"): the reads engine bounds its time, and the read loop cuts an
         # answer to the model's room (`read_loop._within_room`), saying so.
         if len(words) == len(full) and _abbreviates(words, full):
-            if (scope or {}).get("engine_bounds") is True:
+            # Only its whole words, never an abbreviation (allowing by resemblance is not
+            # safe), and never as a configuration form (show_config's class is not this
+            # table's): the independent review of 2026-12-02.
+            if ((scope or {}).get("engine_bounds") is True and not config
+                    and [w.lower() for w in words] == list(full)):
                 return ""
             return f"`{' '.join(full)}` is left out of the AI's reads on purpose: {reason}"
     rest = words[1:]

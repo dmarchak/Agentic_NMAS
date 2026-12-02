@@ -136,7 +136,8 @@ class TestTheReadBack:
                   " permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n")
         got = classify_diff(intent, running)
         assert got["add"] == [] and got["replace"] == [] and got["residue"] == [], got
-        assert roundtrip._sections(intent) == roundtrip._sections(running)
+        assert (roundtrip._sections(intent, entries_unnumbered=True)
+                == roundtrip._sections(running, entries_unnumbered=True))
 
     def test_every_new_vty_line_reads_back_from_the_merged_config(self):
         rb = V.read_back(VTY, MERGED)

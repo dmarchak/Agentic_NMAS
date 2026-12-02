@@ -156,6 +156,27 @@ class TestTheAssistantAsksThem:
         answer = FR.run("holder", got[0]["args"], got[0]["requests"], {"network": "lab"})
         assert answer["held_by"]["device"] == "r1", answer
 
+    def test_the_map_goes_under_the_topology_class_and_stops_when_it_is_off(self, monkeypatch):
+        """The independent review of 2026-12-02 (C4445): `topology` went out under device
+        state's class alone, so an admin turning the topology class off did not stop it. Now
+        it goes under device state (off by default, never the topology class alone, which is on
+        by default) AND only while topology is on; `holder` (committed intent, as the `intent`
+        read) is unaffected (the control)."""
+        from modules.ai import egress_classes as E
+
+        monkeypatch.setattr(RL, "_marking", lambda network: "")
+        monkeypatch.setattr(E, "device_state_allowed", lambda n: {"allowed": True, "why": ""})
+        monkeypatch.setattr(E, "topology_allowed",
+                            lambda n: {"allowed": False, "why": "an admin turned it off"})
+        op = next(o for o in assistant.FAMILY.operations if o.name == "topology")
+        assert assistant.FAMILY.class_of(op) == "device_state"
+        asks = [{"op": "topology", "args": {}, "why": "w", "hypothesis": "h"},
+                {"op": "holder", "args": {"address": "192.0.2.6"}, "why": "w",
+                 "hypothesis": "h"}]
+        got = RL.check(assistant.FAMILY, asks, network="lab", scope={"network": "lab"})
+        assert got[0]["verdict"] == "refused" and "topology" in got[0]["reason"], got[0]
+        assert got[1]["verdict"] == "allowed", got[1]
+
     def test_the_read_set_offers_both_to_the_model(self):
         text = assistant.read_set()
         assert "- holder:" in text and "- topology:" in text

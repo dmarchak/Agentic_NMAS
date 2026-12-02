@@ -585,13 +585,17 @@ def _description_apply(network: str, p: dict, confirmed: str, *, actor: str,
 # ── A device's NetBox status (C4422) ────────────────────────────────────────────────────────
 
 def _netbox_status_refusal(value) -> str:
-    from modules.netbox_ops import STATUSES
+    from modules.netbox_ops import SETTABLE, STATUSES
 
-    return "" if isinstance(value, str) and value in STATUSES else "not one of NetBox's statuses"
+    if isinstance(value, str) and value in SETTABLE:
+        return ""
+    if value in STATUSES:
+        return "Decommissioning is Retire's, never a plan's"
+    return "not one of NetBox's statuses"
 
 
 NETBOX_STATUS = Param("status", "one of NetBox's device statuses: active, offline, planned, "
-                                "staged, failed, inventory or decommissioning",
+                                "staged, failed or inventory (decommissioning is Retire's)",
                       _netbox_status_refusal)
 
 
