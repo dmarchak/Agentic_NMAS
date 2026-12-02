@@ -101,6 +101,8 @@ SCOPES: dict = {
     # answers. Written only by `modules/ai/egress_classes.py` (`CARDLESS`), drawn on the
     # network's Network tab, "What AI may send" (board H, artboard N).
     **_group(NETWORK, "ai_device_state", "ai_device_state_class", "ai_device_state_on"),
+    # The configuration class (C4431): the same shape as device state, its own group.
+    **_group(NETWORK, "ai_configuration", "ai_configuration_class", "ai_configuration_on"),
     # Who is told about a network's self-healing (board H, artboard A; section 10): its team
     # and the events that notify it. Each network's own (`OWN_ONLY`): Default's team must not
     # be told about every network that inherits. Written only by `modules/heal_notify.py`
@@ -258,6 +260,7 @@ GROUP_LABELS: dict = {
     "sdn_response_policy": "SDN response policy", "network_stage": "Network stage",
     "heal_policy": "Self-healing", "heal_notify": "Self-healing: who is told",
     "ai_device_state": "AI: the device state class",
+    "ai_configuration": "AI: the configuration class",
     "code_repository": "Code repository",
 }
 
@@ -280,11 +283,12 @@ GROUP_LABELS: dict = {
 #: `ai_device_state`: written by `modules/ai/egress_classes.py` (`turn_on_device_state`, a
 #: verified person and a reason; `turn_off_device_state`) from the Network tab's What AI may
 #: send card; a generic card would turn it on with no reason and no record (H28).
+#: `ai_configuration`: the same, by the same functions (`turn_on`, `turn_off`; C4431).
 #: `code_repository`: written by `modules/coderepo.py` (`set_location`, which checks the
 #: location's shape and refuses a user part, as a verified person) from the network's Code
 #: repository card on its Network tab, where Fetch is.
 CARDLESS = ("sdn_controllers", "sdn_detection", "sdn_responses", "sdn_response_policy",
-            "network_stage", "heal_policy", "heal_notify", "ai_device_state",
+            "network_stage", "heal_policy", "heal_notify", "ai_device_state", "ai_configuration",
             "code_repository")
 
 #: Network groups that are each network's own and never inherited from Default, whatever the
@@ -299,7 +303,7 @@ CARDLESS = ("sdn_controllers", "sdn_detection", "sdn_responses", "sdn_response_p
 #: `heal_notify` (H9): who is told about a network's healing is its own; inherited, Default's
 #: team would be told about every network that inherits.
 OWN_ONLY = ("sdn_controllers", "network_stage", "heal_policy", "heal_notify",
-            "ai_device_state", "code_repository")
+            "ai_device_state", "ai_configuration", "code_repository")
 
 #: The key whose value says a group's outside service is configured at all: with it empty
 #: nothing can be asked, so a reader skips the configuration and says "not configured"

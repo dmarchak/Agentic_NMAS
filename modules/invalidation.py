@@ -448,6 +448,8 @@ DECLARED = {
     # The device state class's switch (board H artboard N, H28): a network setting.
     "ai_classes_v2.device_state_on": ("settings",),
     "ai_classes_v2.device_state_off": ("settings",),
+    "ai_classes_v2.configuration_on": ("settings",),
+    "ai_classes_v2.configuration_off": ("settings",),
     "heal_v2.notify_save": ("settings",),
     "heal_v2.stop_everywhere": ("settings",),
     "heal_v2.resume": ("settings",),

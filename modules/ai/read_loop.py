@@ -167,6 +167,8 @@ READS_FORMAT = (
 #: provider's cache the next call reads; which pass this is rides in the uncached user turn, and
 #: the prompt says what each pass's words mean. Mercury's words, never an instruction.
 PASS_PART = "investigation_pass"
+#: The part a correction pass says its refusal in, for a two-shape feature (C4432).
+CHECK_PART = "mercury_check"
 PASS_WORDS = {
     "first": "first pass: no read has run yet; reads asked in this answer are run, and their "
              "answers come in the next pass",
@@ -992,6 +994,12 @@ def _masked_leaves(node, values: dict, count: list):
     text = node if isinstance(node, str) else str(node)
     masked = redact.redact_egress(text, values)
     if masked != text:
+        if "\n" in text:
+            # A leaf of many lines (a golden, C4431) is text: each line the mask changes is
+            # dropped whole, as a text answer's is, never the whole leaf for one secret line.
+            kept, dropped = _masked_text(text, values)
+            count[0] += dropped
+            return kept
         count[0] += 1
         return WITHHELD_LEAF
     return text
@@ -2065,6 +2073,28 @@ def _investigate(family: ReadFamily, feature: LoopFeature, out: dict, wanted: li
         answer = got["output"]
         why = second_check(feature, answer, records, actable)
         lap(f"pass {out['pass']}: Mercury's check of its answer")
+        if why and not out.get("corrected"):
+            # One correction (C4432; the operator, 2026-12-01, an answer after 24 reads lost
+            # for citing a refused read): the last pass asked again with the refusal said,
+            # never a stop that throws the reads away. Its answer is checked as any is.
+            out["corrected"] = why
+            said = (f"Mercury's check, which refused the answer before this one ({why}): cite "
+                    "only reads that ran and were sent, and say a refused read was refused "
+                    "without citing it")
+            p_ = second_request(feature, data, ctx, records, why=said)
+            if not feature.one_shape:
+                # A two-shape feature's last pass says no bound: the refusal is its own part.
+                p_ = (p_[0], p_[1], dict(p_[2], **{CHECK_PART: said}), p_[3])
+            got = ask(feature.task, p_[0], p_[1], p_[2], context=p_[3], **common)
+            out["second"] = asked(got)
+            out["pass"] += 1
+            _log_answered(out, got)
+            if got.get("ok"):
+                answer, prompt, last = got["output"], p_[0], True
+                why = second_check(feature, answer, records, actable)
+                lap(f"pass {out['pass']}: Mercury's check of its corrected answer")
+            else:
+                why = f"{why}; its correction was not answered ({got.get('error')})"
         if why:
             out["second"]["why"] = why
             out["state"] = "first_pass"

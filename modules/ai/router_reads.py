@@ -64,8 +64,8 @@ below it. So:
 
 **`show running-config` is the configuration class's** (N20), never the device state class's:
 its forms are declared with ``egress_class="configuration"``, so they are refused, naming the
-class, wherever that class is off (every network, until `egress_classes.configuration_allowed`
-and C1720's marking are built).
+class, wherever that class is off (`egress_classes.configuration_allowed`, C4431: off by default,
+an admin turns it on per network with a reason; the read-only account's level never runs it).
 
 **Left out on purpose** (`LEFT_OUT`), each refused with its reason: a secret's position, other
 forms of configuration, files, and the device's log.
@@ -616,8 +616,8 @@ AI_READS = RL.ReadFamily(name="router_cli", transport="cli", egress_class="devic
 #    for Show commands, and a `;` refused; the read loop's transport rule asks it again;
 # 2. the left-out lists (`COMMAND_LEFT_OUT`, `HEAVY`, `HEAVY_WHOLE`), a second layer under
 #    the families;
-# 3. a configuration form is `show_config`'s alone, under the configuration class (off on every
-#    network until C1720), and `show_config` takes nothing else (`CONFIG_FAMILIES`);
+# 3. a configuration form is `show_config`'s alone, under the configuration class (off by default,
+#    on per network by an admin, C4431), and `show_config` takes nothing else (`CONFIG_FAMILIES`);
 # 4. `show` takes only a family of `SHOW_FAMILIES`: its words (each abbreviated as IOS takes
 #    them, two letters or more), then one of its tails, each slot of its shape compared with what
 #    Mercury holds: an interface resolved by a unique canonical type (`resolve_interface`) to one

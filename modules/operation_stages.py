@@ -795,6 +795,8 @@ HISTORY = {
     "control_v2.heal": ("heal", "receipts", "golden"),
     "ai_classes_v2.device_state_on": NOT_A_DEVICE,
     "ai_classes_v2.device_state_off": NOT_A_DEVICE,
+    "ai_classes_v2.configuration_on": NOT_A_DEVICE,
+    "ai_classes_v2.configuration_off": NOT_A_DEVICE,
     "heal_v2.notify_save": NOT_A_DEVICE,
     "heal_v2.stop_everywhere": NOT_A_DEVICE,
     "heal_v2.resume": NOT_A_DEVICE,

@@ -182,10 +182,10 @@ def match(command, device="r3", **over):
     ("show ip bgp neighbors 192.0.2.99",
      "192.0.2.99 is not a BGP peer r3's intent names (it names 192.0.2.6 and 2001:db8::6)"),
     ("show running-config",
-     "the configuration class is off for Branch: it is not built yet "
-     "(egress_classes.configuration_allowed), so it is off for every network"),
+     "the configuration class is off for Branch: off by default, and no admin has turned it "
+     "on (ai_configuration_class is false)"),
     ("show running-config interface GigabitEthernet4",
-     "the configuration class is off for Branch: it is not built yet"),
+     "the configuration class is off for Branch: off by default"),
 ])
 def test_each_planted_request_is_refused_for_its_own_reason(lab, command, said):
     _ready()

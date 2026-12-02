@@ -194,11 +194,16 @@ the network may carry, by class, each with its state:
   every network**, and each network's own: turning it on for Default turns it on for Default
   alone. With it off, the AI analysis asks for no reads, and its first pass is the whole
   analysis.
-- **Configuration**: configuration lines, through the configuration masking; off on every
-  network until the classification marking is built.
+- **Configuration**: a device's golden (Mercury's committed capture of its configuration) and
+  show running-config's forms, masked, a line with a secret's shape dropped whole. **Off by
+  default on every network**, each network's own, turned on and off exactly as device state
+  is. With it on, the assistant and AI troubleshooting can read the route-maps, access lists
+  and routing configuration a change has to fit; with it off, those reads are refused, naming
+  the class.
 
-**Turn on…** on the device state row opens a reason in place. Type why, in at least three
-words, and **Turn device state on for <network>** turns it on for that network: an admin's
+**Turn on…** on the device state or configuration row opens a reason in place. Type why, in at
+least three words, and **Turn device state on for <network>** (or **Turn configuration on for
+<network>**) turns it on for that network: an admin's
 decision, so only a verified person may, and it is recorded in the network's settings record
 with who, how they were verified, when and the reason; the row then says who turned it on, when
 and why. A reason of fewer than three words, or a request that is not a verified person's, is

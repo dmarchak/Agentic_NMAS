@@ -670,6 +670,10 @@ DEFAULTS: dict = {
     # measurement can decide it: it is a person's decision about what leaves the host.
     "ai_device_state_class": False,
     "ai_device_state_on": {},
+    # The configuration class (C4431): off on every network until an admin turns it on with a
+    # reason, as device state is.
+    "ai_configuration_class": False,
+    "ai_configuration_on": {},
     # The endpoint layer (C1772; the operator's rulings of 2026-10-26), per network:
     # - how often each device's MAC table, ARP and IPv6 neighbours are read: 15 minutes, the
     #   reader's first schedule (three show commands a device, every device); the network's
@@ -1252,6 +1256,11 @@ SCHEMA: dict = {
         "alert_history_retention_days": {"type": "integer", "minimum": 1},
         "ai_topology_class": _BOOL,
         "ai_device_state_class": _BOOL,
+        "ai_configuration_class": _BOOL,
+        "ai_configuration_on": {
+            "type": "object", "additionalProperties": False,
+            "properties": {"by": _STR, "actor_verified": _STR, "at": _STR, "reason": _STR},
+        },
         "ai_device_state_on": {
             "type": "object", "additionalProperties": False,
             "properties": {"by": _STR, "actor_verified": _STR, "at": _STR, "reason": _STR},
@@ -1699,6 +1708,9 @@ DESCRIPTIONS: dict = {
     "ai_device_state_class": "Whether AI calls about this network may include show-command "
                              "answers.",
     "ai_device_state_on": "Who turned on sending show-command answers to AI, when and why.",
+    "ai_configuration_class": "Whether AI calls about this network may include its devices' "
+                              "configuration, masked.",
+    "ai_configuration_on": "Who turned on sending configuration to AI, when and why.",
     "endpoint_read_interval_minutes": "How often the MAC, ARP and IPv6 neighbour tables are "
                                       "read, in minutes.",
     "endpoint_stale_after_hours": "Hours after which an endpoint's last seen location is "

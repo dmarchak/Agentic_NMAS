@@ -84,18 +84,58 @@ LOCK_NAME = ".ai_device_state.lock"
 OFF_EFFECT = ("no read answer leaves the host for this network from now on: the AI analysis's "
               "reads are not asked, and its first pass is the whole analysis")
 
+# ── The configuration class (C4431) ──────────────────────────────────────────────────────────
+#
+# The operator, 2026-12-01: "Ultimately couldn't nearly everything be done just by editing and
+# deploying intent and using show commands". The model cannot change what it cannot see: the
+# golden (Mercury's committed capture) and `show_config`'s forms go out under this class,
+# every line the egress mask changes dropped whole (`read_loop`). Turned on and off exactly as
+# device state is (one path, `turn_on`/`turn_off`): off by default, each network's own, on by
+# an admin with a reason, recorded; off is one press. The classification marking (C1720) is
+# the same no-op seam every class asks first.
+CONFIGURATION_SETTING = "ai_configuration_class"
+CONFIGURATION_ON = "ai_configuration_on"
+CONFIGURATION_GROUP = "ai_configuration"
+
+#: The classes a person turns on with a reason: each one's switch, its record, its group, its
+#: record kinds, its lock, its words, and what turning it off does.
+PERSON_CLASSES = {
+    "device_state": {
+        "setting": DEVICE_STATE_SETTING, "on": DEVICE_STATE_ON, "group": DEVICE_STATE_GROUP,
+        "kinds": (ON_KIND, OFF_KIND), "lock": LOCK_NAME, "words": "device state",
+        "off_effect": OFF_EFFECT},
+    "configuration": {
+        "setting": CONFIGURATION_SETTING, "on": CONFIGURATION_ON, "group": CONFIGURATION_GROUP,
+        "kinds": ("ai_configuration_on", "ai_configuration_off"),
+        "lock": ".ai_configuration.lock", "words": "configuration",
+        "off_effect": ("no configuration line leaves the host for this network from now on: "
+                       "the golden and show_config's reads are refused, naming the class")},
+}
+
 
 class DeviceStateRefused(ValueError):
-    """The device state class was not changed; the words say why, naming both operands."""
+    """A person class was not changed; the words say why, naming both operands."""
 
 
-def _lock(network: str):
+#: The same refusal, named for every person class.
+ClassRefused = DeviceStateRefused
+
+
+def _spec(cls: str) -> dict:
+    if cls not in PERSON_CLASSES:
+        raise ClassRefused(f"{cls!r} is not a class a person turns on "
+                           f"({', '.join(sorted(PERSON_CLASSES))})")
+    return PERSON_CLASSES[cls]
+
+
+def _lock(network: str, cls: str = "device_state"):
     import os
 
     from modules.config import list_data_path
     from modules.filestore import PathLock
 
-    return PathLock(lambda: os.path.join(list_data_path(network), LOCK_NAME))
+    name = _spec(cls)["lock"]
+    return PathLock(lambda: os.path.join(list_data_path(network), name))
 
 
 def _iso(epoch: float) -> str:
@@ -104,54 +144,71 @@ def _iso(epoch: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
-def device_state(network: str) -> dict:
-    """The class's stored state for *network*: ``{"state": "on"|"off"|"unreadable",
+def class_state(network: str, cls: str = "device_state") -> dict:
+    """A person class's stored state for *network*: ``{"state": "on"|"off"|"unreadable",
     "switch", "on_record", "why"}``. ``on`` only when the switch is true and the record of who
     turned it on, with a reason, is in force; anything else is off (fails closed)."""
     from modules import list_settings
 
+    spec = _spec(cls)
+    setting, on_key = spec["setting"], spec["on"]
     if not network:
         return {"state": "unreadable", "switch": False, "on_record": {},
                 "why": "no one network is named"}
     try:
-        switch = list_settings.value(network, DEVICE_STATE_SETTING, False)
-        record = list_settings.value(network, DEVICE_STATE_ON, {}) or {}
+        switch = list_settings.value(network, setting, False)
+        record = list_settings.value(network, on_key, {}) or {}
     except Exception as exc:                            # noqa: BLE001 (closed, and said)
-        log.warning("egress: %s's %s could not be read (%s); the device state class is off",
-                    network, DEVICE_STATE_SETTING, exc)
+        log.warning("egress: %s's %s could not be read (%s); the %s class is off",
+                    network, setting, exc, spec["words"])
         return {"state": "unreadable", "switch": False, "on_record": {}, "why": (
-            f"{network}'s {DEVICE_STATE_SETTING} could not be read ({type(exc).__name__}), "
+            f"{network}'s {setting} could not be read ({type(exc).__name__}), "
             "so it is off")}
     record = record if isinstance(record, dict) else {}
     if switch is not True:
         return {"state": "off", "switch": False, "on_record": {}, "why": (
-            f"off by default, and no admin has turned it on ({DEVICE_STATE_SETTING} is "
+            f"off by default, and no admin has turned it on ({setting} is "
             f"{_shown(switch)})")}
     if not (record.get("by") and len(str(record.get("reason") or "").split()) >= REASON_WORDS):
         return {"state": "off", "switch": True, "on_record": record, "why": (
-            f"{DEVICE_STATE_SETTING} is true, but {DEVICE_STATE_ON} names "
+            f"{setting} is true, but {on_key} names "
             f"{'a reason of fewer than three words' if record.get('by') else 'no one'}, so the "
             "switch is not in force: an admin turns it on from Settings with a reason")}
     return {"state": "on", "switch": True, "on_record": record, "why": ""}
+
+
+def device_state(network: str) -> dict:
+    """The device state class's stored state (`class_state`)."""
+    return class_state(network, "device_state")
 
 
 def _shown(value) -> str:
     return "false" if value is False else ("unset" if value is None else repr(value))
 
 
-def device_state_allowed(network: str) -> dict:
-    """``{"allowed": bool, "why": str}``: whether a call about *network* may carry the
-    device state class (the AI read set's answers). Off when the network carries a
-    classification marking, by default, when an admin turned it off, when the switch is on
-    with no record of who turned it on and why, or when its setting cannot be read."""
+def class_allowed(network: str, cls: str) -> dict:
+    """``{"allowed": bool, "why": str}``: whether a call about *network* may carry person
+    class *cls*. Off when the network carries a classification marking, by default, when an
+    admin turned it off, when the switch is on with no record of who turned it on and why, or
+    when its setting cannot be read."""
     if not network:
         return {"allowed": False, "why": "no one network is named, so no device is read"}
     marked = classification_marking(network)
     if marked:
         return {"allowed": False, "why": f"{network} carries the classification marking "
                 f"{marked!r}, which forces AI off"}
-    got = device_state(network)
+    got = class_state(network, cls)
     return {"allowed": got["state"] == "on", "why": got["why"]}
+
+
+def device_state_allowed(network: str) -> dict:
+    """The device state class (the AI read set's answers): `class_allowed`."""
+    return class_allowed(network, "device_state")
+
+
+def configuration_allowed(network: str) -> dict:
+    """The configuration class (the golden, `show_config`'s forms; C4431): `class_allowed`."""
+    return class_allowed(network, "configuration")
 
 
 def _person(actor: str, actor_verified: str, person: bool, what: str) -> None:
@@ -161,116 +218,140 @@ def _person(actor: str, actor_verified: str, person: bool, what: str) -> None:
             f"not one (actor {actor or 'none'}, verified {actor_verified or 'none'})")
 
 
-def turn_on_device_state(network: str, reason: str, *, actor: str, actor_verified: str,
-                         person: bool, now: float = None) -> dict:
-    """Turn the device state class on for *network*, as a verified person with a reason,
-    recorded with who, how verified, when and why. ``{"ok", "network", "at", "recorded",
-    "record_error", "nothing"}``; raises `DeviceStateRefused` with nothing written."""
+def turn_on(network: str, reason: str, *, actor: str, actor_verified: str, person: bool,
+            cls: str = "device_state", now: float = None) -> dict:
+    """Turn person class *cls* on for *network*, as a verified person with a reason, recorded
+    with who, how verified, when and why. ``{"ok", "network", "at", "recorded",
+    "record_error", "nothing", "words"}``; raises `ClassRefused` with nothing written."""
     import time
 
     from modules import list_settings as L
 
-    _person(actor, actor_verified, person, "turning the device state class on")
+    spec = _spec(cls)
+    words = spec["words"]
+    _person(actor, actor_verified, person, f"turning the {words} class on")
     reason = " ".join((reason or "").split())
     if len(reason.split()) < REASON_WORDS:
-        raise DeviceStateRefused(
-            f"a reason of at least {REASON_WORDS} words turns device state on, and the reason "
+        raise ClassRefused(
+            f"a reason of at least {REASON_WORDS} words turns {words} on, and the reason "
             f"given has {len(reason.split())}; nothing was changed")
     if not network:
-        raise DeviceStateRefused("device state is turned on for one network, and none was "
-                                 "named")
+        raise ClassRefused(f"{words} is turned on for one network, and none was named")
     marked = classification_marking(network)
     if marked:
-        raise DeviceStateRefused(f"{network} carries the classification marking {marked!r}, "
-                                 "which forces every AI class off; nothing was changed")
+        raise ClassRefused(f"{network} carries the classification marking {marked!r}, "
+                           "which forces every AI class off; nothing was changed")
     now = time.time() if now is None else now
-    with _lock(network):
-        before = device_state(network)
+    with _lock(network, cls):
+        before = class_state(network, cls)
         if before["state"] == "unreadable":
-            raise DeviceStateRefused(f"not turned on: {before['why']}")
+            raise ClassRefused(f"not turned on: {before['why']}")
         if before["state"] == "on":
             r = before["on_record"]
             return {"ok": True, "network": network, "nothing": True, "at": r.get("at", ""),
                     "recorded": False, "record_error": "",
-                    "words": f"Device state is already on for {network}, turned on by "
+                    "words": f"{words.capitalize()} is already on for {network}, turned on by "
                              f"{r.get('by')} at {r.get('at')}"}
         on = {"by": actor, "actor_verified": actor_verified, "at": _iso(now), "reason": reason}
-        got = L.write(network, {DEVICE_STATE_SETTING: True, DEVICE_STATE_ON: on}, actor=actor)
+        got = L.write(network, {spec["setting"]: True, spec["on"]: on}, actor=actor)
         if not got.get("ok"):
-            raise DeviceStateRefused(f"not turned on: {got.get('error')}")
-    entry = L._record(network, {"kind": ON_KIND, "group": DEVICE_STATE_GROUP,
-                                "written": [DEVICE_STATE_SETTING, DEVICE_STATE_ON],
+            raise ClassRefused(f"not turned on: {got.get('error')}")
+    entry = L._record(network, {"kind": spec["kinds"][0], "group": spec["group"],
+                                "written": [spec["setting"], spec["on"]],
                                 "reason": reason, "actor": actor,
                                 "actor_verified": actor_verified})
-    log.info("egress: %s turned the device state class on for %s", actor, network)
+    log.info("egress: %s turned the %s class on for %s", actor, words, network)
     return {"ok": True, "network": network, "nothing": False, "at": on["at"],
             "recorded": entry.get("recorded", False),
             "record_error": entry.get("record_error", ""),
-            "words": f"Device state turned on for {network} by {actor}"}
+            "words": f"{words.capitalize()} turned on for {network} by {actor}"}
 
 
-def turn_off_device_state(network: str, *, actor: str, actor_verified: str, person: bool,
-                          now: float = None) -> dict:
-    """The device state class off for *network* at once: one press, no confirm, recorded
-    with who and when. Off already writes nothing and says so."""
+def turn_off(network: str, *, actor: str, actor_verified: str, person: bool,
+             cls: str = "device_state", now: float = None) -> dict:
+    """Person class *cls* off for *network* at once: one press, no confirm, recorded with who
+    and when. Off already writes nothing and says so."""
     import time
 
     from modules import list_settings as L
 
-    _person(actor, actor_verified, person, "turning the device state class off")
+    spec = _spec(cls)
+    words = spec["words"]
+    _person(actor, actor_verified, person, f"turning the {words} class off")
     if not network:
-        raise DeviceStateRefused("device state is turned off for one network, and none was "
-                                 "named")
+        raise ClassRefused(f"{words} is turned off for one network, and none was named")
     now = time.time() if now is None else now
-    with _lock(network):
-        before = device_state(network)
+    with _lock(network, cls):
+        before = class_state(network, cls)
         if not before["switch"] and before["state"] != "unreadable":
             return {"ok": True, "network": network, "nothing": True, "at": _iso(now),
                     "recorded": False, "record_error": "",
-                    "words": f"Device state is already off for {network}"}
-        got = L.write(network, {DEVICE_STATE_SETTING: False, DEVICE_STATE_ON: {}},
-                      actor=actor)
+                    "words": f"{words.capitalize()} is already off for {network}"}
+        got = L.write(network, {spec["setting"]: False, spec["on"]: {}}, actor=actor)
         if not got.get("ok"):
-            raise DeviceStateRefused(f"not turned off: {got.get('error')}")
-    entry = L._record(network, {"kind": OFF_KIND, "group": DEVICE_STATE_GROUP,
-                                "written": [DEVICE_STATE_SETTING, DEVICE_STATE_ON],
+            raise ClassRefused(f"not turned off: {got.get('error')}")
+    entry = L._record(network, {"kind": spec["kinds"][1], "group": spec["group"],
+                                "written": [spec["setting"], spec["on"]],
                                 "before": before["on_record"], "actor": actor,
                                 "actor_verified": actor_verified})
-    log.info("egress: %s turned the device state class off for %s", actor, network)
+    log.info("egress: %s turned the %s class off for %s", actor, words, network)
     return {"ok": True, "network": network, "nothing": False, "at": _iso(now),
             "recorded": entry.get("recorded", False),
             "record_error": entry.get("record_error", ""),
-            "words": f"Device state turned off for {network} by {actor}: {OFF_EFFECT}"}
+            "words": f"{words.capitalize()} turned off for {network} by {actor}: "
+                     f"{spec['off_effect']}"}
+
+
+def turn_on_device_state(network: str, reason: str, *, actor: str, actor_verified: str,
+                         person: bool, now: float = None) -> dict:
+    """The device state class on (`turn_on`)."""
+    return turn_on(network, reason, actor=actor, actor_verified=actor_verified, person=person,
+                   cls="device_state", now=now)
+
+
+def turn_off_device_state(network: str, *, actor: str, actor_verified: str, person: bool,
+                          now: float = None) -> dict:
+    """The device state class off (`turn_off`)."""
+    return turn_off(network, actor=actor, actor_verified=actor_verified, person=person,
+                    cls="device_state", now=now)
+
+
+def _person_row(network: str, cls: str, marked: str, name: str, what: str) -> dict:
+    """A person class's row of the card: its state, who turned it on and why, its settings."""
+    spec = _spec(cls)
+    st = class_state(network, cls)
+    words = {"on": "on", "off": "off", "unreadable": "off: cannot be read"}[st["state"]]
+    on = st["on_record"] if st["state"] == "on" else {}
+    return {"key": cls, "name": name, "what": what,
+            "state": "ok" if st["state"] == "on" and not marked else "muted",
+            "words": "off: the classification marking" if marked else words,
+            "detail": (f"turned on by {on.get('by')} at {on.get('at')}: “{on.get('reason')}”"
+                       if on else st["why"]),
+            "settings": (spec["setting"], spec["on"]), "person": True,
+            "on": st["state"] == "on", "words_of": spec["words"]}
 
 
 def classes_view(network: str) -> dict:
     """Board N's "What AI may send" card for *network*: ``{"network", "marked", "rows"}``,
     each row ``{"key", "name", "what", "state", "words", "detail", "settings"}`` in the board's
-    order, ``settings`` the keys the row draws (each drawn with its description)."""
+    order, ``settings`` the keys the row draws (each drawn with its description); a person
+    class's row also says whether it is ``on`` (its Turn on… or Turn off)."""
     marked = classification_marking(network)
     topo = topology_allowed(network)
-    ds = device_state(network)
-    ds_words = {"on": "on", "off": "off", "unreadable": "off: cannot be read"}[ds["state"]]
-    on = ds["on_record"] if ds["state"] == "on" else {}
-    return {"marked": marked, "device_state_on": ds["state"] == "on", "rows": [
-        {"key": "allowed", "name": "Allowed",
-         "what": "alert labels, metric series, masked log lines, intent diffs",
-         "state": "ok", "words": "on where AI is on", "detail": "", "settings": ()},
-        {"key": "topology", "name": "Topology",
-         "what": "the network model's slice: devices, links, adjacencies",
-         "state": "ok" if topo["allowed"] else "muted",
-         "words": "on" if topo["allowed"] else "off", "detail": topo["why"],
-         "settings": (TOPOLOGY_SETTING,)},
-        {"key": "device_state", "name": "Device state",
-         "what": ("answers to the AI read set's show commands (state, not configuration), "
-                  "masked, a secret-shaped line dropped whole"),
-         "state": "ok" if ds["state"] == "on" and not marked else "muted",
-         "words": "off: the classification marking" if marked else ds_words,
-         "detail": (f"turned on by {on.get('by')} at {on.get('at')}: “{on.get('reason')}”"
-                    if on else ds["why"]),
-         "settings": (DEVICE_STATE_SETTING, DEVICE_STATE_ON)},
-        {"key": "configuration", "name": "Configuration",
-         "what": "configuration lines, through the configuration masking",
-         "state": "muted", "words": "off: the classification marking is not built",
-         "detail": "C1720", "settings": ()},
-    ]}
+    ds = _person_row(network, "device_state", marked, "Device state",
+                     "answers to the AI read set's show commands (state, not configuration), "
+                     "masked, a secret-shaped line dropped whole")
+    cf = _person_row(network, "configuration", marked, "Configuration",
+                     "the device's golden and show running-config's forms, masked, a "
+                     "secret-shaped line dropped whole")
+    return {"marked": marked,
+            "rows": [
+                {"key": "allowed", "name": "Allowed",
+                 "what": "alert labels, metric series, masked log lines, intent diffs",
+                 "state": "ok", "words": "on where AI is on", "detail": "", "settings": ()},
+                {"key": "topology", "name": "Topology",
+                 "what": "the network model's slice: devices, links, adjacencies",
+                 "state": "ok" if topo["allowed"] else "muted",
+                 "words": "on" if topo["allowed"] else "off", "detail": topo["why"],
+                 "settings": (TOPOLOGY_SETTING,)},
+                ds, cf]}

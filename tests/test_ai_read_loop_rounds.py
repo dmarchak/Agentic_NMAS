@@ -107,6 +107,37 @@ def test_the_rounds_bound_ends_it_with_the_last_pass_which_cannot_ask():
                                      "investigation (read:1)")
 
 
+class TestAnAnswerTheCheckRefusesIsCorrectedOnce:
+    """C4432 (the operator, 2026-12-01: an answer after 24 reads was lost for citing a refused
+    read): an iterative pass whose answer Mercury's check refuses is asked once more, as the
+    last pass, the refusal said in its prompt; a corrected answer stands, a second refusal
+    stops it as before."""
+
+    def _gw(self, corrected):
+        return FakeGateway(_first(_ask("switch_flows", dpid="not-a-dpid"), _ask("topology")),
+                           _first(cites=("pack:1", "read:1", "read:2")), corrected)
+
+    def test_a_corrected_answer_stands(self):
+        gw = self._gw(_second(cites=("pack:1", "read:2")))
+        got = _run(gw, feature=_iterative())
+        assert [r["verdict"] for r in got["reads"]] == ["refused", "run"]
+        assert len(gw.calls) == 3 and got["state"] == "answered", got["words"]
+        assert got["answer"].cites == ["pack:1", "read:2"] and gw.calls[2]["schema"] is not First
+        assert got["corrected"] == ("the answer cites read:1, which Mercury refused: nothing "
+                                    "of it was run or sent")
+        said = json.dumps(gw.calls[2]["parts"])
+        assert "which refused the answer before this one" in said
+        assert "the answer cites read:1, which Mercury refused" in said
+
+    def test_a_second_refusal_stops_it_as_before(self):
+        gw = self._gw(_second(cites=("pack:1", "read:1")))
+        got = _run(gw, feature=_iterative())
+        assert len(gw.calls) == 3 and got["state"] == "first_pass"
+        assert got["second"]["why"] == ("the answer cites read:1, which Mercury refused: "
+                                        "nothing of it was run or sent")
+        assert "refused by Mercury's check" in got["words"]
+
+
 def test_reads_past_the_bound_in_all_are_refused_naming_it():
     gw = FakeGateway(_first(_ask("topology"), _ask("switch_flows", dpid=DPID1),
                             _ask("port_stats", dpid=DPID2)),

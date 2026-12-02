@@ -106,7 +106,9 @@ Compared again 2026-11-26 (Stage 5 step 6): a reason drawn right after a bold se
 `82dec3be200b0c71ad2ffcfcf07e2b85f5d8e6976aa1ff0d2b42a90d6ae6867e`.
 Compared again 2026-11-27 (Stage 5 step 6, the survey's Settings line, "One statement (deleted, or never existed), not both"): a network that was never one and was not deleted is said so in the subtitle ("is not a network"), the notice and the strip ("not a network") alike, where the subtitle and the strip said "no longer" and "deleted"; a deleted network's page is unchanged. Templates sha256 before:
 `877e9ac07be363d599c2ff210e6a32b63a5147f3025cab83151a7cc644bae5d6`.
-Templates sha256: `581d810e863b3cf8e42a7e6d1a84d5369cfdc5b14f1e3e8f29625a65ae01f6ad`
+Compared again 2026-12-01 (C4431): in `_ai_classes.html` the Configuration row is a person class like Device state: off by default, Turn on… opening the same reason form (its label and button naming the class opened), Turn off once on, who turned it on under the chip; the callout names both classes. Compared by the template diff, not a new shot; the Configuration row below moves to a deviation (log: C4431: the Configuration class is turned on as Device state is). Templates sha256 before:
+`581d810e863b3cf8e42a7e6d1a84d5369cfdc5b14f1e3e8f29625a65ae01f6ad`.
+Templates sha256: `65fba2b62334c74e422765e705ee1b7c647e742385bac7ac82f7ec6c77096af7`
 
 **Compared again 2026-11-13 (C3290's last gap):** in `_ai_classes.html`, Device state's line
 "turned on by <person> at <instant>: “<reason>”" is drawn through `times`, so its instant is
@@ -169,7 +171,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | N: The table | Class, What, State, an action; four rows, Allowed, Topology, Device state, Configuration | the same four rows and words | **same** |
 | N: Topology | on, Turn off | on or off from `topology_allowed`, no action in the card (its switch is the tab's AI: the topology class card) | **deviation** (log: Board H built: What AI may send draws the reason only after Turn on…) |
 | N: Device state | off, Turn on… | off by default, Turn on…; on, who turned it on, when and why under the chip, and Turn off | **same** |
-| N: Configuration | off: the classification marking is not built | the same | **same** |
+| N: Configuration | off: the classification marking is not built | off by default, Turn on… with a reason, Turn off once on, who turned it on under the chip, as Device state | **deviation** (log: C4431: the Configuration class is turned on as Device state is) |
 | N: The reason | "Reason, to turn device state on for Default", at least three words, under the table | the same label and placeholder, drawn when Turn on… is pressed, with Turn device state on for Default and Cancel | **deviation** (log: Board H built: What AI may send draws the reason only after Turn on…) |
 | N: The callout | off by default, on per network by an admin with a reason; off one click; every send logged in History › AI calls | the same without the AI calls sentence, which H26's record brings | **later** (H26: each send's row in History › AI calls) |
 | N: A refusal and an answer | not drawn | refused in place naming why, the reason kept; Turn on's and Turn off's answers say who and that it was recorded | **same** |

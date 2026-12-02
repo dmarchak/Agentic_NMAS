@@ -128,7 +128,7 @@ def _series(fx: dict, device: str, sub: str) -> dict:
 # metrics, intent and golden". Each is the evidence pack's own builder for that section, read
 # now for a device in the investigation's scope (`evidence_pack`: one home for each), never a
 # device session; the golden is the configuration class's, so it is refused wherever that class
-# is off (every network until C1720).
+# is off (by default; an admin turns it on per network, C4431).
 
 #: The operation, what it reads, and its class (None: the family's, the device state class).
 OWN = (
