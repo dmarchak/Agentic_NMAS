@@ -210,8 +210,17 @@ code is ready just push it". The fast lane on again for what is ready in that ti
   plain re-ask unbounded for other families) and C4448 (duplicated purpose), each fixed with
   its test in the catch-up's commit; C4449 to C4451, their nits, registered.
 
-**Still owed:** GitHub CI green on a sha (every failing job since 89cb7be3 is C4438's dpkg step,
-in ci.yml, the operator's words); a full gate on the catch-up's commit; the board shot of C4431's card; the
+- **A full gate and GitHub CI green on 655f74e4**, the catch-up's commit (C4443 to C4448): the
+  gate's 14 steps passed 2026-12-02 09:03 UTC (every shard, the browser tests, root's files,
+  the coverage ratchet, the container harness on 3.5 and 3.9; its first run refused a C4445 fix
+  that widened the default, corrected before the commit), and 655f74e4 deployed on that
+  verdict at 09:03 UTC, smoke OK. GitHub run #2448 failed only at C4438's dpkg step (shard c,
+  then coverage for its missing shard) and passed on its second attempt; #2447 on d155891f the
+  same (three shards, then green on its second attempt). **This pays the gate and CI owed by
+  every row from C4409 to C4440.**
+
+**Still owed:** C4438 (ci.yml's dpkg step, the operator's words: every push may go red by
+luck until it lands); the board shot of C4431's card; the
 provider runs (a follow-up question, "verify the plan" with configuration on: the operator's
 own presses on 2026-12-02 05:1x to 05:2x UTC were those runs, each refusal since fixed); a real
 deploy of an unmodelled line through a plan (C4425); a real NetBox write of Set status (C4422).
