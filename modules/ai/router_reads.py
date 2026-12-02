@@ -1001,6 +1001,21 @@ CONFIG_FORMS = tuple(("show",) + tuple(w.split()) for w, _t in CONFIG_FAMILIES)
 #: traceroute of ttl 1 to 16, one probe, 2 s each (32 s), with 8 s beside it. A person's Show
 #: commands allows 300 s; a model's reads stay inside the bounds 19.5 set for them.
 AI_TARGET_SECONDS = 40
+
+
+def target_bound(scope: dict) -> int:
+    """How long an AI ping or traceroute may hold its device, in seconds: `AI_TARGET_SECONDS`,
+    or, for a scope that says ``engine_bounds`` (the toolbar assistant's, `assistant.scope_of`;
+    it has no wall time), the reads engine's own bound for a person's Show commands
+    (`readonly_commands.BOUND_SECONDS` less its slack: a plain traceroute's 270 s fits).
+    C4439, the operator's "the only limit should be no changes without human approval": the
+    assistant asked a switch's plain traceroute, the one form the switch answers (C4436), and
+    40 s refused it."""
+    from modules import readonly_commands
+
+    if (scope or {}).get("engine_bounds") is True:
+        return readonly_commands.BOUND_SECONDS - readonly_commands.SLACK_SECONDS
+    return AI_TARGET_SECONDS
 #: An interface-shaped token: a type word, then its number and its slot, port and subinterface.
 _IF_TOKEN = re.compile(r"([A-Za-z][A-Za-z-]*)([0-9][0-9/.:]*)\Z")
 _NUMBERS = re.compile(r"[0-9][0-9/.:]*\Z")
@@ -1484,8 +1499,9 @@ def _target_refusal(verb: str, rest: list, command: str, host: str, scope: dict)
         if why:
             return f"its source: {why}"
     worst = readonly_commands.bound_seconds(command) - readonly_commands.SLACK_SECONDS
-    if worst > AI_TARGET_SECONDS:
-        return (f"its worst case is {worst} s, over the {AI_TARGET_SECONDS} s an AI {verb} "
+    bound = target_bound(scope)
+    if worst > bound:
+        return (f"its worst case is {worst} s, over the {bound} s an AI {verb} "
                 "may hold the device (19.5's bounds: give repeat, timeout, probe and ttl, "
                 f"for example `{verb} <address> "
                 + ("repeat 5 timeout 2" if verb == "ping"
@@ -1584,10 +1600,11 @@ COMMAND_OPS = (
                 "repeat, size, timeout, source, df-bit; its worst case at most 40 s)"),
     _command_op("traceroute", "traceroute", "a bounded traceroute toward an address (numeric, "
                 "timeout, probe, ttl, source; its worst case at most 40 s, so give them: "
-                "numeric timeout 2 probe 1 ttl 1 16). A device whose traceroute takes no "
-                "options (IOS switch images: they answer `% Invalid input` at the first "
-                "option) is asked the plain form at once, its defaults: 3 probes of 3 s, ttl 1 "
-                "to 30, no source, so the trace starts from the device itself"),
+                "numeric timeout 2 probe 1 ttl 1 16). Always give the options, even to a "
+                "device that refused them before: one whose traceroute takes none (IOS switch "
+                "images answer `% Invalid input` at the first option) is asked the plain form "
+                "by Mercury at once, its defaults: 3 probes of 3 s, ttl 1 to 30, no source, so "
+                "the trace starts from the device itself"),
 )
 
 

@@ -17,6 +17,8 @@ and the next session unblocks the item and moves the entry to Answered.
   `icu-devtools` beside `libicu-dev`; (b) it lets apt resolve the pair (`apt-get install -f`).
   **Recommendation:** (a), one line, no network beyond the cache. Words such as "approve the
   ci.yml icu-devtools fix" go in the commit's Approved-By.
+- **Answered 2026-12-02 05:1x UTC (22:1x Denver):** "The CI red is okay for right now": ci.yml
+  is left as it is; the entry stays open until the operator says otherwise.
 
 ### grammar-paths-ratchet
 

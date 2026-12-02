@@ -958,6 +958,10 @@ def scope_of(place: dict, actor: str, question: str = "") -> tuple:
     # A show command may look up any unicast address, an outside destination's route included
     # (`router_reads._looked_up`, C4427): the assistant's scope alone says so.
     scope["lookups_beyond"] = True
+    # A ping or traceroute may hold its device as long as the reads engine allows a person's
+    # (`router_reads.target_bound`, C4439): the assistant has no wall time, and a switch whose
+    # traceroute takes no options answers only its plain form, 270 s at worst.
+    scope["engine_bounds"] = True
     return scope, sorted(scope.get("devices") or {}), ""
 
 

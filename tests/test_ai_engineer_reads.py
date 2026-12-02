@@ -830,3 +830,57 @@ def test_a_policy_map_on_an_interface_the_golden_lacks_is_refused(lab):
     sc = scope()
     assert "GigabitEthernet9 is not an interface r3's golden holds" in R.command_refusal(
         "show policy-map interface GigabitEthernet9", "r3", sc, config=True)
+
+
+# ── The assistant's ping and traceroute bound: the reads engine's own (C4439) ────────────────
+
+@pytest.mark.parametrize("words", ["8.8.8.8", "ipv6 2001:4860:4860::8888", "192.0.2.6"])
+def test_the_assistant_may_ask_a_plain_traceroute_and_no_other_scope_may(lab, words):
+    """C4439 (the operator's "verify the plan", 2026-12-02 22:13 Denver: both of s1's plain
+    traceroutes were refused, "could hold the device for up to 270 s", the one form the switch
+    answers, C4436): a scope that says `engine_bounds` (the toolbar assistant's, which has no
+    wall time) holds a ping or traceroute to the reads engine's own bound, a person's Show
+    commands' 270 s; every other scope keeps 40 s (the control). IPv4 beside IPv6."""
+    _state_on()
+    assistant = dict(scope(), lookups_beyond=True, engine_bounds=True)
+    assert R.target_bound(assistant) == 270
+    assert R.command_refusal(f"traceroute {words}", "s1", assistant) == ""
+    others = dict(scope(), lookups_beyond=True)
+    assert R.target_bound(others) == R.AI_TARGET_SECONDS == 40
+    assert "its worst case is 270 s, over the 40 s" in R.command_refusal(
+        f"traceroute {words}", "s1", others)
+
+
+def test_past_the_engines_bound_even_the_assistant_is_refused(lab):
+    _state_on()
+    assistant = dict(scope(), lookups_beyond=True, engine_bounds=True)
+    assert "past the 300 s a read may hold the device" in R.command_refusal(
+        "ping 192.0.2.6 repeat 100 timeout 10", "s1", assistant)
+
+
+def test_the_assistants_scope_says_engine_bounds():
+    """Parsed, never matched as text: `assistant.scope_of` assigns ``scope["engine_bounds"] =
+    True``, and no other module sets it."""
+    import ast
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def setters(rel):
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        out = []
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for node in ast.walk(fn):
+                if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                        and isinstance(node.targets[0], ast.Subscript)
+                        and isinstance(node.targets[0].slice, ast.Constant)
+                        and node.targets[0].slice.value == "engine_bounds"):
+                    out.append((fn.name, getattr(node.value, "value", None)))
+        return out
+
+    assert setters(os.path.join("modules", "ai", "assistant.py")) == [("scope_of", True)]
+    for rel in (("modules", "ai", "fixit_reads.py"), ("modules", "ai", "fixit_troubleshoot.py"),
+                ("modules", "ai", "router_reads.py")):
+        assert setters(os.path.join(*rel)) == [], rel
