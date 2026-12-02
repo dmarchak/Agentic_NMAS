@@ -109,7 +109,7 @@ def test_a_form_the_device_offers_is_allowed(lab, grammars, command):
 @pytest.mark.parametrize("command", [
     "show interfaces GigabitEthernet3 description",
     "show ip route 198.51.100.3 longer-prefixes",
-    "show bgp ipv6 unicast neighbors 2001:db8::6 advertised-routes",
+    "show bgp ipv6 unicast neighbors 2001:db8::6 dampened-routes",  # no family lists it
 ])
 def test_without_a_grammar_the_hand_kept_families_still_decide(lab, grammars, command):
     """r3's golden names no train: no grammar, so the families refuse what they do not list."""
@@ -409,7 +409,7 @@ def test_a_read_beside_them_still_passes_on_the_real_grammars(lab, device, comma
 @pytest.mark.parametrize("command,whole", [
     ("show int gi3 desc", "description"),
     ("show interfaces GigabitEthernet3 sw", None),          # a family's own word: IOS's form
-    ("show bgp ipv6 unicast neighbors 2001:db8::6 adv", "advertised-routes"),
+    ("show bgp ipv6 unicast neighbors 2001:db8::6 adv", None),  # a family takes it (C4440)
     ("show ip bgp neighbors 192.0.2.6 adv", None),          # a family takes it there
     ("show ip route 198.51.100.3 lon", "longer-prefixes"),
 ])
@@ -712,3 +712,31 @@ def test_every_family_form_keeps_mains_verdict_whole_and_abbreviated(lab):
     assert len(got) >= 400, len(got)
     refused = {k for k, why in got.items() if why}
     assert refused == _MAINS_REFUSALS, sorted(refused - _MAINS_REFUSALS)[:10]
+
+
+@pytest.mark.parametrize("command", ["show ip bgp", "show bgp ipv6 unicast",
+                                     "show ip bgp ipv4 unicast", "show ip bgp all"])
+def test_the_assistant_reads_a_whole_bgp_table_and_no_other_scope_does(lab, command):
+    """C4440 (the operator's "verify the plan", 2026-12-02 22:24 Denver: r3's and r4's `show
+    bgp ipv6 unicast` refused as heavy, the operator's "Don't limit number of reads, tokens"):
+    a scope that says `engine_bounds` (the toolbar assistant's) reads the whole table, on the
+    real grammar, cut to the model's room by the read loop; every other scope keeps it left
+    out (the control, `test_the_heavy_forms_a_grammar_offers_are_left_out`'s)."""
+    assistant = dict(scope(goldens=GOLDENS), engine_bounds=True)
+    assert R.command_refusal(command, "r3", assistant) == "", command
+    assert "left out of the AI's reads on purpose" in refusal(command), command
+
+
+@pytest.mark.parametrize("command", [
+    "show bgp ipv6 unicast neighbors 2001:db8::6 advertised-routes",
+    "show bgp ipv6 unicast neighbors 2001:db8::6 received-routes",
+    "show ip bgp neighbors 192.0.2.6 advertised-routes",
+    "show ip bgp neighbors 192.0.2.6 received-routes",
+])
+def test_a_neighbours_advertised_and_received_routes_are_read_past_the_stalled_walk(
+        lab, command):
+    """C4440 (read:26 and read:27 of that turn: `... neighbors <a6> advertised-routes`
+    refused because r3's shipped IOS-XE 17.6 grammar holds nothing past `show bgp ipv6 unicast
+    neighbors`, its walk having stalled, C4434): the hand-kept family lists each, so the real
+    grammar's gap no longer refuses it. IPv6 beside IPv4."""
+    assert refusal(command) == "", command

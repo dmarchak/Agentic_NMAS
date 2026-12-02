@@ -930,9 +930,14 @@ SHOW_FAMILIES = (
     ("ip cef", ("", "{a4}", "{a4} detail", "{p4}", "summary")),
     ("ipv6 cef", ("", "{a6}", "{p6}", "summary")),
     ("ip bgp", ("summary", "neighbors", "neighbors {a4}", "neighbors {a4} routes",
-                "neighbors {a4} advertised-routes", "{a4}", "{p4}")),
+                "neighbors {a4} advertised-routes", "neighbors {a4} received-routes", "{a4}",
+                "{p4}")),
+    # A neighbour's advertised and received routes, IPv6 beside IPv4 (C4440: the assistant's
+    # `... neighbors <a6> advertised-routes` was refused, the grammar's walk having stalled
+    # there, C4434, and this family not listing it).
     ("bgp ipv6 unicast", ("summary", "neighbors", "neighbors {a6}", "neighbors {a6} routes",
-                          "{a6}", "{p6}")),
+                          "neighbors {a6} advertised-routes",
+                          "neighbors {a6} received-routes", "{a6}", "{p6}")),
     ("ip ospf", ("", "neighbor", "neighbor detail", "neighbor {if}", "neighbor {if} detail",
                  "interface", "interface brief", "interface {if}", "database")),
     ("ipv6 ospf", ("neighbor", "neighbor detail", "interface", "interface brief",
@@ -1541,7 +1546,12 @@ def command_refusal(command: str, host: str, scope: dict, *, config: bool = Fals
         if _abbreviates(words, full):
             return f"`{' '.join(full)}` is left out of the AI's reads on purpose: {reason}"
     for full, reason in HEAVY_WHOLE:
+        # The toolbar assistant reads a whole table (C4440, the operator's "Don't limit number
+        # of reads, tokens"): the reads engine bounds its time, and the read loop cuts an
+        # answer to the model's room (`read_loop._within_room`), saying so.
         if len(words) == len(full) and _abbreviates(words, full):
+            if (scope or {}).get("engine_bounds") is True:
+                return ""
             return f"`{' '.join(full)}` is left out of the AI's reads on purpose: {reason}"
     rest = words[1:]
     if verb in ("ping", "traceroute"):
