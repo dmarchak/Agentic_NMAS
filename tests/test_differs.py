@@ -261,8 +261,10 @@ class TestOrderOnly:
         assert got["reordered"] == 0
         by = _by_class(got)
         assert list(by) == ["unmodelled", "unexplained"], got["classes"]
-        assert by["unexplained"]["lines"] == ["+ 20 permit 172.16.0.0 0.15.255.255",
-                                              "- 20 permit 172.31.0.0 0.0.255.255"]
+        # An entry compares without its number (C4429, `deploy.acl_entry_form`): the device
+        # numbers its place in the list, so the difference is drawn as the entries compared.
+        assert by["unexplained"]["lines"] == ["+ permit 172.16.0.0 0.15.255.255",
+                                              "- permit 172.31.0.0 0.0.255.255"]
         assert by["unmodelled"]["lines"] == ["+ permit ipv6 2001:DB8:1::/48 any",
                                              "- permit ipv6 2001:DB8:2::/48 any"]
 

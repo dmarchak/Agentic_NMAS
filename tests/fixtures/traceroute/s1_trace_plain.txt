@@ -1,0 +1,7 @@
+Type escape sequence to abort.
+Tracing the route to dns.google (8.8.8.8)
+VRF info: (vrf in name/id, vrf out name/id)
+  1 192.0.2.10 7 msec 11 msec 10 msec
+  2 192.0.2.14 20 msec 38 msec 96 msec
+  3 198.51.100.3 138 msec 140 msec 46 msec
+  4 dns.google (8.8.8.8) 23 msec 37 msec 19 msec

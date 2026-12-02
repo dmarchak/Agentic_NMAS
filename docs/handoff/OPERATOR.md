@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### ci-pg-debs
+
+- **Asked (2026-12-02 05:1x UTC, 22:1x Denver):** GitHub CI's PostgreSQL step fails in `dpkg`
+  on some test shards (C4438: the cached `libicu-dev` needs `icu-devtools` 74.2-1ubuntu3.2, the
+  runner holds 3.1), so that shard runs no tests and coverage reads it as a fall. The step is in
+  `.github/workflows/ci.yml`, a protected guard. **Options:** (a) the step installs the cached
+  `icu-devtools` beside `libicu-dev`; (b) it lets apt resolve the pair (`apt-get install -f`).
+  **Recommendation:** (a), one line, no network beyond the cache. Words such as "approve the
+  ci.yml icu-devtools fix" go in the commit's Approved-By.
+
 ### grammar-paths-ratchet
 
 - **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three

@@ -1422,7 +1422,7 @@ def acl_entry_form(chain, line: str) -> str:
     (*chain*'s first): its number dropped, whether sent with one or printed with one; any
     other line as it is. The one rule the deploy's plan (`classify` above), its verify
     (`verify_scope.read_back`) and the Intent check (`roundtrip._sections`) share (C4426,
-    C4429, 2026-12-01: a switch printed `permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8` for the
+    C4429, 2026-12-01: a switch printed `permit ip <prefix> <wildcard> host <address>` for the
     sent `10 permit ...`, and a router printed `sequence 10 permit ipv6 ...` for the sent
     `permit ipv6 ...`; each verify failed and each Intent check said "differs"). An entry's
     place in the list is the device's to number; the entry is what intent asks for."""

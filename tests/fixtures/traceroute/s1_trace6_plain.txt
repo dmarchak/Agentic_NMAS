@@ -1,0 +1,7 @@
+Type escape sequence to abort.
+Tracing the route to dns.google (2001:4860:4860::8888)
+
+  1 2001:DB8:2:A::1 47 msec 14 msec 8 msec
+  2 2001:DB8:3::14 11 msec 11 msec 14 msec
+  3 2001:DB8:51:1::2 16 msec 17 msec 25 msec
+  4 dns.google (2001:4860:4860::8888) 16 msec 24 msec 30 msec

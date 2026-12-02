@@ -526,6 +526,70 @@ def _answer_of(record: dict, host: str) -> str:
     return "\n".join(out)
 
 
+#: A device's answer to a word it does not take, after the caret line.
+INVALID_INPUT = "% Invalid input detected"
+
+
+def plain_trace(command: str) -> str:
+    """The plain form of a traceroute that carries options (C4436): its verb, ``vrf <name>``,
+    ``ip`` or ``ipv6`` and its destination as asked, and nothing after; ``""`` when *command*
+    is not a traceroute or carries no option. Measured 2026-12-02 through the reads engine
+    (tests/fixtures/traceroute/README.md): an IOSvL2 15.2 switch answered ``% Invalid input``
+    at the first word after the destination for every option (``numeric``, ``timeout``,
+    ``source``; with ``ip`` or without, in either order: its options are the extended
+    dialogue's only), and answered the plain form; IOS-XE 17.6 takes the options."""
+    words = command.split("|", 1)[0].split()
+    if not words or words[0].lower() != "traceroute":
+        return ""
+    head, rest = words[:1], words[1:]
+    if rest and rest[0].lower() == "vrf":
+        head, rest = head + rest[:2], rest[2:]
+    if rest and rest[0].lower() in ("ip", "ipv6"):
+        head, rest = head + rest[:1], rest[1:]
+    return " ".join(head + rest[:1]) if len(rest) > 1 else ""
+
+
+def _with_plain_traces(record: dict, host: str, scope: dict) -> dict:
+    """*record* with each traceroute its device refused at its options answered by the plain
+    form instead (`plain_trace`), asked once in a second run of the reads engine (recorded on
+    History › Reads as its own run), its answer led by what Mercury did and why. A device that
+    takes the options is asked once, as before; one that refuses the plain form too answers
+    with that refusal."""
+    from modules.nsot import reads
+
+    got = (record.get("results") or {}).get(host) or {}
+    redo = {}
+    for a in got.get("answers") or []:
+        plain = plain_trace(a.get("command") or "")
+        if plain and a.get("state") == "answered" and INVALID_INPUT in (a.get("answer") or ""):
+            redo[a["command"]] = plain
+    if not redo:
+        return record
+    again = reads.run(scope["network"], [host], list(dict.fromkeys(redo.values())),
+                      scope.get("actor") or "the AI analysis", by=KIND,
+                      purpose="the AI's read: traceroute, its plain form (the device refused "
+                              "its options)", **_session_of(scope, KIND))
+    plain_answers = {a.get("command"): a for a in
+                     (((again.get("results") or {}).get(host) or {}).get("answers") or [])}
+    answers = []
+    for a in got.get("answers") or []:
+        plain = redo.get(a.get("command"))
+        b = plain_answers.get(plain) if plain else None
+        if b is not None:
+            said = (f"(Mercury: {host} answered `{a['command']}` with % Invalid input at its "
+                    f"options, so Mercury asked the plain form `{plain}` (History › Reads, run "
+                    f"{again.get('id') or '?'}): the device's own defaults, 3 probes of 3 s "
+                    "each and ttl 1 to 30, with no source, so the trace starts from the device "
+                    "itself.)\n")
+            a = dict(b, command=a["command"],
+                     answer=said + (b.get("answer") or "") if b.get("state") == "answered"
+                     else b.get("answer"))
+        answers.append(a)
+    results = dict(record.get("results") or {})
+    results[host] = dict(got, answers=answers)
+    return dict(record, results=results)
+
+
 def _session_of(scope: dict, by: str) -> dict:
     """``{"pool": key}`` for `reads.run` when *scope* carries the investigation's key
     (``session_pool``), else ``{}`` (each run opens its own, as before). The pool, its
@@ -551,7 +615,8 @@ def run(op: str, args: dict, requests: list, scope: dict) -> RL.Answered:
                        scope.get("actor") or "the AI analysis", by=KIND,
                        purpose=scope.get("purpose") or f"the AI's read: {op}",
                        **_session_of(scope, KIND))
-    signed = ((record.get("results") or {}).get(host) or {}).get("signed_in_as") or {}
+    record = _with_plain_traces(record, host, scope)
+    signed =((record.get("results") or {}).get(host) or {}).get("signed_in_as") or {}
     return RL.Answered(_answer_of(record, host), run=record.get("id") or "",
                        signed_in_as=dict(signed))
 
@@ -572,7 +637,8 @@ def run_many(items: list, scope: dict) -> list:
                        purpose=scope.get("purpose") or "the AI's reads: "
                        + ", ".join(dict.fromkeys(op for op, _a, _r in items)),
                        **_session_of(scope, KIND))
-    got = (record.get("results") or {}).get(host) or {}
+    record = _with_plain_traces(record, host, scope)
+    got =(record.get("results") or {}).get(host) or {}
     by_command = {a.get("command"): a for a in got.get("answers") or []}
     signed = dict(got.get("signed_in_as") or {})
     out = []
@@ -916,6 +982,16 @@ CONFIG_FAMILIES = (
     ("access-lists", ("",)),
     ("ip access-lists", ("", "{name}")),
     ("ipv6 access-list", ("", "{name}")),
+    # A policy's configuration and its counters (C4435: a policy-routing plan's verify asked
+    # `show route-map <name>` and `show ip policy`, refused as no family's; the route-map's
+    # "Policy routing matches" and a policy-map's per-class counters are the reads that say
+    # whether traffic takes the policy). Configuration, so the configuration class's.
+    ("route-map", ("", "{name}")),
+    ("ip policy", ("",)),
+    ("ipv6 policy", ("",)),
+    ("policy-map", ("", "{name}", "interface", "interface {if}", "interface {if} input",
+                    "interface {if} output")),
+    ("class-map", ("", "{name}")),
 )
 #: The configuration forms as whole words, so `show` refuses them by name.
 CONFIG_FORMS = tuple(("show",) + tuple(w.split()) for w, _t in CONFIG_FAMILIES)
@@ -1500,13 +1576,18 @@ COMMAND_OPS = (
                 "include, exclude, begin, section or count); a configuration form is "
                 "show_config's"),
     _command_op("show_config", "show", "a configuration form (running-config, startup-config, "
-                "derived-config, archive, access lists), under the configuration class",
-                cls="configuration", config=True),
-    _command_op("ping", "ping", "a bounded ping of an address of the network (ip or ipv6, and "
+                "derived-config, archive, access lists with their match counts, route-map "
+                "[<name>] with its policy-routing matches, ip policy, ipv6 policy, policy-map "
+                "[<name> | interface [<if>]] with its per-class counters, class-map [<name>]), "
+                "under the configuration class", cls="configuration", config=True),
+    _command_op("ping", "ping", "a bounded ping of an address (ip or ipv6, and "
                 "repeat, size, timeout, source, df-bit; its worst case at most 40 s)"),
-    _command_op("traceroute", "traceroute", "a bounded traceroute toward an address of the "
-                "network (numeric, timeout, probe, ttl, source; its worst case at most 40 s, so "
-                "give them: numeric timeout 2 probe 1 ttl 1 16)"),
+    _command_op("traceroute", "traceroute", "a bounded traceroute toward an address (numeric, "
+                "timeout, probe, ttl, source; its worst case at most 40 s, so give them: "
+                "numeric timeout 2 probe 1 ttl 1 16). A device whose traceroute takes no "
+                "options (IOS switch images: they answer `% Invalid input` at the first "
+                "option) is asked the plain form at once, its defaults: 3 probes of 3 s, ttl 1 "
+                "to 30, no source, so the trace starts from the device itself"),
 )
 
 

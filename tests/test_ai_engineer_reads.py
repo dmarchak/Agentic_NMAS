@@ -293,8 +293,10 @@ def test_a_read_the_allowlist_holds_whole_runs_as_asked(lab, request_, sent):
     (ask("show", words="vrrp"), "is not one of the AI's read families' forms"),
     (ask("show", words="glbp"), "is not one of the AI's read families:"),
     (ask("show", words="sdwan running-config"), "is not one of the AI's read families:"),
-    # SHOULD 4: configuration fragments under the device state class.
-    (ask("show", words="policy-map"), "is not one of the AI's read families:"),
+    # SHOULD 4: configuration fragments under the device state class; a policy-map is a
+    # configuration form since C4435, so `show` names show_config's, the configuration class's.
+    (ask("show", words="policy-map"), "prints the device's configuration: it is "
+                                      "show_config's"),
     (ask("show", words="parser macro"), "is not one of the AI's read families:"),
     (ask("show", words="alias"), "is not one of the AI's read families:"),
     (ask("show", words="event manager policy registered detail"),
@@ -709,3 +711,122 @@ def test_the_assistant_traces_toward_an_outside_destination_and_no_other_scope_d
 def test_even_the_assistant_looks_up_no_multicast_or_unspecified_address(lab, words, said):
     beyond = dict(scope(), lookups_beyond=True)
     assert said in R.command_refusal(f"show {words}", "r3", beyond)
+
+
+# ── Traceroute's plain form, where a device takes no options (C4436) ─────────────────────────
+
+TRACEROUTE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "traceroute")
+
+
+def trace_capture(name: str) -> str:
+    with open(os.path.join(TRACEROUTE, name), encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+@pytest.mark.parametrize("command,plain", [
+    ("traceroute 8.8.8.8 source Vlan10 numeric timeout 2 probe 1 ttl 1 16", "traceroute 8.8.8.8"),
+    ("traceroute ip 8.8.8.8 numeric", "traceroute ip 8.8.8.8"),
+    ("traceroute ipv6 2001:4860:4860::8888 source Vlan10 numeric timeout 2 probe 1 ttl 1 16",
+     "traceroute ipv6 2001:4860:4860::8888"),
+    ("traceroute vrf MGMT 192.0.2.6 numeric", "traceroute vrf MGMT 192.0.2.6"),
+    ("traceroute 8.8.8.8", ""),
+    ("traceroute ipv6 2001:db8::6", ""),
+    ("ping 8.8.8.8 repeat 5", ""),
+    ("show ip route", ""),
+])
+def test_a_traceroutes_plain_form_is_its_destination_alone(command, plain):
+    assert R.plain_trace(command) == plain
+
+
+@pytest.mark.parametrize("asked,refused,plain,answered", [
+    ("traceroute 8.8.8.8 source Vlan10 numeric timeout 2 probe 1 ttl 1 16",
+     "s1_trace_options_refused.txt", "traceroute 8.8.8.8", "s1_trace_plain.txt"),
+    ("traceroute ipv6 2001:4860:4860::8888 source Vlan10 numeric timeout 2 probe 1 ttl 1 16",
+     "s1_trace6_options_refused.txt", "traceroute ipv6 2001:4860:4860::8888",
+     "s1_trace6_plain.txt"),
+])
+def test_a_device_that_refuses_a_traceroutes_options_is_asked_its_plain_form(
+        lab, monkeypatch, asked, refused, plain, answered):
+    """C4436 (the operator's "Verify that the plan is working as intended", 2026-12-02: each of
+    the assistant's three traceroutes on the switches came back `% Invalid input`, so the plan
+    went unverified hop by hop): s1 answers the options with the refusal (its capture), and
+    Mercury asks the plain form once, in its own recorded run, the answer led by what it did;
+    r3, whose traceroute takes the options (r2's capture, IOS-XE), is asked once, its answer
+    as the device gave it (the control). IPv4 beside IPv6."""
+    from modules.nsot import reads
+
+    answers = {asked: trace_capture(refused), plain: trace_capture(answered),
+               "traceroute 8.8.8.8 source Loopback0 numeric timeout 2 probe 1 ttl 1 16":
+               trace_capture("r2_trace_options.txt")}
+    sent = []
+
+    def device(conn, command, **_kw):
+        sent.append(command)
+        return answers[command]
+
+    monkeypatch.setattr("modules.commands.run_device_command", device)
+    _state_on()
+    got = R.run("traceroute", {"device": "s1", "words": asked.split(" ", 1)[1]}, [asked],
+                scope())
+    assert sent == [asked, plain]
+    assert got.answer.endswith(trace_capture(answered)), got.answer
+    assert got.answer.startswith(f"(Mercury: s1 answered `{asked}` with % Invalid input"), \
+        got.answer
+    assert f"asked the plain form `{plain}`" in got.answer
+    runs = reads.runs(NETWORK)["runs"]
+    assert sorted(r["results"]["s1"]["answers"][0]["command"] for r in runs) == \
+        sorted([asked, plain])
+    plain_run = next(r for r in runs if r["results"]["s1"]["answers"][0]["command"] == plain)
+    assert f"run {plain_run['id']}" in got.answer
+    # The control: a device that takes the options is asked once, its answer untouched.
+    sent.clear()
+    xe = "traceroute 8.8.8.8 source Loopback0 numeric timeout 2 probe 1 ttl 1 16"
+    got = R.run("traceroute", {"device": "r3", "words": xe.split(" ", 1)[1]}, [xe], scope())
+    assert sent == [xe] and got.answer == trace_capture("r2_trace_options.txt")
+
+
+def test_several_reads_in_one_run_fall_back_only_where_the_device_refused(lab, monkeypatch):
+    """C4436 through `run_many` (one device's several reads in one session): the refused
+    traceroute is answered by its plain form; the show beside it keeps its own answer."""
+    asked = "traceroute 8.8.8.8 source Vlan10 numeric timeout 2 probe 1 ttl 1 16"
+    answers = {asked: trace_capture("s1_trace_options_refused.txt"),
+               "traceroute 8.8.8.8": trace_capture("s1_trace_plain.txt"),
+               "show version": "Cisco IOS Software, vios_l2 Software, Version 15.2\n"}
+    monkeypatch.setattr("modules.commands.run_device_command", lambda conn, c, **_kw: answers[c])
+    _state_on()
+    items = [("traceroute", {"device": "s1", "words": asked.split(" ", 1)[1]}, [asked]),
+             ("show", {"device": "s1", "words": "version"}, ["show version"])]
+    trace, show = R.run_many(items, scope())
+    assert trace.answer.endswith(trace_capture("s1_trace_plain.txt"))
+    assert "asked the plain form `traceroute 8.8.8.8`" in trace.answer
+    assert show.answer == answers["show version"]
+
+
+# ── A policy's configuration and counters: show_config's (C4435) ──────────────────────────────
+
+@pytest.mark.parametrize("words", [
+    "route-map", "route-map PBR-WEB-OUT", "ip policy", "ipv6 policy", "policy-map",
+    "policy-map SHAPE-WAN", "policy-map interface", "policy-map interface GigabitEthernet4",
+    "policy-map interface GigabitEthernet4 output", "class-map", "class-map WEB"])
+def test_a_policys_reads_are_show_configs_under_the_configuration_class(lab, words):
+    """C4435 (the same turn: `show route-map PBR-WEB-OUT` and `show ip policy` were refused as
+    no family's, so the policy's match counters went unread): each is a configuration form,
+    show_config's, and `show` names it so; both refused while the configuration class is off."""
+    from modules.ai import egress_classes as EC
+
+    sc = scope()
+    assert R.command_refusal(f"show {words}", "r3", sc, config=True) == "", words
+    assert "it is show_config's" in R.command_refusal(f"show {words}", "r3", sc)
+    _state_on()
+    (got,) = judged(ask("show_config", words=words))
+    assert got["verdict"] == "refused" and "configuration class is off" in got["reason"], got
+    EC.turn_on(NETWORK, "verify the policy routing", actor="admin@example.com",
+               actor_verified="test", person=True, cls="configuration")
+    (got,) = judged(ask("show_config", words=words))
+    assert got["verdict"] == "allowed" and got["requests"] == [f"show {words}"], got
+
+
+def test_a_policy_map_on_an_interface_the_golden_lacks_is_refused(lab):
+    sc = scope()
+    assert "GigabitEthernet9 is not an interface r3's golden holds" in R.command_refusal(
+        "show policy-map interface GigabitEthernet9", "r3", sc, config=True)

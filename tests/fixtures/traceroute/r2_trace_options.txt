@@ -1,0 +1,6 @@
+Type escape sequence to abort.
+Tracing the route to 8.8.8.8
+VRF info: (vrf in name/id, vrf out name/id)
+  1 192.0.2.14 106 msec
+  2 198.51.100.1 16 msec
+  3 8.8.8.8 22 msec

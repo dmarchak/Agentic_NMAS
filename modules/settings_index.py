@@ -37,6 +37,7 @@ OWN_HOMES = {
     "network_stage": (NETWORK, "heal", "heal-mode"),
     "code_repository": (NETWORK, "network", "code-repo-card"),
     "ai_device_state": (NETWORK, "network", "ai-classes"),
+    "ai_configuration": (NETWORK, "network", "ai-classes"),
     "sdn_controllers": (NETWORK, "integrations", "sdn-card"),
     "identity": (INSTALLATION, "access", "card-access"),
     "records_db": (INSTALLATION, "connections", "records-db"),

@@ -229,7 +229,7 @@ def _offering(*words):
     ("vrrp", "is not one of the AI's read families' forms"),
     ("glbp", "is not one of the AI's read families:"),
     ("sdwan running-config", "is not one of the AI's read families:"),
-    ("policy-map", "is not one of the AI's read families:"),
+    ("policy-map", "prints the device's configuration: it is show_config's"),
     ("parser macro", "is not one of the AI's read families:"),
     ("alias", "is not one of the AI's read families:"),
     ("event manager policy registered detail", "is not one of the AI's read families:"),
@@ -250,7 +250,13 @@ def test_tier_1s_planted_secrets_stay_refused_whatever_the_grammar_offers(
         {"format": 1, "platform": "cisco_iosxe", "train": "17.6", "tree": tree}))
     monkeypatch.setattr("modules.ai.cli_grammar.DIR", str(tmp_path))
     why = refusal(f"show {words}")
-    assert said in why and "is read only in the AI's listed forms" in why, why
+    assert said in why, why
+    if words == "policy-map":
+        # A configuration form since C4435: refused before the grammar is asked, as
+        # show_config's alone, under the configuration class.
+        assert why.startswith("`show policy-map` prints the device's configuration"), why
+    else:
+        assert "is read only in the AI's listed forms" in why, why
     assert refusal("show standby brief") == "", "the listed form stands"
 
 
