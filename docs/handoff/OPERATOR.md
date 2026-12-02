@@ -8,18 +8,6 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
-### ci-pg-debs
-
-- **Asked (2026-12-02 05:1x UTC, 22:1x Denver):** GitHub CI's PostgreSQL step fails in `dpkg`
-  on some test shards (C4438: the cached `libicu-dev` needs `icu-devtools` 74.2-1ubuntu3.2, the
-  runner holds 3.1), so that shard runs no tests and coverage reads it as a fall. The step is in
-  `.github/workflows/ci.yml`, a protected guard. **Options:** (a) the step installs the cached
-  `icu-devtools` beside `libicu-dev`; (b) it lets apt resolve the pair (`apt-get install -f`).
-  **Recommendation:** (a), one line, no network beyond the cache. Words such as "approve the
-  ci.yml icu-devtools fix" go in the commit's Approved-By.
-- **Answered 2026-12-02 05:1x UTC (22:1x Denver):** "The CI red is okay for right now": ci.yml
-  is left as it is; the entry stays open until the operator says otherwise.
-
 ### grammar-paths-ratchet
 
 - **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three
@@ -84,6 +72,17 @@ and the next session unblocks the item and moves the entry to Answered.
   `~/Documents/nmas-reports/parked/c4381-gate-browser-path.patch` (with its message).
 
 ## Answered
+
+### ci-pg-debs
+
+- **Asked (2026-12-02 05:1x UTC, 22:1x Denver):** GitHub CI's PostgreSQL step fails in `dpkg`
+  on some test shards (C4438: the cached `icu-devtools` 74.2-1ubuntu3.2 breaks a runner's
+  installed `libicu-dev` 3.1), so that shard runs no tests and coverage reads it as a fall. The
+  step is in `.github/workflows/ci.yml`, a protected guard. Proposed at 09:1x UTC: dpkg's own
+  remedy, `dpkg -i --auto-deconfigure`.
+- **Answered 2026-12-02 05:1x UTC (22:1x Denver):** "The CI red is okay for right now".
+- **Answered 2026-12-02 18:1x UTC (11:1x Denver):** "approve the ci.yml fix": the step installs
+  with `--auto-deconfigure` (C4438 closed).
 
 ### ai-read-forms
 

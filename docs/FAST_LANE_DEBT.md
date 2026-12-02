@@ -219,8 +219,8 @@ code is ready just push it". The fast lane on again for what is ready in that ti
   same (three shards, then green on its second attempt). **This pays the gate and CI owed by
   every row from C4409 to C4440.**
 
-**Still owed:** C4438 (ci.yml's dpkg step, the operator's words: every push may go red by
-luck until it lands); the board shot of C4431's card; the
+**Still owed:** the board shot of C4431's card (C4438, ci.yml's dpkg step, paid 2026-12-02
+18:1x UTC on the operator's words, "approve the ci.yml fix"); the
 provider runs (a follow-up question, "verify the plan" with configuration on: the operator's
 own presses on 2026-12-02 05:1x to 05:2x UTC were those runs, each refusal since fixed); a real
 deploy of an unmodelled line through a plan (C4425); a real NetBox write of Set status (C4422).

@@ -208,7 +208,10 @@ jobs:
         run: |
           debs="$HOME/.cache/nmas-pg-debs"
           libs=$(ls "$debs"/*.deb | grep -v '/postgresql-18_' || true)
-          [ -z "$libs" ] || sudo dpkg -i $libs
+          # --auto-deconfigure (C4438): a runner whose libicu-dev is older than the cached
+          # icu-devtools refused the pair ("would break libicu-dev"); dpkg now deconfigures the
+          # old one and installs both cached packages, which then agree.
+          [ -z "$libs" ] || sudo dpkg -i --auto-deconfigure $libs
           mkdir -p "$HOME/.local/share/nmas-pg"
           dpkg -x "$debs"/postgresql-18_*.deb "$HOME/.local/share/nmas-pg"
           bin=$(ls -d "$HOME"/.local/share/nmas-pg/usr/lib/postgresql/18/bin)
