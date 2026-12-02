@@ -193,8 +193,8 @@ def _looked_up(value: str, scope) -> str:
     (``lookups_beyond``: the toolbar assistant's, `assistant.scope_of`) looks beyond the
     network; every other family's lookups stay an address of the network (`_of_network`). An
     address with a zone, and the unspecified, multicast and broadcast addresses, are refused
-    by name; a ping's or traceroute's target stays an address of the network, since those
-    send traffic out."""
+    by name. A ping's or traceroute's target takes the same rule (C4433, `_target_of`): it
+    sends bounded probes out, a read the operator's "no limit on reads" admits."""
     if not (scope or {}).get("lookups_beyond"):
         return _of_network(value, scope)
     if "%" in value:
@@ -207,6 +207,13 @@ def _looked_up(value: str, scope) -> str:
 
 def _address_of_network(args, scope) -> str:
     return _of_network(args["address"], scope)
+
+
+def _target_of(args, scope) -> str:
+    """A ping's or traceroute's target: `_looked_up`'s rule (C4433: the assistant's path to
+    8.8.8.8 is the read that verifies an outbound plan; a bounded read, the operator's "no
+    limit on reads"), an address of the network for every other scope."""
+    return _looked_up(args["address"], scope)
 
 
 def _peer_named(args, scope) -> str:
@@ -407,21 +414,21 @@ SHAPES = (
     ("stp", "show spanning-tree interface {interface}", _IF, _switch_form, None,
      "spanning tree on the interface"),
     # The plain ping: 5 echoes, a 2 second timeout, the device's defaults (`_PING`'s numbers).
-    ("ping", "ping {address}", _ADDR4, _address_of_network, None,
+    ("ping", "ping {address}", _ADDR4, _target_of, None,
      "an address reachable"),
     ("ping_from", "ping {address} source {interface} " + _PING, _ADDR4 + _IF,
-     _all(_choice_for("ping_from"), _address_of_network), None,
+     _all(_choice_for("ping_from"), _target_of), None,
      "an address reachable from an interface"),
-    ("ping6", "ping ipv6 {address}", _ADDR6, _address_of_network, None,
+    ("ping6", "ping ipv6 {address}", _ADDR6, _target_of, None,
      "an address reachable (IPv6)"),
     ("ping6_from", "ping ipv6 {address} source {interface} " + _PING, _ADDR6 + _IF,
-     _all(_choice_for("ping6_from"), _address_of_network), None,
+     _all(_choice_for("ping6_from"), _target_of), None,
      "an address reachable from an interface (IPv6)"),
     ("traceroute", "traceroute {address} " + _TRACE, _ADDR4,
-     _all(_choice_for("traceroute"), _address_of_network), None,
+     _all(_choice_for("traceroute"), _target_of), None,
      "the path toward an address"),
     ("traceroute6", "traceroute ipv6 {address} " + _TRACE, _ADDR6,
-     _all(_choice_for("traceroute6"), _address_of_network), None,
+     _all(_choice_for("traceroute6"), _target_of), None,
      "the path toward an address (IPv6)"),
     # AI troubleshooting's S6 (the fix-it plan): a lost stream's two device reads, each the
     # stream runbook's own command (`diagnose.COMMANDS`), measured on captures read through
@@ -1388,7 +1395,7 @@ def _target_refusal(verb: str, rest: list, command: str, host: str, scope: dict)
     if kind != "address":
         return (f"a {verb}'s target is one address of the network, and "
                 f"{(args or ['nothing'])[0]!r} is not an address")
-    why = _of_network(str(value), scope)
+    why = _looked_up(str(value), scope)
     if why:
         return why
     lowered = [a.lower() for a in args]

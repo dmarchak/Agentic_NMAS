@@ -682,6 +682,25 @@ def test_the_assistant_looks_up_an_outside_destination_and_no_other_family_does(
     assert "is not an address of" in R.command_refusal(f"show {words}", host, scope())
 
 
+@pytest.mark.parametrize("command", [
+    "traceroute 8.8.8.8 numeric timeout 2 probe 1 ttl 1 16",
+    "traceroute ipv6 2001:4860:4860::8888 numeric timeout 2 probe 1 ttl 1 16",
+    "ping 8.8.8.8", "ping ipv6 2001:4860:4860::8888"])
+def test_the_assistant_traces_toward_an_outside_destination_and_no_other_scope_does(
+        lab, command):
+    """C4433 (the operator's "Verify that the plan is working as intended", 2026-12-02: both
+    of s1's traceroutes toward 8.8.8.8 and 2001:4860:4860::8888 were refused as "not an
+    address of Default", the reads that verify an outbound path): a `lookups_beyond` scope
+    traces and pings any unicast address, IPv4 and IPv6; every other scope keeps the
+    network's own (the control)."""
+    _state_on()
+    beyond = dict(scope(), lookups_beyond=True)
+    verb = command.split()[0]
+    words = command.split(" ", 1)[1]
+    assert R.command_refusal(f"{verb} {words}", "r3", beyond) == "", command
+    assert "is not an address of" in R.command_refusal(f"{verb} {words}", "r3", scope())
+
+
 @pytest.mark.parametrize("words,said", [
     ("ip route 224.0.0.5", "is not one unicast address"),
     ("ipv6 route ff02::1", "is not one unicast address"),
