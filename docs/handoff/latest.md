@@ -1,4 +1,40 @@
-# Handoff: the operator's walk done, the cost diet, the AI's reads by each device's grammar (2026-11-30, 02:30 Denver)
+# Handoff: the UX fork, steps 1 to 4 (2026-12-03, 02:30 Denver)
+
+## The session of 2026-12-03 (UTC): the UX fork, read this first
+
+- **The operator's order:** "Approve all, but implement as a fork. The final product will be
+  assessed as to whether it joins main or is left out" (on the interface proposal). The work is
+  on branch `ux/redesign` only, worked in the worktree `<home>/nmas-worktrees/overnight-gui`;
+  nothing on it is deployed, and main is unchanged by it. The plan and its state:
+  docs/UX_FORK.md on that branch (13 steps).
+- **Done on the fork:** step 1 (the sidebar's nine destinations, a destination's pages beneath
+  it), step 2 (the top bar: one Status menu, the theme under your name), step 3 (the words,
+  batches 1 to 4: Remove lines, Accept new host key, emergency access backup, saved config,
+  Save all configs, Start intent from saved config, fleet snapshot, shared settings, Save
+  running config), and step 4 part 1 (the ten operation cards' Operands and Checks under one
+  Details, open while a check fails). Stored data, commit trailers, the AI's prompts and the
+  lab tooling keep the old words by design; the words change only where a person reads them.
+  Readers and Needs attention's renames come with step 5.
+- **Nothing of the fork is pushed yet: the local gate cannot pass on the laptop tonight
+  (C4453).** Steps 1 to 3 are STAGED in the worktree as one commit (message
+  `<home>/Documents/nmas-reports/ux-fork-2026-12-03/msg13.txt`, first line "C4452 fork steps 1 to 3: the sidebar's nine
+  destinations, the Status menu, the proposal's words"); its second gate passed the suite and
+  all 418 browser tests, then refused at the container harness step: the laptop's Docker has
+  no buildx, so the harness's apptest image rebuilds on every run, and that build cannot reach
+  PyPI (containers' name lookups hang). Step 4 part 1 is UNSTAGED on top (its message `msg4.txt` beside it), not yet tested. To resume: fix the laptop's Docker (C4453 is
+  yours: buildx and containers' DNS), gate the staged set, then `git add -A`, the aimed tests
+  (tests/test_op_details.py and the seven card test files the message names), and gate step 4.
+- **A correction to the proposal:** its "Re-key → Change credentials" misread the action (Re-key
+  keeps a device's new SSH host key; changing a credential is Rotate). The fork names it
+  "Accept new host key"; the operator's assessment can overrule it.
+- **Waiting on the operator:** fork-ai-chip (OPERATOR.md): the proposal folded the AI chip into
+  Status, and CLAUDE.md's AI cost rule keeps it in the bar; the fork keeps it until answered.
+- **Next on the fork:** step 4's later parts (the cards with Checks and no Operands, then
+  incidents' and refusals' evidence), then step 5.
+- **The host, read 08:08 UTC (01:08 Denver):** Needs attention's held page for Default: 15 rows,
+  all warnings, no CRITICAL row; scheduled jobs: none failing. Nothing was deployed this session.
+
+# Earlier: the operator's walk done, the cost diet, the AI's reads by each device's grammar (2026-11-30, 02:30 Denver)
 
 ## The session of 2026-11-29 18:19 UTC to 2026-11-30 09:30 UTC: read this first
 
