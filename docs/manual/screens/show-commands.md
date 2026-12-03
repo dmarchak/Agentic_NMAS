@@ -28,7 +28,7 @@ you; a name already taken is refused.
 **Run on N devices** starts the run and opens its page. It is recorded in History, as yours.
 
 **Test the logging path on N devices** sends each chosen device one line for its log, at the
-level every chosen device's logging trap forwards (read from its golden, informational at
+level every chosen device's logging trap forwards (read from its saved config, informational at
 most), and watches Loki for it, 30 seconds per device; it needs no command and changes no
 configuration; the button's hover says so. It needs a verified person, and it is off, saying
 why first on the same hover, when Loki is not configured. **In progress** lists the test too and opens its page; its finished row counts

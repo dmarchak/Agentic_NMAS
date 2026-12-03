@@ -339,7 +339,7 @@ def drift_diff(golden_text: str, current: str, hostname: str) -> list:
     return list(difflib.unified_diff(
         _clean("\n".join(strip_comments(strip_self_signed_certs(golden_text or "")))),
         _clean("\n".join(strip_comments(strip_self_signed_certs(current or "")))),
-        fromfile=f"{hostname} — golden config",
+        fromfile=f"{hostname} — saved config",
         tofile=f"{hostname} — running config",
         lineterm="",
     ))
@@ -439,7 +439,7 @@ def answer_by_golden(list_name: str, hosts, why: str) -> list:
             skipped = list(last.get("skipped") or [])
             gone = [d["hostname"] for d in drifted if d.get("hostname") in names]
             golden_now = [d["hostname"] for d in skipped if d.get("hostname") in names
-                          and d.get("reason") == "no golden config saved"]
+                          and d.get("reason") in ("no saved config yet", "no golden saved")]
             answered = gone + golden_now
             if not answered:
                 return []
@@ -452,9 +452,9 @@ def answer_by_golden(list_name: str, hosts, why: str) -> list:
             last.setdefault("answered", []).extend(
                 {"hostname": h, "at": at, "why": why} for h in answered)
             last["summary"] = ((last.get("summary") or "")
-                               + f" Since this run: {', '.join(answered)} at its golden ({why}).")
+                               + f" Since this run: {', '.join(answered)} at its saved config ({why}).")
             _save_state({"last_result": last}, list_name)
-        log.info("drift_check: %s answered by a new golden (%s)", answered, why)
+        log.info("drift_check: %s answered by a new saved config (%s)", answered, why)
         return answered
     except Exception as exc:                   # noqa: BLE001
         log.error("drift_check: could not answer %s's drift rows: %s", sorted(names), exc)
@@ -587,7 +587,7 @@ def not_in_config_drift(dev: dict) -> dict:
     if discovery.is_driver(driver) and not is_dialect(platform_for_device(dev)):
         return {"kind": OUTSIDE_NO_GOLDEN,
                 "reason": (f"{discovery.DRIVERS[driver]['family']} (driver {driver}): Mercury "
-                           "keeps a golden only for a platform whose configuration it parses "
+                           "keeps a saved config only for a platform whose configuration it parses "
                            f"({', '.join(sorted(DIALECTS))}), so there is none to compare it "
                            "with")}
     return {}
@@ -691,15 +691,15 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
         if golden_text is None and record["refused"]:
             # A golden this tool will not use is not "no golden": saying so
             # would send the reader to save one that is already there.
-            skip_list.append((hostname, f"golden refused: {record['refused']}"))
+            skip_list.append((hostname, f"saved config refused: {record['refused']}"))
             return
         if golden_text is None:
             # Previously a bare `return` — the device left no trace at all.
             # "Has no baseline" is the single most actionable thing a drift
             # check can report, and it was the one thing it stayed silent about.
-            log.info("drift_check: %s (%s) has no golden config — skipped",
+            log.info("drift_check: %s (%s) has no saved config — skipped",
                      hostname, device_ip)
-            skip_list.append((hostname, "no golden config saved"))
+            skip_list.append((hostname, "no saved config yet"))
             return
 
         from modules import config_read
@@ -747,7 +747,7 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
             # the rules in force now, finds the device at its golden.
             from modules.approval_queue import supersede_drift
             supersede_drift([hostname], f"the drift check at {timestamp} ({triggered_by}) "
-                                        f"found {hostname} at its golden under the current "
+                                        f"found {hostname} at its saved config under the current "
                                         "rules, so the queued diff no longer stands",
                             by="drift check", list_name=list_name)
             return

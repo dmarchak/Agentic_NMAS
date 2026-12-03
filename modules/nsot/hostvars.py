@@ -1928,7 +1928,7 @@ def _looks_hashed(value: str) -> bool:
 BOOTSTRAP_ONLY_REASON = (
     "its committed intent is only the bootstrap onboarding wrote (no interfaces, "
     "routing or users), so there is nothing to render toward. Seed its intent "
-    "from its golden first: Seed intent, on its Device page")
+    "from its saved config first: Start intent from saved config, on its Device page")
 
 
 def is_bootstrap_only(doc) -> bool:

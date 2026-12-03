@@ -1086,7 +1086,7 @@ def _why_apart(device: str, node: dict, layer: str, alone: bool) -> str:
         return "not managed: seen only in a neighbour's report"
     if layer == "physical":
         if not node.get("lldp_read"):
-            return "not polled: no LLDP target scrapes it (its golden configures no SNMP)"
+            return "not polled: no LLDP target scrapes it (its saved config configures no SNMP)"
         if not node.get("polled"):
             return "not polled now: its last LLDP scrape failed"
         return ("no LLDP neighbour among the managed devices" if alone else

@@ -90,7 +90,7 @@ def _startup(list_name: str) -> dict:
 
 
 #: The scopes a Save may be asked for instead of a selection (C1232): ``{scope: words}``.
-SCOPES = {"no_golden": "the devices with no committed golden"}
+SCOPES = {"no_golden": "the devices with no committed saved config"}
 
 
 def no_golden_scope(list_name: str) -> dict:
@@ -115,7 +115,7 @@ def no_golden_scope(list_name: str) -> dict:
         if g is None:
             chosen.append(host)
         else:
-            left_out.append({"host": host, "why": "its golden committed",
+            left_out.append({"host": host, "why": "its saved config committed",
                              "at": g.get("saved_at") or ""})
     return {"chosen": chosen, "left_out": left_out, "looked_at": len(chosen) + len(left_out)}
 
@@ -247,8 +247,8 @@ def _not_moved(repo_dir: str, items: list, read: dict, outcomes: dict, job_id: s
             continue
         _rc, subject, _ = R.git(repo_dir, "log", "-1", "--format=%s", now) if now else \
             (0, "", "")
-        detail = (f"saved to startup; not recorded: its golden moved after its running config "
-                  f"was read (read against {was[:12] or 'no golden'}, now {now[:12]}"
+        detail = (f"saved to startup; not recorded: its saved config moved after its running config "
+                  f"was read (read against {was[:12] or 'no saved config'}, now {now[:12]}"
                   + (f", \"{subject.strip()[:120]}\"" if subject.strip() else "")
                   + "), so this older capture is not put over the newer record; press Save "
                   "again to record what it runs now")
@@ -299,7 +299,7 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
             _mark(job_id, host, "waiting")
         else:
             outcomes[host] = _outcome(host, "refused", (
-                f"{host} is not in {list_name}'s manifest, so its golden has nothing to attach "
+                f"{host} is not in {list_name}'s manifest, so its saved config has nothing to attach "
                 "to: onboard or adopt it first. Nothing was sent to it"))
     # The job's thread, which each device read to record is handed to at the end of its turn,
     # and releases only after the batch's commit (C2030): its whole save, read and record held.
@@ -314,7 +314,7 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
         d = inventory[host]
         try:
             device_ops.acquire(list_name, host, "save", actor,
-                               detail="write memory, then the golden", ip=d.get("ip", ""))
+                               detail="write memory, then the saved config", ip=d.get("ip", ""))
         except device_ops.DeviceBusy as exc:
             _mark(job_id, host, "held", detail=f"{exc}")
             return host, _outcome(host, "held", f"{exc}. Nothing was sent to it"), None

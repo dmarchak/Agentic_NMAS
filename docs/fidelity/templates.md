@@ -30,7 +30,8 @@ walk and is not compared here (row "Coverage tab").
 Templates compared: templates/v2/templates.html, templates/v2/_templates_lib.html, templates/v2/_templates_table.html, templates/v2/_template_op.html, templates/v2/_template_result.html, templates/v2/_template_edit.html, templates/v2/_template_check.html, templates/v2/_template_bindings.html
 Compared again 2026-11-27 (Stage 5 step 6): the subtitle says "an approved template", in plain words, not "an APPROVED template". Templates sha256 before:
 `fa311b66d6ec0ab7c314c7b84405fc660ff49bcced44a16b19e4777467cd0256`.
-Templates sha256: `416d4b05df3c1871fe3f43cc13cf358b337c9f12e322226211698e153c7e3186`
+Compared again 2026-12-03 (C4452 step 3 batches 2 and 4, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2", "The fork's words, batch 4"): "saved config" where it said "golden"; "Save running config" where it named the action Capture. No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `416d4b05df3c1871fe3f43cc13cf358b337c9f12e322226211698e153c7e3186`.
+Templates sha256: `9f52db5970b102d146877aff8a98df73776e9ff4ea95645fefb959e8abfd1bf7`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_templates_table.html`, `_template_op.html`,

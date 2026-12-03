@@ -178,7 +178,7 @@ class TestNoSecretReachesTheProvider:
     """
 
     TOOL_OUTPUTS = {
-        "golden config reader": "snmp-server community Str0ngC0mmunityValue RO",
+        "saved config reader": "snmp-server community Str0ngC0mmunityValue RO",
         "live show run": ("Building configuration...\n"
                           "username admin privilege 15 password SuperSecretAdminPw"),
         "backup diff": "-snmp-server community Str0ngC0mmunityValue RO\n+snmp-server community X RO",

@@ -26,7 +26,7 @@
       <textarea id="te-text" name="text" class="mono ie-text" spellcheck="false" rows="{{ [c.text.count('\n') + 2, 40] | min }}"
                 hx-post="{{ url_for('templates_v2.edit_check') }}" hx-trigger="load, input changed delay:800ms"
                 hx-target="#te-check" hx-swap="innerHTML" hx-include="#te-form">{{ c.text }}</textarea>
-      <p class="faint small">A syntax error is named with its line as you type. The check renders your edit for every device it governs from that device's committed golden; nothing is read from a device.</p>
+      <p class="faint small">A syntax error is named with its line as you type. The check renders your edit for every device it governs from that device's committed saved config; nothing is read from a device.</p>
     </div>
     <div class="ie-check" id="te-check" aria-live="polite"><p class="muted">Checking the template…</p></div>
   </div>

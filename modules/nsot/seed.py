@@ -117,7 +117,7 @@ def entry_for(list_name: str, device: dict) -> dict:
     if record["text"] is None:
         return {**base, "golden": "",
                 "error": (f"refused: {record['refused']}" if record.get("refused") else
-                          "no committed golden: capture it first (Capture as golden), "
+                          "no committed golden: capture it first (Capture as saved config), "
                           "then seed its intent from that")}
     base["golden"] = (record.get("commit") or "")[:12]
     from modules.nsot import templates_repo
@@ -189,7 +189,7 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
     outcomes = [{"device": h, "outcome": "unknown_device",
                  "reason": f"not in {list_name}'s inventory"}
                 for h in confirmations if h not in by_host]
-    held, refused = device_ops.acquire_many(list_name, wanted, "seed intent", actor)
+    held, refused = device_ops.acquire_many(list_name, wanted, "start intent from saved config", actor)
     busy = {r["device"]: r["reason"] for r in refused}
     written, previous = [], {}
     try:
@@ -209,7 +209,7 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                 continue
             if e["hash"] != confirmations[host]:
                 outcomes.append({"device": host, "outcome": "moved",
-                                 "reason": (f"its golden or the parse of it moved since the "
+                                 "reason": (f"its saved config or the parse of it moved since the "
                                             f"preview ({confirmations[host]} -> {e['hash']})")})
                 continue
             secrets = hostvars.store_secrets(e["_host_vars"], host, dry_run=False,
@@ -232,7 +232,7 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                        for o in outcomes if o["outcome"] == "pending"]
             save = save_host_vars(
                 list_name, seeded, actor=actor, source=SOURCE,
-                message=f"host_vars: seed {', '.join(seeded)} from the committed golden",
+                message=f"host_vars: seed {', '.join(seeded)} from the committed saved config",
                 extra_trailers=goldens,
                 paths=[hostvars.committed_rel(h) for h in seeded])
             if not save.get("ok"):

@@ -288,7 +288,7 @@ class TestTheHeal:
         (g,) = [s for s in got["steps"] if s["step"] == "golden"]
         (c,) = [s for s in got["steps"] if s["step"] == "commit"]
         assert (g["result"], c["result"]) == ("ok", "ok")
-        assert g["words"].startswith("At its golden: documentation updated and tested, golden ")
+        assert g["words"].startswith("At its golden: documentation updated and tested, saved config ")
         assert "config check passed" in c["words"] and "read again matches it" in g["words"]
 
     def test_a_decision_is_taken_once(self, lab):
@@ -492,7 +492,7 @@ class TestTheOutcome:
         got, _src, _d = act(GOLDEN + ROUTE4, commit="")
         tail = got["records"]["tail"]
         assert got["outcome"] == "healed" and tail["state"] == "flagged", got["words"]
-        assert tail["flag"] == "edge-b fixed, but its golden was not committed: no commit"
+        assert tail["flag"] == "edge-b fixed, but its saved config was not committed: no commit"
         (inc,) = I.read("Default")["incidents"]
         assert inc["state"] != "closed", "a flagged tail reopens the incident"
 
@@ -1028,7 +1028,7 @@ class TestThroughTheRealApply:
         with open(os.path.join(repo, "golden", f"{self.DEVICE}.cfg"), "w",
                   encoding="utf-8") as fh:
             fh.write(captured)
-        commit_paths(repo, ("golden", ".nsot"), "fixture: golden", source="capture")
+        commit_paths(repo, ("golden", ".nsot"), "fixture: saved config", source="capture")
         intent = get_parser("cisco_ios").parse(captured)
         secrets = dict(intent.get("secrets") or {})
         hostvars.write_committed(repo, intent)

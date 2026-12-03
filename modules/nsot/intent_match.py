@@ -138,7 +138,7 @@ def _classes(details: dict, config_text: str, intent: dict, stored: str, platfor
     try:
         captured = get_parser(platform).parse(stored)
     except Exception as exc:                   # noqa: BLE001
-        log.warning("intent_match: the golden's parse for its not-modelled lines failed: %s", exc)
+        log.warning("intent_match: the saved config's parse for its not-modelled lines failed: %s", exc)
         captured = {}
     # Intent's not-modelled lines and the golden's apart, so a line only the device carries is
     # never said as carried in intent (C1812).
@@ -163,7 +163,7 @@ def first_boot(repo: str, hostname: str) -> bool:
 def first_boot_words(hostname: str) -> str:
     """The one short form a first-boot intent is said in, wherever it is checked (C1188)."""
     return (f"Intent can't be checked yet: {hostname}'s intent is its first-boot config. "
-            "Next: Actions › Seed intent…")
+            "Next: Actions › Start intent from saved config…")
 
 
 def _unknown(why: str) -> dict:
@@ -274,7 +274,7 @@ def resolutions(result: dict) -> list:
     out = []
     if result.get("removes"):
         out += [{"do": ("Remove it from the device: tick it in this device's Deploy plan "
-                        "(Mode B) and state why, then capture it"),
+                        "(Remove lines) and state why, then capture it"),
                  "asserts": "the device is wrong and intent is right",
                  "note": ("sent only where the platform was measured to remove exactly that "
                           "line; otherwise the plan refuses it, with the reason, and it is "

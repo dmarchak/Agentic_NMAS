@@ -247,7 +247,7 @@ GROUP_LABELS: dict = {
     "verify_settle_windows": "Verify settle windows", "deploy_max_workers": "Deploy workers",
     "deploy_verify_failure_limit": "Deploy failure limit",
     "heal_auto_default_hours": "Self-healing: Auto lasts (hours)",
-    "nsot_device_tag_retention": "Golden tags kept", "nsot_config_read_timeout":
+    "nsot_device_tag_retention": "Saved config tags kept", "nsot_config_read_timeout":
     "Configuration read timeout", "netbox_excluded_vrfs": "NetBox excluded VRFs",
     "reads_answer_cap_kib": "Show commands: answer cap (KiB)",
     "reads_max_workers": "Show commands: devices read at once",

@@ -15,17 +15,17 @@
     {%- if k.error %}
     <p class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<span>Couldn't load: {{ k.error }}.</span></p>
     {%- elif k.absent %}
-    <p class="notice notice-muted">Not kept: {{ k.absent }}{% if k.queued_at %} (it was queued {{ stamp(k.queued_at) }}){% endif %}. Capture's preview reads {{ host }} and shows them against its golden.</p>
+    <p class="notice notice-muted">Not kept: {{ k.absent }}{% if k.queued_at %} (it was queued {{ stamp(k.queued_at) }}){% endif %}. Save running config's preview reads {{ host }} and shows them against its saved config.</p>
     {%- else %}
-    <p class="drift-sum">{{ k.only_device }} line{{ '' if k.only_device == 1 else 's' }} only on {{ host }}, {{ k.only_golden }} only in its golden. Kept by the drift run {{ stamp(k.queued_at) }};
+    <p class="drift-sum">{{ k.only_device }} line{{ '' if k.only_device == 1 else 's' }} only on {{ host }}, {{ k.only_golden }} only in its saved config. Kept by the drift run {{ stamp(k.queued_at) }};
       {%- if k.cut %} it was cut at 200 lines when it was kept, so it is not compared with the last run ({{ stamp(d.run_at) }}), which counted {{ k.run_lines }}.
       {%- elif k.same %} the last run, {{ stamp(d.run_at) }}, counted the same {{ k.run_lines }}.
-      {%- else %} the last run, {{ stamp(d.run_at) }}, counted {{ k.run_lines if k.run_lines is not none else 'none' }} where these are {{ k.lines }}: {{ host }} may have moved since, and Capture's preview reads it now.{% endif %}</p>
-    <div class="drift-diff" role="group" aria-label="{{ host }}'s golden (-) against what it ran (+), masked">
+      {%- else %} the last run, {{ stamp(d.run_at) }}, counted {{ k.run_lines if k.run_lines is not none else 'none' }} where these are {{ k.lines }}: {{ host }} may have moved since, and Save running config's preview reads it now.{% endif %}</p>
+    <div class="drift-diff" role="group" aria-label="{{ host }}'s saved config (-) against what it ran (+), masked">
       {%- for r in k.rows %}<span class="dl-{{ r.kind }}"{% if r.masked %} title="A value in this line is masked"{% endif %}>{{ r.text }}</span>{% endfor -%}
     </div>
     <p class="drift-note">{% if k.masked %}<span class="drift-hint" title="Masked on the way out, by position and by value, as every screen masks configuration">{{ k.masked }} line{{ '' if k.masked == 1 else 's' }} masked</span>. {% endif %}
-      {%- if d.golden.sha %}Its golden is <a class="mono" href="{{ url_for('v2.history_page', device=host, list=d.list) }}">{{ d.golden.sha }}</a>, {{ stamp(d.golden.at) }}.{% endif %}</p>
+      {%- if d.golden.sha %}Its saved config is <a class="mono" href="{{ url_for('v2.history_page', device=host, list=d.list) }}">{{ d.golden.sha }}</a>, {{ stamp(d.golden.at) }}.{% endif %}</p>
     {%- endif %}
   </div>
   {#- The log part redraws itself when the logs reader announces (C3166: it draws the reader's
@@ -46,7 +46,7 @@
     {%- else %}
     {%- if h.failed and not h.stale %}<p class="notice notice-warn" role="status">{{ icon('warn', 16) }}<span>The last refresh failed ({{ h.failed }}): these are the lines held when Loki was last read, {{ stamp(h.value_at) }}.</span></p>{% endif %}
     {%- if h.loading %}<p class="drift-note" role="status">Loading older lines: held from {{ stamp(h.from_iso) }}; the logs reader is reading back, and this part fills itself as it does.</p>{% endif %}
-    <p class="drift-sum">{% if g.capped %}In the last {{ g.max_days }} days{% else %}Since its golden was recorded ({{ stamp(g.start_iso) }}){% endif %}: {{ g.lines | length }}{% if g.cut %} (the newest {{ g.limit }}; there are more){% endif %} line{{ '' if g.lines | length == 1 else 's' }} about its configuration or a restart.</p>
+    <p class="drift-sum">{% if g.capped %}In the last {{ g.max_days }} days{% else %}Since its saved config was recorded ({{ stamp(g.start_iso) }}){% endif %}: {{ g.lines | length }}{% if g.cut %} (the newest {{ g.limit }}; there are more){% endif %} line{{ '' if g.lines | length == 1 else 's' }} about its configuration or a restart.</p>
     {%- if g.lines %}
     <ul class="drift-logs">
       {%- for l in g.lines %}
@@ -70,19 +70,19 @@
     <div class="drift-choices">
       {#- C2336: first, whether it still differs: one device's drift read, read-only. -#}
       <div class="drift-choice"><span class="drift-w">Read it again</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="drift-check" href="{{ url_for('device_v2.device', name=host, tab='overview', op='drift_check') }}" hx-get="{{ url_for('device_v2.drift_check_card', name=host, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Check drift now…</span><span class="op-busy">Opening…</span></a>{{ how('drift-check', 'one-device', compact=True, op='Check drift now') }}</span>
-        <span class="muted small">reads {{ host }} now and compares it with its golden, sending nothing: after a revert, this says whether it is back.</span></span></div>
+        <span class="muted small">reads {{ host }} now and compares it with its saved config, sending nothing: after a revert, this says whether it is back.</span></span></div>
       {%- if not d.case or d.case.capture %}
-      <div class="drift-choice"><span class="drift-w">Keep it</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="capture" href="{{ url_for('device_v2.device', name=host, tab='overview', op='capture') }}" hx-get="{{ url_for('device_v2.capture', name=host, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Capture</span><span class="op-busy">Opening…</span></a>{{ how('capture', op='capture') }}</span>
-        <span class="muted small">{{ host }}'s golden becomes what it runs now; intent stays as it is, so the Intent check then shows anything that differs from it.</span></span></div>
+      <div class="drift-choice"><span class="drift-w">Keep it</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="capture" href="{{ url_for('device_v2.device', name=host, tab='overview', op='capture') }}" hx-get="{{ url_for('device_v2.capture', name=host, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Save running config</span><span class="op-busy">Opening…</span></a>{{ how('capture', op='capture') }}</span>
+        <span class="muted small">{{ host }}'s saved config becomes what it runs now; intent stays as it is, so the Intent check then shows anything that differs from it.</span></span></div>
       <div class="drift-choice"><span class="drift-w">Put intent back</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="deploy" href="{{ url_for('device_v2.device', name=host, tab='overview', op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=host, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Plan a deploy…</span><span class="op-busy">Opening…</span></a>{{ how('deploy', compact=True, op='deploy') }}</span>
-        <span class="muted small">sends what intent holds and {{ host }} lacks. A deploy is planned against {{ host }}'s golden, and {{ host }} has moved since it: capture first, or the apply refuses with nothing sent.</span></span></div>
-      <div class="drift-choice"><span class="drift-w">Remove lines</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="removal" href="{{ url_for('device_v2.device', name=host, tab='overview', op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=host, back='overview', focus='removal') }}" hx-target="this" hx-swap="outerHTML"><span class="op-idle">Remove lines (Mode B)…</span><span class="op-busy">Opening…</span></a>{{ how('removal', compact=True, op='removal') }}</span>
-        <span class="muted small">takes off {{ host }} the lines intent lacks, only those you tick, each with a reason. Capture first, so the lines {{ host }} holds now are the ones offered.</span></span></div>
+        <span class="muted small">sends what intent holds and {{ host }} lacks. A deploy is planned against {{ host }}'s saved config, and {{ host }} has moved since it: capture first, or the apply refuses with nothing sent.</span></span></div>
+      <div class="drift-choice"><span class="drift-w">Remove lines</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="removal" href="{{ url_for('device_v2.device', name=host, tab='overview', op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=host, back='overview', focus='removal') }}" hx-target="this" hx-swap="outerHTML"><span class="op-idle">Remove lines…</span><span class="op-busy">Opening…</span></a>{{ how('removal', compact=True, op='removal') }}</span>
+        <span class="muted small">takes off {{ host }} the lines intent lacks, only those you tick, each with a reason. Save its running config first, so the lines {{ host }} holds now are the ones offered.</span></span></div>
       {%- else %}
       {#- C2824: the two actions, no Capture. Put it back is said as it is today (C2848): its
           deploy is planned against the golden the device has left. -#}
       <div class="drift-choice"><span class="drift-w">Put it back</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="deploy" href="{{ url_for('device_v2.device', name=host, tab='overview', op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=host, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Put it back to intent…</span><span class="op-busy">Opening…</span></a>{{ how('deploy', compact=True, op='deploy') }}</span>
-        <span class="muted small">sends what intent holds and {{ host }} lacks, and removes, each with a reason, the lines intent lacks. Today a deploy is planned against {{ host }}'s golden, which {{ host }} has left, so its apply refuses with nothing sent: Mercury cannot yet put a drifted device back to intent without capturing it first.</span></span></div>
+        <span class="muted small">sends what intent holds and {{ host }} lacks, and removes, each with a reason, the lines intent lacks. Today a deploy is planned against {{ host }}'s saved config, which {{ host }} has left, so its apply refuses with nothing sent: Mercury cannot yet put a drifted device back to intent without capturing it first.</span></span></div>
       <div class="drift-choice"><span class="drift-w">Keep it</span><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="edit-intent" href="{{ url_for('device_v2.device', name=host, tab='intent', edit=1) }}"><span class="op-idle">Keep it: add it to intent…</span><span class="op-busy">Opening…</span></a>{{ how('edit-intent', compact=True, op='editing intent') }}</span>
         <span class="muted small">{{ host }}'s intent gains the change, committed with your reason; what {{ host }} runs then matches what it should run.</span></span></div>
       {%- endif %}

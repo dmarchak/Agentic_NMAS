@@ -359,7 +359,7 @@ class TestOneWritePath:
         ("lab", "lab/goldens/default/s1/abc.cfg"), ("lab", "goldens/default/s1/abc.cfg")])
     def test_put_refuses_a_key_under_goldens(self, server, monkeypatch, prefix, key):
         monkeypatch.setitem(VALUES, "s3_prefix", prefix)
-        with pytest.raises(ValueError, match="where a golden is written only masked"):
+        with pytest.raises(ValueError, match="where a saved config is written only masked"):
             S3.archive().put(key, PLANTED_GOLDEN.encode("utf-8"))
         assert server.objects == {} and "put" not in server.calls
 

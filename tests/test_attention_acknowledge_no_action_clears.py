@@ -126,7 +126,7 @@ class TestRsevensRow:
         after = A.deploy_source(read=lambda: {"state": "ok", "rows": [rec]},
                                 baseline=lambda lst: baseline(lst, ran + 60))
         assert after["rows"] == [], after["rows"]
-        assert "1 failed and at intent since, in baseline baseline/20261127T233631Z" in \
+        assert "1 failed and at intent since, in fleet snapshot baseline/20261127T233631Z" in \
             after["checked"], after["checked"]
         before = A.deploy_source(read=lambda: {"state": "ok", "rows": [rec]},
                                  baseline=lambda lst: baseline(lst, ran - 60))

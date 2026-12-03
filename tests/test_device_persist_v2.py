@@ -67,7 +67,7 @@ class TestThePreview:
         assert "read the startup config back" in html
         part = html[html.index("What will not happen"):html.index("Operands")]
         assert "Its running configuration is not changed" in part
-        assert "No credential is rotated" in part and "No golden is committed" in part
+        assert "No credential is rotated" in part and "No saved config is committed" in part
         ops = html[html.index("Operands"):html.index("Checks")]
         assert "cisco_xe" in ops and "cisco_iosxe" in ops and "Account" in ops
         assert "Startup config, last checked" in ops and "Plan hash" in ops

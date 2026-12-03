@@ -34,10 +34,10 @@ from tests.test_sdn_connections import networks  # noqa: F401 (the lab builds on
 WHO = "ops@example.invalid"
 #: WHO as a screen names them (board E2a): by display name, the part before the "@".
 SHOWN = WHO.split("@")[0]
-CHANGING = ("Plan a deploy…", "Capture", "Seed intent…", "Restore from…",
-            "Remove lines (Mode B)…", "Revert intent…", "Retry rolled-back change…",
+CHANGING = ("Plan a deploy…", "Save running config", "Start intent from saved config…", "Restore from…",
+            "Remove lines…", "Revert intent…", "Retry rolled-back change…",
             "Rotate credential…", "Persist", "Run a privileged command…", "Reload…",
-            "Verify again…", "Re-key…", "Retire…")
+            "Verify again…", "Accept new host key…", "Retire…")
 READS = ("Check drift now…", "Diagnose…")
 
 

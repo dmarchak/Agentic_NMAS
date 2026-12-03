@@ -58,9 +58,9 @@ def held(monkeypatch):
     def drift_source():
         return A.source_result("drift", "Drift", read_at=T0, took_ms=0, checked="planted", rows=[
             A.row(source="drift", kind="drifted", key="lab:drifted:edge-b", level="warning",
-                  what="edge-b departs from its golden (a held value, never a live one)",
+                  what="edge-b departs from its saved config (a held value, never a live one)",
                   cause="planted by the display-only test", devices=["edge-b"],
-                  action={"label": "Capture what the device holds as its golden, or deploy"})])
+                  action={"label": "Capture what the device holds as its saved config, or deploy"})])
     monkeypatch.setattr(A, "SOURCES", (drift_source,))
     S.refresh("Default", publish=False)
     assert S._nets["Default"].value["rows"], "the planted value is held"

@@ -64,7 +64,7 @@
   {%- endfor %}
   {%- if s.status.gone_devices %}
   <details class="set-details" data-keep="src-gone"><summary>{{ s.status.gone }} no longer in NetBox: NetBox stopped returning {{ 'it' if s.status.gone == 1 else 'them' }} for these filters</summary>
-    <p class="small">They have left this network's inventory, so no list or operation offers them, and drift checks, rotation and restore refuse them by name; their goldens, backups and history stay on this host. Each comes back when NetBox returns it for these filters again.</p>
+    <p class="small">They have left this network's inventory, so no list or operation offers them, and drift checks, rotation and restore refuse them by name; their saved configs, backups and history stay on this host. Each comes back when NetBox returns it for these filters again.</p>
     <div class="table-wrap"><table class="table set-table"><thead><tr><th>Device</th><th>Address</th><th>Not returned since</th></tr></thead><tbody>
     {%- for d in s.status.gone_devices %}
     <tr><td>{{ d.name }}</td><td class="mono">{{ d.ip }}</td><td>{{ stamp(d.since, note=d.reason) }}</td></tr>

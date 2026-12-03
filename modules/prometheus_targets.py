@@ -139,7 +139,7 @@ def generate(devices=None, golden=None) -> dict:
         # the keeper records a failure and the files stay as they were.
         text = golden(ref, host) or ""
         if not configured(text)["snmp"]:
-            why = "its committed golden " + ("configures no SNMP" if text else "does not exist")
+            why = "its committed saved config " + ("configures no SNMP" if text else "does not exist")
             notes.append(f"{host}: {why}, so it is not a target: it is not monitored by SNMP")
             excluded[host] = why
             continue
@@ -680,7 +680,7 @@ def golden_hook(context: dict, run=None) -> dict:
         return {"ok": False, "error": error}
     goldens = [x for x in paths if x.startswith("golden/")]
     if not goldens:
-        return {"ok": True, "message": "no golden changed"}
+        return {"ok": True, "message": "no saved config changed"}
     inventory_changed(f"{context.get('list_name') or 'a list'}: commit {sha[:10]} changed "
                       + ", ".join(os.path.basename(g)[:-4] if g.endswith(".cfg") else g
                                   for g in goldens))

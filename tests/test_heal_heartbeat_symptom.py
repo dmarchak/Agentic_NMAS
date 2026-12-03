@@ -432,7 +432,7 @@ class TestOnTheCard:
         from modules.heal import run_card
 
         steps = [{"step": "take", "result": "ok", "words": "taken"},
-                 {"step": "golden", "result": "ok", "words": "at its golden"},
+                 {"step": "golden", "result": "ok", "words": "at its saved config"},
                  dict({"step": "symptom", "result": "running", "words": "reading",
                        "at": "2026-11-12T03:46:18Z", "began": "2026-11-12T03:46:18Z",
                        "wait_s": 150, "wait_bound": True}, **waits)]

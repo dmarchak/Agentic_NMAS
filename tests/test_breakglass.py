@@ -192,7 +192,7 @@ class TestItDoesNotShareAFailureWithWhatItRecovers:
 
 
 class TestItIsVerifiableWithoutBeingRead:
-    """A break-glass record nobody has opened is a hope, not a record -- and
+    """An emergency access backup nobody has opened is a hope, not a record -- and
     a verification that requires revealing everything means the only way to
     test it is to expose it."""
 

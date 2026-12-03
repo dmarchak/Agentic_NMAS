@@ -83,13 +83,13 @@ class TestTheRows:
     def test_newest_first_one_row_per_commit_with_its_devices(self, repo):
         events = _timeline(repo)["events"]
         golden = [e for e in events if e["kind"] == "golden"]
-        assert golden[0]["what"] == "Golden recorded (rotation)" and golden[0]["devices"] == ["r2"]
-        save_all = next(e for e in golden if e["what"] == "Golden recorded (save_all)")
-        assert save_all["devices"] == ["r2", "s4"], "a Save All of two is ONE row naming both"
+        assert golden[0]["what"] == "Saved config recorded (rotation)" and golden[0]["devices"] == ["r2"]
+        save_all = next(e for e in golden if e["what"] == "Saved config recorded (save_all)")
+        assert save_all["devices"] == ["r2", "s4"], "a Save all configs of two is ONE row naming both"
         assert save_all["devices_words"] == "r2, s4"
 
     def test_how_the_person_was_established_is_said(self, repo):
-        e = next(e for e in _timeline(repo)["events"] if e["what"] == "Golden recorded (rotation)")
+        e = next(e for e in _timeline(repo)["events"] if e["what"] == "Saved config recorded (rotation)")
         _rc, body, _e = R.git(repo, "log", "-1", "--format=%B", e["sha"])
         verified = next((l.split(": ", 1)[1] for l in body.splitlines()
                          if l.startswith("Actor-Verified: ")), "")
@@ -100,7 +100,7 @@ class TestTheRows:
     def test_a_baseline_decision_is_the_fleets_row_with_its_tag(self, repo):
         d = next(e for e in _timeline(repo)["events"] if e["kind"] == "decision")
         assert d["devices"] == [] and d["devices_words"] == "fleet"
-        assert d["what"] == "Baseline earned (save_all)" and d["outcome"] == "earned"
+        assert d["what"] == "Fleet snapshot earned (save_all)" and d["outcome"] == "earned"
         assert dict(d["record"])["Tag"].startswith("baseline/")
 
     @pytest.mark.parametrize("decision,state,words", [
@@ -162,7 +162,7 @@ class TestFilters:
 class TestTheChangeIsMasked:
     def test_a_planted_community_never_leaves(self, repo):
         sha = next(e["sha"] for e in _timeline(repo)["events"]
-                   if e["what"] == "Golden recorded (rotation)")
+                   if e["what"] == "Saved config recorded (rotation)")
         d = HS.diff(repo, sha)
         assert d["ok"] and COMMUNITY not in d["text"] and "snmp-server community" in d["text"]
 
@@ -198,8 +198,8 @@ class TestThePage:
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert 'data-kind="golden"' in html and 'data-kind="decision"' in html
         summaries, details = _rows(html)
-        assert any("Golden recorded (rotation)" in s and " r2 " in f" {s} " for s in summaries)
-        assert any("Baseline earned (save_all)" in s and "fleet" in s for s in summaries)
+        assert any("Saved config recorded (rotation)" in s and " r2 " in f" {s} " for s in summaries)
+        assert any("Fleet snapshot earned (save_all)" in s and "fleet" in s for s in summaries)
         assert 'class="nav-item active" href="/v2/history?list=' in html   # the page's (A1)
         assert 'data-manual="history#timeline"' in html and 'data-manual="history"' in html
         assert COMMUNITY not in html
@@ -209,7 +209,7 @@ class TestThePage:
         summaries, _d = _rows(html)
         assert summaries and all("s4" in s for s in summaries)
         assert 'name="kind" value="commits" checked' in html
-        assert "Commits (golden, intent, profile)" in html     # the kind's summary
+        assert "Commits (saved config, intent, profile)" in html     # the kind's summary
         assert "kind=commits" in html                         # the refresh keeps the view
 
     def test_the_old_commits_tab_opens_the_timeline_on_commits(self, client):
@@ -225,11 +225,11 @@ class TestThePage:
     def test_the_timeline_fragment_redraws_alone(self, client):
         html = client.get("/v2/history/timeline?since=&kind=commits").get_data(as_text=True)
         assert html.lstrip().startswith('<section class="card hist-timeline"')
-        assert "nmas:goldens from:body" in html and "Golden recorded" in html
+        assert "nmas:goldens from:body" in html and "Saved config recorded" in html
 
     def test_the_commit_fragment_is_masked(self, client, repo):
         sha = next(e["sha"] for e in _timeline(repo)["events"]
-                   if e["what"] == "Golden recorded (rotation)")
+                   if e["what"] == "Saved config recorded (rotation)")
         html = client.get(f"/v2/history/commit/{sha}").get_data(as_text=True)
         assert "snmp-server community" in html and COMMUNITY not in html
 

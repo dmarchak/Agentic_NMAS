@@ -532,7 +532,7 @@ EMPTY_IN_FIXTURE = {
     "v2/_breakglass_check.html c.devices": _OP + " (a break-glass file checked)",
     "v2/_breakglass_drill.html d.errors": _OP + " (a drill's receipt refused)",
     "v2/_breakglass_export.html prog.lines": _OP + " (the break-glass export's preview)",
-    "v2/_breakglass_record.html r.errors": "the break-glass record's errors: the walk's store holds no export to judge",
+    "v2/_breakglass_record.html r.errors": "the emergency access backup's errors: the walk's store holds no export to judge",
     "v2/_capture.html c.diff": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_capture.html c.failing": _FAILING,
     "v2/_capture.html c.gates": _OP + " (Capture's preview: its read is started and not finished)",

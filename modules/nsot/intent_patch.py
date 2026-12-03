@@ -638,7 +638,7 @@ def _kept_words(changes: list) -> str:
     if not kept:
         return ""
     return ("A merge-only deploy sends nothing for a line intent no longer holds, so the "
-            "device keeps what these remove: " + "; ".join(kept) + ". A removal (Mode B) "
+            "device keeps what these remove: " + "; ".join(kept) + ". A removal (Remove lines) "
             "takes a line off only when its shape is measured on the device's platform; the "
             "deploy preview's removals say which.")
 

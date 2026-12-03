@@ -318,7 +318,7 @@ def test_a_held_device_is_skipped_and_the_rest_run(data, monkeypatch):
 
 def _held_by_another_process(data, host, operation="save",
                              actor="person@example.invalid",
-                             detail="write memory, then the golden"):
+                             detail="write memory, then the saved config"):
     """A CHILD PROCESS holding *host* in Lab (a person's Save All in another worker, or the
     host shell), in the data folder *data*; kill it to release."""
     import subprocess
@@ -1065,7 +1065,7 @@ def test_after_a_rotation_the_break_glass_row_says_since_when(data, monkeypatch)
         current={"default": new}, intact={}, drills={"rows": []}, all_exports={"rows": []},
         now=1_790_000_100.0)
     (row,) = [r for r in rows if r["state"] == "breakglass_stale"]
-    assert row["headline"] == ("The break-glass record is out of date: 1 device rotated since "
+    assert row["headline"] == ("The emergency access backup is out of date: 1 device rotated since "
                                f"the last export (s1), since {when}")
     assert row["action"]["open"] == "breakglass_export"
 

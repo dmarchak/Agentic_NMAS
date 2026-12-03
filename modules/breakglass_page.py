@@ -1,4 +1,4 @@
-"""Source of truth > Credentials, its first piece: the break-glass record (board 7, signed off
+"""Source of truth > Credentials, its first piece: the emergency access backup (board 7, signed off
 2026-10-03; NSOT_GUI_BRIEF 3.6's Credentials page).
 
 The record is fleet-wide (every device's credential in a list, and the application key), so its

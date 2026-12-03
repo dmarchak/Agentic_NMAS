@@ -149,7 +149,7 @@ class TestDelete:
                                   {"hostname": "b2", "ip": "192.0.2.42"}],
                                  str(networks["dir"] / "lists" / "branch" / "devices.csv"))
         _r, html = _post(networks, "/v2/settings/network/Branch/delete/preview")
-        assert "It holds 2 devices, 0 committed goldens and 0 commits" in html
+        assert "It holds 2 devices, 0 committed saved configs and 0 commits" in html
         assert "Its data survives" in html and "lists_removed/branch-" in html
 
     def test_networks_taking_their_logins_from_it_are_named(self, networks):

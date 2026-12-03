@@ -1,0 +1,67 @@
+# The UX fork: Mercury organised around the jobs people do (C4452)
+
+The operator, 2026-12-03, on the interface proposal of 2026-12-02 (the page "Mercury UX
+proposal", kept in the operator's reports as `20261203T0450Z-ux-proposal.html`): "Approve all,
+but implement as a fork. The final product will be assessed as to whether it joins main or is
+left out."
+
+So this work lives on the branch `ux/redesign` and never on main. When it is finished it is
+assessed whole, and either merges or is left out. Until then:
+
+- **The branch is merged forward from main** (never rebased: it is pushed), so the assessment
+  compares it with main as main is then. Each merge carries its merged commits' trailers.
+- **Every commit on the branch goes through the gate** (`scripts/nmas-gate --push`, the branch
+  checked out), its hooks and trailers as on main. CI runs on every push to the branch.
+- **Nothing on the branch is deployed to the NMAS host.** `nmas-deploy` deploys main. The fork
+  is shown by screenshots of the suite's planted worlds and by a run of the app on the laptop.
+- **"Approve all" covers:** the 9 destinations, the top bar, each page's layout as the
+  proposal draws it, the 12 renames in its Words table, and the order of work. Each built
+  screen is still drawn as a board and recorded in docs/STANDING_APPROVAL_LOG.md (the Phase 7
+  mode's self-signed boards), and compared with it (tests/test_board_fidelity.py).
+- **The safety model does not change.** Every device change is still previewed as its exact
+  program, confirmed by hash as a verified person, applied holding the device, verified,
+  rolled back on failure and recorded. The fork moves words and evidence down a level and adds
+  pictures; it removes no check and no route gate.
+- **Routes and addresses stay.** A page moves in the navigation, not in the URL space, so links,
+  bookmarks, Needs attention rows and History records keep working. A tab merged into another
+  page keeps its old address as a redirect when its own page goes.
+- **Tests:** a test whose premise the redesign changes is corrected with a
+  `Premise-Corrected:` trailer naming what was measured. A test is never weakened to pass.
+
+## The nine destinations
+
+| Sidebar | Its job | Today's pages it holds |
+|---|---|---|
+| Home | Is the network all right, and what needs me? | Needs attention |
+| Devices | Find a device, act on several at once | Devices, Show commands (Run commands) |
+| Map | How it connects; what breaks if a part fails | Topology |
+| Incidents | Work a problem to its close | Incidents, Fixes, Settings › Self-healing |
+| Monitoring | How it performs; ask the data a question | Monitoring, Logs, History › Query |
+| Configuration | What devices share; the templates that render it | Intent (layers), Templates, History › Baselines |
+| Activity | What changed, when, by whom | History |
+| Services | The network services Mercury drives | DHCP, SDN |
+| Settings | Set things up once | Settings, Credentials, NetBox |
+
+The sidebar draws the nine, Help and Settings at its foot; the active destination opens its
+pages beneath it as sub-items. The table that draws it is `modules/nav.py` (`NAV_TABS`,
+`SUB_TABS`), one home for the sidebar's shape.
+
+## Order of work, and state
+
+Each step is one or more gated commits on the branch; its state is kept here.
+
+| # | Step | State |
+|---|---|---|
+| 1 | Navigation: the nine destinations and their sub-items (`modules/nav.py`), the manual's paths | done 2026-12-03: `modules/nav.py` draws the sidebar; the manual's paths through the old sections (Source of Truth, OBSERVE, Troubleshooting, Topology) name the destinations; the three fidelity records the sidebar touches compared again |
+| 2 | The top bar: network, search, running, Assistant, a status dot (integrations, Update, Auto, AI spend, Live), you; theme in your menu | built 2026-12-03: Status (`#nmas-status`) holds Live, Integrations, Self-healing and Update, its dot their worst by CSS; the theme in the name's menu. The AI chip stays in the bar: CLAUDE.md's AI cost rule names "the toolbar chip ... never blank", so folding it waits on the operator (OPERATOR.md, fork-ai-chip) |
+| 3 | Words: the 12 renames, in templates, the manual and tests | in batches of renames that read together. Batch 1, 2026-12-03: Remove lines (Mode B), Accept new host key (Re-key), Emergency access backup (Break-glass record). Batch 2, 2026-12-03: Saved config (Golden), Save all configs (Save All), Start intent from saved config (Seed intent), Fleet snapshot (Baseline), in what people read only: a stored config's `! Golden config` header, the `golden/` and `baseline/` paths and tags, the `Baseline:` trailer, kinds, keys and the SDN's traffic baseline keep their words, and a reader of a stored reason accepts both. Batch 3, 2026-12-03, by hand: Shared settings (Layers) on Configuration › Intent, the fleet change's cards, a device's Intent tab and the manual ("a layer" reads "shared settings", plural, with "they"; the `layers/` files, keys and routes keep their names, and the network layer of Topology, the SDN and diagnosis is another sense, untouched). Batch 4, 2026-12-03, by hand: Save running config (Capture), the action's name wherever a person reads it; its card and its how-it-works page say it writes nothing to the device and that Persist is what saves to startup, since "save" already names that write. "A capture", the noun for the read itself, and the steps other operations name `capture` and `post_capture` keep their words. Readers (Data sources, only in System health) and Needs attention (Home) come with step 5, Operands (Details) with step 4. A correction to the proposal: its "Re-key → Change credentials" misread the action. Re-key keeps a device's new SSH host key (docs/manual/how-it-works/rekey.md); changing credentials is Rotate. The fork names it "Accept new host key", what it does, and the operator's assessment can overrule it |
+| 4 | One Details disclosure for evidence (operands, checks, hashes) in operation cards, incidents and refusals | |
+| 5 | Home: health tiles, the 24 h availability strip, the inbox; Mercury's own rows to Settings › System health | |
+| 6 | First run: the setup checklist; empty pages that name and link their step | |
+| 7 | A device: health header, 5 tabs, the command bar, operations as modals | |
+| 8 | A device's Configuration tab: sections, a form view, the changes tray | |
+| 9 | Incidents and Self-healing: queue and case, progress rail, the control panel | |
+| 10 | Monitoring: Mercury's charts, Explore by sentence, Logs folded in | |
+| 11 | Settings: side menu, integration cards, inherited values in place | |
+| 12 | Map full-bleed; Activity histogram; DHCP bars; Run commands grid; Configuration stack | |
+| 13 | The assessment: shots of every page beside main's, the measures again (words, controls, height), the suite and CI green, a written verdict for the operator | |

@@ -204,13 +204,13 @@ def _netbox_remove(request):
 
 LIVE = {
     "intent-vs-device": Screen(_overview, "the device Overview's foot, under Committed intent "
-                               "and Golden", ("what the device runs", "intent is what it should run")),
-    "golden-is-a-record": Screen(_device_history, "a golden row of the device's History",
+                               "and Saved config", ("what the device runs", "intent is what it should run")),
+    "golden-is-a-record": Screen(_device_history, "a saved config row of the device's History",
                                  ("a record of what the device ran", "not a target",
                                   "the target is its committed intent")),
     "merge-only": Screen(_deploy_card, "the Deploy card's Left on the device",
                          ("not in its committed intent", "Merge-only leaves each as it is",
-                          "Mode B")),
+                          "Remove lines")),
     "confirm-by-hash": Screen(_deploy_card, "the Deploy card's confirm",
                               ("Bound to program", "moves before you confirm, nothing is sent")),
     "approval-binds-the-template": Screen(_approve_card, "Templates › Approve…'s What it covers",
@@ -223,8 +223,8 @@ LIVE = {
                                   ("not reached yet", "in no inventory")),
     "revert-is-forward": Screen(_revert_card, "Revert intent's What it will not do",
                                 ("later intent commit is kept", "takes nothing off",
-                                 "Mode B")),
-    "baseline-is-earned": Screen(_baselines_tab, "History › Baselines, each baseline's record",
+                                 "Remove lines")),
+    "baseline-is-earned": Screen(_baselines_tab, "History › Fleet snapshots, each fleet snapshot's record",
                                  ("Earned: its commit recorded", "It claims: configured",
                                   "does not say the network was working")),
 }

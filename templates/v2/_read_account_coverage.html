@@ -7,7 +7,7 @@
 {%- set PROBE_KIND = {'PASS': 'ok', 'INCOMPLETE': 'warn', 'FAIL': 'danger', 'UNREADABLE': 'warn', 'SIGN-IN REFUSED': 'danger'} -%}
 <div id="ra-cov" hx-get="{{ url_for('credential_profiles_v2.read_account_fleet') }}" hx-trigger="nmas:read_account from:body" hx-include="#ra-filter" hx-swap="outerHTML">
 {%- if fleet is none %}
-  <div class="notice notice-muted" role="status">{{ icon('info', 16) }}<p><strong>Not read yet:</strong> {{ held_why }}. Which devices hold the account is read in the background from each device's committed intent and golden; this redraws when it has been.</p></div>
+  <div class="notice notice-muted" role="status">{{ icon('info', 16) }}<p><strong>Not read yet:</strong> {{ held_why }}. Which devices hold the account is read in the background from each device's committed intent and saved config; this redraws when it has been.</p></div>
 {%- else %}
   {%- for net, err in fleet.errors %}
   <div class="notice notice-danger" role="alert" data-ra-error>{{ icon('warn', 16) }}<p><strong>{{ net }} could not be read:</strong> {{ err }}. Its devices are not counted below.</p></div>
@@ -40,7 +40,7 @@
         <td>{{ r.network }}</td>
         <td title="{{ r.dialect or 'no dialect known' }}">{{ r.platform }}</td>
         <td>{% if r.intent %}<span class="mono">{{ r.account or r.intent.profile }}</span>, level {{ r.intent.level }}{% if r.other_form %} {{ badge(r.other_form | length ~ ' line' ~ ('' if r.other_form | length == 1 else 's') ~ ' in another form', 'warn', title=r.other_form | map(attribute='old') | join('; ') ~ ' → ' ~ r.other_form | map(attribute='new') | join('; ')) }}{% endif %}{% else %}<span class="muted">not yet</span>{% endif %}</td>
-        <td>{% if r.holds %}<span class="mono">{{ r.account }}</span>, level {{ r.holds.level }}{% elif not r.golden %}<span class="muted">no golden recorded</span>{% else %}<span class="muted">not yet</span>{% endif %}</td>
+        <td>{% if r.holds %}<span class="mono">{{ r.account }}</span>, level {{ r.holds.level }}{% elif not r.golden %}<span class="muted">no saved config recorded</span>{% else %}<span class="muted">not yet</span>{% endif %}</td>
         <td>{% if r.holds %}{{ r.holds.level }}{% elif r.intent %}{{ r.intent.level }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>{% if r.probe %}{{ stamp(r.probe.at) }} by {{ (r.probe.actor or 'nobody recorded') | people }} {{ badge(r.probe.result, PROBE_KIND.get(r.probe.result, 'muted'), title=r.probe.why) }}{% else %}<span class="muted">never probed</span>{% endif %}
           {%- if r.intent or r.holds %} <span class="op-act"><a class="btn btn-small" data-op="read-account-probe" href="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=r.network, device=r.device) }}" hx-target="#ra-op" hx-swap="outerHTML">Probe…</a>{{ how('read-account-probe', compact=True, op='the probe') }}</span>{% endif %}</td>

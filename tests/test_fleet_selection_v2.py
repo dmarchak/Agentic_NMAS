@@ -51,7 +51,7 @@ class TestTheForm:
         assert "Change across the 1 ticked" in html and "data-fc-where" in html
         assert '<input type="hidden" name="device" value="r2">' in html
         assert 'name="target" value="devices" checked' in html
-        assert "No layer reaches every ticked device" in html
+        assert "No shared settings reach every ticked device" in html
 
     def test_add_a_setting_keeps_what_was_typed_and_draws_one_more(self, page):  # noqa: F811
         """Bulk intent's Add a setting, on the change's own form: the rows typed are kept, one

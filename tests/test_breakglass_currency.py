@@ -1,4 +1,4 @@
-"""C182: does the break-glass record hold the credential NMAS holds NOW?
+"""C182: does the emergency access backup hold the credential NMAS holds NOW?
 
 The record lives on the operator's laptop; the credentials NMAS holds live on
 the host, encrypted with the host's key. `verify` proved the record opens and
@@ -135,7 +135,7 @@ class TestJobHealthTracksIt:
         assert row["unit"] == "breakglass:default" and row["state"] == "breakglass_stale"
         assert row["devices"] == ["r2", "s1"], "r1 is current; bp-ztp-a left: history"
         assert row["headline"].startswith(
-            "The break-glass record is out of date: 2 devices rotated since the last export "
+            "The emergency access backup is out of date: 2 devices rotated since the last export "
             "(r2, s1)")
         assert "older credential for s1" in row["detail"] and "no entry for r2" in row["detail"]
         assert row["action"]["label"].startswith("Export it on Credentials…")
@@ -161,8 +161,8 @@ class TestJobHealthTracksIt:
         state (the operator, 2026-11-10: the kit's "breakglass:lab9 could not be checked")."""
         (r,) = self._rows({"state": "absent", "by_list": {}}, {"default": _now_digests()})
         assert r["state"] == "breakglass_never" and "--against" in r["detail"]
-        assert r["action"]["label"].startswith("Export the break-glass record to establish "
-                                               "the baseline")
+        assert r["action"]["label"].startswith("Export the emergency access backup to establish "
+                                               "the fleet snapshot")
         assert r["action"]["open"] == "breakglass_export" and r["action"]["list"] == "default", \
             "the row opens the browser export (7.3)"
         assert "/dev/shm/" in r["action"]["command"], "the host's way: never beside data/key.key"
@@ -183,7 +183,7 @@ class TestJobHealthTracksIt:
         (r,) = self._rows(exports, {"default": _now_digests()})
         assert (r["unit"], r["state"], r["list"]) == ("breakglass:default", "breakglass_never",
                                                       "default")
-        assert r["headline"] == "No break-glass record has been exported for default"
+        assert r["headline"] == "No emergency access backup has been exported for default"
         assert "holds the credentials Mercury holds for its 3 devices" in r["detail"]
         assert "nothing recovers them" in r["detail"]
         assert r["action"]["label"].endswith("on Credentials, Export the record…")
@@ -209,7 +209,7 @@ class TestJobHealthTracksIt:
         res = A.job_health_source(health=lambda: {"jobs": absent + unread})
         rows = {r["id"]: r for r in res["rows"]}
         never = rows["job_health:breakglass:default"]
-        assert never["what"] == "No break-glass record has been exported for default"
+        assert never["what"] == "No emergency access backup has been exported for default"
         assert never["level"] == "warning" and "could not be checked" not in never["what"]
         assert never["action"]["open"] == "breakglass_export"
         assert never["action"]["list"] == "default"
@@ -231,7 +231,7 @@ class TestTheRotationNamesTheRecord:
                                        "rotated_not_recorded"])
     def test_every_rotated_state_says_to_export_again(self, state):
         from modules.nsot.credential_rotation import summarise
-        assert "break-glass record now holds its OLD credential" in summarise(
+        assert "emergency access backup now holds its OLD credential" in summarise(
             {"device": "s1", "state": state})
 
     @pytest.mark.parametrize("state", ["reverted", "not_started"])

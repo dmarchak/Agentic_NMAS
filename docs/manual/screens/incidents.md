@@ -18,8 +18,8 @@ fails; off, back to Manual), each with its gear to its full setting, both showin
 and usable only by a person who may change those settings. With open incidents Automatic would
 start on, one line beside its switch says so ("Also starts on N open incidents, about $X"); it
 is refused until the network's spending limits are acknowledged in Settings, and the refusal
-links there ([the control strip](heal-batch#self-healing-toggle)). The top bar's status chip
-opens it here.
+links there ([the control strip](heal-batch#self-healing-toggle)). The Self-healing line in the top
+bar's **Status** menu opens it here.
 
 ## The last 30 days {#fleet-view}
 
@@ -134,6 +134,6 @@ Searching reads the list again and changes nothing.
 
 Self-healing's policy and who is told are set on the network's
 [Self-healing tab in Settings](settings#self-healing) (Settings › the network › Self-healing);
-the sidebar has no item of its own for it. While a network's self-healing runs in **Auto**, the top bar
-says so instead ([the Self-healing chip](getting-started#self-healing-auto)); in dry run or
+the sidebar has no item of its own for it. While a network's self-healing runs in **Auto**, the top bar's
+Status menu says so instead ([the Self-healing chip](getting-started#self-healing-auto)); in dry run or
 off nothing is drawn.

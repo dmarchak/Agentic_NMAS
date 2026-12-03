@@ -1,7 +1,7 @@
 # DHCP
 
 The network's DHCP server, Kea: its subnets, every lease it has given, and its reservations,
-under SOURCE OF TRUTH because a reservation is a statement of intent, with the leases as the
+under Services, the network services Mercury drives; a reservation is a statement of intent, with the leases as the
 evidence beside it. The page names its network (`/v2/dhcp?list=<network>`) and draws what the
 DHCP reader last read from Kea's Control Agent; it never asks Kea while you look. The reader
 reads every five minutes, and the page redraws by itself when Kea's answer changes. Its

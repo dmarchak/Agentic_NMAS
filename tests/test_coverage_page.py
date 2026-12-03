@@ -206,7 +206,7 @@ class TestThePage:
 
     def test_the_sidebar_monitoring_item_opens_it(self, lab, monkeypatch):
         _r, html = _page(lab, monkeypatch)
-        assert re.search(r'<a class="nav-item active" href="/v2/monitoring" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring" aria-current="page">', html)
 
 
 def test_the_apply_page_takes_several_device_parameters():

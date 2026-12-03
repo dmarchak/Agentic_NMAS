@@ -498,7 +498,7 @@ class TestAnObserveDeviceIsChangedByNothing:
             in str(e.value)
         assert operation in str(e.value) and D.holder("lab9", "router") is None
 
-    @pytest.mark.parametrize("operation", ["read", "capture", "seed intent"])
+    @pytest.mark.parametrize("operation", ["read", "capture", "start intent from saved config"])
     def test_its_reads_and_captures_are_held(self, held_lab, operation):
         from modules.nsot import device_ops as D
         with D.hold("lab9", "router", operation, "op@example.invalid"):
@@ -642,7 +642,7 @@ class TestAnObserveDeviceIsChangedByNothing:
                 rekey={"held": False, "why": "x"}, verify_again={"offered": False, "why": "x"},
                 changes=_changes_offered(dev)))
         assert "router is observe (the device's local config context)" in html
-        for label in ("Plan a deploy…", "Restore from…", "Remove lines (Mode B)…",
+        for label in ("Plan a deploy…", "Restore from…", "Remove lines…",
                       "Rotate credential…", "Persist", "Run a privileged command…"):
             assert f'>{label}<span class="sr-only"> (not offered: a change on router: ' \
                    f"NetBox's config context sets mercury.management to observe" in html, label

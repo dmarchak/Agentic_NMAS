@@ -52,7 +52,7 @@ Grafana named them, and **Build evidence** builds each one's pack, saying what w
 ## What it holds {#sections}
 
 Twelve sections, each naming its source, when it was read, and its state: **read**, **read,
-nothing found**, **nothing to read** (no device, no committed golden, no onset), **not
+nothing found**, **nothing to read** (no device, no committed saved config, no onset), **not
 configured**, or **could not be read**, with why. A source that fails is a section saying so,
 never a shorter pack. Each is drawn collapsed under Explain's answer, its summary naming how much
 it holds in its own words ("14 lines", "14 of 40 lines" when a subset was kept, "1 down, 4 up"
@@ -67,11 +67,11 @@ state then); open it to read its pieces.
 3. **The device:** found the way Needs attention finds an alert's device (from the rule's
    device label, the syslog line's origin, or the polled address), and its network. An address
    two networks share, or a name no inventory holds, is said, never guessed.
-4. **Recent History:** the device's deploys and restores, goldens, intent, restarts, reloads
+4. **Recent History:** the device's deploys and restores, saved configs, intent, restarts, reloads
    and planned windows over the last 7 days, the newest 20, from the History tab's own reader,
    each with who did it and how that person was established (a verified sign-in, a host login,
    or not verified).
-5. **Intent check:** whether the device's committed golden matches its intent (matches,
+5. **Intent check:** whether the device's committed saved config matches its intent (matches,
    differs with how many lines, or cannot be compared, with why). When it differs, the lines
    that differ go with it, at most 20 (`+` in intent and not on the device, `-` on the device
    and not in intent), masked as everything that leaves {{product}} is masked: a line holding a
@@ -276,7 +276,7 @@ Every string in a pack is masked before it is hashed or kept, as every line {{pr
 is: a password, secret, community or key in a log line is a placeholder. A pack holds alert
 labels, masked log lines, the Intent check's state and, when it differs, its differing lines
 masked (a secret, password, key or hash in one is a placeholder, by where it stands and by the
-values {{product}} knows), observed adjacencies and cables, and metric figures; never a golden,
+values {{product}} knows), observed adjacencies and cables, and metric figures; never a saved config,
 a captured configuration, a deploy's program or a credential. On screen a pack names people
 by their display name. What an AI is sent of it names every person by a stable label
 ("person-3f9a1c"), keyed under this installation's own secret, never their sign-in address or
@@ -474,7 +474,7 @@ the pack does not hold says so.
    History not read is said, never read as nothing there.
 3. **Changes and actions in the window:** each record History holds in the window of
    something a person or {{product}} did (a deploy or restore's receipt, a Reload, an intent
-   commit, a golden recorded, a planned-restart window declared), with its action, who did it
+   commit, a saved config recorded, a planned-restart window declared), with its action, who did it
    and how they were established, its time and its record's id; each configuration-change line
    the device logged (`%SYS-5-CONFIG_I: Configured from console by <user> on vty0 (<address>)`
    and its IOS-XE forms, `CONFIG_P` and NETCONF's), with the user and the source it names, an
@@ -520,7 +520,7 @@ in History. A no fault found on an alert that had resolved by then is kept as th
 An answer that says a change came before the alert should say who made it. {{product}} does not
 leave that to the model's words. A hypothesis describes a change or an action when it cites one:
 a record in History of something a person or {{product}} did (a deploy or restore's receipt, a
-Reload, an intent commit, a golden recorded, a planned-restart window), a configuration-change
+Reload, an intent commit, a saved config recorded, a planned-restart window), a configuration-change
 line the device logged, or the Intent check's difference (or the whole section holding one).
 Which it cites decides, never what its words say. Each such hypothesis carries who made each of
 those changes, from the pack's own records: History's actor and how they were established, the

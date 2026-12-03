@@ -155,7 +155,7 @@ class TestTheModel:
         from modules import device_page as D
 
         _stored()
-        assert D.model_of(_golden("r2"), "r1") == ("C8000V", "the golden's Chassis type line", True)
+        assert D.model_of(_golden("r2"), "r1") == ("C8000V", "the saved config's Chassis type line", True)
 
     def test_the_measured_read_beats_the_goldens_image_line(self):
         from modules import device_page as D
@@ -170,7 +170,7 @@ class TestTheModel:
 
         _stored()
         model, basis, _g = D.model_of(_headerless("s1"), "s9")
-        assert model == "" and basis == ("the golden names no model, and Prometheus holds no "
+        assert model == "" and basis == ("the saved config names no model, and Prometheus holds no "
                                           "sysDescr for s9")
         assert D.model_of("", "s1")[0] == "vios_l2"
 

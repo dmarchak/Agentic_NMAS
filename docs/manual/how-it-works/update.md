@@ -9,8 +9,8 @@ the process running from it; no network device is touched.
 ## How it starts {#start}
 
 About's **Update…** button and the Needs attention row for a running version behind
-origin/main both open the Update page (`/v2/update`). So does **Update available** in the
-top bar. It is drawn, in a neutral colour, only while origin/main is ahead of the running
+origin/main both open the Update page (`/v2/update`). So does **Update available**, a line
+of the top bar's **Status** menu, whose dot takes the accent colour while it is there. It is drawn, in a neutral colour, only while origin/main is ahead of the running
 commit AND CI passed a commit since it; hovering says how many commits it installs and since
 when. A release
 is news, not a problem, so it makes no Needs attention row. The pill turns into that row
@@ -80,7 +80,7 @@ Each of these is a gate, and any failing refuses the update:
 - the updater is installed, root-owned, can run, and its path unit is watching;
 - no update or terminal deploy is waiting or running;
 - no operation is running on a device. The restart an update ends in would cut a deploy,
-  restore, capture or rotation off half-applied, with no golden and no rollback (a
+  restore, capture or rotation off half-applied, with no saved config and no rollback (a
   deploy's or restore's devices that finished have their receipts, commit pending), so the gate names each device held and who is running what, and the update
   waits until they finish. An update already waiting for CI keeps waiting while one runs.
   A terminal `nmas-deploy` asks the same question before it restarts, and refuses (exit 10)
@@ -95,7 +95,7 @@ Each of these is a gate, and any failing refuses the update:
 
 An operation that a restart or a crash did cut off is a Needs attention row: what was
 running, on which devices, who started it and its last step. Read each device and compare
-it with its golden before changing it, then acknowledge the row with what you found.
+it with its saved config before changing it, then acknowledge the row with what you found.
 
 Host steps come in two kinds. A `Host-Step:` must be done BEFORE the update: where the tool
 can check it, it does so itself (done needs no tick; not done refuses, saying what it found);
@@ -256,6 +256,6 @@ that check is still owed an answer says how long ago it was asked.
 - It never runs anything from the repository as root.
 - It never rolls back a version that came up and is not ready: that is FAILED, and the
   rollback is yours to choose from its Needs attention row.
-- It changes no network device, intent, golden or setting.
+- It changes no network device, intent, saved config or setting.
 - It does not do a host step for you: before-steps must be done first, after-steps stay on
   Needs attention until done or declined with a reason.

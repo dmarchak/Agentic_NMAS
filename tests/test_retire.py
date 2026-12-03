@@ -97,7 +97,7 @@ def test_no_breakglass_is_a_refusal_and_nothing_happens(world):
     p = RT.plan("Lab", "r5", "retired")
     out = RT.apply("Lab", "r5", reason="retired", actor="op",
                    confirmed_hash=p["hash"], breakglass=None)
-    assert out["ok"] is False and "break-glass" in out["error"]
+    assert out["ok"] is False and "emergency access backup" in out["error"]
     assert RT.plan("Lab", "r5", "retired")["hash"] == p["hash"], "nothing moved"
 
 

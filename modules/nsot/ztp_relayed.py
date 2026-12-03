@@ -226,7 +226,7 @@ def relay_for(prefix: str, facts: dict) -> dict:
         raise Refused(
             f"no device Mercury manages has an interface on {prefix} in committed intent, so "
             "this relayed ZTP subnet's relay cannot be read: its ip helper-address names the "
-            "config server, its own address is option 3's only value, and its committed golden "
+            "config server, its own address is option 3's only value, and its committed saved config "
             "is what D4's DNS check reads. A relay Mercury does not manage is refused rather "
             "than typed in (C48)" + (f"; these networks' intent could not be read, so it may "
                                      f"be there: {'; '.join(errors)}" if errors else ""))
@@ -433,13 +433,13 @@ def dns_posture(server: str, relay: dict, golden: dict, probe=unicast_answers,
            "read": {}, "probed": {}}
     text = (golden or {}).get("text")
     if text is None:
-        out["error"] = (f"{relay['device']}'s committed golden could not be read "
+        out["error"] = (f"{relay['device']}'s committed saved config could not be read "
                         f"({(golden or {}).get('refused') or 'it has none'}), so whether the "
                         "relay itself answers DNS cannot be told")
         return out
     out["read"] = relay_dns_lines(text)
     if out["read"]["dns_server"]:
-        out["answerers"].append(f"{relay['device']} (ip dns server, in its committed golden)")
+        out["answerers"].append(f"{relay['device']} (ip dns server, in its committed saved config)")
     unknown = []
     for target in relay["relays"]:
         key = (server, target)
@@ -482,7 +482,7 @@ def relay_golden(relay: dict) -> dict:
                                           f"{relay['network']}"}
     got = R.committed_golden_for(ref.repo_dir, entry)
     if got.get("text") is None:
-        return {"text": None, "refused": got.get("refused") or "it has no committed golden"}
+        return {"text": None, "refused": got.get("refused") or "it has no committed saved config"}
     return got
 
 

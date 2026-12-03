@@ -25,7 +25,8 @@ Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes t
 `ec35a01e743dea0daaeddedfccf229275ca15d69c4f142d74794d51ebac01a0e`.
 Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not set up, it links the network's own Integrations tab (`integrations_link`: "Settings › <network> › Integrations"), where it said "(Settings › Integrations › Kea)" or similar in plain text. Every verdict unchanged. Templates sha256 before:
 `cf2bd647fa7a3b7cf24317f593bb1912d2da511b212962b8715ed926bff15e9c`.
-Templates sha256: `2858a948e9baf8f8e6bd978549e2891a16c231e0cf34e66e16311150e9ab8015`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `2858a948e9baf8f8e6bd978549e2891a16c231e0cf34e66e16311150e9ab8015`.
+Templates sha256: `36e465a42c8772ae984fd13c90928c14093d073810eed74ba498feab01fbb154`
 (2026-11-12, C3166 slice 2, by the template diff and the pages tests/test_history_ask_logs.py
 draws, not a new shot: `_history_ask_logs.html`'s choices come from the loki-labels reader,
 never Loki on the request; under the notices one line says so, "The choices are what Loki held

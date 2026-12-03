@@ -105,7 +105,7 @@ class TestTheLevelEachDeviceForwards:
     """C587: the line goes at the most severe level every chosen device forwards."""
 
     def test_the_real_golden_forwards_notifications(self):
-        assert LP.trap_level(NOTIFICATIONS) == {"level": 5, "from": "its golden"}
+        assert LP.trap_level(NOTIFICATIONS) == {"level": 5, "from": "its saved config"}
 
     @pytest.mark.parametrize("line,level", [("logging trap informational", 6),
                                             ("logging trap 4", 4),
@@ -115,7 +115,7 @@ class TestTheLevelEachDeviceForwards:
 
     def test_no_trap_line_is_ios_default_informational(self):
         got = LP.trap_level(_golden(None))
-        assert got == {"level": 6, "from": "IOS's default: its golden sets no logging trap"}
+        assert got == {"level": 6, "from": "IOS's default: its saved config sets no logging trap"}
 
     def test_the_most_severe_forwarded_level_never_above_informational(self):
         assert LP.choose({"r1": {"level": 5, "from": "g"}, "r3": {"level": 6, "from": "g"}}) \
@@ -126,7 +126,7 @@ class TestTheLevelEachDeviceForwards:
 
     def test_no_golden_assumes_the_default_and_says_so(self):
         got = LP.traps("Lab", ["r1", "r2"], golden={"r1": ""}.__getitem__)
-        assert got["r1"] == {"level": 6, "from": "IOS's default: it has no committed golden"}
+        assert got["r1"] == {"level": 6, "from": "IOS's default: it has no committed saved config"}
         assert got["r2"]["level"] == 6 and "could not be read" in got["r2"]["from"]
 
     def test_the_default_reader_reads_what_is_committed(self, monkeypatch, tmp_path):
@@ -135,7 +135,7 @@ class TestTheLevelEachDeviceForwards:
         monkeypatch.setattr(manifest, "find_by_name", lambda r, h: ("id", {"golden": "x"}))
         monkeypatch.setattr(repo, "committed_golden_for",
                             lambda r, e: {"text": NOTIFICATIONS})
-        assert LP.traps("Lab", ["r1"]) == {"r1": {"level": 5, "from": "its golden"}}
+        assert LP.traps("Lab", ["r1"]) == {"r1": {"level": 5, "from": "its saved config"}}
 
 
 class TestTheWatch:
@@ -273,7 +273,7 @@ class TestTheTest:
         res = record["logging_path"]["results"]
         assert res["r3"]["state"] == LP.RECEIVED
         assert res["s3"]["state"] == LP.NOT_RECEIVED
-        assert res["s3"]["filter"] == ("s3 forwards notifications (5) and above (its golden); "
+        assert res["s3"]["filter"] == ("s3 forwards notifications (5) and above (its saved config); "
                                        "this line was level 5, so its own filter passed it")
         assert res["s3"]["filter_passed"] is True
         last = max(int(v[0]) for s in _s3_body()["data"]["result"] for v in s["values"])
@@ -309,7 +309,7 @@ class TestTheTest:
         res = record["logging_path"]["results"]
         assert res["s3"]["state"] == LP.NOT_SENT
         assert res["s3"]["words"] == (
-            "not sent: s3 forwards only errors (3) and above (its golden); a test line at "
+            "not sent: s3 forwards only errors (3) and above (its saved config); a test line at "
             "that level needs a stated reason, which this test does not take")
 
     def test_every_device_held_sends_nothing(self, lab):

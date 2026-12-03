@@ -1,4 +1,4 @@
-# The model: intent, golden, device
+# The model: intent, saved config, device
 
 {{product}} keeps three things about every device, and almost everything it does moves one of them
 toward another. Learning which operation moves which is most of learning the tool.
@@ -8,20 +8,20 @@ toward another. Learning which operation moves which is most of learning the too
 - **Intent** is what the device SHOULD be: a YAML document per device, committed to the
   network's git repository (`host_vars/<device>.yml`). A change is made by editing intent and
   committing it, never by configuring the device and copying what it has.
-- **The golden** is what the device WAS, the last time the tool recorded it: its running
+- **The saved config** is what the device WAS, the last time the tool recorded it: its running
   configuration, captured and committed (`golden/<device>.cfg`). It is a record, not a wish.
 - **The device** is what IS, right now. Nothing the tool stores can be trusted to equal it
   without reading it again.
 
-![Intent, golden and device, and the operations that move each: a deploy moves the device toward intent; a capture moves the golden toward the device; seeding moves intent from the golden.](diagrams/intent-golden-device.svg)
+![Intent, saved config and device, and the operations that move each: a deploy moves the device toward intent; a capture moves the saved config toward the device; seeding moves intent from the saved config.](diagrams/intent-golden-device.svg)
 
 Three operations connect them, and each moves exactly one record:
 
 - **Deploy** moves the device toward intent (see [Deploy a change](deploy)).
-- **Capture** (and its fleet form, Save All) moves the golden toward the device (see
-  [Capture and Save All](capture)).
-- **Seed** moves intent from the golden, once, for a device that has no intent yet (see
-  [Seed intent](seed)).
+- **Save running config** (and its fleet form, Save all configs) moves the saved config toward
+  the device, writing nothing to it (see [Save running config and Save all configs](capture)).
+- **Seed** moves intent from the saved config, once, for a device that has no intent yet (see
+  [Start intent from saved config](seed)).
 
 ## Which network you are looking at {#network}
 
@@ -126,7 +126,7 @@ rotation's result when it ends, never a fresh offer to rotate again.
 
 ## What AI is spending {#ai-spend}
 
-The top bar of every page carries the **AI chip**, after the integrations and before **Live**,
+The top bar of every page carries the **AI chip**, after **In progress** and before the **Assistant**,
 so what AI costs is seen where you work, not only in Settings. It is never blank:
 
 - **"AI $0.42 today · 1 background on"**: what the AI calls recorded today cost, and how many
@@ -212,28 +212,35 @@ Who sees the amounts is not a choice yet: everyone who can make AI calls sees th
 ## Self-healing in Auto {#self-healing-auto}
 
 While any network's self-healing runs in **Auto** ({{product}} applies the fixes its policy allows
-with no person), the top bar carries an amber chip just before the AI chip, "Self-healing:
-Auto until Nov 14 18:00", the time in your own zone, with UTC on hover; an Auto with no expiry,
+with no person), the top bar's **Status** dot turns amber and its menu carries a
+**Self-healing** line, "Self-healing: Auto until Nov 14 18:00", the time in your own zone, with UTC on hover; an Auto with no expiry,
 the Self-healing switch's own, says "Self-healing: Auto until turned off". With more than one
 network in Auto it says how many ("Auto on 2 networks until …") and names the one whose Auto
 ends first (one until turned off comes after every Auto with a time), the others on hover.
 Selecting it opens that network's control strip at the top of
-[Troubleshooting › Incidents](incidents), where its switches are. It reads the mode that is in
+[Incidents](incidents), where its switches are. It reads the mode that is in
 force, not only the one set: an Auto that has expired, is not confirmed, or is held by the
 installation's stop switch is not Auto, and the chip goes the moment Auto ends; it reads itself
 again once, at the first expiry, and an Auto until turned off gives it nothing to read again
 at. In dry run or off nothing is
-drawn: status is shown in the top bar by exception, and the sidebar is navigation only. Up to
-laptop width (1366 px) the chip says "Auto" alone, its words on hover; on a phone it sits just
-after the AI chip.
+drawn: status is shown in the top bar by exception, and the sidebar is navigation only.
 
 ## The rest of the top bar {#top-bar}
 
 - **Go to a device by name**: the box (a button that opens it, at phone width) takes a device's
   name, and Enter opens its page, in the network the page you are on names. Pressing `/`
   anywhere outside a field puts the cursor in it.
-- **The theme menu**: **System** (follows this device's setting), **Light** or **Dark**. The
-  choice is kept in this browser only.
+- **Status**: one dot, and the word at laptop width, for what {{product}} itself is doing; it
+  opens a menu of **Live updates** (whether this page hears changes as they happen:
+  Connected, or lost and reconnecting), **Integrations** (how many of the configured
+  integrations answered at their last probe, each failing one named on hover), **Self-healing**
+  (only while a network is in Auto, above) and **Update available** (only while one is
+  installable, [the update](update)). The dot takes the worst of them: red while the live
+  connection is lost, amber while an integration is down or its probe is stale or a network
+  is in Auto, the accent while an update waits, green when all is well. Esc or a press
+  outside closes the menu.
+- **Your name and the theme**: the menu under your name holds the theme, **System** (follows this device's setting),
+  **Light** or **Dark**. The choice is kept in this browser only.
 - **The name chip**: who {{product}} established you are, by your display name (the name set
   for you in Settings › Installation › Access and identity, else the part of your identity
   before the "@"), with "Signed in through Cloudflare Access as <name>" on hover. When you are
@@ -253,7 +260,7 @@ any time for the same instant in UTC, as the records keep it.
 
 ## Everything is read from what is committed
 
-Every reader takes intent and goldens as COMMITTED in git, never a file edited on the host's
+Every reader takes intent and saved configs as COMMITTED in git, never a file edited on the host's
 disk. A file nobody committed governs nothing, so the record you can see in History is the
 record the tool acts on.
 
@@ -261,7 +268,7 @@ record the tool acts on.
 
 A deploy ADDS the lines intent has and the device lacks, and changes nothing else. A line the
 device has and intent lacks is reported as residue and left in place. Removing a line is its
-own operation, chosen line by line (see [Remove a line (Mode B)](removal)).
+own operation, chosen line by line (see [Remove lines](removal)).
 
 ![Merge versus replace: a merge sends only the lines intent has and the device lacks, and leaves the device's other lines in place; a replace would remove every line intent does not name, which {{product}} never does.](diagrams/merge-and-mode-b.svg)
 
@@ -293,17 +300,17 @@ Every page also checks that it arrived as the tool sent it. If something between
 your browser added scripts (a proxy rewriting pages, or a browser extension), the top of the
 page says **This page arrived changed**, names each script, and says what to turn off.
 
-## A baseline is a moment
+## A fleet snapshot is a moment
 
-A baseline tag (`baseline/<time>`) names one commit at which every device's golden and
+A fleet snapshot tag (`baseline/<time>`) names one commit at which every device's saved config and
 intent were recorded, and says what that moment EARNED: whether every device was measured at
 its committed intent.
 
-![What a baseline contains: one commit holding every device's golden and every device's intent, named by the tag baseline/<time>, with what it earned recorded on the commit.](diagrams/baselines.svg)
+![What a fleet snapshot contains: one commit holding every device's saved config and every device's intent, named by the tag baseline/<time>, with what it earned recorded on the commit.](diagrams/baselines.svg)
 
-Re-applying a baseline sends each device what it lacks from that moment (see
-[Restore and re-apply a baseline](restore)). Credentials are always the ones held NOW:
-a baseline older than a rotation would otherwise put back a password the rotation retired.
+Re-applying a fleet snapshot sends each device what it lacks from that moment (see
+[Restore and re-apply a fleet snapshot](restore)). Credentials are always the ones held NOW:
+a fleet snapshot older than a rotation would otherwise put back a password the rotation retired.
 
 ## Who did it
 

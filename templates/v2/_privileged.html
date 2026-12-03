@@ -35,7 +35,7 @@
         <option value="">(none: for clear logging and undebug all)</option>
         {%- for n in p.interfaces %}<option{% if n == c.arg %} selected{% endif %}>{{ n }}</option>{% endfor %}
       </select></label>
-      <p class="faint small">{{ c.host }}'s own interfaces, from its committed golden.{% if p.management %} {{ p.management }} carries the address Mercury reaches it on, and is never offered.{% endif %}</p>
+      <p class="faint small">{{ c.host }}'s own interfaces, from its committed saved config.{% if p.management %} {{ p.management }} carries the address Mercury reaches it on, and is never offered.{% endif %}</p>
     </div></div>
     {%- if c.state == 'read_failed' %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>The before-state could not be read:</strong> {{ c.why }} Nothing was sent.</p></div>{% endif %}
     <div class="op-ft"><p class="op-note">Reads what it would affect, through the reads engine (recorded); changes nothing yet.</p>

@@ -118,7 +118,7 @@ class TestTheReadersReadThroughTheOwner:
         assert _move("breakglass_exports")["ok"]
         ref = types.SimpleNamespace(name="Default", repo_dir="/nonexistent")
         got = H.breakglass({"ref": ref, "device": "r1", "members": None, "limit": 5})
-        assert [e["what"] for e in got["events"]] == ["Break-glass record exported (1 device)"]
+        assert [e["what"] for e in got["events"]] == ["Emergency access backup exported (1 device)"]
 
     def test_history_says_an_unreadable_export_log(self, db):
         from modules import history_sources as H

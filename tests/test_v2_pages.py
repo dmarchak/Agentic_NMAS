@@ -304,11 +304,21 @@ class TestTheLanding:
 # operator 2026-11-16). Self-healing left it (the operator, 2026-11-28: "the 'Self-healing'
 # page on the sidebar just opens a page in settings, making it redundant. Remove it from the
 # sidebar"): its policy is the network's tab in Settings.
-SIDEBAR = ("Needs attention", "Devices", "History",
-           "TROUBLESHOOTING", "Incidents", "Fixes",
-           "OBSERVE", "Monitoring", "Topology", "SDN", "Show commands", "Logs",
-           "SOURCE OF TRUTH", "Intent", "Templates", "NetBox", "DHCP", "Credentials",
-           "—", "Help", "Settings")
+# Premise corrected on the fork (C4452, docs/UX_FORK.md; the operator, 2026-12-03, "Approve
+# all"): the sidebar is the destinations named for the jobs people do, no section headings, the
+# pages a destination holds drawn beneath it only while it is the active one (`SUB_SIDEBAR`).
+SIDEBAR = ("Home", "Devices", "Map", "Incidents", "Monitoring", "Configuration", "Activity",
+           "Services", "—", "Help", "Settings")
+
+#: The pages each destination holds, drawn beneath it on one of its pages, in order.
+SUB_SIDEBAR = {
+    "/v2/devices": ("All devices", "Run commands"),
+    "/v2/incidents": ("Incidents", "Fixes"),
+    "/v2/monitoring": ("Dashboards", "Explore", "Logs"),
+    "/v2/intent": ("Intent", "Templates", "Fleet snapshots"),
+    "/v2/dhcp": ("DHCP", "SDN"),
+    "/v2/settings": ("General", "Credentials", "NetBox"),
+}
 
 _SIDEBAR_PART = re.compile(r'<div class="nav-head">([^<]+)</div>'
                            r'|class="nav-item[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>'

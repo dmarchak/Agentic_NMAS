@@ -44,10 +44,10 @@ class TestTheTimeline:
         r, html = _get(lab, "/v2/device/r3/history")
         assert r.status_code == 200
         text = _text(html)
-        assert "Golden recorded (capture)" in text
+        assert "Saved config recorded (capture)" in text
         summary = _text(re.search(r'<summary class="hist-sum">(.*?)</summary>', html, re.S).group(1))
         # Board E2a: the line names the person by display name, the part before the "@".
-        assert "Golden recorded (capture)" in summary and summary.strip().endswith(" operator")
+        assert "Saved config recorded (capture)" in summary and summary.strip().endswith(" operator")
         more = _text(re.search(r'<div class="hist-detail tl-more">(.*?)</div>', html, re.S).group(1))
         # Opened, By names the person the same way; the identity the record keeps is after
         # the row's record, in the closed "The identity as recorded", kept across redraws.
@@ -93,7 +93,7 @@ class TestTheTimeline:
         whats = re.findall(r"<strong>([^<]+)</strong>", html)
         # An intent line names its Source: trailer since C359 (2026-10-03).
         assert whats[:3] == ["Deployed: deployed", "Intent committed (extraction)",
-                             "Golden recorded (capture)"]
+                             "Saved config recorded (capture)"]
         assert "3 line(s) sent" in _text(html) and "abc1234def" in html
 
     def test_a_failed_deploy_is_drawn_as_one(self, lab):
@@ -109,7 +109,7 @@ class TestTheTimeline:
         text = _text(html)
         assert "the deploy receipts could not be read: line 3 is not JSON" in text
         assert "not the same as nothing having happened" in text
-        assert "Golden recorded (capture)" in text
+        assert "Saved config recorded (capture)" in text
 
     def test_a_cut_timeline_says_where(self, lab, monkeypatch):
         from modules import device_page

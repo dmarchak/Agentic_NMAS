@@ -400,9 +400,9 @@ def plan(network: str, host: str, dev: dict, scope: dict, *, signs_in: str = "me
                "source": "Mercury's account, then enable, as the AI's reads sign in"}
     roots = default_roots() if roots is None else roots
     samples = dict(SAMPLES, range="the range's lowest number",
-                   interface="the golden's first interface of a type offered there")
+                   interface="the saved config's first interface of a type offered there")
     rule = ("show version, once; then only lines beginning `show ` and ending ` ?`, each typed "
-            "without Enter, each word one the device offered at its place, a golden "
+            "without Enter, each word one the device offered at its place, a saved config "
             "interface or a sample; each help read to the redrawn line, then Ctrl-U and the "
             "line confirmed empty before the next; never Enter after one")
     program = ["show version", "show ?", "show <the words the device offers> ? (each place "
@@ -524,7 +524,7 @@ def write_grammar(doc: dict, out: str) -> str:
         if folder == kept or folder.startswith(kept + os.sep):
             raise ValueError(f"--out {out} is inside {words}")
     if not doc.get("train"):
-        raise ValueError("neither show version nor the golden named the image's train")
+        raise ValueError("neither show version nor the saved config named the image's train")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, G.name_of(doc["platform"], doc["train"]))
     with open(path, "w", encoding="utf-8") as fh:
@@ -545,8 +545,8 @@ def summary_lines(doc: dict, host: str, actor: str) -> list:
     for why, n in sorted(s["not_asked"].items()):
         out.append(f"  not asked: {n} ({why})")
     if doc.get("golden_train") and doc.get("train") and doc["golden_train"] != doc["train"]:
-        out.append(f"  the golden names train {doc['golden_train']}, the device {doc['train']}: "
-                   "the check keys on the golden's, so this grammar is not used for it yet")
+        out.append(f"  the saved config names train {doc['golden_train']}, the device {doc['train']}: "
+                   "the check keys on the saved config's, so this grammar is not used for it yet")
     return out
 
 

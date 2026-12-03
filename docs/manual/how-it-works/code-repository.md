@@ -2,7 +2,7 @@
 
 A network's jobs and apps (its controller apps, such as `of_versions` and `switch_quirks`) live
 in the network's own code repository, apart from its configuration repository, which holds its
-goldens and intent. Mercury never shares a repository, a copy or a reader between the two. You
+saved configs and intent. Mercury never shares a repository, a copy or a reader between the two. You
 set where the code repository is, and fetch it, on its card: Settings › the network › Network ›
 **Code repository**. What a fetch registers is listed on [SDN › Apps](sdn#apps).
 

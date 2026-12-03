@@ -178,6 +178,11 @@ a { color: var(--accent); }
 .nav-todays { margin-left: auto; font-size: 11px; color: var(--side-ink-2); white-space: nowrap; }  /* C569: a sidebar item that opens today's page says so */
 .nav-off { opacity: .6; cursor: default; }  /* C633: a screen not built yet says so, and goes nowhere */
 .v2-failure { max-width: 720px; margin: 48px auto; padding: 0 16px; }
+/* C4452 (docs/UX_FORK.md): a destination's pages, drawn beneath it while it is the active one.
+   The destination that holds the page shows it is open without the accent bar, which marks the
+   page itself. */
+.nav-item.open { color: var(--side-strong); font-weight: 600; }
+.nav-sub { padding: 4px 10px 4px 38px; font-size: 13px; }
 .nav-head { padding: 18px 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: var(--side-ink-2); font-weight: 600; }
 .nav-rule { height: 1px; background: var(--side-rule); margin: 8px 6px; }
 .sidebar .grow { min-height: 12px; }
@@ -888,6 +893,48 @@ button.menu-item { border: none; background: none; font: inherit; text-align: le
 .menu-item .tick { width: 14px; visibility: hidden; }
 .menu-item.on .tick { visibility: visible; }
 .theme-menu { min-width: 200px; }
+
+/* ---- C4452 (docs/UX_FORK.md step 2): the top bar's Status and You ---- */
+/* Status: one dot for the live connection, the integrations, self-healing in Auto and Update
+   available, which are drawn in its menu. The dot takes the worst of what they draw: later
+   rules win (each :has argument inside :where, so every rule weighs the same), so they run
+   from the mildest to the worst. */
+.sysstat > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 11px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; color: var(--ink-2); }
+.sysstat > summary::-webkit-details-marker { display: none; }
+.sysstat[open] > summary { box-shadow: 0 0 0 2px var(--accent-soft); }
+.sysstat:not([open]) .status-menu { display: none; }
+.status-dot { width: 9px; height: 9px; border-radius: 5px; background: var(--ink-3); flex-shrink: 0; }
+.sysstat:has(:where(.live[data-live="connected"])) .status-dot { background: var(--ok); }
+.sysstat:has(:where(.update-pill)) .status-dot { background: var(--accent); }
+.sysstat:has(:where(.strip-item.warn)) .status-dot, .sysstat:has(:where(.heal-auto-chip)) .status-dot { background: var(--warn); }
+.sysstat:has(:where(.live[data-live="disconnected"])) .status-dot, .sysstat:has(:where(.live[data-live="silent"])) .status-dot,
+.sysstat:has(:where(.live[data-live="failed"])) .status-dot { background: var(--danger); }
+.status-menu { width: 360px; max-width: calc(100vw - 32px); padding: 10px 14px; display: flex; flex-direction: column;
+  gap: 10px; white-space: normal; }
+.status-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 13px; }
+.status-name { color: var(--ink-3); flex-shrink: 0; }
+.status-line:has(> .heal-auto-slot:empty), .status-line:has(> .update-slot:empty) { display: none; }
+/* In the menu there is room: every item says its words, whatever the bar's width hides. */
+.status-menu .strip { color: var(--ink-2); min-width: 0; }
+.status-menu .strip-words, .status-menu .update-pill .strip-words, .status-menu .live-word { display: inline; }
+.status-menu .heal-auto-words { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+.status-menu .heal-auto-short { display: none; }
+/* You: the name chip and the theme in its menu. */
+.you { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.you-btn { display: inline-flex; align-items: center; gap: 2px; border: none; background: transparent; color: inherit;
+  padding: 2px; border-radius: 16px; cursor: pointer; min-width: 0; font: inherit; }
+.you-btn:hover { background: var(--accent-soft); }
+.topbar > .you { flex-shrink: 1; min-width: 28px; }
+.you > .who, .you-btn, .you-btn > .who { min-width: 0; flex-shrink: 1; }
+@media (max-width: 860px) {
+  .sysstat > summary { border-color: var(--side-rule); color: var(--side-strong); }
+  .sysstat .status-menu { position: fixed; top: 52px; left: 16px; right: 16px; width: auto; max-width: none; }
+}
+@media (max-width: 640px) {
+  .status-word { display: none; }
+  .sysstat > summary { padding: 6px 8px; }
+}
 .menu-item.off:hover { background: none; }
 .menu-why { display: block; font-size: 11px; color: var(--ink-3); }
 button.who { border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; }

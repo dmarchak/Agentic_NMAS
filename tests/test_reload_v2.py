@@ -164,7 +164,7 @@ class TestTheGates:
         j = reload_op.judge("Lab", "r2", "cisco_iosxe", _reads(lab))
         g = _gate(j, "drift")
         assert j["departs"] is False and g["state"] == "pass"
-        assert g["detail"] == "it matches its golden and its committed intent"
+        assert g["detail"] == "it matches its saved config and its committed intent"
 
     def test_no_golden_is_a_departure(self, lab, monkeypatch):  # noqa: F811
         """Lab 7 (b): with no golden, `drift` read as EQUAL (`{"equal": True}`), or `departs`
@@ -174,7 +174,7 @@ class TestTheGates:
         j = reload_op.judge("Lab", "r2", "cisco_iosxe", _reads(lab))
         g = _gate(j, "drift")
         assert j["departs"] is True and g["state"] == "ack"
-        assert g["detail"].startswith("its running configuration differs from its golden; ")
+        assert g["detail"].startswith("its running configuration differs from its saved config; ")
 
     def test_a_startup_without_mercury_s_credential_fails(self, lab):  # noqa: F811
         """Lab 7 (b): the credential gate's `"pass" if carries.get("ok") or True` survived: no
@@ -580,7 +580,7 @@ class TestVerifyAgain:
         out = reload_op.verify_again("Lab", "r2", actor="b", reader=lambda d: _reads(run_lab),
                                      clock=clock, verify_sleep=clock.sleep)
         assert out["outcome"] == "reloaded" and out["ok"] is True, out["steps"]
-        assert "runs what its committed golden holds" in out["steps"][0]["detail"]
+        assert "runs what its committed saved config holds" in out["steps"][0]["detail"]
         assert out["record"]["ok"] and out["record"]["commit"]
         newest = reload_op.read_records(reload_op._repo("Lab"))["rows"][0]
         assert newest["kind"] == "verify_again" and newest["by"] == "b"
@@ -607,7 +607,7 @@ class TestVerifyAgain:
                                      reader=lambda d: _reads(run_lab, running=other),
                                      clock=clock, verify_sleep=clock.sleep)
         assert out["outcome"] == "differs" and out["ok"] is False
-        assert "something other than its committed golden" in out["steps"][0]["detail"]
+        assert "something other than its committed saved config" in out["steps"][0]["detail"]
         assert self._rows() == []
 
     def test_a_refused_host_key_stops_at_once(self, run_lab):
@@ -848,7 +848,7 @@ class TestTheRoutes:
         assert capture_job.wait(job, 30)
         card = lab["client"].get(f"/v2/device/r2/reload/job/{job}").get_data(as_text=True)
         assert "Mercury loses reach to 2 other devices" in card
-        for words in ("running against startup", "its golden and its intent",
+        for words in ("running against startup", "its saved config and its intent",
                       "startup carries Mercury", "the boot image", "no other operation holds"):
             assert words in card, words
         assert 'name="fingerprint"' in card and 'name="reason"' in card

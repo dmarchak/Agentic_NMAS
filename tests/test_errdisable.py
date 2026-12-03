@@ -537,7 +537,7 @@ class TestOneRowPerIncident:
                   "incident_page": dict(page), "ai_status": dict(ai)}
         hold = {"id": "heal:hd-7080f74e58d2", "source": "heal", "kind": "held",
                 "level": "warning", "devices": ["r7"], "networks": {"r7": [NET]},
-                "what": "Self-healing holds r7 on Default: the device's golden departs from "
+                "what": "Self-healing holds r7 on Default: the device's saved config departs from "
                         "its intent",
                 "action": {"label": "Adopt the change into r7's intent"},
                 "incident_page": dict(page), "ai_status": dict(ai)}

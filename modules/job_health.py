@@ -892,7 +892,7 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None) -
                           f"at {at} the device refused BOTH the staged credential and the "
                           "recorded one: it may be locked out; recover on the console (no "
                           "Mercury operation recovers it yet: C2966)")
-            act = {"label": "Recover the device on its console, with the break-glass record"}
+            act = {"label": "Recover the device on its console, with the emergency access backup"}
         elif state == cr.RECOVERY_INCONCLUSIVE:
             st, detail = "unknown", (f"a recovery at {at} could not settle it; the staged "
                                      "file is kept. Run it again when the device answers")
@@ -910,7 +910,7 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None) -
                                            f"revert failed at {at}: the device may be "
                                            "locked out; recover on the console (no Mercury "
                                            "operation recovers it yet: C2966)")
-            act = {"label": "Recover the device on its console, with the break-glass record"}
+            act = {"label": "Recover the device on its console, with the emergency access backup"}
         else:
             st, detail = "unknown", f"last recorded state {state or '(none)'} at {at}"
         rows.append({"unit": f"rotation:{device}", "what": _what_of(state),
@@ -1182,7 +1182,7 @@ def startup_rows(read=None, now: float = None) -> list:
 
 def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                     all_exports=None, now=None) -> list:
-    """C182: does the break-glass record hold the credential NMAS holds NOW?
+    """C182: does the emergency access backup hold the credential NMAS holds NOW?
 
     The record lives off the host, so this compares the newest EXPORT this
     host logged (digests only) with the credentials held now, per list. A
@@ -1194,7 +1194,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
     import modules.breakglass as bg
     from modules.config import DATA_DIR, script_command
 
-    what = "the break-glass record holds each device's current credential (C182)"
+    what = "the emergency access backup holds each device's current credential (C182)"
     # Written to RAM (/dev/shm, tmpfs on the host), never beside data/key.key:
     # the person copies it off the host and removes it, so one record exists.
     export_cmd = script_command("nmas-breakglass", "export", "--list", "<list>",
@@ -1230,7 +1230,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                          "action": {"label": "Run the drill where the file is kept and record its "
                                              "receipt on Credentials",
                                     "open": "breakglass_drill", "list": list_name},
-                         "detail": (f"{list_name}'s break-glass record has not been opened offline "
+                         "detail": (f"{list_name}'s emergency access backup has not been opened offline "
                                     f"for {bg.DRILL_DAYS} days (last: {since}): run the drill "
                                     "where the file is kept")})
         last = (exports.get("by_list") or {}).get(list_name)
@@ -1244,10 +1244,10 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
             n = len(now_digests)
             rows.append({"unit": f"breakglass:{list_name}", "what": what, "list": list_name,
                          "state": "breakglass_never", "max_age_minutes": 0,
-                         "headline": (f"No break-glass record has been exported for "
+                         "headline": (f"No emergency access backup has been exported for "
                                       f"{list_name}"),
-                         "action": {"label": "Export the break-glass record to establish the "
-                                             "baseline its currency is tracked against: on "
+                         "action": {"label": "Export the emergency access backup to establish the "
+                                             "fleet snapshot its currency is tracked against: on "
                                              "Credentials, Export the record…",
                                     "open": "breakglass_export", "list": list_name,
                                     "command": export_cmd.replace("<list>", list_name)},
@@ -1302,7 +1302,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
             rows.append({"unit": f"breakglass:{list_name}", "what": what,
                          "devices": devices, "list": list_name, "state": "breakglass_stale",
                          "max_age_minutes": 0,
-                         "headline": (f"The break-glass record is out of date: "
+                         "headline": (f"The emergency access backup is out of date: "
                                       f"{len(devices)} device{'s' if len(devices) != 1 else ''} "
                                       f"rotated since the last export ({', '.join(devices)})"
                                       + (f", since {sinces[0]}" if sinces else "")),
@@ -1516,7 +1516,7 @@ def serial_rows(shared=None) -> list:
     except Exception as exc:                            # noqa: BLE001
         return [{"unit": "serials", "state": "unknown", "max_age_minutes": 0,
                  "what": "each device's serial is its own",
-                 "detail": f"the goldens could not be read for serials: {type(exc).__name__}: {exc}"}]
+                 "detail": f"the saved configs could not be read for serials: {type(exc).__name__}: {exc}"}]
     rows = []
     for sn, devs in sorted(groups.items()):
         names = ", ".join(d for _l, d in devs)
@@ -1527,7 +1527,7 @@ def serial_rows(shared=None) -> list:
             "headline": (f"{len(devs)} devices report one serial ({sn}): {names}. Expected for a "
                          "virtual image that carries one; a fault on real hardware. Serial "
                          "matching refuses these devices"),
-            "detail": (f"from each device's committed golden (`license udi ... sn {sn}`); "
+            "detail": (f"from each device's committed saved config (`license udi ... sn {sn}`); "
                        "nothing in the tool keys a device on its serial alone")})
     return rows
 

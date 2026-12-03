@@ -183,7 +183,7 @@ class TestTheStatusNamesWhatIsLeft:
                                          remote=dict(h, list="lab", configured=True))
         import html as html_mod
         words = html_mod.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)))
-        for expect in ("Capture as golden", "Intent tab", "Source of truth › Templates",
+        for expect in ("Capture as saved config", "Intent tab", "Source of truth › Templates",
                        "with the network's next commit", "changed outside Mercury"):
             assert expect in words, (expect, words)
         assert "git checkout" not in words and "git commit" not in words

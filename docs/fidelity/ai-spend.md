@@ -83,7 +83,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Where the chip is (AI1) | in the top bar of every page, after the integrations strip and before Live | the same, in base.html's bar, so every v2 page carries it | **same** |
+| Where the chip is (AI1) | in the top bar of every page, after the integrations strip and before Live | in base.html's bar, so every v2 page carries it; on the fork (C4452) after In progress and before the Assistant, the integrations strip and Live in the Status menu after it | **deviation** (log: The fork's top bar: one Status menu, the theme in the user's menu) |
 | Neutral (AI1 case 1) | the mono "AI" mark, "$0.42 today · 0 background on", neutral, a pill | the same | **same** |
 | Its hover (AI1 case 1) | "$0.42 in 9 calls since 00:00 UTC (the day cap's boundary), of the day cap $5.00 (8%). Read from the record of AI calls 4 s ago, priced from Mercury's table as of 2026-10-01; the provider bills what is spent." | the same words, "since midnight <zone>" and the read's clock time in UTC in place of its age | **same** |
 | Amber and red (AI1 cases 2 and 3) | amber from 50% of the day cap, red from 80% | the same thresholds (`spend.WARN_AT`), the same colours from the tokens, dark values included | **same** |

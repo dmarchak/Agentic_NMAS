@@ -98,7 +98,7 @@ def _batch(config, source="", heal=False, reach_lost=None):
     assert got["ok"], got
     # The batch's commit is its record, a golden changed or not: a heal's step log and a
     # deploy's receipt link to it.
-    assert got["commit"], f"the batch made no golden commit: {got.get('message')}"
+    assert got["commit"], f"the batch made no saved config commit: {got.get('message')}"
     return got
 
 
@@ -120,7 +120,7 @@ def _old_record(repo, source, decision, devices="r2"):
 def _the_row(out=None):
     """The baseline source's ONE row, asserted: a source that drew none fails here by name."""
     rows = (out or A.baseline_source())["rows"]
-    assert len(rows) == 1, f"the baseline source drew {len(rows)} row(s), not one: {rows}"
+    assert len(rows) == 1, f"the fleet snapshot source drew {len(rows)} row(s), not one: {rows}"
     return rows[0]
 
 
@@ -153,7 +153,7 @@ class TestAHealDecidesNothingForTheNetwork:
         assert not [t for t in got["tags"] if t.startswith("baseline/")]
         out = A.baseline_source()
         assert out["rows"] == []
-        assert "no baseline decision recorded yet" in out["checked"]
+        assert "no fleet snapshot decision recorded yet" in out["checked"]
 
     def test_a_heal_that_moves_the_golden_decides_nothing_either(self, nine):
         repo, captured = nine
@@ -189,7 +189,7 @@ class TestAHealDecidesNothingForTheNetwork:
         assert "Source: pipeline" in body
         assert "Baseline: denied: 8 device(s) not targeted: ['r1', 'r3', " in body
         r = _the_row()
-        assert r["what"] == ("The last commit earned no baseline: a deploy to r2 did not "
+        assert r["what"] == ("The last commit earned no fleet snapshot: a deploy to r2 did not "
                              "cover the network")
 
     def test_a_heal_never_earns_one_where_a_persons_deploy_does(self, nine, monkeypatch):
@@ -237,7 +237,7 @@ class TestAHealThatCutThePathRecordsIt:
         assert got["baseline"] is False and got["decided"] is True
         assert got["baseline_reasons"] == [CUT] and got["baseline_denied"] == [CUT]
         r = _the_row()
-        assert r["what"] == "The network's last baseline was not earned (heal_to_intent)"
+        assert r["what"] == "The network's last fleet snapshot was not earned (heal_to_intent)"
         assert CUT in r["cause"] and f"decided by commit {got['commit'][:10]}" in r["cause"]
         assert r["action"]["label"].startswith(CUT_REMEDY)
         assert "Resolve each departure" not in r["action"]["label"]
@@ -294,7 +294,7 @@ class TestTheRecordAlreadyWritten:
         denied = _save_all(_broken(captured))
         _old_record(repo, HEAL, f"denied: {HOST_REASON}")
         r = _the_row()
-        assert r["what"] == "The network's last baseline was not earned (save_all)"
+        assert r["what"] == "The network's last fleet snapshot was not earned (save_all)"
         assert "r2 does not match its committed intent" in r["cause"]
         assert f"decided by commit {denied['commit'][:10]}" in r["cause"]
         assert HOST_REASON not in r["cause"]
@@ -318,7 +318,7 @@ class TestTheRecordAlreadyWritten:
         _old_record(repo, "pipeline", "denied: 8 device(s) not targeted: ['r1', 'r3']")
         out = A.baseline_source()
         r = _the_row(out)
-        assert r["what"].startswith("The last commit earned no baseline: a deploy to r2")
+        assert r["what"].startswith("The last commit earned no fleet snapshot: a deploy to r2")
         assert "passed over" not in out["checked"]
 
     def test_only_passed_over_denials_is_no_decision_and_no_row(self, nine):
@@ -327,7 +327,7 @@ class TestTheRecordAlreadyWritten:
         _old_record(repo, HEAL, f"denied: {HOST_REASON}")
         out = A.baseline_source()
         assert out["rows"] == []
-        assert "no baseline decision about the network is recorded" in out["checked"]
+        assert "no fleet snapshot decision about the network is recorded" in out["checked"]
         assert "older ones were not read" not in out["checked"]
 
     def test_a_read_filled_by_passed_over_denials_says_older_ones_were_not_read(
@@ -400,10 +400,10 @@ class TestTheDetailsByTheCorrectedRule:
         (row,) = [e for e in self._decision_rows(repo) if dict(e["record"])["Commit"] ==
                   sha[:12]]
         title_cause = "not taken: a heal decides nothing for the network"
-        assert row["what"] == f"Baseline {title_cause} ({HEAL})", row["what"]
+        assert row["what"] == f"Fleet snapshot {title_cause} ({HEAL})", row["what"]
         details = " ".join(str(v) for _k, v in row["record"])
         assert "unstated number" not in details and "unstated" not in row["what"]
-        line = dict(row["record"])["Baseline"]
+        line = dict(row["record"])["Fleet snapshot"]
         assert line.startswith(title_cause), line
         assert "1 captured; the save was given no inventory size" in line, line
         assert not line.startswith("denied"), "never the opposite of its title"
@@ -437,7 +437,7 @@ class TestTheDetailsByTheCorrectedRule:
         assert "unstated" not in r["cause"], r["cause"]
         assert ("not every inventory device was captured (1 captured; the save was given no "
                 "inventory size)") in r["cause"]
-        assert r["action"]["label"].startswith("Capture the missing devices")
+        assert r["action"]["label"].startswith("Save the missing devices' running configs")
 
     def test_the_usability_row_says_it_too(self, nine, monkeypatch):
         repo, captured = nine
@@ -445,7 +445,7 @@ class TestTheDetailsByTheCorrectedRule:
         _old_record(repo, "pipeline", f"denied: {HOST_REASON}")
         _usable_none(monkeypatch)
         r = _the_row()
-        assert r["what"].startswith("No stored baseline can be re-applied")
+        assert r["what"].startswith("No stored fleet snapshot can be re-applied")
         assert "unstated" not in r["cause"] and "1 captured; the save was given no " \
             "inventory size" in r["cause"], r["cause"]
 
@@ -473,8 +473,8 @@ class TestTheRowMatchesItsCause:
         r = _the_row()
         assert "not every inventory device was captured (1 of 9)" in r["cause"]
         assert r["action"]["label"] == (
-            "Capture the missing devices: Save All captures every device in the inventory "
-            "and earns a baseline if each is read and at its committed intent")
+            "Save the missing devices' running configs: Save all configs captures every device in the inventory "
+            "and earns a fleet snapshot if each is read and at its committed intent")
 
     def test_a_skipped_device_is_named_in_what_to_do(self, nine):
         _repo, captured = nine
@@ -482,8 +482,8 @@ class TestTheRowMatchesItsCause:
         r = _the_row()
         assert "not every inventory device was captured (s3 skipped)" in r["cause"]
         label = r["action"]["label"]
-        assert label.startswith("Capture the missing devices: that save could not read s3 "
-                                "(its result says why for each); once each answers, Save All")
+        assert label.startswith("Save the missing devices' running configs: that save could not read s3 "
+                                "(its result says why for each); once each answers, Save all configs")
         assert "Resolve each departure" not in label and "departure" not in label
 
     def test_a_denial_for_both_says_both(self, nine):
@@ -493,7 +493,7 @@ class TestTheRowMatchesItsCause:
         r = _the_row()
         assert "s3 skipped" in r["cause"] and "does not match its committed intent" in r["cause"]
         label = r["action"]["label"]
-        assert label.startswith("Capture the missing devices: that save could not read s3")
+        assert label.startswith("Save the missing devices' running configs: that save could not read s3")
         assert "The reasons also name a difference from intent: resolve each first" in label
 
     def test_with_no_baseline_usable_the_usability_row_matches_its_cause_too(
@@ -502,8 +502,8 @@ class TestTheRowMatchesItsCause:
         _save_all(captured, inventory_size=9, skipped=[{"hostname": "s3", "reason": "x"}])
         _usable_none(monkeypatch)
         r = _the_row()
-        assert r["what"].startswith("No stored baseline can be re-applied")
-        assert r["action"]["label"].startswith("Capture the missing devices: that save could "
+        assert r["what"].startswith("No stored fleet snapshot can be re-applied")
+        assert r["action"]["label"].startswith("Save the missing devices' running configs: that save could "
                                                "not read s3")
         assert "refused again" not in r["action"]["label"]
 
@@ -519,7 +519,7 @@ class TestTheRowMatchesItsCause:
         _save_all(_broken(captured))
         r = _the_row()
         assert ("a capture of one device or a heal since makes no decision about the network "
-                "and leaves it standing; the next Save All decides again, even when no "
+                "and leaves it standing; the next Save all configs decides again, even when no "
                 "configuration changed") in r["cause"]
 
     @pytest.mark.parametrize("reasons, want", [

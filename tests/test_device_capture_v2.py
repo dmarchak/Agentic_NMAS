@@ -102,13 +102,13 @@ class TestTheMenu:
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         row = menu[menu.index('data-op="capture"') - 200:menu.index('data-op="capture"') + 1500]
         assert 'hx-get="/v2/device/r2/capture?back=overview&amp;list=Lab"' in row and 'hx-target="#tab-body"' in row
-        assert 'aria-label="How does capture work?"' in row
+        assert 'aria-label="How does saving the running config work?"' in row
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu and "today's device page" not in menu
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
-        assert labels == ["Plan a deploy…", "Capture", "Seed intent…", "Restore from…",
-                          "Remove lines (Mode B)…",
+        assert labels == ["Plan a deploy…", "Save running config", "Start intent from saved config…", "Restore from…",
+                          "Remove lines…",
                           "Rotate credential…", "Persist", "Run a privileged command…",
                           "Reload…", "Check drift now…", "Diagnose…",
                           "Declare a fault drill…", "Retire…"], labels
@@ -136,29 +136,29 @@ class TestInProgressListsACapture:
         assert listed and listed[0]["device"] == "r2" and listed[0]["card"] == "capture", \
             capture_job.card_jobs()
         page = c.get("/v2/device/r2?list=Lab").get_data(as_text=True)
-        assert '<h2 id="op-title">Capture r2 as its golden</h2>' in page, page[:600]
+        assert '<h2 id="op-title">Save r2\'s running config</h2>' in page, page[:600]
         assert "while you were elsewhere" in page, "the card says it was reopened"
         assert "<h3>The difference</h3>" in page, "the preview itself, not a reading card"
         # Opened once, it is no longer the page's news: the page draws its tab as usual.
         again = c.get("/v2/device/r2?list=Lab").get_data(as_text=True)
-        assert '<h2 id="op-title">Capture r2 as its golden</h2>' not in again
+        assert '<h2 id="op-title">Save r2\'s running config</h2>' not in again
 
 
 class TestThePreview:
     def test_it_draws_every_part_the_mockup_drew(self, lab):
         lab["running"]["r2"] = _broken(lab["captured"])
         html = _preview_card(lab)
-        assert "Capture r2 as its golden" in html
+        assert "Save r2's running config" in html
         assert "<span class=\"mono\">Source: capture</span>, as you" in html
         # The read timings on hover (the faked read records no connect phase).
         assert re.search(r'<time class="stamp" datetime="[^"]+" title="[^"]+ · read in [0-9.]+ s', html)
-        assert "Nothing is sent to r2." in html and "No baseline is taken" in html
+        assert "Nothing is sent to r2." in html and "No fleet snapshot is taken" in html
         assert "still differs from its committed intent" in html
         diff = html[html.index("The difference"):html.index("Operands")]
         assert '<span class="op-add">+ load-interval 30</span>' in diff
         assert "Against committed intent, r2 differs" in diff
         ops = html[html.index("Operands"):html.index("Checks")]
-        assert re.search(r"Golden now</dt><dd class=\"mono\">[0-9a-f]{7,}", ops)
+        assert re.search(r"Saved config now</dt><dd class=\"mono\">[0-9a-f]{7,}", ops)
         assert re.search(r"This read</dt><dd class=\"mono\">capture [0-9a-f]+", ops)
         assert re.search(r"host_vars/r2.yml at [0-9a-f]{7,}", ops)
         checks = html[html.index("Checks"):html.index("op-ft")]
@@ -175,9 +175,9 @@ class TestThePreview:
 
     def test_a_device_equal_to_its_golden_offers_no_confirm(self, lab):
         html = _preview_card(lab)
-        assert "None: r2's running configuration equals its golden" in html
+        assert "None: r2's running configuration equals its saved config" in html
         assert "op-confirm" not in html
-        assert "Nothing to confirm: r2 matches its golden" in html
+        assert "Nothing to confirm: r2 matches its saved config" in html
 
     def test_a_viewer_who_may_not_confirm_fails_the_check_and_gets_no_confirm(self, lab,
                                                                               monkeypatch):
@@ -229,7 +229,7 @@ class TestTheConfirm:
                              capture_output=True, text=True).stdout
         assert "Source: capture" in msg and "Actor: test-person@example.invalid" in msg
         # r2 departs from its intent: recorded, never green over that (C1273).
-        assert "op-card op-warn" in out and "Captured" in out and "badge-warn" in out
+        assert "op-card op-warn" in out and "Saved" in out and "badge-warn" in out
         assert "Recorded; differs from intent" in out and "op-ok" not in out
         # Board E2a: who recorded it, by display name (the part before the "@").
         assert f">{after[:10]}</a>" in out and "test-person (verified)" in out
@@ -318,7 +318,7 @@ class TestTheReasonForAShrink:
         why = "the interface was removed with its circuit last week"
         r = _confirm(lab, html, reason=why)
         out = r.get_data(as_text=True)
-        assert r.status_code == 200 and "Captured" in out, out[:600]
+        assert r.status_code == 200 and "Saved" in out, out[:600]
         msg = subprocess.run(["git", "-C", lab["repo"], "log", "-1", "--format=%B"],
                              capture_output=True, text=True).stdout
         assert f"acknowledged: {why}" in msg and "Structural-Change: r2" in msg
@@ -347,7 +347,7 @@ class TestWhatNextFollowsTheDirection:
         extra = lab["captured"].replace("\ninterface ", "\nip domain lookup source-interface "
                                         "Loopback99\ninterface ", 1)
         nxt = self._next(lab, extra)
-        assert "Remove lines (Mode B)…" in nxt and "Edit intent…" in nxt
+        assert "Remove lines…" in nxt and "Edit intent…" in nxt
         assert "Deploy intent…" not in nxt and "Restore from…" not in nxt
 
     def test_a_reason_the_commit_does_not_carry_is_not_drawn_as_recorded(self, lab):
@@ -358,7 +358,7 @@ class TestWhatNextFollowsTheDirection:
         html = _preview_card(lab)
         out = _confirm(lab, html, reason="the interface was removed with its circuit")
         out = out.get_data(as_text=True)
-        assert "Captured" in out and "your reason is recorded" not in out
+        assert "Saved" in out and "your reason is recorded" not in out
 
 
 # ------------------------------------------------ clicking what ships, where Firefox runs
@@ -440,7 +440,7 @@ class TestInARealBrowser:
         b.click("#device-op .op-confirm")
         b.wait_for(f"return {CARD} && {CARD}.className.indexOf('op-warn') >= 0 && {SETTLED}", 20)
         text = b.js(f"return {CARD}.textContent")
-        assert "Captured" in text and "Still true" in text, text[:400]
+        assert "Saved" in text and "Still true" in text, text[:400]
         assert b.js("return window.__notReloaded") == 1
         assert _head(lab["repo"]) != before
         b.click("#device-op .op-hd-actions button")                     # Close

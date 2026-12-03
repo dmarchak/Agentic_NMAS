@@ -88,7 +88,7 @@ class TestTheJudgement:
         (v,) = D.judge({"r2": "203.0.113.2"}, GOLDEN, _series()).values()
         assert not v["drained"] and "Loopback0" in v["why"]
         (v,) = D.judge({"r9": "192.0.2.12"}, GOLDEN, _series()).values()
-        assert not v["drained"] and "no committed golden" in v["why"]
+        assert not v["drained"] and "no committed saved config" in v["why"]
 
     def test_the_words(self):
         (v,) = D.judge({"r2": "192.0.2.12"}, GOLDEN, _series()).values()

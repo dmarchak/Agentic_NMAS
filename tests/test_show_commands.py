@@ -607,7 +607,7 @@ class TestTheLoggingPath:
         assert "Open r9's Logs" in html and "Test r9 again" in html
         assert "Loki holds no line from r9 in the last 24 hours" in html
         assert ("r9 forwards informational (6) and above (IOS's default: it has no committed "
-                "golden); this line was level 6, so its own filter passed it.") in html, (
+                "saved config); this line was level 6, so its own filter passed it.") in html, (
             "C587: the device's own filter is said first")
         run_id = re.search(r"/run/([^?/]+)", target).group(1)
         lp_rec = reads.get("Lab", run_id)["logging_path"]
@@ -635,7 +635,7 @@ class TestTheLoggingPath:
         assert len(sent) == 2 and all(c.startswith("send log 5 MERCURY-LOGTEST ") for c in sent)
         _r, html = _get(lp, target)
         assert "send log 5 MERCURY-LOGTEST" in html
-        assert "r9 forwards notifications (5) and above (its golden); this line was level 5" in html
+        assert "r9 forwards notifications (5) and above (its saved config); this line was level 5" in html
 
     def test_again_on_one_device_and_never_a_stranger(self, lp):
         _r, target = _test(lp)

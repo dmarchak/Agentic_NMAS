@@ -16,7 +16,7 @@ routes, job registry and templates:
   (`device_holds`); `when-free` answers 204 while held and the card again once free;
 - the confirm starts the rotation as a job through the same confirm as `/rotate/apply`, the
   device held across rotate and persist; the card waits for `rotation`, then draws the result
-  with its one next step (export the break-glass record); a persist that stopped is partial,
+  with its one next step (export the emergency access backup); a persist that stopped is partial,
   named; a plan whose fingerprint moved is refused with nothing sent and no job;
 - a write naming no list, an unknown list, or no plan is refused;
 - releasing a hold announces `device_holds` from the app's process, and a process with no
@@ -168,7 +168,7 @@ class TestTheConfirm:
                                        ("persist", True)]
         assert "op-card op-ok" in out and "rotated and persisted" in out
         assert "fresh login with the new credential" in out
-        assert "Export the break-glass record again" in out
+        assert "Export the emergency access backup again" in out
         assert 'data-op="breakglass-export"' in out
         assert "abc1234def56"[:12] in out[out.index("Recorded"):]
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in out, "Close puts back the tab it replaced"

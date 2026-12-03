@@ -161,7 +161,7 @@ def _answer(v_has, f_has):
     return {"results": {"V": {"frames": frames(v_has)}, "F": {"frames": frames(f_has)}}}
 
 
-def _s3(stored, model=("vios_l2", "the golden's image line"), answer=None, ok=True):
+def _s3(stored, model=("vios_l2", "the saved config's image line"), answer=None, ok=True):
     from modules import device_page
 
     g = _Grafana(answer if answer is not None else _answer(True, False))

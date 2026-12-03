@@ -5,7 +5,7 @@ Importing each network into NetBox, and removing what {{product}} put there: the
 
 ## What it is for {#what-it-is-for}
 
-- **Import** builds NetBox's records from each device's committed golden. It previews every
+- **Import** builds NetBox's records from each device's committed saved config. It previews every
   object it would create or change, and confirming is one-shot: it is refused if NetBox
   changed since the preview.
 - **Remove** deletes only what {{product}} created (tagged AND in {{product}}'s own record), and names
@@ -51,8 +51,8 @@ could not be read.
 
 One device is imported from its own page: the device page's NetBox tab has **Import into
 NetBox…** for that device alone, the same preview and confirm, used to bring its record up to
-its committed golden after its intent is deployed. Needs attention names each device whose
-golden holds more than NetBox. An import also makes the cables LLDP shows between managed
+its committed saved config after its intent is deployed. Needs attention names each device whose
+saved config holds more than NetBox. An import also makes the cables LLDP shows between managed
 devices, from both ends' reports as the Topology reader last stored them. It reports every
 other neighbour, never inventing one ([cables](netbox-import#cables)).
 

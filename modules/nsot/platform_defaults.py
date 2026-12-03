@@ -60,7 +60,7 @@ HIDDEN = (
 _TOP = re.compile(r"^$")
 _INTERFACE = re.compile(r"^interface \S+$")
 _C8000V = ("printed by the C8000v image when nothing sets it (measured 2026-11-28 on three "
-           "routers' goldens after their first boot from a startup file, C4300)")
+           "routers' saved configs after their first boot from a startup file, C4300)")
 #: ``(dialect, section, line, reason)``: a rule holds only for the dialect it was measured on
 #: (an IOS device printing `spanning-tree extend system-id` set it, and it stays compared).
 #: NOT here: `license boot level …`, which the review of the first slice found is configuration

@@ -33,7 +33,7 @@ def lab(tmp_path, monkeypatch):
     out = capture_core.post_apply(
                  json={"confirmations": {"r2": h}, "fleet": True}).get_json()
     lab["baseline"] = out["result"]["record"]["baseline"]
-    assert lab["baseline"].startswith("baseline/"), "the fixture must hold a baseline"
+    assert lab["baseline"].startswith("baseline/"), "the fixture must hold a fleet snapshot"
     return lab
 
 

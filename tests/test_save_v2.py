@@ -213,7 +213,7 @@ class TestThePage:
         _startup_check(lab, [{"list": "Lab", "device": "r2", "state": "not_persisted"},
                              {"list": "Lab", "device": "r3", "state": "persisted"}])
         html = _page(lab, "r2", "r3", "r4", "s9")
-        assert "Save 4 devices: to startup, and as golden" in html
+        assert "Save 4 devices: to startup, and as saved config" in html
         assert "Before it runs" in html
         summary = html[html.index('class="save-sum"'):html.index("</div>\n", html.index('class="save-sum"'))]
         for words in ("2</strong>to save", "1</strong>not reachable: left out",
@@ -254,7 +254,7 @@ class TestThePage:
         task alone and the empty state says what to do; nothing is asked of a device."""
         html = _page(lab)
         h1 = re.sub(r"<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", html, re.S).group(1))
-        assert re.sub(r"\s+", " ", h1).strip().startswith("Save: to startup, and as golden"), h1
+        assert re.sub(r"\s+", " ", h1).strip().startswith("Save: to startup, and as saved config"), h1
         assert "0 device" not in h1 and "No device chosen" in html
         assert "op-confirm" not in html
         assert lab["sent"] == [] and lab["records"] == [], "nothing was asked of a device"
@@ -293,13 +293,13 @@ class TestTheNoGoldenScope:
         assert form["device"] == ["r3", "r4", "s9"], form
         assert form["hash"] == save_op.plan("Lab", ["r3", "r4", "s9"])["hash"]
         said = _said(html)
-        assert ("Only the devices of Lab with no committed golden: 3 of the 4 looked at in "
+        assert ("Only the devices of Lab with no committed saved config: 3 of the 4 looked at in "
                 "Lab's repository.") in said, said
         assert 'data-keep="save-scope-left"' in html, said
         left = html[html.index('data-keep="save-scope-left"'):]
         left = _said(left[left.index("<summary>"):left.index("</details>")])
-        assert left.startswith("1 already has a committed golden: left out"), left
-        assert "r2 its golden committed" in left, left
+        assert left.startswith("1 already has a committed saved config: left out"), left
+        assert "r2 its saved config committed" in left, left
 
     def test_decided_from_git_never_from_the_file_on_disk(self, lab):
         """r2's golden file removed from the working tree is still committed: still left out."""
@@ -315,7 +315,7 @@ class TestTheNoGoldenScope:
         lab["rows"][:] = lab["rows"][:1]                     # r2, with its golden, is all
         html = _page(lab, scope="no_golden")
         said = _said(html)
-        assert ("Every device of Lab has a committed golden (1 device looked at in Lab's "
+        assert ("Every device of Lab has a committed saved config (1 device looked at in Lab's "
                 "repository): nothing to save, and no device was asked.") in said, said
         assert "op-confirm" not in html and 'class="save-ft"' not in html
         assert re.search(r'<a class="btn" href="/v2/devices(\?[^"]*)?">Back</a>', html), html
@@ -325,7 +325,7 @@ class TestTheNoGoldenScope:
         said = _said(r.get_data(as_text=True))
         assert r.status_code == 400, r.status_code
         assert ("the scope 'everything' is not one Save knows; the one it knows is "
-                "'no_golden' (the devices with no committed golden). Nothing was planned.") \
+                "'no_golden' (the devices with no committed saved config). Nothing was planned.") \
             in said, said
 
     def test_the_confirm_never_reaches_a_device_left_out(self, lab):
@@ -351,7 +351,7 @@ class TestTheNoGoldenScope:
         at = bar.index('href="/v2/devices/save?list=Lab&amp;scope=no_golden"')
         row = bar[bar.rindex('<div class="menu-row">', 0, at):]
         row = row[:row.index("</div>")]
-        assert 'data-op="save"' in row and "Save the devices of Lab with no golden…" in row, row
+        assert 'data-op="save"' in row and "Save the devices of Lab with no saved config…" in row, row
         assert 'aria-label="How does Save work?"' in row, row
 
 
@@ -363,14 +363,14 @@ class TestTheRepeatedBaseline:
     def test_a_baseline_just_taken_is_said_first_and_a_golden_since_ends_it(self, lab):
         lab["rows"][:] = lab["rows"][:1]                     # r2 is the whole network
         before = set(_tags(lab["repo"]))
-        assert _repeats(_page(lab, all=1)) is None, "no baseline taken yet: nothing to repeat"
+        assert _repeats(_page(lab, all=1)) is None, "no fleet snapshot taken yet: nothing to repeat"
         status, _html = _run(lab, form=_form(_page(lab, all=1)))
         assert status == 200
         (tag,) = sorted(set(_tags(lab["repo"])) - before)
         html = _page(lab, all=1)
         said = _repeats(html)
-        assert said == (f"A baseline was taken just now by test-person@example.invalid ({tag}), "
-                        "and no golden has changed since. This plan reads no device, so whether "
+        assert said == (f"A fleet snapshot was taken just now by test-person@example.invalid ({tag}), "
+                        "and no saved config has changed since. This plan reads no device, so whether "
                         "one has changed since is not known here; if none has, this Save "
                         "records the same state again."), said
         # First: before the card says what Save does, the groups, or the confirm.
@@ -382,7 +382,7 @@ class TestTheRepeatedBaseline:
         head = _head(lab["repo"])
         assert _run(lab, "r2")[0] == 200
         assert _head(lab["repo"]) != head and sorted(set(_tags(lab["repo"])) - before) == [tag]
-        assert _repeats(_page(lab, all=1)) is None, "a golden committed since the baseline"
+        assert _repeats(_page(lab, all=1)) is None, "a saved config committed since the fleet snapshot"
 
     def test_said_only_for_the_whole_network_and_a_baseline_holding_each_device(self, lab):
         """The controls: a selection short of the network asks for no baseline, so it repeats
@@ -390,13 +390,13 @@ class TestTheRepeatedBaseline:
         new, so the Save would not repeat the baseline."""
         lab["rows"][:] = lab["rows"][:1]
         assert _run(lab, form=_form(_page(lab, all=1)))[0] == 200
-        assert _repeats(_page(lab, all=1)), "the baseline just taken"
+        assert _repeats(_page(lab, all=1)), "the fleet snapshot just taken"
         lab["rows"][:] = [lab["rows"][0], {**lab["rows"][0], "hostname": "r3",
                                            "ip": "192.0.2.13"}]
         assert _repeats(_page(lab, "r2")) is None, "r2 alone is not the network"
         html = _page(lab, all=1)
-        assert "Every device of Lab: the commit may earn a baseline." in html
-        assert _repeats(html) is None, "r3 had no golden at the baseline"
+        assert "Every device of Lab: the commit may earn a fleet snapshot." in html
+        assert _repeats(html) is None, "r3 had no saved config at the fleet snapshot"
 
 
 class TestTheRun:
@@ -448,9 +448,9 @@ class TestTheRun:
         assert golden
         status, html = _run(lab, "r2")
         assert status == 200 and moved["sha"] != golden
-        assert _head(lab["repo"]) == moved["sha"], "the newer golden stands; nothing over it"
+        assert _head(lab["repo"]) == moved["sha"], "the newer saved config stands; nothing over it"
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
-        assert ("saved to startup; not recorded: its golden moved after its running config was "
+        assert ("saved to startup; not recorded: its saved config moved after its running config was "
                 f"read (read against {golden[:12]}, now {moved['sha'][:12]}, "
                 "&#34;golden: 1 device(s) via rotation&#34;)") in said, said
         assert "press Save again to record what it runs now" in said
@@ -508,8 +508,8 @@ class TestTheRun:
         before = _head(lab["repo"])
         status, html = _run(lab, "r2")
         assert status == 200 and _head(lab["repo"]) == before
-        assert "saved; its golden already matched" in html
-        assert "every golden already matched" in html
+        assert "saved; its saved config already matched" in html
+        assert "every saved config already matched" in html
 
     def test_a_read_back_that_did_not_match_is_saved_and_not_recorded(self, lab):
         lab["running"]["r2"] = _broken(lab["captured"])
@@ -562,8 +562,8 @@ class TestTheRun:
         msg = _message(lab["repo"], new[0])
         assert "Source: save_all" in msg and "Baseline: earned" in msg
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
-        assert f"baseline earned {new[0]}: every device of Lab was saved and recorded" in said
-        assert "Source: save_all" in said and "No baseline" not in said
+        assert f"fleet snapshot earned {new[0]}: every device of Lab was saved and recorded" in said
+        assert "Source: save_all" in said and "No fleet snapshot" not in said
 
     def test_a_network_off_its_intent_is_saved_and_its_baseline_denied_saying_why(self, lab):
         lab["rows"][:] = lab["rows"][:1]
@@ -571,10 +571,10 @@ class TestTheRun:
         before = _tags(lab["repo"])
         status, html = _run(lab, form=_form(_page(lab, all=1)))
         assert status == 200 and lab["records"][0]["state"] == "persisted"
-        assert sorted(set(_tags(lab["repo"])) - set(before)) == [], "no baseline tag"
+        assert sorted(set(_tags(lab["repo"])) - set(before)) == [], "no fleet snapshot tag"
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
         assert "1 device: 1 saved and recorded" in said
-        assert re.search(r"No baseline: [^.]*r2", said), said[said.find("No baseline") - 50:][:300]
+        assert re.search(r"No fleet snapshot: [^.]*r2", said), said[said.find("No fleet snapshot") - 50:][:300]
 
     def test_a_selection_asks_for_no_baseline(self, lab):
         lab["running"]["r2"] = _broken(lab["captured"])
@@ -640,7 +640,7 @@ class TestTheRun:
         r = lab["client"].get(href)
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "This server has no record of that Save" in html
-        assert "<h1>Save: to startup, and as golden" in html, html[:800]
+        assert "<h1>Save: to startup, and as saved config" in html, html[:800]
 
 
 class TestTheRunningCard:

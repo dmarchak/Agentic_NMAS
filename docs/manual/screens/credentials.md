@@ -1,11 +1,11 @@
 # Credentials
 
 The credentials the tool holds for each network, and the record that holds them all. On the
-redesigned pages it opens on the break-glass record, the page's first part, with **Profiles**
+redesigned pages it opens on the emergency access backup, the page's first part, with **Profiles**
 (the network's credential profiles) as the tab beside it. Each credential's expiry is not on
 these pages yet (plan 7.6).
 
-## The break-glass record {#breakglass-record}
+## The emergency access backup {#breakglass-record}
 
 The record is one file holding every device's credential in a network, and the key that opens
 the tool's stored secrets, sealed with a passphrase you choose. It is the way back into the
@@ -16,7 +16,7 @@ in opens it here, for the network it names:
 - the result of a rotation, a retirement or an adoption (each offers the export);
 - Needs attention's break-glass rows (**Export it on Credentials…**,
   **Record the drill on Credentials…**);
-- the Reload card's link to the device's break-glass record;
+- the Reload card's link to the device's emergency access backup;
 - the sidebar's Credentials.
 
 The card at the top answers one question: does the record you hold recover every device? It
@@ -36,7 +36,7 @@ gives the last export: when, by whom, how many devices, the key's fingerprint an
 sha256, and whether the browser confirmed the download arrived intact.
 
 **Export the record…** opens the export on this page. How it works:
-[Export the break-glass record](breakglass-export). **Check a break-glass file…** opens the
+[Export the emergency access backup](breakglass-export). **Check a break-glass file…** opens the
 copy you keep, here, in memory, and says device by device whether it still recovers them:
 [Check a break-glass file](breakglass-export#check).
 
@@ -127,7 +127,7 @@ Installation › AI, the AI troubleshooting card's **AI device reads sign in as*
 read-only account. By default they sign in as **Mercury's account**, exactly as Show commands
 does, through the same protections and more (a read of one of the AI's command families,
 held whole by the allowlist, its addresses and
-interfaces checked against the device's golden and intent, the read loop's re-check, each read
+interfaces checked against the device's saved config and intent, the read loop's re-check, each read
 on History › Reads with whom it signed in as). The read-only choice is offered only while every
 device holds the account and its newest probe passed, and its Save names the devices that do
 not. Under it, the AI's reads never escalate (no `enable`): they run at the account's own low
@@ -177,7 +177,7 @@ adds the account, never changes it. After its deploy verifies, Mercury keeps the
 form of the password for that device, so later deploys send nothing for it. Replacing the
 password here changes no device: the devices keep the one they were given, and no operation
 carries a new one to them yet. So **Replace its password…** is refused while a device whose
-read-only account comes from this profile holds it (as **On the devices** last read its golden),
+read-only account comes from this profile holds it (as **On the devices** last read its saved config),
 naming each device and when it was read, and while that coverage cannot be read; nothing is
 saved. It is allowed while no device holds the account (its first part; the rollout to
 every device holding the account comes later).
@@ -247,7 +247,7 @@ The card **Read-only account on the devices**, below the Read-only account card 
 provisional, operator review pending), says which devices hold the account, at which level, and
 what its last probe said. It is read in the background, never by the page: from each device's
 committed intent (its `users` entry naming `read-account:profile:<profile>`, and the level),
-its committed golden (the `username <account>` line it holds as last captured, and its level:
+its committed saved config (the `username <account>` line it holds as last captured, and its level:
 a line naming no privilege is level 1, the device's default) and the newest record of the
 read-only account probe for it. The summary leads, with when it was read ("checked 40 s ago"):
 how many devices there are and how many are in each state, and how many probe records say
@@ -257,22 +257,22 @@ PASS, INCOMPLETE, FAIL or nothing. Never a password.
 then says it is a subset and how many match. The groups are by state, each closed until
 opened, the states to act on first:
 
-- **can't be added**: the device's golden holds the account at another level than the
+- **can't be added**: the device's saved config holds the account at another level than the
   account's (3). An account is added, never changed, so a deploy would refuse it.
 - **no read-only account**: none of the device's profiles carries one. Set one first.
-- **intent says it, not deployed yet**: its intent names the account and its golden does not
+- **intent says it, not deployed yet**: its intent names the account and its saved config does not
   hold it: the rollout deploys it.
 - **its lines in intent, not deployed yet**: both hold the account at its level, and its intent
   holds the account's privilege lines (as **Update the read-only account's lines** commits
-  them) that its golden does not, named in the row: the rollout deploys them.
-- **not yet**: neither its intent nor its golden holds it.
-- **on the device, not in intent**: its golden holds it at the account's level, its intent does
+  them) that its saved config does not, named in the row: the rollout deploys them.
+- **not yet**: neither its intent nor its saved config holds it.
+- **on the device, not in intent**: its saved config holds it at the account's level, its intent does
   not name it.
 - **hold it at level 3**: both say it.
 
 Each row: the device (opening its page), the network, the platform, **Intent says** (the
 account and its level, or not yet), **Device holds** (the account and its level, not yet, or no
-golden recorded), the level, **Last probe** (when, by whom, and the result, its reason on
+saved config recorded), the level, **Last probe** (when, by whom, and the result, its reason on
 hover; never probed when there is no record) and the state with why. An open group lists its
 first 50 devices and says how many it leaves: search or filter to narrow. **Probe…**, on a row
 whose intent names the account or whose device holds it, opens the probe's preview in place:
@@ -296,7 +296,7 @@ The preview groups the devices with the same change and shows, for each group, t
 words and the lines a deploy will send, in order, masked, each `privilege exec` line with what
 it does to every other account on the device. While **Let the read-only account ping and
 traceroute** is off, it says what turning it on would remove. A device is **refused by name**
-when no read-only account resolves for it, its golden holds the account at another level (as
+when no read-only account resolves for it, its saved config holds the account at another level (as
 the coverage last read it; the deploy checks again), or the intent editor's checks refuse the
 result. **Add to N devices' intent**, as a verified person, commits it through the intent
 editor's own commit: one commit per network, `Source: read-account-add`, with your reason and

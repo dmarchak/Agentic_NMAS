@@ -169,10 +169,10 @@ class TestRetireSaysWhatItDoes:
         assert "NetBox device 9 is NOT set to Decommissioning or renamed: NetBox writes are " \
             "off here" in does
         assert ".." not in does
-        assert ("What survives, and where: its intent and golden (host_vars/r5.yml, "
+        assert ("What survives, and where: its intent and saved config (host_vars/r5.yml, "
                 "golden/r5.cfg) leave Lab's working tree and stay in its repository's "
                 "history, in the parent of the retire commit; its credential survives only "
-                "in the break-glass record") in does
+                "in the emergency access backup") in does
         assert _state(exported) == before, "a preview writes nothing"
 
     def test_netbox_s_record_is_said_as_the_plan_changes_it(self, exported, monkeypatch):
@@ -233,7 +233,7 @@ class TestTheCard:
         assert "The NetBox device 9" in survives and "delete it in NetBox" in survives
         assert "Oxidized" not in survives, "Oxidized is retired (Phase 3)"
         assert "removed in Grafana" in survives
-        assert "Its credential survives ONLY in the break-glass record" in survives
+        assert "Its credential survives ONLY in the emergency access backup" in survives
         unchanged = _part(card, "Not changed")
         assert "running configuration is not changed" in unchanged
         assert "NetBox device 9 is KEPT" not in unchanged, "said once, under What survives"
@@ -244,7 +244,7 @@ class TestTheCard:
     def test_without_an_export_it_is_refused_and_points_at_credentials(self, page):
         _r, card = _card(page)
         assert "op-confirm" not in card
-        assert "Refused until the break-glass record holds r5" in card
+        assert "Refused until the emergency access backup holds r5" in card
         assert 'href="/v2/credentials?list=Lab&amp;open=export"' in card
 
     def test_an_empty_reason_offers_no_confirm(self, exported):

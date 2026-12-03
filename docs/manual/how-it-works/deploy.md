@@ -4,9 +4,9 @@ A deploy moves a device toward its committed intent: it sends the lines intent h
 device lacks, checks the device is still working, and records what landed. It changes the
 device's running configuration, its startup configuration (saved only once verify passes;
 held for a person when verify does not pass),
-its golden in the list's repository, and the deploy record.
+its saved config in the list's repository, and the deploy record.
 
-![The deploy in three bands. In the tool, the plan reads the committed golden and committed intent and builds the exact program, which a person confirms; the run then reads the device, sends the program over SSH, reads the device again on a new session and verifies; the batch commits one golden and writes a receipt per device. A failed verify sends an undo program back to the device.](diagrams/deploy.svg)
+![The deploy in three bands. In the tool, the plan reads the committed saved config and committed intent and builds the exact program, which a person confirms; the run then reads the device, sends the program over SSH, reads the device again on a new session and verifies; the batch commits one saved config and writes a receipt per device. A failed verify sends an undo program back to the device.](diagrams/deploy.svg)
 
 ## Before the deploy: the plan
 
@@ -22,19 +22,19 @@ committed to intent for the devices you tick (see
 planned by **Apply monitoring profile…** on a device's Monitoring tab, or Needs attention's
 **Preview the apply…**. A deploy of one device's intent also opens from Needs attention's
 **Deploy intent to <device>…**, and from onboarding's **Deploy its intent…**; a change across
-ticked devices runs its own deploys, a canary then batches ([Plan a layer's change](fleet-change)).
+ticked devices runs its own deploys, a canary then batches ([Plan a shared settings change](fleet-change)).
 The page asks the server for the plan
 (`/v2/device/<device>/deploy` for one device, `/v2/monitoring/apply/preview` for several), and
 the server answers from git and the credential store. Planning opens no device session:
 
-1. **Read the committed golden.** Read: the device's golden as committed at HEAD in the list's
+1. **Read the committed saved config.** Read: the device's saved config as committed at HEAD in the list's
    repository (never the working file), and the device's row in this list's inventory for its
-   platform. Sent: nothing. Recorded: nothing. The golden is the capture the program is
-   computed against; a golden nothing committed, or one committed without a `Source:`
+   platform. Sent: nothing. Recorded: nothing. The saved config is the capture the program is
+   computed against; a saved config nothing committed, or one committed without a `Source:`
    trailer, refuses the plan by name.
 2. **Render intent.** Read: committed intent (`host_vars/<device>.yml` at HEAD), the network's
-   committed intent layers the device takes (network, site, role, tag, merged under it; see
-   [Intent (layers)](intent-layers)), the network's monitoring profile (merged in under both,
+   committed shared settings the device takes (network, site, role, tag, merged under it; see
+   [Intent (shared settings)](intent-layers)), the network's monitoring profile (merged in under both,
    the device's own value winning), the template the device is
    bound to in the network's library and that template's approval record, and the secrets
    intent names, from the credential store into memory only. Sent: nothing. Recorded: nothing.
@@ -42,20 +42,20 @@ the server answers from git and the credential store. Planning opens no device s
    because rendering its status quo as its goal would plan nothing and report success; a
    render still holding a mask, or one that would rewrite an account the device holds, is
    refused too.
-3. **Compute the program.** Read: the render and the golden. Sent: nothing. Recorded: nothing.
-   The program is each line the render has and the golden lacks, preceded by its full section
+3. **Compute the program.** Read: the render and the saved config. Sent: nothing. Recorded: nothing.
+   The program is each line the render has and the saved config lacks, preceded by its full section
    chain (`interface …`, `router ospf …`), one `exit` per open level, never `end`; then any
    running IP SLA operation intent changes, deleted and defined again (the device refuses to
    edit a running one), refused naming the probe on a platform where that delete has not been
-   measured; then any removals you selected ([Mode B](removal)), last. This exact list, byte
+   measured; then any removals you selected ([Remove lines](removal)), last. This exact list, byte
    for byte, is what will be sent.
 4. **Attribute every line.** Read: the previous committed intent, rendered against the same
-   golden; the device's own intent rendered alone; and, for each intent layer it takes, its
-   own intent rendered with the layers up to that one, and the commit that last changed each
-   layer's file. Sent: nothing. Recorded: nothing. Each line is labelled from your edit,
-   already pending before it (something on the device drifted since the last capture, or an
-   earlier edit was never deployed), from an intent layer (named, with its commit: the first
-   layer whose render sends the line), or from the monitoring profile, because merge-only
+   saved config; the device's own intent rendered alone; and, for each of the shared settings it
+   takes, its own intent rendered with the shared settings up to that one, and the commit that
+   last changed each one's file. Sent: nothing. Recorded: nothing. Each line is labelled from
+   your edit, already pending before it (something on the device drifted since the last
+   capture, or an earlier edit was never deployed), from shared settings (named, with its
+   commit: the first whose render sends the line), or from the monitoring profile, because merge-only
    sends every missing line and you should see what rides along.
 5. **Check the gates.** Read: the template's approval, the render's report, the receipts (how
    often each flagged line was authorised on this device before; a fix's run that left the
@@ -66,7 +66,7 @@ the server answers from git and the credential store. Planning opens no device s
    acknowledged; printable ASCII; lines needing a reason: the dangerous ones (`shutdown`,
    `no ip address`, `no router ospf|bgp|eigrp|isis`, `reload`, `erase nvram`,
    `crypto key zeroize`), each authorised by its exact text with your reason, and every line
-   ticked for removal (Mode B), whose reason is the one you type beside its tick. While a line
+   ticked for removal, whose reason is the one you type beside its tick. While a line
    still needs its reason, the Deploy button is drawn disabled, and the card names the line;
    as you type, this check reads "checking" and, a moment after your last key, the card's
    checks are planned again with your reasons, so it reads pass (and Authorised lines counts
@@ -84,12 +84,12 @@ copy of the line); typing it redraws only the card's checks, operands and author
 never the box you type in, so you can type one reason after another, and the device is
 planned again with them when you press Deploy, so its hash covers each reason.
 The confirm is bound to a hash of the program and its authorisations. The apply recomputes it, and if the
-stored golden, the intent or the template moved before you confirm, it refuses that device
+stored saved config, the intent or the template moved before you confirm, it refuses that device
 with nothing sent, saying which side moved. **The device itself is compared only at apply**,
-at `pre_snapshot`: the program is computed against the stored golden, and a change made on
+at `pre_snapshot`: the program is computed against the stored saved config, and a change made on
 the device since its last capture is found there, before anything is sent, and the device is
-skipped as drifted. Capture it first, then preview again (see
-[Capture and Save All](capture)).
+skipped as drifted. Save its running config first, then preview again (see
+[Save running config and Save all configs](capture)).
 
 ## Confirm and apply {#confirm-and-apply}
 
@@ -108,12 +108,12 @@ peer. That person is the actor recorded everywhere below.
 When the device card cannot be confirmed (a reason still owed, nothing to send, a failing
 gate, or the device held by another operation), it says why in place of the confirm and
 offers **Preview it again**, which plans afresh; a refused confirm offers it too. Every
-operation card on the device page (capture, persist, re-key, restore, rotate) uses the same
+operation card on the device page (capture, persist, accept new host key, restore, rotate) uses the same
 words for the same thing: nothing is sent by it, and the new preview is read as it is now.
 
-1. **Recompute and compare.** Read: each device's committed golden, intent, profile and
+1. **Recompute and compare.** Read: each device's committed saved config, intent, profile and
    template again. Sent: nothing. Recorded: nothing. The program is rebuilt and its hash
-   compared with the confirmed one, and the stored golden's hash with the confirmed capture
+   compared with the confirmed one, and the stored saved config's hash with the confirmed capture
    hash; a mismatch refuses that device alone, naming both hashes.
 2. **Hold the devices.** Read: the device lock. Sent: nothing. Recorded: a lock per device
    (a file lock the kernel releases if the holder dies), held until the receipts are written. A
@@ -150,15 +150,15 @@ the run ends. Its stages, in the order the code declares them:
    the `pre_change/` folder of the list the deploy carries. A device that cannot be read
    reliably here is refused with nothing sent. **The running configuration is then compared
    with the stored capture the program was computed against** (section by section, the
-   golden's header, the device's banner and its self-signed certificate left out). A device that differs was changed
+   saved config's header, the device's banner and its self-signed certificate left out). A device that differs was changed
    since its capture: it is skipped as drifted with nothing sent, and its result names how
    many lines are only in the capture and only on the device, the first few of each, masked.
-   Capture it, then preview again. A running configuration that cannot be read cannot be
+   Save its running config, then preview again. A running configuration that cannot be read cannot be
    compared, so that device is refused with nothing sent.
 
    **One narrow exception: new hardware.** A NIC added to the device since its capture prints
    its default block, and the capture lacks the interface; capturing would record that as the
-   golden. The device goes on, its device-only lines accepted, only when every line found only
+   saved config. The device goes on, its device-only lines accepted, only when every line found only
    on the device meets all three conditions, and nothing is only in the capture:
    - the interface is absent from the capture entirely. An interface the capture has, now at
      its defaults, is someone defaulting it, and is refused;
@@ -169,7 +169,7 @@ the run ends. Its stages, in the order the code declares them:
      program does not touch is refused.
 
    The receipt names the interface and the accepted lines (`new_hardware`). The capture
-   recorded after verify becomes the golden, which withdraws the device's pending drift item
+   recorded after verify becomes the saved config, which withdraws the device's pending drift item
    and answers its drift-check row. Anything else is refused as above, in the same words.
 5. `config_diff`. Read: the program and the pre-change running configuration. Sent: nothing.
    Recorded: the counts, in the audit entry. It compares each program line's text with the
@@ -323,21 +323,21 @@ was attempted, including one whose push failed half-way:
 
 After the last device, in this order:
 
-1. **One golden commit for the batch.** Read: the captures the devices handed back, and the
+1. **One saved config commit for the batch.** Read: the captures the devices handed back, and the
    inventory. Sent: nothing. Recorded: one commit in the list's repository naming the devices
    that succeeded, with `Source: pipeline`, `Actor:` you, `Actor-Verified: access`, a
    `Program-Hash:` per device, `Failed-Devices:`, `Intent-Match:` and the `Baseline:` decision,
    and a `golden/<device>/<time>` tag per changed device. It is tagged `baseline/<time>` only if
    every inventory device was targeted and succeeded (or, outside the deploy, stands at its
-   committed intent by its golden and the last drift run), every capture matches its committed
+   committed intent by its saved config and the last drift run), every capture matches its committed
    intent, and no program cut Mercury's path to a device: a device Mercury can no longer reach
    is not shown at its intent, so that deploy's `Baseline:` says it was denied and why. When no
    device succeeded, nothing is committed.
 2. **Publish.** Sent: the commit to the list's remote, by `git push` where a remote is set, and
-   each changed golden, masked, to the S3 archive where one is configured. Recorded: the push's outcome, which the Remote
+   each changed saved config, masked, to the S3 archive where one is configured. Recorded: the push's outcome, which the Remote
    card and Needs attention read. The post-commit hooks run in the background and never hold
-   the commit. A commit that changed a golden also wakes the Prometheus targets keeper, which
-   rewrites, from the committed goldens, each Prometheus's own target files: Default's for
+   the commit. A commit that changed a saved config also wakes the Prometheus targets keeper, which
+   rewrites, from the committed saved configs, each Prometheus's own target files: Default's for
    the networks that inherit it, and a network's own for a network with its own Prometheus,
    each in the targets directory that network's settings name, changing only files whose
    content moved.
@@ -464,7 +464,7 @@ starts the apply as a job. Its steps, in the order the code declares them:
    before the change, or its read failing). Nothing was sent to such an end, so it is never
    said to be rolled back; its result keeps its own reason. **Revert or retry** (see [Revert or retry after a rollback](revert-retry))
    lifts it, on each device. The capture each end handed the batch is dropped: the device is
-   back, so it is not its golden.
+   back, so it is not its saved config.
 7. `save_both`. When nothing failed, the held saves run on both ends (the one save there is,
    recorded per device as above): an end whose own verify did not pass stays held for a
    person, as a single device's does.
@@ -475,7 +475,7 @@ starts the apply as a job. Its steps, in the order the code declares them:
 
 ## What a deploy does not do {#what-a-deploy-does-not-do}
 
-- It does not read the device to compute the program: the stored golden is the baseline. A
+- It does not read the device to compute the program: the stored saved config is the fleet snapshot. A
   hand change since the last capture is detected at `pre_snapshot`, and the device is skipped
   with nothing sent; it is never undone.
 - It removes nothing you did not tick, and never changes an existing account's credential.

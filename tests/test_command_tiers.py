@@ -229,7 +229,7 @@ TIER3 = [("reload", "Reload (P.14)"), ("reload in 5", "Reload (P.14)"),
          ("erase startup-config", "files or its saved configuration"),
          ("delete flash:x", "files or its saved configuration"),
          ("format flash:", "files or its saved configuration"),
-         ("copy flash:x tftp:", "Capture"), ("copy tftp: running-config", "deploy"),
+         ("copy flash:x tftp:", "Save running config"), ("copy tftp: running-config", "deploy"),
          ("debug ip ospf adj", "Loki"), ("crypto key zeroize rsa", "SSH key"),
          ("request platform software package install", "software"),
          ("install add file flash:x", "software")]

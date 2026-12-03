@@ -1,6 +1,6 @@
 # Import into NetBox, or remove
 
-The import writes a device list into NetBox, built from each device's committed golden: a
+The import writes a device list into NetBox, built from each device's committed saved config: a
 region and a site for the list, each device with its interfaces, addresses, prefixes, VLANs,
 VRFs and static routes. Remove deletes what the import created, and only that. Both are
 previewed by a dry run against the real NetBox and confirmed once; no device is reached and
@@ -29,8 +29,8 @@ A dry run is always allowed, because it writes nothing.
    for import-all), or the one device a device page's NetBox tab names
    ([one device](#one-device)). Sent: nothing. Recorded: nothing. A list with no devices is
    refused, and so is a device the list does not hold, naming both.
-2. **Read each device's committed golden.** Read: the golden as committed in git, never the
-   device. Sent: nothing. Recorded: nothing. A device with no golden, or one the tool refuses,
+2. **Read each device's committed saved config.** Read: the saved config as committed in git, never the
+   device. Sent: nothing. Recorded: nothing. A device with no saved config, or one the tool refuses,
    is reported with its reason and not imported.
 3. **Run the real import with every write captured.** Read: NetBox, every lookup the real
    import makes. Sent: nothing to a device, nothing written to NetBox. Recorded: nothing; a
@@ -50,11 +50,11 @@ A dry run is always allowed, because it writes nothing.
 
 ## What a device's record carries {#what-it-carries}
 
-Most of a record comes from the golden's own lines. Four things come from elsewhere, because
-the golden cannot say them:
+Most of a record comes from the saved config's own lines. Four things come from elsewhere, because
+the saved config cannot say them:
 
 - **A leased management address.** An interface that says `ip address dhcp` holds no address
-  the golden can name. For a device onboarded with a DHCP or ZTP address, the import reads the
+  the saved config can name. For a device onboarded with a DHCP or ZTP address, the import reads the
   address and prefix length that onboarding's Verify recorded from Kea's lease (the committed
   manifest), and puts them on the device's one `dhcp` interface, as its primary address. A
   device with several `dhcp` interfaces outside a VRF is not guessed: no interface gets it. An
@@ -105,8 +105,8 @@ import's preview, so cables come only from an import.
 ## One device {#one-device}
 
 **Import into NetBox…** on a device page's NetBox tab previews the import of that device alone.
-It is how the device's record is brought up to its committed golden after its intent is
-deployed: onboarding records it once, from its first golden, and a deploy never writes NetBox.
+It is how the device's record is brought up to its committed saved config after its intent is
+deployed: onboarding records it once, from its first saved config, and a deploy never writes NetBox.
 It is the same import, with the same preview, confirmation and records. The differences:
 
 - **Its plan is one device's:** that device's interfaces, addresses, prefixes and VLANs, and the
@@ -118,7 +118,7 @@ It is the same import, with the same preview, confirmation and records. The diff
 - **Its result becomes the network's last import** on the NetBox page ("1 of 1 device(s)
   imported into NetBox …"): the result of that one device, not of the whole network.
 - **The device's Needs attention row** ("NetBox holds less than …") clears when the import
-  lands. The import wakes the reader that compares the goldens with NetBox, and it finds NetBox
+  lands. The import wakes the reader that compares the saved configs with NetBox, and it finds NetBox
   holding them.
 
 ## Free an address a retired record holds {#free-address}
@@ -344,7 +344,7 @@ unverified caller is refused before anything is read.
 - The import deletes nothing. Remove is its own operation.
 - Stop tracking deletes nothing and sends nothing to NetBox; it changes only the tool's
   created record, and cannot be taken back from the tool.
-- Neither reaches a device: everything is built from committed goldens, and cables from LLDP
+- Neither reaches a device: everything is built from committed saved configs, and cables from LLDP
   as the Topology reader last stored it.
 - The import never invents a neighbour: a link to a device that is not managed, or that only
   one end reports, is reported and never made a cable.

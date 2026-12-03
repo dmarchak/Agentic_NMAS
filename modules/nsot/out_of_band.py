@@ -109,7 +109,7 @@ def evidence(dev: dict, since: float = None, *, now: float = None) -> str:
     if got.get("error"):
         return f"its log could not be read: {got['error']}"
     mine = [l for l in got.get("lines") or [] if l.get("mnemonic") == CONFIG_I]
-    window = ("since its previous golden" if since and not got.get("capped")
+    window = ("since its previous saved config" if since and not got.get("capped")
               else f"in the last {got.get('max_days')} days")
     if not mine:
         return f"no {CONFIG_I[1:]} line in its log {window}"

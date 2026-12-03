@@ -127,9 +127,17 @@ class TestTheRendererCarriesNoMarkup:
 
 class TestEverySidebarDestinationHasItsPage:
     def _sidebar(self):
-        html = _client().get("/v2/help/getting-started").get_data(as_text=True)
-        nav = html.split('aria-label="Main"', 1)[1].split("</nav>", 1)[0]
-        return re.findall(r'class="nav-item[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>', nav)
+        # Premise corrected (C4452, docs/UX_FORK.md): a destination's pages are drawn beneath it
+        # only on its own pages, so the sidebar is read on each destination's page.
+        labels = []
+        for path in ("/v2/help/getting-started", "/v2/devices", "/v2/incidents",
+                     "/v2/monitoring", "/v2/intent", "/v2/dhcp", "/v2/settings"):
+            html = _client().get(path).get_data(as_text=True)
+            nav = html.split('aria-label="Main"', 1)[1].split("</nav>", 1)[0]
+            labels += [x for x in re.findall(
+                r'class="nav-item[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>', nav)
+                if x not in labels]
+        return labels
 
     def test_floor(self):
         labels = self._sidebar()
@@ -458,10 +466,15 @@ class TestTheIndexListsEverything:
         """Logs and DHCP stayed marked after their v2 screens were built (P7-19, 2026-10-15):
         the check below reads operations' controls, and a screen has none. A Screens page
         whose sidebar item v2 draws is on v2."""
-        side = _client().get("/v2/").get_data(as_text=True)
-        side = side[side.index('<nav class="sidebar"'):]
-        side = side[:side.index("</nav>")]
-        drawn = set(re.findall(r"<span>([^<]+)</span>", side))
+        # Premise corrected (C4452, docs/UX_FORK.md): a destination's pages are drawn beneath
+        # it on its own pages, so the sidebar is read on each destination's page.
+        drawn = set()
+        for path in ("/v2/", "/v2/devices", "/v2/incidents", "/v2/monitoring", "/v2/intent",
+                     "/v2/dhcp", "/v2/settings"):
+            side = _client().get(path).get_data(as_text=True)
+            side = side[side.index('<nav class="sidebar"'):]
+            side = side[:side.index("</nav>")]
+            drawn |= set(re.findall(r"<span[^>]*>([^<]+)</span>", side))
         on_v2 = {slug for label, slug in manual.SCREENS.items() if label in drawn}
         assert len(on_v2) >= 10 and {"logs", "dhcp"} <= on_v2, sorted(on_v2)
         assert not manual.ON_TODAYS_APP & on_v2, sorted(manual.ON_TODAYS_APP & on_v2)

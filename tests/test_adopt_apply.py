@@ -543,7 +543,7 @@ def _stores_holding_the_supplied_value() -> list:
             except Exception:                  # noqa: BLE001
                 pass
     history = _git("log", "-p", "--all")
-    assert "golden/r2.cfg" in history, "the history read holds the golden"
+    assert "golden/r2.cfg" in history, "the history read holds the saved config"
     if SUPPLIED_PW in history:
         hits.append("git history")
     return hits
@@ -933,7 +933,7 @@ class TestTheGoldenStep:
          "RuntimeError: the disk is full", "RuntimeError: the disk is full"),
         ("refuses", {"ok": False, "error": "the repository refused"},
          "the repository refused", "the repository refused"),
-        ("unnamed", {"ok": False}, "", "the golden was not saved"),
+        ("unnamed", {"ok": False}, "", "the saved config was not saved"),
     ], ids=["raises", "refuses", "unnamed"])
     def test_kills_adopt__apply_mutmut_861_to_905_a_save_that_fails_stops_at_the_golden(
             self, lab, monkeypatch, saving, saved, detail, reason):
@@ -1578,10 +1578,10 @@ class TestTheResult:
         out = _adopt_fully(lab)
         assert out["reason"] == (f"{HOST} adopted: the tool logs in as 'nmas', and 'admin' was "
                                  "not changed and is used by nothing")
-        assert out["next"] == {"label": (f"Export the break-glass record: it holds no entry "
+        assert out["next"] == {"label": (f"Export the emergency access backup: it holds no entry "
                                          f"for {HOST} until you do"),
                                "open": "breakglass_export", "list": LIST}
-        assert out["then"] == "Seed its intent from the golden, on its Device page"
+        assert out["then"] == "Seed its intent from the saved config, on its Device page"
 
 
 # ---------------------------------------------------------------------------

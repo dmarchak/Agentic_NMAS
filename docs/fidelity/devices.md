@@ -32,7 +32,8 @@ Compared again 2026-11-25 (Stage 5 step 6; C's sentence): `_devices.html` opens 
 `e3eb9b8071ccbc6dce207aa54b5d68da73f15367bfb3b563cf6a78d04a568f8b`.
 Compared again 2026-11-26 (Stage 5 step 6): the list is drawn as C draws a fleet, its sentence then the table, no box; the Platform column and filter say the platform in words ("IOS-XE", `platform.FACT_WORDS`), the key on hover. One deviation logged (Stage 5 step 6: the Devices list unboxed, platforms in words). Templates sha256 before:
 `1dd212aa05b5f1c9aab91601062a0c91dfca2ee4947403e076a35a865af40bc2`.
-Templates sha256: `984d3b752749b42669a0f70b4776fc98d12e15b8c55732c34e85df18eb202925`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `984d3b752749b42669a0f70b4776fc98d12e15b8c55732c34e85df18eb202925`.
+Templates sha256: `ab9eb877f3131a7c6a849407db3fb189f624af386196c6012ac0f74e43b152f2`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_console_kick.html` and `_in_progress_panel.html`, each
@@ -150,7 +151,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Region | Board | Built | Verdict |
 |---|---|---|---|
 | Sidebar | Devices current, under Needs attention; OBSERVE and SOURCE OF TRUTH groups | the same, current on this page; the groups carry the entries later boards added (Topology, Show commands, DHCP's move) | **same** |
-| Top bar (first board) | the network chip, Go to device, the integrations line, Live, Assistant, the person | the same, the live state said as the socket's, a theme switch; no Assistant | **later** Phase 8 (docs/PHASE8_PLAN.md: AI returns as a responder) |
+| Top bar (first board) | the network chip, Go to device, the integrations line, Live, Assistant, the person | on the fork (C4452): the network, Go to device, In progress, the AI chip, the Assistant, Status (the integrations line and the live state in its menu) and the person, the theme in the person's menu | **deviation** (log: The fork's top bar: one Status menu, the theme in the user's menu) |
 | Header | "Devices · 10" with its (i), the sub-line, Onboard devices… and Adopt a device…, each with How does this work? | the title, count and (i), the sub-line naming the network; Add device… (a card above the list), Discovered, Adopt a device… (a card), each operation's How beside it | **deviation** (log: Board E as built) |
 | The header's How links | each beside its own button, on one row | at 1440 and 1280 the row wraps and Adopt a device…'s How does this work? lands under Add device…'s, away from Adopt (the shots); at the operator's half width (capture 12) each How stood beside its own button | **deviation** (log: Devices: Adopt's How does this work? wraps away from its button (a defect, register C650 follow-up)) |
 | Views (first board) | List, Topology, Networks tabs under the header | not drawn: Topology is its own sidebar page (P.11) and the network is chosen in the top bar's picker | **deviation** (log: Devices: no List, Topology and Networks tabs) |

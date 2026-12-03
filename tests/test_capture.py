@@ -120,7 +120,7 @@ class TestThePreviewAsksWhatTheRestOfTheToolAsks:
         # (tests/test_device_capture_v2.py, `test_it_draws_every_part_the_mockup_drew`). Today's
         # renderer, which this read until P7-27, left with today's index.
         p = d["preview"]
-        assert p["titles"]["program"] == "What will change in its golden"
+        assert p["titles"]["program"] == "What will change in its saved config"
         assert "+ load-interval 30" in "\n".join(p["targets"][0]["program"]["lines"])
         part = "\n".join(w["text"] for w in p["what_not"]["items"])
         # In words, the lines named (the operator, 2026-09-28: "(+1 -1)" read
@@ -128,7 +128,7 @@ class TestThePreviewAsksWhatTheRestOfTheToolAsks:
         assert "Differs from its committed intent: 1 line(s) on the device that intent " \
                "does not have (`load-interval 30`)" in part
         assert "1 line(s) in intent that the device does not have" in part
-        assert "No baseline tag: capturing part of the fleet never earns one" in part
+        assert "No fleet snapshot tag: capturing part of the fleet never earns one" in part
         gates = {g["name"]: g["state"] for g in d["preview"]["targets"][0]["gates"]}
         assert gates == {"device read": "pass", "capture unchanged since this preview": "at_apply",
                          # C99: nothing holds it, and the apply takes it
@@ -191,7 +191,7 @@ class TestTheScreensReachIt:
         until it left at 7.8, P7-22)."""
         menu = open(os.path.join(ROOT, "templates", "v2", "_actions_menu.html"),
                     encoding="utf-8").read()
-        assert "('Capture', 'capture', 'capture')" in menu
+        assert "('Save running config', 'capture', 'saving the running config')" in menu
 
     def test_the_old_one_click_route_is_gone(self):
         """The one-click Save All is gone, and the capture is v2's device page's: its start

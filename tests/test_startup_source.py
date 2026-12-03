@@ -200,7 +200,7 @@ class TestTheHelperTheSyncCalls:
         rows = (dest / "sources.tsv").read_text().splitlines()
         assert rows[0].startswith(f"# baseline\t{tag}\t")
         assert rows[1] == (f"r2\tok\tsource {out['commit'][:10]} (recorded at its committed "
-                           f"intent by Save All, which earned {tag}); credentials from its "
+                           f"intent by Save all configs, which earned {tag}); credentials from its "
                            "current golden: SNMP communities, accounts")
         assert rows[2].startswith("r7\trefused\tno golden of r7 is recorded at its committed "
                                   f"intent, and {tag} holds no golden of it")
@@ -387,7 +387,7 @@ class TestThePreflightCheck:
         carries, so nothing is undone."""
         self._ready(lab, monkeypatch, rotated_at=1, rotation_at_intent=False)
         r = SS.check("Lab", hosts=["r2"])["devices"]["r2"]
-        assert r["commits_since"] == 1 and "Save All" in r["source_how"]
+        assert r["commits_since"] == 1 and "Save all configs" in r["source_how"]
         assert r["config_current"] is True and r["undoes"] == [] and r["lines_undone"] == 0
 
     def test_a_deploy_after_the_baseline_is_named_as_what_a_redeploy_would_undo(

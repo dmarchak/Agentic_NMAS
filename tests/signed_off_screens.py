@@ -66,7 +66,7 @@ SIGNED_OFF = {
                                 "self-signed under the Phase 7 operating mode and logged in "
                                 "docs/STANDING_APPROVAL_LOG.md, C3648): the card whole in the "
                                 "frame, where In progress reopens a plan's run"),
-    "credentials.html": ("2026-10-03", "board 7, the break-glass record on Source of truth > "
+    "credentials.html": ("2026-10-03", "board 7, the emergency access backup on Source of truth > "
                                        "Credentials (its placement signed off 2026-10-03, the card "
                                        "the same night's revision): the record's state, the export "
                                        "(A), checked intact by the browser (B), Check a break-glass "

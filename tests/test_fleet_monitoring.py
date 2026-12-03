@@ -222,7 +222,7 @@ class TestTheTabsAndTheSidebar:
         _r, html = _get(lab, "/v2/monitoring")
         assert re.search(r'<a class="tab on" href="/v2/monitoring\?list=Lab" aria-current="page">Dashboards</a>', html)
         assert '<a class="tab" href="/v2/monitoring/coverage?list=Lab">Coverage</a>' in html
-        assert re.search(r'<a class="nav-item active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
 
     def test_coverage_is_the_other_tab_and_keeps_monitoring_active(self, lab, monkeypatch):
         from modules import monitoring_coverage
@@ -232,7 +232,7 @@ class TestTheTabsAndTheSidebar:
             "devices": [], "covered": 0, "total": 0})
         _r, html = _get(lab, "/v2/monitoring/coverage")
         assert re.search(r'<a class="tab on" href="/v2/monitoring/coverage\?list=Lab" aria-current="page">Coverage</a>', html)
-        assert re.search(r'<a class="nav-item active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
 
     def test_no_note_sits_under_the_controls(self, lab):
         """The operator, 2026-10-02: the retention and step note under the range controls

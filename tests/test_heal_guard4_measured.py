@@ -44,7 +44,7 @@ def repo(tmp_path, monkeypatch):
     (r / "host_vars" / "r4.yml").write_text("hostname: r4\n", encoding="utf-8")
     _commit(r, "intent of r4", 1794000000, "host_vars/r4.yml")
     (r / "golden" / "r4.cfg").write_text(GOLDEN, encoding="utf-8")
-    _commit(r, "golden r4\n\nSource: capture\nDevice-Name: r4\nIntent-Match: no: r4 (+2 -2)\n",
+    _commit(r, "saved config r4\n\nSource: capture\nDevice-Name: r4\nIntent-Match: no: r4 (+2 -2)\n",
             1794074595, "golden/r4.cfg")
     monkeypatch.setattr("modules.nsot.listref.resolve",
                         lambda network: types.SimpleNamespace(name=network, repo_dir=str(r)))

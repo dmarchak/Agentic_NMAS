@@ -17,7 +17,7 @@
 </details>
 {%- endfor %}
 {%- for n in t.not_validated %}
-<p class="small"><a href="{{ url_for('device_v2.device', name=n.device) }}">{{ n.device }}</a>: {{ n.reason }}, so it is not checked. <a data-op="capture" href="{{ url_for('device_v2.device', name=n.device, op='capture') }}">Capture {{ n.device }}…</a>{{ how('capture', compact=True, op='capture') }}</p>
+<p class="small"><a href="{{ url_for('device_v2.device', name=n.device) }}">{{ n.device }}</a>: {{ n.reason }}, so it is not checked. <a data-op="capture" href="{{ url_for('device_v2.device', name=n.device, op='capture') }}">Save {{ n.device }}'s running config…</a>{{ how('capture', compact=True, op='capture') }}</p>
 {%- endfor %}
 {%- if not t.results and not t.not_validated %}<p class="muted small">No device is bound to it.</p>{% endif %}
 {%- else %}

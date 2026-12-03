@@ -1367,7 +1367,7 @@ def _record(found: dict, tl: dict) -> list:
         ("Program hash, as decided", (newest.get("program_hash") or ""
                                       if not entry.get("program_hash") else "")),
         ("Program lines (masked)", "; ".join(entry.get("program") or [])),
-        ("Golden commit", str((entry.get("records") or {}).get("golden") or "")[:12]),
+        ("Saved config commit", str((entry.get("records") or {}).get("golden") or "")[:12]),
         ("Approval", (entry.get("records") or {}).get("approval")),
         ("Detected", tl["detected"]["at"]),
         ("Decided" if tl["decided"]["state"] == "at" else "Declined",

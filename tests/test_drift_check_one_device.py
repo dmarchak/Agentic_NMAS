@@ -31,7 +31,7 @@ class TestTheMerge:
     RUN = {"ok": True, "inventory": 4, "checked": 2, "drifted": 1, "clean": 1,
            "drifted_devices": [{"hostname": "r2", "diff_lines": 4, "changed_lines": 1}],
            "errors": [{"hostname": "r4", "reason": "timed out"}],
-           "skipped": [{"hostname": "r3", "reason": "no golden config saved"}],
+           "skipped": [{"hostname": "r3", "reason": "no saved config yet"}],
            "timestamp": "2026-11-03 01:14:31", "triggered_by": "scheduled"}
 
     def test_a_device_put_back_leaves_drifted_and_the_counts_follow(self):
@@ -119,7 +119,7 @@ class TestTheCard:
         r = c.post("/v2/device/r2/drift/check/now", data={"list": lab.get("list", "Lab"),
                                                          "back": "overview"})
         body = r.get_data(as_text=True)
-        assert r.status_code == 200 and "r2 differs from its golden by 2 changed lines" in body
+        assert r.status_code == 200 and "r2 differs from its saved config by 2 changed lines" in body
         assert calls and calls[0][1] == "r2"
         monkeypatch.setattr(D, "check_device", lambda list_name, host, by: (_ for _ in ()).throw(
             D.DriftRunning({"triggered_by": "scheduled", "started_at": "2026-11-03 05:40:00"})))

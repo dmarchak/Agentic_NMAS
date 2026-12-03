@@ -140,7 +140,7 @@ def _bodies(v):
                                          "it, nothing written"),
         "templates_v2.edit_check": (200, ("form", {"list": LIST, "path": "cisco_iosxe/base.j2",
                                                    "text": "hostname {{ hostname }}\n"}),
-                                    "the edit checked against every governed device's golden, "
+                                    "the edit checked against every governed device's saved config, "
                                     "masked on the way out"),
         "templates_v2.coverage_check": (404, ("form", {"list": "no-such-network"}),
                                         "a network that does not exist: refused, nothing "
@@ -209,7 +209,7 @@ def _bodies(v):
         # The device page's Capture (7.3): the same job, for one device, its name filled as r1.
         "device_v2.capture_start": (200, ("form", {"list": LIST}),
                                     "starts the same job reading r1 NOW; FOLLOWED to its card "
-                                    "(JOB_RESULTS): the golden diff and the intent departure"),
+                                    "(JOB_RESULTS): the saved config diff and the intent departure"),
         # Today's restore preview (golden.restore_preview) left at 7.8 (2026-10-17): the v2
         # device page's restore preview is a GET, read in `swept` below with this body's moment.
         # Today's onboarding plan and Verify preview (onboard.plan, onboard.verify_preview)
@@ -235,7 +235,7 @@ def _bodies(v):
         # H, the v2 intent editor (board H): its check, acknowledgement and reopen.
         "intent_v2.check": (200, ("form", {"yaml": v["_intent_text"]}),
                             "r1's committed intent checked as typed: its diffs against the "
-                            "golden, masked lines never compared, so never drawn"),
+                            "saved config, masked lines never compared, so never drawn"),
         "intent_v2.acknowledge": (200, ("form", {"yaml": v["_intent_text"],
                                                  "ack": "some line"}),
                                   "the editor on the document with its unmodeled_ack block: "

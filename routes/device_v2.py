@@ -1524,7 +1524,7 @@ def golden_reveal(name):
     text = golden_at(ref.repo_dir, host, sha)
     if text is None:
         return _strict(render_template("v2/_golden_reveal.html", c=dict(
-            c, refused=f"{host} has no golden at {sha[:10]}")), 404)
+            c, refused=f"{host} has no saved config at {sha[:10]}")), 404)
     ident, refused = identity.require(request, "reveal", operation="golden_config")
     if refused is not None:
         return _strict(render_template("v2/_golden_reveal.html", c=dict(
@@ -1535,7 +1535,7 @@ def golden_reveal(name):
     if not entry.get("recorded"):
         # C841: fail closed, as the log line's reveal does: nothing shown unrecorded.
         return _strict(render_template("v2/_golden_reveal.html", c=dict(
-            c, refused="the reveal could not be recorded, so nothing is shown: a golden "
+            c, refused="the reveal could not be recorded, so nothing is shown: a saved config "
                        "version is never revealed unrecorded")), 503)
     return _strict(render_template("v2/_golden_reveal.html", c=dict(
         c, text=text, by=ident.actor)))
@@ -2470,7 +2470,7 @@ def restore_confirm(name):
         ident=identity.verified_identity(), card="restore")
     return _strict(render_template("v2/_restore.html", c={
         "op": "restore", "state": "restoring", "host": host, "list": ref.name, "job": job,
-        "moment": moment, "moment_words": "golden now" if moment == "HEAD" else moment,
+        "moment": moment, "moment_words": "saved config now" if moment == "HEAD" else moment,
         "back": _back(request.form), "steps": device_actions.job_steps("restore", ref.name, host)}))
 
 

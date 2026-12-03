@@ -151,7 +151,7 @@ def test_the_confirm_runs_the_apply_as_the_person_and_draws_the_result(lab, monk
     assert card.count("done") >= len(adopt.APPLY_STEPS)
     # Board G (v32) ends there: the seed with its fidelity and one commit, then the export.
     seed = card.index('href="/v2/device/r9?list=Lab&amp;op=seed">Seed r9\'s intent…</a>')
-    export = re.search(r'href="(/v2/credentials[^"]*)">Export the break-glass record…', card)
+    export = re.search(r'href="(/v2/credentials[^"]*)">Export the emergency access backup…', card)
     assert export, "no export offered"
     assert "list=Lab" in export.group(1) and "open=export" in export.group(1), export.group(1)
     assert seed < export.start(), "the seed comes first, then the export"

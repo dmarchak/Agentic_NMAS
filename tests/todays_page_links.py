@@ -36,5 +36,4 @@ TODAYS_ONLY_CONTROLS = {
     "no-golden scope": "today's index toolbar, Capture devices with no golden (on v2 the "
                        "scope is Devices › Actions › Save the devices of <network> with no "
                        "golden…, C1232: a row names that, never this)",
-    "Save All Configs": "today's index toolbar",
 }

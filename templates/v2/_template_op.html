@@ -17,7 +17,7 @@
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ op.refused }}</p></div>
   {%- endif %}
   <div class="op-part"><h3>The comparison</h3><div>
-    <p>For each bound device: its captured configuration (its golden at HEAD), parsed into intent and rendered back through this template, compared line by line with the capture. Approval needs AT LEAST ONE device that reproduces exactly, with every line the parser does not model acknowledged in that device's committed intent. Lines the device generates for itself (certificates, the licence UDI, its self-signed trustpoint, AutoInstall's DHCP client-id) are the device's own and never count.</p></div></div>
+    <p>For each bound device: its captured configuration (its saved config at HEAD), parsed into intent and rendered back through this template, compared line by line with the capture. Approval needs AT LEAST ONE device that reproduces exactly, with every line the parser does not model acknowledged in that device's committed intent. Lines the device generates for itself (certificates, the licence UDI, its self-signed trustpoint, AutoInstall's DHCP client-id) are the device's own and never count.</p></div></div>
   {%- for r in c.results %}
   <div class="op-part tpl-dev"><h3>{{ r.device }}</h3><div>
     {{ tpl_device_result(r) }}</div></div>
@@ -181,7 +181,7 @@
   {%- if r.revoked %}
   <div class="op-part"><h3>Next</h3><div class="op-next">
     {%- for t in r.revoked %}
-    <div><a class="btn" data-op="approve-template" data-next-acts="template_approve" href="{{ url_for('templates_v2.page', list=op.list, approve=t) }}" hx-get="{{ url_for('templates_v2.check', list=op.list, path=t) }}" hx-target="#tpl-op" hx-swap="innerHTML">Approve {{ t }}…</a>{{ how('approve-template', compact=True, op='approving a template') }}<span class="muted">checks it on every bound device's golden before a deploy renders through it</span></div>
+    <div><a class="btn" data-op="approve-template" data-next-acts="template_approve" href="{{ url_for('templates_v2.page', list=op.list, approve=t) }}" hx-get="{{ url_for('templates_v2.check', list=op.list, path=t) }}" hx-target="#tpl-op" hx-swap="innerHTML">Approve {{ t }}…</a>{{ how('approve-template', compact=True, op='approving a template') }}<span class="muted">checks it on every bound device's saved config before a deploy renders through it</span></div>
     {%- endfor %}</div></div>
   {%- endif %}
 </section>

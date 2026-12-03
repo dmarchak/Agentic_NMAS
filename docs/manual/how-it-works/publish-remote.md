@@ -1,6 +1,6 @@
 # Publish to the remote: push and verify
 
-Each network's repository (its goldens, intent, templates and tags) lives on the host.
+Each network's repository (its saved configs, intent, templates and tags) lives on the host.
 Publishing copies its history to the network's own remote repository, so the record survives
 the host. Every commit hands itself to the push, a gate holds any push that would publish a
 secret nobody has agreed to publish, and a reader asks the remote itself whether it holds
@@ -47,13 +47,13 @@ it for a person.
 
 ## The publication gate {#gate}
 
-A push publishes every version of every golden, so the gate reads the whole history, not
+A push publishes every version of every saved config, so the gate reads the whole history, not
 only the current configuration. It looks for secrets in their secret positions: SNMP
 communities, account and enable passwords (which can be read back), and account and enable
 secret hashes (which cannot).
 
 - A value is **live** when it still serves as a secret: it sits in a secret position in a
-  current golden, or the credential store holds it. A value found only in older commits is
+  current saved config, or the credential store holds it. A value found only in older commits is
   **dead**.
 - Only **live values that can be read back** are gated. Dead values and hashes are counted
   and never gated.
@@ -151,8 +151,8 @@ repository's HEAD with the remote's branch (`git ls-remote`, through the reposit
 - **in sync**;
 - **ahead**: how many commits are not pushed, and the oldest with its age;
 - **held**: ahead, and the gate held the push, with its reason;
-- **tags not pushed**: the branch is in step and some of the tool's tags (baselines, goldens,
-  golden states) are not on the remote; a withdrawn baseline is left out;
+- **tags not pushed**: the branch is in step and some of the tool's tags (fleet snapshots, saved configs,
+  saved config states) are not on the remote; a withdrawn fleet snapshot is left out;
 - **no branch**: the remote has no such branch yet;
 - **remote ahead** or **diverged**: the remote holds commits this repository lacks;
 - **could not ask**: the remote did not answer within 10 seconds, or the read failed, with the

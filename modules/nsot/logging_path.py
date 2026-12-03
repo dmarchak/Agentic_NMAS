@@ -83,14 +83,14 @@ def trap_level(golden: str) -> dict:
     as IOS keeps the last), or IOS's default, informational, when it sets none."""
     found = _TRAP.findall(golden or "")
     if not found:
-        return {"level": LEVEL, "from": "IOS's default: its golden sets no logging trap"}
+        return {"level": LEVEL, "from": "IOS's default: its saved config sets no logging trap"}
     word = found[-1].lower()
     level = int(word) if word.isdigit() else (LEVEL_NAMES.index(word)
                                               if word in LEVEL_NAMES else None)
     if level is None or not 0 <= level <= 7:
-        return {"level": LEVEL, "from": f"IOS's default: its golden's 'logging trap {word}' "
+        return {"level": LEVEL, "from": f"IOS's default: its saved config's 'logging trap {word}' "
                                         "is not a level this test reads"}
-    return {"level": level, "from": "its golden"}
+    return {"level": level, "from": "its saved config"}
 
 
 def _golden(list_name: str, host: str) -> str:
@@ -112,12 +112,12 @@ def traps(list_name: str, hosts: list, golden=None) -> dict:
         try:
             text = golden(host)
         except Exception as exc:                          # noqa: BLE001
-            log.warning("logging path: %s's golden could not be read: %s", host, exc)
-            out[host] = {"level": LEVEL, "from": f"IOS's default: its golden could not be read "
+            log.warning("logging path: %s's saved config could not be read: %s", host, exc)
+            out[host] = {"level": LEVEL, "from": f"IOS's default: its saved config could not be read "
                                                  f"({exc})"}
             continue
         out[host] = (trap_level(text) if text else
-                     {"level": LEVEL, "from": "IOS's default: it has no committed golden"})
+                     {"level": LEVEL, "from": "IOS's default: it has no committed saved config"})
     return out
 
 

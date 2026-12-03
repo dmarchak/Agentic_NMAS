@@ -218,9 +218,9 @@ class TestTheRepeatIsSaid:
     def test_every_device_unchanged_since_the_baseline(self):
         items = self._what_not([_entry("r1"), _entry("s1")])
         first = items[0]
-        assert first["kind"] == "repeats" and first["target"] == "this baseline"
+        assert first["kind"] == "repeats" and first["target"] == "this fleet snapshot"
         assert "by operator@example.com (baseline/20261006T200000Z)" in first["text"]
-        assert "another Save All would record the same state" in first["text"]
+        assert "another Save all configs would record the same state" in first["text"]
 
     @pytest.mark.parametrize("entries, repeats, fleet", [
         ([_entry("r1"), _entry("s1", changed=True)], REPEATS, True),   # something changed

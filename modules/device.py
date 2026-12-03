@@ -182,8 +182,8 @@ def _goldens_presence(repo: str, inventory: str) -> dict:
         return {"state": "unreadable",
                 "why": f"its repository could not be read ({(err or '').strip()[:120] or rc})"}
     if rc == 0 and out.strip():
-        return {"state": "some", "why": f"{inventory}, and its repository holds goldens"}
-    return {"state": "none", "why": f"{inventory}, and its repository holds no golden"}
+        return {"state": "some", "why": f"{inventory}, and its repository holds saved configs"}
+    return {"state": "none", "why": f"{inventory}, and its repository holds no saved config"}
 
 
 class UnknownDeviceList(ValueError):

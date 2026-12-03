@@ -8,17 +8,17 @@
     deploy_job.start_restore, the code a device's own Restore runs. -#}
 {% block title %}Re-apply {{ tag }} · History · {{ brand.short }}{% endblock %}
 {% block main %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('v2.history_page', list=list_name, tab='baselines') }}">History › Baselines</a><span aria-hidden="true">/</span><span class="mono">{{ tag }}</span></nav>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('v2.history_page', list=list_name, tab='baselines') }}">History › Fleet snapshots</a><span aria-hidden="true">/</span><span class="mono">{{ tag }}</span></nav>
 <div class="page-head">
   <div class="page-title">
     <h1>Re-apply <span class="mono">{{ tag }}</span> {{ info('restore') }}</h1>
-    <p class="sub">Every device {{ list_name }}'s baseline holds, restored to it: its configuration and its intent from the baseline, one device at a time, each verified and rolled back alone. Merge-only: lines a device holds that the baseline lacks stay.</p>
+    <p class="sub">Every device {{ list_name }}'s fleet snapshot holds, restored to it: its configuration and its intent from the fleet snapshot, one device at a time, each verified and rolled back alone. Merge-only: lines a device holds that the fleet snapshot lacks stay.</p>
   </div>
 </div>
 <div class="tab-body">
 <section class="card apply" id="apply-preview">
 {%- if error %}
-  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not offered:</strong> {{ error }}. Nothing was planned or sent.{% if choose_baseline is defined and choose_baseline %} <a href="{{ url_for('v2.history_page', tab='baselines', list=list_name) }}" data-choose-baseline>Choose one on History › Baselines</a>{% endif %}</p></div>
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not offered:</strong> {{ error }}. Nothing was planned or sent.{% if choose_baseline is defined and choose_baseline %} <a href="{{ url_for('v2.history_page', tab='baselines', list=list_name) }}" data-choose-baseline>Choose one on History › Fleet snapshots</a>{% endif %}</p></div>
 {%- else %}
   <p class="tpl-counts">{% for s, n in counts.items() if n %}<span>{{ states[s][0] }} <strong>{{ n }}</strong></span>{{ ' · ' if not loop.last }}{% endfor %}{% if skipped %} · <span>left as they are <strong>{{ skipped | length }}</strong></span>{% endif %}</p>
   {%- if skipped %}
@@ -36,7 +36,7 @@
     {%- if s == 'needs_reason' %}<p><a data-op="restore" href="{{ url_for('device_v2.device', name=r.name, op='restore', moment=tag, list=list_name) }}">Restore {{ r.name }} to {{ tag }} on its own page…</a>{{ how('restore', compact=True, op='restore') }} <span class="muted">where each line needing a reason is given one</span></p>{% endif %}
     {%- if r.program %}<pre class="op-diff">{% for l in r.program %}{{ l }}
 {% endfor %}</pre>{% endif %}
-    {%- if r.residue %}<p class="muted small">{{ r.residue }} line(s) on {{ r.name }} that the baseline lacks stay as they are.</p>{% endif %}
+    {%- if r.residue %}<p class="muted small">{{ r.residue }} line(s) on {{ r.name }} that the fleet snapshot lacks stay as they are.</p>{% endif %}
     {%- if r.excluded %}<p class="muted small">Not re-applied (a device's own blocks): {{ r.excluded | join(', ') }}.</p>{% endif %}
     {%- if r.checks %}<ul class="op-gates">{% for g in r.checks %}<li>{{ badge(g.state, {'pass': 'ok', 'fail': 'danger'}.get(g.state, 'muted')) }}<span>{{ g.name }}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
   </details>

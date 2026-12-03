@@ -7,7 +7,7 @@ a lab, into the files a redeploy boots. A rotation changes the device and the to
 together; persist makes the device's startup configuration carry it; and every other copy
 has to be brought along, or it becomes the copy that locks someone out.
 
-![Where a device's credential lives: the device's running and startup configuration on the right; the tool's inventory, credential store and git repository on the left; the break-glass record on a person's laptop; and the golden-committed event a tool building a boot file elsewhere follows. A rotation moves the running configuration and the tool's record together, persist copies running to startup, and an export renews the break-glass record.](diagrams/credentials-lifecycle.svg)
+![Where a device's credential lives: the device's running and startup configuration on the right; the tool's inventory, credential store and git repository on the left; the emergency access backup on a person's laptop; and the golden-committed event a tool building a boot file elsewhere follows. A rotation moves the running configuration and the tool's record together, persist copies running to startup, and an export renews the emergency access backup.](diagrams/credentials-lifecycle.svg)
 
 ## Where it lives {#where}
 
@@ -26,18 +26,18 @@ In the tool:
 - **The credential store**: the device's own hash, under a key naming the network, the
   device and the reference (`user_<account>_secret`). Intent names the reference, never the
   value, so a deploy renders exactly the line the device holds.
-- **The repository**: the golden carries the hash line as captured. Every older golden and
-  every baseline carries the line of its own moment.
+- **The repository**: the saved config carries the hash line as captured. Every older saved config and
+  every fleet snapshot carries the line of its own moment.
 - **A staged copy**, only during a rotation: the new password, encrypted, written before
   anything is sent and removed only once the record is written.
 
 Away from the tool:
 
-- **The break-glass record**: a file sealed with a passphrase, kept on a person's laptop,
+- **The emergency access backup**: a file sealed with a passphrase, kept on a person's laptop,
   holding each device's credential and the application's key. It is how a person reaches a
   device when the tool cannot. It is current only until the next rotation.
 - **A boot file built elsewhere**, where a device boots from one (an emulator's startup
-  file, say): Mercury writes none. Every commit that changes a golden writes the *golden
+  file, say): Mercury writes none. Every commit that changes a saved config writes the *saved config
   committed* event (`<data>/events/golden-committed/<network>`, naming the devices), and the
   tool that builds such a file waits on it, so the file carries the current credential.
 
@@ -59,7 +59,7 @@ Rotation is one operation, run as a job that holds the device from start to fini
 5. **Record** (`commit`). Read: the running configuration, for the device's new hash.
    Sent: nothing. Recorded: the new password on this device's inventory row only (never a
    shared profile), the device's hash in the credential store, intent's reference, and the
-   golden with intent in one commit (`Source: rotation`). Only then is the staged copy
+   saved config with intent in one commit (`Source: rotation`). Only then is the staged copy
    removed.
 6. **Persist** (`device_startup_config`). Read: the startup configuration, after the save.
    Sent: the device's own save. Recorded: the outcome, in the rotation record that job
@@ -99,13 +99,13 @@ tool holds and reads two things: the startup configuration, and the running conf
 [Needs attention](needs-attention) draws each not-persisted device with Persist as its
 action.
 
-## The break-glass record after a rotation {#breakglass}
+## The emergency access backup after a rotation {#breakglass}
 
-The break-glass record is sealed off the host, so the tool cannot open it. What it can do is
+The emergency access backup is sealed off the host, so the tool cannot open it. What it can do is
 compare: every export logs a salted digest of each device's credential (never the value),
 and job health compares the newest export's digests with the credentials held now. When a
 device was rotated since the export, the network's record gets one row, naming every such
-device: "The break-glass record is out of date: N device(s) rotated since the last export
+device: "The emergency access backup is out of date: N device(s) rotated since the last export
 (…)", its detail "the record <made> holds an older credential for <devices>", and its action
 **Export it on Credentials…**. Export again after every rotation, and verify the copy on the
 machine that keeps it: the host logs that an export was made, never where the file went. The
@@ -119,13 +119,13 @@ been opened offline for 90 days (the drill). See [Break-glass export](breakglass
   the value.
 - **A restore is held to the same rule**, and to one more: a secret the chosen moment had
   and the device no longer has (an old community, a removed account) is held back until a
-  person authorises it with a reason. So a baseline older than a rotation can still be
+  person authorises it with a reason. So a fleet snapshot older than a rotation can still be
   re-applied for everything else, and is judged unusable for the devices it would rewrite
-  (see [How a baseline is earned](baselines#decay)).
+  (see [How a fleet snapshot is earned](baselines#decay)).
 
 ## What rotation does not do
 
 - It does not rotate a shared credential profile: only the one device's row changes.
-- It does not touch the break-glass record. That is a person's export.
+- It does not touch the emergency access backup. That is a person's export.
 - It does not revert the device for a failure to update a copy: only a failed fresh login
   reverts.

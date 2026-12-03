@@ -320,17 +320,17 @@ def run_card(st: dict, list_name: str, *, q: str = "") -> dict:
                        search=("v2.profile_apply_job", {"job": st["job"]}),
                        search_target="#apply-job",
                        q=q, final={"name": "Commit", "state": "done", "detail": "",
-                                   "words": "the batch's goldens and receipts are committed"})
+                                   "words": "the batch's saved configs and receipts are committed"})
     rows = _live_rows(st, list_name)
     running = st.get("state") == "running"
     left = any(r["group"] in ("running", "waiting") for r in rows)
     final = {"name": "Commit",
              "detail": "not started" if running and left else ("running" if running else "done"),
              "state": "waiting" if running and left else ("running" if running else "done"),
-             "words": ("waits for every device's turn, then one golden commit for the batch and "
+             "words": ("waits for every device's turn, then one saved config commit for the batch and "
                        "each device's receipt" if running and left else
-                       "committing the batch's goldens and receipts now" if running else
-                       "the batch's goldens and receipts are committed")}
+                       "committing the batch's saved configs and receipts now" if running else
+                       "the batch's saved configs and receipts are committed")}
     return RS.card(rows, label=f"Applying {len(rows)} devices", final=final, q=q,
                    search=("v2.profile_apply_job", {"job": st.get("job", "")}),
                    search_target="#apply-job",
@@ -428,7 +428,7 @@ def waves_card(st: dict, list_name: str, *, results=None, label: str, key: str, 
     if not st or not st.get("order"):
         return None
     last = {"name": f"{unit[:1].upper()}{unit[1:]}s", "state": "done", "detail": "",
-            "words": f"each {unit} committed its goldens and receipts as it ended"}
+            "words": f"each {unit} committed its saved configs and receipts as it ended"}
     waves = st.get("waves") or []
     named = {d: words for words, devices in waves for d in devices}
     running = st.get("state") == "running"
@@ -454,7 +454,7 @@ def waves_card(st: dict, list_name: str, *, results=None, label: str, key: str, 
         "detail": f"{n + 1} of {len(waves)}" if waves else "",
         "words": (f"settling before {at}" if st.get("wave_state") == "settling"
                   else f"running {at}")
-        + f"; each {unit} commits its goldens and receipts as it ends"}
+        + f"; each {unit} commits its saved configs and receipts as it ends"}
     return RS.card(rows, label=f"{label}: {len(rows)} devices", final=final, q=q, key=key,
                    search=search, search_target=search_target)
 

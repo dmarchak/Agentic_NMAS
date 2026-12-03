@@ -87,7 +87,7 @@ STEPS = (("take", "Take the approved proposal, once"),
          ("intent", "Check each fixed unit is at intent"),
          ("reset", "Send the measured process reset the fix needs, still holding the device"),
          ("saved", "Saved to startup once verified, the device released"),
-         ("golden", "Read the device again against its new golden"),
+         ("golden", "Read the device again against its new saved config"),
          ("symptom", "Read the symptom again"),
          ("record", "Record the outcome and close the incident"))
 #: Each step in two to four words, for its column on the stepper (the operator, 2026-11-11:
@@ -96,7 +96,7 @@ STEPS = (("take", "Take the approved proposal, once"),
 STEP_LABELS = {"take": "Take proposal", "stops": "Check stops", "read": "Read {device}",
                "plan": "Recompute program", "authorise": "Carry reasons", "apply": "Apply",
                "intent": "Check intent", "reset": "Reset process", "saved": "Save startup",
-               "golden": "Check golden", "symptom": "Read symptom", "record": "Record"}
+               "golden": "Check saved config", "symptom": "Read symptom", "record": "Record"}
 DECLINED = "declined"
 #: A reason's shape (`authorisation.MIN_WORDS`, `MIN_CHARS`): never its quality.
 REASON_WORDS = 3
@@ -607,7 +607,7 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
     golden = src.golden(device, dev)
     held["golden_before"] = golden.get("commit") or ""
     if golden.get("state") != "at_intent" or not golden.get("text"):
-        return refuse("plan", f"{device}'s golden is not at its intent now ("
+        return refuse("plan", f"{device}'s saved config is not at its intent now ("
                               f"{golden.get('words') or golden.get('state')})")
     platform = src.platform(device, dev)
     intended = src.intended(device, platform)
@@ -787,7 +787,7 @@ def withdraw(network: str, decision: dict, read: dict, *, how: str, now: float =
     bound = (f"it was bound to {device} as read at {decision.get('at') or 'an unrecorded time'}"
              f" (departure {decision.get('departure') or 'none'})")
     if how == "at_intent":
-        words = (f"withdrawn: {device} read back at its golden, which matches its intent, at "
+        words = (f"withdrawn: {device} read back at its saved config, which matches its intent, at "
                  f"{read.get('at')}, so nothing is left to fix; {bound}")
     else:
         words = (f"withdrawn: {device} changed since it was proposed (read at {read.get('at')}, "

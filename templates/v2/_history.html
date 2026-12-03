@@ -47,7 +47,7 @@
   {%- elif not h.events and not h.errors and (before or on) %}
   <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %}. <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
   {%- elif not h.events and not h.errors %}
-  <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} yet: no golden, no intent commit, no deploy.</p>
+  <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} yet: no saved config, no intent commit, no deploy.</p>
   {%- elif before or on %}
   <p class="muted small hist-count">Showing the {{ h.events | length }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %} · <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
   {%- elif (h.total or 0) > h.events | length %}

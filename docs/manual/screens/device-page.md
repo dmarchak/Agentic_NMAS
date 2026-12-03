@@ -13,8 +13,8 @@ Actions lists the operations on the device.
 
 ## Actions {#actions}
 
-Everything is under **Actions**, one menu, Plan a deploy first: Plan a deploy, Capture, Seed
-intent, Restore from, Remove lines (Mode B),
+Everything is under **Actions**, one menu, Plan a deploy first: Plan a deploy, Save running config,
+Start intent from saved config, Restore from, Remove lines,
 Revert intent, Retry rolled-back change, Rotate credential, Persist, Run a privileged command,
 Reload and Retire. Every action runs here: the menu holds its items and nothing else. Revert
 intent and Retry rolled-back change are offered only while a rollback blocks a change on the
@@ -28,7 +28,7 @@ name, and never queues it. **Check drift now** and **Diagnose** stay offered: th
 The banner goes and the items return by themselves when the run ends. **An observe-only device** (NetBox's rendered config context sets
 `mercury.management` to `observe`) is read, captured and drift-reported, and offered nothing
 that changes it: the menu's note names the state and where NetBox set it ("observe (the
-device's local config context)"), and Plan a deploy, Restore from, Remove lines (Mode B),
+device's local config context)"), and Plan a deploy, Restore from, Remove lines,
 Rotate credential, Persist and Run a privileged command are greyed, each saying why on hover;
 every one of them is refused by the server too, naming the key. **Reload** opens its card, and
 the card's first gate, "Mercury may change it", fails on an observe-only device: observe means
@@ -36,21 +36,21 @@ Mercury changes nothing on it, its running state included (a router's reload tak
 serves). To reload one through Mercury, set it to manage in NetBox first, on its record. No
 onboarding is accepted at an observe-only device's management address either (its primary IPv4
 or IPv6, or its out-of-band address), whatever name it is given. **A host** (its role's
-`mercury_kind` is `host`, a Linux host Mercury manages services on) is offered no Capture or
-Seed intent either: it has no golden. **Capture runs here**: its card takes the place of the
-tab you were on, reads the device, and shows what its golden would become, against the golden
+`mercury_kind` is `host`, a Linux host Mercury manages services on) is offered no Save running config or
+Start intent from saved config either: it has no saved config. **Save running config runs here**: its card takes the place of the
+tab you were on, reads the device, and shows what its saved config would become, against the saved config
 now and against committed intent, with the checks and the confirm bound to that read; once you
 record it, the same card shows the commit, who and when (the read's timings on hover), what is
-still true against intent, and what to do next. **Persist and Rotate run here too**: Persist's card says what the save sends and then reads, what it will not do, its operands and checks, and after the save whether the startup config carries the credential; Rotate's reads the account's line, shows the plan with the new password never shown, and after the confirm waits for the rotation and draws its result with the one next step. **Plan a deploy runs here as well**: its card shows the exact program from committed intent, each dangerous line waiting on your stated reason, the lines left on the device (tick one to remove it, Mode B, with its own reason), what will not happen, the operands and checks, and the confirm bound to that program. While it runs, the card shows the pipeline's stages (done with their times, the one running with what it waits on); after, the result from its receipt, and if verify failed and rolled back, its two ways out (Revert intent, Retry with a reason). **Restore from runs here**: its card lists the moments the device can be restored from (its golden now, its older goldens and the baselines holding it, each with the message recorded with it and its credential state), then the chosen moment's program, each line waiting on your stated reason (a dangerous line, an account the moment adds back), what stays on the device, the operands and checks, and the confirm bound to that program; it runs as a job, as the deploy does. **Revert intent and Retry rolled-back change run here**, offered only while a rollback's block stands on the device (otherwise each row says why): Revert's card starts on the commit the rollback undid, shows the intent document after the revert, what it will not do (nothing is sent to the device) and the confirm bound to that commit; Retry's shows the blocked program and offers its confirm once you state why the change was right after all, recorded as you say it. **Remove lines (Mode B)** opens the deploy's card at its lines left on the device, highlighted, because removals are made as part of a deploy: tick the lines to remove there, and anything intent adds is sent with them. A device holding nothing removable opens nothing: the row says so in place. A row stays open and busy on itself until its card arrives, and a click made while the page is still loading is kept and carried out once it has. A card refused because another operation holds the device says who, and reads again when the tool announces that operation finished; a Rotate card freed by a rotation that ran meanwhile shows that rotation's result, never a second offer to rotate. Cancel or Close puts the tab back. **A Capture, Rotate, Plan a deploy, Restore or Reload you left running opens again here** (a Capture's preview too, once its read is done and you have not seen it): the page opened while one runs on the device, or after one finished that you have not seen, shows its card in place of the tab, saying it was reopened and when, whether you came from the top bar's In progress chip, a bookmark or the Devices list ([What is running now](getting-started#in-progress)). **Seed intent runs here**: its card shows the intent document that would be committed (the first lines of the change, the whole document one click below), whether the template reproduces the device (a line it does not model is named, and blocks a deploy until modelled or acknowledged), the device's own lines (its self-signed trustpoint, certificate bodies and licence UDI, never blocking and never intent), and the confirm bound to the seed; after it, what stays true and the Intent tab or a deploy plan as next steps. **Retire runs here**: its card asks why, lists what retire changes in order, what is generated and so dropped (with when), what survives (with how each is removed) and its checks, and refuses until a break-glass export holds the device's current credential, pointing at Credentials; after it, the result says what was dropped and what is still to remove, and the device's address shows its retired record from then on. **Run a privileged command… runs here** (Tier 2): its card offers clear counters and clear arp-cache on one of the device's own interfaces (the management one never offered), clear logging and undebug all, reads the before-state, and confirms with your reason; the result shows before and after and the verdict ([Run a privileged command](privileged)). **Reload… runs here**: its card reads the device and draws five checks by name (it boots what it runs, its golden and intent, startup carries Mercury's credential, the boot image, nothing holds it) with what else Mercury loses reach to while it restarts shown first; you confirm with a reason; the run declares its planned-restart window before anything is sent, then reloads, waits and checks it came back running what it ran, on the one stepper ([Reload a device](reload)). Every action under Actions runs here. How each works:
-[Deploy a change](deploy), [Capture and Save All](capture), [Remove lines (Mode B)](removal),
-[Persist](persist), [Rotate a credential](rotate), [Seed intent](seed),
-[Restore and re-apply a baseline](restore), [Revert or retry after a rollback](revert-retry),
+still true against intent, and what to do next. **Persist and Rotate run here too**: Persist's card says what the save sends and then reads, what it will not do, its operands and checks, and after the save whether the startup config carries the credential; Rotate's reads the account's line, shows the plan with the new password never shown, and after the confirm waits for the rotation and draws its result with the one next step. **Plan a deploy runs here as well**: its card shows the exact program from committed intent, each dangerous line waiting on your stated reason, the lines left on the device (tick one to remove it, with its own reason), what will not happen, the operands and checks, and the confirm bound to that program. While it runs, the card shows the pipeline's stages (done with their times, the one running with what it waits on); after, the result from its receipt, and if verify failed and rolled back, its two ways out (Revert intent, Retry with a reason). **Restore from runs here**: its card lists the moments the device can be restored from (its saved config now, its older saved configs and the fleet snapshots holding it, each with the message recorded with it and its credential state), then the chosen moment's program, each line waiting on your stated reason (a dangerous line, an account the moment adds back), what stays on the device, the operands and checks, and the confirm bound to that program; it runs as a job, as the deploy does. **Revert intent and Retry rolled-back change run here**, offered only while a rollback's block stands on the device (otherwise each row says why): Revert's card starts on the commit the rollback undid, shows the intent document after the revert, what it will not do (nothing is sent to the device) and the confirm bound to that commit; Retry's shows the blocked program and offers its confirm once you state why the change was right after all, recorded as you say it. **Remove lines** opens the deploy's card at its lines left on the device, highlighted, because removals are made as part of a deploy: tick the lines to remove there, and anything intent adds is sent with them. A device holding nothing removable opens nothing: the row says so in place. A row stays open and busy on itself until its card arrives, and a click made while the page is still loading is kept and carried out once it has. A card refused because another operation holds the device says who, and reads again when the tool announces that operation finished; a Rotate card freed by a rotation that ran meanwhile shows that rotation's result, never a second offer to rotate. Cancel or Close puts the tab back. **A Save running config, Rotate, Plan a deploy, Restore or Reload you left running opens again here** (a Save running config's preview too, once its read is done and you have not seen it): the page opened while one runs on the device, or after one finished that you have not seen, shows its card in place of the tab, saying it was reopened and when, whether you came from the top bar's In progress chip, a bookmark or the Devices list ([What is running now](getting-started#in-progress)). **Start intent from saved config runs here**: its card shows the intent document that would be committed (the first lines of the change, the whole document one click below), whether the template reproduces the device (a line it does not model is named, and blocks a deploy until modelled or acknowledged), the device's own lines (its self-signed trustpoint, certificate bodies and licence UDI, never blocking and never intent), and the confirm bound to the seed; after it, what stays true and the Intent tab or a deploy plan as next steps. **Retire runs here**: its card asks why, lists what retire changes in order, what is generated and so dropped (with when), what survives (with how each is removed) and its checks, and refuses until a break-glass export holds the device's current credential, pointing at Credentials; after it, the result says what was dropped and what is still to remove, and the device's address shows its retired record from then on. **Run a privileged command… runs here** (Tier 2): its card offers clear counters and clear arp-cache on one of the device's own interfaces (the management one never offered), clear logging and undebug all, reads the before-state, and confirms with your reason; the result shows before and after and the verdict ([Run a privileged command](privileged)). **Reload… runs here**: its card reads the device and draws five checks by name (it boots what it runs, its saved config and intent, startup carries Mercury's credential, the boot image, nothing holds it) with what else Mercury loses reach to while it restarts shown first; you confirm with a reason; the run declares its planned-restart window before anything is sent, then reloads, waits and checks it came back running what it ran, on the one stepper ([Reload a device](reload)). Every action under Actions runs here. How each works:
+[Deploy a change](deploy), [Save running config and Save all configs](capture), [Remove lines](removal),
+[Persist](persist), [Rotate a credential](rotate), [Start intent from saved config](seed),
+[Restore and re-apply a fleet snapshot](restore), [Revert or retry after a rollback](revert-retry),
 [Run a privileged command](privileged), [Reload a device](reload), [Retire a device](retire).
 
-A device whose SSH host key changed is re-keyed on its page: **Re-key…** on the Actions menu,
+A device whose SSH host key changed has its new key accepted on its page: **Accept new host key…** on the Actions menu,
 offered only while {{product}} holds a key the device answered with and it refused (otherwise
-it says why), Needs attention's row, and a Reload's **Review the new key** each open the Re-key
-card in place of the tab ([Re-key a device](rekey)). A device whose last reload ended not
+it says why), Needs attention's row, and a Reload's **Review the new key** each open the
+new-key card in place of the tab ([Accept a device's new SSH host key](rekey)). A device whose last reload ended not
 verified offers **Verify again…** on the same menu, after Reload… (otherwise it says why), as
 its Needs attention row does: it opens the Reload card's offer ([Reload a device](reload)).
 **Declare a fault drill…**, after Diagnose…, offered whenever no drill is open (it sends nothing), declares BEFORE
@@ -80,11 +80,11 @@ section of its own, its answer beside the heading (**matches**, **departs** or *
 then the check's words, the lines that differ, and, for a drifted device, what to do. It is drawn
 there once; the other checks follow under **Checks**.
 
-What the tool knows about the device, each fact with where it came from: its last golden, its
+What the tool knows about the device, each fact with where it came from: its last saved config, its
 intent state (the state the Devices list shows for it, from its last measurement, or "intent
 changed since measured" when its intent, the profile or the template library has moved since),
 whether it is answering, the monitoring profile it inherits, and its checks: **Since last
-capture** (the drift check's), **Intent** (whether its golden matches its intent now), **Reboot-safe** (whether the hourly
+capture** (the drift check's), **Intent** (whether its saved config matches its intent now), **Reboot-safe** (whether the hourly
 startup check found its startup config carrying its credential, or, when a Persist or save read
 startup back after that check's run, what that read-back found, naming both and their times), **Credential** (how long since
 Mercury last rotated it, or "never rotated by Mercury", and when its profile's rotation policy
@@ -93,8 +93,8 @@ takes Default's monitoring profile, the profile line does not yet name Default's
 gap, registered to be built).
 
 **Since last capture** is the network's last drift run's word on the device, the device
-against its golden, named for what it compares (a golden is the record of its last capture):
-unchanged at the last run, skipped, or changed, with how many lines it differs from its golden
+against its saved config, named for what it compares (a saved config is the record of its last capture):
+unchanged at the last run, skipped, or changed, with how many lines it differs from its saved config
 by. It never says whether the device is right: that is **Intent**. When its last capture took
 in a change made outside Mercury that departs from intent by a line no rule explains, the row
 says so and is a warning, never a pass: "unchanged at the last run, but its last capture
@@ -102,17 +102,17 @@ says so and is a warning, never a pass: "unchanged at the last run, but its last
 not on the device, 1 line on the device not in intent): changed out-of-band, by console per SYS-5-CONFIG_I; it is not at its intent (see Intent)" (how it was
 changed is the device's own log line, kept with the capture; see
 [Drift](drift#out-of-band)). A drift record that cannot be read says **unreadable** with the
-reason: whether the device is at its golden is then not known, which is neither unchanged nor
+reason: whether the device is at its saved config is then not known, which is neither unchanged nor
 "no drift run recorded". A changed row opens, in place, onto three parts, read when you open it
 (nothing is read from the device):
 
-- **The lines**: the difference the drift run kept, its golden (`-`) against what it ran (`+`),
+- **The lines**: the difference the drift run kept, its saved config (`-`) against what it ran (`+`),
   every line masked as every other screen masks configuration (a value in a secret's position
   reads `<redacted:…>`; how many lines carry one is said). The run that kept them is named, and
   when the last run counted a different number of lines the part says the device may have moved
   since: the drift queue keeps the first run's difference while its item waits. Once the item
   is withdrawn, closed or expired (48 hours), the lines are not kept, and the part says why.
-- **What its log says**: the device's own lines since its golden was recorded (at most 30 days
+- **What its log says**: the device's own lines since its saved config was recorded (at most 30 days
   back, newest first, 50 at most) in which it was configured (`%SYS-5-CONFIG_I`,
   `%SYS-5-CONFIG_P`, a logged command) or restarted (`%SYS-5-RESTART`, `%SYS-5-RELOAD`), each
   at the time Mercury received it, the device's own time on hover (a clock IOS marks as not set
@@ -120,12 +120,12 @@ reason: whether the device is at its golden is then not known, which is neither 
   days), never asked of Loki when the row opens; while the reader is still reading back the part
   says from when it holds them. Loki not answering is "Couldn't load", never "no lines"; the
   Logs tab has every line.
-- **What to do**: keep it (**Capture**, its golden becomes what it runs), put intent back
-  (**Plan a deploy…**) or remove lines (**Remove lines (Mode B)…**), each opening the device
-  page's own card as the Actions menu does. A deploy is planned against the golden, and a
+- **What to do**: keep it (**Save running config**, its saved config becomes what it runs), put intent back
+  (**Plan a deploy…**) or remove lines (**Remove lines…**), each opening the device
+  page's own card as the Actions menu does. A deploy is planned against the saved config, and a
   drifted device has moved since it, so capture first: a deploy planned before is refused at
-  apply with nothing sent ([Deploy a change](deploy), [Capture and Save All](capture),
-  [Remove lines (Mode B)](removal)).
+  apply with nothing sent ([Deploy a change](deploy), [Save running config and Save all configs](capture),
+  [Remove lines](removal)).
 
 **Intent** names the lines on the device that intent lacks and the lines in intent the device
 lacks, masked. Where a rule explains some of them, the row says so after its lines, each class
@@ -134,14 +134,14 @@ configuration; 1 line: not explained by a rule"). Where no rule explains any of 
 says **No rule explains this difference**, so a departure nothing accounts for is never read as
 one a rule does. The rules: VLAN lines intent has on a switch
 whose VTP mode is server or client (such a switch keeps its VLANs in its VLAN database and never
-prints them, so its golden cannot hold them; the mode is read from the golden's capture header
+prints them, so its saved config cannot hold them; the mode is read from the saved config's capture header
 or its `vtp mode` line, and when neither says, the VLAN lines stay unexplained); a section
 holding the same lines in another order (in an access list or route map that order is a real
 change); a line Mercury does not model, said with where it is carried: verbatim in intent's
-not-modelled list, or only in the device's golden (a line on the device that intent does not
-carry at all, kept by adding it to intent's not-modelled list or removed in a Mode B plan); and
+not-modelled list, or only in the device's saved config (a line on the device that intent does not
+carry at all, kept by adding it to intent's not-modelled list or removed in a Remove lines plan); and
 the device's own self-signed certificate. A class explains a difference and never clears it: the row stays a
-departure until the golden matches intent. Whether a VTP switch has a VLAN is read with
+departure until the saved config matches intent. Whether a VTP switch has a VLAN is read with
 `show vlan id <N>` in [Show commands](show-commands).
 
 ## Intent {#intent}
@@ -154,17 +154,18 @@ commit with your reason. Nothing is sent to the device until you plan a deploy. 
 intent is only onboarding's bootstrap has no Edit: seed it first. See
 [Edit a device's intent](edit-intent).
 
-**Where each value comes from.** When the network has committed intent layers the device
-takes (a network layer, and each site, role and tag layer its inventory gives it, merged in
-that order with the device's own last, which wins), the tab names those layers, each with the
-commit that last changed its file, and a table of every value a layer supplies (**From**
+**Where each value comes from.** When the network has committed shared settings the device
+takes (the network's, and each site's, role's and tag's its inventory gives it, merged in
+that order with the device's own last, which wins), the tab names those shared settings, each
+with the commit that last changed its file, and a table of every value they supply (**From**
 "tag blind-lab") and each of the device's own values that overrides one ("this device
 (overrides network: …)"). Every other value is the device's own, in the document below; Edit
-writes there, never in a layer. What a template renders and a deploy sends is the layers
-merged with the device's own. Two layers of one rank that set one value differently cannot be
-merged: the tab says so, naming the value, and nothing renders for the device until one of
-them changes. With no layer, the tab is as it was. The **Secret references** card lists a
-reference a layer supplies beside the device's own, and **Set value…** sets it for this device.
+writes there, never in shared settings. What a template renders and a deploy sends is the
+shared settings merged with the device's own. Two shared settings of one rank that set one
+value differently cannot be merged: the tab says so, naming the value, and nothing renders for
+the device until one of them changes. With none, the tab is as it was. The **Secret
+references** card lists a reference shared settings supply beside the device's own, and
+**Set value…** sets it for this device.
 
 A document laid out by hand cannot be patched, so the tab says "This document is
 hand-formatted" above it and offers **Normalise the formatting…**: the editor opens on
@@ -220,9 +221,9 @@ there, with **Back to the newest** above the records. **Jump to** a day and **Go
 at the end of that day (UTC; `on=`), keeping the kind chosen. Paging works as on the History
 page: [Load more and Jump to](history#timeline).
 
-Above the records, one click chooses a kind: **All**, **Goldens**, **Intent**, **Deploys and
+Above the records, one click chooses a kind: **All**, **Saved configs**, **Intent**, **Deploys and
 restores**, **Measured, unchanged** or **Restarts**. The kind is chosen before the newest 50 are
-cut, so the device's goldens are all reachable under **Goldens** even when a daily Save All has
+cut, so the device's saved configs are all reachable under **Saved configs** even when a daily Save all configs has
 written a newer "measured" row every day since. The choice is part of the page's address
 (`?tab=history&kind=golden`), so it survives a reload and can be shared, and the link to the
 History page carries it. A kind with no record for the device says so ("No record of the kind
@@ -233,8 +234,8 @@ It holds every record the tool keeps about the device:
 
 | Kind | What it is |
 |---|---|
-| golden | a golden commit, naming its workflow (capture, save, deploy, restore) and who |
-| measured | a save that read the device and found its golden unchanged |
+| saved config | a saved config commit, naming its workflow (capture, save, deploy, restore) and who |
+| measured | a save that read the device and found its saved config unchanged |
 | intent | an intent commit, with who and which operation made it |
 | receipt | a deploy, restore, removal or rollback, with its result |
 | restart | a restart, planned or not, with the device's own reason |
@@ -251,7 +252,7 @@ It holds every record the tool keeps about the device:
 | show commands | a Show commands run that read it |
 | heartbeat | its heartbeat alert rule re-measured |
 | approval | a queued action approved or rejected |
-| break-glass | a break-glass record exported that holds this device (the row names how many devices it holds) |
+| break-glass | an emergency access backup exported that holds this device (the row names how many devices it holds) |
 | cut off | an operation whose process ended mid-run, found when the hold was cleared |
 | self-healing | a decision, heal or action on it, with Open the card and Open the incident |
 | diagnosis | a diagnosis that read it |
@@ -261,7 +262,7 @@ It holds every record the tool keeps about the device:
 A record that could not be read is said above the timeline: the timeline lacks it, which is
 not the same as nothing having happened. On a network with no repository yet, the tab says so
 once instead ("No repository yet: the network's first commit makes it"), naming the device's
-records the repository will hold: its golden and intent histories and its measured saves.
+records the repository will hold: its saved config and intent histories and its measured saves.
 
 Each entry is one line: when, its kind, its device or devices, what, any marks (corrected, acknowledged, crash file, record known
 wrong, failed) and who. Open it for the full record underneath: the reason, each step and its
@@ -301,7 +302,7 @@ that the device is configured for everything the network uses; or, when the netw
 monitoring profile supplies something it lacks, **Apply monitoring profile…**, which opens the
 preview of exactly what would be sent ([Apply a monitoring template](monitoring-templates));
 or why the profile cannot be applied. Under it, each integration the network uses and what the
-device's committed golden holds for it (Coverage's own cells, in words): configured, missing,
+device's committed saved config holds for it (Coverage's own cells, in words): configured, missing,
 excluded with why, not applicable. Below it, the panels of the device dashboard that select this
 device, drawn here, with the same range controls as Monitoring's Dashboards. A panel that does not apply (telemetry on a switch that
 streams none) is folded, with why. A panel folded by a rule about the device's model is
@@ -340,7 +341,7 @@ The device's NetBox record, and who owns it: {{product}} created it, {{product}}
 person's. {{product}}'s recorded writes to it are listed, and **Open in NetBox** opens the
 record there. A device NetBox does not hold says so.
 
-Below the record, whether NetBox holds what the device's committed golden describes, as the
+Below the record, whether NetBox holds what the device's committed saved config describes, as the
 reader last compared them (with when): "NetBox holds less than edge1's committed
 configuration: 1 interface, 2 addresses, 1 cable to add", with **What NetBox lacks** listing
 each one. Otherwise it says NetBox holds them, or why it is not known (NetBox not configured,
@@ -412,7 +413,7 @@ which tier it is in and where to go instead, and **Run** stays off; a `send log`
 3 brings a reason field under the box, and **Run** stays off until the reason has three words
 (the reason is recorded with the read and shown beside its answer); a command known to be heavy (`show tech-support`, `show logging`
 unfiltered) says what it costs. **Run** reads the device now, busy on itself until the answer
-arrives, which appears in place: masked as a golden is, with how long it took, and who and
+arrives, which appears in place: masked as a saved config is, with how long it took, and who and
 when on hover. An answer longer than the network's cap is kept to the cap and says it was cut.
 A discovery device (one Mercury has no driver for and only reads) is asked only what its own
 discovery capture list holds, each command whole, never Tier 1's reads ([how a read is

@@ -8,14 +8,14 @@ engine every batch deploy runs: one preview of every chosen device's program and
 confirmed once; then the canary and every wave run by themselves, the first failure rolled back
 and the run stopped, the team told. Board R, provisional, operator review pending.
 
-![The read-only account's rollout (board R). Add the read-only account committed it to each device's intent; the rollout deploys that intent through the batch deploy's engine. The preview sends nothing: each chosen device's program comes from the deploy's own plan, masked, in one order (the canary alone, then waves, then each device carrying Mercury's management path last, after every device reached through it) with its options, under one hash, which you confirm once. Then the run goes by itself: each device held, sent, verified, probed signed in as the read-only account, and saved to startup; the settle waited between waves; a pause after the canary only when you chose one. The first failure, a failed probe included, is rolled back, stops the rest and tells the team. Each device's receipt and golden are recorded.](diagrams/read-account-rollout.svg)
+![The read-only account's rollout (board R). Add the read-only account committed it to each device's intent; the rollout deploys that intent through the batch deploy's engine. The preview sends nothing: each chosen device's program comes from the deploy's own plan, masked, in one order (the canary alone, then waves, then each device carrying Mercury's management path last, after every device reached through it) with its options, under one hash, which you confirm once. Then the run goes by itself: each device held, sent, verified, probed signed in as the read-only account, and saved to startup; the settle waited between waves; a pause after the canary only when you chose one. The first failure, a failed probe included, is rolled back, stops the rest and tells the team. Each device's receipt and saved config are recorded.](diagrams/read-account-rollout.svg)
 
 ## Where it is {#where}
 
 On **Credentials › Profiles**, the card **Read-only account on the devices**: **Roll it out…**
 beside **Add the read-only account…**, and the same form under an Add's result. Choose the
 **Network**; the devices it offers, each ticked, are those whose committed intent names the
-account and whose golden does not hold it yet (the coverage as last read). Untick any to leave
+account and whose saved config does not hold it yet (the coverage as last read). Untick any to leave
 out. Choose the **Canary** (one of them; by default the first the plan sends to), **Then
 waves of** (four by default, at most fifty), **Settle between waves (seconds)** (none by
 default) and whether to **Pause after the canary for my Continue** (off by default).
@@ -26,7 +26,7 @@ reopens this card where you left it.
 
 ## The preview {#preview}
 
-1. `preview`. Read: each chosen device's committed intent, its golden and its template, through
+1. `preview`. Read: each chosen device's committed intent, its saved config and its template, through
    the deploy's own plan, and the Topology read. Sent: nothing. Recorded: nothing. It runs as a
    job, and the card redraws when it ends. Each device's program is its exact lines, masked;
    a program holding lines besides the account's (intent committed earlier and not yet
@@ -83,8 +83,8 @@ reopens this card where you left it.
    (the pipeline's own rollback), the run stops, every device after it is named not started,
    and the team is told once, through the network's Who is told. **Preview the rollout
    again…** starts a new preview.
-7. `record`. Each device's receipt, whatever happened, and its golden committed after its
-   save, both on its History. The coverage reads again when the goldens are committed.
+7. `record`. Each device's receipt, whatever happened, and its saved config committed after its
+   save, both on its History. The coverage reads again when the saved configs are committed.
 
 Every press needs a verified person: the confirm and a Continue are deploys. A server restart
 loses a running or paused run's place (it is held in this server's memory): what it did is in

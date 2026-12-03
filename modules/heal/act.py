@@ -124,7 +124,7 @@ STEPS = (("take", "Take the heal decision, once"),
          ("record", "Record the outcome: Fixed rests on verify and closes the incident; any "
                     "other outcome leaves it open, said"),
          ("saved", "After Fixed: save to startup"),
-         ("commit", "After Fixed: read the whole configuration and commit the golden from it"),
+         ("commit", "After Fixed: read the whole configuration and commit the saved config from it"),
          ("golden", "After Fixed: read the device again, its own read, against its new "
                     "golden"))
 #: Each step in two to four words, for its column on the stepper (the operator, 2026-11-11:
@@ -133,7 +133,7 @@ STEPS = (("take", "Take the heal decision, once"),
 STEP_LABELS = {"take": "Take decision", "stops": "Check stops", "read": "Read {device}",
                "plan": "Recompute program", "authorise": "Authorise removals",
                "apply": "Apply", "intent": "Check intent", "symptom": "Read symptom",
-               "saved": "Save startup", "commit": "Commit golden", "golden": "Check golden",
+               "saved": "Save startup", "commit": "Commit saved config", "golden": "Check saved config",
                "record": "Record"}
 #: The tail (the operator's decisions (a) and (b), 2026-11-16): the steps after Fixed, each
 #: drawn under it with its state; a failure or a mismatch flags the incident (`tail_of`),
@@ -272,7 +272,7 @@ class Sources:
         rec = goldens._golden_record((dev or {}).get("ip", ""), self.network)
         if not rec.get("text"):
             return {"state": "unknown", "changed_lines": 0,
-                    "error": rec.get("refused") or "no committed golden could be read"}
+                    "error": rec.get("refused") or "no committed saved config could be read"}
         text, error = self.read(dev)
         if not text:
             return {"state": "unknown", "changed_lines": 0,
@@ -748,7 +748,7 @@ def _moved(decision: dict, units: list, prog: dict, departure: str) -> str:
     parts = []
     if departure != (decision.get("departure") or ""):
         parts.append(f"the departure (decided {decision.get('departure') or 'none'}, now "
-                     f"{departure or 'none: at its golden'})")
+                     f"{departure or 'none: at its saved config'})")
     decided = sorted(u.get("id") or "" for u in decision.get("units") or [])
     now = sorted(u.get("id") or "" for u in units)
     if decided != now:
@@ -784,7 +784,7 @@ def _records(network: str, decision: dict, result: dict, src, held: dict, now: f
            "receipt": (f"the deploy receipt naming decision {decision['id']}" if report
                        else "none: nothing reached the deploy's apply"),
            "recheck": (f"{recheck.get('result')}: {recheck.get('words')}" if recheck
-                       else "not read: the heal did not reach its golden re-check")}
+                       else "not read: the heal did not reach its saved config re-check")}
     pol = decision.get("policy") or {}
     until = ""
     try:
@@ -1162,7 +1162,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
     if not golden.get("text"):
         # C3909: a golden that departs from intent is no refusal (its lines come from intent,
         # `decide.restore_source`); none at all is a failure R1 starts on.
-        return refuse("plan", f"no golden of {device} can be read now ("
+        return refuse("plan", f"no saved config of {device} can be read now ("
                               f"{golden.get('words') or golden.get('state')})")
     platform = src.platform(device, dev)
     intended = src.intended(device, platform)
@@ -1180,7 +1180,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
         # a restore from intent is not built until it classifies every line it sends, C3910),
         # a failure R1 starts on, nothing sent.
         from modules.nsot.intent_match import state_said
-        return refuse("plan", f"{device}'s golden differs from its committed intent now "
+        return refuse("plan", f"{device}'s saved config differs from its committed intent now "
                               f"({state_said(golden)})")
     prog = decide.program(decide.restore_source(golden, intended), text, c["units"],
                           c["removal_ids"], mgmt_ip=dev.get("ip", ""), platform=platform)
@@ -1729,7 +1729,7 @@ def golden_not_proof(device: str, golden: dict) -> str:
     golden = golden or {}
     if golden.get("state") == "at_intent":
         return ""
-    return (f"{device}'s golden is not at its intent now "
+    return (f"{device}'s saved config is not at its intent now "
             f"({golden.get('words') or golden.get('state')}), so a read at it proves nothing")
 
 
@@ -1771,15 +1771,15 @@ def _confirm_read(network: str, src, device: str, tail_step: str = None,
             got.get("state") == "clean" else None
     finally:
         device_ops.release(network, device)
-    commit = (golden.get("commit") or "")[:10] or "its committed golden"
+    commit = (golden.get("commit") or "")[:10] or "its committed saved config"
     if got.get("state") == "unknown":
         return {"state": "unread", "at": at, "words": (
-            f"{device} could not be read against its golden ({got.get('error') or 'unknown'})")}
+            f"{device} could not be read against its saved config ({got.get('error') or 'unknown'})")}
     if got.get("state") != "clean":
         return {"state": "fail", "at": at, "words": (
-            f"{device} read at {at}: {got.get('changed_lines')} line(s) differ from its golden "
+            f"{device} read at {at}: {got.get('changed_lines')} line(s) differ from its saved config "
             f"{commit}")}
-    words = (f"{device} read at {at}, holding it: at its golden {commit}, which is at its "
+    words = (f"{device} read at {at}, holding it: at its saved config {commit}, which is at its "
              "intent, so every healed unit is at intent")
     if saved is not None:
         if saved["state"] != "pass":
@@ -2259,8 +2259,8 @@ def tail_of(device: str, outcome: str, steps: list, flags: list, *,
 #: Each tail step on the incident card (the operator, 2026-11-16): its words while it runs,
 #: and once it passed.
 TAIL_WORDS = {"saved": ("Saving to startup…", "Saved"),
-              "commit": ("Committing the golden…", "Golden committed"),
-              "golden": ("Checking the golden…", "Check golden: at its golden")}
+              "commit": ("Committing the saved config…", "Saved config committed"),
+              "golden": ("Checking the saved config…", "Check golden: at its saved config")}
 
 
 def tail_bound() -> int:
@@ -2310,7 +2310,7 @@ def tail_stale(device: str, tail: dict, now: float, last: str = "") -> str:
     began = float((tail or {}).get("began") or 0)
     if (tail or {}).get("state") != "running" or not began or now - began < tail_bound():
         return ""
-    return (f"{device}'s save and golden did not finish ("
+    return (f"{device}'s save and saved config did not finish ("
             + (f"its last step: {last}" if last else "its last step is not recorded")
             + f"; still running {round(now - began)} s after Fixed, past its "
               f"{tail_bound()} s bound)")
@@ -2341,9 +2341,9 @@ def tail_card(network: str, device: str, entry: dict, now: float = None) -> dict
         if result == "running":
             out.append({"key": key, "state": "running", "words": TAIL_WORDS[key][0]})
         elif result == "ok":
-            sha = re.search(r"Golden committed: (\w+)", s.get("words") or "")
+            sha = re.search(r"(?:Saved config|Golden) committed: (\w+)", s.get("words") or "")
             out.append({"key": key, "state": "ok", "words": (
-                f"Golden committed: {sha.group(1)}" if key == "commit" and sha
+                f"Saved config committed: {sha.group(1)}" if key == "commit" and sha
                 else TAIL_WORDS[key][1])})
         else:
             out.append({"key": key, "state": "failed", "words": s.get("words") or result})
@@ -2489,13 +2489,13 @@ def _judge_tail(device, r, report, src, via, step, finish, symptom, dev, *, begi
     golden = report.get("golden") or {}
     commit = golden.get("commit") or ""
     if commit:
-        step("commit", "ok", f"Golden committed: {commit[:10]}, from the whole configuration "
+        step("commit", "ok", f"Saved config committed: {commit[:10]}, from the whole configuration "
                              "read after the change, after Mercury's config check passed")
         if begin is not None:
-            begin("golden", f"reading {device} again, its own read, against its new golden")
+            begin("golden", f"reading {device} again, its own read, against its new saved config")
         again = _read_again(src, device, dev, via)
         if again.get("state") == "clean":
-            step("golden", "ok", (f"At its golden: documentation updated and tested, golden "
+            step("golden", "ok", (f"At its golden: documentation updated and tested, saved config "
                                   f"{commit[:10]} committed and {device} read again matches "
                                   "it"))
         else:
@@ -2507,9 +2507,9 @@ def _judge_tail(device, r, report, src, via, step, finish, symptom, dev, *, begi
         why = ((r.get("tail") or {}).get("golden_why") or golden.get("error")
                or golden.get("reason") or "no commit")
         gone = (r.get("tail") or {}).get("healed_gone")
-        flags.append(f"its healed line is no longer on the device: {gone}, so no golden was "
-                     "committed from it" if gone else f"its golden was not committed: {why}")
-        step("commit", "failed", f"the golden was not committed: {why}")
+        flags.append(f"its healed line is no longer on the device: {gone}, so no saved config was "
+                     "committed from it" if gone else f"its saved config was not committed: {why}")
+        step("commit", "failed", f"the saved config was not committed: {why}")
     if release is not None:
         # Held through the read again; released before any symptom is waited on.
         release()
@@ -2561,17 +2561,17 @@ def _judge(device, r, report, src, via, step, finish, symptom, begin=None, more=
     golden = report.get("golden") or {}
     if not golden.get("commit"):
         step("golden", "failed", golden.get("error") or golden.get("reason") or "no commit")
-        return finish("partial", ("healed, and the golden was not committed ("
+        return finish("partial", ("healed, and the saved config was not committed ("
                                   f"{golden.get('error') or golden.get('reason') or 'no commit'}"
                                   "): the documentation is not shown true"), sent=True,
                       report=report)
     if begin is not None:
-        begin("golden", f"reading {device} again against its new golden")
+        begin("golden", f"reading {device} again against its new saved config")
     # Its own read (item 1): never the network's drift check, whose lock refused one (C3864).
     again = _read_again(src, device, None, via)
     if again.get("state") != "clean":
         step("golden", "failed", f"read again: {again.get('state')} {again.get('error') or ''}")
-        return finish("partial", (f"healed, golden {golden['commit'][:10]} committed, and the "
+        return finish("partial", (f"healed, saved config {golden['commit'][:10]} committed, and the "
                                   f"device read again is not at it ({again.get('state')}"
                                   + (f": {again['error']}" if again.get("error") else "")
                                   + "): the documentation is not shown true"), sent=True,
@@ -2580,7 +2580,7 @@ def _judge(device, r, report, src, via, step, finish, symptom, begin=None, more=
     # the device's documentation of record; it was committed only after Mercury's config check
     # passed (`repo.commit`), the configuration repository's CI runs that check again on its
     # push, and the device read again matches it.
-    step("golden", "ok", (f"documentation updated and tested: golden {golden['commit'][:10]} "
+    step("golden", "ok", (f"documentation updated and tested: saved config {golden['commit'][:10]} "
                           "committed after Mercury's config check passed (the configuration "
                           "repository's CI runs the same check on its push); the device read "
                           "again matches it"))
@@ -2595,8 +2595,8 @@ def _judge(device, r, report, src, via, step, finish, symptom, begin=None, more=
     if symptom.get("state") == "unreadable":
         return finish("partial", f"configuration at intent, and {symptom['words']}", sent=True,
                       report=report)
-    return finish("healed", (f"healed and verified, golden {golden['commit'][:10]} committed, "
-                             f"at its golden when read again; {symptom.get('words') or ''}")
+    return finish("healed", (f"healed and verified, saved config {golden['commit'][:10]} committed, "
+                             f"at its saved config when read again; {symptom.get('words') or ''}")
                   .rstrip("; "), sent=True, report=report)
 
 

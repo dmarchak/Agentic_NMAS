@@ -378,7 +378,7 @@ class TestTheOnePrimaryButton:
         # (R5: the card's Details has summaries of its own; the action's own is `inc-open`.)
         assert 'class="inc-open"' not in todo and 'class="inc-card"' not in todo, \
             "the action's own button is not offered while the run holds its device"
-        assert "Capture running since" in T.text_of(todo)
+        assert "Save running config running since" in T.text_of(todo)
         assert attention.first_action({"held": {"device": "edge-b"},
                                        "action": {"open": "heal_proposal"}}) == "run"
 

@@ -82,7 +82,9 @@ Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes t
 `9acae678008c5400c25916090c63daf5b3dd11d63300a2e768c0b106ff59fd1e`.
 Compared again 2026-11-27 (Stage 5 step 6, the survey's Deploy and Apply lines): with no device chosen, the preview's empty state ("No device was chosen. Tick devices on Devices and preview from there.") is the page's sentence under its title, no box, in the sentence's weight; with a device chosen the preview is boxed as before. Shot at 1366 in the survey's world. Templates sha256 before:
 `6a7f775971c52fb2646c35035b6798c5c5aaacba02b27e081b2971e5cfcbd039`.
-Templates sha256: `527d1495f2e39e152e9fa20b2d07ea6950e5890ef97666631d5549bf9b54ae93`
+Compared again 2026-12-03 (C4452 step 3 batch 1, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 1"): the preview's merge-only sentence names "Remove lines" where it named Mode B. No control or region moves; the row below that quotes Mode B reads in the new words, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `527d1495f2e39e152e9fa20b2d07ea6950e5890ef97666631d5549bf9b54ae93`.
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `9a8f98694bad53a92b0926bce8fa948864ae6a1476ffc2bfa8e0f95f3fbac1f8`.
+Templates sha256: `4f0829a6a05381463c2458e8d4c793ffd41898d9f4dcdc394e81ae0481fbf146`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan, named).

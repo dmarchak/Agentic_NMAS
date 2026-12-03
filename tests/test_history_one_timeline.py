@@ -214,7 +214,7 @@ class TestOneReaderTheSameRows:
         from modules import device_page
         s8 = device_page.history(planted, {"hostname": "s8"})["events"]
         whats = [e["what"] for e in s8 if e["kind"] == "golden"]
-        assert whats == ["Golden recorded (rename)", "Golden recorded (capture)"], [
+        assert whats == ["Saved config recorded (rename)", "Saved config recorded (capture)"], [
             (e["what"], e["devices"], e["detail"]) for e in s8 if e["kind"] == "golden"]
         assert [e["devices"] for e in s8 if e["kind"] == "golden"] == [["s8"], ["r4", "s8"]]
 

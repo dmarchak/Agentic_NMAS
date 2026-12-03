@@ -26,7 +26,8 @@ Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not
 `47a5b9a6621c767710e2cf726b3a35ca7cc8fb0232a68f294c87e7c4444a9440`.
 Compared again 2026-11-30 (Stage 5 step 6, the survey's Syslog line: "one banner", "The logs reader", "reads Loki"): with nothing to count, the view's answer is the sentence under its title in plain words, never a box: "Syslog by device: not counted yet. Mercury counts each device's lines every 5 minutes, and this view fills itself when it has.", or "Syslog by device can't be shown: Loki is not configured for this network. Set its log store in Settings › <network> › Integrations" (a link); a store that cannot be read is the shared red alert ("What Mercury last read of the log counts cannot be read: …"). The board draws none of these states; the counted view does not move. Compared by the template's diff and the view's tests, not a new shot. Templates sha256 before:
 `990fe157180670305f71ccb98fb56941a06e014e79aa17f50d2fa64b40db6c22`.
-Templates sha256: `66aa56d1e9cc514f26c93d019494d416c7185e7efceb48f2cb615b9c71daf6eb`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `66aa56d1e9cc514f26c93d019494d416c7185e7efceb48f2cb615b9c71daf6eb`.
+Templates sha256: `7c9d4e6ae43b26336c3d96664a218092d238cb87f7a32c430ab89f405b975e77`
 (2026-11-12, the two comparisons below merged: the tail slice's stale line and local times'
 clock in the same `_logs_view.html` line pair, each kept; their own hashes were
 `e82b7456ce24c06e6e712faabf681e0424e15c73f85b7e574c283c0001349b10` (the tail slice) and

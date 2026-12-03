@@ -31,12 +31,12 @@ The apply holds the device, so no other operation runs on it meanwhile, and the 
 
 1. **The device's own save** (`device_startup_config`). Read, Sent and Recorded: as steps 1 and 2 above, and the rotation record's row says rotated and persisted only when the read-back matched. A reload boots the device's own startup configuration, so that is what is proved.
 
-The rotation's own commit is the record of the new credential, and it writes the *golden committed* event (`<data>/events/golden-committed/<network>`, naming the devices). Where a device boots from a file built elsewhere, the tool that builds it waits on that event, so the file carries the new credential; Mercury itself writes no such file. (The chain once had more stages: Oxidized's, gone with Oxidized on 2026-10-08, and the startup-file stages of emulated devices, gone from the product on 2026-10-11.)
+The rotation's own commit is the record of the new credential, and it writes the *saved config committed* event (`<data>/events/golden-committed/<network>`, naming the devices). Where a device boots from a file built elsewhere, the tool that builds it waits on that event, so the file carries the new credential; Mercury itself writes no such file. (The chain once had more stages: Oxidized's, gone with Oxidized on 2026-10-08, and the startup-file stages of emulated devices, gone from the product on 2026-10-11.)
 
 ## What persist does not do
 
-- It changes no configuration: the save carries the running configuration exactly as it is, including anything not yet recorded as a golden.
+- It changes no configuration: the save carries the running configuration exactly as it is, including anything not yet recorded as a saved config.
 - It rotates no credential.
 - It writes no boot file anywhere but the device itself.
-- It commits no golden: the running configuration is not captured into the record.
+- It commits no saved config: the running configuration is not captured into the record.
 - Nothing re-reads the device's startup configuration until the hourly startup check runs; that check is what notices a later change.

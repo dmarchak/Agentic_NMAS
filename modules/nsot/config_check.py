@@ -532,14 +532,14 @@ def _check_device(run: _Run, device: str, intent: dict, entry: dict, profile_doc
     rows = roundtrip.change_rows(golden, rendered, device_platform=platform)
     removed, added = rows["removed"], rows["added"]
     if not removed and not added:
-        run.add("intent-match", "pass", "the golden matches its rendered intent"
+        run.add("intent-match", "pass", "the saved config matches its rendered intent"
                 + (f" ({rows['masked']} secret value(s) not compared)" if rows["masked"]
                    else ""), golden_rel, device=device)
         return
     shown = [f"- {s} / {l}" if l else f"- {s}" for s, l in removed[:3]] + \
             [f"+ {s} / {l}" if l else f"+ {s}" for s, l in added[:3]]
     run.add("intent-match", "note",
-            f"differs (-{len(removed)} +{len(added)}): a `-` line is in the golden and not in "
+            f"differs (-{len(removed)} +{len(added)}): a `-` line is in the saved config and not in "
             f"intent, a `+` line in intent and not in the golden: " + "; ".join(shown),
             golden_rel, device=device)
 
@@ -712,7 +712,7 @@ def run(repo: str, *, touched=None, inventory=None, mask_values: bool = False,
     counts = {s: sum(1 for r in results if r["status"] == s) for s in ("pass", "fail", "note")}
     match = {r["device"]: ("yes" if r["status"] == "pass" else "no")
              for r in results if r["check"] == "intent-match" and r["file"]
-             and not r["message"].startswith("no golden")}
+             and not r["message"].startswith(("no saved config", "no golden"))}
     return {"ok": counts["fail"] == 0, "results": results, "counts": counts,
             "devices": devices, "intent_match": match,
             "intent_match_trailer": _trailer(match),

@@ -128,12 +128,12 @@ def judge(devices: dict, golden_ifs: dict, series: dict) -> dict:
     for dev, mgmt_ip in devices.items():
         ifs = golden_ifs.get(dev)
         if not ifs:
-            out[dev] = {"drained": False, "why": "no committed golden to find its management path"}
+            out[dev] = {"drained": False, "why": "no committed saved config to find its management path"}
             continue
         mgmt = [n for n, i in ifs.items() if mgmt_ip and mgmt_ip in i["address"]]
         if not mgmt:
             out[dev] = {"drained": False, "why": (
-                f"no interface in its golden carries its management address {mgmt_ip}, so its "
+                f"no interface in its saved config carries its management address {mgmt_ip}, so its "
                 "management path is not known")}
             continue
         if _key(mgmt[0])[0] == "lo":

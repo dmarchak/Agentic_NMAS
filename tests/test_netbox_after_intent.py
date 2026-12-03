@@ -47,7 +47,7 @@ def _fleet(host):
 
 def _gi4_block(text):
     m = re.search(r"^interface GigabitEthernet4\n(?:[ ].*\n)*!\n", text, re.M)
-    assert m, "floor: the fleet golden has its GigabitEthernet4 block"
+    assert m, "floor: the fleet saved config has its GigabitEthernet4 block"
     return m.group(0)
 
 

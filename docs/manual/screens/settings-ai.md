@@ -41,7 +41,7 @@ The second card, **AI troubleshooting**, holds every network's defaults:
   asks of a device sign in exactly as Show commands does, through the same protections (a read
   of one of the AI's command families, held whole by Mercury's allowlist, its addresses and
   interfaces checked against the device's
-  golden and intent, each read on History › Reads with whom it signed in as); or **The read-only
+  saved config and intent, each read on History › Reads with whom it signed in as); or **The read-only
   account (hardened)**, in which they sign in as the device's read-only account
   ([Credentials](credentials#read-account)) and a device without one is refused by name. The
   read-only account is offered only while every device holds it and its newest probe passed:
@@ -114,7 +114,7 @@ incidents.
 **What would Automatic start, and why…** lists, read-only, every open incident on this network
 Automatic would start on: one whose fix ran and did not fix it, a problem Mercury has no fix of
 its own for, or a heal held by a guard a person resolves (for example guard 4, the device's
-golden departing from its intent). Each row names the device, the incident's title (a link to
+saved config departing from its intent). Each row names the device, the incident's title (a link to
 its page), why ("held by guard 4: …", "Mercury's fix was rolled back") and about what its
 investigation costs. The line above them reads "Starts on these N open incidents, about $X";
 the line under them says how many fit under each cap, held against the network's limits ("2 of the 4 fit under the caps; the later 2 would

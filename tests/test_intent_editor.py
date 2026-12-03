@@ -751,13 +751,13 @@ class TestNoBackupStore:
         from modules.nsot import intent_edit
         got = intent_edit.preview("lab", "s9", self._backup_only(world))
         assert got["ok"] and got["rendered"] == "", got
-        assert "No golden is recorded for this device yet" in got["message"]
+        assert "No saved config is recorded for this device yet" in got["message"]
 
     def test_bulk_intent_refuses_a_device_with_only_a_backup(self, world):
         import routes.templatize as T
         self._backup_only(world)
         render, _eligible = T._bulk_render_and_eligible("lab", world["repo"])
-        with pytest.raises(RuntimeError, match="no golden is recorded for it yet"):
+        with pytest.raises(RuntimeError, match="no saved config is recorded for it yet"):
             render("s9", {"hostname": "s9"})
 
     def test_todays_template_preview_is_gone(self, world):

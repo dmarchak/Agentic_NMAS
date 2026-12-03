@@ -85,11 +85,11 @@
   {%- if pub %}
   <div class="set-checks">
     <p class="set-label">A first push to {{ pub.owner_repo }} ({{ pub.branch }}) would publish</p>
-    <p class="small">{{ pub.commits }} commit{{ '' if pub.commits == 1 else 's' }} ({{ pub.commits_touching_golden }} touching a golden), {{ pub.tags }} tag{{ '' if pub.tags == 1 else 's' }}{% if pub.tags_by_prefix %} ({% for p, n in pub.tags_by_prefix.items() %}{{ p }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}, {{ pub.notes }} note ref{{ '' if pub.notes == 1 else 's' }}.</p>
+    <p class="small">{{ pub.commits }} commit{{ '' if pub.commits == 1 else 's' }} ({{ pub.commits_touching_golden }} touching a saved config), {{ pub.tags }} tag{{ '' if pub.tags == 1 else 's' }}{% if pub.tags_by_prefix %} ({% for p, n in pub.tags_by_prefix.items() %}{{ p }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}, {{ pub.notes }} note ref{{ '' if pub.notes == 1 else 's' }}.</p>
     {%- if pub.gated.kinds %}
     <div class="table-wrap">
     <table class="table set-table">
-      <thead><tr><th>Gated secret</th><th>Fingerprint</th><th>Devices</th><th>In a current golden</th></tr></thead>
+      <thead><tr><th>Gated secret</th><th>Fingerprint</th><th>Devices</th><th>In a current saved config</th></tr></thead>
       <tbody>
       {%- for fp, v in pub.gated['values'].items() %}
       <tr><td>{{ v.kind }}</td><td class="mono">{{ fp }}</td><td>{{ v.devices | join(', ') }}</td><td>{{ v.at_head | join(', ') or '—' }}</td></tr>

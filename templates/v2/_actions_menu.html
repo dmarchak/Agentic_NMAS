@@ -35,7 +35,7 @@
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Plan a deploy…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
-      {% for label, op, words in [('Capture', 'capture', 'capture'), ('Seed intent…', 'seed', 'seeding'), ('Restore from…', 'restore', 'restore')] %}
+      {% for label, op, words in [('Save running config', 'capture', 'saving the running config'), ('Start intent from saved config…', 'seed', 'seeding'), ('Restore from…', 'restore', 'restore')] %}
       {%- if not held and (changes.offered or (op != 'restore' and not changes.host)) %}
       <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">{{ label }}</a>{{ how(op, compact=True, op=words) }}</div>
       {%- else %}
@@ -45,9 +45,9 @@
       {#- Mode B lives in the deploy card (C403): the row opens it at what is left on the device;
           with nothing removable the server answers the row itself, and the menu stays open. -#}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal') }}" hx-target="this" hx-swap="outerHTML">Remove lines (Mode B)…</a>{{ how('removal', compact=True, op='removal') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal') }}" hx-target="this" hx-swap="outerHTML">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}</div>
       {%- else %}
-      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines (Mode B)…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
+      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
       <div class="menu-rule"></div>
       {#- The two ways out of a rollback (board 11): offered only while a block stands; else
@@ -108,9 +108,9 @@
       {#- Re-key (C2239): offered only while Mercury holds a refused SSH host key for the device;
           else it says why, as Revert and Retry do. -#}
       {%- if rekey.held %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Re-key…</a>{{ how('rekey', compact=True, op='re-key') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Accept new host key…</a>{{ how('rekey', compact=True, op='re-key') }}</div>
       {%- else %}
-      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ rekey.why }}">Re-key…<span class="sr-only"> (not offered: {{ rekey.why | times }})</span></span></div>
+      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ rekey.why }}">Accept new host key…<span class="sr-only"> (not offered: {{ rekey.why | times }})</span></span></div>
       {%- endif %}
       <div class="menu-rule"></div>
       {%- if held %}

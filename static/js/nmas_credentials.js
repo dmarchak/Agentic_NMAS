@@ -1,4 +1,4 @@
-/* Credentials > The break-glass record (board 7, signed off 2026-10-03).
+/* Credentials > The emergency access backup (board 7, signed off 2026-10-03).
  *
  * `breakglassExport`, the export card's confirm. ONE export, routes/breakglass.py's: this posts
  * the passphrase twice with the list and the preview's hash, and clears both fields the moment

@@ -439,7 +439,7 @@ class TestDriftAsASource:
         assert drifted["operands"]["changed_lines"] > 0
         assert drifted["operands"]["coverage"] == "checked 2 of 4"
         # Both answers on the row (the operator's overnight list, item 7): Capture and Deploy.
-        assert drifted["action"]["label"].startswith("Capture what the device holds")
+        assert drifted["action"]["label"].startswith("Save the device's running config as its saved config")
         assert (drifted["action"]["open"], drifted["action"]["device"]) == ("drift", "r2")
         from flask import render_template
         import app as APP
@@ -448,12 +448,12 @@ class TestDriftAsASource:
                 "ok": True, "rows": [drifted], "sources": [], "headline": "1", "counts": {},
                 "badge": {"n": 1, "level": "danger"}})
         lst = drifted["action"]["list"]
-        assert f'href="/v2/device/r2?list={lst}&amp;op=capture">Capture r2…</a>' in html, html
+        assert f'href="/v2/device/r2?list={lst}&amp;op=capture">Save r2\'s running config…</a>' in html, html
         assert f'href="/v2/device/r2?list={lst}&amp;op=deploy">Deploy intent to r2…</a>' in html
         # The check saw drift at a time; since when it has differed is not
         # recorded, so since stays empty rather than claiming the run time.
         assert drifted["since"] is None and "not recorded" in drifted["cause"]
-        assert rows["skipped:r3"]["action"]["label"].startswith("Capture")
+        assert rows["skipped:r3"]["action"]["label"].startswith("Save its running config")
         assert rows["unreachable:r4"]["level"] == "unknown"
         assert not any("r1" in r["devices"] for r in res["rows"])
         assert "checked 2 of 4" in res["checked"] and "manual" in res["checked"]
@@ -488,14 +488,14 @@ class TestDriftAsASource:
         """Save… also writes the startup configuration, which observe refuses: the row of an
         observe-only device names Capture and nothing Mercury would refuse."""
         last = {"ok": True, "checked": 0, "inventory": 2, "drifted_devices": [], "errors": [],
-                "skipped": [{"hostname": "sw2960", "reason": "no golden config saved",
+                "skipped": [{"hostname": "sw2960", "reason": "no saved config yet",
                              "observe": True},
-                            {"hostname": "r1", "reason": "no golden config saved"}]}
+                            {"hostname": "r1", "reason": "no saved config yet"}]}
         res = A.drift_source(_status(last_run=last, last_ts=NOW - 600), now=NOW)
         rows = {r["id"].split(":", 2)[2]: r for r in res["rows"]}
         observe = rows["skipped:sw2960"]["action"]["label"]
-        assert observe == ("Capture it from its device page (Actions › Capture): sw2960 is "
-                           "observe-only, so the capture records what it holds as its golden "
+        assert observe == ("Save its running config from its device page (Actions › Save running config): sw2960 is "
+                           "observe-only, so the capture records what it holds as its saved config "
                            "and changes nothing on it")
         assert "Save…" not in observe and "Save…" in rows["skipped:r1"]["action"]["label"]
         assert rows["skipped:sw2960"]["level"] == rows["skipped:r1"]["level"] == "warning"
@@ -614,7 +614,7 @@ class TestApprovalsAsASource:
         r = page["rows"][0]
         assert r["id"] == "drift:lab:drifted:r2" and len(r["attached"]) == 1
         assert r["attached"][0]["source"] == "approvals"
-        assert r["action"]["label"].startswith("Capture r2's golden from its History tab")
+        assert r["action"]["label"].startswith("Save r2's running config as its saved config from its History tab")
         assert r["action"]["href"] == "/v2/device/r2?tab=history"
         assert "1 thing(s)" in page["headline"]
         html = _panel(page)
@@ -924,7 +924,7 @@ class TestBaselineAsASource:
         assert r["level"] == "warning" and "save_all" in r["what"]
         assert "r2 does not match its committed intent" in r["cause"]
         assert r["since"] and res["value_at"] == r["since"]
-        assert "Save All" in r["action"]["label"]
+        assert "Save all configs" in r["action"]["label"]
         # Whose decision it is: a Save All that changed nothing decides with
         # no commit to carry it, so the row names the decision's own commit.
         assert f"decided by commit {r['operands']['commit']}" in r["cause"]
@@ -946,7 +946,7 @@ class TestBaselineAsASource:
 
     def test_no_decision_recorded_says_so_and_a_failed_read_is_a_row(self, lab):
         none = A.baseline_source(lambda: "")
-        assert none["rows"] == [] and "no baseline decision recorded yet" in none["checked"]
+        assert none["rows"] == [] and "no fleet snapshot decision recorded yet" in none["checked"]
 
         def boom():
             raise RuntimeError("git log failed: not a repository")

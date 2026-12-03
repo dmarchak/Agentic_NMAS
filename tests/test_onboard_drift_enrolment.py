@@ -116,7 +116,7 @@ class TestBeforeTheFirstCaptureItIsNAMED:
         result = fleet["module"].run_drift_check("test")
         reasons = {d["hostname"]: d["reason"] for d in result["skipped"]}
         assert NEW in reasons
-        assert "no golden config" in reasons[NEW]
+        assert "no saved config" in reasons[NEW]
 
     def test_it_is_not_counted_as_checked(self, fleet):
         fleet["onboard"]()
@@ -166,7 +166,7 @@ class TestTheScreenNamesItToo:
         result = fleet["module"].run_drift_check("test")
         html = self._html(result)
         assert NEW in html
-        assert "no golden config" in html
+        assert "no saved config" in html
 
     def test_the_coverage_is_on_screen(self, fleet):
         fleet["onboard"]()

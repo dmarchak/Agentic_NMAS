@@ -65,7 +65,7 @@ EXCEPTIONS.update({
           "was": "restore", "finding": "C70",
           "why": ("recorded as pipeline because the batch commit named the "
                   "mechanism for deploys and restores alike; this commit is a "
-                  "baseline re-apply")}
+                  "fleet snapshot re-apply")}
     for sha in (
         "ed6548e3859f0135cefdb7a32e06618e39c0e28d",  # r2, 2026-09-27 18:53
         "6d8e722c89b24b3579930f8843d794492517a71c",  # r2, 2026-09-27 23:45
@@ -94,7 +94,7 @@ WITHDRAWN_BASELINES = {
         "list": "default", "tag": "baseline/20260927T154517Z", "finding": "C70",
         "decided": "2026-09-28", "by": "the operator",
         "why": ("it records r2 deliberately broken for C70 (OSPFv3 removed from "
-                "GigabitEthernet2, load-interval 30 added), captured by Save All 30 s "
+                "GigabitEthernet2, load-interval 30 added), captured by Save all configs 30 s "
                 "after the break. It was kept as the only record of the pre-restore "
                 "state, and that reason expired when C70 finished. The commit stays "
                 "in history; only the restore point is withdrawn"),

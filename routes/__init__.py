@@ -118,6 +118,11 @@ def register_blueprints(app) -> list:
         return settings_schema.describe(key)
     app.jinja_env.globals["setting_description"] = setting_description
 
+    # The sidebar's destinations and their sub-items (C4452, docs/UX_FORK.md): one table,
+    # modules/nav.py, which base.html draws.
+    from modules import nav as _nav
+    app.jinja_env.globals["sidebar_nav"] = _nav
+
     # The toolbar's Assistant on or off (the operator, 2026-11-16: "hide it via a setting",
     # off by default; `installation_settings.assistant_on`): base.html draws its button and
     # panel only while it is on, and while it is off every assistant route refuses before it

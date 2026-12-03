@@ -131,10 +131,10 @@ class TestTheGeneratedFiles:
         "unreachable". Its golden decides, as it does for IP SLA."""
         g = _generated()
         assert all("r6" not in _names(v) for v in g["files"].values())
-        assert ("r6: its committed golden configures no SNMP, so it is not a target: it is not "
+        assert ("r6: its committed saved config configures no SNMP, so it is not a target: it is not "
                 "monitored by SNMP") in g["notes"]
         none = _generated(HOST_ROWS + [("r9", "router", "cisco_iosxe", "10.255.0.39")])
-        assert "r9: its committed golden does not exist, so it is not a target: it is not " \
+        assert "r9: its committed saved config does not exist, so it is not a target: it is not " \
                "monitored by SNMP" in none["notes"]
 
     def test_an_unreadable_golden_stops_the_generation_never_drops_the_device(self):
@@ -387,7 +387,7 @@ class TestTheJobHealthRow:
         g = _generated()
         (row,) = P.health_rows(_Prom(_installed(g)), g, directory="", now=_at(RELOADED) + 3600)
         assert row["state"] == "ok" and "4 SNMP job(s) scrape exactly" in row["detail"]
-        assert "r6: its committed golden configures no SNMP" in row["detail"]
+        assert "r6: its committed saved config configures no SNMP" in row["detail"]
         assert "Mercury does not regenerate them (no targets directory is set)" in row["detail"]
 
     def test_the_states_are_ones_needs_attention_draws(self):
@@ -766,7 +766,7 @@ class TestAGoldenCommitWakesTheKeeper:
         assert got["ok"] and woke and "r6" in woke[0] and sha[:10] in woke[0]
         woke.clear()
         sha = self._commit(repo, "host_vars/r6.yml", "x: 1\n")
-        assert P.golden_hook({"repo": str(repo[0]), "sha": sha})["message"] == "no golden changed"
+        assert P.golden_hook({"repo": str(repo[0]), "sha": sha})["message"] == "no saved config changed"
         assert woke == []
 
     def test_the_hook_is_registered_for_every_commit(self):

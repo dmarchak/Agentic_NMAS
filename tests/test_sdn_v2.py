@@ -204,7 +204,7 @@ class TestControllers:
         store_read()
         r, html = get(lab, "/v2/sdn")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert re.search(r'class="nav-item active" href="/v2/sdn\?list=Default"', html)
+        assert re.search(r'class="nav-item nav-sub active" href="/v2/sdn\?list=Default"', html)
         text = words(html)
         assert "1 controller · 1 connected · 1 switch" in text
         assert "lab-controller connected" in text

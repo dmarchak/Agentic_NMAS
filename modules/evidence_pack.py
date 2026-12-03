@@ -573,17 +573,17 @@ def intent_section_now(ref, dev: dict) -> dict:
     from modules.nsot import repo as R
 
     host = dev.get("hostname") or ""
-    source = f"the Intent check (intent_match) of {host}'s committed golden"
+    source = f"the Intent check (intent_match) of {host}'s committed saved config"
     at = _now()
     try:
         _ident, entry = manifest.find_by_name(ref.repo_dir, host)
         golden = R.committed_golden_for(ref.repo_dir, entry) if entry else {}
     except Exception as exc:                          # noqa: BLE001
         return _section("intent", source, at, "unreadable",
-                        f"the committed golden could not be read ({_failed(exc)})")
+                        f"the committed saved config could not be read ({_failed(exc)})")
     if not golden.get("text"):
         return _section("intent", source, at, "absent",
-                        f"{host} has no committed golden to compare with its intent")
+                        f"{host} has no committed saved config to compare with its intent")
     try:
         r = IM.intent_match(ref.repo_dir, ref.name, host, golden["text"],
                             platform=(dev.get("platform") or "").strip())
@@ -617,7 +617,7 @@ def intent_section_at(ref, dev: dict, at: float) -> dict:
     from modules.nsot import repo as R
 
     host = dev.get("hostname") or ""
-    source = f"the Intent check (intent_match) of {host}'s committed golden"
+    source = f"the Intent check (intent_match) of {host}'s committed saved config"
     rc, sha, err = R.git(ref.repo_dir, "rev-list", "-1", f"--before=@{int(at)}", "HEAD")
     if rc != 0:
         return _section("intent", source, _now(), "unreadable",
@@ -642,7 +642,7 @@ def intent_section_at(ref, dev: dict, at: float) -> dict:
         sec = intent_section(types.SimpleNamespace(repo_dir=clone, name=ref.name), dev)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    sec["source"] = (f"the Intent check (intent_match) of {host}'s golden and intent as "
+    sec["source"] = (f"the Intent check (intent_match) of {host}'s saved config and intent as "
                      f"committed at {sha[:12]}, the commit current at the alert's time "
                      f"{_iso(at)}")
     sec["as_of_commit"] = sha[:12]
@@ -1520,7 +1520,7 @@ def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None
         sections.append(history_section(ref, host, until=now if replay else None))
         intent = intent_section(ref, dev)
         if replay:
-            intent["source"] += (f"; the committed golden and intent as they are at "
+            intent["source"] += (f"; the committed saved config and intent as they are at "
                                  f"{_iso(clock)}, not as of the alert's time {_iso(now)}")
         sections.append(intent)
         sections.append(neighbours_section(ref, dev, as_of=now))

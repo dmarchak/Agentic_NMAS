@@ -159,7 +159,7 @@
     {%- for u in p.units %}
     <p class="faint small">Subscription {{ u.sub }}, bound to {{ u.hash }}: if its receiver in {{ c.host }}'s intent moves before you confirm, nothing is sent.</p>
     {%- endfor %}
-    <p class="faint small">Removing a receiver is Mode B: measured on {{ p.dialect }}, and each run reads the configuration back after each removal to see that exactly the lines removed so far left before anything more is sent.</p>
+    <p class="faint small">Removing a receiver is a removal you choose, measured on {{ p.dialect }}, and each run reads the configuration back after each removal to see that exactly the lines removed so far left before anything more is sent.</p>
   </details>
   {%- elif p.refusals %}
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Re-subscribe is not offered:</strong> {{ p.refusals | join('; ') }}</p></div>

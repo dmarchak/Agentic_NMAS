@@ -7,8 +7,8 @@
 {% block main %}
 <div class="page-head">
   <div class="page-title">
-    <h1>Intent · layers · {{ list_name }} {{ info('intent-layers', label='How do layers work?') }}</h1>
-    <p class="sub">Network, then site, role and tag, then the device: a later layer wins, the device last.</p>
+    <h1>Intent · shared settings · {{ list_name }} {{ info('intent-layers', label='How do shared settings work?') }}</h1>
+    <p class="sub">Network, then site, role and tag, then the device: a later one wins, the device last.</p>
   </div>
 </div>
 {%- if (f is defined and f) or (p is defined and p) %}{% include "v2/_fleet_plan.html" %}{% endif %}

@@ -390,7 +390,7 @@ def keep_hash(text: str, golden_commit: str, base: str, rows, edit=None) -> str:
 
 
 #: Each part the confirm binds, in words, for the refusal naming what moved.
-BOUND_WORDS = {"document": "the kept document", "golden": "its golden",
+BOUND_WORDS = {"document": "the kept document", "golden": "its saved config",
                "base": "the version of intent it was merged into",
                "deploy": "what a deploy would send", "edit": "what the edit changes"}
 
@@ -421,7 +421,7 @@ def _seed_words(hostname: str, state: str) -> str:
     what = ("no committed intent" if state == "never" else
             "only the bootstrap onboarding committed")
     return (f"Not kept: {hostname} has {what}, and Keep merges the device into FULL intent. "
-            f"Seed intent, on its Device page, is the path for a device without it. Nothing "
+            f"Start intent from saved config, on its Device page, is the path for a device without it. Nothing "
             "was written.")
 
 
@@ -615,14 +615,14 @@ def preview(list_name: str, hostname: str) -> dict:
     if shown is None:
         return {"status": 200, "ok": True, "changed": False, **carried, "message": (
             f"Nothing to keep: {hostname}'s intent is unchanged: it is already what Keep "
-            f"writes from its golden {got['golden']}. Nothing was rendered, so what a deploy "
+            f"writes from its saved config {got['golden']}. Nothing was rendered, so what a deploy "
             "would send is its own preview's to say.")}
     if not shown.get("ok"):
         return shown
     diffs = shown.get("diffs") or {}
     sends, departs = int(diffs.get("sent") or 0), int(diffs.get("departs") or 0)
     rendering = got["kept_keys"] if sends else []
-    said = [f"Keep records {hostname} as it runs (its golden {got['golden']})"]
+    said = [f"Keep records {hostname} as it runs (its saved config {got['golden']})"]
     if sends:
         said.append(
             f"a deploy of this intent would still send {sends} line(s), each named in what a "
@@ -717,11 +717,11 @@ def commit(list_name: str, hostname: str, confirm: str, base: str, actor: str,
                     f"Not kept: what Keep would commit for {hostname} moved since the preview: "
                     + (which + ". " if which else "")
                     + f"The preview's hash was {confirm[:16]}, and the one computed now from its "
-                    f"golden {got['golden']} is {now}. Nothing was written. Preview the keep "
+                    f"saved config {got['golden']} is {now}. Nothing was written. Preview the keep "
                     "again."), hash=now, bound=current)
             out = intent_edit.commit(
                 list_name, hostname, got["text"],
-                summary or f"kept as it runs (its golden {got['golden']})", base, actor,
+                summary or f"kept as it runs (its saved config {got['golden']})", base, actor,
                 source=SOURCE,
                 extra_trailers=[f"Kept-From: {hostname}@{got['golden']}"] + _sent_trailers(rows))
     except device_ops.NotManaged as exc:

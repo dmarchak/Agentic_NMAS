@@ -216,7 +216,7 @@ def rows(devices=None, golden=None, get=None, now=None, keeper=None, record=True
         except Exception as exc:                        # noqa: BLE001
             out.append({"unit": unit, "what": what, "state": "unknown", "device": host,
                         "list": ref.name, "max_age_minutes": 0,
-                        "detail": f"{host}'s committed golden could not be read ({type(exc).__name__}: "
+                        "detail": f"{host}'s committed saved config could not be read ({type(exc).__name__}: "
                                   f"{exc}) -- not the same as not configured"})
             continue
         have = configured(text) if text else {k: False for k in CHECKS}
@@ -243,8 +243,8 @@ def rows(devices=None, golden=None, get=None, now=None, keeper=None, record=True
             seen[key] = state.get(key) or _iso_z(when)
             firsts.append(when)
         if not text:
-            headline = f"{host} is not monitored: it has no committed golden"
-            detail = (f"{host} has no committed golden, so nothing shows it configured for "
+            headline = f"{host} is not monitored: it has no committed saved config"
+            detail = (f"{host} has no committed saved config, so nothing shows it configured for "
                       f"{', '.join(WORDS[k] for k in missing)}")
         else:
             headline = f"{host} is not monitored by " + " or ".join(WORDS[k] for k in missing)
@@ -554,7 +554,7 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None) -
             # Every cell in a person's words, saying WHY (the operator,
             # 2026-10-01: "none (a policy per device)" explained nothing).
             if text is None:
-                cell = {"state": "unknown", "words": "unknown — its golden could not be read"}
+                cell = {"state": "unknown", "words": "unknown — its saved config could not be read"}
             elif have.get(key):
                 cell = _reporting(key, host, report, bool(have.get("heartbeat")))
             elif have.get(key) is None:

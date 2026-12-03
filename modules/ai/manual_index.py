@@ -54,8 +54,9 @@ PAD_SHARE = 0.35
 #: 2026-11-02: a maintained list). Each phrase found in a question adds the manual's words;
 #: add a pair when a recorded case or a logged manual gap shows the manual says it otherwise.
 ALIASES = {
-    "host key": ["re-key", "rekey"], "ssh key": ["re-key", "rekey"],
-    "fingerprint": ["re-key", "host key"],
+    "host key": ["accept", "rekey"], "ssh key": ["host key", "accept", "rekey"],
+    "re-key": ["accept", "host key", "rekey"], "rekey": ["accept", "host key"],
+    "fingerprint": ["accept", "host key"],
     "password": ["secret reference", "credential", "rotate"],
     "reboot": ["reload"], "restart": ["reload"], "power cycle": ["reload"],
     "push": ["deploy"], "apply": ["deploy"],
@@ -64,15 +65,18 @@ ALIASES = {
     "undo": ["revert"], "roll back": ["revert", "rollback"], "try again": ["retry"],
     "out of service": ["retire"], "decommission": ["retire"],
     "add a": ["onboard"], "new switch": ["onboard"], "new router": ["onboard"],
-    "known good": ["restore", "baseline"],
-    "delete a line": ["removal", "mode b"], "remove a line": ["removal", "mode b"],
+    "known good": ["restore", "fleet snapshot", "saved config"],
+    "golden": ["saved config"], "baseline": ["fleet snapshot"],
+    "seed": ["start intent", "saved config"], "save all": ["save all configs"],
+    "delete a line": ["removal", "remove lines"], "remove a line": ["removal", "remove lines"],
+    "mode b": ["remove lines", "removal"], "break-glass": ["emergency access backup"],
     "fixed address": ["reservation"], "static address": ["reservation"],
     "go away": ["clears", "acknowledge"], "dismiss": ["acknowledge", "clears"],
     "last week": ["history"], "past": ["history"],
     "upgrade": ["update"], "new version": ["update"],
     "by hand": ["edit"],
-    "many devices": ["fleet", "layer", "ticked"], "all routers": ["fleet", "layer"],
-    "ten devices": ["fleet", "layer", "ticked"],
+    "many devices": ["fleet", "shared settings", "ticked"], "all routers": ["fleet", "shared settings"],
+    "ten devices": ["fleet", "shared settings", "ticked"], "layer": ["shared settings"],
 }
 
 _HEAD = re.compile(r"^(#{2,3}) (.+?)(?: \{#([a-z0-9-]+)\})?\s*$")

@@ -28,7 +28,7 @@ and the card says which cap and offers **Hand over…**. The AI only proposes: a
 every plan by its hash.
 
 A heal held by a guard a person resolves (guards 4, 6 and 9: for example guard 4, the device's
-golden departing from its intent) counts too, as no fix Mercury can run alone; the AI is told the
+saved config departing from its intent) counts too, as no fix Mercury can run alone; the AI is told the
 hold and its guard, so where the fix needs a person's approval it says so as its finding and the
 card offers **Hand over…**. A guard that only waits (planned work, a person working, the grace)
 and a dry run's decision that would heal start nothing.
@@ -234,11 +234,11 @@ It runs these steps, one investigation:
    stream the device's route toward each collector its subscriptions name, `show ip route
    <address>` or `show ipv6 route <address>` (in its VRF when intent names one), read before
    the first pass; each address in it one of the
-   network's and each interface, written as one word, one the device's golden holds; a
+   network's and each interface, written as one word, one the device's saved config holds; a
    configuration form only under the configuration class, off on every network), run
    through Mercury's own reads engine as Mercury's account (or the read-only account, under
    Settings › AI's hardened choice) and kept on History › Reads with whom it signed in as; or
-   Mercury's own of what it holds about a device in scope: its intent, its golden (the
+   Mercury's own of what it holds about a device in scope: its intent, its saved config (the
    configuration class's), its neighbours, its History, its log lines from Loki, its health
    figures, the collector's side of one of the incident's streams on Mercury's host (its
    listener and the device's sessions on the port intent gives its receiver, IPv4 or IPv6), or

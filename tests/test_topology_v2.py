@@ -98,7 +98,7 @@ def _section(html, ident):
 
 def test_the_page_its_sidebar_and_header(web):
     html = web["client"].get("/v2/topology?list=Lab").get_data(as_text=True)
-    assert 'aria-current="page"' in html and "<span>Topology</span>" in html
+    assert 'aria-current="page"' in html and "<span>Map</span>" in html  # C4452: the sidebar names it Map
     assert re.search(r"<h1>Topology <a class=\"info-link\".*?</a> <span class=\"topo-sub\">· Lab · "
                      r"9 devices, 12 links, 1 "
                      r"external · read <time", html)

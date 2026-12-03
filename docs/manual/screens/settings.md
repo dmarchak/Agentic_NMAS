@@ -28,11 +28,11 @@ list.
 
 - **Its mode**, on the banner: it inherits from Default, or it is standalone and takes nothing from Default, with who made it so and when. The banner's button opens the switch's preview (see [Inherit or stand alone](settings-switch)).
 - **Self-healing**, a third tab, is the network's own heal policy and who is told about it (see [Self-healing](#self-healing)).
-- **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Golden tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: escalate an unanswered incident after (minutes) (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Saved config tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: escalate an unanswered incident after (minutes) (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
 - **The S3 archive** is Mercury's connection to MinIO: Default's values are every network's
-  unless a network sets its own. It holds each network's goldens, masked (a community, a
+  unless a network sets its own. It holds each network's saved configs, masked (a community, a
   password hash or a key reads `<redacted:…>`, so a copy there restores no secret; the
-  repository keeps the golden whole), at `goldens/<network>/<device>/<stamp>.masked.cfg`, and
+  repository keeps the saved config whole), at `goldens/<network>/<device>/<stamp>.masked.cfg`, and
   Show commands answers past their retention at
   `reads/<network>/<run>.json`, under its prefix. Its key can read and write the bucket and
   never delete. The top bar's integrations and Needs attention ask only whether its bucket answers, and
@@ -117,7 +117,7 @@ on a card asks it again now.
 
 The installation's console servers, for out-of-band ZTP ([how it works](onboard#out-of-band-ztp)): how Mercury reaches each console-server port NetBox holds, the console servers' keys, and their SSH host keys. Every card opens above the tab's three cards, and the cards below read themselves again when anything here changes, in any tab.
 
-- **Console-server ports**: one row per port Mercury has a record for: its NetBox port (the console server and the port's name, or "not in NetBox", or "not read" when NetBox could not be read, said once above the table with why), the driver, the host (with its jump host and SSH port), the console (a container name, or a TCP port), the key's name (with its user, or **no key stored** when the name holds none), the SSH host key held (its key type and its whole fingerprint, monospace and selected in one click, to compare with the server's own; **refused** when a session was refused, or "kept on first contact" before the first session), and who changed it and when. Each row has **Edit…** and **Remove…**, and **Re-key…** where a host key is held ([how it works](rekey#console-server)). NetBox's console-server ports with no record are listed under it, each with **Set up…**; **Add a port record…** opens an empty form (a port's NetBox id is chosen from NetBox's ports, or typed when NetBox cannot be read). Saving is checked by the store and refused, naming every field, with nothing written ([how it works](installation-settings#console-servers)).
+- **Console-server ports**: one row per port Mercury has a record for: its NetBox port (the console server and the port's name, or "not in NetBox", or "not read" when NetBox could not be read, said once above the table with why), the driver, the host (with its jump host and SSH port), the console (a container name, or a TCP port), the key's name (with its user, or **no key stored** when the name holds none), the SSH host key held (its key type and its whole fingerprint, monospace and selected in one click, to compare with the server's own; **refused** when a session was refused, or "kept on first contact" before the first session), and who changed it and when. Each row has **Edit…** and **Remove…**, and **Accept new host key…** where a host key is held ([how it works](rekey#console-server)). NetBox's console-server ports with no record are listed under it, each with **Set up…**; **Add a port record…** opens an empty form (a port's NetBox id is chosen from NetBox's ports, or typed when NetBox cannot be read). Saving is checked by the store and refused, naming every field, with nothing written ([how it works](installation-settings#console-servers)).
 - **Keys**: each console-server key stored (its name, user, fingerprint and when it was made, and whether a port uses it), and **Generate a key…**, which shows only the public key and its `authorized_keys` line, never the private half ([how it works](installation-settings#console-server-keys)).
 - **Changes**: the store's own log, the last ten records added, replaced or removed, with who and when.
 
@@ -194,7 +194,7 @@ the network may carry, by class, each with its state:
   every network**, and each network's own: turning it on for Default turns it on for Default
   alone. With it off, the AI analysis asks for no reads, and its first pass is the whole
   analysis.
-- **Configuration**: a device's golden (Mercury's committed capture of its configuration) and
+- **Configuration**: a device's saved config (Mercury's committed capture of its configuration) and
   show running-config's forms, masked, a line with a secret's shape dropped whole. **Off by
   default on every network**, each network's own, turned on and off exactly as device state
   is. With it on, the assistant and AI troubleshooting can read the route-maps, access lists
@@ -230,7 +230,7 @@ a device to its committed intent; nothing on this tab contacts a device.
   [Incidents](incidents) turns it on; [The Self-healing toggle](heal-batch#self-healing-toggle));
   production's bar (30 days and 100 dry-run events at 1% wrong or fewer; lab drills never
   count); and the policy's fingerprint. Values a person did not confirm are not in force, and
-  the chip says **not in force: off**. While Auto is in force, every page's top bar says so too
+  the chip says **not in force: off**. While Auto is in force, every page's top bar Status says so too
   ([the Self-healing chip](getting-started#self-healing-auto)), and selecting it opens this
   tab. **History of this policy** opens the network's own
   records of it: each confirmed change, each Turn off, an Auto that reached its expiry, and Who

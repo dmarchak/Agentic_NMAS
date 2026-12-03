@@ -129,7 +129,7 @@ class TestTheRows:
         from modules.monitoring_coverage import rows
 
         (row,) = rows(_devs("r9"), _golden({"r9": ""}), _settings(prometheus="http://p"))
-        assert row["state"] == "not_monitored" and row["headline"] == "r9 is not monitored: it has no committed golden"
+        assert row["state"] == "not_monitored" and row["headline"] == "r9 is not monitored: it has no committed saved config"
 
 
 class TestItIsDrawn:

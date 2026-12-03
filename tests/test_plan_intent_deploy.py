@@ -290,7 +290,7 @@ class TestTheIntentChange:
         assert got["ok"], got["refused"]
         (s,) = got["steps"]
         assert s["drawn"]["device_keeps"] == [f"description {DESC}"], s["drawn"]
-        assert any("a merge-only deploy leaves on r2" in w and "Mode B" in w
+        assert any("a merge-only deploy leaves on r2" in w and "(Remove lines)" in w
                    for w in s["drawn"]["not_done"])
 
 

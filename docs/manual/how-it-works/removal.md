@@ -1,21 +1,21 @@
-# Remove a line (Mode B)
+# Remove lines
 
 A deploy adds: it never removes a line the device has and intent lacks (the one delete it
 sends itself is re-creating a running IP SLA operation intent changes). Such a line stays until
-you remove it deliberately, one unit at a time, with a reason. That is Mode B. It rides on a
-deploy, so it changes the device's running and startup configuration, its golden, and the
+you remove it deliberately, one unit at a time, with a reason: **Remove lines**. It rides on a
+deploy, so it changes the device's running and startup configuration, its saved config, and the
 deploy record.
 
-![Mode B in three bands. In the tool, the deploy preview lists the lines the device has and intent lacks; a person ticks one and gives a reason, and only a shape measured on the platform is allowed. The removal is sent last in the deploy's program, as the device's own line with no in front, and verify reads the device back to see the line gone. If verify fails, the undo puts the device's own line back from the pre-change snapshot.](diagrams/removal.svg)
+![Remove lines in three bands. In the tool, the deploy preview lists the lines the device has and intent lacks; a person ticks one and gives a reason, and only a shape measured on the platform is allowed. The removal is sent last in the deploy's program, as the device's own line with no in front, and verify reads the device back to see the line gone. If verify fails, the undo puts the device's own line back from the pre-change snapshot.](diagrams/removal.svg)
 
 ## What can be chosen
 
 You open the deploy plan for the device (see [Deploy a change](deploy)), or, on the device
-page, Actions › **Remove lines (Mode B)…**, which opens the same card at its lines left on the
+page, Actions › **Remove lines…**, which opens the same card at its lines left on the
 device (a device holding nothing removable opens nothing, and the row says so). On the device
 page that part is "Left on the device". It
 lists the device's residue: every line the device has, by its committed
-golden, that intent lacks, under its section, and every stanza whose header intent lacks as
+saved config, that intent lacks, under its section, and every stanza whose header intent lacks as
 one unit, its lines implied. Each unit has a box, identified by an ID rather than its text,
 because the plan is masked and a line in a secret position could never be sent back by its
 text. The monitoring profile's Apply offers the same boxes for a device's lines the profile
@@ -72,7 +72,7 @@ each platform, holding the device for the whole run:
    nothing. A scratch that does not land is not measured, and the probe goes on to the next
    example: `unsupported` when the device rejects the line as not its own (a fact about the
    platform), `failed` for any other cause.
-3. **Send Mode B's program.** Sent: exactly the program a removal would send. Read: the
+3. **Send the removal's program.** Sent: exactly the program a removal would send. Read: the
    configuration again. Recorded: the result, by comparison with step 2: `exact` (only the line
    gone), `broader`, `different`, `incomplete`, `overrides_default` or `refused`. A shape
    whose examples disagree reads as the worst of them; `unsupported` is kept in the record,
@@ -88,7 +88,7 @@ shape that needs the device's live BGP process runs only when asked for by name.
 ## The run
 
 You confirm the deploy as usual (**Deploy <N> line(s) to <device>**). Before the pipeline, the apply
-checks that every removal still matches a line on the device's committed golden and carries a
+checks that every removal still matches a line on the device's committed saved config and carries a
 reason of the right shape. The removal then rides at the END of the deploy's program, after the
 additions and any re-created IP SLA operations, through the same pipeline (see
 [Deploy a change](deploy#the-run-stage-by-stage) for what each stage reads and sends):
@@ -116,7 +116,7 @@ additions and any re-created IP SLA operations, through the same pipeline (see
    makes verify not pass, without a rollback.
 9. `save_startup`. Sent: `write memory`, only once verify passed. Recorded: whether it saved.
 10. `save_golden`. Read: the post-change configuration. Sent: nothing. Recorded: the capture,
-   handed to the batch's one golden commit.
+   handed to the batch's one saved config commit.
 11. `audit_log`. Recorded: the run's audit entry, as for any deploy.
 
 If verify fails, the undo puts the device's own removed lines back as they were, taken from the

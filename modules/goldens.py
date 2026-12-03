@@ -55,9 +55,9 @@ def _migrate_golden_configs() -> None:
             new_path = os.path.join(gdir, f"{safe}.cfg")
             if not os.path.exists(new_path):
                 os.rename(fpath, new_path)
-                logger.info("golden config migrated: %s → %s", fname, f"{safe}.cfg")
+                logger.info("saved config migrated: %s → %s", fname, f"{safe}.cfg")
         except Exception as exc:
-            logger.warning("golden config migration skip %s: %s", fname, exc)
+            logger.warning("saved config migration skip %s: %s", fname, exc)
 
 
 def _nsot_repo_dir() -> str:

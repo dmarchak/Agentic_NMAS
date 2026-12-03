@@ -838,7 +838,7 @@ def after_drift_record(network: str, result: dict, now: float = None) -> dict:
             "kind": "drift", "key": f"drift:{host}@{at}", "epoch": at, "at": _iso(at),
             "source": "drift-check", "read": read,
             "words": (f"the drift check ({(result or {}).get('triggered_by') or '?'}) found "
-                      f"{host} differs from its golden ({e.get('changed_lines')} line(s))")}))
+                      f"{host} differs from its saved config ({e.get('changed_lines')} line(s))")}))
     return _deliver(ctx, out, counts)
 
 
@@ -874,7 +874,7 @@ def clean_ended(network: str, result: dict, now: float) -> list:
                         any(t.get("kind") in errdisable.PORT_TRIGGERS for t in judged) or \
                         (errdisable.of_record(inc) or {}).get("state") == "classified":
                     incidents.stand_on_symptoms(network, inc["id"], (
-                        f"the drift check ({by}) read {host} at its golden at {_iso(at)}"),
+                        f"the drift check ({by}) read {host} at its saved config at {_iso(at)}"),
                         now=now, decision=s.get("decision") or "")
                     continue
             elif not incidents.ends_at_golden(s):
@@ -885,7 +885,7 @@ def clean_ended(network: str, result: dict, now: float) -> list:
                 # proof: the drift run's read asks for Mercury's confirmation read instead.
                 from modules.heal import act
                 act.request_confirm(network, inc["id"], (
-                    f"the drift check ({by}) read {host} at its golden at {_iso(at)}"))
+                    f"the drift check ({by}) read {host} at its saved config at {_iso(at)}"))
                 continue
             # The correctness review's G4-D3 (C3966): a read at a golden that departs from
             # intent leaves the device off its intent, so it ends nothing; judged as the
@@ -897,7 +897,7 @@ def clean_ended(network: str, result: dict, now: float) -> list:
                 continue
             d = decide.end_standing(
                 network, inc["id"],
-                (f"nothing to heal: the drift check ({by}) read {host} at its golden at "
+                (f"nothing to heal: the drift check ({by}) read {host} at its saved config at "
                  f"{decide._hhmm(at)} UTC, after its decision {s.get('decision') or '?'}, so "
                  + ("what it stood on, that the device could not be read, no longer stands"
                     if incidents.unreadable_stand(s) else

@@ -1313,7 +1313,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
             f"a merge-only deploy leaves on {device} what this removes from intent: "
             + "; ".join(keeps[:8]) + (f"; and {len(keeps) - 8} more" if len(keeps) > 8 else "")
             + ". A deploy step takes a line off only when its removals name that line's id "
-            "(Mode B), with the approving person's reason")
+            "(Remove lines), with the approving person's reason")
     refused, differs, risk = _repeat_check(network, p, "intent-edit")
     if refused:
         return {"ok": False, "refused": refused, "code": "refused"}
@@ -1462,7 +1462,7 @@ def _deploy_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
         checks.append(f"{pending} of the lines it sends were pending before this plan's "
                       "change (committed earlier, or changed on the device): they ride along")
     if removed:
-        checks.append(f"removes (Mode B): {len(removed)} line(s) selected by id")
+        checks.append(f"removes (Remove lines): {len(removed)} line(s) selected by id")
     if flagged:
         checks.append(f"{len(flagged)} line(s) need a stated reason ({len(keys)} removed, "
                       f"{len(dangerous)} dangerous): your reason at Approve is recorded as each "
@@ -1651,7 +1651,7 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
              attempt_params=(("changes", "doc"),), attempt_of=_edit_attempt),
     # C3646: a deploy bound by its hash, its program from the candidate intent.
     StepKind("intent-deploy", "Deploy a device's intent (the deploy's own plan, bound by its "
-                              "hash: merge-only, Mode B removals by id, verify, rollback)",
+                              "hash: merge-only, Remove lines by id, verify, rollback)",
              (DEVICE, REMOVE, STEP_INCIDENT, STEP_PROPOSAL), _deploy_preview, _deploy_apply,
              "device_v2.deploy_confirm",
              announces=("deploy_job", "device_state", "baselines", "drift", "rolled_back",

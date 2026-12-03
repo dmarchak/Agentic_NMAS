@@ -82,7 +82,8 @@ Compared again 2026-11-26 (Stage 5 step 6): the repository's header (what is unc
 `f3db73ab062f4b1d18fb74a46de1babe8792de42eb865788b2becde178de6cca`.
 Compared again 2026-11-27 (Stage 5 step 6): History's header counts uncommitted paths in words ("1 path is not committed", "2 paths are not committed"), not "path(s)". Templates sha256 before:
 `e9dd363872fb8d76b12a8b6797dad28f51505ee0def025fb8e5472c4fb6de7ea`.
-Templates sha256: `60224873f70c49be05dd20b0920b343e75b70e8b65980ba686af82af4757e21f`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden"; "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `60224873f70c49be05dd20b0920b343e75b70e8b65980ba686af82af4757e21f`.
+Templates sha256: `2c4db0159702415cba63ff8730f0d6602132551f298386901dd9bd86b0fe3ded`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_timeline.html` and `_history_remote.html`, each place

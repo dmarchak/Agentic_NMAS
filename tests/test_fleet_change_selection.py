@@ -206,5 +206,5 @@ def test_a_change_that_leaves_the_layer_as_it_is_commits_nothing(r2):  # noqa: F
     head = _head(r2["repo"])
     got = F.approve("Lab", "tag-blind-lab", steps, plan["hash"], summary="s", reason="r",
                     actor="op@example.com")
-    assert not got["ok"] and "leaves the layer as it is" in got["error"]
+    assert not got["ok"] and "leaves the shared settings as they are" in got["error"]
     assert _head(r2["repo"]) == head

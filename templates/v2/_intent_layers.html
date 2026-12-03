@@ -6,37 +6,37 @@
 <section class="il" id="intent-layers" hx-get="{{ url_for('intent_layers_v2.region', list=list_name, layer=chosen.key if chosen else '') }}"
          hx-trigger="nmas:goldens from:body" hx-swap="outerHTML">
 {%- if not known %}
-<div class="notice notice-warn">{{ icon('warn') }}<p>No network is named {{ list_name }}: there are no layers to show. Nothing was read and nothing was created.</p></div>
+<div class="notice notice-warn">{{ icon('warn') }}<p>No network is named {{ list_name }}: there are no shared settings to show. Nothing was read and nothing was created.</p></div>
 {%- elif v.error %}
-<div class="notice notice-danger" data-layers-error>{{ icon('warn') }}<p>{{ list_name }}'s intent layers cannot be read, so no device of it renders until they can: {{ v.error }}.</p></div>
+<div class="notice notice-danger" data-layers-error>{{ icon('warn') }}<p>{{ list_name }}'s shared settings cannot be read, so no device of it renders until they can: {{ v.error }}.</p></div>
 {%- elif not v.layers %}
 <div class="card il-empty" data-layers-none>
-  <p><strong>{{ list_name }} has no intent layers:</strong> every device's intent is its own.</p>
-  <p class="muted">A layer holds values several devices share (an account, an NTP server, a banner), for the whole network or for a NetBox site, role or tag. It is one file in the intent repository (<code>layers/network.yml</code>, <code>layers/tag-&lt;slug&gt;.yml</code>), committed as intent is.</p>
-  <p class="op-act"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name) }}">Add a layer…</a>{{ how('fleet-change', compact=True, op='planning a layer change') }}</p>
+  <p><strong>{{ list_name }} has no shared settings:</strong> every device's intent is its own.</p>
+  <p class="muted">Shared settings hold values several devices share (an account, an NTP server, a banner), for the whole network or for a NetBox site, role or tag. Each is one file in the intent repository (<code>layers/network.yml</code>, <code>layers/tag-&lt;slug&gt;.yml</code>), committed as intent is.</p>
+  <p class="op-act"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name) }}">Add shared settings…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</p>
 </div>
 {%- else %}
 {%- if v.inventory_error %}
-<div class="notice notice-danger" data-inventory-error>{{ icon('warn') }}<p>The inventory could not be read ({{ v.inventory_error }}), so no device is counted in any layer: no group is taken from an earlier read.</p></div>
+<div class="notice notice-danger" data-inventory-error>{{ icon('warn') }}<p>The inventory could not be read ({{ v.inventory_error }}), so no device is counted under any shared settings: no group is taken from an earlier read.</p></div>
 {%- endif %}
 {%- if v.intent_error %}
 <div class="notice notice-warn">{{ icon('warn') }}<p>Some committed intent could not be read: {{ v.intent_error }}.</p></div>
 {%- endif %}
 {%- if v.conflicts %}
 <div class="notice notice-danger" data-layers-conflict>{{ icon('warn') }}<div>
-  <p><strong>{{ v.conflicts | length }} value{{ 's' if v.conflicts | length != 1 }} two layers of one rank set differently.</strong> Nothing picks between them: the devices below render nothing until one layer changes.</p>
+  <p><strong>{{ v.conflicts | length }} value{{ 's' if v.conflicts | length != 1 }} two shared settings of one rank set differently.</strong> Nothing picks between them: the devices below render nothing until one of them changes.</p>
   <ul>{% for c in v.conflicts %}<li>{{ c.path }}: {% for label, value in c.layers %}{{ label }} says <code>{{ value }}</code>{% if not loop.last %} and {% endif %}{% endfor %} · {{ c.devices | join(', ') }}</li>{% endfor %}</ul>
 </div></div>
 {%- endif %}
 <div class="il-grid">
-  <nav class="card il-list" aria-label="Layers">
+  <nav class="card il-list" aria-label="Shared settings">
     {%- for l in v.layers %}
     <a class="il-item{{ ' on' if chosen and l.key == chosen.key }}" href="{{ url_for('intent_layers_v2.page', list=list_name, layer=l.key) }}"{% if chosen and l.key == chosen.key %} aria-current="true"{% endif %} data-layer="{{ l.key }}">
       <span><span class="muted">{{ l.rank | capital }}</span> {{ l.slug or 'default' }}</span>
       <span class="muted">{{ l.devices | length }} device{{ 's' if l.devices | length != 1 }} · {{ l.count }} value{{ 's' if l.count != 1 }}</span></a>
     {%- endfor %}
-    <p class="op-act il-note"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name) }}">Add a layer…</a>{{ how('fleet-change', compact=True, op='planning a layer change') }}</p>
-    <p class="muted il-note">Groups come from the inventory (NetBox's sites, roles and tags), read with it. Values live in the intent repository, one file a layer, committed as intent is.</p>
+    <p class="op-act il-note"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name) }}">Add shared settings…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</p>
+    <p class="muted il-note">Groups come from the inventory (NetBox's sites, roles and tags), read with it. Values live in the intent repository, one file for each, committed as intent is.</p>
   </nav>
   {%- if chosen %}
   <div class="card il-detail" data-chosen="{{ chosen.key }}">
@@ -54,18 +54,18 @@
       {%- for r in chosen.rows %}
       <tr><td>{{ r.path }}</td><td><code>{{ r.value }}</code></td>
         <td>{{ r.takes | length }}{% if not r.over %} <span class="muted">(none overrides it)</span>{% else %} <span class="muted">({% for host, by in r.over %}{{ host }}: {{ by }}{% if not loop.last %}, {% endif %}{% endfor %} override{{ 's' if r.over | length == 1 }} it)</span>{% endif %}</td>
-        <td><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key, path=r.edit) }}">Edit…</a>{{ how('fleet-change', compact=True, op='planning a layer change') }}</td></tr>
+        <td><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key, path=r.edit) }}">Edit…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</td></tr>
       {%- endfor %}
       </tbody>
     </table>
     {%- else %}
-    <p class="muted">This layer sets no value.</p>
+    <p class="muted">These shared settings set no value.</p>
     {%- endif %}
-    <p class="op-act"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key) }}">Add a value…</a>{{ how('fleet-change', compact=True, op='planning a layer change') }}</p>
+    <p class="op-act"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key) }}">Add a value…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</p>
     {%- if chosen.refs %}
-    <p class="il-refs">Secret references this layer names: {% for ref, why in chosen.refs %}<code>{{ ref }}</code> <span class="muted">({{ why }})</span>{% if not loop.last %} · {% endif %}{% endfor %}. A layer names references only, never a value: a value is held per device, set on each device's Intent tab, under Secret references.</p>
+    <p class="il-refs">Secret references these shared settings name: {% for ref, why in chosen.refs %}<code>{{ ref }}</code> <span class="muted">({{ why }})</span>{% if not loop.last %} · {% endif %}{% endfor %}. Shared settings name references only, never a value: a value is held per device, set on each device's Intent tab, under Secret references.</p>
     {%- endif %}
-    <p class="muted">Precedence: network, site, role, tag, then the device. Two layers of one rank setting one value differently are refused, naming both; nothing picks between them.</p>
+    <p class="muted">Precedence: network, site, role, tag, then the device. Two shared settings of one rank setting one value differently are refused, naming both; nothing picks between them.</p>
   </div>
   {%- endif %}
 </div>

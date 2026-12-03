@@ -162,7 +162,7 @@ _WRITE_TERMINAL = ("It prints the running configuration: ask `show running-confi
 _FILES = ("Tier 3: it changes or destroys the device's files or its saved configuration; no "
           "Mercury operation does that by free text. Nothing was sent.")
 _COPY = ("Tier 3: copy moves configurations and files into or off the device. A configuration "
-         "reaches a device by deploy, and a golden is taken by Capture. Nothing was sent.")
+         "reaches a device by deploy, and a saved config is taken by Save running config. Nothing was sent.")
 _DEBUG = ("Tier 3: debug loads the device's CPU, and its output goes to the log. The device's "
           "logs are read from Loki (the device page's Logs tab). `undebug all` is Tier 2. "
           "Nothing was sent.")

@@ -173,20 +173,20 @@ def svg(height, words, parts, width=WIDTH):
 def deploy():
     return svg(600, (
         "A deploy. The plan sends nothing: committed intent is rendered through the approved "
-        "template and compared with the device's golden, giving the program, the lines intent "
-        "has and the golden lacks; you confirm its hash. The run holds the device: it checks "
+        "template and compared with the device's saved config, giving the program, the lines intent "
+        "has and the saved config lacks; you confirm its hash. The run holds the device: it checks "
         "the dangerous lines before any session, reads the device, sends the program "
         "merge-only, reads it again on a new session and verifies within each protocol's "
-        "settle window. If verify fails it undoes what landed and reads it back. The golden is "
+        "settle window. If verify fails it undoes what landed and reads it back. The saved config is "
         "recorded as you, and a receipt whatever happened."), [
         lanes(20, 594),
         band(20, 212, "Before · the plan · nothing sent"),
         doc("intent", 14, 42, 58, 44, "Intent", "committed"),
         doc("box", 78, 42, 58, 44, "Template", "approved"),
-        doc("golden", 142, 42, 58, 44, "Golden", "captured"),
+        doc("golden", 142, 42, 58, 44, "Saved config", "captured"),
         arrow("rec", 43, 87, 78, 124), arrow("rec", 107, 87, 107, 124), arrow("rec", 171, 87, 136, 124),
         '<rect class="dg-box" x="14" y="126" width="186" height="42" rx="4"/>',
-        t(107, 144, "Program", "tb", "middle"), t(107, 158, "what intent has, the golden lacks", "sm", "middle"),
+        t(107, 144, "Program", "tb", "middle"), t(107, 158, "what intent has, the saved config lacks", "sm", "middle"),
         person(14, 182, 186, 32, "You confirm its hash"),
         device(240, 56, 140, 48, "The device", "not contacted", off=True),
         nosend(310, 150, ("nothing is sent:", "stored records only")),
@@ -200,7 +200,7 @@ def deploy():
             (406, "clock", 8, "Verify", "OSPF 45 s, BGP 60 s, RIP 90 s"),
             (446, "undo", None, "If verify fails: undo", "what landed, then read back"),
         ]),
-        doc("golden", 14, 506, 110, 42, "Golden", "recorded as you"), num(14, 506, 9),
+        doc("golden", 14, 506, 110, 42, "Saved config", "recorded as you"), num(14, 506, 9),
         store(134, 506, 120, 42, "Receipt", "whatever happened"), num(134, 506, 10),
         t(14, 576, "Stages 1, 2 and 5 read records only and send nothing.", "sm"),
     ])
@@ -213,7 +213,7 @@ def onboard():
         "reservation for ZTP, and renders the bootstrap config. The device boots on that "
         "config. Phase two, Verify, holds the device: it signs in and reads its configuration, "
         "sends a new credential, the RW community's removal, the monitoring profile and a save, "
-        "reads it again for its first golden, records it in NetBox and adds it to the inventory "
+        "reads it again for its first saved config, records it in NetBox and adds it to the inventory "
         "last."), [
         lanes(20, 606),
         band(20, 232, "Phase one · Create · nothing sent"),
@@ -233,14 +233,14 @@ def onboard():
         device(262, 360, 118, 172, "The device", "one session", top=True),
         *rows([
             (380, "read", 1, "Sign in", "with the staged credential"),
-            (408, "read", 2, "Capture", "held in memory, not recorded"),
+            (408, "read", 2, "Save running config", "held in memory, not recorded"),
             (436, "send", 3, "Rotate", "a credential the device hashes"),
             (462, "send", 4, "Remove RW community", ""),
             (484, "send", 5, "Monitoring profile", ""),
             (506, "send", 6, "Save", "then read startup back"),
             (534, "read", 7, "Read again", ""),
         ]),
-        doc("golden", 14, 552, 88, 40, "Golden", "the first one"),
+        doc("golden", 14, 552, 88, 40, "Saved config", "the first one"),
         svc(110, 555, 84, 34, "NetBox", ""), num(110, 555, 8),
         store(204, 552, 130, 40, "Inventory", "promoted, last"), num(204, 552, 9),
     ])
@@ -284,19 +284,19 @@ def revert_retry():
 
 def fleet_change():
     return svg(470, (
-        "Planning a layer's change sends nothing and writes nothing. You name the layer and each "
-        "setting's path, its value now and after; the layer as committed must hold the before. "
-        "The devices the layer reaches come from the inventory. Each is planned twice through "
+        "Planning a shared settings change sends nothing and writes nothing. You name the shared settings and each "
+        "setting's path, its value now and after; the shared settings as committed must hold the before. "
+        "The devices the shared settings reach come from the inventory. Each is planned twice through "
         "the deploy's own plan, as committed and with the change in memory, and the lines its "
         "program gains are its change; devices with the same change form one group, a device "
         "whose own value wins is unchanged, and one hash binds the plan. Approving and running "
         "it comes later."), [
         lanes(20, 464, mid=284, right="DEVICES"),
         band(20, 64, "The change"),
-        doc("box", 14, 40, 256, 38, "A layer's settings", "path · holds now · becomes"),
+        doc("box", 14, 40, 256, 38, "Shared settings", "path · holds now · becomes"),
         num(14, 40, 1),
         band(90, 150, "The plan · a job, per device"),
-        repo(14, 112, 120, 40, "Repository", "the layer at HEAD"),
+        repo(14, 112, 120, 40, "Repository", "the shared settings at HEAD"),
         arrow("rec", 136, 132, 160, 132),
         doc("intent", 162, 112, 108, 40, "Its devices", "from the inventory now"),
         num(162, 112, 2),
@@ -320,14 +320,14 @@ def fleet_change():
 def drift():
     return svg(430, (
         "Three things the tool compares. Intent is what the device should run, committed by a "
-        "person. The golden is what the device did run, recorded at its last capture. The "
-        "device is what it runs now. The device differing from its golden is drift. The golden "
-        "differing from intent is a departure from intent. Capture moves the golden to the "
+        "person. The saved config is what the device did run, recorded at its last capture. The "
+        "device is what it runs now. The device differing from its saved config is drift. The saved config "
+        "differing from intent is a departure from intent. Saving the running config moves the saved config to the "
         "device, saying the device is right; a restore or a deploy moves the device back, "
         "saying the record is right."), [
         lanes(20, 424, left="THE RECORD", right="THE NETWORK"),
         doc("intent", 14, 40, 186, 46, "Intent", "what it should run"),
-        doc("golden", 14, 180, 186, 46, "Golden", "what it ran, last capture"),
+        doc("golden", 14, 180, 186, 46, "Saved config", "what it ran, last capture"),
         device(240, 180, 140, 46, "The device", "what it runs now"),
         t(107, 122, "differ: a departure from intent", "sm", "middle"),
         '<line class="dg-lane" x1="107" y1="88" x2="107" y2="176"/>',
@@ -336,7 +336,7 @@ def drift():
         band(250, 174, "Resolving drift: two answers, opposite claims"),
         device(262, 274, 118, 90, "The device", "", top=True),
         *rows([
-            (298, "read", 1, "Capture", "the device is right: a new golden"),
+            (298, "read", 1, "Save running config", "the device is right: a new saved config"),
             (342, "send", 2, "Restore", "the record is right: sent, verified"),
         ]),
         t(14, 392, "A regenerated self-signed certificate is not drift;", "sm"),
@@ -346,23 +346,23 @@ def drift():
 
 def drift_check():
     return svg(470, (
-        "The drift check. It reads the inventory, never the golden store, so every device lands "
-        "in exactly one bucket: checked, no golden, stale, or not read. For each device it "
-        "reads the running configuration and compares it with its committed golden, ignoring "
+        "The drift check. It reads the inventory, never the saved config store, so every device lands "
+        "in exactly one bucket: checked, no saved config, stale, or not read. For each device it "
+        "reads the running configuration and compares it with its committed saved config, ignoring "
         "what is volatile and a regenerated self-signed certificate. It sends nothing. It "
         "records the run, with its coverage, and queues one item for each drifted device, "
         "which a person approves into a capture."), [
         lanes(20, 464),
         band(20, 118, "Population"),
         store(14, 44, 186, 34, "Inventory", "every device, not the store"), num(14, 44, 1),
-        t(14, 100, "checked · no golden · stale · not read:", "sm"),
+        t(14, 100, "checked · no saved config · stale · not read:", "sm"),
         t(14, 113, "every device in exactly one bucket.", "sm"),
         device(240, 44, 140, 44, "The device", "read, never changed"),
         band(144, 170, "Each device"),
         device(262, 168, 118, 126, "The device", "", top=True),
         *rows([
             (190, "read", 2, "Read running config", "one session, bounded"),
-            (228, None, 3, "Compare with golden", "committed, volatile stripped"),
+            (228, None, 3, "Compare with saved config", "committed, volatile stripped"),
             (262, None, 4, "Bucket the result", "clean, drifted, or why not"),
         ]),
         t(14, 298, "Nothing is sent to any device.", "sm"),
@@ -376,7 +376,7 @@ def drift_check():
 def netbox_import():
     return svg(600, (
         "Importing into NetBox, and removing. The import builds every object from committed "
-        "goldens, never from a live device. Its preview is a dry run against NetBox that writes "
+        "saved configs, never from a live device. Its preview is a dry run against NetBox that writes "
         "nothing and issues a one-time confirmation bound to the plan's hash, valid five "
         "minutes. Confirming re-plans, refuses if NetBox moved, then writes, tagging what it "
         "creates and recording what it created and what it changed. Remove deletes only objects "
@@ -386,7 +386,7 @@ def netbox_import():
         "them again."), [
         lanes(20, 594, left="THE TOOL", right="NETBOX"),
         band(20, 134, "Preview · writes nothing"),
-        repo(14, 44, 186, 44, "Goldens", "committed, never a device"), num(14, 50, 1),
+        repo(14, 44, 186, 44, "Saved configs", "committed, never a device"), num(14, 50, 1),
         _down(107, 90, 108),
         doc("box", 14, 110, 186, 36, "Plan", "and its hash"), num(14, 110, 2),
         svc(250, 70, 130, 36, "NetBox", "read: the dry run"),
@@ -414,18 +414,18 @@ def netbox_import():
 
 def baselines():
     return svg(470, (
-        "How a baseline is earned. A Save All, a deploy of the whole fleet or a restore reads "
-        "every device in the inventory. The baseline is earned only when every device was "
+        "How a fleet snapshot is earned. A Save all configs, a deploy of the whole fleet or a restore reads "
+        "every device in the inventory. The fleet snapshot is earned only when every device was "
         "captured and each capture matches its committed intent: then the commit is tagged "
-        "baseline with its time. Otherwise the commit records the denial and names the device "
-        "and its lines, and no tag is made. A baseline that predates a credential rotation can "
+        "fleet snapshot with its time. Otherwise the commit records the denial and names the device "
+        "and its lines, and no tag is made. A fleet snapshot that predates a credential rotation can "
         "no longer be re-applied without changing that credential."), [
         lanes(20, 464, left="THE RECORD", right="THE FLEET"),
         band(20, 196, "Every device in the inventory"),
         device(240, 46, 64, 40, "Router", ""), device(316, 46, 64, 40, "Switch", ""),
         device(240, 112, 140, 40, "… every one", "captured"),
         arrow("read", 238, 92, 202, 104),
-        doc("golden", 14, 46, 186, 40, "Goldens", "every capture, one commit"), num(14, 46, 1),
+        doc("golden", 14, 46, 186, 40, "Saved configs", "every capture, one commit"), num(14, 46, 1),
         doc("intent", 14, 104, 186, 40, "Intent", "committed, per device"), num(14, 104, 2),
         t(14, 168, "Each capture compared with its intent:", "sm"),
         t(14, 181, "the Intent-Match trailer.", "sm"),
@@ -440,10 +440,10 @@ def baselines():
 
 def merge_and_mode_b():
     return svg(470, (
-        "Merge-only, and Mode B. The tool compares intent with the device, section by section. A "
+        "Merge-only, and removing lines. The tool compares intent with the device, section by section. A "
         "line intent has and the device lacks is sent, inside its section: that is all a "
         "deploy does. A line the device has and intent lacks is residue: merge-only leaves it, "
-        "and names it. Mode B removes residue only when a person chooses the unit and states a "
+        "and names it. Remove lines removes residue only when a person chooses the unit and states a "
         "reason, and only in a shape measured on that platform to remove exactly itself; verify "
         "reads it gone, and the undo puts back the device's own line."), [
         lanes(20, 464, left="INTENT", right="THE DEVICE"),
@@ -458,8 +458,8 @@ def merge_and_mode_b():
         device(240, 200, 140, 40, "A line it has", "intent lacks"),
         t(14, 216, "Not in intent: left in place", "tb"),
         t(14, 230, "and named by the preview.", "sm"),
-        t(14, 266, "No baseline while residue stands.", "sm"),
-        band(302, 162, "Mode B · a person chooses"),
+        t(14, 266, "No fleet snapshot while residue stands.", "sm"),
+        band(302, 162, "Remove lines · a person chooses"),
         person(14, 326, 186, 30, "You choose it, with a reason"), num(14, 326, 2),
         t(14, 376, "Only a shape measured on the platform", "sm"),
         t(14, 389, "to remove exactly itself.", "sm"),
@@ -474,7 +474,7 @@ def credentials_lifecycle():
     return svg(470, (
         "Every place a device's credential lives, and what keeps each current. The device runs "
         "it and boots from its startup configuration; the tool holds it, encrypted, in the "
-        "inventory or its override store; a person keeps the break-glass record on their own "
+        "inventory or its override store; a person keeps the emergency access backup on their own "
         "machine. A boot file built elsewhere holds it too, rebuilt on the golden-committed "
         "event. Rotate "
         "changes the device and the tool's copy together, proven by a fresh login. Persist "
@@ -487,7 +487,7 @@ def credentials_lifecycle():
         arrow("send", 202, 58, 238, 58), arrow("rec", 238, 76, 202, 76),
         t(14, 112, "A new credential, sent on a held session;", "sm"),
         t(14, 125, "a fresh login proves it; then recorded.", "sm"),
-        store(14, 146, 186, 40, "Break-glass record", "on a person's laptop"), num(14, 146, 2),
+        store(14, 146, 186, 40, "Emergency access backup", "on a person's laptop"), num(14, 146, 2),
         t(14, 206, "Stale after a rotation: export again.", "sm"),
         band(242, 128, "Persist · the boot copy"),
         device(240, 266, 140, 40, "Startup config", "what it boots"),
@@ -496,7 +496,7 @@ def credentials_lifecycle():
         t(36, 296, "config back: every account line.", "sm"),
         t(14, 336, "The hourly startup check keeps asking.", "sm"),
         band(376, 88, "A boot file built elsewhere"),
-        store(14, 404, 186, 40, "Golden committed", "an event, naming the device"),
+        store(14, 404, 186, 40, "Saved config committed", "an event, naming the device"),
         t(214, 426, "A tool building the boot", "sm"), t(214, 439, "file follows the event.", "sm"),
     ])
 
@@ -510,13 +510,13 @@ def lanes3(y1, y2, a="IN THE TOOL", b="A PERSON", c="THE DEVICE", x1=150, x2=268
 
 def intent_golden_device():
     return svg(330, (
-        "The model. Intent is what a device should run, committed by a person. The golden is "
+        "The model. Intent is what a device should run, committed by a person. The saved config is "
         "what it did run, recorded at its last capture. The device is what it runs now. A "
-        "deploy moves the device toward intent; a capture moves the golden toward the device; "
-        "seeding moves intent from the golden, once, for a device that has none."), [
+        "deploy moves the device toward intent; a capture moves the saved config toward the device; "
+        "seeding moves intent from the saved config, once, for a device that has none."), [
         lanes(20, 324, left="THE RECORD", right="THE NETWORK"),
         doc("intent", 14, 40, 186, 46, "Intent", "what it should run"),
-        doc("golden", 14, 236, 186, 46, "Golden", "what it ran, last capture"),
+        doc("golden", 14, 236, 186, 46, "Saved config", "what it ran, last capture"),
         device(240, 138, 140, 50, "The device", "what it runs now"),
         arrow("send", 202, 70, 300, 134, via=(290, 70)), t(248, 90, "deploy", "tb"),
         arrow("read", 300, 192, 202, 258, via=(290, 258)), t(248, 232, "capture", "tb"),
@@ -527,11 +527,11 @@ def intent_golden_device():
 
 def capture():
     return svg(560, (
-        "A capture, and Save All its fleet form. The preview runs as a job: it reads every "
-        "chosen device now, judges each read, compares it with the golden and with committed "
-        "intent, and shows whether a baseline would be earned; nothing is recorded. You "
+        "A capture, and Save all configs its fleet form. The preview runs as a job: it reads every "
+        "chosen device now, judges each read, compares it with the saved config and with committed "
+        "intent, and shows whether a fleet snapshot would be earned; nothing is recorded. You "
         "confirm; the devices are held and read again, refused if anything moved; one commit "
-        "records every changed golden as you and decides the baseline. Nothing is sent to a "
+        "records every changed saved config as you and decides the fleet snapshot. Nothing is sent to a "
         "device at any step."), [
         lanes(20, 554),
         band(20, 228, "The preview · a job, nothing recorded"),
@@ -539,16 +539,16 @@ def capture():
         *rows([
             (64, "read", 2, "Read now", "one session each, bounded"),
             (100, None, 3, "Judge the read", "one config, not stitched"),
-            (136, None, 4, "Compare twice", "with golden, with intent"),
-            (172, None, 5, "Baseline decision", "earned, or why not"),
+            (136, None, 4, "Compare twice", "with saved config, with intent"),
+            (172, None, 5, "Fleet snapshot decision", "earned, or why not"),
         ]),
         band(254, 70, "Confirm"),
         person(14, 278, 186, 30, "You confirm its hash"),
         band(330, 224, "The apply · holding the devices"),
         device(262, 352, 118, 80, "The device", "", top=True),
         *rows([(380, "read", 2, "Read again", "moved since? refused")]),
-        repo(14, 410, 186, 46, "One commit", "every changed golden, as you"), num(14, 416, 3),
-        store(14, 470, 186, 34, "Baseline decided", "tag, or the denial"), num(14, 470, 4),
+        repo(14, 410, 186, 46, "One commit", "every changed saved config, as you"), num(14, 416, 3),
+        store(14, 470, 186, 34, "Fleet snapshot decided", "tag, or the denial"), num(14, 470, 4),
         t(214, 470, "Published; queue and", "sm"), t(214, 483, "drift items closed.", "sm"),
         t(14, 534, "Nothing is sent to any device.", "sm"),
     ])
@@ -557,19 +557,19 @@ def capture():
 def restore():
     return svg(560, (
         "Restoring a moment. You choose the moment and which devices. The preview reads only "
-        "the repository at that moment, golden and intent, and computes each device's program "
-        "against its stored golden: lines the moment has and the golden lacks. A line that "
+        "the repository at that moment, saved config and intent, and computes each device's program "
+        "against its stored golden: lines the moment has and the saved config lacks. A line that "
         "would change or re-add a credential is refused or needs a stated reason. You confirm "
         "the hash; the run is the deploy's ten stages, merge-only, verified; residue is left. "
-        "The moment's intent is committed with the device's new golden, in one commit."), [
+        "The moment's intent is committed with the device's new saved config, in one commit."), [
         lanes(20, 554),
         band(20, 230, "The preview · nothing sent"),
-        repo(14, 44, 186, 46, "The moment", "a baseline or a golden tag"), num(14, 50, 1),
+        repo(14, 44, 186, 46, "The moment", "a fleet snapshot or a saved config tag"), num(14, 50, 1),
         _down(107, 92, 110),
-        doc("golden", 14, 112, 90, 40, "Golden", "then"), doc("intent", 110, 112, 90, 40, "Intent", "then"),
+        doc("golden", 14, 112, 90, 40, "Saved config", "then"), doc("intent", 110, 112, 90, 40, "Intent", "then"),
         _down(107, 154, 172),
         '<rect class="dg-box" x="14" y="174" width="186" height="40" rx="4"/>',
-        t(107, 190, "Program", "tb", "middle"), t(107, 204, "against today's stored golden", "sm", "middle"),
+        t(107, 190, "Program", "tb", "middle"), t(107, 204, "against today's stored saved config", "sm", "middle"),
         num(14, 174, 5),
         device(240, 60, 140, 44, "The device", "not contacted", off=True),
         nosend(310, 150, ("credentials: refused", "or a stated reason")),
@@ -582,14 +582,14 @@ def restore():
             (396, "send", None, "Send the program", "merge-only; residue stays"),
             (428, "read", None, "Read after, verify", "settle windows"),
         ]),
-        repo(14, 478, 186, 46, "One commit", "new golden + the moment's intent"),
-        t(214, 498, "A baseline only if every", "sm"), t(214, 511, "device equals the moment.", "sm"),
+        repo(14, 478, 186, 46, "One commit", "new saved config + the moment's intent"),
+        t(214, 498, "A fleet snapshot only if every", "sm"), t(214, 511, "device equals the moment.", "sm"),
     ])
 
 
 def removal():
     return svg(470, (
-        "Removing a line (Mode B). A line the device has and intent lacks is residue. You tick "
+        "Removing lines. A line the device has and intent lacks is residue. You tick "
         "the unit and state a reason; only a shape measured on that platform to remove exactly "
         "itself is offered, and the management path, accounts and used objects are refused. "
         "The removal is the device's own line negated, at the end of the deploy's program, in "
@@ -612,7 +612,7 @@ def removal():
         ]),
         band(396, 68, "Recorded"),
         store(14, 416, 186, 36, "Receipt", "each removal, its reason"),
-        doc("golden", 214, 416, 166, 36, "Golden", "without the line"),
+        doc("golden", 214, 416, 166, 36, "Saved config", "without the line"),
     ])
 
 
@@ -643,7 +643,7 @@ def rotate():
             (414, "send", 13, "Persist", "save and read back"),
         ]),
         band(442, 112, "A boot file built elsewhere"),
-        store(14, 466, 186, 40, "Golden committed", "an event the commit writes"),
+        store(14, 466, 186, 40, "Saved config committed", "an event the commit writes"),
         t(14, 534, "A tool building the boot file follows it.", "sm"),
     ])
 
@@ -678,8 +678,8 @@ def save():
         "hourly startup check, reachability and the holds; nothing is sent. You confirm its "
         "hash. Then each device is held, saves its running configuration to startup and reads "
         "it back; a device whose startup lacks an account line is not recorded. The ones that "
-        "matched are read for their running configuration and recorded as golden in one "
-        "commit, as you; the whole network saved together may earn a baseline."), [
+        "matched are read for their running configuration and recorded as saved config in one "
+        "commit, as you; the whole network saved together may earn a fleet snapshot."), [
         lanes(20, 464),
         band(20, 70, "The plan · stored records only"),
         t(14, 54, "Inventory, startup check, reachability,", "sm"),
@@ -701,13 +701,13 @@ def save():
 
 def seed():
     return svg(330, (
-        "Seeding a device's first full intent. The committed golden is parsed into intent, "
+        "Seeding a device's first full intent. The committed saved config is parsed into intent, "
         "shown beside the intent committed now, and offered only when that is absent or only "
-        "onboarding's bootstrap. You confirm a hash of the document and the golden; at apply "
-        "the golden is parsed again, its secrets stored, and exactly that device's intent file "
+        "onboarding's bootstrap. You confirm a hash of the document and the saved config; at apply "
+        "the saved config is parsed again, its secrets stored, and exactly that device's intent file "
         "is committed as you. Nothing is sent."), [
         lanes(20, 324),
-        doc("golden", 14, 40, 186, 40, "Golden", "committed"), num(14, 40, 1),
+        doc("golden", 14, 40, 186, 40, "Saved config", "committed"), num(14, 40, 1),
         _down(107, 82, 102),
         doc("intent", 14, 104, 186, 40, "Intent, parsed", "beside intent now"), num(14, 104, 2),
         person(14, 160, 186, 30, "You confirm its hash"), num(14, 160, 4),
@@ -747,7 +747,7 @@ def adopt():
         "supplied login, which is held in memory and never written, and shows every refusal, "
         "what a save would make permanent and what NetBox would import. The apply holds the "
         "device: it adds the tool's own account and proves it on a fresh login, sends the "
-        "monitoring profile, saves, commits the first golden, records what already existed in "
+        "monitoring profile, saves, commits the first saved config, records what already existed in "
         "NetBox as adopted, and adds the device to the inventory last. No screen starts it "
         "yet."), [
         lanes(20, 534),
@@ -765,7 +765,7 @@ def adopt():
             (262, "send", 4, "Monitoring profile", "read back"),
             (302, "send", 5, "Save", "startup read back"),
         ]),
-        doc("golden", 14, 360, 120, 40, "First golden", "Source: adopt"), num(14, 360, 6),
+        doc("golden", 14, 360, 120, 40, "First saved config", "Source: adopt"), num(14, 360, 6),
         svc(142, 362, 110, 36, "NetBox", "adopted"), num(142, 362, 7),
         store(260, 362, 120, 36, "Inventory", "last"), num(260, 362, 8),
         t(14, 430, "A stopped run resumes on the tool's own", "sm"),
@@ -781,8 +781,8 @@ def retire():
         "device of the same name inherits. The preview checks the break-glass export holds its "
         "current credential. The apply masks credentials NetBox holds in its context where the "
         "tool wrote them, clears the credential overrides and the staged credential, removes "
-        "its Kea reservations, commits the exit as you (intent, golden and template override), "
-        "archives its golden tags and rollback block, withdraws its queued items, policy "
+        "its Kea reservations, commits the exit as you (intent, saved config and template override), "
+        "archives its saved config tags and rollback block, withdraws its queued items, policy "
         "memberships and Topology entries, removes its heartbeat rule, sets its NetBox record "
         "to Decommissioning and renames it, removes its legacy file only if its content "
         "survives, forgets the SSH host key kept for its address, and deletes its inventory "
@@ -796,7 +796,7 @@ def retire():
         store(14, 162, 186, 34, "Credentials", "overrides, staged: cleared"), num(14, 162, 2),
         svc(14, 206, 186, 34, "Kea reservations", "removed, recorded"), num(14, 206, 3),
         repo(14, 250, 186, 44, "One commit", "the exit, as you"), num(14, 256, 4),
-        store(14, 304, 186, 34, "Golden tags, block", "archived, kept"), num(14, 304, 5),
+        store(14, 304, 186, 34, "Saved config tags, block", "archived, kept"), num(14, 304, 5),
         store(14, 348, 186, 34, "Queue, policies, map", "withdrawn, recorded"), num(14, 348, 6),
         store(14, 392, 186, 34, "Heartbeat rule", "removed; host step installs"),
         num(14, 392, 7),
@@ -813,15 +813,15 @@ def retire():
 def monitoring_templates():
     return svg(520, (
         "Applying the network's monitoring profile. Coverage reads each device's committed "
-        "golden and marks what it is configured for. You tick devices; the preview plans each "
-        "from its stored golden and the profile, sending only the profile's lines, and you "
+        "saved config and marks what it is configured for. You tick devices; the preview plans each "
+        "from its stored saved config and the profile, sending only the profile's lines, and you "
         "set the rollout order and confirm. The apply runs one device after another in that "
-        "order, each through the deploy's ten stages, and records the goldens in one commit and "
+        "order, each through the deploy's ten stages, and records the saved configs in one commit and "
         "a receipt per device."), [
         lanes(20, 514),
         band(20, 130, "Coverage · stored records only"),
         doc("box", 14, 44, 90, 40, "Profile", "committed"),
-        doc("golden", 110, 44, 90, 40, "Goldens", "committed"),
+        doc("golden", 110, 44, 90, 40, "Saved configs", "committed"),
         t(14, 112, "Each cell: configured, not, or not", "sm"),
         t(14, 125, "reporting.", "sm"),
         device(240, 50, 140, 40, "Devices", "not contacted", off=True),
@@ -836,7 +836,7 @@ def monitoring_templates():
             (372, "send", 4, "Send the profile lines", "merge-only"),
             (408, "read", 5, "Read after, verify", "quick or full"),
         ]),
-        store(14, 474, 186, 34, "Goldens and receipts", "one commit, a receipt each"),
+        store(14, 474, 186, 34, "Saved configs and receipts", "one commit, a receipt each"),
         t(214, 494, "A failing device stops the batch.", "sm"),
     ])
 
@@ -876,7 +876,7 @@ def edit_intent():
         "Editing a device's intent. The editor opens the document committed at HEAD and the "
         "blob it was read from. As you type, the document is checked (its line and column on "
         "an error) and rendered through the device's template beside what is committed and the "
-        "device's golden, naming each line the parser does not model and whether it is "
+        "device's saved config, naming each line the parser does not model and whether it is "
         "acknowledged. You commit with a reason; the commit is refused, naming both versions, "
         "if the intent moved since you opened it. Nothing is sent to the device: a deploy does "
         "that."), [
@@ -906,7 +906,7 @@ def approve_template():
         "result, and committed. A revocation records its reason the same way. No device is "
         "contacted."), [
         lanes(20, 434),
-        repo(14, 40, 186, 40, "Each bound device", "its golden, its intent"), num(14, 40, 1),
+        repo(14, 40, 186, 40, "Each bound device", "its saved config, its intent"), num(14, 40, 1),
         _down(107, 82, 102),
         doc("box", 14, 104, 186, 40, "Parsed, rendered back", "compared line by line"),
         doc("box", 14, 156, 186, 34, "Every failing line", "and each acknowledgement"),
@@ -948,14 +948,14 @@ def edit_template():
         "Editing a template. The editor opens the template committed at HEAD and the blob it was "
         "read from. As you type it is checked: its syntax, then your edit rendered for every "
         "device it governs, in a copy of the library outside the repository, against that "
-        "device's committed golden, each failing line named. You commit with a reason, as you; "
+        "device's committed saved config, each failing line named. You commit with a reason, as you; "
         "a template moved since you opened it is refused naming both versions. The commit "
         "revokes every approval over the template, said before you commit. No device is "
         "contacted."), [
         lanes(20, 434),
         repo(14, 40, 186, 40, "The committed template", "and its blob"), num(14, 40, 1),
         _down(107, 82, 102),
-        doc("box", 14, 104, 186, 40, "Your edit, checked", "each device's golden"), num(14, 104, 2),
+        doc("box", 14, 104, 186, 40, "Your edit, checked", "each device's saved config"), num(14, 104, 2),
         person(14, 160, 186, 30, "You commit, as you"), num(14, 160, 3),
         _down(107, 192, 212),
         repo(14, 214, 186, 40, "One commit", "the template, approvals revoked"), num(14, 214, 4),
@@ -970,7 +970,7 @@ def reload():
     return svg(470, (
         "Reloading a device. The preview reads it (running and startup configurations, its "
         "image and boot variable), shows what else Mercury loses reach to, and judges five "
-        "gates: it boots what it runs, its golden and intent, startup carries Mercury's "
+        "gates: it boots what it runs, its saved config and intent, startup carries Mercury's "
         "credential, the image exists, nothing holds it. You confirm with a reason. The run reads it again "
         "and sends nothing if it moved, declares the planned-restart window before anything "
         "is sent, reloads, waits for SSH within the bound, verifies it runs what it ran, and "
@@ -990,15 +990,15 @@ def reload():
         repo(14, 330, 186, 40, "The reload's record", "and its restart, in History"),
         num(14, 330, 7),
         t(14, 400, "Not back within the bound:", "sm"),
-        t(14, 413, "its break-glass record, the console.", "sm"),
+        t(14, 413, "its emergency access backup, the console.", "sm"),
     ])
 
 
 def rekey():
     return svg(470, (
-        "Re-keying a device. Every session compares the SSH host key the device presents with "
+        "Accepting a device's new host key. Every session compares the SSH host key the device presents with "
         "the one Mercury holds, before any credential is sent: the first contact keeps it, a "
-        "different key is refused naming both. The re-key's preview reads the key the device "
+        "different key is refused naming both. The preview reads the key the device "
         "presents now with no credential and shows it beside the held one, with any restart "
         "recorded since. You confirm both keys. The apply holds the device, reads the key "
         "again and keeps nothing if it moved, replaces the held key, reads the record back, "
@@ -1192,7 +1192,7 @@ def show_commands():
         "against Tier 1 of the command policy before any device is asked; a refused run asks "
         "none and is recorded. Then each device is held while it is read, several at once up to the "
         "network's limit; a device another operation holds is skipped and named. Each answer "
-        "is masked, as a golden is, and kept up to the network's cap, saying when it was cut. "
+        "is masked, as a saved config is, and kept up to the network's cap, saying when it was cut. "
         "The run is recorded: who, when, the commands, each device's outcome. No device's "
         "configuration is changed."), [
         lanes(20, 464),
@@ -1202,7 +1202,7 @@ def show_commands():
         device(262, 144, 118, 150, "The device", "several at once", top=True),
         *rows([
             (164, "read", 2, "Held, then read", "held elsewhere: skipped"),
-            (200, None, 3, "Masked", "as a golden is"),
+            (200, None, 3, "Masked", "as a saved config is"),
             (236, None, 4, "Capped", "a cut answer says so"),
         ]),
         store(14, 330, 186, 40, "The run's record", "who, when, each outcome"), num(14, 330, 5),
@@ -1216,7 +1216,7 @@ def logging_path():
     return svg(470, (
         "Test the logging path: the line is checked against Tier 1 of the command policy and a "
         "test is refused when Loki is not configured, before any device is asked; each "
-        "device's logging trap level is read from its golden, and each device is held and sent "
+        "device's logging trap level is read from its saved config, and each device is held and sent "
         "one line at the most severe level they all forward, send log <level> MERCURY-LOGTEST "
         "and the run's id, through the reads engine; Loki is asked every 2 seconds, once for the whole run, until each "
         "device's line arrives or 30 seconds pass after its send; the result is recorded with "
@@ -1588,7 +1588,7 @@ def diagnose():
 def privileged():
     return svg(520, (
         "Run a privileged command: the plan refuses a command that is not offered or not yet "
-        "measured, an interface the device's committed golden does not hold, or the one "
+        "measured, an interface the device's committed saved config does not hold, or the one "
         "carrying the address Mercury reaches it on, before anything is read; the preview reads "
         "the before-state through the reads engine, recorded; you confirm with a reason, bound "
         "to the plan; holding the device, the before-state is read again and kept, the command "
@@ -1783,13 +1783,13 @@ def heal():
         "Self-healing, one incident: a trigger (a log line, an alert, an adjacency, a drift "
         "record) opens an incident on a device; the detect pass reads the device, the same read "
         "as Check drift now, and one read settles it, with no grace period; the decision finds "
-        "the approved state, the golden where it matches intent, else committed intent, checks "
+        "the approved state, the saved config where it matches intent, else committed intent, checks "
         "the guards in order and compares the device with it, classing each unit and its "
         "tier: in dry run it records what it would "
         "have done for a person to mark right or wrong; in Auto a Tier 1 fix is applied as the "
         "policy, holding the device, through the deploy's nine stages, verified and rolled back "
         "on failure; a Tier 2 fix waits for a person; anything else is can't fix. Every step is "
-        "recorded in the step log and History, a healed device's golden committed and read "
+        "recorded in the step log and History, a healed device's saved config committed and read "
         "again, and the network's team is told."), [
         lanes(20, 594),
         doc("box", 14, 40, 186, 36, "A trigger", "a log line, an alert, a drift"),
@@ -1799,7 +1799,7 @@ def heal():
         device(262, 150, 118, 330, "The device", "what it runs", top=True),
         *rows([(166, "read", 2, "Read once, settled", "Check drift now's read")]),
         band(250, 112, "Decide · the guards in order"),
-        doc("golden", 14, 278, 186, 36, "The approved state", "golden at intent, else intent"),
+        doc("golden", 14, 278, 186, 36, "The approved state", "saved config at intent, else intent"),
         num(14, 278, 3),
         t(14, 336, "each unit classed, its tier; the program", "sm"),
         t(14, 349, "and its hash; a guard that applies stops it", "sm"),
@@ -1808,7 +1808,7 @@ def heal():
                (446, "read", 5, "Verified, symptom read again", "rolled back on failure")]),
         t(14, 476, "dry run: nothing sent; Tier 2: a person", "sm"),
         store(14, 502, 186, 40, "The step log", "each step, History"), num(14, 502, 6),
-        doc("golden", 262, 502, 118, 40, "Its golden", "committed, re-read"),
+        doc("golden", 262, 502, 118, 40, "Its saved config", "committed, re-read"),
         arrow("rec", 202, 522, 260, 522),
         t(14, 566, "Then the network's team is told.", "sm"),
         t(14, 580, "Marked right or wrong in dry run.", "sm"),
@@ -2452,7 +2452,7 @@ def publish_remote():
 
 def breakglass_export():
     return svg(470, (
-        "Exporting the break-glass record. The preview names every device and the key the "
+        "Exporting the emergency access backup. The preview names every device and the key the "
         "record would hold and reveals nothing. You type a passphrase twice; the record is "
         "built, sealed and verified in memory, opened with the passphrase and every device and "
         "the escrowed key checked, before anything is sent. A reveal row is written first; "
@@ -2564,7 +2564,7 @@ def read_account_rollout():
         "itself: each device held, sent, verified, probed signed in as the read-only account, "
         "and saved to startup; the settle waited between waves; a pause after the canary only "
         "when you chose one. The first failure, a failed probe included, is rolled back, stops "
-        "the rest and tells the team. Each device's receipt and golden are recorded."), [
+        "the rest and tells the team. Each device's receipt and saved config are recorded."), [
         lanes(20, 514),
         band(20, 150, "The preview · nothing sent"),
         doc("intent", 14, 42, 90, 42, "Intent", "the account added"),
@@ -2584,7 +2584,7 @@ def read_account_rollout():
             (346, "undo", 6, "Verify or probe fails: undo", "stop, tell the team"),
         ]),
         store(14, 460, 120, 42, "Receipts", "one per device"), num(14, 460, 7),
-        doc("golden", 144, 460, 110, 42, "Golden", "after its save"),
+        doc("golden", 144, 460, 110, 42, "Saved config", "after its save"),
     ])
 
 

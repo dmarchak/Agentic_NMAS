@@ -55,13 +55,13 @@
         <button type="button" class="btn btn-primary" aria-haspopup="menu" x-bind:aria-expanded="expanded" x-on:click="toggle">Actions{{ icon('down', 14) }}</button>
         <div class="menu" role="menu" x-show="isOpen" x-cloak>
           <div class="menu-row"><button type="submit" role="menuitem" class="menu-item" data-op="deploy" x-bind:disabled="nonePicked">Plan a deploy for the ticked devices…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
-          <div class="menu-row"><button type="submit" role="menuitem" class="menu-item" data-op="save" formaction="{{ url_for('v2.save') }}" x-bind:disabled="nonePicked"><span>Save <span x-text="count">({{ picked | length }})</span>…</span><span class="menu-sub muted">to startup (write memory) and as golden, together</span></button>{{ how('save', compact=True, op='Save') }}</div>
+          <div class="menu-row"><button type="submit" role="menuitem" class="menu-item" data-op="save" formaction="{{ url_for('v2.save') }}" x-bind:disabled="nonePicked"><span>Save <span x-text="count">({{ picked | length }})</span>…</span><span class="menu-sub muted">to startup (write memory) and as saved config, together</span></button>{{ how('save', compact=True, op='Save') }}</div>
           <div class="menu-row"><button type="submit" role="menuitem" class="menu-item" data-op="fleet-change" formaction="{{ url_for('intent_layers_v2.change') }}" x-bind:disabled="nonePicked"><span>Change across the <span x-text="count">({{ picked | length }})</span> ticked…</span><span class="menu-sub muted">one change at a layer or to each device's own intent; previewed per device, one approval, a canary then batches</span></button>{{ how('fleet-change', compact=True, op='a fleet change') }}</div>
           <div class="menu-rule"></div>
           <div class="menu-row"><a role="menuitem" class="menu-item" data-op="save" href="{{ url_for('v2.save', list=d.list, all=1) }}">Save every device of {{ d.list }} ({{ d.managed }})…</a>{{ how('save', compact=True, op='Save') }}</div>
           {#- C1232: the no-golden scope (today's toolbar's capture scope of that name); the plan
               says how many it chose and names each one it left out. -#}
-          <div class="menu-row"><a role="menuitem" class="menu-item" data-op="save" href="{{ url_for('v2.save', list=d.list, scope='no_golden') }}"><span>Save the devices of {{ d.list }} with no golden…</span><span class="menu-sub muted">decided from the network's repository; the plan names the ones left out</span></a>{{ how('save', 'no-golden', compact=True, op='Save') }}</div>
+          <div class="menu-row"><a role="menuitem" class="menu-item" data-op="save" href="{{ url_for('v2.save', list=d.list, scope='no_golden') }}"><span>Save the devices of {{ d.list }} with no saved config…</span><span class="menu-sub muted">decided from the network's repository; the plan names the ones left out</span></a>{{ how('save', 'no-golden', compact=True, op='Save') }}</div>
         </div>
       </div>
       <button type="button" class="btn" x-on:click="clear" x-bind:disabled="nonePicked">Clear selection</button>
@@ -92,7 +92,7 @@
             <td{% if r.platform %} title="{{ r.platform }}"{% endif %}>{{ (r.platform | platform_words) or '—' }}</td>
             <td data-label="Intent:">{{ badge(r.intent.words, INTENT_KIND.get(r.intent.state, 'muted'), title=(r.intent.why ~ ('; that measurement read ' ~ r.intent.recorded.words if r.intent.recorded else '')) if r.intent.why else '') }}{% if r.measured %} <span class="muted dev-measured">by {{ r.measured.words }}</span>{% endif %}{% if r.progress %} <span class="muted">read {{ stamp(r.progress.at) }}</span>{% endif %}</td>
             <td data-label="Startup:">{{ badge(r.startup.words, {'persisted': 'ok', 'not_persisted': 'warn'}.get(r.startup.state, 'muted'), title=r.startup.why) }}{% if r.startup.at %} <span class="muted">{{ stamp(r.startup.at) }}</span>{% endif %}</td>
-            <td data-label="Last measured:">{% if r.measured %}{{ stamp(r.measured.iso, note=('the golden changed in this measurement' if r.measured.changed else 'golden last changed ' ~ (r.golden_changed.iso if r.golden_changed else 'before the last ' ~ d.bound ~ ' golden commits') ~ (' (' ~ r.golden_changed.sha ~ ')' if r.golden_changed else '')) ~ '; measurement ' ~ r.measured.sha) }}{% else %}<span class="muted">none</span>{% endif %}</td>
+            <td data-label="Last measured:">{% if r.measured %}{{ stamp(r.measured.iso, note=('the saved config changed in this measurement' if r.measured.changed else 'saved config last changed ' ~ (r.golden_changed.iso if r.golden_changed else 'before the last ' ~ d.bound ~ ' saved config commits') ~ (' (' ~ r.golden_changed.sha ~ ')' if r.golden_changed else '')) ~ '; measurement ' ~ r.measured.sha) }}{% else %}<span class="muted">none</span>{% endif %}</td>
           </tr>
           {%- endfor %}
         </tbody>

@@ -1473,6 +1473,22 @@
     var s = d.querySelector('summary');
     if (s && s.focus) s.focus();
   }
+  /* C4452 (docs/UX_FORK.md step 2): a menu drawn as a <details data-close-outside> (the top
+     bar's Status) closes on Esc, giving its summary the focus back, and on a press outside it. */
+  function closeOutsideMenus(e) {
+    var open = root.document.querySelectorAll('details[data-close-outside][open]');
+    for (var i = 0; i < open.length; i++) {
+      var d = open[i];
+      if (e.type === 'keydown') {
+        if (e.key !== 'Escape') continue;
+        d.open = false;
+        var s = d.querySelector('summary');
+        if (s && s.focus) s.focus();
+      } else if (!(e.target && d.contains(e.target))) {
+        d.open = false;
+      }
+    }
+  }
 
   /* The pause's words where the person is: in the open entry, under its summary (with Show it
      now), or beside the action in flight. One note per region; the reason it names is the
@@ -2609,7 +2625,7 @@
   /* C388: a swap that yields nothing, or a request that fails, is never silent. htmx 2 swaps
      nothing on a 4xx or 5xx, and swaps an EMPTY slot when the selection (hx-select, passed
      down from an ancestor unless one disinherits it) matches nothing in the answer: C385, the
-     break-glass record's buttons, did nothing on the host. A drawn refusal (an HTML fragment,
+     emergency access backup's buttons, did nothing on the host. A drawn refusal (an HTML fragment,
      whatever its status) is the server's answer and is drawn; anything else says
      "Couldn't load <what>." in the region that was meant to update, keeping what it showed,
      the technical reason on hover and Try again beside it (C409: it was inserted beside the
@@ -3165,6 +3181,8 @@
     root.document.addEventListener('nmas:ai_calls', aiSpendPanel);
     root.document.addEventListener('keydown', aiSpendClose);
     root.document.addEventListener('click', aiSpendClose);
+    root.document.addEventListener('keydown', closeOutsideMenus);
+    root.document.addEventListener('click', closeOutsideMenus);
     root.document.addEventListener('click', aiSpendOpenClicked);
     root.document.addEventListener('htmx:afterSettle', assistantDrawn);
     root.document.addEventListener('htmx:beforeSend', holdSubmitter);

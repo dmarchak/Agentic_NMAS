@@ -16,6 +16,7 @@ the same repository and the inventory's rows given their tags:
 """
 
 import os
+import re
 import subprocess
 
 import pytest
@@ -59,7 +60,7 @@ class TestNoLayer:
     def test_it_says_the_network_has_none(self, page):
         r, html = page()
         assert r.status_code == 200 and "data-layers-none" in html
-        assert "Lab has no intent layers" in html
+        assert "Lab has no shared settings" in html
 
     def test_an_unknown_network_says_so(self, page, lab):
         r = lab["client"].get("/v2/intent?list=Nowhere")
@@ -70,7 +71,11 @@ class TestNoLayer:
         from modules import csp
         r, html = page()
         assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
-        assert 'aria-current="page"><svg' in html.split("<span>Intent</span>")[0][-700:]
+        # Premise corrected (C4452, docs/UX_FORK.md): Intent is Configuration's first page, a
+        # sub-item drawn beneath it with no icon of its own; it is the one current item.
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/intent[?"][^>]*'
+                         r'aria-current="page"><span>Intent</span>', html)
+        assert html.count('aria-current="page"') == 1
         assert 'hx-trigger="nmas:goldens from:body"' in html
 
 

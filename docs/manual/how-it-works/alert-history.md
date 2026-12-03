@@ -70,7 +70,7 @@ person who pressed it.
 2. `rebuild`: its pack as of the alert's time (when it fired), its window from 15 minutes before
    the onset: the other alerts of its network in the window, each as it stood at the alert's
    time (see [Other alerts](alert-evidence#concurrent)); History up to then; the Intent check
-   at the repository's commit current then (the golden, intent, templates and profile all of
+   at the repository's commit current then (the saved config, intent, templates and profile all of
    that commit, read from a throwaway copy); the health figures of the alert's device and of
    every device within two hops of it in the network model **as it is now**; and its log
    lines over the window.

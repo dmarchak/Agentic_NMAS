@@ -167,7 +167,7 @@ class TestTheNetBoxScreenDescribesWhatImportDoes:
         from modules import netbox_client
 
         source = inspect.getsource(netbox_client._scan_device_from_golden)
-        assert "No golden config saved" in source
+        assert "No saved config yet" in source
 
     def test_no_import_asks_for_a_live_session(self):
         """The import's one live read, CDP and LLDP neighbours, runs only for devices a
@@ -209,13 +209,13 @@ class TestTheNetBoxScreenDescribesWhatImportDoes:
             self, netbox_screens):
         """What made an offline device importable, said as v2 says it: the import is built
         from each device's committed golden, and no device is reached."""
-        assert "from their committed golden configs" in netbox_screens
+        assert "from their committed saved configs" in netbox_screens
         assert "nothing is sent to a device" in netbox_screens
         assert "no device is reached" in netbox_screens
         assert "Unreachable devices are reported but not created" not in netbox_screens
 
     def test_the_screens_name_the_real_skip_reason(self, netbox_screens):
-        assert "A device with no golden" in netbox_screens
+        assert "A device with no saved config" in netbox_screens
         assert "not imported" in netbox_screens
 
 
@@ -240,5 +240,5 @@ class TestTheDirectionIsStated:
     who has read the plan."""
 
     def test_the_screen_says_which_way_it_goes(self, netbox_screens):
-        assert "devices into NetBox from their committed golden" in netbox_screens
+        assert "devices into NetBox from their committed saved config" in netbox_screens
         assert "acts as the network source of truth" not in netbox_screens

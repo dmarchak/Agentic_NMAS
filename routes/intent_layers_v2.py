@@ -237,7 +237,7 @@ def _plan_of_job(job: str, name: str, layer: str) -> dict:
     import yaml
 
     def as_yaml(doc):
-        return yaml.safe_dump(doc, sort_keys=False).strip() if doc else "(an empty layer)"
+        return yaml.safe_dump(doc, sort_keys=False).strip() if doc else "(no shared settings)"
     selection = plan.get("target") if not plan.get("layer") else None
     drawn = {"layer": dict({k: plan["layer"][k] for k in ("key", "label", "file")},
                            before=as_yaml(plan["layer"]["before"]),

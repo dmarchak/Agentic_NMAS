@@ -3581,7 +3581,7 @@ PHASE_TWO_STEPS = ("verify", "capture", "rotate", "remove_rw", "profile", "persi
 PHASE_TWO_WORDS = {"verify": "Reached, logged in", "capture": "Config read",
                    "rotate": "Credential rotated", "remove_rw": "RW community removed",
                    "profile": "Profile sent", "persist": "Saved to startup",
-                   "golden": "First golden", "netbox": "NetBox record", "promote": "Promoted"}
+                   "golden": "First saved config", "netbox": "NetBox record", "promote": "Promoted"}
 
 
 def phase_two_run(host: str, out: dict):
@@ -4317,7 +4317,7 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
     if not saved.get("ok"):
         result["steps"][-1]["ok"] = False
         result["steps"][-1]["detail"] = saved.get("error", "")
-        return _stop("golden", saved.get("error") or "the golden was not saved")
+        return _stop("golden", saved.get("error") or "the saved config was not saved")
 
     # ---- 6. NetBox, now that there is something to import ----------------
     nb = (netbox or create_netbox_record)(repo, hostname, list_name, actor=actor,
@@ -4454,6 +4454,6 @@ def _save_first_golden(list_name: str, hostname: str, mgmt_ip: str,
             source="onboarding", actor=actor or "nmas", allow_new=False,
             message=f"onboarding: {hostname} first capture")
     except Exception as exc:                   # noqa: BLE001
-        log.exception("phase2: could not save the first golden for %r",
+        log.exception("phase2: could not save the first saved config for %r",
                       hostname)
         return {"ok": False, "error": str(exc)}

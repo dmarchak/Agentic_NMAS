@@ -57,7 +57,7 @@ EXCEPTIONS = {}
 NON_GUI = {
     "/": "today's old address: 302 to Needs attention on v2, keeping ?list= (P7-27)",
     "/attention/acknowledge": "Needs attention's Acknowledge (templates/v2/_attention.html)",
-    "/breakglass/export": "Credentials › The break-glass record's export",
+    "/breakglass/export": "Credentials › The emergency access backup's export",
     "/favicon.ico": "browsers ask for the icon",
     "/health": "the Update page and the root updater",
     "/health/operations": "scripts/nmas-deploy",

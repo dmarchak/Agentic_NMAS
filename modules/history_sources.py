@@ -591,7 +591,7 @@ def _commit_source(folder, kind, words):
             devices = r["named"]
             if not any(_mine(ctx, d) for d in devices):
                 continue
-            what = (f"Golden recorded ({r['source'] or 'no Source: trailer'})" if kind == "golden"
+            what = (f"Saved config recorded ({r['source'] or 'no Source: trailer'})" if kind == "golden"
                     else "Intent committed" + (f" ({r['source']})" if r["source"] else ""))
             marks = _departure_marks(r, devices, ctx["device"]) if kind == "golden" else []
             e = _from_commit(r, kind, what, devices,
@@ -608,7 +608,7 @@ def _commit_source(folder, kind, words):
     return source
 
 
-_golden = _commit_source("golden", "golden", "golden")
+_golden = _commit_source("golden", "golden", "saved config")
 _intent = _commit_source("host_vars", "intent", "intent")
 
 
@@ -638,10 +638,10 @@ def measured(ctx):
         devices = r["measured"] - r["devices_trailer"]
         if not any(_mine(ctx, d) for d in devices):
             continue
-        events.append(_from_commit(r, "measured", f"Measured, golden unchanged ({r['source']})",
+        events.append(_from_commit(r, "measured", f"Measured, saved config unchanged ({r['source']})",
                                  devices,
                                  record=[("Commit", r["sha"][:12]), ("Source", r["source"]),
-                                         ("Baseline", baseline_detail(r["baseline"], r["tags"],
+                                         ("Fleet snapshot", baseline_detail(r["baseline"], r["tags"],
                                                                       r["source"])),
                                          ("By", r["who"])]))
         if len(events) >= ctx["limit"]:
@@ -681,21 +681,21 @@ def decisions(ctx):
     whether every device was at its intent. About the list, so a device's view has none."""
     if ctx["device"]:
         return _out()
-    unborn = _unborn(ctx, "the baseline decisions")
+    unborn = _unborn(ctx, "the fleet snapshot decisions")
     if unborn:
         return unborn
     rows, err = _log(ctx, [], "--grep=^Baseline: ")
     if err:
-        return _out(errors=[f"the baseline decisions could not be read: {err}"])
+        return _out(errors=[f"the fleet snapshot decisions could not be read: {err}"])
     events = []
     for r in rows[:ctx["limit"]]:
         b = baseline_words(r["baseline"], r["tags"], r["source"])
         events.append(_from_commit(r, "decision",
-                                 f"Baseline {b['words'] or 'recorded'} "
+                                 f"Fleet snapshot {b['words'] or 'recorded'} "
                                  f"({r['source'] or 'no Source: trailer'})", [],
                                  outcome=b["state"],
                                  record=[("Commit", r["sha"][:12]),
-                                         ("Baseline", baseline_detail(r["baseline"], r["tags"],
+                                         ("Fleet snapshot", baseline_detail(r["baseline"], r["tags"],
                                                                       r["source"])),
                                          ("Tag", b["tag"]),
                                          ("Measured", ", ".join(sorted(r["measured"]))),
@@ -713,7 +713,7 @@ def _intent_words(r: dict) -> str:
         return "not recorded (this receipt is from before the intent commit was recorded)"
     sha = r.get("intent_commit")
     if sha is None:
-        return "none: a restore or re-apply sends a golden, not intent"
+        return "none: a restore or re-apply sends a saved config, not intent"
     return sha[:12] if sha else "not read when the receipt was written"
 
 
@@ -751,15 +751,15 @@ def receipts(ctx):
                         if R.is_heal(r) else r.get("actor", "")),
                    detail=((f"{R.config_lines(r)} line(s) re-applied" if R.is_heal(r) else
                             f"{r.get('program_lines', 0)} line(s) sent")
-                           + (f"; {len(removals)} removed (Mode B)" if removals else "")
+                           + (f"; {len(removals)} removed" if removals else "")
                            + (f"; {m(r['reason'])}" if r.get("reason") else "")),
                    sha=r.get("golden_commit", ""), outcome=r.get("outcome", ""),
-                   marks=(["Mode B"] if removals else []) + (["rolled back"] if rb.get("performed") else []),
+                   marks=(["lines removed"] if removals else []) + (["rolled back"] if rb.get("performed") else []),
                    record=[("Program", f"{r.get('program_lines', 0)} line(s), hash "
                                        f"{(r.get('program_hash') or '')[:12]}"),
                            ("Matches what was confirmed", {True: "yes", False: "NO"}.get(
                                r.get("matches_confirmed"))),
-                           ("Removed (Mode B)", "; ".join(m(x.get("line")) for x in removals)),
+                           ("Removed", "; ".join(m(x.get("line")) for x in removals)),
                            ("Authorised", "; ".join(f"{m(a.get('line'))}: {m(a.get('reason'))}"
                                                     for a in r.get("authorised") or [])),
                            ("Rollback", rb.get("state") if rb.get("performed") else ""),
@@ -1016,7 +1016,7 @@ def onboarding(ctx):
                         sha=r.get("golden_commit", ""), outcome="ok" if r.get("ok") else "failed",
                         marks=[] if r.get("ok") else ["stopped"],
                         record=[("Kind", r.get("kind")), ("Promoted", r.get("promoted")),
-                                ("Golden commit", (r.get("golden_commit") or "")[:12]),
+                                ("Saved config commit", (r.get("golden_commit") or "")[:12]),
                                 ("Steps", "; ".join(f"{s.get('name', s) if isinstance(s, dict) else s}"
                                                     for s in r.get("steps") or [])),
                                 ("Remaining", "; ".join(str(x) for x in r.get("remaining") or []))])
@@ -1104,7 +1104,7 @@ def breakglass(ctx):
                 or not _recent(ctx, r.get("at")):
             continue
         events.append(_event(r.get("at"), "breakglass",
-                             f"Break-glass record exported ({len(held)} device"
+                             f"Emergency access backup exported ({len(held)} device"
                              f"{'' if len(held) == 1 else 's'})", held,
                              who=r.get("actor", ""), detail=f"via {r.get('via', '?')}",
                              marks=(["downloaded intact"] if v and v.get("ok") else
@@ -2119,10 +2119,10 @@ def _reveal_drawn(r) -> tuple:
                 [("Line", f"{{{stream}}} at {at}"),
                  ("What was shown", f"the masked line, sha256 {m(r.get('shown_sha256'))}")])
     if what == "golden_config":
-        return (f"Golden config revealed: {dev} at {detail[:10]}",
+        return (f"Saved config revealed: {dev} at {detail[:10]}",
                 [("Device", dev), ("Version", detail)])
     if what == "golden_diff":
-        return f"Golden diff revealed: {dev}, {detail}", [("Device", dev), ("Versions", detail)]
+        return f"Saved config diff revealed: {dev}, {detail}", [("Device", dev), ("Versions", detail)]
     if what == "bootstrap_config" and str(r.get("actor") or "").startswith("ztp:"):
         return (f"Bootstrap config served to {dev} over TFTP",
                 [("Device", dev), ("Asked from", m(r.get("peer"))), ("File", m(r.get("file"))),
@@ -2809,9 +2809,9 @@ def heal(ctx):
                     ("Program", (f"{config_line_count(e['program'])} line(s), hash {e['program_hash']}"
                                  if e["program_hash"] else "")),
                     ("Program lines (masked)", "; ".join(m(x) for x in e["program"])),
-                    ("Golden commit", (rec.get("golden") or "")[:12]),
+                    ("Saved config commit", (rec.get("golden") or "")[:12]),
                     ("Receipt", m(rec.get("receipt"))),
-                    ("Golden re-check", m(rec.get("recheck"))),
+                    ("Saved config re-check", m(rec.get("recheck"))),
                     ("Change record", m(cr.get("words"))),
                     ("NetBox journal", m(journal.get("words")))]
             # A Tier 2 proposal a person approved or declined (board H, H5): who, and why.
@@ -3185,7 +3185,7 @@ def host_keys(ctx):
     the record. The store is keyed by address, so the list's addresses name the devices."""
     from modules import host_keys as _hk
     words = {_hk.FIRST_CONTACT: "SSH host key kept on first contact",
-             _hk.REKEYED: "SSH host key re-keyed",
+             _hk.REKEYED: "New SSH host key accepted",
              _hk.WINDOW: "SSH host key kept under a planned window"}
     try:
         keys = _hk.read()["keys"]
@@ -3341,9 +3341,9 @@ SOURCES = {
 
 #: The kind filter (board D): each a group of event kinds, in the board's four headings.
 KIND_GROUPS = (
-    ("The repository", (("golden", "Goldens", ("golden",)),
+    ("The repository", (("golden", "Saved configs", ("golden",)),
                         ("intent", "Intent", ("intent",)),
-                        ("commits", "Commits (golden, intent, profile)", ("golden", "intent", "commit")),
+                        ("commits", "Commits (saved config, intent, profile)", ("golden", "intent", "commit")),
                         ("measured", "Measured, unchanged", ("measured",)))),
     ("What ran on a device", (("receipts", "Deploys and restores", ("receipt",)),
                               ("rotations", "Rotations", ("rotation",)),
@@ -3373,7 +3373,7 @@ KIND_GROUPS = (
                                ("reveals", "Reveals", ("reveal",)),
                                ("hostkeys", "SSH host keys", ("hostkey",)),
                                ("secret_values", "Secret values set", ("secret_value",)),
-                               ("decisions", "Baseline decisions", ("decision",)),
+                               ("decisions", "Fleet snapshot decisions", ("decision",)),
                                ("updates", "App updates", ("update",)),
                                ("host_steps", "Host steps done or declined", ("host_step",)),
                                ("ai_calls", "AI calls", ("ai_call", "ai_read")),
@@ -3397,7 +3397,7 @@ KIND_FILTERS = {key: kinds for _h, group in KIND_GROUPS for key, _w, kinds in gr
 #: tab, Goldens first (the operator's walk, 2026-10-18, B: r2's last golden sat behind daily
 #: Save All rows, past the tab's newest 30, and was found only by scrolling the fleet's page).
 #: Each a KIND_FILTERS key, so the reader keeps only its rows BEFORE its newest-N cut.
-QUICK_KINDS = (("golden", "Goldens"), ("intent", "Intent"), ("receipts", "Deploys and restores"),
+QUICK_KINDS = (("golden", "Saved configs"), ("intent", "Intent"), ("receipts", "Deploys and restores"),
                ("measured", "Measured, unchanged"), ("restarts", "Restarts"))
 
 
@@ -3678,7 +3678,7 @@ def _read(name, source, ctx) -> dict:
                                          f"read ({type(exc).__name__}: {exc})"],
                 "cut": [], "unborn": [], "more": False, "floor": None}
     events = list(got.get("events") or [])
-    # Identical records (one kind, time, commit, devices and words: a break-glass record
+    # Identical records (one kind, time, commit, devices and words: an emergency access backup
     # exported twice in one second) are still two rows, so the second and later of them carry
     # their place among them (`-2`, `-3`, in the store's order, which a read gives the same each
     # time): one id is one row on the page, its address and the key a live refresh merges it

@@ -500,7 +500,7 @@ def validate(network: str, t: Template, values, *, sources=None) -> dict:
                 if golden is None:
                     golden, gerr = src.golden(device)
                     if golden is None:
-                        out["refusals"].append(f"{device}'s golden could not be read ({gerr}), "
+                        out["refusals"].append(f"{device}'s saved config could not be read ({gerr}), "
                                                "so whether the interface is the management "
                                                "path cannot be told")
                         continue

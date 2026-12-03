@@ -112,6 +112,6 @@ stay acknowledged. The gear opens the network's AI troubleshooting card in Setti
 ## The top bar
 
 While self-healing is in Auto, or AI troubleshooting starts by itself, on any network, the top
-bar shows a status chip ("Self-healing: Auto until …", "Self-healing: Auto until turned off",
-"AI on"). It opens that network's control strip on the Incidents page. With neither on, there
-is no chip.
+bar's **Status** dot turns amber and its menu shows a Self-healing line ("Self-healing: Auto
+until …", "Self-healing: Auto until turned off", "AI troubleshooting: on"). It opens that
+network's control strip on the Incidents page. With neither on, there is no line.

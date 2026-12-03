@@ -108,7 +108,8 @@ Compared again 2026-11-27 (Stage 5 step 6, the survey's Settings line, "One stat
 `877e9ac07be363d599c2ff210e6a32b63a5147f3025cab83151a7cc644bae5d6`.
 Compared again 2026-12-01 (C4431): in `_ai_classes.html` the Configuration row is a person class like Device state: off by default, Turn on… opening the same reason form (its label and button naming the class opened), Turn off once on, who turned it on under the chip; the callout names both classes. Compared by the template diff, not a new shot; the Configuration row below moves to a deviation (log: C4431: the Configuration class is turned on as Device state is). Templates sha256 before:
 `581d810e863b3cf8e42a7e6d1a84d5369cfdc5b14f1e3e8f29625a65ae01f6ad`.
-Templates sha256: `65fba2b62334c74e422765e705ee1b7c647e742385bac7ac82f7ec6c77096af7`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `65fba2b62334c74e422765e705ee1b7c647e742385bac7ac82f7ec6c77096af7`.
+Templates sha256: `61de35eff25aada30c2b3b925ce4e240a32a79454175d5090839f2aaa4ae8a33`
 
 **Compared again 2026-11-13 (C3290's last gap):** in `_ai_classes.html`, Device state's line
 "turned on by <person> at <instant>: “<reason>”" is drawn through `times`, so its instant is

@@ -53,7 +53,7 @@ class TestTheJudgement:
         assert "device prompt line" in text and "'r2#show running-config'" in text
         assert "echoed command" in text
         assert "2 `hostname` lines" in text
-        assert "against" in text and "in the committed golden" in text
+        assert "against" in text and "in the committed saved config" in text
 
     def test_each_sign_alone_is_enough(self):
         from modules import config_read

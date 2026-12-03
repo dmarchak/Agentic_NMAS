@@ -3072,7 +3072,7 @@ def _e2_walk(name, served, states, widths, boards=()):
 
 
 def test_credentials(tmp_path, monkeypatch, capsys):
-    """Credentials › The break-glass record beside board 7 (`DevBreakglassExport.dc.html`) and
+    """Credentials › The emergency access backup beside board 7 (`DevBreakglassExport.dc.html`) and
     board 20 (`BreakglassRestore.dc.html`), on test_breakglass_export's lab (a real key, r1 and
     s1's credentials, the real export, check, drill and record format; its fixture's lines
     inline, Save's `lab` holding the name): a real export drilled by the CLI's own `drill` and

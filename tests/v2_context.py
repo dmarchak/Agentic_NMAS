@@ -609,7 +609,7 @@ def _store_aside() -> str:
     """The test store emptied for the measurement (its key files kept), its contents copied
     aside: the walk reads a store as a fresh install has it, never what an earlier test in this
     process left there. Measured 2026-10-15: in the full suite a heartbeat re-measure's record
-    and a break-glass record, left by earlier tests, added three keys the module run alone never
+    and an emergency access backup, left by earlier tests, added three keys the module run alone never
     carried, so the verdict depended on test order."""
     import shutil
     import tempfile
@@ -872,7 +872,7 @@ def _fleet_plan(client, _lab, _mp):
             "groups": [{"lines": ["ntp server 192.0.2.123"], "left": ["ntp server 192.0.2.9"],
                         "devices": ["r3"]}],
             "unchanged": [{"device": "r4", "by": "this device"}],
-            "refused": [{"device": "r9", "reasons": ["no committed golden"]}],
+            "refused": [{"device": "r9", "reasons": ["no committed saved config"]}],
             "devices": [{"device": "r3", "change": ["ntp server 192.0.2.123"], "pending": 2,
                          "command_hash": "h"}],
             "headline": "1 device, 1 group", "hash": "x",
@@ -2470,7 +2470,7 @@ def _read_account_fleet(client, _lab, _mp):
                "groups": [{"platform": "IOS-XE", "change": ["users gains mercury-ro"],
                            "lines": [{"line": "privilege exec level 1 show",
                                       "effect": "puts show back"}], "devices": ["r6"]}],
-               "refused": [{"network": "Lab", "device": "r3", "why": "its golden holds it"}],
+               "refused": [{"network": "Lab", "device": "r3", "why": "its saved config holds it"}],
                "holding": [{"network": "Lab", "device": "r8"}],
                "updating": [{"network": "Lab", "device": "r9",
                              "lines": [{"old": "privilege exec level 3 x",
@@ -5213,7 +5213,7 @@ def _heal_proposal(client, _lab, _mp):
         def drift_source():
             return A.source_result("drift", "Drift", read_at=_time.time(), took_ms=0, rows=[
                 A.row(source="drift", kind="drifted", key=f"{net}:drifted:{host}",
-                      what=f"{host} has drifted from its golden", cause="2 lines differ",
+                      what=f"{host} has drifted from its saved config", cause="2 lines differ",
                       action={"label": "Capture it, or put it back", "open": "drift",
                               "device": host, "list": net},
                       level="danger", devices=[host])])
@@ -6019,7 +6019,7 @@ def _fixit_captured(client, _lab, _mp):
                 fh.writelines(_json.dumps(row) + "\n" for row in healed[key])
         mp.setattr(FS, "_identity", lambda net, dev: ids.get(dev, "nb:3"))
         fixed = get(healed["page"])
-        assert 'data-tail="ok"' in fixed and "Golden committed: 4e2e7da21b" in fixed, \
+        assert 'data-tail="ok"' in fixed and "Saved config committed: 4e2e7da21b" in fixed, \
             fixed[:400]
         assert "Verified: at intent · show proof" in fixed and 'data-check="pass"' in fixed
         mp.setattr(PL, "_check_one", preview)

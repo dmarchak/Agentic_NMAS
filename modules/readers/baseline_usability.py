@@ -71,7 +71,7 @@ def read(lists=None, previous=None) -> dict:
 
     names = lists if lists is not None else [d["name"] for d in get_device_lists()]
     if not names:
-        raise ValueError("no device lists are registered, so no baseline can be judged")
+        raise ValueError("no device lists are registered, so no fleet snapshot can be judged")
     if previous is None:
         got = reader_job.read_cached("baseline-usability")
         previous = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
@@ -97,8 +97,8 @@ def read(lists=None, previous=None) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name="baseline-usability",
-    what="whether any stored baseline can be re-applied without changing a held credential",
-    endpoints=("each list's config repository: HEAD, the baseline tags, and the goldens "
+    what="whether any stored fleet snapshot can be re-applied without changing a held credential",
+    endpoints=("each list's config repository: HEAD, the fleet snapshot tags, and the saved configs "
                "and intent at each tag",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the answer moves only when a commit or a tag does; a cycle with "

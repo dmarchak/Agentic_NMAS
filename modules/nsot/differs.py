@@ -77,7 +77,7 @@ SHORT = {
 UNMODELLED_GOLDEN = ("lines Mercury does not model, carried only in the device's golden: "
                      "intent does not carry them")
 UNMODELLED_BOTH = ("lines Mercury does not model: {intent} carried verbatim in intent's "
-                   "not-modelled list, {golden} only in the device's golden (intent does not "
+                   "not-modelled list, {golden} only in the device's saved config (intent does not "
                    "carry them)")
 
 #: The Intent row's words when no rule explains any line of the departure (C1821, the
@@ -218,13 +218,13 @@ def classify(difference: dict, vtp_mode: str = "", unmodelled=(),
                       "is the device's, never intent's (C302)"),
         VTP_DATABASE: (f"VLANs on a switch in VTP {mode} mode, which keeps them in its VLAN "
                        "database (vlan.dat) and never prints them in its configuration, so its "
-                       "golden cannot hold them (C1646, C1649); whether the switch has each is "
+                       "saved config cannot hold them (C1646, C1649); whether the switch has each is "
                        "read with `show vlan id <N>`"),
         UNMODELLED: _unmodelled_why(carried),
         ORDER_ONLY: _order_why(reordered),
         UNEXPLAINED: ("no rule explains these lines: a departure until shown otherwise"
                       + (f"; {vlans_unread} of them are VLAN lines, and the switch's VTP mode "
-                         "was not read (its golden carries no `VTP Operating Mode` or "
+                         "was not read (its saved config carries no `VTP Operating Mode` or "
                          "`vtp mode` line), so whether it keeps them in vlan.dat is not known"
                          if vlans_unread else "")),
     }
@@ -245,10 +245,10 @@ def _unmodelled_why(carried: dict) -> str:
                      "list (unmodeled), never rendered from a setting, so a change to one is "
                      "edited there")
     if carried.get(IN_GOLDEN):
-        parts.append(f"{carried[IN_GOLDEN]} of them only the device's golden carries (its own "
+        parts.append(f"{carried[IN_GOLDEN]} of them only the device's saved config carries (its own "
                      "parse's not-modelled list): intent does not carry them at all, so each is "
                      "a line on the device that intent lacks, kept by adding it to intent's "
-                     "not-modelled list (Edit intent) or removed in a Mode B plan")
+                     "not-modelled list (Edit intent) or removed in a Remove lines plan")
     return "lines Mercury's extractor does not model: " + "; ".join(parts)
 
 

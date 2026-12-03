@@ -236,7 +236,7 @@ verify check with its words and seconds, the configuration compared before and a
 the fix is net zero, and each read the fix made, with its time from the run's start and its
 answer, masked, as the read engine kept it (cut at 4,000 characters, the rest on the read's own
 record). For a heal, the proof is its own verify (at intent, symptom gone), and its steps after
-Fixed (save to startup, commit the golden, read it again) are listed under it with their state,
+Fixed (save to startup, commit the saved config, read it again) are listed under it with their state,
 live while they run; one that failed is flagged, and the incident reopens
 ([Self-healing](heal#outcomes)). The proof reads only what the fix already kept; it asks no
 device. Below, collapsed:

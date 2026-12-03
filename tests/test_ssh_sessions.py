@@ -195,7 +195,7 @@ def test_counting_a_device_s_vty_lines_writes_nothing_and_imports_no_agent():
             "print('writes:', [w for w in writes if '/data' in w[1] or 'nmas-test-data' in w[1]])\n")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          env=dict(os.environ), timeout=60).stdout
-    assert "(5, 'IOS default: the golden does not say')" in out, out
+    assert "(5, 'IOS default: the saved config does not say')" in out, out
     assert "agent imported: False" in out, out
     assert "writes: []" in out, out
 

@@ -67,7 +67,7 @@ class TestEveryDeviceIsAccountedFor:
         """Previously a bare `return` — no error, no skip, no trace."""
         r = fleet["module"].run_drift_check("test")
         assert [s["hostname"] for s in r["skipped"]] == ["r3"]
-        assert "no golden config" in r["skipped"][0]["reason"]
+        assert "no saved config" in r["skipped"][0]["reason"]
 
     def test_the_summary_states_the_coverage(self, fleet):
         r = fleet["module"].run_drift_check("test")
@@ -219,7 +219,7 @@ class TestDevicesOutsideConfigDrift:
             "ctl": "host", "gone": "no_login", "ovs1": "no_golden_platform",
             "sw-a": "no_golden_platform", "sw-h": "no_golden_platform"}
         assert excluded["sw-a"]["reason"] == (
-            "Arista EOS (driver arista_eos): Mercury keeps a golden only for a platform whose "
+            "Arista EOS (driver arista_eos): Mercury keeps a saved config only for a platform whose "
             "configuration it parses (cisco_ios, cisco_iosxe), so there is none to compare it "
             "with")
         assert excluded["sw-h"]["reason"].startswith("HP ProCurve / ArubaOS-Switch (driver "
@@ -232,8 +232,8 @@ class TestDevicesOutsideConfigDrift:
             self, mixed):
         r = mixed["module"].run_drift_check("test")
         skipped = {s["hostname"]: s for s in r["skipped"]}
-        assert sorted(skipped) == ["box", "r1", "sw2960"], "each can be given a golden or a name"
-        assert all(s["reason"] == "no golden config saved" for s in skipped.values())
+        assert sorted(skipped) == ["box", "r1", "sw2960"], "each can be given a saved config or a name"
+        assert all(s["reason"] == "no saved config yet" for s in skipped.values())
         assert skipped["sw2960"].get("observe") is True and "observe" not in skipped["r1"]
         assert r["inventory"] == 3 and r["checked"] == 0
         assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == r["inventory"]

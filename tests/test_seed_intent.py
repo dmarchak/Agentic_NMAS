@@ -137,12 +137,12 @@ class TestThePreview:
         assert t["state"] == "seedable" and t["selectable"] and t["select_data"]["hash"]
         assert t["select_data"]["list"] == LIST, "the list rides to the apply"
         gates = {g["name"]: g["state"] for g in d["preview"]["targets"][0]["gates"]}
-        assert gates == {"committed golden": "pass", "no full intent to replace": "pass",
+        assert gates == {"committed saved config": "pass", "no full intent to replace": "pass",
                          "no other operation holds this device": "at_apply",
-                         "golden unchanged since this preview": "at_apply"}
+                         "saved config unchanged since this preview": "at_apply"}
         ops = {o["name"]: o["value"] for o in d["preview"]["targets"][0]["operands"]}
         assert ops["committed intent now"] == "only the bootstrap onboarding wrote"
-        assert ops["from golden"] == _git(lab["repo"], "log", "-1", "--format=%H",
+        assert ops["from saved config"] == _git(lab["repo"], "log", "-1", "--format=%H",
                                           "--", "golden")[:12]
         html = lab["preview_html"]
         committed = html[html.index("<h3>What will be committed"):html.index("<h3>Reproduced")]
@@ -404,7 +404,7 @@ class TestTheResultAndTheScreen:
         left at 7.8, P7-22)."""
         menu = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                  "templates", "v2", "_actions_menu.html"), encoding="utf-8").read()
-        assert "('Seed intent…', 'seed', 'seeding')" in menu
+        assert "('Start intent from saved config…', 'seed', 'seeding')" in menu
 
     def test_the_old_routes_are_gone(self, lab):
         """Phase 3's four, and today's two seed routes (7.8, 2026-10-17, P7-24)."""

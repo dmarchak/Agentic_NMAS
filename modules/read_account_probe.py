@@ -273,9 +273,9 @@ def _defaults(host: str, scope: dict, intents: dict, given: dict) -> dict:
 
 
 #: Where each argument kind's value comes from when none is given, for NOT MEASURED's words.
-_ABSENT = {"interface": "the committed golden holds no interface (--interface names one)",
+_ABSENT = {"interface": "the committed saved config holds no interface (--interface names one)",
            "link_interface": "committed intent gives the device no neighbour on a cabled "
-                             "interface its golden holds (no OSPF or OSPFv3 adjacency on one, "
+                             "interface its saved config holds (no OSPF or OSPFv3 adjacency on one, "
                              "and none sharing a network with another device's), and a "
                              "loopback is never asked (--link-interface names one)",
            "address4": "committed intent holds no IPv4 address (--address names one)",

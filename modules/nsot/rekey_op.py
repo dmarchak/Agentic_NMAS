@@ -251,7 +251,7 @@ def apply(list_name: str, hostname: str, *, actor: str, confirmed_hash: str,
                     "again")}
             device_ops.note("keep")
             got = host_keys.replace(p["ip"], expected=p["held"]["fingerprint"], new=p["now"],
-                                    by=actor, why=(f"re-keyed from the device page"
+                                    by=actor, why=(f"new key accepted on the device page"
                                                    + (f" because {reason}" if reason else "")
                                                    + f"; {p['restart']}"))
             if not got["ok"]:

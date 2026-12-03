@@ -45,7 +45,7 @@ class CredentialStoreUnreadable(RuntimeError):
     override and template secret with nothing, the 2026-09-23 settings
     erasure verbatim. The settings file survived that only because settings
     are reconstructible; credentials are not (the recovery would be the
-    break-glass record and a visit to every device)."""
+    emergency access backup and a visit to every device)."""
 
 
 #: Held across every READ-MODIFY-WRITE of the store (C157, C20's fix): an

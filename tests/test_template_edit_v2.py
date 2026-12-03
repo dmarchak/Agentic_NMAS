@@ -95,7 +95,7 @@ class TestTheCheck:
         assert "parses" in html and "0 of 1 reproduce" in html
         assert "quantum-tunnel profile ALPHA" in html                # the unmodelled block
         for d in ("s2", "s3"):
-            assert f'href="/v2/device/{d}?op=capture"' in html and f"Capture {d}…" in html
+            assert f'href="/v2/device/{d}?op=capture"' in html and f"Save {d}'s running config…" in html
         assert "unchanged from what is committed" in html
 
     def test_an_edit_that_drops_a_section_names_what_the_render_misses(self, tl):  # noqa: F811

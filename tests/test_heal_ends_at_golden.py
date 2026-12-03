@@ -115,7 +115,7 @@ def test_a_departure_that_leaves_no_unit_at_a_departing_golden_is_a_cant_fix(
     inc = settle(GOLDEN, how="persisted", triggers=trig)
     d = DC.decide_one("Default", inc, now=T0, sources=src)
     assert (d["outcome"], d["tier"], d["program"]) == ("cant_fix", 3, []), d
-    assert "golden differs from its committed intent" in d["words"], d["words"]
+    assert "saved config differs from its committed intent" in d["words"], d["words"]
     assert "nothing to heal" not in d["words"], d["words"]
 
 

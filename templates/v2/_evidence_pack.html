@@ -119,7 +119,7 @@
         {%- elif s.name == 'history' %}
         {{ stamp(p.at) }} · {{ p.kind }} · {{ p.what }}{% if p.outcome %} · {{ p.outcome }}{% endif %}{% if p.who %} · <span{% if p.verified is defined %} title="Actor-Verified: {{ p.verified or 'not recorded' }}"{% endif %}>{{ p.who | people }}</span>{% endif %}{% if p.sha %} <span class="mono small">{{ p.sha }}</span>{% endif %}{% if p.detail %} <span class="muted small">{{ p.detail }}</span>{% endif %}
         {%- elif s.name == 'intent' %}
-        {{ badge(p.state, {'match': 'ok', 'differs': 'warn'}.get(p.state, 'muted')) }} {{ p.words }}{% if p.state == 'differs' %} ({{ p.adds }} in intent and not on the device, {{ p.removes }} on the device and not in intent, {{ p.reordered }} reordered){% endif %}{% if p.why and p.why not in p.words %}: {{ p.why }}{% endif %}{% if p.golden_commit %} <span class="muted small">(golden <span class="mono">{{ p.golden_commit }}</span>)</span>{% endif %}.
+        {{ badge(p.state, {'match': 'ok', 'differs': 'warn'}.get(p.state, 'muted')) }} {{ p.words }}{% if p.state == 'differs' %} ({{ p.adds }} in intent and not on the device, {{ p.removes }} on the device and not in intent, {{ p.reordered }} reordered){% endif %}{% if p.why and p.why not in p.words %}: {{ p.why }}{% endif %}{% if p.golden_commit %} <span class="muted small">(saved config <span class="mono">{{ p.golden_commit }}</span>)</span>{% endif %}.
         {#- The difference's lines, masked, when the check differs (the operator's order of
             2026-10-29, "WHO, guaranteed in code" (c); `evidence_pack.intent_lines`): each a
             string as the pack holds it, "+ " in intent and not on the device, "- " on the

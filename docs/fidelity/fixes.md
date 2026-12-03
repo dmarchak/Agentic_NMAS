@@ -25,7 +25,8 @@ Compared again 2026-11-27 (Stage 5 step 6): the count line ends with whether any
 `68a8f81016dea7e9111826b6cacc16215823901ccb4740fa3e4c56fe36dfa9a6`.
 Compared again 2026-11-30 (Stage 5 step 6): `_macros.html`'s `not_read_yet` gained a sentence and a words form for pages with nothing else to draw; its box, the form this page draws, is unchanged. Every verdict unchanged. Templates sha256 before:
 `c6953fd7afa8cb97d5e44392ad88d539f59ec62f35c1ae26685bfeaf7a2ea112`.
-Templates sha256: `e5890c06c3f4422fa74c5f509d60f00d6f1f0c63f4ae3e3b885253cae4dc8514`
+Compared again 2026-12-03 (C4452, the fork `ux/redesign` only): `_macros.html` gains the `home` and `services` icons, which only the sidebar draws; nothing on this page moves. Its place in the sidebar changes (`base.html`, not in this record's templates): Fixes is the second page of Incidents, drawn beneath it, shot in Firefox at 1280 on the layout test's world; the "Where it is" row below is a deviation logged (docs/STANDING_APPROVAL_LOG.md, "The fork's sidebar: nine destinations"). Templates sha256 before: `e5890c06c3f4422fa74c5f509d60f00d6f1f0c63f4ae3e3b885253cae4dc8514`.
+Templates sha256: `e9df3f57012e8aaa9201b886ce9ab0b2379d40447e7904fc75d2d3a035eedcb4`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.
@@ -39,7 +40,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Where it is | Troubleshooting › Fixes in the sidebar, after Incidents, before Self-healing | the same (`base.html`, a61bb071) | **same** |
+| Where it is | Troubleshooting › Fixes in the sidebar, after Incidents, before Self-healing | on the fork, Incidents › Fixes: the second page beneath the Incidents destination (`base.html`, modules/nav.py) | **deviation** (log: The fork's sidebar: nine destinations) |
 | Heading | "Fixes" and its (i) | the same | **same** |
 | New fix… | none: "a fix is saved from an incident's 'Save this fix' card, so the page has no New button" (screen 1); New fix… at the head's right on fix-manual-controls screen 2 | New fix… at the head's right with its (i) (da740aa1, the operator's manual controls of 2026-11-16, which supersede screen 1's note) | **same** (fix-manual-controls screen 2) |
 | The summary line | "6 fixes · 2 saved (1 Automatic, 1 Manual only) · 4 built-in · checked 12 s ago" | "18 fixes · 1 saved (1 Dry run) · 17 built-in": the same counts by mode, no age | **deviation** (log: Troubleshooting › Fixes: one sortable table, not the Saved and Built-in groups) |

@@ -89,7 +89,7 @@ def comments(network: str, device: str, decision: dict, outcome: str, *, link: s
             f"{(decision.get('program_hash') or '')[:12] or '(none)'} "
             f"({config_line_count(decision.get('program') or [])} line(s)), {under}. "
             f"Incident {decision.get('incident')}, decision {decision.get('id')}. "
-            f"The step log, the receipt and the golden commit: {link}")
+            f"The step log, the receipt and the saved config commit: {link}")
 
 
 def not_written(words: str) -> dict:

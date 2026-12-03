@@ -62,13 +62,13 @@ HEAL_BOUNDS = {
     "tail-finish": {
         "seconds": 120,
         "why": ("reasoned from the whole tail's parts, about 2.5 times their sum: measured, "
-                "a router's save to startup 20 s and its golden commit with the read again 6 s "
+                "a router's save to startup 20 s and its saved config commit with the read again 6 s "
                 "(the operator's rehearsal, 2026-11-16, C3865) and the whole configuration read "
                 "9.3 s (a switch's, the slowest that day); not measured apart, the read again's "
-                "own sign-in (that switch's 5.0 s taken for it), the batch's golden commit and "
+                "own sign-in (that switch's 5.0 s taken for it), the batch's saved config commit and "
                 "the receipts (their share of the 6 s is not split), so about 48 s x 2.5 = "
                 "120 s. To be measured by the heal's laps (`records.laps`: tail: saved, tail: full running "
-                "configuration, tail: golden capture)"),
+                "configuration, tail: saved config capture)"),
         "basis": "reasoned"},
     # The lead's round 2 (2026-11-16): an approved plan whose run has neither a record nor a
     # job this long after its approval did not start (`fixit.section.approve_lost`).
@@ -399,7 +399,7 @@ WAITS = {
         "VERIFY_PAUSE, reasoned", "reasoned", True, ("VERIFY_PAUSE",)),
     "modules/jobs/mutate.py::run_mutants": _w(
         "a mutation step's whole bound, as its deadline",
-        "the per-mutant bound from the run's own baseline times the mutants chosen",
+        "the per-mutant bound from the run's own fleet snapshot times the mutants chosen",
         "measured each run", True),
     "modules/jobs/runner.py::_Watch.__enter__": _w(
         "a job's code bound, as its deadline", "the caller's bound", "caller", True),

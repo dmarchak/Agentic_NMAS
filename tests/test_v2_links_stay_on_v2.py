@@ -194,7 +194,7 @@ class TestNeedsAttentionWordsNameNoTodaysControl:
         from modules import attention as A
         st = {"list": "Lab", "last_ts": 1.0e9, "last_run": {
             "checked": 1, "inventory": 2,
-            "skipped": [{"hostname": "r9", "reason": "no golden config saved"}]}}
+            "skipped": [{"hostname": "r9", "reason": "no saved config yet"}]}}
         rows = A.drift_source(status=lambda: st, now=1.0e9 + 60)["rows"]
         row = next(r for r in rows if r["kind"] == "skipped")
         assert "Actions › Save" in row["action"]["label"], row["action"]
@@ -207,18 +207,27 @@ def test_the_sidebar_s_logs_and_dhcp_say_what_is_there():
     Settings › Installation › Diagnostics). C529: DHCP opens its v2 page, moved to SOURCE OF
     TRUTH after NetBox (the operator, 2026-10-06)."""
     import app as A
-    html = A.app.test_client().get("/v2/monitoring").get_data(as_text=True)
-    side = html[html.index('<nav class="sidebar"'):html.index("</nav>", html.index("sidebar"))]
-    logs = re.search(r'<a class="nav-item" href="([^"]+)"[^>]*>(?:(?!</a>).)*<span>Logs</span>'
-                     r'</a>', side, re.S)
+    # Premise corrected (C4452, docs/UX_FORK.md): Logs is a page of Monitoring and DHCP the
+    # first of Services, each drawn beneath its destination on that destination's pages, and
+    # Services itself opens DHCP.
+    def side_of(path):
+        html = A.app.test_client().get(path).get_data(as_text=True)
+        return html[html.index('<nav class="sidebar"'):html.index("</nav>", html.index("sidebar"))]
+    side = side_of("/v2/monitoring")
+    logs = re.search(r'<a class="nav-item nav-sub" href="([^"]+)"[^>]*>(?:(?!</a>).)*'
+                     r'<span>Logs</span></a>', side, re.S)
     # Each sidebar link names the page's network (W2's A1, routes/page_network).
     assert logs and logs.group(1) == "/v2/logs?list=Default"
     assert "diag-log" not in side and "the app&#39;s own" not in side
-    dhcp = re.search(r'<a class="nav-item" href="([^"]+)"[^>]*>(?:(?!</a>).)*<span>DHCP</span>'
-                     r'</a>', side, re.S)
+    services = re.search(r'<a class="nav-item" href="([^"]+)"[^>]*>(?:(?!</a>).)*'
+                         r'<span>Services</span></a>', side, re.S)
+    assert services and services.group(1) == "/v2/dhcp?list=Default"
+    side = side_of("/v2/sdn")
+    dhcp = re.search(r'<a class="nav-item nav-sub" href="([^"]+)"[^>]*>(?:(?!</a>).)*'
+                     r'<span>DHCP</span></a>', side, re.S)
     assert dhcp and dhcp.group(1) == "/v2/dhcp?list=Default"
-    assert side.index("SOURCE OF TRUTH") < side.index("<span>NetBox</span>") < \
-        side.index("<span>DHCP</span>") < side.index("<span>Credentials</span>")
+    assert side.index("<span>Services</span>") < side.index("<span>DHCP</span>") < \
+        side.index("<span>SDN</span>")
     assert "not built yet" not in side
     assert "today's page" not in side and "today&#39;s page" not in side
 

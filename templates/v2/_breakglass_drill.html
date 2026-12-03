@@ -33,6 +33,6 @@
       <button type="submit" class="btn op-confirm" data-op="breakglass-export" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Record the drill</span><span class="op-busy">Checking it against the exports…</span></button>{{ how('breakglass-export', 'drill', compact=True, op='the drill') }}
     </form>
     {%- if error %}<p class="bg-refused">{{ error }}</p>{% endif %}</div></div>
-  <div class="op-part"><h3>When overdue</h3><div><p class="muted">Needs attention: "{{ list_name }}'s break-glass record has not been opened offline for 90 days: run the drill where the file is kept." It clears when a drill is recorded.</p></div></div>
+  <div class="op-part"><h3>When overdue</h3><div><p class="muted">Needs attention: "{{ list_name }}'s emergency access backup has not been opened offline for 90 days: run the drill where the file is kept." It clears when a drill is recorded.</p></div></div>
   {%- endif %}
 </section>

@@ -72,11 +72,14 @@ def _get(web, query=""):
 
 
 def test_the_sidebar_opens_it_under_source_of_truth(web):
+    # Premise corrected (C4452, docs/UX_FORK.md): DHCP is the first page of Services, the
+    # network services Mercury drives, drawn beneath it before SDN; it is the current item.
     html = web["client"].get("/v2/dhcp?list=Lab").get_data(as_text=True)
-    side = html[html.index("SOURCE OF TRUTH"):]
-    assert side.index(">NetBox<") < side.index(">DHCP<") < side.index(">Credentials<")
-    assert 'aria-current="page"' in side[:side.index(">Credentials<")]
-    assert "not built yet" not in html[:html.index("SOURCE OF TRUTH")]
+    side = html[html.index('aria-label="Main"'):html.index("</nav>")]
+    assert side.index(">Services<") < side.index(">DHCP<") < side.index(">SDN<")
+    assert re.search(r'class="nav-item nav-sub active" href="/v2/dhcp\?list=Lab" '
+                     r'aria-current="page"><span>DHCP</span>', side)
+    assert "not built yet" not in side
     assert 'hx-trigger="nmas:dhcp from:body"' in html
 
 

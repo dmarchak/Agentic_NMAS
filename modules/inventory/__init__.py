@@ -573,5 +573,5 @@ def stale_message(device_ip: str, list_name: str = "") -> str:
     entry = get_stale_devices(list_name).get(device_ip, {})
     hostname = entry.get("hostname", device_ip)
     return (f"{hostname} ({device_ip}) is no longer in NetBox for this list, so Mercury "
-            "will not act on it. Its golden configs and backups are still available. "
+            "will not act on it. Its saved configs and backups are still available. "
             "Re-add it in NetBox, or adjust the list's filters, to make it active again.")

@@ -104,7 +104,7 @@ another device, or under one of those, is refused, naming it):
   not the one you approved (another commit landed, or the device's capture moved), the step
   stops, naming what moved and both hashes, and nothing is sent. Then it deploys exactly as
   Deploy… does: merge-only, held, verified, rolled back on failure, with its receipt. A line
-  comes off the device only when the step names that line's removal (Mode B), and only where
+  comes off the device only when the step names that line's removal (Remove lines), and only where
   the removal's shape is measured; your reason at Approve is recorded as the reason for each
   line that needs one. A deploy that sends nothing, or would cut Mercury's path to a device,
   is refused.

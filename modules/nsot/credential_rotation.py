@@ -408,13 +408,13 @@ def _failed_stage(result: dict) -> str:
 #: Where the break-glass export is, by where the summary is read (C371: the browser's result
 #: sent a person to a terminal command).
 EXPORT_WORDS = {"cli": "(nmas-breakglass export)",
-                "browser": "(Export the break-glass record…, on this result and on Needs "
+                "browser": "(Export the emergency access backup…, on this result and on Needs "
                            "attention)"}
 
 
 def summarise(result: dict, *, where: str = "cli") -> str:
     """One honest sentence. The states are not interchangeable. A device that
-    now holds a new credential also makes every break-glass record exported
+    now holds a new credential also makes every emergency access backup exported
     before it stale (C182), and the message says so: a rotation never
     mentioned the record, so the recovery path decayed with nothing saying it.
     *where* names the export the reader can use: the command in a terminal, the
@@ -422,7 +422,7 @@ def summarise(result: dict, *, where: str = "cli") -> str:
     message = _summary(result, where)
     if result.get("state") in (ROTATED_PERSISTED, ROTATED_PENDING_PERSIST,
                                ROTATED_UNVERIFIED, ROTATED_NOT_RECORDED):
-        message += (" The break-glass record now holds its OLD credential: export it "
+        message += (" The emergency access backup now holds its OLD credential: export it "
                     f"again {EXPORT_WORDS[where]}; job health names it until then.")
     return message
 
@@ -1046,11 +1046,11 @@ def preflight(list_name: str, hostname: str, *, device: dict = None,
         config = record["text"] or ""
         out["capture"] = config
         _check("golden_config_present", bool(config),
-               f"golden refused: {record['refused']}" if record["refused"] else "")
+               f"saved config refused: {record['refused']}" if record["refused"] else "")
     else:
         out["capture"] = config
         _check("capture_supplied_by_caller", True,
-               "onboarding: the capture is in hand and no golden is written "
+               "onboarding: the capture is in hand and no saved config is written "
                "until the RW community has been removed from it")
 
     username = device.get("username", "")
@@ -1077,9 +1077,9 @@ def preflight(list_name: str, hostname: str, *, device: dict = None,
         out["original_line"] = live["line"]
         if entry_kind(line) != live["kind"]:
             out["discrepancy"] = (
-                f"the golden records a '{entry_kind(line) or 'unknown'}' entry, "
+                f"the saved config records a '{entry_kind(line) or 'unknown'}' entry, "
                 f"the device has a '{live['kind']}' one — the DEVICE decides "
-                f"the program, and this device's golden is stale")
+                f"the program, and this device's saved config is stale")
         else:
             out["discrepancy"] = ""
     else:
@@ -1560,8 +1560,8 @@ def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
         # intent still land: `_commit` commits host_vars with no golden.
         golden_config, capture_ok = "", False
         _step("golden_capture", True,
-              "onboarding: no golden written by the rotation; the first "
-              "golden is recorded after the RW community is removed")
+              "onboarding: no saved config written by the rotation; the first "
+              "saved config is recorded after the RW community is removed")
     elif not looks_like_a_full_config(post_config):
         capture_ok = False
         # The existing golden, so save_golden sees identical content and
@@ -1571,8 +1571,8 @@ def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
         golden_config = _current_golden(repo, hostname)
         _step("golden_capture", False,
               f"capture was {len(post_config.splitlines())} lines — not a "
-              "config. The golden is LEFT UNCHANGED; the credential is still "
-              "recorded. Re-capture this device's golden.")
+              "config. The saved config is LEFT UNCHANGED; the credential is still "
+              "recorded. Re-capture this device's saved config.")
 
     commit = _commit(list_name, repo, hostname, device, username, privilege,
                      password, new_hash, golden_config, actor, record=record,
@@ -2248,7 +2248,7 @@ def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
                     result.update(state=NEITHER_ACCEPTED,
                                   reason="the device refuses BOTH the staged credential and "
                                          "the recorded one. The staged file is kept. "
-                                         "Recover on the console, with the break-glass record")
+                                         "Recover on the console, with the emergency access backup")
     except device_ops.DeviceBusy as exc:
         result.update(state=RECOVERY_INCONCLUSIVE,
                       reason=f"{exc}; nothing was asked and the staged file is kept")

@@ -428,7 +428,7 @@ Each console server signs Mercury in with a dedicated key that Mercury makes, so
 3. `store`: the private half is stored encrypted in the credential store under the name. It is shown nowhere, now or later.
 4. `show`: only the public key, its fingerprint, and the exact `authorized_keys` line, `restrict,command="<wrapper> <allowlist>" ssh-ed25519 …`, which you install for that user on the console host: the key can then do one thing, run the bridge, which opens only a console on its allowlist.
 
-Name the key as a port record's Key. A refused console server's SSH host key is re-keyed on the same tab ([Re-key](rekey#console-server)).
+Name the key as a port record's Key. A refused console server's SSH host key is accepted on the same tab ([Accept a new host key](rekey#console-server)).
 
 ## Diagnostics: redaction {#redaction}
 
@@ -442,7 +442,7 @@ restart is the remedy, then a read here to see it healthy.
 
 ## Diagnostics: drift checks {#drift}
 
-Mercury compares each device's running configuration with its golden on a schedule, one for
+Mercury compares each device's running configuration with its saved config on a schedule, one for
 every network; what it finds is on Needs attention. The **Drift checks** card sets the schedule
 and shows each network's state, its last run and its next.
 

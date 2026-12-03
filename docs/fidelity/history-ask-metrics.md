@@ -27,7 +27,8 @@ Compared again 2026-11-26 (Stage 5 step 6): where the page says something is not
 `53bd175973eabb07379c22184603c63b7f9dfece6dbe1099d90505c122731c1d`.
 Compared again 2026-11-27 (Stage 5 step 6, the survey's metrics line): when Prometheus's metric names cannot be read as the page loads, one notice line says "Couldn't load: <why>, asked <time>: no metric or label could be read, so no query is formed." with Ask again in it, in place of a headed block ("PROMETHEUS NOT ANSWERING") of four lines; a query that fails after asking keeps its block. Shot at 1366. Templates sha256 before:
 `c1475a9a5d2695ecc97d91974a3d219c8df38e0151fc53bd988d20a2781785f0`.
-Templates sha256: `59cc0ff46145d6f35677b8cb579db5191d08c0f5a6b3baa9fe9ffd694ebb4652`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `59cc0ff46145d6f35677b8cb579db5191d08c0f5a6b3baa9fe9ffd694ebb4652`.
+Templates sha256: `2401a1c8a3772799c7195ff3cbba3e8384cbce1ce858c77c5aad8db597b089ac`
 (2026-11-10, Lab 9 B5: `_history_body.html`'s tabs gain Export, its body drawn only on its own
 tab (docs/fidelity/history-export.md); nothing else on this page moved. Before:
 `32bec95dbec13a023b57669e9e328e31b9d2d5bb39da4b1c5253fa8dcdcb2bf3`.)

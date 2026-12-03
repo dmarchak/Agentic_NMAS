@@ -161,10 +161,10 @@ def interfaces(list_name: str, hostname: str, ip: str) -> dict:
     entry = next((e for e in _repo.list_goldens(list_name)
                   if e.get("hostname") == hostname and e.get("rel") and not e.get("legacy")), None)
     if entry is None:
-        return {"names": [], "management": "", "why": f"{list_name} holds no golden for {hostname}"}
+        return {"names": [], "management": "", "why": f"{list_name} holds no saved config for {hostname}"}
     got = _repo.committed_golden(ref.repo_dir, entry["rel"])
     if got.get("text") is None:
-        return {"names": [], "management": "", "why": got.get("refused") or "no golden committed"}
+        return {"names": [], "management": "", "why": got.get("refused") or "no saved config committed"}
     names, mgmt, current = [], "", ""
     for line in got["text"].splitlines():
         m = re.match(r"^interface (\S+)\s*$", line)
@@ -223,7 +223,7 @@ def plan(list_name: str, hostname: str, key: str, arg: str = "") -> dict:
             return refuse(f"{arg} carries {out['ip']}, the address Mercury reaches {hostname} "
                           "on; Tier 2 never clears it. Nothing was sent.")
         if arg not in found["names"]:
-            return refuse(f"{arg!r} is not an interface of {hostname} in its committed golden "
+            return refuse(f"{arg!r} is not an interface of {hostname} in its committed saved config "
                           f"({len(found['names'])} are). Nothing was sent.")
     elif arg:
         return refuse(f"{spec['label']} takes no argument; {arg!r} was given. Nothing was sent.")

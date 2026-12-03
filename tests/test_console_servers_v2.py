@@ -248,11 +248,11 @@ class TestRekey:
         with pytest.raises(HK.HostKeyRefused) as exc:
             HK.check("192.0.2.50", two_keys[1], port=22, remedy=REMEDY)
         words = str(exc.value)
-        assert "Settings › Installation › Console servers (Re-key… on its port's row)" in words
-        assert "re-key it on its page" not in words
+        assert "Settings › Installation › Console servers (Accept new host key… on its port's row)" in words
+        assert "accept its new key on its page" not in words
         with pytest.raises(HK.HostKeyRefused) as exc:
             HK.check("192.0.2.50", two_keys[1], port=22)
-        assert "re-key it on its page (Re-key…)" in str(exc.value), "a device keeps its own"
+        assert "accept its new key on its page (Accept new host key…)" in str(exc.value), "a device keeps its own"
 
     def test_the_pinned_transport_passes_the_console_server_s_remedy(self, lab, two_keys,
                                                                      monkeypatch):
@@ -274,7 +274,7 @@ class TestRekey:
             with pytest.raises(HK.HostKeyRefused) as exc:
                 connection.open_pinned_transport(second.host, second.port, username=username,
                                                  pkey=pkey, owner="test", timeout=5)
-            assert "Console servers (Re-key… on its port's row)" in str(exc.value)
+            assert "Console servers (Accept new host key… on its port's row)" in str(exc.value)
             assert second.auth == [], "refused before the key was offered"
         finally:
             for s in servers:
@@ -287,7 +287,7 @@ class TestRekey:
         pid, host, presented = self._keys(lab, two_keys, monkeypatch, family)
         held = HK.held(host)["fingerprint"]
         tab = _text(client.get(TAB))
-        assert "Re-key…" in tab.split(f'id="cs-port-{pid}"')[1].split("</tr>")[0]
+        assert "Accept new host key…" in tab.split(f'id="cs-port-{pid}"')[1].split("</tr>")[0]
         r = client.post(f"{TAB}/port/{pid}/rekey/preview")
         html = _text(r)
         assert r.status_code == 200, html

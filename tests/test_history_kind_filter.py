@@ -27,7 +27,7 @@ import pytest
 from tests.test_device_v2 import _get, _text, lab  # noqa: F401 (the fixture)
 
 MEASURED = 55            # more than the History page's 50 and the tab's (50; 30 before 15.14 B)
-GOLDEN = "Golden recorded (capture)"
+GOLDEN = "Saved config recorded (capture)"
 
 
 def _git_date(offset):
@@ -104,9 +104,9 @@ class TestTheDeviceTab:
         assert [w for _o, _p, _h, w in links] == ["All"] + [w for _k, w in HS.QUICK_KINDS]
         hrefs = {w: h.replace("&amp;", "&") for _o, _p, h, w in links}
         assert hrefs["All"] == "/v2/device/r3?tab=history&list=Lab"
-        assert hrefs["Goldens"] == "/v2/device/r3?tab=history&kind=golden&list=Lab"
+        assert hrefs["Saved configs"] == "/v2/device/r3?tab=history&kind=golden&list=Lab"
         pressed = [w for on, p, _h, w in links if on and p == "true"]
-        assert pressed == ["Goldens"]
+        assert pressed == ["Saved configs"]
 
     def test_the_redraw_and_the_links_out_keep_the_filter(self, saves):
         _r, html = _get(saves, "/v2/device/r3/history?kind=golden&list=Lab")
@@ -129,7 +129,7 @@ class TestTheDeviceTab:
 class TestTheHistoryPage:
     def test_without_a_filter_the_golden_is_not_in_the_first_page(self, saves):
         _r, html = _get(saves, "/v2/history?since=")
-        assert "Measured, golden unchanged (save_all)" in _whats(html)
+        assert "Measured, saved config unchanged (save_all)" in _whats(html)
         assert GOLDEN not in _whats(html)
 
     @pytest.mark.parametrize("url", ["/v2/history?since=&kind=golden",
@@ -150,12 +150,12 @@ class TestTheHistoryPage:
         assert [w for _o, _p, _h, w in links] == ["All"] + [w for _k, w in HS.QUICK_KINDS]
         hrefs = {w: h.replace("&amp;", "&") for _o, _p, h, w in links}
         assert hrefs["All"] == "/v2/history?device=r3&since=30&list=Lab"
-        assert hrefs["Goldens"] == "/v2/history?device=r3&since=30&kind=golden&list=Lab"
-        assert [w for on, p, _h, w in links if on and p == "true"] == ["Goldens"]
+        assert hrefs["Saved configs"] == "/v2/history?device=r3&since=30&kind=golden&list=Lab"
+        assert [w for on, p, _h, w in links if on and p == "true"] == ["Saved configs"]
         # The full menu names the one kind chosen.
         assert 'name="kind" value="golden" checked' in html
 
     def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves):
         _r, html = _get(saves, "/v2/history?since=&kind=bogus")
         assert "Not applied: the kind filter &#39;bogus&#39; is not a kind History records" in html
-        assert "Measured, golden unchanged (save_all)" in _whats(html)   # every kind drawn
+        assert "Measured, saved config unchanged (save_all)" in _whats(html)   # every kind drawn

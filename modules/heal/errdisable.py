@@ -849,10 +849,10 @@ def preview_no_recovery(network: str, dev: dict, derived: dict, sources) -> tupl
     src = sources if sources is not None and hasattr(sources, "golden") else Sources(network)
     golden, err = src.golden(dev.get("hostname") or derived.get("device") or "")
     if golden is None:
-        return None, f"its golden could not be read ({err})"
+        return None, f"its saved config could not be read ({err})"
     line = recovery_for(golden, cause)
     if line:
-        return "fail", (f"its golden holds \"{line}\": the switch recovers "
+        return "fail", (f"its saved config holds \"{line}\": the switch recovers "
                         f"{derived.get('interface_short')} by itself, and Mercury does not "
                         "race it")
     return "pass", ""
@@ -899,7 +899,7 @@ SAYS = {
                      "it is verify's re-trip check after the bounce: a violator still "
                      "attached trips the port again."}},
     "check_no_recovery": {
-        "reads": f"{RECOVERY_READ} (its timer table) at the run; the golden's errdisable "
+        "reads": f"{RECOVERY_READ} (its timer table) at the run; the saved config's errdisable "
                  "recovery cause lines at the preview"},
 }
 

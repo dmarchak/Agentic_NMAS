@@ -20,7 +20,7 @@ preview draws them (copied from the program, never from the model), its hash, yo
 reasons, what Verify checks, and the rollback plan, computed from the program and the device's
 captured configuration by the same function the pipeline's rollback runs. The risk's level is
 Mercury's, by a stated rule: **high** when an adjacency is expected to drop or a line is removed
-(Mode B), **medium** when a line needs a stated reason, an interface is shut or a routing
+(Remove lines), **medium** when a line needs a stated reason, an interface is shut or a routing
 protocol is touched, **low** otherwise. Only the **Summary** and the Risk's reading are the
 model's, marked **AI**. **Window and approver** are left for you: Mercury does not know them.
 
@@ -63,7 +63,7 @@ The control is drawn on a preview with a program to send. **Draft a change recor
    the refusal names both program hashes.
 2. `facts`: Mercury fills every fact code knows: the program and its hash, your stated reasons,
    Verify's scope and checks, the rollback's lines and the risk's level by its rule. Read: the
-   plan, the captured configuration, the device's golden now. Sent: nothing.
+   plan, the captured configuration, the device's saved config now. Sent: nothing.
 3. `shape`: what is sent is built from the facts: the program's shape in keywords, never a
    value (see [What leaves the host](change-record#what-leaves)). Where the network's topology
    class is off, nothing is sent.

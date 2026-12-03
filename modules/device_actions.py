@@ -39,7 +39,7 @@ def _golden_now(repo: str, host: str) -> dict:
     try:
         record = committed_golden_for(repo, _m.find_by_name(repo, host)[1])
     except Exception as exc:                          # noqa: BLE001
-        log.warning("device_actions: %s's golden could not be read: %s", host, exc)
+        log.warning("device_actions: %s's saved config could not be read: %s", host, exc)
         return {"error": str(exc)}
     commit = record.get("commit") or ""
     if not commit:
@@ -66,7 +66,7 @@ def _operand(target: dict, name: str) -> str:
 #: Capture's steps, on the one stepper (`run_stepper.at_step`): the read is the job; the
 #: preview and the record follow it, the record only once a person confirms.
 CAPTURE_STEPS = (("read", "Read the running configuration"),
-                 ("preview", "Preview against the golden"),
+                 ("preview", "Preview against the saved config"),
                  ("record", "Record it, once you confirm"))
 
 
@@ -81,7 +81,7 @@ def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
     if got["state"] == "running":
         from modules import run_stepper
         return dict(card, state="reading", elapsed_s=got.get("elapsed_s"),
-                    run=run_stepper.at_step(host, "Capture progress", CAPTURE_STEPS, 0,
+                    run=run_stepper.at_step(host, "Save running config progress", CAPTURE_STEPS, 0,
                                             elapsed_s=got.get("elapsed_s"),
                                             note="waits on the device's running configuration"))
     if got["state"] == "failed":
@@ -286,7 +286,7 @@ def rekey_card(ref, host: str, preview: dict, viewer: dict) -> dict:
 
 
 #: A re-key result's state -> (its heading chip, its level).
-REKEY_WORDS = {"rekeyed": ("Re-keyed", "ok"),
+REKEY_WORDS = {"rekeyed": ("New key accepted", "ok"),
                "not_verified": ("Kept, NOT verified", "danger"),
                "refused": ("Refused: nothing was kept", "warn")}
 
@@ -374,7 +374,7 @@ RELOAD_WORDS = {"reloaded": ("Reloaded and verified", "ok"),
                 "busy": ("Not reloaded: held", "warn")}
 #: Verify again's outcome (C2240) -> (its chip, its level): what the reload's record lacked.
 VERIFY_WORDS = {"reloaded": ("Back, verified", "ok"),
-                "differs": ("Back, running something else than its golden", "danger"),
+                "differs": ("Back, running something else than its saved config", "danger"),
                 "unverified": ("Still not verified", "warn"),
                 "host_key_changed": ("Back with a new SSH host key", "danger"),
                 "busy": ("Not verified: held", "warn")}
@@ -736,7 +736,7 @@ RESTORE_CREDENTIAL = {
     "current": ("credentials current", "ok", ""),
     "silent": ("would add back an account", "danger", ""),
     "refused": ("predates its credentials", "warn", ""),
-    "no_golden": ("no golden for it", "muted", "no golden configuration for it at this moment"),
+    "no_golden": ("no saved config for it", "muted", "no saved config for it at this moment"),
     # Beyond the moments drawn, not checked (C399); never drawn unless all are, when all are
     # checked.
     "unchecked": ("credentials not checked", "muted", "its credentials were not checked"),
@@ -747,11 +747,11 @@ RESTORE_SHOWN = 5
 
 def _moment_words(point: dict) -> str:
     if point.get("kind") == "head":
-        return "Golden now"
+        return "Saved config now"
     when = point.get("created") or "at an unrecorded time"   # drawn by the clock (C3290)
     if point.get("kind") == "baseline":
-        return f"Baseline {when}"
-    return f"Its golden {when}"
+        return f"Fleet snapshot {when}"
+    return f"Its saved config {when}"
 
 
 def restore_choose_card(ref, host: str, points: list, *, show_all: bool = False,
@@ -792,7 +792,7 @@ def restore_card(ref, host: str, moment: str, plan: dict, viewer: dict, *,
     device's onboarding asks: leave it as it is, or un-onboard it too."""
     danger_reasons = danger_reasons or {}
     card = {"op": "restore", "host": host, "list": ref.name, "moment": moment,
-            "moment_words": "golden now" if moment == "HEAD" else moment,
+            "moment_words": "saved config now" if moment == "HEAD" else moment,
             "un_onboard": un_onboard}
     entry = next((d for d in plan.get("devices") or [] if d.get("device") == host), None)
     skip = next((s for s in plan.get("skipped") or [] if s.get("hostname") == host), None)
@@ -822,11 +822,11 @@ def restore_card(ref, host: str, moment: str, plan: dict, viewer: dict, *,
     # card offers no confirm then, board 9).
     words = card["moment_words"]
     if lines:
-        summary = (f"Re-apply {host}'s golden as it was at {words}, and its committed intent "
+        summary = (f"Re-apply {host}'s saved config as it was at {words}, and its committed intent "
                    f"with it: {len(lines)} line(s) to send, merge-only.")
         none = program.get("none", "")
     elif blocking or refused:
-        summary = f"Re-apply {host}'s golden as it was at {words}: refused, nothing is sent."
+        summary = f"Re-apply {host}'s saved config as it was at {words}: refused, nothing is sent."
         none = program.get("none", "")
     else:
         summary = f"{host} already holds every line of {words}: nothing to send."
@@ -944,7 +944,7 @@ def seed_card(ref, host: str, preview: dict, viewer: dict, entry: dict) -> dict:
                 or i.get("kind") == "scope"]
     return {"op": "seed", "state": "preview", "host": host, "list": ref.name,
             # The one device, never the batch's "N of N device(s)" (C408).
-            "summary": f"Commit {host}'s first full intent, parsed from its committed golden.",
+            "summary": f"Commit {host}'s first full intent, parsed from its committed saved config.",
             "sent": lines[:SEED_SHOWN], "more": max(0, len(lines) - SEED_SHOWN),
             "count": len(lines), "document": document,
             "document_lines": len(document.splitlines()),
@@ -1077,7 +1077,7 @@ def restore_job_card(ref, host: str, job_id: str, got, moment: str = "") -> dict
     payload = (got or {}).get("payload") or {}
     moment = moment or payload.get("ref", "")
     c.update(op="restore", moment=moment,
-             moment_words="golden now" if moment == "HEAD" else moment)
+             moment_words="saved config now" if moment == "HEAD" else moment)
     if c.get("state") == "result":
         # `_restore.html` draws no `saved` line: a save not made or held (C2701) is said among
         # what did not happen, with its decision, so a restore's held save is never silent.

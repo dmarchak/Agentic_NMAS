@@ -176,7 +176,7 @@ def declined_and_ended():
     iid = declined()
     assert decide.end_standing(NET, iid, "nothing to heal: the drift check read edge-b at its "
                                "golden", now=T0 + 60, by="the drift check (drift)",
-                               read_words="edge-b read by the drift check: at its golden")
+                               read_words="edge-b read by the drift check: at its saved config")
     return iid
 
 

@@ -307,7 +307,7 @@ class TestEnded:
         assert inc["state"] == "closed" and ended in inc["closed_why"]
         last = DS.find("Default", ended)
         assert last["outcome"] == "nothing" and last["ends"] == d["decision"]
-        assert "read core-b at its golden at" in last["words"], last["words"]
+        assert "read core-b at its saved config at" in last["words"], last["words"]
         assert SL.incidents("Default")["entries"][0]["outcome"] == "nothing"
 
     @pytest.mark.parametrize("result", [

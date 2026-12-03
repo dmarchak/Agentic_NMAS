@@ -92,7 +92,7 @@ class TestARefusedKeySurfaces:
         assert row["clears"]["ways"] == ["resolves"] and "re-key" in row["clears"]["when"]
         page = world["client"].get("/v2/device/r2?op=rekey").get_data(as_text=True)
         body = page[page.index('id="tab-body"'):]
-        assert 'id="device-op"' in body and "Re-key r2" in body and "op-confirm" in body
+        assert 'id="device-op"' in body and "Accept r2's new host key" in body and "op-confirm" in body
 
     def test_an_unreadable_record_is_the_source_s_own_row(self, world, lab):  # noqa: F811
         import os
@@ -160,7 +160,7 @@ class TestTheConfirm:
         with pytest.raises(HK.HostKeyRefused):
             HK.check(IP, world["keys"][1], owner="reader:capture")
         out = _confirm(world, _card(world)).get_data(as_text=True)
-        assert "op-card op-ok" in out and "Re-keyed" in out
+        assert "op-card op-ok" in out and "New key accepted" in out
         rec = _held()
         assert rec["fingerprint"] == _fp(world, 1) and rec["how"] == HK.REKEYED
         assert rec["kept_by"] == "test-person@example.invalid"
@@ -172,7 +172,7 @@ class TestTheConfirm:
         assert HK.check(IP, world["keys"][1], owner="test")["state"] == "matched"
         from modules.nsot.listref import resolve
         tl = history_sources.timeline(resolve("Lab"), device="r2", kinds=["hostkeys"])
-        assert [e["what"] for e in tl["events"]] == ["SSH host key re-keyed",
+        assert [e["what"] for e in tl["events"]] == ["New SSH host key accepted",
                                                      "SSH host key kept on first contact"]
         assert tl["events"][0]["who"] == "test-person@example.invalid"
 
@@ -181,7 +181,7 @@ class TestTheConfirm:
         held; otherwise said why, never hidden."""
         menu = world["client"].get("/v2/device/r2/actions").get_data(as_text=True)
         assert 'data-op="rekey"' not in menu
-        assert "Re-key…" in menu and "answers with the SSH host key Mercury holds" in menu
+        assert "Accept new host key…" in menu and "answers with the SSH host key Mercury holds" in menu
         with pytest.raises(HK.HostKeyRefused):
             HK.check(IP, world["keys"][1], owner="reader:capture")
         menu = world["client"].get("/v2/device/r2/actions").get_data(as_text=True)
@@ -197,7 +197,7 @@ class TestTheConfirm:
     def test_the_reason_is_recorded_with_the_key_it_replaces(self, world):
         _confirm(world, _card(world))
         why = _held()["history"][-1]["replaced_why"]
-        assert why.startswith("re-keyed from the device page because the device was rebuilt "
+        assert why.startswith("new key accepted on the device page because the device was rebuilt "
                               "from a fresh disk; "), why
 
     def test_a_key_that_moved_since_the_preview_is_refused(self, world):

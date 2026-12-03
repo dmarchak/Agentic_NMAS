@@ -52,7 +52,7 @@ Monitoring tab.
 
 ## Coverage {#coverage}
 
-Every device against every monitoring section, read from each device's committed golden. The
+Every device against every monitoring section, read from each device's committed saved config. The
 line above the grid gives the answer first: how many devices are fully covered, how many
 templates are missing, and how many are not reporting.
 
@@ -82,11 +82,11 @@ covered or missing, and the IP SLA page suggests nothing for it.
 
 IP SLA's ring links to the IP SLA page for that device, where probes are suggested. The last
 column, Mgmt sources, is the profile's management section: `ip tftp source-interface` and
-`ip ssh source-interface` on the management interface, configured when the golden holds both;
+`ip ssh source-interface` on the management interface, configured when the saved config holds both;
 it is configuration only, never judged as reporting or not.
 
 The columns are SNMP, Syslog, Heartbeat, NTP, LLDP, Telemetry and IP SLA. NTP's server lines and
-LLDP's `lldp run` are read from the golden. A golden with no `lldp run` means LLDP is off only
+LLDP's `lldp run` are read from the saved config. A saved config with no `lldp run` means LLDP is off only
 where that platform's default has been measured as off. Where the default has not been measured,
 the cell reads unknown, never "not configured". Whether NTP synchronises and whether LLDP finds
 neighbours is not read here yet. Their hover says so, and they are never marked not reporting.

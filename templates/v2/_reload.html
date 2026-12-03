@@ -16,7 +16,7 @@
 <form method="post" action="{{ url_for('device_v2.reload_verify', name=c.host) }}" hx-post="{{ url_for('device_v2.reload_verify', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
   <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
   <span class="op-act"><button type="submit" class="btn btn-primary" data-op="reload" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Verify again</span><span class="op-busy">Starting…</span></button>{{ how('reload', 'verify-again', compact=True, op='verifying') }}</span>
-  <span class="muted">signs in to {{ c.host }} within 3 minutes and compares what it runs with its committed golden; it sends nothing</span>
+  <span class="muted">signs in to {{ c.host }} within 3 minutes and compares what it runs with its committed saved config; it sends nothing</span>
 </form>
 {%- endmacro -%}
 {#- Board PS (C2274): what the reload's window explains now, read from the sources' own holds
@@ -69,7 +69,7 @@
     <p>{{ c.host }} is unreachable until it has booted: the run waits up to {{ (p.bound_s / 60) | round(0, 'ceil') | int }} minutes for it ({{ p.bound_words }}). Every adjacency and session through it drops meanwhile.</p></div></div>
   <div class="op-part"><h3>What will not happen</h3><div>
     <p>No configuration is sent: it boots the startup configuration it holds, which must be what it runs.</p>
-    <p>There is no rollback: a reload cannot be undone. If it does not come back, its break-glass record and the console are the way in.</p></div></div>
+    <p>There is no rollback: a reload cannot be undone. If it does not come back, its emergency access backup and the console are the way in.</p></div></div>
   <div class="op-part"><h3>Checks</h3><div>
     <ul class="op-gates">
       {%- for g in p.gates %}
@@ -81,7 +81,7 @@
         hx-post="{{ url_for('device_v2.reload_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
     {%- if c.can %}
     <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="fingerprint" value="{{ p.fingerprint }}">
-    <label class="op-reason">Why reload {{ c.host }}? (recorded with the reload{% if p.departs %}, and as acknowledging that it differs from its golden or intent{% endif %})
+    <label class="op-reason">Why reload {{ c.host }}? (recorded with the reload{% if p.departs %}, and as acknowledging that it differs from its saved config or intent{% endif %})
       <input type="text" name="reason" autocomplete="off" required maxlength="200"></label>
     <p class="op-note">Bound to this read ({{ p.fingerprint }}): the run reads {{ c.host }} again and sends nothing if it moved. The planned-restart window is declared before anything is sent.</p>
     <span class="op-act"><button type="submit" class="btn btn-danger op-confirm" data-op="reload" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Reload {{ c.host }} (up to {{ (p.bound_s / 60) | round(0, 'ceil') | int }} minutes out)</span><span class="op-busy">Starting the reload…</span></button>{{ how('reload', compact=True, op='reload') }}</span>
@@ -122,7 +122,7 @@
   {{ effects_part(c.effects) }}
   {%- if r.outcome == 'not_back' %}
   <div class="op-part"><h3>What next</h3><div class="op-next">
-    <div><a class="btn" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials') }}">Its break-glass record</a><span class="muted">the credential to sign in at its console; the planned window stays declared until it ends</span></div></div></div>
+    <div><a class="btn" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials') }}">Its emergency access backup</a><span class="muted">the credential to sign in at its console; the planned window stays declared until it ends</span></div></div></div>
   {%- elif r.outcome == 'unverified' %}
   <div class="op-part"><h3>What next</h3><div class="op-next">{{ verify_again(c) }}</div></div>
   {%- elif r.outcome == 'host_key_changed' %}

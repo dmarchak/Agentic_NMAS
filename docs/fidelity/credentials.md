@@ -31,7 +31,9 @@ Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes t
 `e6cd87d9a4d141d685bc342a3a9a8533d719929f75b4c78650239a87a62f774a`.
 Compared again 2026-11-27 (Stage 5 step 6): Credentials on a network that is not one says "No network is named <network>: there is no record to show. Nothing was read and nothing was created.", the other pages' words, where it said "No list is named … Open Credentials from the list's own page"; the device's Ask tab is a section with no box, as the other tabs. Shot at 1366. Templates sha256 before:
 `a0f0a61e3cbe20bb6853932852b1248d3d52d4399ef1c08b591b2b0e8f635d8c`.
-Templates sha256: `ddc60af190df7eb09797e14f617a7f5e3245cddde4ca205a7392a9d884418cbc`
+Compared again 2026-12-03 (C4452 step 3 batch 1, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 1"): "emergency access backup" wherever the page said "break-glass record". No control or region moves; the rows below that quote the old words read in the new ones, each a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `ddc60af190df7eb09797e14f617a7f5e3245cddde4ca205a7392a9d884418cbc`.
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `fd3cfec99ec8754e4cec272c9dcd43770e5680affd96f4eb5f666084c7963854`.
+Templates sha256: `363e90242097037095f1a812e2fde66c0990444094652d991c4114be5e368dbd`
 
 **Compared again 2026-11-14 (the operator's change of approach, C3661: the AI's device reads
 sign in as Mercury's account by default):** by the template's diff against the regions below,

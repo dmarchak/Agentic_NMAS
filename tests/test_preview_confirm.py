@@ -273,7 +273,7 @@ class TestAProgramSentNowhereDoesNotSaySent:
         `test_it_draws_every_part_the_mockup_drew`)."""
         d = P.capture_preview(monkeypatch, tmp_path)
         assert any(t["program"]["lines"] for t in d["preview"]["targets"]), "floor"
-        assert d["preview"]["titles"]["program"] == "What will change in its golden"
+        assert d["preview"]["titles"]["program"] == "What will change in its saved config"
         assert all(t["program"].get("caption") for t in d["preview"]["targets"])
 
     def test_without_a_caption_the_deploy_sentence_stands(self):

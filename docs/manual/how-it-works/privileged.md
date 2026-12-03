@@ -6,7 +6,7 @@ counters count again, ARP relearns, its log buffer fills. These are Tier 2 of th
 device. Each is this operation, one device at a time, from the device page's **Actions** menu:
 **Run a privileged command…**. The agent never runs one.
 
-![Run a privileged command: the plan refuses a command that is not offered or not yet measured, an interface the device's committed golden does not hold, or the one carrying the address Mercury reaches it on, before anything is read; the preview reads the before-state through the reads engine, recorded; you confirm with a reason, bound to the plan; holding the device, the before-state is read again and kept, the command is sent once and only its measured prompt is answered; the after-state is read back and judged; the run is recorded, and History shows it. Rollback does not apply.](diagrams/privileged.svg)
+![Run a privileged command: the plan refuses a command that is not offered or not yet measured, an interface the device's committed saved config does not hold, or the one carrying the address Mercury reaches it on, before anything is read; the preview reads the before-state through the reads engine, recorded; you confirm with a reason, bound to the plan; holding the device, the before-state is read again and kept, the command is sent once and only its measured prompt is answered; the after-state is read back and judged; the run is recorded, and History shows it. Rollback does not apply.](diagrams/privileged.svg)
 
 ## The commands
 
@@ -19,13 +19,13 @@ device. Each is this operation, one device at a time, from the device page's **A
 | `clear ip bgp <peer> soft` | a peer | not measured yet | not offered until it is |
 
 Each prompt was measured on both platforms (IOS-XE and IOS) before this was built. The
-interfaces offered are the device's own, from its committed golden; the one carrying the address
+interfaces offered are the device's own, from its committed saved config; the one carrying the address
 Mercury reaches it on is never offered.
 
 ## The steps
 
 1. `refuse`: the plan refuses, naming why, before anything is read: a command not offered, one
-   not yet measured, an interface the device's golden does not hold, or the management one.
+   not yet measured, an interface the device's saved config does not hold, or the management one.
 2. `read`: the preview reads the before-state through the reads engine (a recorded run) and
    draws it, with what the command affects, what it will not do, and why rollback does not
    apply. `undebug all` with nothing on says it changes nothing.

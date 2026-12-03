@@ -752,7 +752,7 @@ def about():
 
 #: Board D's tabs, and Query between Timeline and Baselines (C667: History › Query, boards A to
 #: C on the canvas page "History, Query").
-HISTORY_TABS = (("timeline", "Timeline"), ("query", "Query"), ("baselines", "Baselines"),
+HISTORY_TABS = (("timeline", "Timeline"), ("query", "Query"), ("baselines", "Fleet snapshots"),
                 # Lab 9 B5 (board H of docs/boards/lab9-sdn.html): the call and cost log and
                 # the false-positive and failure log, downloaded (modules/history_export.py).
                 ("export", "Export"))
@@ -828,8 +828,8 @@ _CALL_ID = re.compile(r"^ai-[0-9a-f]{1,32}$")
 #: What an uncommitted path is, by the folder it is in, and what clears it (C1136). Every write
 #: Mercury makes commits in its own call, so a path left over is a finding.
 _UNCOMMITTED_MEANS = {
-    "golden": "a golden no save committed; readers of the working tree take it as the device's "
-              "golden. Capture as golden on the device's page records what it holds through the "
+    "golden": "a saved config no save committed; readers of the working tree take it as the device's "
+              "saved config. Capture as saved config on the device's page records what it holds through the "
               "save path.",
     "host_vars": "intent not committed; a deploy reads committed intent only. Save it from the "
                  "device's Intent tab to commit it.",
@@ -988,7 +988,7 @@ def _history_ctx(request) -> dict:
 REAPPLY_STATES = {"ready": ("will be restored", "ok"),
                   "needs_reason": ("needs a stated reason: restore it on its own page", "warn"),
                   "blocked": ("blocked: nothing is sent", "danger"),
-                  "nothing": ("already as the baseline holds it", "muted")}
+                  "nothing": ("already as the fleet snapshot holds it", "muted")}
 
 
 def _reapply_ctx(req) -> dict:
@@ -1008,8 +1008,8 @@ def _reapply_ctx(req) -> dict:
     if not tag.startswith("baseline/"):
         # Stage 5 step 6: with no tag this read "nothing is not a baseline"; it says what to
         # do, and the page links the Baselines tab a re-apply starts from.
-        ctx["error"] = (f"{tag} is not a baseline: a re-apply starts from a baseline" if tag
-                        else "No baseline was chosen: a re-apply starts from a baseline")
+        ctx["error"] = (f"{tag} is not a fleet snapshot: a re-apply starts from a fleet snapshot" if tag
+                        else "No fleet snapshot was chosen: a re-apply starts from a fleet snapshot")
         ctx["choose_baseline"] = True
         return ctx
     try:
@@ -1041,7 +1041,7 @@ def _reapply_ctx(req) -> dict:
                                               r["name"]))
     ctx["counts"] = {s: sum(1 for r in rows if r["state"] == s) for s in REAPPLY_STATES}
     ctx["skipped"] = [{"name": s.get("hostname", ""),
-                       "why": s.get("reason") or ("the baseline predates it"
+                       "why": s.get("reason") or ("the fleet snapshot predates it"
                                                   if s.get("not_at_ref") else "")}
                       for s in (plan.get("skipped") or [])]
     if ready:
@@ -1079,8 +1079,8 @@ def history_reapply_confirm():
     list_name, tag = (form.get("list") or "").strip(), (form.get("tag") or "").strip()
     if not list_name or not listref.exists(list_name) or not tag.startswith("baseline/"):
         return _apply_answer("", 400, refused=(
-            "Nothing was sent: the confirm names no known network and baseline "
-            f"({list_name or 'no network'}, {tag or 'no baseline'})."))
+            "Nothing was sent: the confirm names no known network and fleet snapshot "
+            f"({list_name or 'no network'}, {tag or 'no fleet snapshot'})."))
     try:
         data = _confirm_fields(form, ("confirmations", "command_hashes"))
     except ValueError as exc:
@@ -1537,7 +1537,7 @@ def history_remote():
 
 
 # ------------------------------------------------------------------ Credentials
-# Source of truth > Credentials, its first piece: the break-glass record (board 7, signed off
+# Source of truth > Credentials, its first piece: the emergency access backup (board 7, signed off
 # 2026-10-03; modules/breakglass_page.py). The export itself is routes/breakglass.py's, the
 # one implementation; these draw it, and record the browser's word on the download.
 
@@ -1562,7 +1562,7 @@ def _breakglass_export_ctx(list_name: str) -> dict:
 
 @bp.route("/credentials", methods=["GET"])
 def credentials():
-    """The break-glass record: whether it holds the credentials in use, its last export, and
+    """The emergency access backup: whether it holds the credentials in use, its last export, and
     the export opened in place when the address asks (``open=export``)."""
     from flask import request
 
@@ -2773,7 +2773,7 @@ def _apply_answer(job: str, code: int = 200, started_op: str = "", refused: str 
         return _strict(str(escape(
             f"Couldn't load: the batch {job} has a record that names no network (its `list` "
             "is missing or empty), so where it is cannot be read. What each device received "
-            "is in its receipts and in the golden history.")), 409)
+            "is in its receipts and in the saved config history.")), 409)
     run = deploy_job.run_card(got, got["list"], q=request.args.get("q", "")) if got else None
     # C1499: a finished batch on a scope this page previews offers each failed device's Retry:
     # a new preview of that device alone, never a resend of this batch's hash.

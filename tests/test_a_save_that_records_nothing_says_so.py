@@ -58,7 +58,7 @@ class TestThePreviewSaysWhatConfirmingAchieves:
     def test_the_confirm_states_the_effect_and_the_button_says_it(self, cap):
         p = _fleet_preview(cap)["preview"]
         effect = p["confirm"]["effect"]
-        assert effect.startswith("Nothing will be recorded as a golden and no baseline will "
+        assert effect.startswith("Nothing will be recorded as a saved config and no fleet snapshot will "
                                  "be taken: r2 differs from its committed intent")
         assert "`load-interval 30`" in effect
         # The WORK as well as the outcome: the devices are still read.
@@ -70,7 +70,7 @@ class TestThePreviewSaysWhatConfirmingAchieves:
     def test_the_deciding_operand_is_carried_apart_in_words(self, cap):
         p = _fleet_preview(cap)["preview"]
         (op,) = [o for o in p["targets"][0]["operands"] if o["name"] == "committed intent"]
-        assert op["blocks"] == "the baseline"
+        assert op["blocks"] == "the fleet snapshot"
         assert op["value"].startswith("differs from its committed intent: 1 line(s) on the "
                                       "device that intent does not have (`load-interval 30`)")
 
@@ -93,12 +93,12 @@ class TestTheResultAndTheRecord:
     def test_the_result_leads_with_the_denial_and_never_says_recorded(self, cap):
         r, _before = self._apply_fleet(cap)
         summary = r["happened"]["summary"]
-        assert summary.startswith("No baseline was taken: r2 does not match its committed "
+        assert summary.startswith("No fleet snapshot was taken: r2 does not match its committed "
                                   "intent (")
         assert "load-interval 30" in summary
-        assert "0 recorded as a new golden, 1 unchanged, so no golden changed" in summary
+        assert "0 recorded as a new saved config, 1 unchanged, so no saved config changed" in summary
         assert r["level"] == "failed", "nothing it was run for happened"
-        assert "records the baseline decision (denied)" in r["record"]["statement"]
+        assert "records the fleet snapshot decision (denied)" in r["record"]["statement"]
 
     def test_the_denial_is_a_commit_that_changes_nothing(self, cap):
         r, before = self._apply_fleet(cap)
@@ -122,11 +122,11 @@ class TestTheResultAndTheRecord:
         self._apply_fleet(cap)
         _usable_none(monkeypatch)
         (r,) = A.baseline_source()["rows"]
-        assert r["what"] == ("No stored baseline can be re-applied, and a new one cannot be "
+        assert r["what"] == ("No stored fleet snapshot can be re-applied, and a new one cannot be "
                              "earned yet")
-        assert "the last Save All was denied" in r["cause"] and "load-interval 30" in r["cause"]
+        assert "the last Save all configs was denied" in r["cause"] and "load-interval 30" in r["cause"]
         assert r["action"]["label"].startswith("Resolve each difference from intent")
-        assert "Take a current baseline" not in r["action"]["label"]
+        assert "Take a current fleet snapshot" not in r["action"]["label"]
 
 
 class TestTheWorkIsNamedAsWellAsTheOutcome:
@@ -182,10 +182,10 @@ class TestNeedsAttentionNamesTheBlocker:
                "(-1: - load-interval 30)\n")
         res = attention.baseline_source(log_fn=lambda: log)
         (row,) = res["rows"]
-        assert row["what"] == ("No stored baseline can be re-applied, and a new one cannot be "
+        assert row["what"] == ("No stored fleet snapshot can be re-applied, and a new one cannot be "
                                "earned yet")
         assert "load-interval 30" in row["cause"]
-        assert "Save All alone will be refused again" in row["action"]["label"]
+        assert "Save all configs alone will be refused again" in row["action"]["label"]
 
 
 class TestTheBlockerNamesBothWaysOut:
@@ -208,7 +208,7 @@ class TestTheBlockerNamesBothWaysOut:
         device_wrong = by["the device is wrong and intent is right"]
         # Mode B exists (7.3 step 2): the removal is a decision in the Deploy
         # plan, with a reason, and the note says when it is refused.
-        assert "Deploy plan (Mode B)" in device_wrong["do"]
+        assert "Deploy plan (Remove lines)" in device_wrong["do"]
         assert "measured to remove exactly that line" in device_wrong["note"]
         assert "removed by hand" in device_wrong["note"], "the fallback is still said"
         adopt = by["the device is right, and intent will deploy it from now on"]
