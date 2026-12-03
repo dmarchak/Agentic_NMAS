@@ -21,7 +21,11 @@
   destinations, the Status menu, the proposal's words"); its second gate passed the suite and
   all 418 browser tests, then refused at the container harness step: the laptop's Docker has
   no buildx, so the harness's apptest image rebuilds on every run, and that build cannot reach
-  PyPI (containers' name lookups hang). Step 4 part 1 is UNSTAGED on top (its message `msg4.txt` beside it), not yet tested. To resume: fix the laptop's Docker (C4453 is
+  PyPI (containers' name lookups hang). Step 4 part 1 is UNSTAGED on top (its message `msg4.txt` beside it), tested: its
+  aimed tests and the cards' browser tests pass, and its control fails exactly the two aimed
+  tests. Step 4's next part is surveyed in `step4-part2-survey.md` beside the messages: none of
+  the 15 remaining cards fits the macro as it stands. The worktree `fork-index` holds an
+  earlier stage of the same staged set; remove it once the fork's commit lands. To resume: fix the laptop's Docker (C4453 is
   yours: buildx and containers' DNS), gate the staged set, then `git add -A`, the aimed tests
   (tests/test_op_details.py and the seven card test files the message names), and gate step 4.
 - **A correction to the proposal:** its "Re-key → Change credentials" misread the action (Re-key
