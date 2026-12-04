@@ -323,7 +323,9 @@ SUB_SIDEBAR = {
     # The fork's step 9c (board self-healing): Incidents › Self-healing, one control panel
     # whose Fixes tab is the Fixes page, in Fixes' place.
     "/v2/incidents": ("Incidents", "Self-healing"),
-    "/v2/monitoring": ("Dashboards", "Explore", "Logs"),
+    # The fork's step 10a (board monitoring-overview): Monitoring's first page opens on its
+    # Overview, every one of its tabs current there.
+    "/v2/monitoring": ("Monitoring", "Explore", "Logs"),
     "/v2/intent": ("Intent", "Templates", "Fleet snapshots"),
     "/v2/dhcp": ("DHCP", "SDN"),
     "/v2/settings": ("General", "Credentials", "NetBox", "System health"),

@@ -26,7 +26,8 @@ Templates sha256 before: `7d36ff0cdb1a04517c79dfd7f888789eda7e8e8cf8eace320618d4
 Compared again 2026-11-26 (Stage 5 step 6): a reason drawn right after a bold sentence's full stop starts with a capital (the `capital` filter, `words.capital`: a plain first word only, a file name or key left as it is), where it started lowercase ("... have not been read yet. its reader has not run yet"). No region moves; every verdict is unchanged. Templates sha256 before:
 `5ed409b64c797f78b70c28486a3cfc7b4607c185e27ce8d1669f28b70248fd89`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `2609a76ca5a694d014604b3c9b77441e3eee9991cdef6080479cf10cbde9020c`.
-Templates sha256: `5a8d0b9391ee3cfe80350649705490b6c0fa74a095c168152c2edccb7cbb3751`
+Compared again 2026-12-04 (C4452 step 10a, the fork only): monitoring.html gains the Overview tab's branch, which this tab does not draw; this tab's heading and line are unchanged. Its tabs (`_monitoring_tabs.html`, compared in docs/fidelity/monitoring-overview.md) now lead with Overview and add Explore and Logs, so the "Heading and tabs" row is a deviation, logged there. No region of the history moves. Templates sha256 before: `5a8d0b9391ee3cfe80350649705490b6c0fa74a095c168152c2edccb7cbb3751`.
+Templates sha256: `a6ff17eb1c1bdba9e0b04495d993f12cdca83814a656d656deebc569b4dcc7d5`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_alert_history.html` and `_evidence_pack.html`, an alert's state times, its resolution and Build evidence's "as of", and each evidence piece's times, are `_macros.clock`'s: the viewer's own time, drawn by the server in their kept zone, the zone named once on the screen, the UTC instant on hover, in the same element and position. Compared by the templates' diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `b233eb75c781d6440e0882e82c94de012b291d3dcc575cd8b4a2f5ae33654b5b`.
 
@@ -74,7 +75,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Heading and tabs | "Monitoring · Alerts", the (i), its line, Dashboards, Coverage, Profile, Alerts (on) | the same, the line naming both views | **same** |
+| Heading and tabs | "Monitoring · Alerts", the (i), its line, Dashboards, Coverage, Profile, Alerts (on) | the same, the line naming both views; the tabs since 2026-12-04 Overview, Dashboards, Explore, Logs, Alerts (on), Coverage, Profile | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
 | Firing and History | a two-way switch, "Firing · 2" and "History" (on) | the same switch, History on; Firing carries its count only on the Firing view | **deviation** (log: P1-H: Firing's count on History) |
 | The summary | "142 alerts fired and resolved in the last 7 days · 9 devices · 12 with an evidence pack" | the same words, from the range chosen ("in all the history kept"), and "in the N shown" under All | **same** |
 | Counts by outcome | four chips: fired and resolved, pending never fired, read no data, could not evaluate | the same four, the same colours | **same** |

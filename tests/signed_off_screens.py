@@ -51,7 +51,13 @@ SIGNED_OFF = {
                                       "alert history, the operator's order of 2026-10-26): "
                                       "board P1-H, AlertsHistory.dc.html, signed off under the "
                                       "Phase 7 mode 2026-10-26 before it was built, compared, "
-                                      "docs/fidelity/alerts-history.md"),
+                                      "docs/fidelity/alerts-history.md. Its Overview tab (the "
+                                      "UX fork's step 10a, C4452, branch ux/redesign only): "
+                                      "board monitoring-overview (docs/boards/"
+                                      "monitoring-overview.html, artboards A to C), "
+                                      "self-signed under the Phase 7 mode 2026-12-04 on the "
+                                      "interface proposal the operator approved 2026-12-03; "
+                                      "compared, docs/fidelity/monitoring-overview.md"),
     "history.html": ("2026-10-03", "board D, History as one timeline (C369), signed off "
                                    "2026-10-03 by the operator: one reader (modules/"
                                    "history_sources.timeline) across every device and the fleet's "

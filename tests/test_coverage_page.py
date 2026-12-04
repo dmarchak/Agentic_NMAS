@@ -206,7 +206,10 @@ class TestThePage:
 
     def test_the_sidebar_monitoring_item_opens_it(self, lab, monkeypatch):
         _r, html = _page(lab, monkeypatch)
-        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring" aria-current="page">', html)
+        # Monitoring's first page opens on its Overview (the UX fork's step 10a); Coverage is
+        # one of its tabs, so that item is current here.
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring/overview" '
+                         r'aria-current="page">', html)
 
 
 def test_the_apply_page_takes_several_device_parameters():

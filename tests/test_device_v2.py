@@ -771,7 +771,10 @@ class TestTheShippedScripts:
                                                     + "&job=x",
                                                     # R5 (becced07): Troubleshooting ›
                                                     # Incidents' list (ai_step).
-                                                    "/v2/incidents?list=Lab"))
+                                                    "/v2/incidents?list=Lab",
+                                                    # The UX fork's 10a: Monitoring ›
+                                                    # Overview (fleet_charts).
+                                                    "/v2/monitoring/overview?list=Lab"))
         from modules import device_page
         from modules.nsot import rotate_op
         from routes import device_v2
@@ -847,7 +850,9 @@ class TestTheShippedScripts:
         # self-healing decisions are recorded).
         # +1 2026-11-28: assistant (the Assistant chat: a question being answered re-reads its
         # turn on each announced step, routes/assistant_v2.turn; heard below).
-        assert len(keys) == 61
+        # +1 2026-12-04: fleet_charts (the UX fork's step 10a: Monitoring › Overview redraws
+        # when the fleet-charts reader stores a new answer; heard above).
+        assert len(keys) == 62
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

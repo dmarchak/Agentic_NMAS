@@ -1,0 +1,50 @@
+{#- Monitoring › Overview's body (the UX fork's step 10a, board monitoring-overview, signed off
+    under the Phase 7 mode): one range for every chart, each chart a value the background holds,
+    drawn with its age (modules/monitoring_overview.py). Redrawn in place when a reader it draws
+    stores a new value; nothing here asks Prometheus. -#}
+{%- from "v2/_macros.html" import not_read_yet, integrations_link, stamp -%}
+{%- set here = url_for('v2.monitoring_overview') -%}
+<div class="tab-body mo-body" id="mo-body" hx-get="{{ here }}?list={{ o.network | urlencode }}&amp;range={{ o.range }}" hx-select="#mo-body" hx-disinherit="*" hx-target="this" hx-swap="outerHTML" hx-trigger="nmas:fleet_charts from:body, nmas:reachability from:body, nmas:job_health from:body">
+<div class="mo-bar">
+  <div class="seg" role="group" aria-label="Time range">
+    {%- for key, words in o.ranges %}<a class="seg-btn{% if o.range == key %} on{% endif %}" href="{{ here }}?list={{ o.network | urlencode }}&amp;range={{ key }}" aria-pressed="{{ 'true' if o.range == key else 'false' }}">{{ words }}</a>{% endfor %}
+  </div>
+  <span class="mo-gap" data-mo-gaps>
+  {%- if o.gaps is none %}<span class="faint">Monitoring gaps not read yet: {{ o.gaps_why }}</span>
+  {%- elif o.gaps %}<b title="{{ o.gaps | join(', ') }}">{{ o.gaps | length }} device{{ 's' if o.gaps | length != 1 }} not monitored</b> · <a href="{{ url_for('v2.coverage', list=o.network) }}">Fix on Coverage</a>
+  {%- else %}Every device is monitored{% endif %}</span>
+</div>
+{%- if o.configured is sameas false %}
+<div class="notice notice-warn" role="status" data-mo-unconfigured><p>No metrics store is set up for {{ o.network }}, so CPU, errors and traffic have nothing to draw. {{ integrations_link(o.network) }}</p></div>
+{%- endif %}
+<div class="mo-grid">
+  <section class="card mo-card" aria-label="Availability" data-mo-chart="availability">
+    <div class="mo-head"><h2>Availability</h2><span class="faint">{% if o.reach_at %}checked {{ stamp(o.reach_at) }}{% endif %}</span></div>
+    {%- if o.availability is none %}{{ not_read_yet('Reachability', form='sentence') }}
+    {%- else %}
+    <section class="panel mo-panel" data-panel-json='{{ o.availability.payload | tojson }}' data-panel-h="5" aria-label="{{ o.availability.words }}">
+      <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
+    </section>
+    <p class="mo-legend">{{ o.availability.words }}{% if o.availability.subset %} {{ o.availability.subset }}{% endif %}</p>
+    {%- endif %}
+  </section>
+  {%- if o.configured is not sameas false %}
+  {%- for c in o.charts %}
+  <section class="card mo-card" aria-label="{{ c.title }}" data-mo-chart="{{ c.key }}">
+    <div class="mo-head"><h2>{{ c.title }}</h2><span class="faint">{% if o.charts_at %}read {{ stamp(o.charts_at) }}{% endif %}</span></div>
+    {%- if c.held is none %}{{ not_read_yet(c.title, form='sentence', every='5 minutes') }}
+    {%- elif c.held.state == 'ok' %}
+    <section class="panel mo-panel" data-panel-json='{{ c.held.payload | tojson }}' data-panel-h="5" aria-label="{{ c.held.series_total }} series: {{ c.held.title }}">
+      <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
+    </section>
+    <p class="mo-legend">{{ c.held.title }}{% if c.held.series_total %}, {{ c.held.series_total }} series{% endif %} · <a href="{{ c.explore }}">Open in Explore</a></p>
+    {%- elif c.held.state == 'empty' %}
+    <p class="mo-legend">Nothing answered in this range: {{ c.held.title }}. <a href="{{ c.explore }}">Open in Explore</a></p>
+    {%- else %}
+    <p class="mo-legend" data-mo-refused>Couldn't load: {{ c.held.error }}. <a href="{{ c.explore }}">Open in Explore</a></p>
+    {%- endif %}
+  </section>
+  {%- endfor %}
+  {%- endif %}
+</div>
+</div>

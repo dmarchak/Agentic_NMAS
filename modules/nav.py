@@ -18,7 +18,7 @@ NAV_TABS = (
     ("devices", "Devices", "devices", "v2.devices", {}),
     ("map", "Map", "topology", "topology_v2.page", {}),
     ("incidents", "Incidents", "incidents", "incidents_v2.page", {}),
-    ("monitoring", "Monitoring", "monitoring", "v2.monitoring_page", {}),
+    ("monitoring", "Monitoring", "monitoring", "v2.monitoring_overview", {}),
     ("configuration", "Configuration", "intent", "intent_layers_v2.page", {}),
     ("activity", "Activity", "history", "v2.history_page", {}),
     ("services", "Services", "services", "dhcp_v2.page", {}),
@@ -40,7 +40,9 @@ SUB_TABS = (
     # The fork's step 9c (board self-healing): one control panel, its Fixes tab the Fixes page.
     ("self_healing", "Self-healing", "heal", "self_healing_v2.page", {}, "incidents",
      ("self_healing", "fixes")),
-    ("monitoring", "Dashboards", "monitoring", "v2.monitoring_page", {}, "monitoring",
+    # The fork's step 10a (board monitoring-overview): the page opens on its Overview, and
+    # every Monitoring tab (Overview, Dashboards, Alerts, Coverage, Profile) answers here.
+    ("monitoring", "Monitoring", "monitoring", "v2.monitoring_overview", {}, "monitoring",
      ("monitoring",)),
     ("query", "Explore", "search", "v2.history_page", {"tab": "query"}, "monitoring", ()),
     ("logs", "Logs", "logs", "logs_v2.page", {}, "monitoring", ("logs",)),

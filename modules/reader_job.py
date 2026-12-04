@@ -354,7 +354,9 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            "modules.readers.onboarding_progress",
                            "modules.readers.sdn_controllers",
                            "modules.readers.drained_state",
-                           "modules.readers.read_account_coverage")
+                           "modules.readers.read_account_coverage",
+                           # The UX fork's step 10a: Monitoring › Overview's charts.
+                           "modules.readers.fleet_charts")
 
 #: Readers switched OFF, each with why: not imported, never started, no job-health row, no
 #: Needs attention source. Removed with their system (the operator decides when).

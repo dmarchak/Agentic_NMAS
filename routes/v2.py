@@ -2092,6 +2092,20 @@ def monitoring_page():
                  list_name=_monitoring_network(), **_fleet_ctx())
 
 
+@bp.route("/monitoring/overview", methods=["GET"])
+def monitoring_overview():
+    """Monitoring › Overview (the UX fork's step 10a, board monitoring-overview): small charts
+    on one range, each from a value the background holds, drawn with its age
+    (`modules/monitoring_overview.py`). Its own address, so Dashboards keeps `/v2/monitoring`."""
+    from flask import request
+
+    from modules import monitoring_overview
+    network = _monitoring_network()
+    return _page("v2/monitoring.html", active_nav="monitoring", monitoring_tab="overview",
+                 list_name=network,
+                 o=monitoring_overview.view(network, request.args.get("range", "")))
+
+
 @bp.route("/monitoring/dashboard", methods=["GET"])
 def monitoring_dashboard():
     """The fleet dashboard alone: the selector, the range and the panels."""

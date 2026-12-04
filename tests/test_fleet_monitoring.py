@@ -222,7 +222,9 @@ class TestTheTabsAndTheSidebar:
         _r, html = _get(lab, "/v2/monitoring")
         assert re.search(r'<a class="tab on" href="/v2/monitoring\?list=Lab" aria-current="page">Dashboards</a>', html)
         assert '<a class="tab" href="/v2/monitoring/coverage?list=Lab">Coverage</a>' in html
-        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
+        # The sidebar's first Monitoring page opens the Overview (the fork's step 10a), current
+        # on every Monitoring tab.
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring/overview\?list=Lab" aria-current="page">', html)
 
     def test_coverage_is_the_other_tab_and_keeps_monitoring_active(self, lab, monkeypatch):
         from modules import monitoring_coverage
@@ -232,7 +234,7 @@ class TestTheTabsAndTheSidebar:
             "devices": [], "covered": 0, "total": 0})
         _r, html = _get(lab, "/v2/monitoring/coverage")
         assert re.search(r'<a class="tab on" href="/v2/monitoring/coverage\?list=Lab" aria-current="page">Coverage</a>', html)
-        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring\?list=Lab" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring/overview\?list=Lab" aria-current="page">', html)
 
     def test_no_note_sits_under_the_controls(self, lab):
         """The operator, 2026-10-02: the retention and step note under the range controls
@@ -261,14 +263,17 @@ class TestTheTabsAndTheSidebar:
         Monitoring holds the tabs that were signed off (Profile: C566 board A, signed off
         2026-10-07; Alerts, P1's evidence pack: built ahead of its board under the operator's
         ruling of 2026-10-25, PHASE8_PLAN 15.12, boards batched into Saturday, recorded in
-        tests/signed_off_screens.py); another is a change
+        tests/signed_off_screens.py; the UX fork's step 10a, board monitoring-overview,
+        self-signed under the Phase 7 mode on the proposal the operator approved 2026-12-03:
+        Overview first, Explore and Logs beside Dashboards); another is a change
         to this test, made with the operator's sign-off."""
+        want = ["Overview", "Dashboards", "Explore", "Logs", "Alerts", "Coverage", "Profile"]
         tabs = "templates/v2/_monitoring_tabs.html"
         labels = re.findall(r'class="tab[^"]*"[^>]*>([^<]+)</a>', open(tabs, encoding="utf-8").read())
-        assert labels == ["Dashboards", "Coverage", "Profile", "Alerts"]
+        assert labels == want
         _r, html = _get(lab, "/v2/monitoring")
         nav = html.split('aria-label="Monitoring">', 1)[1].split("</nav>", 1)[0]
-        assert re.findall(r">([^<]+)</a>", nav) == ["Dashboards", "Coverage", "Profile", "Alerts"]
+        assert re.findall(r">([^<]+)</a>", nav) == want
 
     def test_every_monitoring_url_carries_the_strict_policy(self, lab):
         from modules import csp

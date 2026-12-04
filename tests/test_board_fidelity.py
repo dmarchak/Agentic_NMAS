@@ -127,7 +127,11 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_read_account_fleet.html": "read-account.md",
               # The toolbar assistant as a continuous chat (board assistant-chat, signed off
               # under the Phase 7 mode 2026-11-28; the operator's order of that day).
-              "_assistant_panel.html": "assistant-chat.md"}
+              "_assistant_panel.html": "assistant-chat.md",
+              # The UX fork's step 10a (C4452, branch ux/redesign only): Monitoring › Overview,
+              # board monitoring-overview (docs/boards/monitoring-overview.html, self-signed
+              # 2026-12-04); the page around it (monitoring.html) is still UNCHECKED.
+              "_monitoring_overview.html": "monitoring-overview.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

@@ -140,6 +140,9 @@ NOT_WOKEN = {
                    "detection (C3330)",
     "loki-labels": "the log store's labels and bounds: the log shipper and Loki's configuration "
                    "change them, never an operation here",
+    "fleet-charts": "the metrics store's CPU, interface errors and traffic over the Overview's "
+                    "ranges: the devices change them, never an operation here; read every 5 "
+                    "minutes (the UX fork's step 10a)",
 }
 
 

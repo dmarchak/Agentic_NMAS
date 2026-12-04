@@ -1,6 +1,31 @@
 # Monitoring
 
-The fleet's monitoring, in four tabs: **Dashboards**, **Coverage**, **Profile** and **Alerts**.
+How the network is performing, in tabs: **Overview** (the page opens here), **Dashboards**,
+**Explore**, **Logs**, **Alerts**, **Coverage** and **Profile**. Explore opens History ›
+Query's builder and Logs opens the Logs page.
+
+## Overview {#overview}
+
+Small charts on one range, chosen with the **1 h**, **24 h** and **7 d** buttons:
+
+- **Availability:** of the network's devices probed in each hour, the share that answered
+  every probe, from the reachability check. It is held hourly for the last 24 hours, so the
+  1 h range draws the current hour and the 7 d range draws those 24 hours, and the chart says
+  so. An hour in which no device was probed is a gap, not 0% or 100%.
+- **Top CPU**, **Interface errors** and **Traffic in:** three of Explore's **Start from**
+  questions (CPU per device, its five busiest; input errors per interface, the top five; bits
+  in per role), asked of the network's Prometheus every 5 minutes over each range. **Open in
+  Explore** opens the same question there, where it can be changed. A question Prometheus
+  refuses, or a metric it does not hold, says why in the chart's place.
+
+Every chart is drawn from what Mercury last read, never asked at page load, and shows when it
+was read; the page redraws itself when a newer reading arrives.
+
+Above the charts, **N devices not monitored** counts the devices whose saved configuration
+lacks an integration the network uses (the same check as Needs attention's rows), and **Fix on
+Coverage** opens Coverage, where each gap is fixed. With no metrics store set up for the
+network, a notice links to **Settings › network › Integrations** and only Availability is
+drawn.
 
 ## Dashboards {#dashboards}
 

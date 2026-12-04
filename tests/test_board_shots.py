@@ -4575,3 +4575,55 @@ def test_self_healing(tmp_path, monkeypatch):
     # they were.
     assert runs == "hist-timeline", runs
     assert (T.I.read("Default"), T.SL.read("Default")) == kept
+
+
+def test_monitoring_overview(tmp_path, monkeypatch):
+    """Board monitoring-overview (the UX fork's step 10a, docs/boards/monitoring-overview.html):
+    Monitoring › Overview at 24 h with every chart held (A, at 1280 and phone width), the
+    charts the fleet-charts reader's answers to the lab Prometheus's captures
+    (tests/test_monitoring_overview.py's stand-in) and Availability the ring; then the network
+    with no metrics store (B). Once every chart has drawn."""
+    from types import SimpleNamespace
+
+    from tests import browser
+    from tests import test_logs_v2 as L
+    from tests import test_monitoring_overview as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from modules import history_promq as HP
+    from modules.readers import fleet_charts as F
+
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.readers.adjacencies.lists",
+                        lambda: [("Lab", SimpleNamespace(repo_dir=str(tmp_path)), L.MANAGED)])
+    monkeypatch.setattr("modules.history_promq._now", lambda: T.NOW)
+    monkeypatch.setattr("modules.monitoring_overview._clock", lambda: T.NOW)
+    HP.forget()
+    state = {"fleet-charts": F.read("Lab", now=T.NOW, client=T.FleetProm()),
+             "reachability": T.REACH, "job-health": T.HEALTH}
+    HP.forget()
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 120))
+    monkeypatch.setattr("modules.device_page._cached",
+                        lambda reader, list_name="": (state[reader], at, "")
+                        if reader in state else (None, None, "not read"))
+    drawn = "document.querySelectorAll('.mo-panel .panel-wait').length === 0"
+    import app as A
+    base = "/v2/monitoring/overview?list=Lab&range=24h"
+    with browser.Served(A.app) as served:
+        _shoot("monitoring-overview", "monitoring-overview.html", lambda w: base, served,
+               settled=drawn)
+        state["fleet-charts"] = {"configured": False, "read_at": T.NOW, "ranges": {}}
+        _shoot("monitoring-overview-unconfigured", None,
+               lambda w: base.replace("24h", "1h"), served, widths=((1280, 1.0),),
+               settled=drawn)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url(base))
+            left = b.wait_for(f"return {drawn} && document.querySelectorAll('.mo-panel').length")
+    # Every chart the page held was drawn: none still waits; and the page is a read: the
+    # network's folder holds nothing it wrote.
+    assert left == 1, left
+    assert os.listdir(tmp_path / "lab") == []

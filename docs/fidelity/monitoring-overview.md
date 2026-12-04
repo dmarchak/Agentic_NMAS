@@ -1,0 +1,43 @@
+# Fidelity: Monitoring › Overview, Mercury's own charts first
+
+The UX fork's step 10a (C4452, branch `ux/redesign` only; docs/UX_FORK.md row 10), as built,
+compared region by region with board monitoring-overview (docs/boards/monitoring-overview.html,
+artboards A to C), drawn and self-signed under the Phase 7 mode on the interface proposal the
+operator approved on 2026-12-03 (docs/STANDING_APPROVAL_LOG.md, "Board monitoring-overview").
+Read from shots of the board and the page side by side, in the same headless Firefox
+(`tests/test_board_shots.py::test_monitoring_overview`: the Overview at 24 h at 1280 and 390, and
+a network with no metrics store at 1280), each once every chart had drawn. The charts are the
+fleet-charts reader's answers to the lab Prometheus's captures of the three questions, read on
+2026-12-04 at the Overview's 2-minute step (tests/test_monitoring_overview.py's stand-in);
+Availability is a ring of two devices, one IPv4 and one IPv6. The charts' time axis is the
+stand-in's (October), while each age is read from now: the shot's world, not the page. At phone
+width the shot narrows the page after the charts have drawn (Firefox's narrowest window is 488
+CSS px), so the charts run past their cards there; a phone draws them at its own width.
+Compared 2026-12-04.
+Templates compared: templates/v2/_monitoring_overview.html, templates/v2/_monitoring_tabs.html
+Templates sha256: `1f5881c31bd6c352a9c0f6df8ce1a794a2a9409f2ddd92011a8f8fd219f46b21`
+
+The page around it (templates/v2/monitoring.html: the heading, the Dashboards and Alerts tabs'
+bodies) is still on the UNCHECKED list (tests/test_board_fidelity.py); this record holds the
+Overview's body and the tabs.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Where it is | Monitoring, its first tab | the sidebar's Monitoring destination and its first page open /v2/monitoring/overview; the page's first sub-item is named Monitoring (it was Dashboards) | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
+| The tabs (A to C) | Overview, Dashboards, Explore, Logs, Alerts, Coverage, Profile, Overview underlined | the same seven in the same order, Overview marked; Explore and Logs open History › Query and the Logs page | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
+| Profile (A to C) | a tab | a tab, as today | **same** |
+| The range (A) | chips 1 h, 24 h, 7 d, 24 h on | the same three, each a link, the current one marked (`aria-pressed`); the third says "7 days", the builder's own words for the range | **same** |
+| The gap line (A) | "3 devices not monitored · Fix on Coverage", the count amber | the same words with the count, the devices named on hover, Fix on Coverage opening Coverage for the network | **same** |
+| Every device monitored (B) | "Every device is monitored" | the same | **same** |
+| The grid (A) | two columns of cards | two columns, the same card | **same** |
+| Availability (A) | the chart, "checked 4 s ago", "Devices answering each hour: 100% · lowest 89% (13:00)" | the ring's hourly share drawn by the panels' chart, "checked" with its age, "Devices answering each hour: N% now · lowest N% (HH:MM UTC)" | **same** |
+| Top CPU, errors, traffic (A) | a chart each, "read 2 min ago", a legend line and Open in Explore | each the reader's held answer drawn by the panels' chart, "read" with its age, the answer's own title and series count, Open in Explore the builder's address for the question | **same** |
+| No metrics store (B) | a notice naming the network, linking Settings › Branch › Integrations; Availability alone | the same notice and link, Availability alone | **same** |
+| 1 h's Availability (B) | a line, "Held hourly for the last 24 h: the 1 h range draws this hour." | the hour's value as a figure ("100%", "Devices answering this hour"), and the same sentence | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
+| 7 d's Availability | not drawn (B says the 1 h range draws this hour) | the 7 d range draws the ring's 24 hours and says so | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
+| The phone (C) | one column | one column below 640 px | **same** |
+| Explore by sentence | not on this board | slice 10b | **later** |
+| Logs folded in | not on this board | slice 10c | **later** |
