@@ -283,7 +283,9 @@ class TestTheLanding:
                                      "program_lines": 4}]})
         text = _text(_client().get("/v2/").get_data(as_text=True))
         # Board E2a: who deployed, by display name (the part before the "@").
-        assert "Deploy r6 · deployed · 4 lines" in text and "by operator " in text
+        # Premise corrected (the UX fork's step 5c, board recent-changes): the outcome is a
+        # coloured label before the change's words, never a word after them.
+        assert "deployed Deploy r6 · 4 lines" in text and "by operator " in text
         assert "operator@example.com" not in text
         monkeypatch.setattr("modules.nsot.receipts.read", lambda list_name, device="", limit=50: {
             "state": "unreadable", "rows": []})

@@ -430,6 +430,24 @@ def _status(reach: dict, ip: str) -> dict:
             {"state": "danger", "words": "Not reachable", "since": row.get("since")})
 
 
+def status_of(reach: dict, ip: str, host: str, planned_ctx: dict, list_name: str,
+              now: float) -> dict:
+    """A device's status as Devices draws it: the reachability reader's word (`_status`), or,
+    under a planned operation (board PS, `planned_state.state`), that operation, amber while
+    it is planned and red past it. Home's Devices up tile counts the same (the UX fork's step
+    5b, C4452: one status, two pages)."""
+    from modules import planned_state as PS
+
+    status = _status(reach, ip)
+    planned = PS.state(planned_ctx, host, list_name,
+                       ((reach or {}).get("devices") or {}).get(ip), now)
+    if planned:
+        status = {"state": "warn" if planned["level"] == "plan" else "danger",
+                  "words": planned["short"], "title": planned["title"],
+                  "link": planned["link"], "href": planned.get("href") or "", "since": None}
+    return status
+
+
 def _iso(ts) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
@@ -540,13 +558,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         h = history.get(host)
         m = newest_measurement(host, got)
         intent = intent_state(host, got)          # THE state, the device page's too (C532)
-        status = _status(reach, dev.get("ip", ""))
-        planned = PS.state(planned_ctx, host, ref.name,
-                           ((reach or {}).get("devices") or {}).get(dev.get("ip", "")), now)
-        if planned:
-            status = {"state": "warn" if planned["level"] == "plan" else "danger",
-                      "words": planned["short"], "title": planned["title"],
-                      "link": planned["link"], "href": planned.get("href") or "", "since": None}
+        status = status_of(reach, dev.get("ip", ""), host, planned_ctx, ref.name, now)
         if dev.get("_login"):
             # C2607: listed by NetBox, unreadable by Mercury: the state, never a probe's
             # answer (no session is opened to it); its words on hover.

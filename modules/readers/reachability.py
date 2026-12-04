@@ -121,6 +121,71 @@ def _iso(ts: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
 
 
+#: The availability ring each device's row carries (the UX fork's step 5d, C4452): the last
+#: `RING_HOURS` hours, for Home's 24 h strip. Carried from the previous value as `since` and
+#: the last outage are, so no store of its own.
+RING_HOURS = 24
+RING_KEYS = ("n", "missed", "down")
+
+
+def _token(n: int, missed: int, down: int) -> str:
+    return str(n) if not (missed or down) else f"{n}.{missed}.{down}"
+
+
+def _ring_counts(prev, hour: int):
+    """*prev*'s hours as `RING_HOURS` ``[n, missed, down]``, oldest first, moved on to *hour*
+    (older hours shifted out, new ones zero), or None when *prev* is not a ring this can read
+    (absent, malformed, or ahead of *hour*)."""
+    if not isinstance(prev, dict) or not isinstance(prev.get("cells"), str):
+        return None
+    try:
+        shift = (hour - int(prev.get("hour"))) // 3600
+        counts = []
+        for tok in prev["cells"].split():
+            parts = [int(p) for p in tok.split(".")]
+            if len(parts) == 1:
+                parts += [0, 0]
+            if len(parts) != 3 or min(parts) < 0:
+                return None
+            counts.append(parts)
+    except (TypeError, ValueError):
+        return None
+    if shift < 0 or len(counts) != RING_HOURS:
+        return None
+    shift = min(shift, RING_HOURS)
+    return counts[shift:] + [[0, 0, 0] for _ in range(shift)]
+
+
+def ring(prev, now: float, answered: bool, answering: bool) -> dict:
+    """*prev* (a row's ``hours``: ``{"hour": <the current hour's start, epoch>, "cells": "<one
+    token an hour, oldest first>"}``) moved on to *now*'s hour with this probe counted in it.
+    A token is the hour's probes, ``n``, or ``n.missed.down`` when any went unanswered
+    (*missed*) or was made while the device was not answering, past its miss threshold
+    (*down*). One string, not a bucket per hour or three lists: the reader writes its value
+    every cycle, one line per JSON element, so a bucket per hour added 1.2 KB a device even
+    written compactly and three lists 0.7 KB; the string adds 0.13 KB, 0.25 KB with a miss in
+    every hour (measured 2026-12-04: at 900 devices the value is 333 KiB as written today,
+    about 445 KiB with this ring and nothing missed, 553 KiB with a miss in every hour). A ring
+    it cannot read starts again, never raised on."""
+    hour = int(now // 3600) * 3600
+    counts = _ring_counts(prev, hour) or [[0, 0, 0] for _ in range(RING_HOURS)]
+    last = counts[-1]
+    last[0] += 1
+    last[1] += 0 if answered else 1
+    last[2] += 0 if answering else 1
+    return {"hour": hour, "cells": " ".join(_token(*c) for c in counts)}
+
+
+def hours_at(hours, now: float) -> list:
+    """*hours* (a row's ring) as `RING_HOURS` buckets ``{"n", "missed", "down"}`` ending at
+    *now*'s hour, oldest first: an hour the ring does not reach (the reader stopped, or the
+    device is new) is an empty bucket, never carried from another hour."""
+    counts = _ring_counts(hours, int(now // 3600) * 3600)
+    if counts is None:
+        return [{} for _ in range(RING_HOURS)]
+    return [dict(zip(RING_KEYS, c)) for c in counts]
+
+
 def read(probe_fn=None, targets=None, previous=None, clock=time.time) -> dict:
     probe_fn = probe_fn or probe
     targets = population() if targets is None else targets
@@ -159,7 +224,8 @@ def read(probe_fn=None, targets=None, previous=None, clock=time.time) -> dict:
         devices[ip] = {"address": ip, "hostname": hostname, "list": list_name,
                        "answering": answering, "last_result": "answered" if answered else "missed",
                        "claim": claim, "checked_at": _iso(now), "consecutive_misses": misses,
-                       "threshold": threshold, "since": held or _iso(now), **outage}
+                       "threshold": threshold, "since": held or _iso(now), **outage,
+                       "hours": ring(prev.get("hours"), now, answered, answering)}
         if prev and prev.get("answering") != answering:
             # The transition log C92 was measured from keeps its shape.
             log.info("reachability: %s (%s) answering=%s after %d miss(es)",
@@ -221,8 +287,23 @@ def outage_words(hostname: str, at: float, value: dict = None, now: float = None
             "(SSH answers last in a boot)")
 
 
+def cell(bucket) -> str:
+    """One hour's cell on Home's strip: ``down`` if any probe in it was made while the device
+    was not answering, ``missed`` if any probe went unanswered, ``ok`` if every one answered,
+    ``""`` for an hour with no probe."""
+    b = bucket or {}
+    if not int(b.get("n") or 0):
+        return ""
+    if int(b.get("down") or 0):
+        return "down"
+    return "missed" if int(b.get("missed") or 0) else "ok"
+
+
 def changed(previous: dict, value: dict) -> bool:
-    """Who is answering changed (the announcement's trigger)."""
+    """Who is answering changed (the announcement's trigger). Home's strip draws its hour
+    cells from the same value; a cell turning amber on a missed probe, or a new hour, is
+    redrawn at the next keepalive (within `KEEPALIVE_SECONDS`), an hour-wide cell late by at
+    most a minute, rather than an announcement per device per missed probe."""
     before = {ip: d.get("answering") for ip, d in ((previous or {}).get("devices") or {}).items()}
     after = {ip: d.get("answering") for ip, d in ((value or {}).get("devices") or {}).items()}
     return before != after

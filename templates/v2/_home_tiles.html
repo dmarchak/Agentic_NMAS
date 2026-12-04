@@ -1,0 +1,29 @@
+{%- from "v2/_macros.html" import stamp -%}
+{#- Home's four health tiles (the UX fork's step 5b, C4452; board home-tiles): each a value the
+    background holds (modules/home_tiles.py), with its age, linking to the page that explains
+    it. Redrawn when a reading it shows moves: the reachability reader, a drift run, Needs
+    attention's own recompute (an incident's change moves it) and a deploy or rollback. A tile
+    not read names what is missing, never a zero. -#}
+{%- set links = {'devices': url_for('v2.devices', list=t.network),
+                 'config': url_for('v2.devices', list=t.network),
+                 'incidents': url_for('incidents_v2.page', list=t.network),
+                 'changes': url_for('v2.history_page', list=t.network)} %}
+<section id="home-tiles" class="home-tiles" aria-label="The network at a glance"
+         hx-get="{{ url_for('v2.home_tiles', list=t.network) }}" hx-swap="outerHTML"
+         hx-trigger="nmas:reachability from:body, nmas:drift from:body, nmas:attention from:body, nmas:deploy_job from:body, nmas:rolled_back from:body">
+  {%- if t.setup and t.setup.show %}{% with c = t.setup %}{% include "v2/_setup_checklist.html" %}{% endwith %}{% endif %}
+  <p class="home-tiles-head"><strong>{{ t.network }} network</strong> · {% if t.at %}devices probed {{ stamp(t.at) }}{% else %}devices not probed yet{% endif %}</p>
+  <div class="home-tiles-grid">
+    {%- for x in t.tiles %}
+    <a class="home-tile{% if x.level %} home-tile-{{ x.level }}{% endif %}{% if x.unread %} home-tile-unread{% endif %}"
+       href="{{ links[x.key] }}" data-tile="{{ x.key }}"{% if x.at %} data-at="{{ x.at }}"{% endif %}{% if x.why %} title="{{ x.why }}"{% endif %}>
+      <span class="home-tile-label">{{ x.label }}</span>
+      <span class="home-tile-value">{{ x.value }}{% if x.total is not none %} <span class="home-tile-of">/ {{ x.total }}</span>{% endif %}</span>
+      {%- if x.sub or (x.at and x.key == 'config') %}
+      <span class="home-tile-sub">{{ x.sub }}{% if x.at and x.key == 'config' %}{{ ' · ' if x.sub }}checked {{ stamp(x.at) }}{% endif %}</span>
+      {%- endif %}
+    </a>
+    {%- endfor %}
+  </div>
+  {%- if t.strip %}{% with s = t.strip, network = t.network %}{% include "v2/_home_strip.html" %}{% endwith %}{% endif %}
+</section>

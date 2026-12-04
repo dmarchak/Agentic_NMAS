@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import not_read_yet, read_unreadable, icon, badge, stamp, how, info -%}
+{%- from "v2/_setup_steps.html" import setup_step -%}
 {#- Topology's region (P.11 step 2), drawn to boards TopoDesktop and TopoPhone (mockups canvas,
     signed off 2026-10-04; compared region by region in docs/fidelity/topology.md): the header
     (counts, read time, Find, How does this work?), the toolbar (protocols over the links, Ports,
@@ -57,7 +58,7 @@
 {%- elif t.state == 'unreadable' %}
 {{ read_unreadable('the topology', t.failed, 'Nothing is drawn rather than a map that may be wrong.') }}
 {%- elif t.state == 'not_configured' %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>Prometheus is not configured, so there is nothing to draw: Topology is built from what Prometheus scrapes (Settings › Prometheus).</p></div>
+<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>Prometheus is not configured, so there is nothing to draw: Topology is built from what Prometheus scrapes. {{ setup_step('monitoring', t.list) }}.</p></div>
 {%- elif t.state == 'not_read' %}
 <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ t.list }} was not in the reader's last read (read {{ stamp(t.value_at) }}): a network created since is read within a minute.</p></div>
 {%- else %}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Home tiles board</title>
+<!-- Board for the UX fork's step 5, slice 5b (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     Home's four health tiles, as the interface proposal approved 2026-12-03 draws them ("Lab
+     network checked 20 s ago · Devices up 8 / 9 · Config in sync 6 / 9 · Open incidents 2, 1
+     critical · Changes today 3, 1 rolled back"). Artboard A: the tiles above Needs attention.
+     B: a source not read yet, and nothing wrong. C: phone width, two by two. Self-contained:
+     no external fonts or scripts. Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--warn:#8A5A00;--warn-soft:#FFF4DB;--danger:#B42318;--danger-soft:#FDECEA;--muted-soft:#E9EBE7;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex}
+.art.phone{width:390px;flex-direction:column}
+.side{width:200px;padding:16px 10px;border-right:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.side a{color:var(--ink-2);text-decoration:none;padding:4px 8px;border-radius:5px}
+.side a.on{background:var(--muted-soft);color:var(--ink);font-weight:600}
+.side .foot{margin-top:auto}
+.main{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.phone .main{padding:16px}
+h2{font-size:20px;margin:0}h3{font-size:15px;margin:10px 0 0}
+.faint{color:var(--ink-3)}.small{font-size:13px}
+a{color:var(--accent)}
+.head{font-size:13px;color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.phone .tiles{grid-template-columns:repeat(2,1fr)}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:2px}
+.tile .label{font-size:12px;color:var(--ink-2)}
+.tile .value{font-size:22px;font-weight:600}
+.tile .value .of{font-size:14px;font-weight:400;color:var(--ink-2)}
+.tile .sub{font-size:12px;color:var(--ink-2)}
+.tile.danger{border-left:4px solid var(--danger)}.tile.danger .value{color:var(--danger)}
+.tile.warning{border-left:4px solid var(--warn)}.tile.warning .value{color:var(--warn)}
+.tile.unread .value{font-size:14px;font-weight:400;color:var(--ink-3)}
+.badge{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;margin-right:6px}
+.badge.danger{background:var(--danger-soft);color:var(--danger)}.badge.warn{background:var(--warn-soft);color:var(--warn)}
+ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.rows li{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Home's health tiles (the UX fork, step 5b)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board home-tiles"), on the interface proposal
+the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. Home: four tiles above Needs attention, each linking to the page that explains it</strong></div>
+<div class="art">
+  <nav class="side"><a class="on">Home</a><a>Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a>
+    <span class="foot"></span><a>Help</a><a>Settings</a></nav>
+  <div class="main">
+    <p class="head"><strong>Lab network</strong> · devices probed 20 s ago</p>
+    <div class="tiles">
+      <a class="tile danger"><span class="label">Devices up</span><span class="value">8 <span class="of">/ 9</span></span><span class="sub">1 not answering: edge1</span></a>
+      <a class="tile warning"><span class="label">Config in sync</span><span class="value">6 <span class="of">/ 9</span></span><span class="sub">1 drifted · 2 not checked · checked 4 min ago</span></a>
+      <a class="tile danger"><span class="label">Open incidents</span><span class="value">2</span><span class="sub">1 needs a person</span></a>
+      <a class="tile"><span class="label">Changes, last 24 h</span><span class="value">3</span><span class="sub">1 rolled back</span></a>
+    </div>
+    <p class="callout">Each tile is a value the background already holds, with its age; nothing is read for the page. Colour only
+      where a person acts: a device not answering and an incident that needs a person in the danger colour, a drift in
+      amber; changes stay neutral. A device inside its planned-restart window counts as planned, not down ("1 planned").</p>
+    <h2>Needs attention</h2>
+    <p><strong>1 critical item needs you now: edge1 is not answering.</strong> Below it: 1 warning.</p>
+    <ul class="rows">
+      <li><span class="badge danger">critical</span><strong>edge1 is not answering</strong> · 12 min ago</li>
+      <li><span class="badge warn">warning</span><strong>edge2 has drifted from its saved config</strong> · 2 h ago</li>
+    </ul>
+  </div>
+</div>
+
+<div class="artlabel"><strong>B. A source not read yet, and nothing wrong</strong></div>
+<div class="art">
+  <nav class="side"><a class="on">Home</a><a>Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a>
+    <span class="foot"></span><a>Help</a><a>Settings</a></nav>
+  <div class="main">
+    <p class="head"><strong>Lab network</strong> · devices not probed yet</p>
+    <div class="tiles">
+      <a class="tile unread"><span class="label">Devices up</span><span class="value">not probed yet</span><span class="sub">the reachability reader has not stored a value yet</span></a>
+      <a class="tile unread"><span class="label">Config in sync</span><span class="value">no drift check yet</span><span class="sub">Check drift now on Devices</span></a>
+      <a class="tile"><span class="label">Open incidents</span><span class="value">0</span><span class="sub">none open</span></a>
+      <a class="tile"><span class="label">Changes, last 24 h</span><span class="value">0</span><span class="sub">none recorded</span></a>
+    </div>
+    <p class="callout">Never a zero for a value not read: the tile names what is missing. All well reads as the counts
+      alone: "9 / 9", "9 / 9", "0", with no colour.</p>
+  </div>
+</div>
+
+<div class="artlabel"><strong>C. Phone: two by two</strong></div>
+<div class="art phone">
+  <div class="main">
+    <p class="head"><strong>Lab network</strong> · devices probed 20 s ago</p>
+    <div class="tiles">
+      <a class="tile danger"><span class="label">Devices up</span><span class="value">8 <span class="of">/ 9</span></span><span class="sub">1 not answering</span></a>
+      <a class="tile warning"><span class="label">Config in sync</span><span class="value">6 <span class="of">/ 9</span></span><span class="sub">1 drifted</span></a>
+      <a class="tile danger"><span class="label">Open incidents</span><span class="value">2</span><span class="sub">1 needs a person</span></a>
+      <a class="tile"><span class="label">Changes, last 24 h</span><span class="value">3</span><span class="sub">1 rolled back</span></a>
+    </div>
+    <h2>Needs attention</h2>
+  </div>
+</div>
+</body>
+</html>

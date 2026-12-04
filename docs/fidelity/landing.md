@@ -34,7 +34,7 @@ and `-1280` (What was checked opened); `landing-brand-board-*-1440` beside `land
 `landing-dark-page-1440`; `landing-phone-board-LandingPhone-390` and `-NavPhone-390` beside
 `landing-phone-page-390` and `landing-phone-drawer-page-390` (the menu button clicked).
 Compared 2026-10-16.
-Templates compared: templates/v2/landing.html, templates/v2/_attention.html, templates/v2/_recent.html, templates/v2/_heal_analysis.html, templates/v2/_attention_recheck.html, templates/v2/_control_strip.html, templates/v2/_resubscribe.html
+Templates compared: templates/v2/landing.html, templates/v2/_attention.html, templates/v2/_recent.html, templates/v2/_heal_analysis.html, templates/v2/_attention_recheck.html, templates/v2/_control_strip.html, templates/v2/_resubscribe.html, templates/v2/_home_tiles.html, templates/v2/_home_strip.html, templates/v2/_setup_checklist.html, templates/v2/_setup_steps.html
 Templates sha256 then (local times' included): `6bd7a689cdf2a7a2164120e15e5288b691024e5160e11a14e545fd50c26e8440`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_attention.html` and `_heal_analysis.html`, a row's "Clears when … (by …)" time, a Grafana silence's end, Seen before's times and the can't-fix analysis's call time are `_macros.clock`'s: the viewer's own time, the zone named once on the screen, the UTC instant on hover, in the same element and position; a row's words that Python builds keep theirs (C3290). Compared by the templates' diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `a2dd9064dceffd54c29c58dc5ebbf1d8d2ac264232a504fd19a344edfb08be0c`.
@@ -319,7 +319,17 @@ Compared again 2026-12-04 (C4452 step 5a, the fork only; board system-health, do
 | What was checked | redesign Main: the sources' table under the list | on Settings › System health; Home's line keeps the sources' count and any not read | **deviation** (log: Board system-health) |
 
 Templates sha256 before: `8968142f94441e4fa6edbcb9465279956e401705e4eb4b43f63450dd4e02e866`.
-Templates sha256: `44e0f9df4a35661cdc67947c9417dee652ced0bd6c9995e7a39797183fa7edd9`
+Compared again 2026-12-04 (C4452 steps 5b, 5c, 5d and 6, the fork only; boards home-tiles, recent-changes, availability-strip and setup-checklist, each beside the page in `test_board_shots.py::test_home_tiles`, `::test_home_strip_and_recent_changes` and `::test_setup_checklist`, at 1280, dark and 390 with the drawer): `_home_tiles.html`, `_home_strip.html`, `_setup_checklist.html` and `_setup_steps.html` join the templates compared. Above the sentence, the first-run checklist while the network is not set up, then the tiles and, under them, the strip; in Recent changes, each outcome a coloured label before its words. Every other region and verdict stands.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| The tiles (above the list) | home-tiles A: a line naming the network and when its devices were probed, four tiles each linking to its page; B a source not read; C two by two | as drawn; a tile not read names what is missing | **same** (home-tiles); against the landing's boards, which draw none, **deviation** (log: Board home-tiles) |
+| The strip (under the tiles) | availability-strip A: a row a device, a cell an hour, the worst first, the key and three axis labels; B twelve rows and the rest counted; C phone, no key, two labels | as A and B; the phone draws the key, wrapped, and three labels | **deviation** (log: Board availability-strip) |
+| The first-run checklist (above the tiles) | setup-checklist A: "Set up <network>", "N of 4 done", each step a mark, its link and why; B one not read; D phone, one why | as A and B; the phone draws each step's why | **deviation** (log: Board setup-checklist) |
+| Recent changes: each row | recent-changes A: the outcome a coloured label before the action and device; a heal "healed" | as drawn, the colour by `receipts.level`, the words by `receipts.words`; a heal keeps its receipt's word, "deployed" | **deviation** (log: Board recent-changes) |
+
+Templates sha256 before: `44e0f9df4a35661cdc67947c9417dee652ced0bd6c9995e7a39797183fa7edd9`.
+Templates sha256: `1d8d0011a017a44b602e1dafc75ed073615406f252775c881278cfed3c4db970`
 (before the combined gate's reviews, 2026-11-15, above: `95963b5612ee0d494c7192eb31a8ade9c34068395adb2cb9bdede8db69638a35`)
 (before the port problem's fold, 2026-11-15, above: `a894c8009f442e454c18b53caaaa6a23a7ad9a59f9a045a201afd44e2459c8c6`)
 (before the lost stream's Start, 2026-11-14, below: `df04b28a2f32a3505d0451f14d5f4dbad62cc0643c8e194e95a2522806aba5bd`)

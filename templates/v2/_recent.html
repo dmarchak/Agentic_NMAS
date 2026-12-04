@@ -2,7 +2,10 @@
 {#- Needs attention's Recent changes: the last deploys and restores of the page's network, from
     their receipts (routes/v2._recent). Redrawn when a deploy or restore announces (deploy_job):
     drawn once at the page's opening, it read "No deploy or restore recorded" on a page open
-    before two deploys while the list above it drew them (C1189, W4). -#}
+    before two deploys while the list above it drew them (C1189, W4). Each outcome a coloured
+    label before its words (the UX fork's step 5c, C4452; board recent-changes), its colour
+    and words from the receipt (`receipts.level`, `receipts.words`): never green over a
+    partial. -#}
 <section class="card" id="recent" hx-get="{{ url_for('v2.recent') }}" hx-swap="outerHTML" hx-trigger="nmas:deploy_job from:body">
   <div class="card-head"><h2>Recent changes</h2></div>
   {%- if recent.state == 'unreadable' %}
@@ -13,7 +16,7 @@
   <ul class="recent">
     {%- for r in recent.rows %}
     <li data-key="{{ r.at }}-{{ r.action }}-{{ r.device }}">
-      <span class="grow"><strong>{{ 'Heal' if r.heal else (r.label or r.action| capital) }} {{ r.device }}</strong> · {{ r.outcome }}{% if r.commit_state == 'pending' %} {{ badge('commit pending', 'warn', title='Its batch has not recorded its commit yet: still running, or its process ended (then Needs attention names it)') }}{% endif %}{% if r.heal %}{% if r.config_lines %} · {{ r.config_lines }} line{{ '' if r.config_lines == 1 else 's' }} re-applied{% endif %}{% elif r.program_lines %} · {{ r.program_lines }} line{{ '' if r.program_lines == 1 else 's' }}{% endif %}{% if r.reason %}<span class="muted"> · {{ r.reason }}</span>{% endif %}</span>
+      <span class="grow">{{ badge(r.words, r.level) }} <strong>{{ 'Heal' if r.heal else (r.label or r.action| capital) }} {{ r.device }}</strong>{% if r.commit_state == 'pending' %} {{ badge('commit pending', 'warn', title='Its batch has not recorded its commit yet: still running, or its process ended (then Needs attention names it)') }}{% endif %}{% if r.heal %}{% if r.config_lines %} · {{ r.config_lines }} line{{ '' if r.config_lines == 1 else 's' }} re-applied{% endif %}{% elif r.program_lines %} · {{ r.program_lines }} line{{ '' if r.program_lines == 1 else 's' }}{% endif %}{% if r.reason %}<span class="muted"> · {{ r.reason }}</span>{% endif %}</span>
       <span class="muted small">{{ stamp(r.at) }}{% if r.heal %}, by {{ r.doer }}{% if r.actor %}, policy set by {{ r.actor | people }}{% endif %}{% elif r.actor %}, by {{ r.actor | people }}{% endif %}</span>
     </li>
     {%- endfor %}

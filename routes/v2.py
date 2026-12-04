@@ -622,30 +622,44 @@ def _system_view(a: dict) -> dict:
                 acknowledged=[], in_force=[], expected=[])
 
 
-def _recent() -> dict:
-    """The last deploys and restores of the active list, from their receipts."""
+def _receipts_read() -> dict:
+    """The active list's receipts, every row, newest first: read ONCE for a Home request, for
+    its Recent changes (the newest `RECENT_RECEIPTS`) and its Changes tile (the last 24 hours,
+    the UX fork's step 5b, C4452). Every row, never a page of them: a page as long as its
+    limit would be a truncated count (`10 ** 6`, as receipts' own whole-record readers ask)."""
+    from modules.nsot import listref, receipts
+
+    return receipts.read(listref.active().name, limit=10 ** 6)
+
+
+def _recent(got: dict = None) -> dict:
+    """The last deploys and restores of the active list, from their receipts (*got*, read by
+    the caller with `_receipts_read`, or read here)."""
     from modules.nsot import listref, receipts
 
     from modules.redact import redact_text
 
     ref = listref.active()
-    got = receipts.read(ref.name, limit=RECENT_RECEIPTS)
+    got = got if got is not None else receipts.read(ref.name, limit=RECENT_RECEIPTS)
+    got = dict(got, rows=(got.get("rows") or [])[:RECENT_RECEIPTS])
     # The rows as the receipts hold them (masked at write), the reason masked again on the way
     # out (C1128: a row written before masking, or by hand, is the second layer's case, as
     # History's receipts are); the template reads device, action, outcome, at, actor, reason
     # and program_lines.
     rows = [dict(r, reason=redact_text(str(r["reason"]))) if r.get("reason") else r
             for r in got.get("rows") or []]
+    # Each outcome in colour, by one rule, and in words naming a rollback by its state (the
+    # UX fork's step 5c, C4452; board recent-changes): read from the receipt as recorded.
+    rows = [dict(r, level=receipts.level(r), words=receipts.words(r)) for r in rows]
     # A heal's receipt (the operator, 2026-11-12): "Heal <device> · by Mercury's self-healing",
     # the policy's setter after it, and the lines it re-applied as its card counts them.
     rows = [dict(r, heal=True, doer=receipts.HEAL_DOER, config_lines=receipts.config_lines(r))
             if receipts.is_heal(r) else r for r in rows]
     # A command plan is "Reviewed commands", never its action's key, and one its precondition
     # refused with nothing sent is "skipped: nothing to fix", never "failed" (the operator,
-    # 2026-11-16; C3821's words, `receipts.skipped`).
-    rows = [dict(r, label="Reviewed commands",
-                 **({"outcome": receipts.SKIPPED_WORDS} if receipts.skipped(r) else {}))
-            if r.get("action") == "command_plan" else r for r in rows]
+    # 2026-11-16; C3821's words, said by `receipts.words` above).
+    rows = [dict(r, label="Reviewed commands") if r.get("action") == "command_plan" else r
+            for r in rows]
     return {"state": got["state"], "rows": rows, "list": ref.name}
 
 
@@ -661,11 +675,25 @@ def landing():
     """Needs attention: what is wrong and what needs a person, worst first. The control strip
     (C3748) is on Troubleshoot › Incidents alone (C3789); here, its run part, where G6's batch
     card's press answers (`control_strip.run_view`)."""
-    from modules import control_strip
+    from modules import control_strip, home_tiles
+    from modules.nsot import listref
     from routes.device_v2 import _page_ref
 
-    return _page("v2/landing.html", a=_attention(), recent=_recent(), active_nav="attention",
+    got = _receipts_read()
+    return _page("v2/landing.html", a=_attention(), recent=_recent(got),
+                 tiles=home_tiles.tiles(listref.active().name, got), active_nav="attention",
                  batch_run=control_strip.run_view(_page_ref().name), show=_attention_show())
+
+
+@bp.route("/home-tiles", methods=["GET"])
+def home_tiles():
+    """Home's four health tiles alone (the UX fork's step 5b, C4452), redrawn when a reading
+    they show moves (templates/v2/_home_tiles.html's trigger)."""
+    from modules import home_tiles as HT
+    from modules.nsot import listref
+
+    return _strict(render_template("v2/_home_tiles.html",
+                                   t=HT.tiles(listref.active().name, _receipts_read())))
 
 
 #: Needs attention's filter chips (Stage 5 step 3, B's queue): the group a chip shows, by its

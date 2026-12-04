@@ -1,0 +1,193 @@
+"""The UX fork's step 5, slice 5d (C4452, docs/UX_FORK.md; board availability-strip): Home's
+24 h availability strip, each device a row and each hour a cell, from the ring the reachability
+reader carries in its own value (`reachability.ring`), drawn by modules/home_strip.py.
+
+Held here: the ring counts each probe in its hour, carries across cycles and drops what is older
+than 24 hours; a cell is red for an hour with a probe made while the device was not answering,
+amber for a missed probe under the threshold, green only when every probe answered, and empty
+for an hour nobody probed; IPv6 devices beside IPv4; at a 900-device fleet the strip draws at
+most `STRIP_ROWS` rows, those with a red or amber hour first, and counts the rest; Home draws
+each cell as the stored value says.
+"""
+
+import re
+
+import pytest
+
+from modules import home_strip as HS
+from modules.readers import reachability as RE
+
+#: An hour's start, so each test's hours are whole.
+HOUR = 1_800_000_000 // 3600 * 3600
+NOW = HOUR + 1800.0
+NET = "Lab"
+
+
+#: An hour nobody probed, as the ring reads it.
+UNPROBED = {"n": 0, "missed": 0, "down": 0}
+
+
+class TestTheRing:
+    def test_each_probe_is_counted_in_its_hour(self):
+        r = RE.ring(None, NOW, answered=True, answering=True)
+        r = RE.ring(r, NOW + 5, answered=False, answering=True)
+        r = RE.ring(r, NOW + 3600, answered=False, answering=False)
+        assert r["hour"] == HOUR + 3600
+        assert r["cells"].split()[-2:] == ["2.1.0", "1.1.1"]
+        got = RE.hours_at(r, NOW + 3600)
+        assert got[-2:] == [{"n": 2, "missed": 1, "down": 0}, {"n": 1, "missed": 1, "down": 1}]
+        assert got[:-2] == [UNPROBED] * (RE.RING_HOURS - 2)
+
+    def test_hours_older_than_the_ring_are_dropped(self):
+        r = None
+        for h in range(30):                            # one probe an hour for 30 hours
+            r = RE.ring(r, NOW + h * 3600, answered=h != 3, answering=True)
+        assert len(r["cells"].split()) == RE.RING_HOURS
+        assert r["cells"].split() == ["1"] * RE.RING_HOURS, "hour 3's miss is past 24 hours"
+
+    def test_a_ring_it_cannot_read_starts_again_never_raised_on(self):
+        for junk in ({"hour": "x", "cells": "1 " * 24}, {"hour": HOUR, "cells": "1 2"},
+                     {"hour": HOUR, "cells": "1.a.0 " * 24}, {"hour": HOUR, "cells": "-1 " * 24},
+                     {"hour": HOUR + 7200, "cells": "1 " * 24}, {"hour": HOUR}, [1, 2], "x"):
+            r = RE.ring(junk, NOW, True, True)
+            assert r == {"hour": HOUR, "cells": " ".join(["0"] * 23 + ["1"])}, junk
+
+    def test_a_ring_the_reader_stopped_writing_is_drawn_empty_for_the_hours_since(self):
+        r = RE.ring(None, NOW, answered=False, answering=False)
+        got = RE.hours_at(r, NOW + 3 * 3600)
+        assert got[-4] == {"n": 1, "missed": 1, "down": 1}
+        assert got[-3:] == [UNPROBED] * 3, "never carried into an hour nobody probed"
+        assert RE.hours_at(r, NOW + 30 * 3600) == [UNPROBED] * RE.RING_HOURS
+        assert RE.hours_at(None, NOW) == [{}] * RE.RING_HOURS
+
+    def test_the_reader_carries_it_across_cycles_ipv4_and_ipv6(self):
+        targets = [("192.0.2.11", "edge-a", NET), ("2001:db8::12", "edge-b", NET)]
+        answers = {"192.0.2.11": True, "2001:db8::12": False}
+
+        def cycle(previous, t):
+            return RE.read(probe_fn=lambda ip: (answers[ip], RE.CLAIM_TCP), targets=targets,
+                           previous=previous, clock=lambda: t)["devices"]
+        saved = dict(RE.STATUS)
+        try:
+            prev = {}
+            for i in range(4):                         # the fourth probe: past the threshold
+                prev = cycle(prev, NOW + 5 * i)
+        finally:
+            RE.STATUS.clear()
+            RE.STATUS.update(saved)
+        assert RE.hours_at(prev["192.0.2.11"]["hours"], NOW)[-1] == {
+            "n": 4, "missed": 0, "down": 0}
+        assert RE.hours_at(prev["2001:db8::12"]["hours"], NOW)[-1] == {
+            "n": 4, "missed": 4, "down": 2}
+
+    def test_who_answers_alone_triggers_an_announcement_not_the_counts(self):
+        """The ring moves every probe: the reader still announces on who answers, and its
+        keepalive redraws the strip within a minute (`reachability.changed`)."""
+        a = {"devices": {"192.0.2.1": {"answering": True,
+                                       "hours": RE.ring(None, NOW, True, True)}}}
+        b = {"devices": {"192.0.2.1": {"answering": True, "hours": RE.ring(
+            a["devices"]["192.0.2.1"]["hours"], NOW + 5, False, True)}}}
+        assert a["devices"]["192.0.2.1"]["hours"] != b["devices"]["192.0.2.1"]["hours"]
+        assert not RE.changed(a, b)
+        c = {"devices": {"192.0.2.1": dict(b["devices"]["192.0.2.1"], answering=False)}}
+        assert RE.changed(b, c)
+
+
+@pytest.mark.parametrize("bucket, want", [
+    ({"n": 720, "missed": 0, "down": 0}, "ok"),
+    ({"n": 720, "missed": 2, "down": 0}, "missed"),
+    ({"n": 720, "missed": 9, "down": 7}, "down"),
+    ({"n": 0, "missed": 0, "down": 0}, ""),
+    (None, ""),
+])
+def test_each_cell_s_state(bucket, want):
+    assert RE.cell(bucket) == want
+
+
+def _dev(ip, host, hours, lst=NET):
+    return {"address": ip, "hostname": host, "list": lst, "answering": True, "hours": hours}
+
+
+def _hours(**cells):
+    """``h<ago>=state`` as the reader's ring: *ago* hours before the current one; an hour not
+    named was not probed."""
+    shape = {"ok": "720", "missed": "720.1.0", "down": "720.30.27"}
+    tokens = ["0"] * RE.RING_HOURS
+    for k, v in cells.items():
+        tokens[RE.RING_HOURS - 1 - int(k[1:])] = shape[v]
+    return {"hour": HOUR, "cells": " ".join(tokens)}
+
+
+@pytest.fixture
+def held(monkeypatch):
+    state = {"devices": None, "reads": []}
+
+    def cached(reader, list_name=""):
+        assert reader == "reachability"
+        state["reads"].append(reader)
+        if state["devices"] is None:
+            return None, None, "the reader has not stored a value yet"
+        return {"devices": state["devices"]}, "2026-12-04T03:00:00Z", ""
+    monkeypatch.setattr("modules.device_page._cached", cached)
+    monkeypatch.setattr("modules.planned_state.read",
+                        lambda list_name, now=None: {"holds": {}, "windows": [], "error": ""})
+    return state
+
+
+class TestTheStrip:
+    def test_each_device_a_row_each_hour_a_cell_ipv4_and_ipv6(self, held):
+        held["devices"] = {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h1="ok")),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="ok", h5="down", h6="missed")),
+            "2001:db8::9": _dev("2001:db8::9", "core-z", _hours(h0="down"), lst="Other"),
+        }
+        s = HS.strip(NET, NOW)
+        assert s["state"] == "ok" and s["total"] == 2 and s["more"] == 0
+        assert [r["host"] for r in s["rows"]] == ["edge-b", "edge-a"], "the worst first"
+        b = s["rows"][0]
+        assert b["address"] == "2001:db8::2" and b["worst"] == "down"
+        states = [c["state"] for c in b["cells"]]
+        assert len(states) == RE.RING_HOURS
+        assert (states[-1], states[-6], states[-7], states[-8]) == ("ok", "down", "missed", "")
+        assert b["cells"][-6]["ago"] == 5 and "not answering for 27 of 720" in b["cells"][-6]["words"]
+        assert b["cells"][0]["words"] == "not probed", "never green for an hour nobody probed"
+
+    def test_a_large_fleet_draws_twelve_rows_the_bad_first_and_counts_the_rest(self, held):
+        held["devices"] = {f"2001:db8::{i:x}": _dev(f"2001:db8::{i:x}", f"edge-{i:03d}",
+                                _hours(h0="down") if i in (500, 700) else
+                                _hours(h3="missed") if i in (10, 20, 899) else _hours(h0="ok"))
+                           for i in range(900)}
+        s = HS.strip(NET, NOW)
+        assert s["total"] == 900 and len(s["rows"]) == HS.STRIP_ROWS
+        assert [r["host"] for r in s["rows"][:5]] == [
+            "edge-500", "edge-700", "edge-010", "edge-020", "edge-899"]
+        assert s["more"] == 900 - HS.STRIP_ROWS and s["more_bad"] == 0
+
+    def test_not_read_says_why(self, held):
+        s = HS.strip(NET, NOW)
+        assert s["state"] == "unread" and s["why"] == "the reader has not stored a value yet"
+
+
+class TestOnHome:
+    def test_home_draws_each_cell_as_the_stored_value_says(self, held, monkeypatch):
+        import app as A
+        held["devices"] = {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h2="missed"), lst="Default"),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="down"), lst="Default")}
+        monkeypatch.setattr("time.time", lambda: NOW)
+        html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
+        strip = html[html.index('class="home-strip"'):]
+        rows = re.findall(r'<li data-device="([^"]+)" data-worst="(\w+)">.*?'
+                          r'<span class="home-strip-cells">(.*?)</span>', strip, re.S)
+        assert [r[0] for r in rows] == ["edge-b", "edge-a"]
+        for host, worst, cells in rows:
+            drawn = re.findall(r'class="strip-cell strip-(\w+)"', cells)
+            stored = next(d for d in held["devices"].values() if d["hostname"] == host)["hours"]
+            want = [RE.cell(b) or "none" for b in RE.hours_at(stored, NOW)]
+            assert drawn == want, host
+            assert worst == ("down" if "down" in want else "missed"), host
+        assert 'href="/v2/device/edge-a?list=Default"' in strip
+        assert "missed 1 of 720 probes" in strip and "2 h ago" in strip
+        # The held value read once by the tiles and once by the strip, never once per device
+        # (enterprise scale: no per-device work per request).
+        assert held["reads"] == ["reachability", "reachability"], held["reads"]

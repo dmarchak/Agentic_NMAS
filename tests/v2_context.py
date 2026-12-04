@@ -6226,7 +6226,37 @@ def _incidents_list(client, _lab, _mp):
                 _os.rmdir(d)
 
 
+def _home_first_run(client, _lab, _mp):
+    """Home's tiles on a network still being set up (the UX fork's steps 5c and 6, C4452): the
+    reachability reader's ring held for two of its devices, one of which missed probes, so the
+    24 h strip draws a row and its cells; and its devices step not done, so the first-run
+    checklist draws its steps. Its patches are undone before the next provider."""
+    import pytest
+
+    from modules import config
+    from tests.test_home_strip import NOW, _dev, _hours
+
+    net = config.get_current_list_name()
+    held = {"devices": {
+        "192.0.2.31": _dev("192.0.2.31", "edge-a", _hours(h0="ok", h2="missed"), lst=net),
+        "2001:db8::32": _dev("2001:db8::32", "edge-b", _hours(h0="ok", h1="ok"), lst=net)}}
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.device_page._cached",
+                   lambda reader, list_name="": (held, "2026-12-04T03:00:00Z", ""))
+        mp.setattr("modules.setup_checklist._devices",
+                   lambda network: (False, "no device yet"))
+        mp.setattr("time.time", lambda: NOW)
+        r = client.get("/v2/home-tiles")
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200, r.status_code
+        assert 'data-device="edge-a"' in html and 'id="setup-checklist"' in html, html[:2000]
+    finally:
+        mp.undo()
+
+
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
+                   _home_first_run,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,
                    _attention_expected, _attention_explain, _attention_heal_analysis,

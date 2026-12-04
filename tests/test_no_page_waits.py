@@ -110,9 +110,10 @@ PRESSES = {
 }
 
 #: Needs attention's three routes, converted by slice 1: they read the background store. The
-#: UX fork's step 5a (C4452) adds Settings › System health's two, which draw the same value.
+#: UX fork's step 5a (C4452) adds Settings › System health's two, which draw the same value,
+#: and step 5b Home's tiles, which draw held readers' values and local records.
 CONVERTED = ("v2.landing", "v2.attention_list", "device_v2.attention_count",
-             "v2.system_health", "v2.system_health_list")
+             "v2.system_health", "v2.system_health_list", "v2.home_tiles")
 #: Slice 2's four (C3166): they draw the logs-tail reader's buffer. The walk reaches the Logs tab;
 #: the drift row's part and Syslog by device with a device opened are counted by
 #: tests/test_logs_buffer.py on a seeded buffer (`TestNoPageAsksLoki`), which this walk's lab

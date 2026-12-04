@@ -3285,6 +3285,105 @@ def test_system_health(tmp_path, monkeypatch):
         _f1_walk(served, "system-health-phone", "/v2/system-health", ((390, 2.0),))
 
 
+def test_home_tiles(tmp_path, monkeypatch):
+    """The UX fork's step 5b (C4452): board home-tiles (docs/boards/home-tiles.html, copied into
+    NMAS_BOARDS_DIR; artboards A to C) beside Home in the landing walk's world, at 1280, dark,
+    and at phone width with the drawer opened."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    drawer = ("document.querySelector('.menu-btn').click()",
+              "!!document.querySelector('.sidebar.open')")
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "home-tiles", "/v2/", ((1280, 1.0),), boards=("home-tiles.html",))
+        _f1_walk(served, "home-tiles-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "home-tiles-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"), ("drawer",) + drawer))
+
+
+def test_home_strip_and_recent_changes(tmp_path, monkeypatch):
+    """The UX fork's steps 5c and 5d (C4452): boards recent-changes and availability-strip
+    (copied into NMAS_BOARDS_DIR) beside Home in the landing walk's world, with a rollback and
+    a failure among its receipts and five devices' last 24 hours held by the reachability
+    reader, at 1280, dark, and at phone width."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    from modules import device_page
+    from modules.nsot import receipts
+
+    now = time.time()
+    iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - s))  # noqa: E731
+    assert receipts.write("Lab", [
+        {"id": "s5a", "at": iso(7200), "action": "deploy", "device": "r3",
+         "actor": "operator@example.com", "outcome": "failed", "program_lines": 4,
+         "reason": "OSPF lost its neighbour", "golden_commit": "",
+         "rollback": {"performed": True, "state": "restored"}},
+        {"id": "s5b", "at": iso(300), "action": "deploy", "device": "r9",
+         "actor": "operator@example.com", "outcome": "deployed", "program_lines": 3,
+         "reason": "", "golden_commit": "abc1234def", "matches_confirmed": True,
+         "checks": {"ran": True, "ok": True}}])["ok"]
+    shape = {"o": "720", "m": "720.2.0", "d": "720.40.37", "n": "0"}
+
+    def ring(cells):
+        """The reader's ring (`reachability.ring`), oldest hour first."""
+        return {"hour": int(now // 3600) * 3600, "cells": " ".join(shape[c] for c in cells)}
+    devices = {ip: {"address": ip, "hostname": host, "list": "Lab", "answering": True,
+                    "since": iso(3600), "hours": ring(cells)}
+               for ip, host, cells in (
+                   ("192.0.2.2", "r2", "o" * 14 + "dm" + "o" * 8),
+                   ("2001:db8::3", "r3", "o" * 20 + "m" + "o" * 3),
+                   ("192.0.2.6", "r6", "o" * 24),
+                   ("192.0.2.9", "r9", "n" * 6 + "o" * 18),
+                   ("192.0.2.10", "r10", "o" * 24))}
+    real = device_page._cached
+    monkeypatch.setattr(device_page, "_cached", lambda reader, list_name="": (
+        ({"devices": devices}, iso(20), "") if reader == "reachability"
+        else real(reader, list_name)))
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "home-strip", "/v2/", ((1280, 1.0),),
+                 boards=("availability-strip.html", "recent-changes.html"))
+        _f1_walk(served, "home-strip-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "home-strip-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"),
+                         ("drawer", "document.querySelector('.menu-btn').click()",
+                          "!!document.querySelector('.sidebar.open')")))
+
+
+def test_setup_checklist(tmp_path, monkeypatch):
+    """The UX fork's step 6 (C4452): board setup-checklist (copied into NMAS_BOARDS_DIR) beside
+    Home in the landing walk's world with its network's sources read as a fresh network's (no
+    profile, no device, no saved config, no monitoring), at 1280, dark, and at phone width with
+    the drawer; and Devices with no device."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    monkeypatch.setattr("modules.credentials.list_profiles", lambda: [])
+    monkeypatch.setattr("modules.setup_checklist._devices", lambda network: (
+        False, "its devices file lists no device, and it has no repository yet"))
+    monkeypatch.setattr("modules.setup_checklist._saved", lambda network: (
+        False, "no saved config yet"))
+    monkeypatch.setattr("modules.setup_checklist._monitoring", lambda network: (
+        False, "neither Prometheus nor Grafana set"))
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "setup-checklist", "/v2/", ((1280, 1.0),),
+                 boards=("setup-checklist.html",))
+        _f1_walk(served, "setup-checklist-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "setup-checklist-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"),
+                         ("drawer", "document.querySelector('.menu-btn').click()",
+                          "!!document.querySelector('.sidebar.open')")))
+
+
 def _landing_world(tmp_path, monkeypatch):
     """The landing walk's lab and sources (test_landing's docstring), built once per test."""
     from tests import payload_providers as PP

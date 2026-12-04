@@ -2,6 +2,66 @@
 
 The landing page answers one question: does anything need you?
 
+## Setting up a network {#setup}
+
+While the network is not set up yet, the page opens with **Set up <network>** and its steps,
+each with a mark (filled when done), a link to the page where it is done, and why it is or is
+not done yet:
+
+1. **Add a login profile** (optional): the username and password {{product}} signs in to
+   devices with. Optional because a device can carry its own login. Opens Credentials.
+2. **Add your devices**: by address, by DHCP or by zero-touch provisioning. Opens Add device.
+3. **Save each device's running config**: the record every change is compared with. Opens
+   Devices, showing those with no saved config, where Actions saves them.
+4. **Connect Prometheus or Grafana** (optional): for the map, the device graphs and the checks
+   that read metrics. Opens the network's Integrations settings.
+
+Nothing is ticked by hand: each step is read from where it lives (a profile in the credential
+store, a device in the network's inventory, a saved config in its repository, the network's
+integration settings), so a step done any way counts. A step that could not be read says
+"Not read" and why, and never counts as done. The list goes away once the devices are added and
+their configs saved; there is nothing to dismiss. Devices with no device, and Map with no
+Prometheus, link to their step in the same words.
+
+## The network at a glance {#tiles}
+
+Above the list, four tiles give the network's state in numbers, each linking to the page that
+explains it. The line above them names the network and when its devices were last probed.
+
+- **Devices up**: how many of the network's probed devices answer, of how many ("8 / 9"), and
+  which do not. A device restarting inside its planned-restart window, or under an operation,
+  counts as planned, not down. Opens Devices.
+- **Config in sync**: how many devices the last drift check found matching their saved config,
+  of the network's devices, then how many drifted and how many it did not check, and when it
+  ran. Opens Devices.
+- **Open incidents**: the incidents not yet resolved, and how many need a person. Opens
+  Incidents.
+- **Changes, last 24 h**: the changes Mercury recorded in the last 24 hours (deploys,
+  restores, heals and reviewed commands, each by its receipt), and how many rolled back. Opens
+  Activity.
+
+A tile is red where a device does not answer or an incident needs a person, and amber where a
+device has drifted; otherwise it has no colour. Each shows a value the background already
+holds, so the page never waits for it, and it updates itself when that value changes. A value
+not read yet says so ("not probed yet", "no drift check yet", "not read"), never a zero.
+
+Under the tiles, **the last 24 hours** draws each device as a row and each hour as a cell, from
+{{product}}'s own probes (every 5 seconds, ICMP and then SSH's port):
+
+- **green**: every probe that hour answered;
+- **amber**: a probe went unanswered, but the device never missed enough in a row to count as
+  not answering (three). The probe keeps no response time, so amber means a missed probe, not
+  a slow one;
+- **red**: for part of that hour the device was not answering;
+- **grey**: nobody probed it that hour ({{product}} was not running, or the device was not in
+  the inventory yet). Never green.
+
+Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes"); a
+device's name opens it. The devices with a red or amber hour come first; past twelve devices
+the rest are counted ("and 888 more"), and the link opens Devices. A red hour inside a
+planned restart stays red here: the Devices up tile says which devices are planned now. A cell
+turning amber is drawn within a minute.
+
 ## The sentence and the queue {#queue}
 
 The list opens with **one sentence** that answers it from the rows under it: what is critical,
@@ -182,7 +242,12 @@ failed on the incident is not offered again: the row names the incident's next a
   credentials, NetBox against the committed saved configs, and the NetBox API token's expiry.
 - **Recent changes**: the last deploys and restores, from their receipts. It reads itself again
   when a deploy or restore finishes, so a page left open shows the new one without a reload.
-  A heal reads "Heal edge1 · … · 3 lines re-applied", by {{product}}'s self-healing, with the
+  Each change starts with its outcome in colour: green only when it landed as confirmed and
+  its verify passed; amber when it was rolled back and the device is as it was, when it landed
+  and was not verified, or while its commit is pending; red when it failed, when its rollback
+  did not restore the device ("rollback incomplete", "rollback failed"), or when what landed
+  was not what was confirmed; grey when nothing was sent (refused, skipped).
+  A heal reads "deployed Heal edge1 · 3 lines re-applied", by {{product}}'s self-healing, with the
   person whose policy allowed it after: the lines are the configuration lines it re-applied,
   never the `exit` that closes a sub-mode.
 

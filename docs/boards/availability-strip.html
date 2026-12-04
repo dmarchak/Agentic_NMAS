@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Availability strip board</title>
+<!-- Board for the UX fork's step 5, slice 5d (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     Home's 24 h availability strip, as the interface proposal approved 2026-12-03 draws it ("a
+     24-hour availability strip (each device a row, each hour a cell) ... Green up · amber slow ·
+     red down"), read from the ring the reachability reader carries. Artboard A: under the
+     tiles, five devices. B: a large fleet, twelve rows, the rest counted. C: phone width.
+     Self-contained: no external fonts or scripts. Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--warn-mark:#D97706;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px}
+.art.phone{width:390px;padding:16px}
+a{color:var(--accent)}
+.tilesnote{font-size:12px;color:var(--ink-3);border:1px dashed var(--line);border-radius:8px;padding:14px;text-align:center}
+.head{margin:12px 0 6px;font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 12px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;padding:2px 0}
+.phone li{grid-template-columns:72px 1fr}
+li a{font-size:12px}
+.cells{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
+.phone .cells{gap:1px}
+.cells i{height:14px;border-radius:2px}
+i.o{background:var(--ok)}i.m{background:var(--warn-mark)}i.d{background:var(--danger)}i.n{background:var(--line)}
+.axis{display:flex;justify-content:space-between;margin:2px 0 0 128px;font-size:11px;color:var(--ink-3)}
+.phone .axis{margin-left:80px}
+.more{margin:6px 0 0;font-size:12px;color:var(--ink-2)}
+.callout{margin-top:12px;font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Home's 24 h availability strip (the UX fork, step 5d)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board availability-strip"), on the interface
+proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. Under the tiles: each device a row, each of the last 24 hours a cell, the worst first</strong></div>
+<div class="art">
+  <div class="tilesnote">The four tiles (board home-tiles)</div>
+  <p class="head">The last 24 hours, each hour of each device <span class="key"><i class="o"></i>answered <i class="m"></i>missed a probe <i class="d"></i>not answering <i class="n"></i>not probed</span></p>
+  <ul>
+      <li><a href="#">edge2</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="d"></i><i class="m"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">core1</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="m"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">dist1</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">edge3</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">edge1</a><span class="cells"><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+  </ul>
+  <p class="axis"><span>24 h ago</span><span>12 h ago</span><span>now</span></p>
+  <p class="callout">Each cell's hover says the hour and its probes ("5 h ago: not answering for 27 of 720 probes").
+    Amber is "missed a probe": the probe keeps no round trip, so the nearest Mercury measures to "slow" is a probe
+    not answered while the device stayed under its miss threshold. Grey is an hour nobody probed (edge1 joined six
+    hours ago), never green. Each name opens its device.</p>
+</div>
+
+<div class="artlabel"><strong>B. A large fleet: twelve rows, those with a red or amber hour first, the rest counted</strong></div>
+<div class="art">
+  <p class="head">The last 24 hours, each hour of each device <span class="key"><i class="o"></i>answered <i class="m"></i>missed a probe <i class="d"></i>not answering <i class="n"></i>not probed</span></p>
+  <ul>
+      <li><a href="#">edge-500</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="d"></i></span></li>
+      <li><a href="#">edge-010</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="m"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">edge-000</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+  </ul>
+  <p class="axis"><span>24 h ago</span><span>12 h ago</span><span>now</span></p>
+  <p class="more"><a href="#">and 888 more</a>, every hour answered or not probed</p>
+  <p class="callout">Twelve rows at most (three drawn here). "and 888 more" opens Devices; when one of them had a red or
+    amber hour too it says how many ("and 888 more, 4 of them with a missed or down hour").</p>
+</div>
+
+<div class="artlabel"><strong>C. Phone</strong></div>
+<div class="art phone">
+  <p class="head">The last 24 hours, each hour of each device</p>
+  <ul>
+      <li><a href="#">edge2</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="d"></i><i class="m"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+      <li><a href="#">core1</a><span class="cells"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="m"></i><i class="o"></i><i class="o"></i><i class="o"></i></span></li>
+  </ul>
+  <p class="axis"><span>24 h ago</span><span>now</span></p>
+</div>
+</body>
+</html>

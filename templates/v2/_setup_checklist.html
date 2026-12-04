@@ -1,0 +1,21 @@
+{%- from "v2/_setup_steps.html" import setup_step -%}
+{#- The first-run checklist (the UX fork's step 6, C4452; board setup-checklist): drawn on Home,
+    inside the tiles' section so it redraws with them, while a required step of the network is
+    not done (`modules/setup_checklist.py`, each step measured); gone once they all are. -#}
+<section class="setup-list" id="setup-checklist" aria-label="Setting up {{ c.network }}" data-setup-done="{{ c.done }}">
+  <div class="setup-head"><h2>Set up {{ c.network }}</h2><span class="muted small">{{ c.done }} of {{ c.total }} done</span></div>
+  <ol class="setup-steps">
+    {%- for s in c.steps %}
+    <li class="setup-step setup-{{ 'done' if s.done else ('unread' if s.done is none else 'todo') }}" data-step="{{ s.key }}" data-required="{{ 'yes' if s.required else 'no' }}">
+      <span class="setup-mark" aria-hidden="true"></span>
+      <span class="setup-body"><span class="setup-what">{{ setup_step(s.key, c.network) }}{% if not s.required %} <span class="muted">(optional)</span>{% endif %}</span>
+      <span class="setup-why small">
+        {%- if s.key == 'login' %}The username and password Mercury signs in to devices with; a device can also carry its own.
+        {%- elif s.key == 'devices' %}By address, by DHCP or by zero-touch provisioning.
+        {%- elif s.key == 'saved' %}Each device's configuration as it runs now, the record every change is compared with.
+        {%- elif s.key == 'monitoring' %}For the map, the device graphs and the checks that read metrics.
+        {%- endif %} <span class="{{ 'warn-text' if s.done is none else 'muted' }}">{{ ('Not read: ' ~ s.why) if s.done is none else (s.why | capital) }}{{ '.' if s.why }}</span></span></span>
+    </li>
+    {%- endfor %}
+  </ol>
+</section>

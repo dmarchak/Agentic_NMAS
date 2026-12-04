@@ -1182,12 +1182,9 @@ def deploy_job_card(ref, host: str, job_id: str, got) -> dict:
     # C1268: the headline says "Rolled back" only when the rollback restored the device
     # (pipeline.ROLLBACK_OK); one that was sent and left lines, could not be read back, or
     # failed names its state there, never under a headline that reads as restored.
-    rollback_badge = {"restored": "Rolled back", "nothing_to_undo": "Rolled back",
-                      "incomplete": "Rollback incomplete",
-                      "sent_unverified": "Rollback not read back",
-                      "failed": "Rollback failed",
-                      "not_attempted": "Rollback not attempted"}.get(
-        rollback.get("state", ""), "Rollback state unknown")
+    from modules.nsot import receipts
+    rollback_badge = receipts.ROLLBACK_WORDS.get(rollback.get("state", ""),
+                                                 receipts.ROLLBACK_UNKNOWN)
     words = happened.get("words", outcome.replace("_", " "))
     # C1541: the receipt's own verify decision (`checks.ok`), said first among the checks with
     # each cause, masked: a deploy that landed and whose verify did not pass (a read-back miss,

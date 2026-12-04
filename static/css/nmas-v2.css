@@ -1041,6 +1041,67 @@ a.att-filt.on b { color: var(--accent-ink); }
 .att-mercury-line .ico { flex: none; }
 .att-mercury-danger a, .att-mercury-danger .danger-text { color: var(--danger); font-weight: 600; }
 .att-mercury-warning .ico { color: var(--warn); }
+/* The UX fork's step 5b (C4452; board home-tiles): Home's four health tiles, four across, two
+   by two at phone width; colour only where a person acts (a left edge and the value). */
+.home-tiles { margin: 0 0 18px; }
+.home-tiles-head { margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+.home-tiles-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .home-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.home-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--ink); text-decoration: none; min-width: 0; }
+.home-tile:hover { background: var(--hover); }
+.home-tile-label { font-size: 12px; color: var(--ink-2); }
+.home-tile-value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.home-tile-of { font-size: 14px; font-weight: 400; color: var(--ink-2); }
+.home-tile-sub { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.home-tile-danger { border-left: 4px solid var(--danger); }
+.home-tile-danger .home-tile-value { color: var(--danger); }
+.home-tile-warning { border-left: 4px solid var(--warn-mark); }
+.home-tile-warning .home-tile-value { color: var(--warn); }
+.home-tile-unread .home-tile-value { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+/* Step 5d (board availability-strip): each device's last 24 hours, a cell an hour; a name
+   column and the cells filling the rest, narrower cells at phone width. */
+.home-strip { margin: 12px 0 0; }
+.home-strip-head { margin: 0 0 6px; font-size: 12px; color: var(--ink-2); display: flex;
+  flex-wrap: wrap; gap: 4px 12px; }
+.home-strip-key { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.home-strip-key .strip-cell { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
+.home-strip-rows { list-style: none; margin: 0; padding: 0; }
+.home-strip-rows li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px;
+  align-items: center; padding: 2px 0; }
+.home-strip-host { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-strip-cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.strip-cell { display: inline-block; height: 14px; border-radius: 2px; background: var(--line); }
+.strip-ok { background: var(--ok); }
+.strip-missed { background: var(--warn-mark); }
+.strip-down { background: var(--danger); }
+.strip-none { background: var(--line); }
+.home-strip-axis { display: flex; justify-content: space-between; margin: 2px 0 0 128px;
+  font-size: 11px; color: var(--ink-3); }
+.home-strip-more { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }
+/* Step 6 (board setup-checklist): the first-run checklist above the tiles, each step a mark
+   (done, to do, not read), its link and why. */
+.setup-list { margin: 0 0 14px; padding: 12px 16px; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+.setup-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; }
+.setup-head h2 { font-size: 16px; margin: 0; }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  gap: 6px; }
+.setup-step { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.setup-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.setup-what { font-weight: 600; }
+.setup-why { color: var(--ink-2); overflow-wrap: anywhere; }
+.setup-mark { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%;
+  border: 2px solid var(--line); box-sizing: border-box; }
+.setup-done .setup-mark { background: var(--ok); border-color: var(--ok); }
+.setup-done .setup-what a { color: var(--ink-2); font-weight: 400; }
+.setup-unread .setup-mark { border-color: var(--warn-mark); }
+@media (max-width: 720px) {
+  .home-strip-rows li { grid-template-columns: 72px minmax(0, 1fr); }
+  .home-strip-cells { gap: 1px; }
+  .home-strip-axis { margin-left: 80px; }
+}
 .att-also { margin: 0; font-size: 12px; color: var(--ink-2); }
 .att-meta { margin: 0; font-size: 12px; color: var(--ink-2); display: flow-root; }
 /* Run the check again never moves when its own answer appears (C3401; docs/UI_RULES.md, "No

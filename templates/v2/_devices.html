@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, stamp, how, INTENT_KIND -%}
+{%- from "v2/_setup_steps.html" import setup_step -%}
 {#- The Devices list (NSOT_GUI_BRIEF 3.3), from modules/device_list.listing():
     a fixed number of reads whatever the list's size. The intent state is
     `device_list.intent_state` (C532), the one the device page draws too: the
@@ -22,7 +23,7 @@
   <div class="notice notice-warn">{{ icon('warn') }}<p>{{ d.error }}.</p></div>
   {%- endif %}
   {%- if not d.total %}
-  <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet.</p>
+  <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet. {{ setup_step('devices', d.list) }}.</p>
   {%- elif not d.rows %}
   <p class="cov-head">{{ icon('info') }} No device of {{ d.total }} matches{% if d.q %} "{{ d.q }}"{% endif %}{% if d.state %}, state {{ d.state | replace('_', ' ') }}{% endif %}{% if d.platform %}, platform {{ d.platform }}{% endif %}.</p>
   {%- else %}

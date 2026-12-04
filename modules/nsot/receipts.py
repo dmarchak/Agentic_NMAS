@@ -167,6 +167,67 @@ def is_pending(row: dict) -> bool:
     return (row or {}).get("commit_state") == PENDING
 
 
+#: The outcomes of a run that sent nothing: refused before the send, or never reached.
+NOTHING_SENT = ("refused", "skipped_drifted", "skipped_not_selected", "unattempted")
+#: A rollback that left the device as it was (`pipeline.ROLLBACK_OK`'s states).
+ROLLED_BACK_CLEAN = ("restored", "nothing_to_undo")
+#: A performed rollback in words, by its state (C1268: "Rolled back" only when it restored the
+#: device; any other state named, never under words that read as restored). One table for the
+#: deploy card's headline (`device_actions.deploy_job_card`) and Recent changes (`words`).
+ROLLBACK_WORDS = {"restored": "Rolled back", "nothing_to_undo": "Rolled back",
+                  "incomplete": "Rollback incomplete", "sent_unverified": "Rollback not read back",
+                  "failed": "Rollback failed", "not_attempted": "Rollback not attempted"}
+ROLLBACK_UNKNOWN = "Rollback state unknown"
+
+
+def words(row: dict) -> str:
+    """A receipt's outcome in Recent changes' words (the fork's step 5c, C4452): a performed
+    rollback by its state (`ROLLBACK_WORDS`), a command plan its precondition refused with
+    nothing sent `SKIPPED_WORDS`, otherwise the outcome as recorded, its underscores spaced."""
+    row = row or {}
+    rb = row.get("rollback") or {}
+    if rb.get("performed"):
+        return ROLLBACK_WORDS.get(rb.get("state", ""), ROLLBACK_UNKNOWN).lower()
+    if skipped(row):
+        return SKIPPED_WORDS
+    return str(row.get("outcome") or "outcome not recorded").replace("_", " ")
+
+
+def level(row: dict) -> str:
+    """A receipt's outcome as Recent changes colours it (the UX fork's step 5c, C4452; board
+    recent-changes): ``ok`` only for a change that landed as confirmed and verified; ``warn``
+    for one rolled back with the device as it was, one not verified, or one whose commit is
+    still pending; ``danger`` for a failure, a rollback that did not restore the device, a
+    program that is not what was confirmed, or a verify that found a problem; ``muted`` when
+    nothing was sent (refused, skipped) or for an outcome this does not know. Never green over
+    a partial."""
+    row = row or {}
+    if skipped(row):
+        return "muted"
+    cp = row.get("command_plan") or {}
+    if row.get("action") == "command_plan" and cp.get("outcome"):
+        if cp["outcome"] in ("done", "not_needed"):
+            return "ok"
+        # Rolled back with the configuration read again as before (`_net_zero_verified`).
+        return "warn" if _net_zero_verified(row) else "danger"
+    rb = row.get("rollback") or {}
+    if rb.get("performed"):
+        return "warn" if rb.get("state") in ROLLED_BACK_CLEAN else "danger"
+    outcome = row.get("outcome") or ""
+    if outcome in NOTHING_SENT:
+        return "muted"
+    if outcome == "failed":
+        return "danger"
+    if outcome != "deployed":
+        return "muted"
+    checks = row.get("checks") or {}
+    if row.get("matches_confirmed") is False or (checks.get("ran") and checks.get("ok") is False):
+        return "danger"
+    if is_pending(row) or not checks.get("ran"):
+        return "warn"
+    return "ok"
+
+
 def path_for(list_name: str) -> str:
     from modules.config import list_data_path
 

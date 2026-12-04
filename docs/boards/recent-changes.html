@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Recent changes board</title>
+<!-- Board for the UX fork's step 5, slice 5c (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     Home's Recent changes with each change's outcome in colour, as the interface proposal
+     approved 2026-12-03 says ("Recent changes stay, as a short list with the outcome in
+     colour"). Artboard A: the card with every outcome kind. B: phone width. Self-contained: no
+     external fonts or scripts. Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--ok-soft:#E3F3EA;--warn:#8A5A00;--warn-soft:#FFF4DB;--danger:#B42318;--danger-soft:#FDECEA;--muted-soft:#E9EBE7;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px}
+.art.phone{width:390px;padding:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 18px}
+h2{font-size:16px;margin:0 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13px}
+li:last-child{border-bottom:none}
+.phone li{flex-direction:column;gap:2px}
+.grow{flex:1}
+.faint{color:var(--ink-3)}.muted{color:var(--ink-2)}.small{font-size:12px}
+.badge{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px}
+.ok{background:var(--ok-soft);color:var(--ok)}.warn{background:var(--warn-soft);color:var(--warn)}
+.danger{background:var(--danger-soft);color:var(--danger)}.none{background:var(--muted-soft);color:var(--ink-2)}
+.foot{font-size:12px;color:var(--ink-2);margin:8px 0 0}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Recent changes, the outcome in colour (the UX fork, step 5c)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board recent-changes"), on the interface proposal
+the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. Home's Recent changes: each change's outcome a coloured label before its words</strong></div>
+<div class="art">
+  <section class="card">
+    <h2>Recent changes</h2>
+    <ul>
+      <li><span class="grow"><span class="badge warn">rolled back</span> <strong>Deploy edge2</strong> · 4 lines<span class="muted"> · OSPF lost its neighbour</span></span><span class="muted small">2 h ago, by Alex</span></li>
+      <li><span class="grow"><span class="badge ok">deployed</span> <strong>Deploy edge1</strong> · 3 lines</span><span class="muted small">3 h ago, by Alex</span></li>
+      <li><span class="grow"><span class="badge ok">healed</span> <strong>Heal core1</strong> · 2 lines re-applied</span><span class="muted small">5 h ago, by Mercury's self-healing</span></li>
+      <li><span class="grow"><span class="badge danger">failed</span> <strong>Restore edge3</strong><span class="muted"> · the device moved since the preview</span></span><span class="muted small">6 h ago, by Sam</span></li>
+      <li><span class="grow"><span class="badge none">skipped: nothing to fix</span> <strong>Reviewed commands edge1</strong></span><span class="muted small">8 h ago, by Mercury</span></li>
+    </ul>
+    <p class="foot">Deploys and restores, from their receipts. A capture's record is its commit, in the saved config history.</p>
+  </section>
+  <p class="callout">Green: the change landed and was verified (deployed, restored, healed, done). Amber: it was rolled
+    back, the device returned to where it was, and the change did not hold. Red: it failed, or its rollback did not
+    restore the device. Grey: nothing was sent (refused, skipped). A word outside these keeps its own words in grey,
+    never green. Colour is part of the result: never green over a partial.</p>
+</div>
+
+<div class="artlabel"><strong>B. Phone</strong></div>
+<div class="art phone">
+  <section class="card">
+    <h2>Recent changes</h2>
+    <ul>
+      <li><span class="grow"><span class="badge warn">rolled back</span> <strong>Deploy edge2</strong> · 4 lines</span><span class="muted small">2 h ago, by Alex</span></li>
+      <li><span class="grow"><span class="badge ok">deployed</span> <strong>Deploy edge1</strong> · 3 lines</span><span class="muted small">3 h ago, by Alex</span></li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>
