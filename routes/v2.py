@@ -529,12 +529,13 @@ def history_runs(events) -> list:
 
 
 @bp.app_template_filter("log_runs")
-def log_runs(lines) -> list:
+def log_runs(lines, across: bool = False) -> list:
     """A log table's lines as runs of identical adjacent lines (`device_logs.line_runs`, by
-    History's one grouping, C3452), for `{% for run in g.lines | log_runs %}`."""
+    History's one grouping, C3452), for `{% for run in g.lines | log_runs %}`; ``across``,
+    every copy in the lines one run (Monitoring › Logs, the fork's step 10c)."""
     from modules import device_logs
 
-    return device_logs.line_runs(lines)
+    return device_logs.line_runs(lines, across=across)
 
 
 @bp.app_template_filter("age_words")

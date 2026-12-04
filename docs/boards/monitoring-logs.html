@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Monitoring logs board</title>
+<!-- Board for the UX fork's step 10, slice 10c (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Monitoring: Mercury's own charts
+     first, Grafana a tab, logs and queries in one place"). A, Monitoring › Logs, live: the
+     severity of each minute in the window as a strip of bars, then the lines with a repeat
+     folded across the window (the same device, mnemonic and words, wherever they fall); B, a
+     folded line opened, each time it arrived; C, the phone. Everything is drawn from the
+     logs-tail reader's held 15-minute window (modules/logs_tail_page.py), as today: no new read.
+     Self-contained; example names and numbers only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--surface-2:#F7F8F6;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.art.phone{width:390px;padding:16px}
+h1{font-size:26px;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs span{padding:6px 12px;color:var(--ink-2)}.tabs span.on{color:var(--ink);border-bottom:2px solid var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.live{font-size:13px;color:var(--ink-2)}.dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--ok);margin-right:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 12px;font-size:13px}
+.badge{border-radius:10px;padding:1px 8px;font-size:12px;border:1px solid var(--line)}.b-d{background:#FDECEA;color:var(--danger);border-color:#F3B8B2}.b-w{background:#FFF4D6;color:var(--warn);border-color:#E9CF8A}
+.bars{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;align-items:end;height:70px}
+.bar{display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden;background:var(--surface-2)}
+.bar i{display:block}.bar .e{background:var(--danger)}.bar .w{background:#D9A520}.bar .o{background:var(--ink-3)}
+.axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}.filters span{border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--ink-2);font-weight:600}
+.mono{font-family:var(--mono);font-size:12.5px}
+.x{font-weight:700;color:var(--accent)}
+.sub td{background:var(--surface-2);color:var(--ink-2)}
+.hint{font-size:12.5px;color:var(--ink-2)}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Monitoring › Logs: the live tail, its minutes and its repeats (the UX fork, step 10c)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board monitoring-logs"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. Logs, live</b></div>
+<div class="art">
+  <div class="row"><h1>Monitoring · Lab</h1><span><span class="live"><span class="dot"></span>Live · checked every 5 s · the newest line 14:22:41</span> <span class="btn">Pause</span></span></div>
+  <div class="tabs"><span>Overview</span><span>Dashboards</span><span>Explore</span><span class="on">Logs</span><span>Alerts</span><span>Coverage</span><span>Profile</span></div>
+  <div class="card">
+    <div class="row"><span><b>214</b> lines in the last 15 minutes <span class="badge b-d">9 error or worse</span> <span class="badge b-w">31 warning</span> <span class="badge">174 notice and below</span> <span class="hint">from 8 devices</span></span></div>
+    <div class="bars" aria-label="Lines each minute, by severity">
+      <div class="bar" style="height:30%"><i class="o" style="height:80%"></i><i class="w" style="height:20%"></i></div>
+      <div class="bar" style="height:22%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:35%"><i class="o" style="height:70%"></i><i class="w" style="height:30%"></i></div>
+      <div class="bar" style="height:28%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:90%"><i class="o" style="height:50%"></i><i class="w" style="height:30%"></i><i class="e" style="height:20%"></i></div>
+      <div class="bar" style="height:75%"><i class="o" style="height:55%"></i><i class="w" style="height:30%"></i><i class="e" style="height:15%"></i></div>
+      <div class="bar" style="height:40%"><i class="o" style="height:80%"></i><i class="w" style="height:20%"></i></div>
+      <div class="bar" style="height:26%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:24%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:30%"><i class="o" style="height:85%"></i><i class="w" style="height:15%"></i></div>
+      <div class="bar" style="height:20%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:33%"><i class="o" style="height:75%"></i><i class="w" style="height:25%"></i></div>
+      <div class="bar" style="height:27%"><i class="o" style="height:100%"></i></div>
+      <div class="bar" style="height:45%"><i class="o" style="height:70%"></i><i class="w" style="height:20%"></i><i class="e" style="height:10%"></i></div>
+      <div class="bar" style="height:18%"><i class="o" style="height:100%"></i></div>
+    </div>
+    <div class="axis"><span>14:08</span><span>error or worse · warning · notice and below, each minute; a bar opens its minute's lines</span><span>14:22</span></div>
+    <div class="filters"><span>Device: every device (8)</span><span>Severity: every severity</span><span>Mnemonic</span><span>Text contains</span><span class="btn">Show</span></div>
+    <table>
+      <tr><th>Received</th><th>Device</th><th>Severity</th><th>Mnemonic</th><th>Message</th></tr>
+      <tr><td class="mono">14:22:41</td><td class="mono">edge1</td><td>notice</td><td class="mono">%SYS-5-CONFIG_I</td><td>Configured from console by mercury on vty0</td></tr>
+      <tr><td class="mono">14:22:30</td><td class="mono">core2</td><td><span class="badge b-d">error</span></td><td class="mono">%LINK-3-UPDOWN</td><td><span class="x">×12</span> Interface GigabitEthernet0/3, changed state to down <span class="hint">· first 14:12:02, every few seconds since</span></td></tr>
+      <tr><td class="mono">14:21:58</td><td class="mono">access4</td><td><span class="badge b-w">warning</span></td><td class="mono">%OSPF-4-ERRRCV</td><td>Received invalid packet: mismatched area ID</td></tr>
+      <tr><td class="mono">14:21:12</td><td class="mono">edge2</td><td>notice</td><td class="mono">%BGP-5-ADJCHANGE</td><td><span class="x">×3</span> neighbor 192.0.2.9 Up <span class="hint">· first 14:09:40</span></td></tr>
+    </table>
+    <div class="hint">A repeat in the window (the same device, mnemonic and words) is one row, ×N, at its newest time, wherever the copies fall; every count above is of lines. Older than 15 minutes: History › Query › Syslog by device.</div>
+  </div>
+  <div class="callout">Every figure is the logs-tail reader's held window, as the tail today: nothing new is read. The minutes strip is that window counted per minute; a bar is a link that filters the table to its minute. Folding across the window replaces today's "beside itself" folding.</div>
+</div>
+
+<div class="artlabel"><b>B. A repeat opened</b></div>
+<div class="art">
+  <div class="card">
+    <table>
+      <tr><th>Received</th><th>Device</th><th>Severity</th><th>Mnemonic</th><th>Message</th></tr>
+      <tr><td class="mono">14:22:30</td><td class="mono">core2</td><td><span class="badge b-d">error</span></td><td class="mono">%LINK-3-UPDOWN</td><td><span class="x">×12</span> Interface GigabitEthernet0/3, changed state to down</td></tr>
+      <tr class="sub"><td class="mono" colspan="5">14:22:30 · 14:21:41 · 14:20:55 · 14:19:12 · 14:18:30 · 14:17:44 · 14:16:02 · 14:15:20 · 14:14:31 · 14:13:48 · 14:12:50 · 14:12:02</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. Phone</b></div>
+<div class="art phone">
+  <h1>Monitoring · Lab</h1>
+  <div class="tabs"><span>Overview</span><span class="on">Logs</span><span>…</span></div>
+  <div class="card">
+    <div><b>214</b> lines · <span class="badge b-d">9 error</span> <span class="badge b-w">31 warning</span></div>
+    <div class="bars" style="height:50px"><div class="bar" style="height:30%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:22%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:35%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:28%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:90%"><i class="e" style="height:30%"></i><i class="o" style="height:70%"></i></div><div class="bar" style="height:75%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:40%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:26%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:24%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:30%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:20%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:33%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:27%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:45%"><i class="o" style="height:100%"></i></div><div class="bar" style="height:18%"><i class="o" style="height:100%"></i></div></div>
+    <div class="hint">core2 · %LINK-3-UPDOWN · ×12 · 14:22:30</div>
+    <div class="hint">access4 · %OSPF-4-ERRRCV · 14:21:58</div>
+  </div>
+</div>
+</body>
+</html>

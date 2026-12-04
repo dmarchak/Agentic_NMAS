@@ -13,7 +13,8 @@ question (input errors for routers) is drawn with example names, the page's with
 At phone width the shot narrows the page after it has drawn (Firefox's narrowest window is 488
 CSS px). Compared 2026-12-04.
 Templates compared: templates/v2/_monitoring_explore_head.html, templates/v2/_monitoring_tabs.html, templates/v2/history_ask_metrics.html, templates/v2/history_ask_logs.html
-Templates sha256: `2a8dc36ff579eb040c4a0f5b063a5331968fa937ec636b8cd8ae09696406114d`
+Compared again 2026-12-04 (C4452 step 10c, board monitoring-logs): Monitoring's Logs tab is marked current on the Logs page, which now draws the tabs; on this page nothing drawn moves. Compared by the template's diff. Templates sha256 before: `2a8dc36ff579eb040c4a0f5b063a5331968fa937ec636b8cd8ae09696406114d`.
+Templates sha256: `be204c519bf5638bb5444b47acffea8aa61e78ca2c72cf13913eee49e58c8ad7`
 
 The builder region itself (its rows, the query, the answer) is compared in
 docs/fidelity/history-ask-metrics.md, and the logs builder's in history-ask-logs.md; this record
@@ -35,4 +36,4 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The logs builder | not on this board | under the same heading and tabs, Explore marked; no sentence | **deviation** (log: Board monitoring-explore: Monitoring › Explore, the question as a sentence) |
 | The phone (C) | the slots stacked, one to a line | the sentence one slot to a line below 640 px | **same** |
 | History › Query's questions | not on this board | at their address under History's tabs, each opening the builder here | **same** |
-| Logs folded in | not on this board | slice 10c | **later** |
+| Logs folded in | not on this board | the Logs tab opens Monitoring › Logs, compared in docs/fidelity/logs-tail.md (slice 10c) | **same** |

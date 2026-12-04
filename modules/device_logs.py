@@ -349,7 +349,7 @@ def same_line(a: dict, b: dict) -> bool:
     return all(a.get(f) == b.get(f) for f in LINE_FIELDS)
 
 
-def line_runs(lines: list) -> list:
+def line_runs(lines: list, across: bool = False) -> list:
     """*lines* (in a log table's order, newest first) as runs of identical adjacent lines, by
     History's one grouping (`history_sources.runs`, with `same_line`): each ``{"lines", "n",
     "key"}``, every line in exactly one run and in order, so the table's counts stay counts
@@ -357,13 +357,24 @@ def line_runs(lines: list) -> list:
     and last times, opening to each line. ``key`` is the run's OLDEST line's (its device, its
     time and a digest of its words), which a newer repeat joining the run leaves the same, so
     the live merge keeps an opened run open; unique on the table (a second run of the same
-    key takes ``-2``)."""
+    key takes ``-2``).
+
+    *across* (Monitoring › Logs, the UX fork's step 10c, board monitoring-logs): every copy of
+    a line in *lines* is one run, wherever the copies fall, at its newest copy's place; the
+    runs keep the table's order by their newest line, and each run's lines theirs."""
     import zlib
 
     from modules import history_sources
 
+    if across:
+        groups = {}
+        for line in lines or []:
+            groups.setdefault(tuple(line.get(f) for f in LINE_FIELDS), []).append(line)
+        found = list(groups.values())
+    else:
+        found = history_sources.runs(lines, alike=same_line)
     out, seen = [], {}
-    for run in history_sources.runs(lines, alike=same_line):
+    for run in found:
         old = run[-1]
         when = old.get("ns") or old.get("ts") or old.get("at") or old.get("at_iso") or ""
         words = f"{old.get('mn') or old.get('mnemonic') or ''}\n{old.get('text') or ''}"

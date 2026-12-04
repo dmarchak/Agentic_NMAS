@@ -4685,3 +4685,48 @@ def test_monitoring_explore(tmp_path, monkeypatch):
     # Pressing a slot opens its row: the address names the builder's Devices row.
     assert opened == "#pq-row-dev", opened
     assert os.listdir(tmp_path / "lab") == []
+
+
+def test_monitoring_logs(tmp_path, monkeypatch):
+    """Board monitoring-logs (the UX fork's step 10c, docs/boards/monitoring-logs.html):
+    Monitoring › Logs, live, its minutes drawn and a repeat folded across the window, at 1280
+    and phone width (A, C); a folded line opened (B); one minute pressed. Fed by the logs-tail
+    reader's value built from real lines of the lab's Loki (tests/test_logs_tail's fixtures),
+    as test_logs_tail is."""
+    from tests import browser
+    from tests import test_logs_tail as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from modules import reader_job
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.reader_job.read_cached_for",
+                        lambda name, list_name: reader_job.read_cached(name))
+    monkeypatch.setattr("modules.reader_job.store_path",
+                        lambda name: str(tmp_path / "readers" / f"{name}.json"))
+    path = reader_job.store_path("logs-tail")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"last_attempt": {"at": "2026-10-11T18:20:17Z", "ok": True, "error": ""},
+                   "last_good": {"value": T._read(), "value_at": "2026-10-11T18:20:12Z"}}, fh)
+    import app as A
+
+    def open_run(b):
+        b.js("var d = document.querySelector('details.lg-run-d'); if (d) d.open = true;")
+    with browser.Served(A.app) as served:
+        _shoot("monitoring-logs", "monitoring-logs.html", lambda w: "/v2/logs?list=Lab", served)
+        _shoot("monitoring-logs-open", None, lambda w: "/v2/logs?list=Lab", served,
+               widths=((1280, 1.0),), act=open_run)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/logs?list=Lab"))
+            b.wait_for("return document.querySelectorAll('[data-lt-minute]').length === 15")
+            b.js("document.querySelectorAll('a.lt-bar')[13].dispatchEvent(new MouseEvent("
+                 "'click', {bubbles: true}))")
+            shown = b.wait_for("return document.querySelector('a.lt-bar.on') && "
+                               "location.search")
+    # Pressing a minute shows its lines: the address names that minute.
+    assert "min=" in shown, shown
+    assert os.listdir(tmp_path / "lab") == []

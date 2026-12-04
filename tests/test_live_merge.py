@@ -682,6 +682,7 @@ var d = first('main details:not([hx-get]) > summary');
 var f = first('main button:not([disabled]), main a[href]');
 var t = first('main input[type=text]:not([disabled]), main input[type=search]:not([disabled])');
 window.__regions = regions;
+window.__main = main;
 window.__survey = {details: d ? d.parentNode : null, focus: f, field: t};
 return {regions: main.map(function (r) { return r.id || r.tagName; }), keys: Object.keys(keys).sort(),
         details: !!d, focus: !!f, field: !!t};
@@ -713,7 +714,10 @@ def test_a_live_page_keeps_what_the_person_is_doing_through_a_refresh(served, ur
          " m.insertBefore(a, m.firstChild); m.appendChild(z); return 1")
     if survey["details"]:
         b.js("window.__survey.details.querySelector('summary').click(); return 1")
-    b.js("var at = window.__survey.details || window.__survey.focus || window.__regions[0];"
+    # With nothing to open or focus, the place is the page's own first region (in `main`), never
+    # a region of the sidebar or the top bar, which scrolling the page does not move.
+    b.js("var at = window.__survey.details || window.__survey.focus || window.__main[0]"
+         " || window.__regions[0];"
          " at.scrollIntoView({block: 'center'}); return 1")
     if survey["focus"]:
         b.js("window.__survey.focus.focus({preventScroll: true}); return 1")

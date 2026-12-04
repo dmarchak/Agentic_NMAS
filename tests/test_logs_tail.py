@@ -219,7 +219,9 @@ class TestThePage:
         with no log store, the page's answer is the sentence under its title (`doc-summary`),
         with where to set the store as a link, and no box says it again."""
         web["store"](None)
-        html = _get(web)
+        # The title is the page's, Monitoring's heading (the UX fork's step 10c); the region
+        # redrawn has none of its own.
+        html = web["client"].get("/v2/logs?list=Lab").get_data(as_text=True)
         head = html.index("</h1>")
         said = re.search(r'<p class="doc-summary" data-said data-not-read>Live device logs have '
                          r'not been read yet\. Mercury reads them every 5 seconds', html)

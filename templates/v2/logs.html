@@ -1,8 +1,17 @@
 {%- extends "v2/base.html" -%}
-{#- OBSERVE › Logs: the network's syslog as it arrives (C675; board D, LogsTail, drawn 2026-10-11
-    under the Phase 7 mode; compared in docs/fidelity/logs-tail.md). One region, _logs_tail.html,
-    redrawn when the logs-tail reader announces `logs`. -#}
-{% block title %}Logs · {{ brand.short }}{% endblock %}
+{%- from "v2/_macros.html" import info -%}
+{#- Monitoring › Logs, the network's syslog as it arrives (C675; board D, LogsTail, drawn
+    2026-10-11 under the Phase 7 mode; compared in docs/fidelity/logs-tail.md; the UX fork's step
+    10c, board monitoring-logs, under Monitoring's heading and tabs, Logs current). One region,
+    _logs_tail.html, redrawn when the logs-tail reader announces `logs`. -#}
+{% block title %}Logs · Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
+<div class="page-head">
+  <div class="page-title">
+    <h1>Monitoring · {{ g.list }} {{ info('logs') }}</h1>
+    <p class="sub">{{ g.list }}'s syslog as it arrives: the last {{ g.window_minutes or 15 }} minutes, each minute's lines, a repeat folded.</p>
+  </div>
+</div>
+{%- with monitoring_tab = 'logs' %}{% include "v2/_monitoring_tabs.html" %}{% endwith %}
 {% include "v2/_logs_tail.html" %}
 {% endblock %}

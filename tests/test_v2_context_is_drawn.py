@@ -258,7 +258,13 @@ UNDRAWN = {
     "GET /v2/history/timeline": [
         ("counts", KIND_COUNTS), ("identity kind_groups people", HISTORY_SHELL),
         ("verified", EVENT_VERIFIED)],
-    "GET /v2/logs": [("from paused", LOGS_ASK)],
+    "GET /v2/logs": [("from paused", LOGS_ASK),
+                     ("ts", "each line's receive time as an epoch, which the window's order and "
+                            "the minutes are counted by; drawn as `at`, the time in words"),
+                     ("age_s", "the read's age in seconds; the read's time is drawn, its age "
+                               "on hover"),
+                     ("range", "the older-lines link's range, handed to `url_for` as an "
+                               "argument of the link the page draws")],
     "GET /v2/logs/tail": [("from paused", LOGS_ASK)],
     "GET /v2/monitoring/coverage": [
         ("covered", "a count the template computes itself, as 'fully covered'"),
@@ -408,7 +414,10 @@ UNDRAWN = {
 #: Config tile, built in Python, so the page and its Overview carry `intent_state` unread.
 #: -13 2026-12-04: the UX fork's step 10b (C4452), the builders drawn under Monitoring ›
 #: Explore carry their model alone, not History's shell (its ListRef and tabs).
-UNDRAWN_CEILING = 364
+#: +3 2026-12-04: the UX fork's step 10c (C4452), a provider now holds the logs-tail window, so
+#: the walk reaches its lines for the first time: each line's raw epoch, the read's age in
+#: seconds and the older-lines link's range, carried and drawn in other forms.
+UNDRAWN_CEILING = 367
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
@@ -665,9 +674,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_intent_edit.html list": "the intent editor's diff rows (what a deploy sends, how the device departs): the walk opens the editor and types nothing, so no row is drawn",
     "v2/_logs.html g.errors": _LOKI,
     "v2/_logs.html lruns": _LOKI,
-    "v2/_logs_tail.html g.devices": _LOKI,
-    "v2/_logs_tail.html g.severities.items()": _LOKI,
-    "v2/_logs_tail.html lruns": _LOKI,
     "v2/_logs_view.html (6 literal items)": _LOKI,
     "v2/_logs_view.html g.ranges.items()": _LOKI,
     "v2/_logs_view.html g.rows": _LOKI,
@@ -880,7 +886,9 @@ EMPTY_IN_FIXTURE = {
 #: buttons drew, and with them the timeline's marks (`e.marks`), measured.
 #: 320 with the operation cards' checks drawn by one macro (C4452 step 4, the fork): Capture's,
 #: Restore's and Rotate's own `for g in c.gates` loops are gone, measured.
-EMPTY_IN_FIXTURE_CEILING = 320
+#: 317 with the logs-tail window held by a provider (C4452 step 10c, the fork): the tail's
+#: devices, severities and lines drew, measured.
+EMPTY_IN_FIXTURE_CEILING = 317
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

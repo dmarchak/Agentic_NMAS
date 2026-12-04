@@ -2212,6 +2212,45 @@ def _logs_older(client, _lab, _mp):
         mp.undo()
 
 
+def _logs_tail_minutes(client, _lab, _mp):
+    """Monitoring › Logs (the UX fork's step 10c): the logs-tail reader's window held, read from
+    the lab Loki's captured lines (tests/test_logs_tail.py's `_read`), so the page draws its
+    minutes, each a bar, and one minute pressed. The reader's store and the buffers its read
+    keeps are in a folder of the provider's own; its patches and that folder are undone before
+    the next provider."""
+    import json
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import reader_job
+    from tests import test_logs_tail as LT
+
+    mp = pytest.MonkeyPatch()
+    own = tempfile.mkdtemp(prefix="nmas-ctx-logs-tail-")
+    try:
+        mp.setattr("modules.reader_job.store_path",
+                   lambda name: os.path.join(own, f"{name}.json"))
+        mp.setattr("modules.reader_job.read_cached_for",
+                   lambda name, list_name: reader_job.read_cached(name))
+        # The lab's syslog job, as tests/conftest.py's stand-in answers it for a test.
+        mp.setattr("modules.device_logs.syslog_jobs",
+                   lambda client=None, now=None: ["network_syslog"])
+        value = LT._read()                                          # noqa: SLF001
+        with open(reader_job.store_path("logs-tail"), "w", encoding="utf-8") as fh:
+            json.dump({"last_attempt": {"at": "2026-10-11T18:20:17Z", "ok": True, "error": ""},
+                       "last_good": {"value": value, "value_at": "2026-10-11T18:20:12Z"}}, fh)
+        html = client.get("/v2/logs?list=Lab").get_data(as_text=True)
+        bars = re.findall(r'data-lt-minute="([^"]+)"', html)
+        assert len(bars) == 15, len(bars)
+        html = client.get(f"/v2/logs?list=Lab&min={bars[-2]}").get_data(as_text=True)
+        assert "Showing the minute from" in html, html[-600:]
+    finally:
+        mp.undo()
+        shutil.rmtree(own, ignore_errors=True)
+
+
 def _alert_history(client, _lab, _mp):
     """Monitoring › Alerts › History (the alert history, 2026-10-26): the captured state
     history of 21 Oct, 01:00 to 03:00 UTC (tests/fixtures/grafana/alert_history/), backfilled
@@ -6267,7 +6306,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _persist_read, _unlinked, _rekey, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _silenced_alert,
-                   _alert_evidence, _logs_builder_leftovers, _logs_older, _alert_history,
+                   _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
+                   _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,
                    _save_no_golden, _profile_versions,
                    _no_change_window, _read_only_account, _read_account_fleet,

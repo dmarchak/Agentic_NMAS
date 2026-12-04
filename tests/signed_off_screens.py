@@ -115,7 +115,10 @@ SIGNED_OFF = {
     "logs.html": ("2026-10-11", "the sidebar's Logs, a live tail (C675, the operator's design, "
                                 "2026-10-11): board D (LogsTail, canvas v110, page 'History, "
                                 "Query'), drawn under the Phase 7 mode and counted as signed off "
-                                "(docs/STANDING_APPROVAL_LOG.md)"),
+                                "(docs/STANDING_APPROVAL_LOG.md); under Monitoring's heading "
+                                "and tabs with its minutes and a repeat folded, board "
+                                "monitoring-logs (the UX fork's step 10c, self-signed, its "
+                                "'Board monitoring-logs' row)"),
     "history_ask_metrics.html": ("2026-10-15", "History › Query › Ask your own, the metrics "
                                                "builder: board E3 (QueryBuilderMetrics3 and "
                                                "QueryBuilderMetrics3Phone, canvas page "
