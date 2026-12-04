@@ -11,7 +11,7 @@ deploy record.
 ## What can be chosen
 
 You open the deploy plan for the device (see [Deploy a change](deploy)), or, on the device
-page, Actions › **Remove lines…**, which opens the same card at its lines left on the
+page, More › **Remove lines…**, which opens the same card at its lines left on the
 device (a device holding nothing removable opens nothing, and the row says so). On the device
 page that part is "Left on the device". It
 lists the device's residue: every line the device has, by its committed

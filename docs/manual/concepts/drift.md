@@ -96,7 +96,7 @@ cut at 200 lines), what the device's log says about the change, and three choice
 it** (**Save running config**, the first way), **Put intent back** (**Plan a deploy…**, which sends what
 intent holds and the device lacks) and **Remove lines…** (the lines the device holds
 and intent lacks, only those you tick, each with a reason). Restore, the second way, is on the
-Actions menu.
+device's More menu.
 
 **A change from outside Mercury that broke something is never offered Save running config** (the
 operator, 2026-11-09). When self-healing's incident for the device holds its configuration

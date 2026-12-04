@@ -537,7 +537,9 @@ def test_the_row_is_an_ai_control_and_the_intent_stays_shown(world, host, monkey
         return host["client"].get("/v2/device/s1?tab=intent&list=Lab").get_data(as_text=True)
 
     def parity(html):
-        assert '<pre class="apply-program intent-doc">' in html, "the committed intent drawn"
+        # Drawn by section since the UX fork's step 8a, the YAML one press away.
+        assert "data-intent-sections" in html and 'data-sec-shown="device"' in html, \
+            "the committed intent drawn"
     AIC.check_screen(monkeypatch, get, "intent_in_words", parity)
 
 

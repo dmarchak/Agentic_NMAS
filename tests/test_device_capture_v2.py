@@ -99,15 +99,19 @@ def test_the_reading_card_draws_the_one_stepper():
 class TestTheMenu:
     def test_capture_runs_here_and_the_others_open_on_today_s_page(self, lab):
         html = lab["client"].get("/v2/device/r2").get_data(as_text=True)
-        menu = html[html.index('role="menu"'):html.index('class="tabs"')]
-        row = menu[menu.index('data-op="capture"') - 200:menu.index('data-op="capture"') + 1500]
+        # Premise corrected (the UX fork's step 7a, board device-header): Save running config
+        # is a button beside More, with its How does this work?, and the menu holds the rest.
+        bar = html[html.index('class="page-buttons"'):html.index('class="menu-wrap"')]
+        row = bar[bar.index('data-op="capture"') - 200:]
         assert 'hx-get="/v2/device/r2/capture?back=overview&amp;list=Lab"' in row and 'hx-target="#tab-body"' in row
-        assert 'aria-label="How does saving the running config work?"' in row
+        # Its help is in words (the layout rule: a control outside any card or menu).
+        assert "<span>How does saving the running config work?</span>" in row
+        menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu and "today's device page" not in menu
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
-        assert labels == ["Plan a deploy…", "Save running config", "Start intent from saved config…", "Restore from…",
+        assert labels == ["Start intent from saved config…", "Restore from…",
                           "Remove lines…",
                           "Rotate credential…", "Persist", "Run a privileged command…",
                           "Reload…", "Check drift now…", "Diagnose…",
@@ -432,9 +436,9 @@ class TestInARealBrowser:
         b.go(served["srv"].url("/v2/device/r2"))
         b.wait_for("return !!window.Alpine && window.NMAS && NMAS.live().state === 'connected'", 15)
         b.js("window.__notReloaded = 1; return 1")
-        b.click('button[aria-haspopup="menu"]')
-        b.wait_for("var m=document.querySelector('.page-actions [role=menu]'); return m && m.offsetParent", 5)
-        b.click('a[role="menuitem"][data-op="capture"]')
+        # Premise corrected (the UX fork's step 7a): Save running config is a button beside
+        # More, pressed without opening a menu.
+        b.click('.page-buttons a[data-op="capture"]')
         b.wait_for(f"return {CARD} && {CARD}.querySelector('.op-confirm') && {SETTLED}", 20)
         assert "+ load-interval 30" in b.js(f"return {CARD}.textContent")
         b.click("#device-op .op-confirm")

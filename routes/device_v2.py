@@ -24,9 +24,17 @@ log = logging.getLogger(__name__)
 
 bp = Blueprint("device_v2", __name__, url_prefix="/v2")
 
-TABS = [("overview", "Overview"), ("intent", "Intent"), ("history", "History"),
-        ("monitoring", "Monitoring"), ("logs", "Logs"), ("netbox", "NetBox"),
+#: Every view a device page draws, each at its own address (`?tab=<key>`) with its manual
+#: section. The UX fork's step 7b (board device-tabs; the interface proposal approved
+#: 2026-12-03, "Tabs 8 → 5"): the bar draws five of them (`BAR`), named for the job; Logs is
+#: Activity's second view, Neighbours the Overview's Neighbours tile, and Ask the device the
+#: command bar at the foot of every view. Old addresses keep working: each opens its view
+#: under the tab that holds it (`UNDER`).
+TABS = [("overview", "Overview"), ("intent", "Configuration"), ("history", "Activity"),
+        ("monitoring", "Performance"), ("netbox", "Inventory"), ("logs", "Logs"),
         ("neighbours", "Neighbours"), ("ask", "Ask the device")]
+BAR = ("overview", "intent", "history", "monitoring", "netbox")
+UNDER = {"logs": "history", "neighbours": "overview", "ask": "overview"}
 BUILT = ("overview", "intent", "history", "monitoring", "logs", "netbox", "neighbours", "ask")
 
 
@@ -144,6 +152,13 @@ def _overview_ctx(ref, dev):
            "hw": device_page.hardware(ref, dev)}
     # C's one sentence (Stage 5 step 5), from the same answer, records and checks.
     ctx["said"] = device_page.sentence(dev, ctx["answer"], ctx["records"], ctx["checks"])
+    # The health tiles (the UX fork's step 7a, board device-header): the same answer, records
+    # and checks, the reachability reader's ring and the adjacencies reader's counts.
+    import time
+
+    from modules import device_health, neighbours
+    ctx["health"] = device_health.tiles(dev, ctx["answer"], ctx["records"], ctx["checks"],
+                                        neighbours.held_view(ref, dev), time.time())
     return ctx
 
 
@@ -201,6 +216,14 @@ def _intent_ctx(ref, dev):
         # Set value… without script.
         from routes.intent_v2 import secrets_ctx
         ctx["secrets"] = secrets_ctx(ref, dev, opened=request.args.get("set_secret", "").strip())
+    # The UX fork's step 8a (board device-config): the document as sections, a list beside the
+    # chosen one's table, from the masked text above (`intent_sections`, nothing read again);
+    # `?view=yaml` draws the document itself, `?sec=<key>` chooses a section.
+    from modules import intent_sections
+    ctx["view"] = "yaml" if request.args.get("view") == "yaml" else "form"
+    ctx["secs"] = intent_sections.sections(ctx["iv"].get("text", "")) \
+        if ctx["iv"].get("state") == "committed" else {"parts": [], "error": ""}
+    ctx["sec"] = intent_sections.chosen(ctx["secs"], request.args.get("sec", ""))
     return ctx
 
 
@@ -401,7 +424,9 @@ def device(name):
     ref, dev = found
     tab = request.args.get("tab", "overview")
     tab = tab if tab in BUILT else "overview"
-    ctx = {"device": dev, "list_name": ref.name, "tabs": TABS, "built": BUILT, "tab": tab,
+    ctx = {"device": dev, "list_name": ref.name, "built": BUILT, "tab": tab,
+           # The bar's five, and the one drawn chosen: the view's own, or the tab holding it.
+           "tabs": [(k, lbl) for k, lbl in TABS if k in BAR], "on_tab": UNDER.get(tab, tab),
            "answer": device_page.answering(dev, ref.name), "who": _who(),
            "hw": device_page.hardware(ref, dev),
            # Revert and Retry are offered only while a rollback block stands (board 11): one
@@ -1062,6 +1087,36 @@ def interface_plan(name):
         "plan": IA.PLAN, "card": _interface_card(interface),
         "params": json.dumps(params, sort_keys=True, separators=(",", ":"))}))
     return _form(ref, host, interface, action, value, "", plan_html=card)
+
+
+@bp.route("/device/<name>/intent/changes", methods=["GET"])
+def intent_changes(name):
+    """The Configuration tab's changes tray previewed (the UX fork's step 8c, board
+    device-config E): its changes (``changes``, the tray's JSON) as THE plan an interface
+    action makes (`intent_sections.tray_plan`: one compare-and-set intent change, then its
+    deploy), drawn by the plan's own card with its preview, hash, reason and Approve under the
+    tray, held from a live redraw; or the refusal in place, naming what was compared. A READ:
+    a preview writes nothing and makes no AI call."""
+    import json
+
+    from markupsafe import Markup
+
+    from modules import intent_sections
+    from modules import interface_actions as IA
+    from routes import plans_v2
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    params, why = intent_sections.tray_plan(dev.get("hostname", ""),
+                                            str(request.args.get("changes") or ""))
+    card = "" if params is None else render_template(
+        "v2/_plan_card.html", c=plans_v2.card(ref.name, {
+            "plan": IA.PLAN, "card": "plan-card-intent-tray",
+            "params": json.dumps(params, sort_keys=True, separators=(",", ":"))}))
+    return _strict(render_template("v2/_intent_tray_plan.html",
+                                   c={"error": why, "plan_html": Markup(card)}))
 
 
 @bp.route("/device/<name>/ask", methods=["GET"])

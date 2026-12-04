@@ -125,7 +125,7 @@ state then); open it to read its pieces.
    [below](#observer)): the scrape jobs polling these devices, each across all its targets, the
    SNMP exporter, and the host Prometheus runs on.
 11. **Log lines around the onset:** the device's lines from 15 minutes before the onset to 15
-   minutes after it (or until the pack was built, if sooner), asked through History › Query's
+   minutes after it (or until the pack was built, if sooner), asked through Monitoring › Explore's
    logs builder with Mercury's heartbeat lines left out; the 50 nearest the onset are kept and
    the rest counted.
 12. **What its neighbours did:** the devices one hop from the alert's device in the network
@@ -301,7 +301,7 @@ ever (see [The AI mark](installation-settings#ai-mark)).
 A pack carrying an SDN detection's section ([An SDN detection's pack](#sdn)) is explained under
 its own task, **Explain an SDN detection**, on the smallest model, Haiku. It uses the same
 prompt, the same checks, and Explain's own bounds. Its mark names that task, its model and its
-cap, and its calls are recorded under that task in History › AI calls. Every other alert stays
+cap, and its calls are recorded under that task in Activity › AI calls. Every other alert stays
 on Explain's own pin.
 
 1. `pack`: the alert's stored pack is read and its hash checked; a pack that changed since it

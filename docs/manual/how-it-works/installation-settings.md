@@ -111,7 +111,7 @@ tokens is priced at its long tier, every rate five times; and a call may answer 
 model's maximum output. An evaluation's batched request asks the same as a press does (the
 operator, 2026-11-18), so an evaluation measures the press's own call. The spending limits are what bound every call ([The day
 cap](#ai-cap)). Hosted AI is off until a person allows it. Every call goes through one gateway, which masks what leaves the
-host, refuses a call over a cap before sending it, and records it under **History › AI calls**
+host, refuses a call over a cap before sending it, and records it under **Activity › AI calls**
 (the feature, the model, the verdict, the cost, who asked). Every call also names what
 started it, recorded with it: a person's press (the person the request verified), an
 evaluation run, or a background job acting on something {{product}} found; a call that names
@@ -240,7 +240,7 @@ hidden, but disabled, its box not fillable, and the reason is written under it:
 - **the record of AI calls cannot be read**: today's spend is unknown, so no call is made.
 
 A person who may change settings also sees a link to this card. The path beside each control
-needs no AI and stays usable whatever the state: the builder (History › Query), the evidence
+needs no AI and stays usable whatever the state: the builder (Monitoring › Explore), the evidence
 pack (Monitoring › Alerts), the intent editor (a device's Intent tab), and this card's
 **Save**, **Replace…** and **Allow**. The state is the one when the page was drawn: if hosted
 AI is turned off in another tab, or the day's cap is reached meanwhile, the gateway still
@@ -349,7 +349,7 @@ receipt, an acknowledgement, a self-healing step. Words recorded before display 
 name in place of the identity each time a screen reads them. Where a screen shows a record
 exactly as it was written, the part that holds an identity is closed until you open it: **The
 identity as recorded** under a History row's "By", a folded part of an AI call's prompt or
-answer, and a commit's message in a preview. History › Export writes its files with display
+answer, and a commit's message in a preview. Activity › Export writes its files with display
 names, and each file says so in its first lines. What an AI is sent names each person by a
 stable label (`person-3f9a1c`), keyed under this installation's own secret; an older call's
 prompt keeps what it sent. A notification's destination address is a

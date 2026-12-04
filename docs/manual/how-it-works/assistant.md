@@ -29,7 +29,7 @@ in the conversation, which runs only once you approve it ([below](#handoff)). As
 something no operation or read of {{product}}'s does and it says so ([below](#no-tool)).
 It never changes, deploys, approves or saves anything itself, writes nothing to any source of
 truth, and names no command to type into a device. For a fact across the network use **Ask in
-words** (History › Query).
+words** (Monitoring › Explore).
 
 **What NetBox reads send.** Only fixed fields are read (names, statuses, addresses, prefixes,
 VLANs, sites, descriptions), never contacts, comments or custom fields; an email address, and
@@ -140,7 +140,7 @@ saved config, its neighbours, History, logs and health figures). Each read goes 
 device's), its reads engine, which holds the device while it reads and signs in as AI device
 reads do, and the egress classes: while the device state class is off for the network (the
 default, **Settings › AI**), nothing is read and the answer comes from the manual alone. Every
-read is recorded: on History beside the calls, and a device read on History › Reads. A read's
+read is recorded: on History beside the calls, and a device read on Activity › Reads. A read's
 answer is masked before it is sent, a line with a secret's shape withheld.
 
 **Which shows.** The AI's read families list the forms a show may take, and on a device with no
@@ -182,7 +182,7 @@ them, its sources as small chips, each with **Open**: a manual passage opens its
 read opens the device tab it came from (Intent, Overview for the saved config, Neighbours, History,
 Logs, Monitoring, or Ask the device for a device read). The reads it ran are one line, **Ran 2
 reads**, closed; opened, it lists every read asked for, run, refused (with why) or failed, and
-each read opens to its record on History › Reads. Last, one quiet line: the model's confidence
+each read opens to its record on Activity › Reads. Last, one quiet line: the model's confidence
 ([below](#confidence)), the model that answered, the cost, how long it took and each call's link
 in History (for example "Confidence 78/100 Haiku 5.5 · $0.0031 · 9 s · History").
 

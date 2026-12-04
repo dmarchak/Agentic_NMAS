@@ -638,12 +638,12 @@ class TestOneIntentState:
         # The device page answers once (C3714, the operator's Part C review: "two contradicting
         # statements never show together"): its Intent state says the live comparison, the
         # Intent check's, and names the Devices list's measured state as the list's.
-        state = html[html.index("<dt>Intent state</dt>"):]
-        state = state[:state.index("</dd>")]
-        # Premise corrected (Stage 5 step 5, C's "Intent against what it runs"): the Intent
-        # check is its own section above the facts now, so the row points up to it.
-        assert "at its intent" in state and \
-            "compared now, as Intent against what it runs, above" in state
+        # Premise corrected (the UX fork's step 7a, board device-header): the Intent state
+        # row became the Config health tile, which says the check's answer now and names
+        # the Devices list's measured state as the list's.
+        state = html[html.index('data-tile="config"'):]
+        state = state[:state.index("</a>")]
+        assert "runs its intent" in state and "compared now" in state
         assert "the Devices list shows “intent changed since measured”" in state, state
         assert "its last measurement read" not in state, "no second answer beside the first"
         assert "<strong>Intent</strong>: matches its committed intent" in html

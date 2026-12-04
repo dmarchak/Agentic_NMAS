@@ -163,11 +163,24 @@ def _change(item_path: list, doc: dict, key: str, after) -> dict:
     from modules.nsot import bulk_intent as B
 
     path = item_path + [key]
-    # Written as a model writes it (`plan_engine.CHANGES`: dotted names), so the same change
-    # is the same plan and hash whoever named it; a list of names where a name holds a dot
-    # (a subinterface, Gi0/1.100), which dotted names cannot carry.
-    said = ".".join(path) if not any("." in k for k in path) else path
-    return {"path": said, "before": B.get_path(doc, path), "after": after}
+    return {"path": said_path(path), "before": B.get_path(doc, path), "after": after}
+
+
+def said_path(path: list):
+    """A change's path written as a model writes it (`plan_engine.CHANGES`: dotted names), so
+    the same change is the same plan and hash whoever named it; a list of names where a name
+    holds a dot (a subinterface, Gi0/1.100), which dotted names cannot carry."""
+    path = [str(k) for k in path]
+    return ".".join(path) if not any("." in k for k in path) else path
+
+
+def change_plan(host: str, changes: list) -> dict:
+    """THE plan a change to *host*'s intent is (`plan_engine.CHANGE`): one intent change holding
+    *changes* (compare-and-set), then its deploy. An interface action and the Configuration
+    tab's changes tray (`intent_sections.tray_plan`) both build it here."""
+    return {"steps": [{"operation": "intent-edit", "params": {"device": host,
+                                                              "changes": changes}},
+                      {"operation": "intent-deploy", "params": {"device": host}}]}
 
 
 def _same(before, after) -> bool:
@@ -244,9 +257,7 @@ def plan_params(ref, host: str, action: str, interface: str, value: str = "") ->
     changes = [c for c in changes if not _same(c["before"], c["after"])]
     if not changes:
         return None, f"{host}'s committed intent already holds this for {name}"
-    return {"steps": [{"operation": "intent-edit", "params": {"device": host,
-                                                              "changes": changes}},
-                      {"operation": "intent-deploy", "params": {"device": host}}]}, ""
+    return change_plan(host, changes), ""
 
 
 # ── the assistant: a request that is one of the actions (item 2) ───────────────────────────

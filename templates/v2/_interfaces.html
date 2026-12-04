@@ -2,9 +2,11 @@
 {#- The Intent tab's Interfaces card (the operator's cost diet, 2026-11-29, C4388; board
     interface-actions; modules/interface_actions.py): each interface of the device's committed
     intent, its description, its admin state as intent declares it, its mode and access VLAN,
-    its IPv4 and IPv6 addresses, and the common changes on it with no AI: Edit description…,
-    Shut or No shut (both when intent declares neither, each saying what it sets), and Access
-    VLAN… on an access port. Each builds THE plan a model's change builds (intent's own patch
+    its IPv4 and IPv6 addresses, and the common changes on it with no AI: the admin state as
+    one switch, Up and Shut (the UX fork's step 8c, board device-config D: the declared side
+    pressed and inert, the other the button No shut or Shut was; both offered when intent
+    declares neither, each saying what it sets), Edit description…, and Access VLAN… on an
+    access port. Each builds THE plan a model's change builds (intent's own patch
     op on committed intent, then its deploy) and draws the plan's own card in place under its
     row: its preview, its hash, a reason and Approve. Re-read when intent changes; a form or a
     card under review in a row's slot holds the redraw (`_interface_form.html`'s
@@ -21,22 +23,23 @@
   <p class="doc-summary" data-ifa-summary>{{ n }} interface{{ '' if n == 1 else 's' }} in {{ host }}'s committed intent{% if ifa.counts.shut %}, {{ ifa.counts.shut }} shut{% endif %}{% if ifa.counts.access %}, {{ ifa.counts.access }} access port{{ '' if ifa.counts.access == 1 else 's' }}{% endif %}. <span class="muted">Each change here is a plan: previewed, approved by its hash with your reason, then committed to intent and deployed. No AI is asked.</span></p>
   <details class="ifa-list" data-keep="ifa-list-{{ host }}"{% if n <= 12 %} open{% endif %}><summary>The {{ n }} interface{{ '' if n == 1 else 's' }}</summary>
   <table class="table ifa-table">
-    <thead><tr><th>Interface</th><th>Description</th><th>State</th><th>Mode</th><th>Addresses</th><th><span class="sr-only">Changes</span></th></tr></thead>
+    <thead><tr><th>Interface</th><th>Description</th><th>Admin</th><th>Mode</th><th>Addresses</th><th><span class="sr-only">Changes</span></th></tr></thead>
     {%- for r in ifa.rows %}
     <tbody data-ifa="{{ r.name }}">
     <tr>
       <td><code>{{ r.name }}</code></td>
       <td>{% if r.description %}{{ r.description }}{% else %}<span class="faint">none</span>{% endif %}</td>
-      <td>{% if r.admin == 'shut' %}{{ badge('shut', 'warn') }}{% elif r.admin == 'up' %}{{ badge('no shutdown', 'ok') }}{% else %}<span class="faint" title="Intent declares neither shutdown nor no shutdown: the platform's own default">not set</span>{% endif %}</td>
+      <td class="ifa-admin"><span class="seg ifa-switch" role="group" data-op="plans" aria-label="{{ r.name }}'s admin state in intent" data-ifa-admin="{{ r.admin }}">
+        {%- for a, word in (('no_shut', 'Up'), ('shut', 'Shut')) %}
+        {%- if a in r.actions %}<button type="button" class="seg-btn" data-op="plans" data-ifa-action="{{ a }}" hx-get="{{ url_for('device_v2.interface_plan', name=host, interface=r.name, do=a) }}" hx-target="#ifa-slot-{{ r.key }}" hx-swap="innerHTML" hx-disabled-elt="this" title="{{ ifa.sets[a] }}{% if r.admin == 'default' %} (intent declares neither now: the platform's own default){% endif %}. Previews the plan under this row: the intent change and its deploy; nothing changes until you approve it"><span class="op-idle">{{ word }}</span><span class="op-busy">Previewing…</span></button>
+        {%- else %}<span class="seg-btn on" aria-current="true" title="Intent declares {{ 'no shutdown' if a == 'no_shut' else 'shutdown' }}">{{ word }}</span>
+        {%- endif %}
+        {%- endfor %}</span>{{ how('plans', 'interface-actions', compact=True, op='an interface change') }}{% if r.admin == 'default' %} <span class="faint" title="Intent declares neither shutdown nor no shutdown: the platform's own default">not set</span>{% endif %}</td>
       <td>{% if r.mode == 'access' %}access, VLAN {{ r.vlan or 'not set' }}{% elif r.mode %}{{ r.mode }}{% else %}<span class="faint">not set</span>{% endif %}</td>
       <td class="small">{% if r.ipv4 %}<span data-family="ipv4">{{ r.ipv4 }}</span>{% endif %}{% for a in r.ipv6 %}{% if r.ipv4 or not loop.first %}<br>{% endif %}<span data-family="ipv6">{{ a }}</span>{% endfor %}{% if not r.ipv4 and not r.ipv6 %}<span class="faint">none</span>{% endif %}</td>
       <td class="ifa-acts">
-        {%- for a in r.actions %}
-        {%- if a in ('description', 'access_vlan') %}
+        {%- for a in r.actions if a in ('description', 'access_vlan') %}
         <span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-ifa-action="{{ a }}" hx-get="{{ url_for('device_v2.interface_form', name=host, interface=r.name, do=a) }}" hx-target="#ifa-slot-{{ r.key }}" hx-swap="innerHTML" hx-disabled-elt="this" title="Opens a small form under this row; nothing changes until you approve the plan it builds"><span class="op-idle">{% if a == 'description' %}Edit description…{% else %}Access VLAN…{% endif %}</span><span class="op-busy">Opening…</span></button>{{ how('plans', 'interface-actions', compact=True, op='an interface change') }}</span>
-        {%- else %}
-        <span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-ifa-action="{{ a }}" hx-get="{{ url_for('device_v2.interface_plan', name=host, interface=r.name, do=a) }}" hx-target="#ifa-slot-{{ r.key }}" hx-swap="innerHTML" hx-disabled-elt="this" title="{{ ifa.sets[a] }}{% if r.admin == 'default' %} (intent declares neither now: the platform's own default){% endif %}. Previews the plan under this row: the intent change and its deploy; nothing changes until you approve it"><span class="op-idle">{% if a == 'shut' %}Shut{% else %}No shut{% endif %}</span><span class="op-busy">Previewing…</span></button>{{ how('plans', 'interface-actions', compact=True, op='an interface change') }}</span>
-        {%- endif %}
         {%- endfor %}
       </td>
     </tr>

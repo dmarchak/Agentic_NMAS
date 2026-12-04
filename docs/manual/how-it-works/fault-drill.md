@@ -10,7 +10,7 @@ often as you want. Its heal is counted as a drill's, never in the real figures.
 
 ## Declaring it, step by step
 
-Declare it on the device page, **Actions › Declare a fault drill…**, or on the host as Mercury's
+Declare it on the device page, **More › Declare a fault drill…**, or on the host as Mercury's
 user with `scripts/nmas-fault-drill <network> <device> --minutes 10 --expects "<the fault in
 words>" [--script "<the injecting script and step>"] [--reason "<why>"]`. Both record through
 the same writer.
@@ -58,7 +58,7 @@ on any of its devices.
 
 A drill lasts until its end unless you end it first. End it once its fault is healed, so a
 later incident on the device is real again and a new drill can be declared on it. While a drill
-is open on the device, its Actions menu offers **End the fault drill (until HH:MM)** in place of
+is open on the device, its More menu offers **End the fault drill (until HH:MM)** in place of
 Declare a fault drill…. It is one press, with no confirm: it sends nothing to the device and
 only stops the drill's exemption early. On the host, as Mercury's user, run
 `scripts/nmas-fault-drill <network> <device> --end`. Both record through the same writer.

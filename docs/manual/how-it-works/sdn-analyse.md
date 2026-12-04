@@ -99,7 +99,7 @@ model.
 After each analysis every row says **found** (hover: which findings cited its evidence) or
 **missed**. A row planted after the analysis was made says **planted after this analysis**
 (hover: when it was planted and when the analysis was made): it is neither found nor missed,
-and the counts at the card's head leave it out. The downloaded sheet and History › Export's
+and the counts at the card's head leave it out. The downloaded sheet and Activity › Export's
 failure log read it the same way, so it is never counted as a miss. Type why in the row's
 **Why** and **Save**: what made it findable, or what the collection could not show.
 **Download the sheet** gives the sheet as Markdown (or **as CSV**), its first lines naming the
@@ -113,12 +113,12 @@ A mistyped evidence id reads as missed, because no finding can cite an id that d
 **Edit…** on the row opens its name and evidence in place; change them and **Save changes**.
 The issue keeps its place and when it was planted, so every analysis is marked against the
 corrected evidence: an issue an analysis cited by the right id now reads **found** there, on
-the page, in the downloads and in History › Export. Nothing is changed when the name and
+the page, in the downloads and in Activity › Export. Nothing is changed when the name and
 evidence are the ones kept, and the change is refused, naming both, when the issue was changed
 in another tab since the form was drawn.
 
 **Remove…** asks first, and says what survives: the issue leaves the sheet, its found and
-missed counts and History › Export's failure log, but nothing is deleted. Its name, evidence
+missed counts and Activity › Export's failure log, but nothing is deleted. Its name, evidence
 and why are kept in the network's planted-issue record, marked removed with who and when.
 **Remove from the sheet** takes it off.
 
@@ -138,7 +138,7 @@ again.
 The first check's findings and counts stay on the card exactly as they were. Under them the
 card draws **Checked again**, when and by whom, **no new AI call**, with the findings that check
 kept and what it dropped. The planted issues are then marked **found** or **missed** from the
-re-check, and a line above the sheet says so; the downloaded sheet and History › Export are
+re-check, and a line above the sheet says so; the downloaded sheet and Activity › Export are
 marked the same way, the download naming the re-check and what the first check kept. Checking
 again later replaces the earlier re-check, never the first check. The call's record in History
 gains a line saying the answer was checked again, by whom.

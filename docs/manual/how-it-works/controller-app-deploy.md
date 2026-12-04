@@ -189,7 +189,7 @@ Everything after it is this operation: preview, confirm, apply, post-check, roll
 - **The host's three reads** (`systemctl show -p User -p ExecStart <unit>`,
   `ls -la /opt/ryu-apps` and `systemctl cat <unit>`) are asked at each preview, and again at
   the confirm while the controller is held. They go through the same engine as Show commands,
-  so each run is recorded and History › Reads lists it. The controller's card draws the newest
+  so each run is recorded and Activity › Reads lists it. The controller's card draws the newest
   run that holds both of its unit's reads.
 - **The expected switches** are the devices whose OpenFlow values name this controller, each
   identified by its `openflow_datapath_id`. **The expected links** are the connected cables

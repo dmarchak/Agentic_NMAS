@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Device health header board</title>
+<!-- Board for the UX fork's step 7, slice 7a (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     a device's page as a hub, as the interface proposal approved 2026-12-03 draws it ("health at
+     a glance, the two common actions in sight, everything else under More"). Artboard A: the
+     header's two buttons and More, the Overview's health tiles, the five tabs and the command
+     bar. B: values not read yet, and a device offered no change. C: phone width. D: Activity's
+     two views. Self-contained: no external fonts or scripts.
+     Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--ok-soft:#E3F2EA;--warn:#8A5A00;--warn-soft:#FFF4DB;--danger:#B42318;--danger-soft:#FDECEA;--muted-soft:#E9EBE7;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex}
+.art.phone{width:390px;flex-direction:column}
+.side{width:200px;padding:16px 10px;border-right:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.side a{color:var(--ink-2);text-decoration:none;padding:4px 8px;border-radius:5px}
+.side a.on{background:var(--muted-soft);color:var(--ink);font-weight:600}
+.side .foot{margin-top:auto}
+.main{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.phone .main{padding:16px}
+.crumbs{font-size:12px;color:var(--ink-2)}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}h1 .kind{font-size:14px;font-weight:400;color:var(--ink-2);margin-left:8px}
+h2{font-size:15px;margin:0}
+.sub{font-size:13px;color:var(--ink-2);margin:2px 0 0}
+.mono{font-family:var(--mono);font-size:12.5px}
+.faint{color:var(--ink-3)}.small{font-size:13px}
+a{color:var(--accent)}
+.badge{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:middle}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}.badge.danger{background:var(--danger-soft);color:var(--danger)}.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.actions{display:flex;gap:8px;align-items:center}
+.btn{font:inherit;font-size:13px;border-radius:6px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn[aria-disabled]{opacity:.45}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);font-size:13px}
+.tabs a{padding:6px 12px;color:var(--ink-2);text-decoration:none}
+.tabs a.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--accent)}
+.said{font-size:15px;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.phone .tiles{grid-template-columns:1fr}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:3px}
+.tile .label{font-size:12px;color:var(--ink-2)}
+.tile .value{font-size:18px;font-weight:600}
+.tile .sub{font-size:12px;margin:0}
+.tile.danger{border-left:4px solid var(--danger)}.tile.danger .value{color:var(--danger)}
+.tile.warning{border-left:4px solid var(--warn)}.tile.warning .value{color:var(--warn)}
+.tile.unread .value{font-size:14px;font-weight:400;color:var(--ink-3)}
+.cells{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;height:12px;margin-top:2px}
+.cells i{display:block;border-radius:1px;background:var(--ok)}
+.cells i.missed{background:#D9A21B}.cells i.down{background:var(--danger)}.cells i.none{background:var(--line)}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--ink-3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.tabs.sub{border-bottom:0;font-size:12px}
+.cmdbar{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.cmdbar input{flex:1;font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>A device's page as a hub (the UX fork, steps 7a to 7c): health header, five tabs, the command bar</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board device-header"), on the interface proposal
+the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. The two everyday actions as buttons, the rest under More; three health tiles at the top of Overview</strong></div>
+<div class="art">
+  <nav class="side"><a>Home</a><a class="on">Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a>
+    <span class="foot"></span><a>Help</a><a>Settings</a></nav>
+  <div class="main">
+    <div class="crumbs"><a>Devices</a> / edge2</div>
+    <div class="head">
+      <div><h1>edge2<span class="kind">IOS-XE · C8000V</span><span class="badge ok">Reachable</span></h1>
+        <p class="sub"><span class="mono">192.0.2.12</span> · signs in as <span class="mono">mercury</span> · network Lab</p></div>
+      <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a><button class="btn">More ▾</button> <span class="faint">ⓘ</span></div>
+    </div>
+    <nav class="tabs"><a class="on">Overview</a><a>Configuration</a><a>Activity</a><a>Performance</a><a>Inventory</a></nav>
+    <p class="said"><strong>edge2 is reachable and differs from its intent.</strong></p>
+    <p class="sub">reachability checked 20 s ago · what it runs measured 2 d ago</p>
+    <div class="tiles">
+      <a class="tile"><span class="label">Reachable</span><span class="value">since 3 d ago</span>
+        <span class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="missed"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="axis"><span>24 h ago</span><span>now</span></span></a>
+      <a class="tile warning"><span class="label">Config</span><span class="value">departs from its intent</span><span class="sub">compared now · 2 lines differ: see Intent against what it runs below</span></a>
+      <a class="tile warning"><span class="label">Neighbours</span><span class="value">3 up · 1 not up</span><span class="sub">OSPF, BGP · read 40 s ago</span></a>
+    </div>
+    <p class="callout">The sentence and its as-of line stay first (the operator's pick, 2026-11-25); the tiles are its
+      evidence. Each tile is a value the background already holds (the reachability reader's ring, the intent state
+      the Overview already computes, the adjacencies reader's counts); nothing new is read for the page. A
+      tile links to where its question is answered: Reachable to Performance, Config to its section below, Neighbours to
+      the Neighbours view. Uptime, CPU and interfaces are not drawn: nothing holds them per device, and an uptime is a
+      device clock's word (CLAUDE.md, device clocks). The two buttons are the menu's first two rows moved out, greyed
+      with their reason as the rows were; More holds the rest, Plan a deploy and Save running config no longer in it.</p>
+    <div class="card"><h2>Intent against what it runs <span class="badge warn">departs</span></h2><p class="small faint">(as today)</p></div>
+    <div class="card"><h2>Around this device</h2><p class="small faint">as today, less Reachable and Intent state, which the tiles now draw</p></div>
+    <form class="cmdbar"><label class="mono">edge2 ›</label><input class="mono" placeholder="show ip route summary"><button class="btn">Run</button> <span class="faint">ⓘ</span></form>
+    <p class="callout">Five tabs named for the job: Overview, Configuration (today's Intent, with its Interfaces and
+      secret references), Activity (History's changes and the Logs, two views), Performance (Monitoring), Inventory
+      (NetBox). Neighbours opens from its tile, under Overview; Ask the device is the command bar at the foot of every
+      view: Run starts the read as the Ask card does and the card, reading, takes the view's place. Every old address
+      (<span class="mono">?tab=logs</span>, <span class="mono">?tab=ask</span>, …) still opens its view, under the tab
+      that holds it.</p>
+  </div>
+</div>
+
+<div class="artlabel"><strong>D. Activity: its two views, Changes and Logs; the command bar at the foot</strong></div>
+<div class="art">
+  <nav class="side"><a>Home</a><a class="on">Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a>
+    <span class="foot"></span><a>Help</a><a>Settings</a></nav>
+  <div class="main">
+    <div class="crumbs"><a>Devices</a> / edge2</div>
+    <div class="head">
+      <div><h1>edge2<span class="kind">IOS-XE · C8000V</span><span class="badge ok">Reachable</span></h1></div>
+      <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a><button class="btn">More ▾</button></div>
+    </div>
+    <nav class="tabs"><a>Overview</a><a>Configuration</a><a class="on">Activity</a><a>Performance</a><a>Inventory</a></nav>
+    <nav class="tabs sub"><a>Changes</a><a class="on">Logs</a></nav>
+    <div class="card"><h2>Logs</h2><p class="small faint">today's Logs tab, as it is</p></div>
+    <form class="cmdbar"><label class="mono">edge2 ›</label><input class="mono" placeholder="show ip route summary"><button class="btn">Run</button></form>
+  </div>
+</div>
+
+<div class="artlabel"><strong>B. Nothing read yet; a device offered no change (observe-only)</strong></div>
+<div class="art">
+  <nav class="side"><a>Home</a><a class="on">Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a>
+    <span class="foot"></span><a>Help</a><a>Settings</a></nav>
+  <div class="main">
+    <div class="crumbs"><a>Devices</a> / core3</div>
+    <div class="head">
+      <div><h1>core3<span class="kind">IOS · IOSv</span><span class="badge">not probed yet</span></h1>
+        <p class="sub"><span class="mono">192.0.2.13</span> · signs in as <span class="mono">mercury</span> · network Lab</p></div>
+      <div class="actions"><span class="btn primary" aria-disabled="true" title="Not offered: core3 is observe-only">Plan a deploy…</span><span class="btn" aria-disabled="true" title="Not offered: core3 is observe-only">Save running config</span><button class="btn">More ▾</button></div>
+    </div>
+    <nav class="tabs"><a class="on">Overview</a><a>Configuration</a><a>Activity</a><a>Performance</a><a>Inventory</a></nav>
+    <div class="tiles">
+      <a class="tile unread"><span class="label">Reachable</span><span class="value">not probed yet</span><span class="sub">the reader has no row for it</span></a>
+      <a class="tile unread"><span class="label">Config</span><span class="value">no intent committed</span><span class="sub">nothing declares what it should run</span></a>
+      <a class="tile unread"><span class="label">Neighbours</span><span class="value">not read yet</span><span class="sub">core3's neighbours have not been read yet</span></a>
+    </div>
+    <p class="callout">Never a zero or green for a value not read: the tile says what is missing, in the words its own tab
+      uses. An hour of the strip nobody probed is grey. A greyed button says why on hover, as the menu row did.</p>
+  </div>
+</div>
+
+<div class="artlabel"><strong>C. Phone: the buttons wrap under the name, the tiles stack</strong></div>
+<div class="art phone">
+  <div class="main">
+    <div class="head">
+      <div><h1>edge2<span class="badge ok">Reachable</span></h1><p class="sub"><span class="mono">192.0.2.12</span> · Lab</p></div>
+      <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a><button class="btn">More ▾</button></div>
+    </div>
+    <div class="tiles">
+      <a class="tile"><span class="label">Reachable</span><span class="value">since 3 d ago</span>
+        <span class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="missed"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></a>
+      <a class="tile warning"><span class="label">Config</span><span class="value">departs from its intent</span></a>
+      <a class="tile danger"><span class="label">Neighbours</span><span class="value">3 up · 1 not up</span></a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

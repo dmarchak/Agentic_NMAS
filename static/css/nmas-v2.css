@@ -2092,6 +2092,14 @@ button.menu-item[disabled]:hover { background: none; }
 .ifa-table { font-size: 13px; }
 .ifa-table td:first-child { white-space: nowrap; }
 .ifa-acts .op-act { display: inline-flex; margin: 0 4px 4px 0; }
+/* The admin state as one switch (the UX fork's step 8c, board device-config D): the side intent
+   declares pressed and inert, the other a button previewing THE plan that sets it. */
+.ifa-admin { white-space: nowrap; }
+.ifa-switch { vertical-align: middle; }
+.ifa-switch .seg-btn { font: inherit; font-size: 12.5px; padding: 3px 10px; border-top: 0; border-right: 0; border-bottom: 0; }
+.ifa-switch button.seg-btn { background: none; color: var(--accent-ink); cursor: pointer; }
+.ifa-switch button.seg-btn:hover { background: var(--accent-soft); }
+.ifa-switch button.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ifa-slot > td:empty { display: none; }
 .ifa-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
 .ifa-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
@@ -4445,4 +4453,84 @@ h1.simple-title { font-size: 22px; }
 .inc-autonomy[data-autonomy="AI + approval"] { border-color: var(--ai); color: var(--ai); }
 @media (max-width: 700px) {
   .inc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The UX fork's step 7a (board device-header): a device's three health tiles across the
+   Overview under its sentence, Home's tiles' look; the Reachable tile's 24 cells as Home's
+   strip draws them. The two everyday actions as buttons beside More. */
+.overview-doc > .dev-health { grid-column: 1 / -1; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .overview-doc > .dev-health { grid-template-columns: minmax(0, 1fr); } }
+.dev-health .home-tile-value { font-size: 17px; }
+.dev-health-cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px;
+  margin: 4px 0 0; }
+.dev-health-cells .strip-cell { height: 12px; }
+.dev-health-axis { display: flex; justify-content: space-between; font-size: 11px;
+  color: var(--ink-3); }
+.page-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The buttons carry their help in words (a control outside any card or menu), so a device's
+   actions take their own row under its name, one line on a desktop. */
+.dev-head { flex-wrap: wrap; row-gap: 10px; }
+.dev-head > .page-title { flex: 1 1 100%; }
+/* Steps 7b and 7c (board device-header, D): Activity's two views as a smaller tab row inside
+   its card; the command bar at the foot of every view. */
+.subtabs { margin: 0 0 10px; font-size: 13px; border-bottom: 0; }
+.cmd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0;
+  padding: 10px 0 0; border-top: 1px solid var(--line); }
+.cmd-bar-label { font-size: 13px; color: var(--ink-2); }
+.cmd-bar-input { flex: 1 1 240px; min-width: 0; }
+.cmd-bar-card { color: var(--ink-2); white-space: nowrap; }
+/* Step 7d (board device-op): an operation's card over the page, the tab behind it dimmed and
+   left as it was. Above the top bar, the menus and the phone's sidebar; under the manual's side
+   panel (60), which opens beside it. A click on the dimmed page does nothing. */
+.op-layer { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center;
+  align-items: flex-start; padding: 48px 16px 16px; background: var(--scrim); overflow-y: auto;
+  overscroll-behavior: contain; }
+.op-layer[hidden] { display: none; }
+.op-layer-body { width: min(60rem, 100%); }
+.op-layer-body > .op-card { box-shadow: var(--shadow); margin: 0; }body.op-open { overflow: hidden; }
+/* Step 8a (board device-config): committed intent as sections, the list beside the chosen
+   one; on a phone the list is a row of chips above it. */
+.intent-views { margin: 12px 0 8px; }
+.intent-secs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px;
+  align-items: start; }
+.intent-sec-list { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.intent-sec-link { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px;
+  border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.intent-sec-link:hover { background: var(--hover); color: var(--ink); }
+.intent-sec-link.on { background: var(--muted-soft); color: var(--ink); font-weight: 600; }
+.intent-sec-link.is-empty { color: var(--ink-3); }
+.intent-sec-count { color: var(--ink-3); font-weight: 400; }
+.intent-sec-h { margin: 0 0 8px; font-size: 15px; }
+.intent-sec-items { margin: 0; padding-left: 18px; }
+.intent-sec .table-scroll { max-width: 100%; overflow-x: auto; }
+/* A wide section scrolls sideways; its cells never break inside a name or an address. */
+.intent-sec .table-scroll .intent-sec-table td { white-space: nowrap; }
+/* Step 8c (board device-config E): a plain value as a field, an edited one marked until it is
+   previewed or discarded; the tray under the sections, kept in view at the page's foot. */
+.intent-field { font: inherit; font-size: 13px; min-width: 8ch; width: 100%; padding: 3px 6px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); }
+.intent-field.is-number { width: 9ch; min-width: 9ch; }
+/* In a table a field is as wide as its column lets it, which cut a description to its last
+   eleven characters (measured at 1280): text fields keep room for a sentence; the table
+   scrolls sideways. */
+.intent-sec-table input.intent-field:not(.is-number) { min-width: 22ch; }
+.intent-field.is-changed { border-color: var(--warn-line); background: var(--warn-soft); }
+.intent-tray { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 12px;
+  align-items: center; justify-content: space-between; margin-top: 12px; padding: 8px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.intent-tray[hidden] { display: none; }
+/* While the tray shows, nothing scrolled or tabbed to ends under it (a link at the foot of the
+   section list was covered, measured in Firefox at 1280 x 1000). */
+html:has(.intent-tray:not([hidden])) { scroll-padding-bottom: 96px; }
+.intent-tray-said { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.intent-tray-acts { display: inline-flex; gap: 8px; align-items: center; }
+.intent-tray-plan { margin-top: 12px; }
+@media (max-width: 640px) {
+  .intent-secs { grid-template-columns: minmax(0, 1fr); }
+  .intent-sec-list { flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .op-layer { padding: 0; }
+  .op-layer-body { min-height: 100%; background: var(--surface); }
+  .op-layer-body > .op-card { border: 0; border-radius: 0; box-shadow: none; }
 }

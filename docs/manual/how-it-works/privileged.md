@@ -3,7 +3,7 @@
 Some exec commands change a device's state, and the device rebuilds that state by itself: its
 counters count again, ARP relearns, its log buffer fills. These are Tier 2 of the command policy
 ([the command policy](show-commands#tiers)). They do not run from Show commands or Ask the
-device. Each is this operation, one device at a time, from the device page's **Actions** menu:
+device. Each is this operation, one device at a time, from the device page's **More** menu:
 **Run a privileged command…**. The agent never runs one.
 
 ![Run a privileged command: the plan refuses a command that is not offered or not yet measured, an interface the device's committed saved config does not hold, or the one carrying the address Mercury reaches it on, before anything is read; the preview reads the before-state through the reads engine, recorded; you confirm with a reason, bound to the plan; holding the device, the before-state is read again and kept, the command is sent once and only its measured prompt is answered; the after-state is read back and judged; the run is recorded, and History shows it. Rollback does not apply.](diagrams/privileged.svg)

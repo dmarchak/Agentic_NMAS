@@ -1,5 +1,6 @@
 {%- from "v2/_macros.html" import icon, info, stamp -%}
 {%- from "v2/_timeline.html" import timeline_rows, timeline_page -%}
+{%- from "v2/_activity_views.html" import activity_views -%}
 {#- The device page's History (NSOT_GUI_BRIEF 3.3; board D, signed off 2026-10-03, C369): the
     History page's timeline filtered to this device, all time: the same reader
     (history_sources.timeline) and the same drawing (_timeline.html), so one can never show what
@@ -16,6 +17,7 @@
 {%- else %}
 <section class="card history" id="history" hx-get="{{ url_for('device_v2.history', name=device.hostname, kind=kinds or None, on=on or None, before=before or None) }}"
          hx-trigger="nmas:goldens from:body, nmas:heal_decisions from:body, nmas:deploy_job from:body, nmas:restarts from:body, nmas:fault_drills from:body, nmas:acknowledgements from:body, nmas:rotation from:body, nmas:device_state from:body, nmas:inventory from:body, nmas:reveals from:body" hx-swap="outerHTML">
+{{ activity_views(device, 'history') }}
 {#- C's sentence (Stage 5 step 6): what happened last, the newest record the rows below hold
     (never a count: the rows are a page of the newest 50). -#}
 {%- set newest = (h.events or [none])[0] %}

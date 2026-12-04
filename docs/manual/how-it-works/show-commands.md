@@ -141,13 +141,13 @@ every answer is, and a line holding a credential word is masked after that word.
 **Tier 2, changes the device's state, recoverably: not here.** `clear counters`,
 `clear arp-cache`, `clear logging`, `undebug all` (and `clear ip bgp <peer> soft`, not yet
 measured). Each is the operation [Run a privileged command](privileged), one device at a time
-from its page's Actions menu: a preview of what it affects, a confirm with a reason, and a
+from its page's More menu: a preview of what it affects, a confirm with a reason, and a
 record. The refusal here says so.
 
 **Tier 3, destructive: refused.** Each refusal names the operation that does it properly, or
 says that none does:
 
-- `reload` restarts the device. Use the device page's **Actions › Reload…** ([Reload a
+- `reload` restarts the device. Use the device page's **More › Reload…** ([Reload a
   device](reload)): it shows what else goes down, judges five gates, declares the
   planned-restart window before it acts and checks the device came back.
 - `write erase`, `erase`, `delete`, `format` change or destroy the device's files or its saved

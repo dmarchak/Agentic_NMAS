@@ -122,7 +122,7 @@ class TestTheNextStep:
         page = _verify(client, monkeypatch, {"state": "seed", "adds": 0, "why": self.RAW})
         text = _text(page)
         assert ("Intent can't be checked yet: bp1's intent is its first-boot config. "
-                "Next: Actions › Start intent from saved config…") in text, text
+                "Next: More › Start intent from saved config…") in text, text
         assert 'href="/v2/device/bp1?list=probe&amp;op=seed"' in page
         notice = page[page.index('id="ob-next"'):]
         notice = notice[:notice.index("</div>")]

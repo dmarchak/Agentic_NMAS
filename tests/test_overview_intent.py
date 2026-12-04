@@ -83,7 +83,7 @@ class TestTheIntentRow:
         row = device_page.intent_check(_ref(), _dev("r6"))
         assert row["state"] == "unknown", row
         assert row["text"] == ("Intent can't be checked yet: r6's intent is its first-boot "
-                               "config. Next: Actions › Start intent from saved config…"), row
+                               "config. Next: More › Start intent from saved config…"), row
         # The control: a device with its full intent is checked as before.
         assert device_page.intent_check(_ref(), _dev("r2"))["state"] == "ok"
 

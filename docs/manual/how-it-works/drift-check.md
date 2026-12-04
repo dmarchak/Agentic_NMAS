@@ -145,7 +145,7 @@ No page reads a device to draw a drift row: every row comes from the stored run.
 
 ## Check drift now, one device {#one-device}
 
-The device page's **Actions › Check drift now…** opens a card that reads that one device now,
+The device page's **More › Check drift now…** opens a card that reads that one device now,
 the same read and comparison the scheduled run makes, of it alone: the read-only way to
 confirm a revert from the device itself. Its **Check drift now** is busy until the read
 answers, and the card says what it found: at its saved config, differing by some changed lines, or

@@ -13,6 +13,7 @@ device read is replaced.
 
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -187,11 +188,13 @@ class TestTheScreensReachIt:
     # device).
 
     def test_the_device_page_has_a_capture_button(self):
-        """v2's device page's Actions menu (today's device page's Capture as golden button
-        until it left at 7.8, P7-22)."""
+        """v2's device page's header (today's device page's Capture as golden button until it
+        left at 7.8, P7-22): a button beside More since the UX fork's step 7a, where it was a
+        row of the Actions menu."""
         menu = open(os.path.join(ROOT, "templates", "v2", "_actions_menu.html"),
                     encoding="utf-8").read()
-        assert "('Save running config', 'capture', 'saving the running config')" in menu
+        assert re.search(r'<a class="btn" data-op="capture" [^>]*>Save running config</a>'
+                         r"\{\{ how\('capture', op='saving the running config'\) \}\}", menu)
 
     def test_the_old_one_click_route_is_gone(self):
         """The one-click Save All is gone, and the capture is v2's device page's: its start

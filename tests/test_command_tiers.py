@@ -240,7 +240,7 @@ class TestTheOtherTiersAreRefusedByName:
     def test_tier_2_names_its_operation(self, cmd):
         why = _refused(cmd)
         assert "Tier 2" in why and "Run a privileged command" in why, why
-        assert "device page's Actions menu" in why and "Nothing was sent" in why, why
+        assert "device page's More menu" in why and "Nothing was sent" in why, why
 
     @pytest.mark.parametrize("cmd, words", TIER3)
     def test_tier_3_names_where_to_go(self, cmd, words):
@@ -261,7 +261,7 @@ class TestTheOtherTiersAreRefusedByName:
         until K33 (2026-10-19) found Reload on v2 since P.14 (the device page's Actions ›
         Reload…, modules/nsot/reload_op.py): it now names that control."""
         why = _refused("reload")
-        assert '"Reload…" on the device page\'s Actions menu' in why, why
+        assert '"Reload…" on the device page\'s More menu' in why, why
         assert "not on v2 yet" not in why and "today's" not in why, why
 
     @pytest.mark.parametrize("cmd, near", [("sow ip int br", "show"), ("pign 192.0.2.1", "ping"),

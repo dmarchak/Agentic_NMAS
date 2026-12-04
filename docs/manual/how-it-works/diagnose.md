@@ -1,6 +1,6 @@
 # Diagnose: a runbook's reads, ranked into hypotheses
 
-**Diagnose…** on a device's Actions menu runs one of two fixed runbooks: "an adjacency is down
+**Diagnose…** on a device's More menu runs one of two fixed runbooks: "an adjacency is down
 with both ends at intent" and "can't reach a device or an address". The same Diagnose… is on an
 alert's evidence pack (Monitoring › Alerts, above Explain) and on a can't-fix row of Needs
 attention, any tier, Never's included; each opens the device's card with its runbook and target
@@ -41,7 +41,7 @@ still refuses by name if a diagnosis starts between the card and the press.
 
 ## Where it opens from {#from}
 
-- **The device's Actions menu:** the card on its first choice.
+- **The device's More menu:** the card on its first choice.
 - **An alert's evidence pack:** an alert naming an interface opens "An adjacency is down" with
   the adjacency over that interface chosen; "Device unreachable" opens "Can't reach" on the
   first of the device's neighbours by intent, the unreachable device the target (by its
@@ -63,7 +63,7 @@ first. Nothing is read until you press **Run the diagnosis**.
    queued.
 3. `read`: both ends at once, through the reads engine, as reads of kind diagnosis: each held
    while it is read (a device another operation holds is skipped and named), masked, and a run
-   on History › Reads.
+   on Activity › Reads.
 4. `read again`: the interface counters a second time, 10 s later. The difference is the
    evidence of errors rising; counters are never cleared.
 5. `logs`: each end's configuration lines logged in the last hour, from Loki.
@@ -176,7 +176,7 @@ one recorded since the stream was lost; with none, it says so.
 
 The diagnosis is drawn in the card's place when the run ends: its headline (how many
 hypotheses, the first one's strength), each hypothesis with its layer, strength, evidence and
-what would rule it out, each piece of evidence a link to its read's run on History › Reads
+what would rule it out, each piece of evidence a link to its read's run on Activity › Reads
 (the masked answer), what was ruled out, what was not checked and why, and every step. With no
 rule firing it reads "no cause found in what Mercury reads", then the ruled-out list. It never
 guesses. **Run again…** opens the card again.

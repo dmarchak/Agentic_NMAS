@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Device operation over the page board</title>
+<!-- Board for the UX fork's step 7, slice 7d (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     a device's operation card drawn over the page, the tab it was opened from left as it was
+     behind it, as the interface proposal approved 2026-12-03 draws it ("operations as modals").
+     Artboard A: an operation's card over the page at 1280. B: the same at phone width, a sheet
+     filling the window. Self-contained: no external fonts or scripts. Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--ok:#0B6B45;--ok-soft:#E3F2EA;--warn:#8A5A00;--warn-soft:#FFF4DB;--muted-soft:#E9EBE7;--scrim:rgba(20,32,43,.4);
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;position:relative;min-height:760px}
+.art.phone{width:390px;flex-direction:column;min-height:780px}
+.side{width:200px;padding:16px 10px;border-right:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.side a{color:var(--ink-2);text-decoration:none;padding:4px 8px;border-radius:5px}
+.side a.on{background:var(--muted-soft);color:var(--ink);font-weight:600}
+.main{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.phone .main{padding:16px}
+.crumbs{font-size:12px;color:var(--ink-2)}
+h1{font-size:22px;margin:0}h1 .kind{font-size:14px;font-weight:400;color:var(--ink-2);margin-left:8px}
+h2{font-size:16px;margin:0}
+.sub{font-size:13px;color:var(--ink-2);margin:2px 0 0}
+.mono{font-family:var(--mono);font-size:12.5px}
+.faint{color:var(--ink-3)}.small{font-size:13px}
+a{color:var(--accent)}
+.badge{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:middle;background:var(--ok-soft);color:var(--ok)}
+.actions{display:flex;gap:8px;align-items:center}
+.btn{font:inherit;font-size:13px;border-radius:6px;padding:6px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);font-size:13px}
+.tabs a{padding:6px 12px;color:var(--ink-2);text-decoration:none}
+.tabs a.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.phone .tiles{grid-template-columns:1fr}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;height:56px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px;height:90px}
+.scrim{position:absolute;inset:0;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:48px 16px 16px}
+.phone .scrim{padding:0}
+.op{width:min(60rem,100%);background:var(--surface);border:1px solid var(--accent);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:16px 20px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.phone .op{border-radius:0;min-height:100%;border:0}
+.op-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.steps{display:flex;gap:6px;font-size:12px;color:var(--ink-2)}
+.steps span{padding:2px 8px;border:1px solid var(--line);border-radius:999px}
+.steps span.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.details{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+.program{font-family:var(--mono);font-size:12px;background:#F7F8F6;border:1px solid var(--line);border-radius:6px;padding:8px 10px;white-space:pre}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+.below{width:1180px;margin:8px auto 0}
+.phone-below{width:390px;margin:8px auto 30px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>A device's operation over the page (the UX fork, step 7d)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board device-op"), on the interface proposal
+the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. An operation's card over the page, the tab it was opened from left as it was behind it</strong></div>
+<div class="art">
+  <nav class="side"><a>Home</a><a class="on">Devices</a><a>Map</a><a>Incidents</a><a>Monitoring</a><a>Configuration</a><a>Activity</a><a>Services</a></nav>
+  <div class="main">
+    <div class="crumbs"><a>Devices</a> / edge2</div>
+    <h1>edge2<span class="kind">IOS-XE · C8000V</span><span class="badge">Reachable</span></h1>
+    <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a><button class="btn">More ▾</button></div>
+    <nav class="tabs"><a class="on">Overview</a><a>Configuration</a><a>Activity</a><a>Performance</a><a>Inventory</a></nav>
+    <div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    <div class="card"></div><div class="card"></div>
+  </div>
+  <div class="scrim">
+    <section class="op">
+      <div class="op-head"><h2>Save running config: edge2</h2><span class="steps"><span>Read</span><span class="on">Preview</span><span>Record</span></span></div>
+      <p class="small">Reads edge2's running config and records it as its saved config. Writes nothing to edge2: Persist is what saves to startup.</p>
+      <div class="details">▸ 3 checks passed</div>
+      <div class="program">  interface GigabitEthernet2
+-  description old uplink
++  description uplink to core1
+  …</div>
+      <div class="foot"><button class="btn primary">Record edge2's saved config</button><button class="btn">Cancel</button>
+        <span class="faint mono small">sha256 3f9a…c21e</span></div>
+    </section>
+  </div>
+</div>
+<p class="callout below">The card is the operation's card as today, every part, word and control unchanged: only
+  where it is drawn moves. It is opened by the same buttons and More's rows, and asks the same routes; the tab
+  behind it is not redrawn, so what a person was reading is there when the card closes. Cancel, and Close once a
+  result is drawn, put the tab back and close it; Escape closes it too. A click on the dimmed page does nothing, so a
+  preview is never lost to a stray click. The card scrolls inside the window when it is taller than it. "How does
+  this work?" in the card opens the manual's side panel beside it, over the dimmed page. Without a script, and at a
+  card's own address (<span class="mono">?op=…</span>, as Needs attention's rows link), the card is drawn in the
+  tab's place as before.</p>
+
+<div class="artlabel"><strong>B. Phone width: the card fills the window as a sheet</strong></div>
+<div class="art phone">
+  <div class="main">
+    <div class="crumbs"><a>Devices</a> / edge2</div>
+    <h1>edge2</h1>
+    <div class="tiles"><div class="tile"></div><div class="tile"></div></div>
+  </div>
+  <div class="scrim">
+    <section class="op">
+      <div class="op-head"><h2>Save running config: edge2</h2></div>
+      <span class="steps"><span>Read</span><span class="on">Preview</span><span>Record</span></span>
+      <p class="small">Reads edge2's running config and records it as its saved config. Writes nothing to edge2.</p>
+      <div class="details">▸ 3 checks passed</div>
+      <div class="program">  interface Gi2
+-  description old uplink
++  description uplink to core1</div>
+      <div class="foot"><button class="btn primary">Record edge2's saved config</button><button class="btn">Cancel</button></div>
+    </section>
+  </div>
+</div>
+<p class="callout phone-below">At phone width the card is the whole window, no frame; it scrolls as the page did.</p>
+</body>
+</html>

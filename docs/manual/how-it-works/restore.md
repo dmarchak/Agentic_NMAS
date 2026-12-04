@@ -9,9 +9,9 @@ and startup configuration, its saved config, and its committed intent, which mov
 
 ## The preview
 
-You start a restore from one of two places: the device page's **Actions › Restore from…**,
+You start a restore from one of two places: the device page's **More › Restore from…**,
 which opens the restore in place of the tab, listing that device's restore points (pick one,
-then **Preview** it); or [History](history) › Fleet snapshots' **Re-apply…**, which plans every
+then **Preview** it); or Configuration › [Fleet snapshots](history)' **Re-apply…**, which plans every
 device the fleet snapshot holds as one batch on its own page. Each asks the server for the one
 restore plan at that moment for those devices, and the server answers from git and the
 credential store. The preview opens no device session:

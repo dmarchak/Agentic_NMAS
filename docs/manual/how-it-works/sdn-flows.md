@@ -61,7 +61,7 @@ A refusal by the protected set is recorded for a verified person, at the preview
 confirm: who pressed and how they were verified, the switch, what was asked, and each
 protected class, protected port or VLAN, or the controller's channel that refused it. The card
 says "This refusal is recorded in History" and links it. It is a row on History under SDN flow
-operations, and History › Export counts it under protected-flow refusals. A preview needs no
+operations, and Activity › Export counts it under protected-flow refusals. A preview needs no
 sign-in, so a press by someone not signed in is refused the same way, and it is not recorded:
 the card says "This refusal is not recorded: a refusal's record is made for a verified person,
 and this request is not one. Sign in, and a refusal like this one is recorded in History."

@@ -287,7 +287,10 @@ class TestThePage:
         # tab is drawn disabled.
         tabs = html[html.index('role="tablist"'):html.index('id="tab-body"')]
         assert tabs.count('aria-disabled="true"') == 0
-        assert 'hx-get="/v2/device/r3/ask?list=Lab"' in tabs
+        # Premise corrected (the UX fork's step 7c, board device-header): Ask the device is
+        # the command bar at the foot of every view, posting to the Ask card's run.
+        assert 'hx-get="/v2/device/r3/ask' not in tabs
+        assert 'class="cmd-bar"' in html and 'hx-post="/v2/device/r3/ask?list=Lab"' in html
 
     def test_an_unknown_device_is_a_404_naming_it_and_the_list(self, lab):
         r, html = _get(lab, "/v2/device/nope")

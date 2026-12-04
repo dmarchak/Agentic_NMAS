@@ -188,14 +188,21 @@ class TestTheScreen:
         assert "10 interfaces in s1's committed intent, 2 access ports." in unescape(card)
         rows = dict(re.findall(r'<tbody data-ifa="([^"]+)">(.*?)</tbody>', card, re.S))
         acts = {n: re.findall(r'data-ifa-action="([a-z_]+)"', t) for n, t in rows.items()}
-        assert acts["GigabitEthernet1/0"] == ["description", "shut", "no_shut", "access_vlan"]
-        assert acts["GigabitEthernet0/3"] == ["description", "shut", "no_shut"]
+        # The admin state is one switch (Up | Shut) in the Admin column, before the changes
+        # (the UX fork's step 8c, board device-config D): neither declared, both sides press.
+        assert acts["GigabitEthernet1/0"] == ["no_shut", "shut", "description", "access_vlan"]
+        assert acts["GigabitEthernet0/3"] == ["no_shut", "shut", "description"]
+        for n, t in rows.items():
+            admin = re.search(r'data-ifa-admin="([a-z]+)"', t).group(1)
+            pressed = re.findall(r'class="seg-btn on" aria-current="true"[^>]*>([A-Za-z]+)<', t)
+            assert pressed == {"up": ["Up"], "shut": ["Shut"]}.get(admin, []), (n, admin, pressed)
         assert 'data-family="ipv4">10.255.1.21 255.255.255.255' in rows["Loopback0"]
         assert 'data-family="ipv6">2001:DB8:1::21/128' in rows["Loopback0"]
-        # One (i) beside each action, and the card's own "How does this work?" in words beside
-        # its heading (C503: once per card).
-        assert card.count('data-manual="plans#interface-actions"') == \
-            sum(map(len, acts.values())) + 1
+        # One (i) beside each action and one beside each row's switch, and the card's own "How
+        # does this work?" in words beside its heading (C503: once per card).
+        assert card.count('data-manual="plans#interface-actions"') == sum(
+            len([a for a in v if a not in ("shut", "no_shut")]) for v in acts.values()) + \
+            len(rows) + 1
         assert _head(host["repo"]) == before, "drawing the card commits nothing"
 
     def test_edit_description_opens_its_form_filled_from_intent(self, host):  # noqa: F811
@@ -285,8 +292,9 @@ class TestTheScreen:
             as_text=True))
         card = html[html.index("data-ifa-card"):]
         g3 = re.search(r'<tbody data-ifa="GigabitEthernet3">(.*?)</tbody>', card, re.S).group(1)
-        assert re.findall(r'data-ifa-action="([a-z_]+)"', g3) == ["description", "shut",
-                                                                  "no_shut"]
+        assert re.findall(r'data-ifa-action="([a-z_]+)"', g3) == ["no_shut", "shut",
+                                                                  "description"]
+        assert 'aria-current="true"' not in g3 and "not set" in g3, "neither side pressed"
         assert IA.SETS["shut"] in g3 and IA.SETS["no_shut"] in g3, "each says what it sets"
         # Pressing No shut (its own hx-get) draws the plan that sets no shutdown in intent.
         press = re.search(r'data-ifa-action="no_shut" hx-get="([^"]+)"', g3).group(1)
@@ -404,3 +412,54 @@ class TestTheAssistant:
         assert "Mercury does this without AI:" in html and 'value="uplink"' in html, html
         assert got["direct"]["card"] in html, "its own card id, so its Approve is its own"
         assert "History" not in html and "Was this right" not in html, "no call was made"
+
+
+FIELD = re.compile(r'<input class="intent-field[^"]*"[^>]*data-path="([^"]*)" '
+                   r'data-before="([^"]*)"[^>]*value="([^"]*)"')
+
+
+class TestTheChangesTray:
+    """The Configuration tab's changes tray (the UX fork's step 8c, board device-config E):
+    GET /v2/device/<name>/intent/changes previews THE plan an interface change previews
+    (`interface_actions.change_plan`), here on the host's committed r2, whose intent passes the
+    editor's check (the capture lab's r2 has no syslog heartbeat, so every plan on it is
+    refused at its preview)."""
+
+    def _first_text_field(self, lab):  # noqa: F811
+        html = lab["client"].get("/v2/device/r2/intent?sec=interfaces&list=Lab").get_data(
+            as_text=True)
+        for path, before, _v in FIELD.findall(html):
+            path, before = json.loads(unescape(path)), json.loads(unescape(before))
+            if isinstance(before, str) and path[-1] == "description":
+                return path, before
+        raise AssertionError("r2's Interfaces section drew no description field")
+
+    def test_the_tray_previews_the_plan_an_interface_change_previews(self, lab):  # noqa: F811
+        before_head = _head(lab["repo"])
+        path, before = self._first_text_field(lab)
+        asked = json.dumps([{"path": path, "before": before, "after": before + " (moved)"}])
+        raw = lab["client"].get("/v2/device/r2/intent/changes",
+                                query_string={"list": "Lab", "changes": asked},
+                                headers={"HX-Request": "true"}).get_data(as_text=True)
+        assert 'id="plan-card-intent-tray"' in raw and "data-holds-live" in raw, raw[:400]
+        drawn = re.search(r'name="params" value="([^"]*)"', raw)
+        assert drawn, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))[:1500]
+        hidden = json.loads(unescape(drawn.group(1)))
+        assert hidden == IA.change_plan("r2", [{"path": IA.said_path(path), "before": before,
+                                                "after": before + " (moved)"}])
+        assert _head(lab["repo"]) == before_head, "a preview commits nothing"
+
+    def test_a_refusal_is_said_in_place_naming_what_it_compared(self, lab):  # noqa: F811
+        from modules import intent_sections
+        asked = json.dumps([{"path": ["interfaces", "GigabitEthernet1", "mtu"], "before": 1500,
+                             "after": "big"}])
+        before_head = _head(lab["repo"])
+        raw = unescape(lab["client"].get("/v2/device/r2/intent/changes",
+                                         query_string={"list": "Lab", "changes": asked},
+                                         headers={"HX-Request": "true"}).get_data(as_text=True))
+        _none, why = intent_sections.tray_plan("r2", asked)
+        assert why == ("interfaces › GigabitEthernet1 › mtu takes a whole number, and “big” is "
+                       "not one")
+        assert f"No plan built:</strong> {why}." in raw, raw[:600]
+        assert "plan-card-intent-tray" not in raw and "data-holds-live" not in raw
+        assert _head(lab["repo"]) == before_head, "a refusal commits nothing"

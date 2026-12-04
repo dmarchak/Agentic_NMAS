@@ -228,7 +228,7 @@ Verify's result then names the next step. When its committed intent says more th
 masked, confirmed by its hash, verified and rolled back on failure. When its intent is still
 only its first-boot config, nothing can be compared with it yet: the result says "Intent can't
 be checked yet: <device>'s intent is its first-boot config", with the comparison's own words
-behind **Details**, and its next step, **Actions › Start intent from saved config…**, a link that opens the Seed
+behind **Details**, and its next step, **More › Start intent from saved config…**, a link that opens the Seed
 card on the device's page; the device page's Intent check says the same.
 Run [Start intent from saved config](seed) from what it runs, then deploy. When its intent is full and the device
 already runs all of it, there is nothing to deploy: write what it should run first (Intent ›

@@ -526,7 +526,7 @@ class TestDriftAsASource:
         res = A.drift_source(_status(last_run=last, last_ts=NOW - 600), now=NOW)
         rows = {r["id"].split(":", 2)[2]: r for r in res["rows"]}
         observe = rows["skipped:sw2960"]["action"]["label"]
-        assert observe == ("Save its running config from its device page (Actions › Save running config): sw2960 is "
+        assert observe == ("Save its running config from its device page (Save running config, beside its name): sw2960 is "
                            "observe-only, so the capture records what it holds as its saved config "
                            "and changes nothing on it")
         assert "Save…" not in observe and "Save…" in rows["skipped:r1"]["action"]["label"]

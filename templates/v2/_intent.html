@@ -4,7 +4,7 @@
     network's monitoring profile adds on top or the device excludes.
     Edit (a person who may commit) turns this card into H's editor in place
     (_intent_edit.html, routes/intent_v2.py). -#}
-<section class="card intent" id="intent" hx-get="{{ url_for('device_v2.intent', name=device.hostname) }}"
+<section class="card intent" id="intent" hx-get="{{ url_for('device_v2.intent', name=device.hostname, sec=(sec.key if sec else None), view=('yaml' if view == 'yaml' else None)) }}"
          hx-trigger="nmas:goldens from:body" hx-swap="outerHTML">
 <p class="tab-help">{{ info('device-page', 'intent', 'About this tab') }}</p>
   {%- if iv.state == 'unreadable' %}
@@ -66,8 +66,65 @@
   <p class="muted">Excludes the profile's {{ section }}: {{ why }}</p>
   {%- endfor %}
   {%- endif %}
+  {#- The UX fork's step 8a (board device-config): the document as sections, a list beside the
+      chosen section's table (`intent_sections`, from the masked text the YAML view draws), the
+      YAML one press away. Step 8c (board E): for a person who may commit, each plain value is
+      a field; an edit is a change in the tray below (kept per device and intent commit in the
+      tab's session, nmas_v2.js `trayEdited`), and Preview and deploy draws THE plan an
+      interface change draws under it. Edit, above, edits the whole document as before. -#}
+  {%- set sk = sec.key if sec else None %}
+  {%- macro field(c, text) -%}
+  {%- if may_edit and c.edit and not iv.bootstrap -%}
+  {%- if c.edit.kind == 'bool' -%}
+  <select class="intent-field" data-intent-field data-path="{{ c.edit.path }}" data-before="{{ c.edit.before }}" aria-label="{{ c.edit.label }}"><option value="true"{% if c.edit.before == 'true' %} selected{% endif %}>yes</option><option value="false"{% if c.edit.before == 'false' %} selected{% endif %}>no</option></select>
+  {%- else -%}
+  <input class="intent-field{{ ' is-number' if c.edit.kind == 'number' }}" type="text"{% if c.edit.kind == 'number' %} inputmode="numeric"{% endif %} autocomplete="off" data-intent-field data-path="{{ c.edit.path }}" data-before="{{ c.edit.before }}" aria-label="{{ c.edit.label }}" value="{{ text }}">
+  {%- endif -%}
+  {%- else -%}{{ text }}{%- endif -%}
+  {%- endmacro -%}
+  <nav class="tabs subtabs intent-views" role="tablist" aria-label="How {{ device.hostname }}'s intent is drawn" data-intent-views>
+    {%- for key, words in (('form', 'Sections'), ('yaml', 'YAML')) %}
+    <a role="tab" class="tab{{ ' on' if view == key }}" aria-selected="{{ 'true' if view == key else 'false' }}" href="{{ url_for('device_v2.device', name=device.hostname, tab='intent', sec=sk, view=('yaml' if key == 'yaml' else None)) }}" hx-get="{{ url_for('device_v2.intent', name=device.hostname, sec=sk, view=('yaml' if key == 'yaml' else None)) }}" hx-target="#intent" hx-swap="outerHTML" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab='intent', sec=sk, view=('yaml' if key == 'yaml' else None)) }}">{{ words }}</a>
+    {%- endfor %}
+  </nav>
+  {%- if view == 'yaml' or not secs.parts %}
+  {%- if secs.error %}<p class="muted" data-sections-error>Drawn as its YAML only: {{ secs.error }}.</p>{% endif %}
   <pre class="apply-program intent-doc">{{ iv.text }}</pre>
+  {%- else %}
+  <div class="intent-secs" data-intent-sections>
+    <nav class="intent-sec-list" aria-label="{{ device.hostname }}'s intent, by section">
+    {%- for s in secs.parts %}
+      <a class="intent-sec-link{{ ' on' if s.key == sk }}{{ ' is-empty' if s.empty }}"{% if s.key == sk %} aria-current="true"{% endif %} data-sec="{{ s.key }}" href="{{ url_for('device_v2.device', name=device.hostname, tab='intent', sec=s.key) }}" hx-get="{{ url_for('device_v2.intent', name=device.hostname, sec=s.key) }}" hx-target="#intent" hx-swap="outerHTML" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab='intent', sec=s.key) }}">{{ s.label }}<span class="intent-sec-count">{{ 'none' if s.empty else s.count }}</span></a>
+    {%- endfor %}
+    </nav>
+    <div class="intent-sec" data-sec-shown="{{ sk }}">
+      <h3 class="intent-sec-h">{{ sec.label }}</h3>
+      {%- if sec.empty %}
+      <p class="muted">None in {{ device.hostname }}'s intent.</p>
+      {%- elif sec.kind == 'table' %}
+      <div class="table-scroll"><table class="table intent-sec-table">
+        <thead><tr>{% for col in sec.columns %}<th scope="col" class="mono">{{ col }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for e in sec.entries %}<tr>{% for v in e.cells %}<td>{{ field(v, v.text) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {%- elif sec.kind == 'items' %}
+      <ul class="intent-sec-items">{% for v in sec.entries %}<li class="mono">{{ v }}</li>{% endfor %}</ul>
+      {%- else %}
+      <table class="table intent-sec-table">
+        <tbody>{% for r in sec.entries %}<tr><th scope="row" class="mono">{{ r.path }}</th><td>{{ field(r, r.value) }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {%- endif %}
+    </div>
+  </div>
+  {%- if may_edit and not iv.bootstrap %}
+  <div class="intent-tray" data-intent-tray data-host="{{ device.hostname }}" data-sha="{{ iv.commit.sha }}" hidden>
+    <p class="intent-tray-said"><strong data-tray-count></strong> <span class="muted mono small" data-tray-paths></span></p>
+    <input type="hidden" name="changes" value="" data-tray-changes>
+    <span class="intent-tray-acts"><button type="button" class="btn btn-small" data-tray-discard title="Sets every field back to what committed intent holds; nothing was changed">Discard</button><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ url_for('device_v2.intent_changes', name=device.hostname) }}" hx-include="[data-tray-changes]" hx-target="#intent-tray-plan" hx-swap="innerHTML" hx-disabled-elt="this" title="Previews the plan: one intent change holding the tray's changes, then its deploy; nothing changes until you approve it"><span class="op-idle">Preview and deploy</span><span class="op-busy">Previewing…</span></button>{{ how('plans', 'intent-changes', compact=True, op='a change to intent') }}</span></span>
+  </div>
+  <div id="intent-tray-plan"></div>
+  {%- endif %}
+  {%- endif %}
   {%- if secrets and not iv.bootstrap %}{% with c=secrets %}{% include "v2/_intent_secrets.html" %}{% endwith %}{% endif %}
   {%- endif %}
-  {%- if iv.bootstrap %}<p class="muted">Bootstrap intent is not edited: Actions › Start intent from saved config… gives {{ device.hostname }} its first full intent.</p>{% elif not may_edit %}<p class="muted">Editing intent needs a verified person who may commit it.</p>{% endif %}
+  {%- if iv.bootstrap %}<p class="muted">Bootstrap intent is not edited: More › Start intent from saved config… gives {{ device.hostname }} its first full intent.</p>{% elif not may_edit %}<p class="muted">Editing intent needs a verified person who may commit it.</p>{% endif %}
 </section>

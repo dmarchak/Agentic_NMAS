@@ -1557,12 +1557,21 @@ class _DevicePage:
         self.b.wait_for(f"return ({cond}) && {_DEVICE_SETTLED}", timeout)
 
     def swap(self, url, until, method="GET", values=None, timeout=30):
-        """The control's own request into the tab's place (`#tab-body`), as its hx-get does."""
-        self.b.js("var t = document.getElementById('tab-body'); var m = "
-                  "document.createElement('i'); m.id = 'shot-marker'; t.appendChild(m); "
+        """The control's own request into the tab's place (`#tab-body`), as its hx-get does. An
+        operation's card is drawn over the page instead (the UX fork's step 7d, `#op-layer`),
+        so a marker in each place says the answer is drawn when either is replaced."""
+        self.b.js("var places = [document.getElementById('tab-body'), "
+                  "document.querySelector('#op-layer > .op-layer-body')];"
+                  "window.nmasShotMarkers = 0;"
+                  "places.forEach(function (t) { if (!t) return; var m = "
+                  "document.createElement('i'); m.className = 'shot-marker'; t.appendChild(m);"
+                  " window.nmasShotMarkers += 1; });"
                   "htmx.ajax(arguments[0], arguments[1], {target: '#tab-body', swap: "
                   "'innerHTML', values: arguments[2] || {}}); return 1", method, url, values)
-        self.until(f"!document.getElementById('shot-marker') && ({until})", timeout)
+        self.until("document.querySelectorAll('.shot-marker').length < window.nmasShotMarkers"
+                   f" && ({until})", timeout)
+        self.b.js("document.querySelectorAll('.shot-marker').forEach(function (m) { m.remove(); });"
+                  "return 1")
 
     def click(self, css, until, timeout=30):
         self.b.js("var e = document.querySelector(arguments[0]); e.scrollIntoView("
@@ -1669,6 +1678,96 @@ def test_device_page(tmp_path, monkeypatch):
             with _DevicePage(served, width, scale) as p:
                 p.open("/v2/device/r2")
                 p.shot("device-planned")
+
+
+def test_device_header(tmp_path, monkeypatch):
+    """The UX fork's step 7, slices 7a to 7c (C4452): board device-header (docs/boards/
+    device-header.html, copied into NMAS_BOARDS_DIR; artboards A to D) beside r2's page on
+    test_capture's lab, its last 24 hours held by the reachability reader (a missed hour and a
+    down one) and its adjacencies (two up, one down): the Overview's tiles, the header's
+    buttons and More, Activity with its two views, and the Ask card opened from the command
+    bar, at 1280 and at phone width; slice 7d's board device-op beside an operation's card
+    drawn over the page; and step 8's board device-config beside Configuration's sections,
+    Interfaces chosen, and a field edited with the changes tray at the foot (8c, E)."""
+    from tests import browser
+    from tests import test_device_capture_v2 as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _device_fx(T.lab, tmp_path, monkeypatch)
+    _device_boards([("device-header", "device-header.html", 1280, 1.0),
+                    ("device-header", "device-header.html", 390, 2.0),
+                    ("device-op", "device-op.html", 1280, 1.0),
+                    ("device-op", "device-op.html", 390, 2.0),
+                    ("device-config", "device-config.html", 1280, 1.0),
+                    ("device-config", "device-config.html", 390, 2.0)])
+    from modules import device_page, neighbours
+
+    now = time.time()
+    iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - s))  # noqa: E731
+    shape = {"o": "720", "m": "720.2.0", "d": "720.40.37"}
+    row = {"answering": True, "last_result": "answered", "since": iso(5 * 3600),
+           "checked_at": iso(20), "list": "Default",
+           "hours": {"hour": int(now // 3600) * 3600,
+                     "cells": " ".join(shape[c] for c in "o" * 14 + "dm" + "o" * 8)}}
+
+    class _Every(dict):
+        def __bool__(self):
+            return True
+
+        def get(self, key, default=None):
+            return row
+
+    cached = device_page._cached
+    monkeypatch.setattr(device_page, "_cached", lambda reader, *a, **k: (
+        ({"devices": _Every()}, iso(20), "") if reader == "reachability"
+        else cached(reader, *a, **k)))
+    held = []
+    monkeypatch.setattr(neighbours, "held_view", lambda ref, dev: held.append(
+        dev.get("hostname", "")) or {
+        "device": dev.get("hostname", ""), "errors": [], "configured": True,
+        "protocols": [{"proto": "ospf", "words": "OSPF", "rows": []},
+                      {"proto": "bgp", "words": "BGP", "rows": []}],
+        "counts": {"up": 2, "down": 1, "not_seen": 0, "unexpected": 0},
+        "held": {"state": "held", "at": iso(60)}})
+    tiles = "!!document.querySelector('[data-device-health]')"
+    import app as A
+    with browser.Served(A.app) as served:
+        for width, scale in ((1280, 1.0), (390, 2.0)):
+            with _DevicePage(served, width, scale) as p:
+                p.open("/v2/device/r2")
+                p.until(tiles)
+                p.shot("device-header")
+                # 7d (board device-op): an operation's card over the page, Declare a fault
+                # drill…'s, which reads and sends nothing (Save running config's starts a
+                # read, whose job this lab leaves failed in the top bar).
+                p.menu()
+                p.click('.page-actions .menu-item[data-op="fault-drill"]',
+                        "!document.getElementById('op-layer').hidden && "
+                        "!!document.querySelector('#op-layer #device-op:not([aria-busy])')")
+                p.shot("device-op")
+                p.click('#op-layer #device-op button[hx-target="#tab-body"]',
+                        "document.getElementById('op-layer').hidden")
+                p.menu()
+                p.shot("device-header-more")
+                p.open("/v2/device/r2?tab=logs")
+                p.until("!!document.querySelector('#tab-body #logs')")
+                p.shot("device-header-activity")
+                # 8a (board device-config): Configuration's sections, Interfaces chosen.
+                p.open("/v2/device/r2?tab=intent&sec=interfaces")
+                p.until("!!document.querySelector('[data-sec-shown=\"interfaces\"]')")
+                p.shot("device-config")
+                # 8c (board device-config E): a field edited, the changes tray at the foot.
+                p.b.type('[data-intent-field][data-path*="description"]', " x")
+                p.until("!document.querySelector('[data-intent-tray]').hidden")
+                p.shot("device-config-tray")
+                p.click("[data-tray-discard]",
+                        "document.querySelector('[data-intent-tray]').hidden")
+                p.click("form.cmd-bar .cmd-bar-card",
+                        "!!document.querySelector('#tab-body #ask')")
+                p.shot("device-header-ask")
+    # The tiles drew the adjacencies Mercury holds for r2, on each width's Overview.
+    assert held and set(held) == {"r2"}, held
 
 
 def test_device_deploy(tmp_path, monkeypatch):

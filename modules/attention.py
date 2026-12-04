@@ -1602,7 +1602,7 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             d.get("reason") or "no reason recorded",
             # An observe-only device's first golden is a capture and nothing else: Save…
             # also writes its startup configuration, which observe refuses.
-            {"label": f"Save its running config from its device page (Actions › Save running config): {d['hostname']} "
+            {"label": f"Save its running config from its device page (Save running config, beside its name): {d['hostname']} "
                       "is observe-only, so the capture records what it holds as its saved config "
                       "and changes nothing on it",
              "href": "/v2/devices?" + urlencode({"state": "no_golden", "list": lst})}
@@ -1610,7 +1610,7 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             # C1153: v2's way, never today's index's no-golden capture scope. Devices filtered
             # to the state "no golden" lists every device without one; ticked, Actions › Save
             # records each as golden (and saves it to startup).
-            {"label": "Save its running config from its device page (Actions › Save running config), or on Devices "
+            {"label": "Save its running config from its device page (Save running config, beside its name), or on Devices "
                       "choose the state \"no saved config\", tick the devices and choose Actions › "
                       "Save…",
              "href": "/v2/devices?" + urlencode({"state": "no_golden", "list": lst})}

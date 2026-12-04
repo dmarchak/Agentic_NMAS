@@ -2984,6 +2984,140 @@
     }
   }
 
+  /* AN OPERATION OVER THE PAGE (the UX fork's step 7d, board device-op, docs/boards/
+     device-op.html): a device's operation card (`id="device-op"`), asked by a person into the
+     tab's place (`#tab-body`), is drawn in the page's layer (`#op-layer`, templates/v2/
+     device.html) instead, the tab left as it was behind it. The card's routes, targets and
+     answers without script are unchanged: only where the script draws it moves. A person's
+     own swap into the tab's place that is not a card (the card's Cancel or Close, which put
+     the tab back, a tab, the command bar) closes the layer, and so does Escape; a live redraw
+     of the tab neither opens nor closes it. Not a modal <dialog>: the manual's side panel
+     ("How does this work?" in the card) opens beside it, which showModal() would hold inert. */
+  var OP_CARD = /\sid="device-op"/;
+
+  function opLayer() {
+    var layer = root.document.getElementById('op-layer');
+    return layer && layer.firstElementChild ? layer : null;
+  }
+
+  function opIntoLayer(e) {
+    var d = e.detail || {}, layer = opLayer();
+    if (!layer || !d.target || d.target.id !== 'tab-body' || !d.shouldSwap || isLiveUpdate(d)) return;
+    if (OP_CARD.test(d.serverResponse || '')) {
+      d.target = layer.firstElementChild;
+      if (layer.hidden) openOpLayer(layer, askedBy(d, e));
+    } else if (!layer.hidden) {
+      closeOpLayer(layer, false);
+    }
+  }
+
+  function openOpLayer(layer, by) {
+    // The control that asked: a row of More closes with its menu, so the focus goes back to
+    // More's own button.
+    var wrap = by && by.closest ? by.closest('.menu-wrap') : null;
+    layer.nmasOpener = (wrap && wrap.querySelector('button')) || by;
+    layer.hidden = false;
+    root.document.body.classList.add('op-open');
+  }
+
+  function closeOpLayer(layer, refocus) {
+    layer.hidden = true;
+    layer.firstElementChild.innerHTML = '';
+    root.document.body.classList.remove('op-open');
+    var opener = layer.nmasOpener;
+    layer.nmasOpener = null;
+    if (refocus && opener && opener.isConnected && opener.focus) {
+      try { opener.focus({preventScroll: true}); } catch (x) { opener.focus(); }
+    }
+  }
+
+  /* The card drawn in the layer has the focus, on its title, so a keyboard and a reader start
+     there; and again when a redraw inside it took the focused part away (a card that loads
+     replaces itself), never when the person has moved it elsewhere (the manual's panel). */
+  function opLayerDrawn(e) {
+    var layer = opLayer();
+    if (!layer || layer.hidden || !e.target || !layer.contains(e.target)) return;
+    var title = layer.querySelector('#op-title'), at = root.document.activeElement;
+    var lost = !at || at === root.document.body;
+    if (!title || (at && layer.contains(at))) return;
+    if (e.target !== layer.firstElementChild && !lost) return;
+    title.setAttribute('tabindex', '-1');
+    try { title.focus({preventScroll: true}); } catch (x) { title.focus(); }
+  }
+
+  /* Escape closes the layer, after anything open over or inside it has taken it: a modal
+     (its own Escape), a menu drawn as <details data-close-outside>. */
+  function opLayerEscape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var layer = opLayer();
+    if (!layer || layer.hidden) return;
+    if (root.document.querySelector('dialog[open], details[data-close-outside][open]')) return;
+    closeOpLayer(layer, true);
+  }
+
+  /* The Configuration tab's changes tray (the UX fork's step 8c, board device-config E). Each
+     field of a section holds what committed intent holds (`data-before`, JSON); an edit is a
+     change {path, before, after}, kept in this tab's session under the device and the intent
+     commit the fields were drawn from, so it survives choosing another section (which draws
+     the tab again) and is forgotten once intent moves on. The tray says how many and which,
+     and carries them as the `changes` its Preview and deploy sends. Nothing here posts. */
+  function trayOf() { return root.document.querySelector('[data-intent-tray]'); }
+  function trayKey(t) { return 'nmas-intent-tray:' + t.dataset.host + ':' + t.dataset.sha; }
+  function trayRead(t) {
+    try { return JSON.parse(root.sessionStorage.getItem(trayKey(t)) || '[]') || []; }
+    catch (x) { return []; }
+  }
+  function trayWrite(t, list) {
+    try {
+      if (list.length) root.sessionStorage.setItem(trayKey(t), JSON.stringify(list));
+      else root.sessionStorage.removeItem(trayKey(t));
+    } catch (x) { /* a full or refused store: the tray still draws this page's edits */ }
+  }
+  function fieldText(v) { return String(v); }
+  function trayDraw() {
+    var t = trayOf();
+    if (!t) return;
+    var list = trayRead(t), byPath = {};
+    list.forEach(function (c) { byPath[JSON.stringify(c.path)] = c; });
+    root.document.querySelectorAll('[data-intent-field]').forEach(function (f) {
+      var c = byPath[JSON.stringify(JSON.parse(f.dataset.path))];
+      var before = fieldText(JSON.parse(f.dataset.before));
+      if (c && f.value !== c.after) f.value = c.after;
+      var changed = !!c && c.after !== before;
+      f.classList.toggle('is-changed', changed);
+      if (changed) f.title = 'was “' + before + '”'; else f.removeAttribute('title');
+    });
+    var n = list.length;
+    t.hidden = !n;
+    t.querySelector('[data-tray-count]').textContent = n + (n === 1 ? ' change' : ' changes');
+    t.querySelector('[data-tray-paths]').textContent =
+      list.map(function (c) { return c.path.join('.'); }).join(', ');
+    t.querySelector('[data-tray-changes]').value = JSON.stringify(list);
+  }
+  function trayEdited(e) {
+    var f = e.target && e.target.closest ? e.target.closest('[data-intent-field]') : null;
+    var t = f && trayOf();
+    if (!t) return;
+    var path = JSON.parse(f.dataset.path), before = JSON.parse(f.dataset.before);
+    var key = JSON.stringify(path);
+    var list = trayRead(t).filter(function (c) { return JSON.stringify(c.path) !== key; });
+    if (f.value !== fieldText(before)) list.push({path: path, before: before, after: f.value});
+    trayWrite(t, list);
+    trayDraw();
+  }
+  function trayDiscarded(e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-tray-discard]') : null;
+    var t = b && trayOf();
+    if (!t) return;
+    trayWrite(t, []);
+    root.document.querySelectorAll('[data-intent-field]').forEach(function (f) {
+      f.value = fieldText(JSON.parse(f.dataset.before));
+    });
+    var plan = root.document.getElementById('intent-tray-plan');
+    if (plan) plan.textContent = '';
+    trayDraw();
+  }
+
   function modalClicked(e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
@@ -3150,6 +3284,7 @@
       drawDeploys(root.document);
       applyRemembered(root.document);
       applySorted(root.document);
+      trayDraw();
       root.setInterval(function () { drawLive(); catchUpInFlight(); drawBadge(); releaseHeld(); drawStale(); }, 1000);
       root.setInterval(function () { drawAges(); }, 15000);
     });
@@ -3161,6 +3296,14 @@
     root.document.addEventListener('input', drawDeployOf);
     root.document.addEventListener('htmx:beforeRequest', replanStops);
     root.document.addEventListener('change', drawDeployOf);
+    // Step 7d: Escape is heard before the menus close on it (the layer's swap hook is below,
+    // after the holds).
+    root.document.addEventListener('htmx:afterSettle', opLayerDrawn);
+    root.document.addEventListener('keydown', opLayerEscape);
+    root.document.addEventListener('input', trayEdited);
+    root.document.addEventListener('change', trayEdited);
+    root.document.addEventListener('click', trayDiscarded);
+    root.document.addEventListener('htmx:afterSettle', trayDraw);
     root.document.addEventListener('htmx:beforeSwap', rememberOpen);
     root.document.addEventListener('htmx:beforeRequest', noteAsked);
     root.document.addEventListener('htmx:beforeRequest', markTab);
@@ -3204,7 +3347,10 @@
     root.document.addEventListener('htmx:afterRequest', releaseSubmitter);
     root.document.addEventListener('htmx:beforeSwap', neverSilent);
     root.document.addEventListener('htmx:beforeSwap', holdWhileEditing);  // after: the last word on a swap
-    root.document.addEventListener('htmx:beforeSwap', mergeLive);         // a swap the holds let through merges
+    // Step 7d: a person's operation card goes to the layer over the page once the holds and
+    // an error's answer have had their say (a live redraw is never moved).
+    root.document.addEventListener('htmx:beforeSwap', opIntoLayer);
+    root.document.addEventListener('htmx:beforeSwap', mergeLive);        // a swap the holds let through merges
     root.document.addEventListener('htmx:afterSwap', captureSwapped);
     root.document.addEventListener('click', answersSeen, true);  // before the press's own swap
     root.document.addEventListener('input', answersSeen, true);

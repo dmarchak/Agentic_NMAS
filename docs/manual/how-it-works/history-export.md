@@ -1,6 +1,6 @@
-# History › Export: the two logs
+# Activity › Export: the two logs
 
-History › Export downloads two logs of what Mercury already records, for a report such as a
+Activity › Export downloads two logs of what Mercury already records, for a report such as a
 lab's: **the call and cost log**, every AI call and what it cost, and **the false-positive and
 failure log**, where the AI layer was wrong or the network's automation failed, and what was
 done about it. Each is a CSV or a JSON file for one network or every network, over whole days

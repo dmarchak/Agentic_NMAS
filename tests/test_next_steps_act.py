@@ -63,8 +63,9 @@ OPENERS = {
     # The v2 device page's intent editor, open (C569: Capture's "Edit intent…" opened today's).
     "intent_edit": ("document.querySelector('#intent-form #ie-text') && /Editing r2's intent/"
                     ".test(document.getElementById('ed-h').textContent)"),
-    # The v2 device page's Intent tab (a seed's next step: read what was committed).
-    "intent_tab": ("document.querySelector('[role=tab].on') && /Intent/"
+    # The v2 device page's Intent tab (a seed's next step: read what was committed), drawn
+    # under the tab named Configuration since the UX fork's step 7b (`device_v2.BAR`).
+    "intent_tab": ("document.querySelector('[role=tab].on') && /Configuration/"
                    ".test(document.querySelector('[role=tab].on').textContent) && "
                    "document.querySelector('#tab-body')"),
     # The v2 device page's Persist card (C541: a rotation left unpersisted, on its result card

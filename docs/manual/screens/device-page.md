@@ -9,14 +9,21 @@ shown, the page says which other network holds it, with the link, or lists each 
 does; an address that names a network where the name is not says only that. Its title names
 the device and, beside it, its platform in words and its model (hover either for where it came
 from); under the title, its address, the account the tool signs in as and its network.
-Actions lists the operations on the device.
+Beside them, the two everyday actions as buttons, and **More** for the rest.
 
 ## Actions {#actions}
 
-Everything is under **Actions**, one menu, Plan a deploy first: Plan a deploy, Save running config,
-Start intent from saved config, Restore from, Remove lines,
+The two everyday actions are buttons beside the device's name: **Plan a deploy…** and **Save
+running config**. Everything else is under **More**, one menu: Start intent from saved config,
+Restore from, Remove lines,
 Revert intent, Retry rolled-back change, Rotate credential, Persist, Run a privileged command,
-Reload and Retire. Every action runs here: the menu holds its items and nothing else. Revert
+Reload and Retire. Every action runs here: the menu holds its items and nothing else, and a
+button is offered or greyed by the same rules as a menu item. An action's card opens over the
+page, the tab you were reading dimmed behind it and left as it was; its **Cancel**, or
+**Close** once its result is drawn, puts the page back, and so does Escape. A click on the
+dimmed page does nothing, so a preview is never lost to a stray click. A card opened from its
+own address (a Needs attention row's link, or a page reopened on a running operation) is drawn
+in the tab's place. Revert
 intent and Retry rolled-back change are offered only while a rollback blocks a change on the
 device; an item that is not offered is greyed and says why in a few words on hover. **While
 a run holds the device** (a deploy, a heal, a rotation, a re-subscribe, anything that takes
@@ -47,7 +54,7 @@ still true against intent, and what to do next. **Persist and Rotate run here to
 [Restore and re-apply a fleet snapshot](restore), [Revert or retry after a rollback](revert-retry),
 [Run a privileged command](privileged), [Reload a device](reload), [Retire a device](retire).
 
-A device whose SSH host key changed has its new key accepted on its page: **Accept new host key…** on the Actions menu,
+A device whose SSH host key changed has its new key accepted on its page: **Accept new host key…** on the More menu,
 offered only while {{product}} holds a key the device answered with and it refused (otherwise
 it says why), Needs attention's row, and a Reload's **Review the new key** each open the
 new-key card in place of the tab ([Accept a device's new SSH host key](rekey)). A device whose last reload ended not
@@ -75,15 +82,33 @@ when each says so). It moves with them. Under it, one quiet line says how old it
 are: when reachability was last checked and when what the device runs was last measured (or
 that neither has happened yet); hover either for its exact time.
 
+Then three **health tiles**, each a value the background already holds, each a link to where
+its question is answered:
+
+- **Reachable**: whether it answers and since when, and its last 24 hours, a cell an hour, as
+  on Home's strip (green every probe answered, amber a probe missed under its threshold, red
+  not answering, grey nobody probed that hour); hover a cell for its count, the value for the
+  last probe's result. It opens the Monitoring tab.
+- **Config**: how it stands against its intent, the Intent check's answer now ("compared now",
+  with the lines that differ counted) before the last measurement's; when the two differ it
+  says the state the Devices list shows until a save measures it again. It opens Intent
+  against what it runs, below.
+- **Neighbours**: how many adjacencies its intent implies are up, and how many are not, by
+  protocol, as the Neighbours tab draws them, which it opens.
+
+A tile whose value is not read yet says what is missing, never a zero. Uptime, CPU and the
+interfaces are not drawn: nothing holds them per device, and a device's uptime is its own
+clock's word.
+
 Under them, across the tab, **Intent against what it runs**: the **Intent** check (below) as a
 section of its own, its answer beside the heading (**matches**, **departs** or **not known**),
 then the check's words, the lines that differ, and, for a drifted device, what to do. It is drawn
 there once; the other checks follow under **Checks**.
 
-What the tool knows about the device, each fact with where it came from: its last saved config, its
-intent state (the state the Devices list shows for it, from its last measurement, or "intent
-changed since measured" when its intent, the profile or the template library has moved since),
-whether it is answering, the monitoring profile it inherits, and its checks: **Since last
+What the tool knows about the device, each fact with where it came from: its last saved config,
+its committed intent, the monitoring profile it inherits, when it was last measured (its intent
+state, "intent changed since measured" when its intent, the profile or the template library has
+moved since, and whether it answers are the tiles above), and its checks: **Since last
 capture** (the drift check's), **Intent** (whether its saved config matches its intent now), **Reboot-safe** (whether the hourly
 startup check found its startup config carrying its credential, or, when a Persist or save read
 startup back after that check's run, what that read-back found, naming both and their times), **Credential** (how long since
@@ -122,7 +147,7 @@ reason: whether the device is at its saved config is then not known, which is ne
   Logs tab has every line.
 - **What to do**: keep it (**Save running config**, its saved config becomes what it runs), put intent back
   (**Plan a deploy…**) or remove lines (**Remove lines…**), each opening the device
-  page's own card as the Actions menu does. A deploy is planned against the saved config, and a
+  page's own card as its buttons and More menu do. A deploy is planned against the saved config, and a
   drifted device has moved since it, so capture first: a deploy planned before is refused at
   apply with nothing sent ([Deploy a change](deploy), [Save running config and Save all configs](capture),
   [Remove lines](removal)).
@@ -144,7 +169,10 @@ the device's own self-signed certificate. A class explains a difference and neve
 departure until the saved config matches intent. Whether a VTP switch has a VLAN is read with
 `show vlan id <N>` in [Show commands](show-commands).
 
-## Intent {#intent}
+## Configuration {#intent}
+
+The **Configuration** tab (its address still `?tab=intent`) holds the device's intent, its
+interfaces and its secret references.
 
 The device's intent as committed (a file edited on the host but never committed is never
 drawn), its last intent commit, and what the monitoring profile adds. **Edit** opens the
@@ -153,6 +181,20 @@ would send, the lines the template does not model with a tick to acknowledge eac
 commit with your reason. Nothing is sent to the device until you plan a deploy. A device whose
 intent is only onboarding's bootstrap has no Edit: seed it first. See
 [Edit a device's intent](edit-intent).
+
+**Sections and YAML.** The document is drawn by section: a list of its sections on the left,
+each with how many entries it holds ("none", greyed and listed after the rest, when it is
+empty), and the chosen one on the right. The document's top-level values (its hostname, platform and the rest) are the first
+section, **Device**. A section that is a list of entries, such as Interfaces or Users, is a
+table, a row per entry, its name first, scrolling sideways when wide; a section of settings, such as Routing, is a row per setting, named by
+its path (`ospf.process_id`); a list of values, such as NTP servers, a row each. A value that
+holds more than one thing says what it holds ("2 items"). **YAML**, beside **Sections**, draws
+the document itself. A section and the YAML view each have their own address, so a link opens
+them. Both are drawn from the same masked document. For a person who may commit intent, each
+plain value in **Sections** is a field: an edit goes in the **changes tray** at the foot of
+the tab, and **Preview and deploy** draws the plan that changes intent and deploys it (its
+"How does this work?" opens the plans page's part on the tray). **Edit** edits the whole
+document as YAML.
 
 **Where each value comes from.** When the network has committed shared settings the device
 takes (the network's, and each site's, role's and tag's its inventory gives it, merged in
@@ -206,7 +248,10 @@ read-only account (`read-account:profile:<profile>`): its name and password are 
 set on Credentials, one for every device ([the read-only account](credentials#read-account)).
 See [Set a secret reference's value](set-secret-value).
 
-## History {#history-tab}
+## Activity: Changes {#history-tab}
+
+The **Activity** tab holds two views, chosen at its top: **Changes**, this section (its
+address `?tab=history`), and **Logs** (`?tab=logs`, below).
 
 The tab opens with one sentence: the device's newest record, when and what (its newest of the
 kind chosen, when one is). Under it, the History page's timeline filtered to this device, over
@@ -295,7 +340,9 @@ expected · edge1 reloading · back by ~…", linked to edge1's page; still down
 red, "Not reachable · overdue after edge1's reload". The states are the Devices list's
 ([Under a planned operation](devices#planned)).
 
-## Monitoring {#monitoring-tab}
+## Performance {#monitoring-tab}
+
+The **Performance** tab (its address still `?tab=monitoring`).
 
 What the device is monitored by, and its dashboard. **Monitored by** opens with its answer:
 that the device is configured for everything the network uses; or, when the network's
@@ -316,7 +363,9 @@ that reason instead, the query on hover. A range longer than the live store keep
 default) is read from the history store when one is set (Thanos, for example), and each panel's
 foot line says so; with none set, such a range is refused, naming the setting.
 
-## Logs {#logs-tab}
+## Activity: Logs {#logs-tab}
+
+Activity's second view, **Logs** (`?tab=logs`).
 
 The device's syslog for the last 24 hours, from Loki. Heartbeats are folded into a count; an
 error that names the heartbeat is still listed. Identical lines next to each other (the same
@@ -335,7 +384,9 @@ Which of Loki's jobs holds the syslog is read from Loki, never set: every job wh
 a device's syslog form (its own name, its time and a mnemonic) in the last 24 hours, asked at
 most once an hour. When no job holds one, the tab says so in place of the lines.
 
-## NetBox {#netbox-tab}
+## Inventory {#netbox-tab}
+
+The **Inventory** tab (its address still `?tab=netbox`): the device as NetBox records it.
 
 The device's NetBox record, and who owns it: {{product}} created it, {{product}} adopted it, or a
 person's. {{product}}'s recorded writes to it are listed, and **Open in NetBox** opens the
@@ -372,6 +423,8 @@ you approve.
 
 ## Neighbours {#neighbours}
 
+Opened by the Overview's **Neighbours** tile (`?tab=neighbours`), under the Overview tab.
+
 The routing adjacencies the network's committed intent implies for this device, against what
 Prometheus last read from its routing tables (OSPF, OSPFv3, BGP): up, down with its state,
 unexpected, or not measured. RIP and RIPng keep no neighbour table, so their rows come from
@@ -403,6 +456,13 @@ time: the last good report, never shown as what the device holds now. Needs atte
 the same on a link it judged from such a report.
 
 ## Ask the device {#ask-the-device}
+
+**The command bar** at the foot of every view ("<device> ›", a command, **Run**) asks the
+device without leaving the page: Run starts the read as the card below does, and the card,
+reading, takes the view's place. A command that needs a reason, or that the policy refuses,
+answers in the card, with its reason field or the refusal. **Saved sets and recent reads**,
+beside Run, opens the card without running anything (its address `?tab=ask`, under the
+Overview tab).
 
 Ask the device a Tier 1 command and read its answer here: a `show`, a bounded `ping` or
 `traceroute`, `dir` or `more` of its own storage, `verify /md5`, a `send log` line, or a

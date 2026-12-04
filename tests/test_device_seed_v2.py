@@ -75,7 +75,9 @@ class TestTheMenu:
         assert 'hx-get="/v2/device/r2/seed?back=overview&amp;list=Lab"' in menu
         assert "manage_device" not in menu.split("Start intent from saved config")[0][-400:]
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
-        assert labels[:4] == ["Plan a deploy…", "Save running config", "Start intent from saved config…", "Restore from…"], labels
+        # Premise corrected (the UX fork's step 7a): Plan a deploy… and Save running config
+        # are buttons beside More now, so the menu begins at Start intent.
+        assert labels[:2] == ["Start intent from saved config…", "Restore from…"], labels
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu

@@ -97,7 +97,7 @@ Open a line for the full record underneath. It shows:
   call), or **refused** or **failed** with the reason, drawn in danger. The answer's text is not
   here: the bytes that left the host are the second call's prompt, under **Show the prompt and
   the answer** on that call. **Open pass 1's call**, **Open pass 2's call** and **Open the read
-  on History › Reads** open the two calls and the read itself. A **Show commands** row of such a
+  on Activity › Reads** open the two calls and the read itself. A **Show commands** row of such a
   read says whom each device signed in as;
 - for a **Show commands** row, a run a person (or the agent, for a person) asked. A read an
   operation or a heal made as part of its own run is not a row: it is in that operation's
@@ -611,5 +611,5 @@ in it says so, and its files still download, saying none. A record that cannot b
 said on the card and in the file, never a shorter log. The cards redraw when an AI call, an
 SDN record or an answer said wrong is recorded; a refusal by the protected set is counted
 when the tab is next opened. Nothing is written. See
-[History › Export: the two logs](history-export).
+[Activity › Export: the two logs](history-export).
 

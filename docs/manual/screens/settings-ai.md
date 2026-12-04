@@ -41,7 +41,7 @@ The second card, **AI troubleshooting**, holds every network's defaults:
   asks of a device sign in exactly as Show commands does, through the same protections (a read
   of one of the AI's command families, held whole by Mercury's allowlist, its addresses and
   interfaces checked against the device's
-  saved config and intent, each read on History › Reads with whom it signed in as); or **The read-only
+  saved config and intent, each read on Activity › Reads with whom it signed in as); or **The read-only
   account (hardened)**, in which they sign in as the device's read-only account
   ([Credentials](credentials#read-account)) and a device without one is refused by name. The
   read-only account is offered only while every device holds it and its newest probe passed:

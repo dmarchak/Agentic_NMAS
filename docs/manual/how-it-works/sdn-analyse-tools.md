@@ -32,7 +32,7 @@ same snapshot, the card compares them. Nothing is sent to a switch.
    [A flow-table trace](sdn-trace) does, and says how the packet ends and which evidence ids
    it passed. A switch whose table the snapshot holds only part of is walked over what it
    holds, and the answer says so. Every answer is masked, cut to 4 KiB, and written to the send
-   log before anything of it is sent (History › Reads).
+   log before anything of it is sent (Activity › Reads).
 5. `second`: a second recorded call with the reads, which cannot ask again. It is sent only
    within the AI gateway's caps and the loop's own total, at most 80,000 tokens over both calls
    by the gateway's over-estimate; past it, the first answer stands and the card says why.

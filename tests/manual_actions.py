@@ -54,6 +54,8 @@ def how_calls(text: str) -> list:
 
 #: (template, the control's label) -> why it starts no operation.
 NOT_AN_OPERATION = {
+    ("_intent.html", "Discard"): "sets the changes tray's fields back to what committed intent "
+                                 "holds, in the browser; nothing is sent or changed",
     ("_fleet.html", "Dashboard"): "chooses which dashboard to draw",
     ("_monitoring.html", "Dashboard"): "chooses which dashboard to draw",
     ("_macros.html", "Apply"): "applies a time range to the charts (range_controls)",
@@ -350,7 +352,7 @@ NOT_AN_OPERATION = {
                                      "shown and draws them under it (15.14 part B)",
     ("_history.html", "Go"): "starts a device's History tab at the end of the day chosen, a "
                              "read (15.14 part B)",
-    ("_actions_menu.html", "Actions"): "opens the actions menu; each row carries its own link",
+    ("_actions_menu.html", "More"): "opens the device's More menu; each row carries its own link",
     ("_devices.html", "Actions"): "opens the Devices selection's actions menu; each row carries "
                                   "its own link (C593, board A)",
     ("_devices.html", "Clear selection"): "unticks every device in the Devices selection, "

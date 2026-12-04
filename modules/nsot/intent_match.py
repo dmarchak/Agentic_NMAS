@@ -163,7 +163,7 @@ def first_boot(repo: str, hostname: str) -> bool:
 def first_boot_words(hostname: str) -> str:
     """The one short form a first-boot intent is said in, wherever it is checked (C1188)."""
     return (f"Intent can't be checked yet: {hostname}'s intent is its first-boot config. "
-            "Next: Actions › Start intent from saved config…")
+            "Next: More › Start intent from saved config…")
 
 
 def _unknown(why: str) -> dict:

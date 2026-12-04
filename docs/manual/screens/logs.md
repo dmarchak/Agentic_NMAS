@@ -2,7 +2,7 @@
 
 The network's syslog as it arrives: the last 15 minutes of lines from every device, newest
 first, redrawn when new lines come in. The sidebar's Logs opens it, for the network you are on
-(`/v2/logs?list=<network>`). Anything older is History › Query's **Syslog by device**, described
+(`/v2/logs?list=<network>`). Anything older is Monitoring › Explore's **Syslog by device**, described
 below. Mercury's own log is in Settings › Installation › Diagnostics, and one device's recent
 lines are also its device page's Logs tab ([the device page](device-page#logs-tab)).
 
@@ -36,7 +36,7 @@ configuration text; the heartbeat lines are left out.
 - **Pause** stops new lines being drawn after that second and counts the lines that arrived
   since; lines older than 15 minutes still leave the window while paused. **Resume** returns to
   the live window.
-- **Older than 15 minutes** opens History › Query's Syslog by device with the same filters.
+- **Older than 15 minutes** opens Monitoring › Explore's Syslog by device with the same filters.
   **Open these lines on Logs** there comes back here filtered to that device, and says so.
 
 When there is nothing to draw, the sentence under the title says why: **Live device logs have
@@ -49,7 +49,7 @@ last window that was read.
 
 ## Syslog by device {#syslog-by-device}
 
-History › Query's ready-made question (see [History](history)): how many lines at a severity over
+Monitoring › Explore's ready-made question (see [History](history)): how many lines at a severity over
 a time range, which devices sent the most, what each sent most often, and each device's own lines
 one click away (`/v2/history/query/syslog?list=<network>`).
 

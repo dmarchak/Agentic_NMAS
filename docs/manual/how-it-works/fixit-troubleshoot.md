@@ -237,7 +237,7 @@ It runs these steps, one investigation:
    network's and each interface, written as one word, one the device's saved config holds; a
    configuration form only under the configuration class, off on every network), run
    through Mercury's own reads engine as Mercury's account (or the read-only account, under
-   Settings › AI's hardened choice) and kept on History › Reads with whom it signed in as; or
+   Settings › AI's hardened choice) and kept on Activity › Reads with whom it signed in as; or
    Mercury's own of what it holds about a device in scope: its intent, its saved config (the
    configuration class's), its neighbours, its History, its log lines from Loki, its health
    figures, the collector's side of one of the incident's streams on Mercury's host (its

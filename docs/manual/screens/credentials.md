@@ -128,7 +128,7 @@ read-only account. By default they sign in as **Mercury's account**, exactly as 
 does, through the same protections and more (a read of one of the AI's command families,
 held whole by the allowlist, its addresses and
 interfaces checked against the device's saved config and intent, the read loop's re-check, each read
-on History › Reads with whom it signed in as). The read-only choice is offered only while every
+on Activity › Reads with whom it signed in as). The read-only choice is offered only while every
 device holds the account and its newest probe passed, and its Save names the devices that do
 not. Under it, the AI's reads never escalate (no `enable`): they run at the account's own low
 privilege, so the device limits what they may run as well as Mercury. A device's read-only

@@ -57,6 +57,10 @@ DEFAULT_BADGE = ("the dashboard's default flag: the same template draws it as th
                  "badge by comparing uids")
 VALUE_FROM = ("which device field fills the dashboard variable (a setting, drawn on Settings); "
               "the chip draws the value it produced")
+INTENT_STATE = ("the Devices list's measured intent state, consumed in Python: "
+                "device_page.sentence and device_health.tiles draw it in words (the device's "
+                "sentence and the Config tile), so no template reads the key (the UX fork's "
+                "step 7a, C4452)")
 COVERAGE_ROW = ("a coverage row's internals for this one device: its row key, tick-box default "
                 "and the list of not-reporting cells, each cell's own words drawn instead")
 COVERAGE_FACTS = ("drawn on Monitoring › Coverage (golden, profile, sections, the reading per "
@@ -138,7 +142,8 @@ UNDRAWN = {
         ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
         ("checked not_reporting", COVERAGE_ROW), ("reporting sections", COVERAGE_FACTS),
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
-        ("age_seconds counts elapsed_s total", PENDING_UNDRAWN)],
+        ("age_seconds counts elapsed_s total", PENDING_UNDRAWN),
+        ("intent_state", INTENT_STATE)],
     "GET /v2/device/<name>/pending/progress": [
         ("age_seconds counts elapsed_s identity total", PENDING_UNDRAWN)],
     "GET /v2/device/<name>/actions": [("device_type ip username", DEVICE_ROW)],
@@ -168,7 +173,8 @@ UNDRAWN = {
         ("commit", "the intent check's compared golden sha; the same golden's sha is drawn in "
                    "Overview's Golden row"),
         ("value_at", "when the reachability reader stored its value; the probe's own time "
-                     "(`checked_at`) is drawn")],
+                     "(`checked_at`) is drawn"),
+        ("intent_state", INTENT_STATE)],
     "GET /v2/device/<name>/persist": [("ip", CARD_IP)],
     "GET /v2/device/<name>/privileged": [
         ("hostname ip list_name", "the plan echoes its inputs (the address feeds its hash); the "
@@ -399,7 +405,9 @@ UNDRAWN = {
 #: its own button's hover, so the check and devices routes draw `test_command` and `test_wait`.
 #: +11 2026-12-04: the UX fork's step 5a (C4452), Settings › System health's page and fragment,
 #: Home's list in its system view, carry the plumbing /v2/ and /v2/attention carry.
-UNDRAWN_CEILING = 375
+#: +2 2026-12-04: the UX fork's step 7a (C4452), the Overview's Intent state row became the
+#: Config tile, built in Python, so the page and its Overview carry `intent_state` unread.
+UNDRAWN_CEILING = 377
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

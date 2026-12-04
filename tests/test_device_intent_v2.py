@@ -39,7 +39,17 @@ class TestTheIntentTab:
         assert r.status_code == 200
         sha = hostvars.intent_change(lab["repo"], "r2")["sha"]
         assert f"<code>{sha[:10]}</code>" in html
-        assert "hostname: r2" in html and "Read from the repository at HEAD" in html
+        # The fork's step 8a (board device-config): Sections is the view drawn first, the
+        # document's top-level values its Device section; YAML draws the document itself.
+        assert '<th scope="row" class="mono">hostname</th><td>r2</td>' in html
+        assert "Read from the repository at HEAD" in html
+        import subprocess
+        committed = subprocess.run(["git", "-C", str(lab["repo"]), "show",
+                                    "HEAD:host_vars/r2.yml"], capture_output=True, text=True,
+                                   check=True).stdout
+        line = next(ln for ln in committed.splitlines() if ln.startswith("hostname:"))
+        yaml = lab["client"].get("/v2/device/r2/intent?view=yaml").get_data(as_text=True)
+        assert line == "hostname: r2" and line in yaml, (line, "the committed line, drawn")
 
     def test_the_tab_leads_with_when_its_intent_last_changed(self, lab, page):
         """Stage 5 step 6 (the survey's Intent tab line: "Lead with a sentence ('Intent last

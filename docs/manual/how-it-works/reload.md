@@ -1,6 +1,6 @@
 # Reload a device
 
-On a device's page, **Actions › Reload…** restarts the device so it boots the startup configuration it holds. It is offered as an operation, never a command: the preview reads the device, shows what else goes down and judges six gates, a verified person confirms with a reason, and the run declares its planned-restart window before anything is sent, then waits for the device and checks it came back as it was. Nothing is configured: a reload sends no configuration, so the startup configuration must already be what the device runs.
+On a device's page, **More › Reload…** restarts the device so it boots the startup configuration it holds. It is offered as an operation, never a command: the preview reads the device, shows what else goes down and judges six gates, a verified person confirms with a reason, and the run declares its planned-restart window before anything is sent, then waits for the device and checks it came back as it was. Nothing is configured: a reload sends no configuration, so the startup configuration must already be what the device runs.
 
 ![Reloading a device: the preview reads it, shows what else goes down and judges six gates; you confirm with a reason; the run reads it again and sends nothing if it moved, declares the planned-restart window before anything is sent, reloads, waits for SSH within the bound, verifies it runs what it ran, and records the run. A reload cannot be undone.](diagrams/reload.svg)
 

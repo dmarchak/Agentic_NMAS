@@ -50,7 +50,7 @@
   {%- if mode == 'verified' and nxt and nxt.state == 'seed' %}
   {#- C1188: its intent is onboarding's bootstrap, so nothing can be compared yet; the next step
       is Seed intent, and the comparison's own words wait behind Details. -#}
-  <div class="notice ob-next" role="status" id="ob-next">{{ icon('info', 16) }}<div><p><strong>Intent can't be checked yet:</strong> {{ name }}'s intent is its first-boot config. Next: <a data-op="seed" href="{{ url_for('device_v2.device', name=name, list=list_name, op='seed') }}">Actions › Start intent from saved config…</a>{{ how('seed', compact=True, op='seeding') }}</p>
+  <div class="notice ob-next" role="status" id="ob-next">{{ icon('info', 16) }}<div><p><strong>Intent can't be checked yet:</strong> {{ name }}'s intent is its first-boot config. Next: <a data-op="seed" href="{{ url_for('device_v2.device', name=name, list=list_name, op='seed') }}">More › Start intent from saved config…</a>{{ how('seed', compact=True, op='seeding') }}</p>
     {%- if nxt.why %}<details class="drift-open" data-keep="ob-next-why"><summary>Details</summary><p class="muted small">{{ nxt.why }}</p></details>{% endif %}</div></div>
   {%- elif mode == 'verified' and nxt %}
   <div class="notice ob-next" role="status" id="ob-next">{{ icon('info', 16) }}<p><strong>Next, its intent.</strong>

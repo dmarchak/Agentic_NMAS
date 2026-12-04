@@ -11,7 +11,7 @@ its saved config in the list's repository, and the deploy record.
 ## Before the deploy: the plan
 
 You change intent and commit it (the Intent tab's **Edit**, see
-[Edit a device's intent](edit-intent)). Then you open the plan from one of three places: **Actions › Plan a deploy…** on a device's
+[Edit a device's intent](edit-intent)). Then you open the plan from one of three places: **Plan a deploy…** beside a device's name on its
 v2 page, whose card plans that one device (the same plan, drawn in place of the tab, the
 stages shown as they run); the v2 Devices list's selection bar, **Plan a deploy for the ticked devices…**, which
 opens Devices › Plan a deploy with them (every device's whole committed intent, one preview in
