@@ -10157,13 +10157,51 @@ SELF_SOURCES = ("ci", "ci_agreement", "scheduled_jobs")
 #: operator's warnings; it is the running-commit source's, whose behind-or-failed-update rows
 #: stay the operator's): a CI verdict on a commit is Mercury's own (`about_mercury`).
 SELF_KINDS = (("pushed", "ci_failed"),)
+#: The fork's step 5 (C4452, docs/UX_FORK.md; the operator's approval of the proposal,
+#: 2026-12-03: "Mercury's own health (readers, updater, jobs) moves to Settings › System
+#: health"): the declared row kinds (`ROW_KINDS` keys) about Mercury's own plumbing, its
+#: sources, stores, CI, integrations and notifications, not the network. Home counts them in
+#: one line; Settings › System health draws them. A kind about a device, the network, a
+#: person's decision, AI spend (CLAUDE.md: its cap raises a Needs attention row) or an alert
+#: stays on Home. So do a release behind its newest one or a failed update
+#: (``("pushed", "release")``) and a host step owed: the operator acts on them on the Update
+#: page, as `SELF_KINDS` says. So does a source not read or past its promise (``*``
+#: unreadable, freshness): CLAUDE.md, "a stale or unreadable source is itself a row", since it
+#: says the page cannot answer whether the network is all right.
+MERCURY_KINDS = frozenset({
+    ("ci", "verdict"), ("ci_agreement", "red-after-deploy"), ("ci_agreement", "disagree"),
+    ("ci_agreement", "unread"), ("scheduled_jobs", "failed"), ("scheduled_jobs", "overdue"),
+    ("scheduled_jobs", "unread"), ("pushed", "ci_failed"),
+    ("readiness", "not_ready"), ("records", "mismatch"),
+    ("records", "unreachable"), ("redaction", "unhealthy"), ("remote", "publication"),
+    ("integrations", "down"), ("integrations", "refused"), ("dashboards", "missing"),
+    ("dashboards", "unconfirmed"), ("notify", "failed"), ("netbox_inventory", "no_login"),
+})
+#: A job health row (`job_health`, kind `job`, its id `job_health:<unit>`) is Mercury's own
+#: when its unit is one of Mercury's processes or checks: a reader, the self-healing process,
+#: an `nmas-*` systemd unit, the running version, the updater, Mercury's SSH sessions, its
+#: Prometheus targets file, its startup check. A unit about a device or a network (startup:,
+#: rotation:, breakglass:, serial:, onboarding-staged:, ztp-*, monitoring:) stays on Home.
+MERCURY_UNITS = ("reader:", "self-healing:", "nmas-", "ssh:", "ssh-leak:", "startup-check")
+MERCURY_UNIT_NAMES = frozenset({"running-version", "updater", "ssh-sessions",
+                                "prometheus-targets"})
 
 
 def about_mercury(r: dict) -> bool:
-    """Whether row *r* is about Mercury itself (its CI, its scheduled developer jobs), not the
-    network: by its source (`SELF_SOURCES`) or its source and kind (`SELF_KINDS`)."""
+    """Whether row *r* is about Mercury itself, not the network: by its source
+    (`SELF_SOURCES`), its source and kind (`SELF_KINDS`, `MERCURY_KINDS`, a kind any source
+    emits under ``*``), or, for a job health row, its unit (`MERCURY_UNITS`,
+    `MERCURY_UNIT_NAMES`)."""
     base = str(r.get("source") or "").split("@", 1)[0]
-    return base in SELF_SOURCES or (base, r.get("kind")) in SELF_KINDS
+    kind = r.get("kind")
+    if base in SELF_SOURCES or (base, kind) in SELF_KINDS:
+        return True
+    if (base, kind) in MERCURY_KINDS or ("*", kind) in MERCURY_KINDS:
+        return True
+    if base == "job_health" and kind == "job":
+        unit = str(r.get("id") or "").split(":", 1)[1] if ":" in str(r.get("id") or "") else ""
+        return unit in MERCURY_UNIT_NAMES or unit.startswith(MERCURY_UNITS)
+    return False
 
 
 def assemble(results: list) -> dict:

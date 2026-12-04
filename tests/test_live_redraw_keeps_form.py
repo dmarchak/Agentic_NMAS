@@ -216,17 +216,39 @@ def _redraw_and_wait(b, region_id, key):
     b.wait_for("return " + redrawn(region_id), 15)
 
 
-def test_the_evidence_a_person_opened_stays_open(served):  # noqa: F811
+@pytest.fixture
+def one_mercury_row(monkeypatch):
+    """One of Mercury's own items in the held page, whatever the readers of the shard's
+    process have run: which readers have a liveness row depends on what the shard imported
+    before (the gate's shard d drew none, 2026-12-04)."""
+    from routes import v2
+    real = v2._attention
+
+    def with_row():
+        a = dict(real())
+        a["mercury"] = [dict(ROW, id="integration:netbox:down", source="integrations",
+                             what="NetBox is not answering", devices=[])] + list(
+                                 a.get("mercury") or [])
+        a["mercury_count"] = len(a["mercury"])
+        return a
+    monkeypatch.setattr(v2, "_attention", with_row)
+
+
+def test_the_evidence_a_person_opened_stays_open(served, one_mercury_row):  # noqa: F811
+    """On the UX fork (C4452, step 5a) What was checked left Home for Settings › System
+    health, a table there; the evidence a person opens there is one of Mercury's own items,
+    held the same way."""
     srv, b = served
-    b.go(srv.url("/v2/"))
+    b.go(srv.url("/v2/system-health"))
     b.wait_for(READY, 15)
-    b.js("document.querySelector('#attention details.evidence').open = true; return 1")
+    grp = '#attention details[data-attention-row]'
+    b.js(f"document.querySelector('{grp}').open = true; return 1")
     _redraw_and_wait(b, "attention", "acknowledgements")
-    assert b.js("return document.querySelector('#attention details.evidence').open")
+    assert b.js(f"return document.querySelector('{grp}').open")
     # The control beside it: a details nobody opened stays closed.
-    b.js("document.querySelector('#attention details.evidence').open = false; return 1")
+    b.js(f"document.querySelector('{grp}').open = false; return 1")
     _redraw_and_wait(b, "attention", "acknowledgements")
-    assert not b.js("return document.querySelector('#attention details.evidence').open")
+    assert not b.js(f"return document.querySelector('{grp}').open")
 
 
 def test_a_history_row_a_person_opened_stays_open(served):  # noqa: F811

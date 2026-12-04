@@ -95,10 +95,11 @@ def read() -> dict:
 
 
 def _present(result: dict) -> dict:
-    """``{row id: row}`` of every row the page holds: its rows and each row folded into one.
+    """``{row id: row}`` of every row the page holds: its rows, Mercury's own (drawn on
+    Settings › System health, the UX fork's step 5a, C4452), and each row folded into one.
     A folded row carries its own id (`attention._attach`)."""
     out = {}
-    for r in result.get("rows") or []:
+    for r in (result.get("rows") or []) + (result.get("mercury") or []):
         out[r["id"]] = r
         for a in r.get("attached") or []:
             if a.get("id"):

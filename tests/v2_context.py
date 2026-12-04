@@ -1228,7 +1228,9 @@ def batch_fixture(now: float = None):
 
 def _attention_alike(client, _lab, _mp):
     """Needs attention with alike rows (the GUI review's item 10, C3457): three failing jobs
-    are one row, Open the list on its line, each job inside it as itself."""
+    are one row, Open the list on its line, each job inside it as itself. On the UX fork
+    (C4452, step 5a) `nmas-*` jobs are Mercury's own, drawn by the same list on Settings ›
+    System health, which is read here."""
     import pytest
 
     from modules import attention
@@ -1244,7 +1246,7 @@ def _attention_alike(client, _lab, _mp):
     mp = pytest.MonkeyPatch()
     try:
         mp.setattr(attention, "SOURCES", [jobs])
-        r = client.get("/v2/attention")
+        r = client.get("/v2/system-health/list")
         assert r.status_code == 200, r.status_code
         html = r.get_data(as_text=True)
         assert "3 jobs are failing" in html and "Open the list" in html, "no group drawn"

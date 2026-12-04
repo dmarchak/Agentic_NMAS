@@ -3224,15 +3224,14 @@ def test_landing(tmp_path, monkeypatch):
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
     _landing_world(tmp_path, monkeypatch)
-    evidence = ("document.querySelector('#attention details.evidence').open = true",
-                "document.querySelector('#attention details.evidence').open")
+    # What was checked left Home for Settings › System health (the UX fork's step 5a, C4452):
+    # its opened state is shot there (test_system_health).
     drawer = ("document.querySelector('.menu-btn').click()",
               "!!document.querySelector('.sidebar.open')")
     import app as A_
     with browser.Served(A_.app) as served:
         _f1_walk(served, "landing", "/v2/", ((1440, 1.0), (1280, 1.0)),
-                 boards=("redesign/Main.dc.html",),
-                 states=(("", "", "true"), ("evidence",) + evidence))
+                 boards=("redesign/Main.dc.html",))
         _f1_walk(served, "landing-brand", "/v2/", ((1440, 1.0),),
                  boards=("BrandSidebar.dc.html", "KnownNoise.dc.html", "C566Coverage.dc.html"))
         _f1_walk(served, "landing-dark", "/v2/", ((1440, 1.0),), dark=True)
@@ -3259,6 +3258,31 @@ def test_landing_nar(tmp_path, monkeypatch):
                  states=(("", "", "true"), ("opened",) + opened))
         _f1_walk(served, "nar-phone", "/v2/", ((390, 2.0),),
                  states=(("", "", "true"), ("opened",) + opened))
+
+
+def test_system_health(tmp_path, monkeypatch):
+    """The UX fork's step 5a (C4452): board system-health (docs/boards/system-health.html,
+    copied into NMAS_BOARDS_DIR; artboards A to C) beside Home and Settings › System health in
+    the landing walk's world, whose job health raises a row per reader that never ran and whose
+    planted source cannot be read: all Mercury's own, so Home draws the one line and System
+    health the items, the readers one group, opened in a second state."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    # The group opened as a person opens it: a click on its summary.
+    group = "#attention details[data-attention-row^=\"alike:\"]"
+    opened = (f"document.querySelector('{group} > summary').click()",
+              f"document.querySelector('{group}').open")
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "system-health-home", "/v2/", ((1280, 1.0),),
+                 boards=("system-health.html",))
+        _f1_walk(served, "system-health", "/v2/system-health", ((1280, 1.0),),
+                 states=(("", "", "true"), ("opened",) + opened))
+        _f1_walk(served, "system-health-dark", "/v2/system-health", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "system-health-phone", "/v2/system-health", ((390, 2.0),))
 
 
 def _landing_world(tmp_path, monkeypatch):

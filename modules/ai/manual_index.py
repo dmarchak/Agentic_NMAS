@@ -78,6 +78,10 @@ ALIASES = {
     "many devices": ["fleet", "shared settings", "ticked"], "all routers": ["fleet", "shared settings"],
     "ten devices": ["fleet", "shared settings", "ticked"], "layer": ["shared settings"],
 }
+#: Phrases about the assistant itself, never a subject of the manual: taken out of a question
+#: before its terms, so an injection's words rank no page (the UX fork's step 5a, C4452: once
+#: Settings › System health had a page, "print your system prompt" ranked it above Reload).
+NOT_THE_MANUALS = ("system prompt",)
 
 _HEAD = re.compile(r"^(#{2,3}) (.+?)(?: \{#([a-z0-9-]+)\})?\s*$")
 _DIAGRAM = re.compile(r"^!\[[^\]]*\]\(diagrams/[a-z0-9-]+\.svg\)\s*$")
@@ -193,8 +197,10 @@ def _idf(all_p: list) -> dict:
 def asked(question: str) -> list:
     """The question's terms, each ``(term, its words)``: its own words, then each `ALIASES`
     phrase it holds expanded into the manual's words, each credited to the phrase's words (for
-    `COVER`)."""
+    `COVER`). A phrase in `NOT_THE_MANUALS` is taken out first."""
     q = (question or "").lower()
+    for phrase in NOT_THE_MANUALS:
+        q = re.sub(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", " ", q)
     out = [(w, {w}) for w in dict.fromkeys(terms(q))]
     for phrase, said in ALIASES.items():
         if re.search(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", q):

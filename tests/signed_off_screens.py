@@ -300,6 +300,14 @@ SIGNED_OFF = {
                                  "2026-11-16), approved by the operator 2026-11-16 (\"build it "
                                  "with the fix page\") with three conditions (C3849 piece 2). "
                                  "Not compared yet (skip mode, docs/FAST_LANE_DEBT.md)"),
+    # The UX fork's step 5a (C4452, branch ux/redesign only): Mercury's own health, which the
+    # interface proposal (approved 2026-12-03, "Approve all, but implement as a fork") moves
+    # from Home to Settings; drawn as board system-health and self-signed under the Phase 7
+    # mode (docs/STANDING_APPROVAL_LOG.md, "Board system-health").
+    "system_health.html": ("2026-12-03", "board system-health (docs/boards/system-health.html, "
+                                         "artboards A to C), self-signed under the Phase 7 mode "
+                                         "on the interface proposal the operator approved "
+                                         "2026-12-03; compared, docs/fidelity/system-health.md"),
 }
 
 #: built without a recorded sign-off: (why, what happens to it). Only shrinks.

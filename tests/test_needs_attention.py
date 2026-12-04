@@ -273,6 +273,29 @@ def _panel(payload):
                                attention_trigger="")
 
 
+def _system(payload):
+    """The same list in Settings › System health's view (the UX fork's step 5a, C4452): its
+    rows Mercury's own (`attention.about_mercury`), grouped alike as `routes.v2._attention`
+    groups them, then What was checked, which left Home for that page."""
+    import app as nmas
+    from flask import render_template
+    from modules.outbound import mask_payload
+    from routes.v2 import _system_view
+
+    p = mask_payload(payload)
+    p = dict(p, mercury_count=len(p.get("mercury") or []),
+             mercury=A.group_alike(p.get("mercury") or []))
+    with nmas.app.test_request_context("/v2/system-health"):
+        return render_template("v2/_attention.html", a=_system_view(p), view="system",
+                               attention_trigger="")
+
+
+def _checked(payload):
+    """What was checked, as System health draws it."""
+    html = _system(payload)
+    return html[html.index("What was checked</h2>"):]
+
+
 class TestThePageAndThePanel:
     def test_nothing_says_what_it_looked_at_and_when(self, monkeypatch):
         monkeypatch.setattr(A, "SOURCES", (lambda: A.job_health_source(_health(_ok(NOW - 60))),))
@@ -282,10 +305,12 @@ class TestThePageAndThePanel:
         assert src["state"] == "read" and src["read_at"] and src["checked"]
         html = _panel(page)
         # The evidence is one level down, one row per source (the operator's
-        # presentation rule, 2026-09-28): the source and what it found.
+        # presentation rule, 2026-09-28): the source and what it found. On the UX fork (C4452,
+        # step 5a) that level is Settings › System health, Home linking to it.
         assert "<strong>Nothing needs attention</strong>" in html
         assert "Every source answered and none reports anything a person must do." in html
-        evidence = html[html.index('<details class="evidence"'):]
+        assert "<td>Job health</td>" not in html and 'href="/v2/system-health' in html
+        evidence = _checked(page)
         assert "<td>Job health</td>" in evidence and src["checked"] in evidence
 
     def test_rows_are_worst_first_and_drawn_with_every_part(self, monkeypatch):
@@ -295,11 +320,14 @@ class TestThePageAndThePanel:
         monkeypatch.setattr(A, "SOURCES", (lambda: A.job_health_source(
             _health(journal, version=unk)),))
         page = A.needs_attention()
-        levels = [r["level"] for r in page["rows"]]
+        # Mercury's own jobs and its running version (the UX fork's step 5a, C4452): drawn by
+        # the same list on Settings › System health, none on Home.
+        assert page["rows"] == []
+        levels = [r["level"] for r in page["mercury"]]
         # The fake runner answers every systemd unit with this journal, so
         # each is failing; the unknown row sorts after all of them.
         assert levels == ["danger"] * len(J.JOBS) + ["unknown"], levels
-        html = _panel(page)
+        html = _system(page)
         assert f"{U} is failing" in html and "command not found" in html
         # An age, with the absolute time in its `datetime` (answer first, detail below).
         assert f"journalctl -u {U}.service" in html
@@ -343,9 +371,13 @@ class TestThePageAndThePanel:
         journal = "\n".join([_ok(NOW - 3600), _fail(NOW - 60)])
         monkeypatch.setattr(A, "SOURCES", (lambda: A.job_health_source(
             _health(journal)),))
-        r = nmas.app.test_client().get("/v2/attention")
+        # A failing `nmas-*` job is Mercury's own (the UX fork's step 5a, C4452): Settings ›
+        # System health's list answers it, Home's counts it in its one line.
+        r = nmas.app.test_client().get("/v2/system-health/list")
         assert r.status_code == 200
         assert f"{U} is failing" in r.get_data(as_text=True)
+        home = nmas.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert f"{U} is failing" not in home and 'data-mercury-line="' in home
 
     def test_the_landing_view_includes_the_panel_and_loads_its_script(self, monkeypatch):
         """Needs attention is v2's landing (`/v2/`, and `/` answers 302 to it since P7-27): the
@@ -1106,9 +1138,12 @@ class TestTheHealthyPageIsOneLine:
         at = html.index('<p class="att-summary">')
         summary = html[at:html.index("</p>", at)]
         assert "Nothing needs attention" in summary and "2 sources checked" in summary
-        # The full list is still in the page, one click away, each value with its age.
-        evidence = html[html.index('<details class="evidence"'):]
-        assert "<details open" not in html and "checked 9 of 9" in evidence
+        # The full list is one click away, each value with its age: on the UX fork (C4452,
+        # step 5a) on Settings › System health, which Home's line links to.
+        assert "<details open" not in html and "checked 9 of 9" not in html
+        assert 'href="/v2/system-health' in html
+        evidence = _checked(page)
+        assert "checked 9 of 9" in evidence
         assert f'datetime="{A._iso(NOW - 900)}"' in evidence
 
     def test_the_healthy_line_carries_the_answer_and_the_debug_is_one_level_down(self, monkeypatch):
@@ -1119,7 +1154,9 @@ class TestTheHealthyPageIsOneLine:
         at = html.index('<p class="att-summary">')
         summary = html[at:html.index("</p>", at)]
         assert " ms" not in summary and "api/" not in summary
-        table = html[html.index('<details class="evidence"'):]
+        # One level down: Settings › System health's What was checked (the UX fork, C4452).
+        assert " ms</span>" not in html
+        table = _checked(page)
         assert " ms</span>" in table
 
     def test_a_source_that_did_not_answer_is_a_row(self, monkeypatch):
@@ -1130,6 +1167,7 @@ class TestTheHealthyPageIsOneLine:
             return A.source_result("drift", "Drift", read_at=NOW, took_ms=0,
                                    error="the store could not be opened")
         html = _panel(self._page(monkeypatch, unreadable))
-        rows = html[:html.index('<details class="evidence"')]
+        # Home draws no evidence table on the UX fork (C4452, step 5a): the row is the list's.
+        rows = html[:html.index('data-mercury-line')]
         assert "Drift could not be read" in rows and "not the same as nothing" in rows
         assert "1 could not be read: Drift" in rows

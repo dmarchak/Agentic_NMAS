@@ -155,10 +155,13 @@ class TestTheScreenNamesItToo:
         now = time.time()
         src = A.drift_source(lambda: {"list": "lab", "state": "idle", "disabled": False,
                                       "last_run": result, "last_ts": now - 60}, now=now)
+        # Home draws drift's rows; What was checked, with drift's coverage, is on Settings ›
+        # System health (the UX fork's step 5a, C4452): both, as the person sees them.
+        page = {"ok": True, "rows": src["rows"], "sources": [src], "headline": "",
+                "counts": {}, "badge": {"n": len(src["rows"]), "level": "warning"}}
         with APP.app.test_request_context("/v2/"):
-            html = render_template("v2/_attention.html", a={
-                "ok": True, "rows": src["rows"], "sources": [src], "headline": "",
-                "counts": {}, "badge": {"n": len(src["rows"]), "level": "warning"}})
+            html = render_template("v2/_attention.html", a=page)
+            html += render_template("v2/_attention.html", a=dict(page, rows=[]), view="system")
         return " ".join(html.split())
 
     def test_the_uncaptured_device_is_on_screen(self, fleet):

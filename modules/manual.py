@@ -180,6 +180,7 @@ PAGES = (
     ("credentials", "Credentials", "Screens", "screens/credentials.md"),
     ("settings", "Settings", "Screens", "screens/settings.md"),
     ("settings-ai", "Settings › AI", "Screens", "screens/settings-ai.md"),
+    ("system-health", "Settings › System health", "Screens", "screens/system-health.md"),
     ("help", "Help", "Screens", "screens/help.md"),
 )
 GROUPS = ("Getting started", "How it works", "Concepts", "Screens")
@@ -212,7 +213,7 @@ SCREENS = {
     "Home": "needs-attention", "Map": "topology", "Configuration": "intent-layers",
     "Activity": "history", "Services": "dhcp", "All devices": "devices",
     "Run commands": "show-commands-screen", "Dashboards": "monitoring", "Explore": "history",
-    "Fleet snapshots": "history", "General": "settings",
+    "Fleet snapshots": "history", "General": "settings", "System health": "system-health",
 }
 
 #: Every device-page tab (``routes/device_v2.TABS``) and its anchor on the

@@ -134,10 +134,12 @@ failed on the incident is not offered again: the row names the incident's next a
   monitored" row; Grafana's "no heartbeat rule" row leaves it out, and says so.
 - **Mercury itself is apart.** A row about Mercury itself, not your network (its CI and the
   verdicts on its commits, a CI failure on the newest commit, and its scheduled developer jobs
-  such as the weekly mutation run), is not in the list, its counts or the sidebar's count: it is
-  under **Mercury itself · N**, closed, after the list, each with its action and
-  **Acknowledge…** where it has one. A CI run still going raises no row at all. A release
-  behind its newest one and a failed update stay rows of your own.
+  such as the weekly mutation run, and its readers, updater, stores and integrations), is not in
+  the list, its counts or the sidebar's count. Home has one line instead, **Mercury itself: N
+  issues**, which links to [System health](system-health), where each item has its action and
+  **Acknowledge…** where it has one, and where *What was checked* lists every source. A CI run
+  still going raises no row at all. A release behind its newest one and a failed update stay
+  rows of your own.
 - **Never a fact with nothing to do.** Every row names something wrong and an action you can
   take. Something true that needs nothing, such as a new release being available, or a
   check that missed a booting device once, is

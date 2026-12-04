@@ -33,7 +33,10 @@ def page(monkeypatch):
     def render(updater_state, steps=(STEP,)):
         sources = [lambda: attention.host_steps_source(owed={"ok": True, "steps": list(steps)}),
                    lambda: attention.job_health_source(health=lambda: _updater(updater_state))]
-        return attention.needs_attention(sources=sources)["rows"]
+        # Every row the page raises: on the UX fork (C4452, step 5a) a job's row, when it
+        # stands alone, is Mercury's own, drawn on Settings › System health.
+        p = attention.needs_attention(sources=sources)
+        return p["rows"] + p["mercury"]
     return render
 
 
@@ -88,7 +91,10 @@ def helper_page(monkeypatch):
         step = dict(STEP, id="c2440a6000:0", check=check, step=f"re-install {unit}")
         sources = [lambda: attention.host_steps_source(owed={"ok": True, "steps": [step]}),
                    lambda: attention.job_health_source(health=lambda: _helper(unit, state))]
-        return attention.needs_attention(sources=sources)["rows"]
+        # Every row the page raises: on the UX fork (C4452, step 5a) a job's row, when it
+        # stands alone, is Mercury's own, drawn on Settings › System health.
+        p = attention.needs_attention(sources=sources)
+        return p["rows"] + p["mercury"]
     return render
 
 

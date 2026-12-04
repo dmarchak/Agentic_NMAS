@@ -224,7 +224,12 @@ class TestTheLanding:
         assert r.status_code == 200
         text = _text(html)
         assert "Nothing needs attention" in text and "none reports anything a person must do" in text
-        assert '<details class="evidence" data-keep="evidence">' in html and "9 devices probed" in text
+        # What was checked left Home for Settings › System health (the UX fork's step 5a,
+        # C4452): one level down is that page, the line linking to it with the sources' count.
+        assert 'data-mercury-line="0"' in html and 'href="/v2/system-health?list=' in html
+        assert "1 source checked" in text and "9 devices probed" not in text
+        page = _client().get("/v2/system-health").get_data(as_text=True)
+        assert "9 devices probed" in _text(page)
 
     def test_a_row_draws_its_level_cause_devices_and_one_action(self, landing):
         landing["page"] = _page([attention.row(
@@ -317,7 +322,7 @@ SUB_SIDEBAR = {
     "/v2/monitoring": ("Dashboards", "Explore", "Logs"),
     "/v2/intent": ("Intent", "Templates", "Fleet snapshots"),
     "/v2/dhcp": ("DHCP", "SDN"),
-    "/v2/settings": ("General", "Credentials", "NetBox"),
+    "/v2/settings": ("General", "Credentials", "NetBox", "System health"),
 }
 
 _SIDEBAR_PART = re.compile(r'<div class="nav-head">([^<]+)</div>'

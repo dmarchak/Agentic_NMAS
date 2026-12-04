@@ -53,6 +53,8 @@ SUB_TABS = (
     ("credentials", "Credentials", "credentials", "v2.credentials", {}, "settings",
      ("credentials",)),
     ("netbox", "NetBox", "netbox", "netbox_v2.page", {}, "settings", ("netbox",)),
+    ("system_health", "System health", "heal", "v2.system_health", {}, "settings",
+     ("system_health",)),
 )
 
 #: An `active_nav` that names a destination outright (its page is the destination's only one).

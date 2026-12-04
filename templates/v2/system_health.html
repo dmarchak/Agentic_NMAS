@@ -1,0 +1,11 @@
+{%- extends "v2/base.html" -%}
+{%- from "v2/_macros.html" import info -%}
+{%- from "v2/_doc.html" import doc_head -%}
+{% block title %}System health · {{ brand.short }}{% endblock %}
+{% block main %}
+{#- Settings › System health (the UX fork's step 5a, C4452; board system-health): the items
+    about Mercury itself, which Home counts in one line, drawn by Home's own list in its
+    system view (`routes/v2._system_view`), then What was checked. -#}
+{% call doc_head('System health') %}{{ info('system-health') }}{% endcall %}
+{% include "v2/_attention.html" %}
+{% endblock %}

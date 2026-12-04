@@ -12,6 +12,16 @@
 {%- set LEVEL_WORDS = {'danger': 'Critical', 'warning': 'Warning', 'unknown': 'Unknown'} -%}
 {#- The chip the address chose (`?show=`, routes/v2._attention_show), "" for every group. -#}
 {%- set show = show if show is defined else '' -%}
+{#- The UX fork's step 5a (C4452; board system-health): ONE list, two views. Home's ('home')
+    holds the network's rows; Settings › System health's ('system') holds Mercury's own
+    (`attention.about_mercury`), the same held value's (routes/v2._system_view), so every row
+    there opens, acts, runs its check again and is acknowledged exactly as on Home. The view
+    changes the region's address, the words for nothing, and the parts each page alone draws:
+    Home's line about Mercury itself and its acknowledgements in force; System health's What
+    was checked. -#}
+{%- set view = view if view is defined else 'home' -%}
+{%- set page_ep = 'v2.system_health' if view == 'system' else 'v2.landing' -%}
+{%- set list_ep = 'v2.system_health_list' if view == 'system' else 'v2.attention_list' -%}
 {#- Every row names something wrong and its action (attention.ROW_KINDS, the
     operator, 2026-10-02); a fact nobody acts on is in its source's finding,
     under "What was checked", never a row. -#}
@@ -113,10 +123,10 @@
 {#- Every instant a row's builders wrote into its words is drawn by the clock (C3290). -#}
 {%- filter times %}
 {%- set store = a.store or {} %}
-<div id="attention" class="attention" hx-get="{{ url_for('v2.attention_list', show=show or none) }}" hx-swap="outerHTML"
+<div id="attention" class="attention" hx-get="{{ url_for(list_ep, show=show or none) }}" data-view="{{ view }}" hx-swap="outerHTML"
      hx-trigger="{{ attention_trigger }}"{% if store.state == 'reading' %} aria-busy="true"{% endif %}>
   {%- if store.state == 'reading' %}
-  <p class="att-summary" role="status"><strong>Reading Needs attention&#8230;</strong> <span class="muted">Its sources are read in the background; this fills itself when their first value lands.</span></p>
+  <p class="att-summary" role="status"><strong>Reading {{ 'Mercury\'s health' if view == 'system' else 'Needs attention' }}&#8230;</strong> <span class="muted">Its sources are read in the background; this fills itself when their first value lands.</span></p>
   {%- else %}
   {#- The GUI review's item 10 (C3457): counts are of findings, a group of alike rows counted as
       its members (each by its own level), and the summary says how many rows draw them. -#}
@@ -135,7 +145,7 @@
     {%- if counts.danger %} · {{ counts.danger }} critical{% endif %}{% if counts.warning %} · {{ counts.warning }} warning{% endif %}{% if counts.unknown %} · {{ counts.unknown }} unknown{% endif %}
     {%- if counts.danger and crit_since %} · <span data-oldest-critical>the oldest critical {{ stamp(crit_since, note='when the oldest critical item began') }}</span>{% endif %}
     {%- if counts.grouped %} · <span class="att-grouped" title="Items that say the same thing about a different subject are one row, opening to each of them">in {{ rows|length }} row{{ '' if rows|length == 1 else 's' }} ({{ counts.grouped }} {{ 'is a group' if counts.grouped == 1 else 'are groups' }} of alike items)</span>{% endif %}
-    {%- else %}<strong>Nothing needs attention</strong>{% endif %}
+    {%- else %}<strong>{{ 'Nothing about Mercury itself needs a person' if view == 'system' else 'Nothing needs attention' }}</strong>{% endif %}
     {%- if a.acknowledged %} · {{ a.acknowledged|length }} acknowledged{% endif %}
     · {{ sources|length }} source{{ '' if sources|length == 1 else 's' }} checked
     {%- if store.restored %} · <span class="muted" data-restored>as last checked before Mercury restarted; refreshing now</span>{% endif %}
@@ -154,14 +164,14 @@
   {%- if rows or a.acknowledged %}
   <nav class="att-filters" aria-label="Show">
     {%- for key, words, n in chips if n or not key or key == show %}
-    <a class="att-filt{{ ' on' if key == show }}" href="{{ url_for('v2.landing', show=key or none) }}"{% if key == show %} aria-current="true"{% endif %} data-show="{{ key or 'all' }}">{{ words }}<b>{{ n }}</b></a>
+    <a class="att-filt{{ ' on' if key == show }}" href="{{ url_for(page_ep, show=key or none) }}"{% if key == show %} aria-current="true"{% endif %} data-show="{{ key or 'all' }}">{{ words }}<b>{{ n }}</b></a>
     {%- endfor %}
   </nav>
   {%- endif %}
   {%- set shown = namespace(any=false) %}
   {%- for level in ('danger', 'warning', 'unknown') %}{% if (not show or show == level) and rows|selectattr('level', 'equalto', level)|rejectattr('batch')|list %}{% set shown.any = true %}{% endif %}{% endfor %}
   {%- if show and show != 'ack' and not shown.any %}
-  <p class="muted att-filt-none" data-show-none>{{ {'danger': 'Nothing is critical now.', 'warning': 'No warning now.', 'unknown': 'Nothing is unknown now.'}[show] }} <a href="{{ url_for('v2.landing') }}">Show all</a></p>
+  <p class="muted att-filt-none" data-show-none>{{ {'danger': 'Nothing is critical now.', 'warning': 'No warning now.', 'unknown': 'Nothing is unknown now.'}[show] }} <a href="{{ url_for(page_ep) }}">Show all</a></p>
   {%- endif %}
   {%- if rows and show != 'ack' %}
   {#- Round 2 (the operator, 2026-11-17): no "Held for a person" batch card; a batch row is
@@ -567,10 +577,10 @@
     {%- endfor %}
   </div>
   {%- elif not rows %}
-  <p class="att-clear">{{ icon('check', 16) }} Every source answered and none reports anything a person must do.</p>
+  <p class="att-clear">{{ icon('check', 16) }} {{ 'Every one of its checks answered, and none reports anything a person must do.' if view == 'system' else 'Every source answered and none reports anything a person must do.' }}</p>
   {%- endif %}
   {%- if show == 'ack' and not a.acknowledged %}
-  <p class="muted att-filt-none" data-show-none>Nothing is acknowledged now. <a href="{{ url_for('v2.landing') }}">Show all</a></p>
+  <p class="muted att-filt-none" data-show-none>Nothing is acknowledged now. <a href="{{ url_for(page_ep) }}">Show all</a></p>
   {%- endif %}
   {%- if a.acknowledged and show == 'ack' %}
   {#- Only under its own filter (the operator, 2026-11-28: "Hide the acknowledged list and only
@@ -587,46 +597,48 @@
     </ul>
   </section>
   {%- endif %}
-  {%- if a.mercury %}
-  {#- About Mercury itself (its CI, its scheduled developer jobs), not the network: apart and
-      collapsed, never in the operator's count (the operator, 2026-11-16). -#}
-  <details class="evidence" data-keep="mercury-itself">
-    <summary>Mercury itself · {{ a.mercury|length }}</summary>
-    {#- A plain list, each row wrapping in the page's width (the operator, 2026-11-28: "Large
-        amounts of whitespace when 'Mercury itself' is expanded": `tl-record` is the two-column
-        grid of a record's labels and values, so each row became a cell, the first as wide as
-        its whole line and the second squeezed beside it). -#}
-    <ul class="att-members att-mercury">
-      {%- for r in a.mercury %}<li data-mercury="{{ r.id }}">{{ r.what }}{% if (r.action or {}).label %}: {{ r.action.label }}{% endif %}{% if r.acknowledge %}
-{{ ack_form(r) }}{% endif %}</li>{% endfor %}
+  {%- if view == 'system' %}
+  {#- What was checked, open: every source, what it found, its value's age and its read's
+      (Home drew it closed under the list before the fork's step 5). -#}
+  <h2 class="doc-h2">What was checked</h2>
+  <table class="table" data-checked-sources>
+    <thead><tr><th>Source</th><th>What it found</th><th>Value from</th><th>Checked</th><th>Rows</th></tr></thead>
+    <tbody>
+    {%- for s in sources %}
+      <tr class="{{ 'row-warn' if s.state != 'read' or s.failed else '' }}">
+        <td>{{ s.label }}</td>
+        <td>{{ s.checked or ('could not be read' if s.state != 'read' else '') }}{% if s.failed %} <span class="warn-text">Its refresh {{ stamp(s.failed.at) }} failed ({{ s.failed.error }}): what is shown is its last good value, checked when the next column says.</span>{% endif %}</td>
+        <td>{% if s.value_at %}{{ stamp(s.value_at) }}{% else %}<span class="muted">not recorded</span>{% endif %}<span class="muted small"> · read in {{ s.took_ms }} ms</span></td>
+        <td>{% if s.read_at %}{{ stamp(s.read_at, note='when the background last read this source') }}{% else %}<span class="muted">not recorded</span>{% endif %}</td>
+        <td>{{ s.count }}</td>
+      </tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  {%- else %}
+  {#- The fork's step 5 (C4452, docs/UX_FORK.md; the proposal the operator approved
+      2026-12-03): Mercury's own health (its readers, updater, jobs, stores and integrations)
+      is Settings › System health's, drawn there as this list with What was checked. Home says
+      it in one line, in the colour of the worst row behind it, so a critical one is never out
+      of sight (CLAUDE.md, "Never let a wrong thing look like a working thing"). -#}
+  {%- set own = a.mercury or [] %}
+  {%- set own_level = 'danger' if own | selectattr('level', 'equalto', 'danger') | list else ('warning' if own | selectattr('level', 'equalto', 'warning') | list else ('unknown' if own else 'ok')) %}
+  {%- set n_own = a.mercury_count or (own | length) %}
+  <p class="att-mercury-line att-mercury-{{ own_level }}" data-mercury-line="{{ n_own }}">
+    {%- if own %}{{ icon('warn' if own_level != 'unknown' else 'info', 16) }} <a href="{{ url_for('v2.system_health') }}">Mercury itself: {{ n_own }} issue{{ '' if n_own == 1 else 's' }}</a>{% if own_level == 'danger' %} <span class="danger-text">· critical</span>{% endif %}
+    {%- else %}{{ icon('check', 16) }} <a href="{{ url_for('v2.system_health') }}">Mercury itself: nothing needs a person</a>{% endif %}
+    <span class="muted small"> · {{ sources | length }} source{{ '' if sources | length == 1 else 's' }} checked{% if a.unreadable %} · {{ a.unreadable | length }} not read{% endif %}</span></p>
+  {%- if a.in_force %}
+  {#- C433: an acknowledgement within a band holds while the value stays inside it, firing or
+      not; listed so a person can find and review it even when it hides nothing now. -#}
+  <details class="evidence" data-keep="in-force">
+    <summary>Acknowledgements in force, hiding nothing now · {{ a.in_force | length }}</summary>
+    <ul class="att-members" id="att-in-force">
+      {%- for k in a.in_force %}<li>{{ k.what }} — by {{ k.by | people }}, {{ stamp(k.at) }}: {{ k.why }} ({{ k.band }})</li>{% endfor %}
     </ul>
   </details>
   {%- endif %}
-  <details class="evidence" data-keep="evidence">
-    <summary>What was checked · {{ sources|length }} sources</summary>
-    <table class="table">
-      <thead><tr><th>Source</th><th>What it found</th><th>Value from</th><th>Checked</th><th>Rows</th></tr></thead>
-      <tbody>
-      {%- for s in sources %}
-        <tr class="{{ 'row-warn' if s.state != 'read' or s.failed else '' }}">
-          <td>{{ s.label }}</td>
-          <td>{{ s.checked or ('could not be read' if s.state != 'read' else '') }}{% if s.failed %} <span class="warn-text">Its refresh {{ stamp(s.failed.at) }} failed ({{ s.failed.error }}): what is shown is its last good value, checked when the next column says.</span>{% endif %}</td>
-          <td>{% if s.value_at %}{{ stamp(s.value_at) }}{% else %}<span class="muted">not recorded</span>{% endif %}<span class="muted small"> · read in {{ s.took_ms }} ms</span></td>
-          <td>{% if s.read_at %}{{ stamp(s.read_at, note='when the background last read this source') }}{% else %}<span class="muted">not recorded</span>{% endif %}</td>
-          <td>{{ s.count }}</td>
-        </tr>
-      {%- endfor %}
-      </tbody>
-    </table>
-    {%- if a.in_force %}
-    {#- C433: an acknowledgement within a band holds while the value stays inside it, firing or
-        not; listed so a person can find and review it even when it hides nothing now. -#}
-    <p class="att-acked" id="att-in-force">Acknowledgements in force, hiding nothing now:</p>
-    <ul class="att-members">
-      {%- for k in a.in_force %}<li>{{ k.what }} — by {{ k.by | people }}, {{ stamp(k.at) }}: {{ k.why }} ({{ k.band }})</li>{% endfor %}
-    </ul>
-    {%- endif %}
-  </details>
+  {%- endif %}
   {%- endif %}
 </div>
 {%- endfilter %}

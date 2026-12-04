@@ -109,6 +109,11 @@ UNDRAWN = {
     "GET /v2/": [("attach_to headline triage ways", ATTENTION)],
     "GET /v2/attention": [("attach_to headline triage ways", ATTENTION),
                           ("next_change_at ok stale_at", BADGE_TIMERS)],
+    # Settings › System health (the UX fork's step 5a, C4452): Home's list in its system
+    # view, so the same plumbing as /v2/ and /v2/attention.
+    "GET /v2/system-health": [("attach_to headline triage ways", ATTENTION)],
+    "GET /v2/system-health/list": [("attach_to headline triage ways", ATTENTION),
+                                   ("next_change_at ok stale_at", BADGE_TIMERS)],
     "GET /v2/attention-count": [
         ("unreadable", "the number of unreadable sources: Needs attention draws each by name "
                        "('N could not be read: ...')")],
@@ -392,7 +397,9 @@ UNDRAWN = {
 #: device page (C4388).
 #: -4 2026-11-30: Stage 5 step 6, Show commands' Test the logging path says what it sends on
 #: its own button's hover, so the check and devices routes draw `test_command` and `test_wait`.
-UNDRAWN_CEILING = 364
+#: +11 2026-12-04: the UX fork's step 5a (C4452), Settings › System health's page and fragment,
+#: Home's list in its system view, carry the plumbing /v2/ and /v2/attention carry.
+UNDRAWN_CEILING = 375
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

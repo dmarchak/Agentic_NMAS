@@ -115,6 +115,12 @@ def _ids(p):
     return sorted(r["id"] for r in p["rows"])
 
 
+def _raised(p):
+    """Every row raised, the network's and Mercury's own (the UX fork's step 5a, C4452:
+    Mercury's own rows are drawn on Settings › System health, still raised, never marked)."""
+    return sorted(r["id"] for r in p["rows"] + p["mercury"])
+
+
 def _marked(line):
     """A What-was-checked line is a mark when its drawn words begin with the kit's mark."""
     return line["checked"].startswith(K.MARK + ": ")
@@ -168,15 +174,19 @@ class TestALaptopKitMarksTheServersChecks:
 
 class TestAHostRaisesThemAsBefore:
     def test_the_default_raises_every_row(self, kind, page):
-        """Every row, as before; those about Mercury itself (its CI, the CI agreement, its
-        scheduled developer jobs) drawn apart under "Mercury itself" (7968c7d4, the operator,
-        2026-11-16), never in the operator's list."""
+        """Every row, as before; those about Mercury itself drawn apart, never in the
+        operator's list (7968c7d4, the operator, 2026-11-16): on the UX fork (C4452, step 5a)
+        its readers, its own `nmas-*` jobs, the updater, host steps and sources not read too,
+        on Settings › System health. The nightly VM images, the monitoring settings left
+        empty, a host step owed and a source not read stay the operator's."""
         p = page()
         mercury = sorted(r["id"] for r in p["mercury"])
         assert sorted(_ids(p) + mercury) == HOST_ROWS
-        assert mercury == sorted(i for i in HOST_ROWS
-                                 if i.split(":", 1)[0] in ("ci", "ci_agreement",
-                                                           "scheduled_jobs")), mercury
+        assert _ids(p) == sorted(
+            [f"job_health:{u}" for u in (
+                "vm-images", "setting:kea_ztp_fragment", "setting:snmp_exporter_config",
+                "setting:syslog_host", "setting:yang_push_script")]
+            + ["host_steps:8bd2539600ef:d852b747", "pushed:unreadable", "grafana:unreadable"]), _ids(p)
 
     def test_host_set_is_the_default_exactly(self, kind, page):
         before = _steady(page())
@@ -213,11 +223,11 @@ class TestARealProblemStaysARowOnAKit:
     def test_a_check_of_the_kits_own_work_is_a_row(self, kind, page, unit, state):
         kind("laptop_kit")
         got = page([{"unit": unit, "what": "planted", "state": state, "detail": "planted"}])
-        assert f"job_health:{unit}" in _ids(got)
+        assert f"job_health:{unit}" in _raised(got)
 
     def test_a_configured_grafana_makes_its_readers_rows_again(self, kind, page):
         kind("laptop_kit", grafana_url="http://[2001:db8::30]:3000")
-        ids = _ids(page())
+        ids = _raised(page())
         assert {"job_health:reader:grafana-alerts", "job_health:reader:grafana-dashboards",
                 "grafana:unreadable"} <= set(ids)
         assert "job_health:reader:coverage-reporting" not in ids, (

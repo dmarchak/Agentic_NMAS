@@ -413,7 +413,10 @@ class TestWhereItSits:
                                              cause="its read failed",
                                              action={"label": "Read its error"},
                                              level="warning")])
-        rows = {r["id"]: r for r in A.needs_attention(sources=[src])["rows"]}
+        # Every row raised: a reader's liveness row is Mercury's own on the UX fork (C4452,
+        # step 5a), drawn by the same list on Settings › System health.
+        page = A.needs_attention(sources=[src])
+        rows = {r["id"]: r for r in page["rows"] + page["mercury"]}
         assert rows["job_health:x.service"]["reader"] == "job-health"
         assert "reader" not in rows["job_health:reader:netbox-secrets"], (
             "a reader's liveness row is job health's judgement (C3241)")

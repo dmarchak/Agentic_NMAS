@@ -588,7 +588,8 @@ def _attention() -> dict:
     from routes.operations import viewer_key
     try:
         # With the rows folded under one (C2970's collector row): each still offers its action.
-        in_flight.mark_held([x for r in a.get("rows") or []
+        # Mercury's own rows too: System health draws them as this list (the fork's step 5).
+        in_flight.mark_held([x for r in (a.get("rows") or []) + (a.get("mercury") or [])
                              for x in [r] + (r.get("folded") or [])], viewer_key())
     except Exception as exc:                          # noqa: BLE001 (the server still refuses)
         log.warning("v2: which rows' devices are held could not be read: %s", exc)
@@ -596,14 +597,29 @@ def _attention() -> dict:
     # item 9): from this process's memory of the runs, for this request, never the store.
     from modules import recheck
     try:
-        recheck.mark(a.get("rows") or [])
+        recheck.mark((a.get("rows") or []) + (a.get("mercury") or []))
     except Exception as exc:                          # noqa: BLE001 (the control stays idle)
         log.warning("v2: which rows' checks are running again could not be read: %s", exc)
     # The GUI review's item 10 (C3457): rows of one shape drawn as one row, its members under
     # it, after the holds and the checks are marked on each; the count stays the findings'.
     from modules import attention
     a["rows"] = attention.group_alike(a.get("rows") or [])
+    # The fork's step 5 (C4452): Mercury's own items, counted for Home's one line as findings
+    # and grouped alike for Settings › System health, as the list's are.
+    a["mercury_count"] = len(a.get("mercury") or [])
+    a["mercury"] = attention.group_alike(a.get("mercury") or [])
     return a
+
+
+def _system_view(a: dict) -> dict:
+    """Settings › System health's value (the fork's step 5, C4452): the page `_attention`
+    holds, its rows Mercury's own, drawn by Home's own list (templates/v2/_attention.html, its
+    'system' view), so each row there opens, acts, runs its check again and is acknowledged as
+    on Home. The count is the items' (`mercury_count`); acknowledgements, an operation's
+    expected effects and the line about Mercury itself are Home's alone."""
+    return dict(a, rows=a.get("mercury") or [], mercury=[], mercury_count=0,
+                badge=dict(a.get("badge") or {}, n=a.get("mercury_count") or 0),
+                acknowledged=[], in_force=[], expected=[])
 
 
 def _recent() -> dict:
@@ -697,6 +713,23 @@ def attention_list():
     """The list alone, re-fetched when a source's reader announces, with its chip kept."""
     return _strict(render_template("v2/_attention.html", a=_attention(),
                                    show=_attention_show()))
+
+
+@bp.route("/system-health", methods=["GET"])
+def system_health():
+    """Settings › System health (the fork's step 5, C4452): Mercury's own health, the rows
+    `attention.about_mercury` keeps off Home's list, and What was checked, from the same held
+    value Home draws (`_system_view`), never computed for this request."""
+    return _page("v2/system_health.html", a=_system_view(_attention()), view="system",
+                 show=_attention_show(), active_nav="system_health")
+
+
+@bp.route("/system-health/list", methods=["GET"])
+def system_health_list():
+    """System health's list alone, re-fetched when a source's reader announces, with its chip
+    kept, as Home's (`attention_list`)."""
+    return _strict(render_template("v2/_attention.html", a=_system_view(_attention()),
+                                   view="system", show=_attention_show()))
 
 
 def _subject(commit: str) -> str:

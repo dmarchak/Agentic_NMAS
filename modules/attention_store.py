@@ -565,7 +565,9 @@ def _clears_at(result: dict):
     """The soonest moment one of *result*'s rows clears by time, as an epoch; None if none."""
     from modules.attention import _ts
 
-    at = [_ts(r.get("clears_at")) for top in result.get("rows") or []
+    # Mercury's own rows clear by time too (drawn on System health, the UX fork's step 5a).
+    at = [_ts(r.get("clears_at"))
+          for top in (result.get("rows") or []) + (result.get("mercury") or [])
           for r in [top] + (top.get("folded") or []) if r.get("clears_at")]
     at = [t for t in at if t]
     return min(at) if at else None
@@ -795,7 +797,10 @@ def _drawn(page: dict) -> tuple:
 
     lines = [(s["source"], s["state"], s.get("checked"), s.get("count"),
               bool(s.get("failed"))) for s in page.get("sources") or []]
+    # Mercury's own rows too: Settings › System health draws them (the UX fork's step 5a,
+    # C4452), so a change in them is a change drawn.
     return (json.dumps(page.get("rows"), sort_keys=True, default=str),
+            json.dumps(page.get("mercury"), sort_keys=True, default=str),
             json.dumps(page.get("acknowledged"), sort_keys=True, default=str),
             json.dumps(page.get("in_force"), sort_keys=True, default=str),
             tuple(page.get("unreadable") or ()), json.dumps(page.get("expected"), default=str),
