@@ -482,7 +482,9 @@ class TestThePage:
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         html = r.get_data(as_text=True)
         assert 'data-manual="history#ask-logs"' in html and "<script>" not in html
-        assert 'aria-current="page">Query</a>' in html
+        # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
+        # Monitoring's tabs, Explore current, at the same address.
+        assert 'aria-current="page">Explore</a>' in html
 
     def test_the_region_pushes_the_page_s_own_address(self, web):
         r = web.get("/v2/history/query/ask/logs/region",

@@ -220,7 +220,9 @@ def test_syslog_by_device_is_history_s_and_the_sidebar_s_logs_is_the_tail(web):
     assert 'id="logs-tail"' in tail and "<h2>Syslog by device" not in tail
     for path in ("/v2/history/query/syslog?list=Lab",):
         html = web.get(path).get_data(as_text=True)
-        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/history\?tab=query', html), path  # C4452: Monitoring › Explore
+        # C4452: Monitoring › Explore, which opens the metrics builder (the fork's step 10b).
+        assert re.search(r'<a class="nav-item nav-sub active" '
+                         r'href="/v2/history/query/ask/metrics', html), path
         assert re.search(r'<a class="tab on" href="/v2/history\?tab=query&amp;list=Lab" '
                          r'aria-current="page">'
                          r'Query</a>', html), path

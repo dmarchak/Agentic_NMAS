@@ -4627,3 +4627,61 @@ def test_monitoring_overview(tmp_path, monkeypatch):
     # network's folder holds nothing it wrote.
     assert left == 1, left
     assert os.listdir(tmp_path / "lab") == []
+
+
+def test_monitoring_explore(tmp_path, monkeypatch):
+    """Board monitoring-explore (the UX fork's step 10b, docs/boards/monitoring-explore.html):
+    Monitoring › Explore asked, the sentence leading the metrics builder over the builder
+    tests' stand-in for the lab Prometheus (tests/test_history_ask_metrics.py), at 1280 and
+    phone width (A, C); then a slot pressed, its row opened (B). Once the answer has drawn."""
+    from types import SimpleNamespace
+
+    from tests import browser
+    from tests import test_history_ask_logs as LQ
+    from tests import test_history_ask_metrics as T
+    from tests import test_logs_v2 as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from urllib.parse import urlencode
+
+    from modules import history_logq
+    from modules import history_promq as HP
+
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.readers.adjacencies.lists",
+                        lambda: [("Lab", SimpleNamespace(repo_dir=str(tmp_path)), L.MANAGED)])
+    monkeypatch.setattr("modules.history_promq._now", lambda: T.NOW)
+    prom = T.FakeProm()
+    monkeypatch.setattr("modules.history_promq._client", lambda list_name, wait=125.0: prom)
+    monkeypatch.setattr("modules.history_logq._client",
+                        lambda list_name, wait=65.0: LQ.FakeLoki())
+    HP.forget()
+    history_logq.forget()
+    drawn = "document.querySelectorAll('#lq .panel-wait').length === 0"
+    import app as A
+    base = "/v2/history/query/ask/metrics?" + urlencode(dict(T.BOARD, list="Lab", ask="1"),
+                                                         doseq=True)
+    try:
+        with browser.Served(A.app) as served:
+            _shoot("monitoring-explore", "monitoring-explore.html", lambda w: base, served,
+                   settled=drawn)
+
+            def press_for(b):
+                b.js("document.querySelector('[data-pq-slot=\"for\"]').click()")
+            _shoot("monitoring-explore-slot", None, lambda w: base, served,
+                   widths=((1280, 1.0),), settled=drawn, act=press_for)
+            from tests.browser import Browser
+            with Browser() as b:
+                b.go(served.url(base))
+                b.wait_for(f"return {drawn}")
+                b.js("document.querySelector('[data-pq-slot=\"for\"]').click()")
+                opened = b.wait_for("return location.hash")
+    finally:
+        HP.forget()
+        history_logq.forget()
+    # Pressing a slot opens its row: the address names the builder's Devices row.
+    assert opened == "#pq-row-dev", opened
+    assert os.listdir(tmp_path / "lab") == []

@@ -44,7 +44,9 @@ SUB_TABS = (
     # every Monitoring tab (Overview, Dashboards, Alerts, Coverage, Profile) answers here.
     ("monitoring", "Monitoring", "monitoring", "v2.monitoring_overview", {}, "monitoring",
      ("monitoring",)),
-    ("query", "Explore", "search", "v2.history_page", {"tab": "query"}, "monitoring", ()),
+    # 10b (board monitoring-explore): Explore opens the metrics builder, its question a
+    # sentence; History › Query's questions, still at their address, answer here too.
+    ("query", "Explore", "search", "v2.history_ask_metrics", {}, "monitoring", ()),
     ("logs", "Logs", "logs", "logs_v2.page", {}, "monitoring", ("logs",)),
     ("intent", "Intent", "intent", "intent_layers_v2.page", {}, "configuration", ("intent",)),
     ("templates", "Templates", "templates", "templates_v2.page", {}, "configuration",

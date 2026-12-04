@@ -131,7 +131,10 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # The UX fork's step 10a (C4452, branch ux/redesign only): Monitoring › Overview,
               # board monitoring-overview (docs/boards/monitoring-overview.html, self-signed
               # 2026-12-04); the page around it (monitoring.html) is still UNCHECKED.
-              "_monitoring_overview.html": "monitoring-overview.md"}
+              "_monitoring_overview.html": "monitoring-overview.md",
+              # 10b: Monitoring › Explore's heading and tabs over the builders, and the
+              # metrics builder's sentence, board monitoring-explore (self-signed 2026-12-04).
+              "_monitoring_explore_head.html": "monitoring-explore.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

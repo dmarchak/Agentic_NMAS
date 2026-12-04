@@ -1,9 +1,14 @@
 {%- extends "v2/base.html" -%}
-{#- History › Query › Ask your own, the metrics builder (board E3, QueryBuilderMetrics3 and its
-    phone board, approved by the operator 2026-10-15): History's page body (_history_body.html),
-    its Query tab on, and the builder drawn as one region, _history_ask_metrics.html, compared
-    region by region in docs/fidelity/history-ask-metrics.md. -#}
-{% block title %}Ask your own, metrics · History · {{ brand.short }}{% endblock %}
+{#- Monitoring › Explore, the metrics builder (board E3, QueryBuilderMetrics3 and its phone
+    board, approved by the operator 2026-10-15; the UX fork's step 10b, board
+    monitoring-explore, its sentence leading the builder): Monitoring's heading and tabs, Explore
+    current, and the builder drawn as one region, _history_ask_metrics.html, compared region by
+    region in docs/fidelity/history-ask-metrics.md. Its address stays under History › Query,
+    whose questions open it. -#}
+{% block title %}Explore, metrics · Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
-{% include "v2/_history_body.html" %}
+{% include "v2/_monitoring_explore_head.html" %}
+<div class="tab-body">
+{% include "v2/_history_ask_metrics.html" %}
+</div>
 {% endblock %}

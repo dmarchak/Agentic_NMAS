@@ -419,8 +419,7 @@ FIELDS = {
         "form.<whole>": "the builder's own choices, redrawn on a refusal (its view)",
         "args.<whole>": "the builder's own choices, read by its view",
         "request.<passed to submitted_list>": "the network's name (routes.list_param)",
-        "request.<passed to named_list>": "the network's name (routes.list_param)",
-        "request.<passed to _history_filters>": "History's filters, for its page"},
+        "request.<passed to named_list>": "the network's name (routes.list_param)"},
     "v2.history_ask_logs_words": {
         "form.words": TYPED("nl_query", "question"),
         "form.tz": "the browser's timezone name (nl_query.zone), never sent",
@@ -428,8 +427,7 @@ FIELDS = {
         "form.<whole>": "the builder's own choices, redrawn on a refusal (its view)",
         "args.<whole>": "the builder's own choices, read by its view",
         "request.<passed to submitted_list>": "the network's name (routes.list_param)",
-        "request.<passed to named_list>": "the network's name (routes.list_param)",
-        "request.<passed to _history_filters>": "History's filters, for its page"},
+        "request.<passed to named_list>": "the network's name (routes.list_param)"},
     "intent_v2.words": {
         "form.words": TYPED("intent_patch", "sentence"),
         # The person's answers to Mercury's own questions continue the sentence as decided.

@@ -121,13 +121,26 @@ SIGNED_OFF = {
                                                "QueryBuilderMetrics3Phone, canvas page "
                                                "'History, Query'), approved by the operator "
                                                "with F3 on 2026-10-15; compared in "
-                                               "docs/fidelity/history-ask-metrics.md"),
+                                               "docs/fidelity/history-ask-metrics.md. Drawn "
+                                               "as Monitoring › Explore with its question a "
+                                               "sentence (the UX fork's step 10b, C4452, "
+                                               "branch ux/redesign only): board "
+                                               "monitoring-explore (docs/boards/"
+                                               "monitoring-explore.html, artboards A to C), "
+                                               "self-signed under the Phase 7 mode 2026-12-04 "
+                                               "on the interface proposal the operator "
+                                               "approved 2026-12-03; compared, "
+                                               "docs/fidelity/monitoring-explore.md"),
     "history_ask_logs.html": ("2026-10-15", "History › Query › Ask your own, the logs "
                                             "builder: board F3 (QueryBuilderLogs3 and "
                                             "QueryBuilderLogs3Phone, canvas page 'History, "
                                             "Query'), approved by the operator with E3 on "
                                             "2026-10-15; compared in "
-                                            "docs/fidelity/history-ask-logs.md"),
+                                            "docs/fidelity/history-ask-logs.md. Drawn under "
+                                            "Monitoring › Explore (the UX fork's step 10b, "
+                                            "board monitoring-explore, self-signed "
+                                            "2026-12-04; docs/fidelity/"
+                                            "monitoring-explore.md)"),
     "history_syslog.html": ("2026-10-04", "History › Query board C (AskLogs, 'Syslog by "
                                           "device'), signed off with A and B on canvas v31 "
                                           "(NSOT_STAGE7_PLAN 15.5 to 15.9); built 2026-10-10 "

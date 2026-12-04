@@ -84,9 +84,6 @@ SC_PICK = ("the fragment is handed the whole pick model; these are drawn by `_sc
            "/v2/show-commands (filters, sets, limits, the matched devices)")
 RANGE_RAW = ("raw range epochs and seconds handed to the reader; drawn in words (the range's "
              "words, the answer's title, the kept-from words)")
-ASK_SHELL = ("the page shell's context (tabs, filters, the flag choosing the "
-             "include, the network's ListRef), drawn by the full page through "
-             "`_history_body.html`")
 STEPPER = ("the stepper's and the host steps' raw numbers and bookkeeping: their words (bar, "
            "tally, elapsed, each step's sha and id) are drawn; `install` and `target_gone` are "
            "drawn as the gates' details")
@@ -227,22 +224,24 @@ UNDRAWN = {
     "GET /v2/history/commit/<sha>": [
         ("stat", "always empty: the --stat output is already inside the diff's text, which is "
                  "drawn")],
+    # The builders' pages and regions carry the builder's model alone since they are drawn
+    # under Monitoring › Explore (the UX fork's step 10b), not in History's body.
     "GET /v2/history/query/ask/logs": [
-        ("csv_path data_dir repo_dir", LISTREF), ("end seconds start", RANGE_RAW),
+        ("end seconds start", RANGE_RAW),
         ("by_label log_query", "the selector and grouping label the query is built from; the "
-                               "whole query is drawn token by token")],
+                               "whole query is drawn token by token"),
+        ("notes", "copies of the explain's device and severity notes, which the same region "
+                  "draws")],
     "GET /v2/history/query/ask/logs/region": [
-        ("ask_logs f ref tab tabs", ASK_SHELL), ("end seconds start", RANGE_RAW),
+        ("end seconds start", RANGE_RAW),
         ("by_label log_query", "the selector and grouping label the query is built from; the "
                                "whole query is drawn token by token"),
         ("notes", "copies of the explain's device and severity notes, which the same region "
                   "draws")],
     "GET /v2/history/query/ask/metrics": [
-        ("csv_path data_dir repo_dir", LISTREF),
-        ("end kept_from now_ts seconds start", RANGE_RAW),
+        ("end kept kept_from now_ts seconds start", RANGE_RAW),
         ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
     "GET /v2/history/query/ask/metrics/region": [
-        ("ask_metrics ref tab tabs", ASK_SHELL),
         ("end kept kept_from now_ts seconds start", RANGE_RAW),
         ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
     "GET /v2/history/query/metric/<key>": [
@@ -407,7 +406,9 @@ UNDRAWN = {
 #: Home's list in its system view, carry the plumbing /v2/ and /v2/attention carry.
 #: +2 2026-12-04: the UX fork's step 7a (C4452), the Overview's Intent state row became the
 #: Config tile, built in Python, so the page and its Overview carry `intent_state` unread.
-UNDRAWN_CEILING = 377
+#: -13 2026-12-04: the UX fork's step 10b (C4452), the builders drawn under Monitoring ›
+#: Explore carry their model alone, not History's shell (its ListRef and tabs).
+UNDRAWN_CEILING = 364
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

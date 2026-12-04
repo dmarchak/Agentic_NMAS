@@ -14,8 +14,12 @@ stand-in's (October), while each age is read from now: the shot's world, not the
 width the shot narrows the page after the charts have drawn (Firefox's narrowest window is 488
 CSS px), so the charts run past their cards there; a phone draws them at its own width.
 Compared 2026-12-04.
+Compared again 2026-12-04 (C4452 step 10b, the fork only): `_monitoring_tabs.html`'s Explore
+opens the metrics builder, which draws these tabs with Explore current; the Overview's tabs
+draw the same seven, Overview marked. Compared by the template's diff, not by new shots.
+Templates sha256 before: `1f5881c31bd6c352a9c0f6df8ce1a794a2a9409f2ddd92011a8f8fd219f46b21`.
 Templates compared: templates/v2/_monitoring_overview.html, templates/v2/_monitoring_tabs.html
-Templates sha256: `1f5881c31bd6c352a9c0f6df8ce1a794a2a9409f2ddd92011a8f8fd219f46b21`
+Templates sha256: `929e9aa02e2eb0ea77ad9004416e1e0bd96e2d4b32350f662c39a3e94e67bd56`
 
 The page around it (templates/v2/monitoring.html: the heading, the Dashboards and Alerts tabs'
 bodies) is still on the UNCHECKED list (tests/test_board_fidelity.py); this record holds the
@@ -27,7 +31,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Region | Board | Built | Verdict |
 |---|---|---|---|
 | Where it is | Monitoring, its first tab | the sidebar's Monitoring destination and its first page open /v2/monitoring/overview; the page's first sub-item is named Monitoring (it was Dashboards) | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
-| The tabs (A to C) | Overview, Dashboards, Explore, Logs, Alerts, Coverage, Profile, Overview underlined | the same seven in the same order, Overview marked; Explore and Logs open History › Query and the Logs page | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
+| The tabs (A to C) | Overview, Dashboards, Explore, Logs, Alerts, Coverage, Profile, Overview underlined | the same seven in the same order, Overview marked; Explore opens the metrics builder under these tabs (10b); Logs opens the Logs page | **deviation** (log: Board monitoring-overview: Monitoring › Overview, Mercury's own charts first) |
 | Profile (A to C) | a tab | a tab, as today | **same** |
 | The range (A) | chips 1 h, 24 h, 7 d, 24 h on | the same three, each a link, the current one marked (`aria-pressed`); the third says "7 days", the builder's own words for the range | **same** |
 | The gap line (A) | "3 devices not monitored · Fix on Coverage", the count amber | the same words with the count, the devices named on hover, Fix on Coverage opening Coverage for the network | **same** |

@@ -1,8 +1,7 @@
 # Monitoring
 
 How the network is performing, in tabs: **Overview** (the page opens here), **Dashboards**,
-**Explore**, **Logs**, **Alerts**, **Coverage** and **Profile**. Explore opens History ›
-Query's builder and Logs opens the Logs page.
+**Explore**, **Logs**, **Alerts**, **Coverage** and **Profile**. Logs opens the Logs page.
 
 ## Overview {#overview}
 
@@ -26,6 +25,20 @@ lacks an integration the network uses (the same check as Needs attention's rows)
 Coverage** opens Coverage, where each gap is fixed. With no metrics store set up for the
 network, a notice links to **Settings › network › Integrations** and only Availability is
 drawn.
+
+## Explore {#explore}
+
+Asks the network's metrics, or its logs, a question of your own: [the metrics
+builder](history#ask-metrics) and [the logs builder](history#ask-logs), drawn here under
+Monitoring's tabs. Their addresses are unchanged, so a question opened from History's list of
+questions, or a link saved before, opens the same builder here.
+
+The metrics builder leads with its question as a sentence: **Show** what **for** which devices
+**over** the range **by** how the series are grouped (for example "Show Input errors per
+interface for every device over 24 h by each series, top 5"). Each slot is the builder's own
+choice read back; pressing it opens its row below (What, Devices, Range, Operations), where it
+is changed. A slot no one has chosen reads as the builder's default and is drawn with a dashed
+border. **Code** shows and edits the PromQL the choices form.
 
 ## Dashboards {#dashboards}
 

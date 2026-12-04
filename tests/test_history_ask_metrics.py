@@ -678,7 +678,9 @@ class TestThePage:
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         html = r.get_data(as_text=True)
         assert 'data-manual="history#ask-metrics"' in html and "<script>" not in html
-        assert 'aria-current="page">Query</a>' in html
+        # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
+        # Monitoring's tabs, Explore current, at the same address.
+        assert 'aria-current="page">Explore</a>' in html
 
     def test_the_region_pushes_the_page_s_own_address(self, web):
         r = web.get("/v2/history/query/ask/metrics/region",
@@ -705,8 +707,9 @@ class TestThePage:
         """The operator's design note, 2026-10-26: the metrics and their labels are read over
         the range, so Range comes before What and Devices."""
         html = _page(web, **BOARD)
-        rows = re.findall(r'<div class="lq-row(?: lq-acts)?"><(?:span|label)[^>]*class="lq-lab"'
-                          r'[^>]*>([^<]*)<', html)
+        # A row the question's sentence opens carries its id (the UX fork's step 10b).
+        rows = re.findall(r'<div class="lq-row(?: lq-acts)?"(?: id="pq-row-\w+")?><(?:span|label)'
+                          r'[^>]*class="lq-lab"[^>]*>([^<]*)<', html)
         assert [r for r in rows if r] == ["Start from", "Range", "What", "Devices", "Interfaces",
                                           "Filters", "Operations", "Top", "The query"], rows
 

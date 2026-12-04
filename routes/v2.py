@@ -1297,8 +1297,9 @@ def _ask_logs_ctx(q: dict = None) -> dict:
     if q is None:
         q = history_logq.view(named_list(request) or ref.name, request.args)
     _words_model(q)
-    return {"tab": "query", "tabs": HISTORY_TABS, "ref": ref,
-            "f": _history_filters(request), "ask_logs": True, "q": q}
+    # The builder is drawn under Monitoring › Explore (the UX fork's step 10b), never in
+    # History's body: the builder's own model is all its page and region draw.
+    return {"q": q}
 
 
 def _words_model(q: dict) -> None:
@@ -1364,8 +1365,8 @@ def _ask_metrics_ctx(q: dict = None) -> dict:
     if q is None:
         q = history_promq.view(named_list(request) or ref.name, request.args)
     _words_model(q)
-    return {"tab": "query", "tabs": HISTORY_TABS, "ref": ref,
-            "f": _history_filters(request), "ask_metrics": True, "q": q}
+    # Drawn under Monitoring › Explore (the fork's step 10b): the builder's model alone.
+    return {"q": q}
 
 
 @bp.route("/history/query/ask/metrics", methods=["GET"])

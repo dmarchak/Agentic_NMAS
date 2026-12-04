@@ -24,6 +24,12 @@
 {%- set address_over = {'ask': '1', 'hl': '', 'fe': '', 'fl': '', 'fo': '', 'fv': '', 'mq': ''} %}
 <div id="lq" class="lq pq">
 {%- with source='metrics', mode='builder' %}{% include "v2/_history_ask_head.html" %}{% endwith %}
+{#- The question as a sentence (the UX fork's step 10b, board monitoring-explore): the
+    builder's own choices read back, one slot per row, each opening its row below; a slot no
+    one chose reads as the builder's default and is drawn faint. -#}
+<p class="pq-sentence" data-pq-sentence aria-label="The question">
+  {%- for slot in q.sentence %}<span class="pq-word">{{ slot.word }}</span><a class="pq-slot{% if not slot.chosen %} faint{% endif %}" href="#pq-row-{{ slot.row }}" data-pq-slot="{{ slot.key }}" title="Change it in its row below">{{ slot.words }}</a>{% endfor %}
+</p>
 
 {%- for e in q.errors %}
 <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>Not taken: {{ e }}. The query below leaves it out.</p></div>
@@ -48,7 +54,7 @@
   {%- include "v2/_history_ask_words.html" %}
   <div class="lq-row"><span class="lq-lab">Start from</span>{% include "v2/_history_ask_chips.html" %}</div>
 
-  <div class="lq-row"><span class="lq-lab">Range</span><div class="lq-col">
+  <div class="lq-row" id="pq-row-range"><span class="lq-lab">Range</span><div class="lq-col">
     {%- set fit %}<p class="lq-ok">{{ q.range_words }} · step {{ q.step_words }} · {{ '{:,}'.format(q.points) }} points a series · within every limit below</p>{% endset %}
     {%- call part.range_chips(q, here, region, s, rng, change, hidden(('range', 'within', 'from', 'to')), fit, 'pq-pop') %}
             <h4>Limits, measured on this network's services{% if lim.read_at and not lim.error %} <span class="faint">(Prometheus's read {{ part.when(lim.read_at, 'dty') }})</span>{% endif %}</h4>
@@ -64,7 +70,7 @@
     <span class="lq-hint">Step {{ q.step_words }}, {{ '{:,}'.format(q.points) }} points a series: the step widens with the range, so a series is at most {{ '{:,}'.format(q.max_points) }} points.</span>
   </div></div>
 
-  <div class="lq-row"><label class="lq-lab" for="pq-mq">What</label><div class="lq-col">
+  <div class="lq-row" id="pq-row-what"><label class="lq-lab" for="pq-mq">What</label><div class="lq-col">
     <form class="pq-search" method="get" action="{{ here }}" hx-get="{{ region }}" hx-target="#lq" hx-swap="outerHTML" role="search">{{ hidden(('mq',)) }}<input type="hidden" name="hl" value="what">
       <input id="pq-mq" type="text" name="mq" value="{{ s.mq }}" maxlength="80" placeholder="search the names and help, then Enter" aria-label="Search the metrics Prometheus holds" autocomplete="off">
     </form>
@@ -83,7 +89,7 @@
 
   {%- if b %}
   {%- set held = d['values'] %}
-  <div class="lq-row"><span class="lq-lab">Devices</span><div class="lq-col">
+  <div class="lq-row" id="pq-row-dev"><span class="lq-lab">Devices</span><div class="lq-col">
     <div class="lq-chips">
       {%- for dv in s.dev %}{{ go(dict(change, dev=(s.dev | reject('equalto', dv) | list), hl='dev'), dv ~ ' ×', 'lq-chip on mono', none, 'Remove ' ~ dv) }}{% if dv in q.unseen.dev %}{{ part.unseen() }}{% endif %}{% endfor %}
       {%- if s.role %}{{ go(dict(change, role='', hl='dev'), 'role: ' ~ s.role ~ ' ×', 'lq-chip on', none, 'Remove the role ' ~ s.role) }}{% endif %}
@@ -161,7 +167,7 @@
     {%- endif %}
   </div></div>
 
-  <div class="lq-row"><span class="lq-lab">Operations</span><div class="lq-col">
+  <div class="lq-row" id="pq-row-op"><span class="lq-lab">Operations</span><div class="lq-col">
     <ol class="pq-chain" aria-label="Operations, applied in order">
       {%- for r in q.op_rows %}
       {%- if not loop.first %}<li class="pq-arr" aria-hidden="true">→</li>{% endif %}
