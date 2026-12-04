@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, program_lines -%}
+{%- from "v2/_macros.html" import icon, badge, how, program_lines, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_attribution.html" import attribution -%}
 {#- The device page's Deploy, with Mode B (7.3; the device-actions canvas, boards 5 and 6):
@@ -18,8 +18,6 @@
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='deploy', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML" hx-include="find .op-form"{% endif %}>
@@ -144,17 +142,11 @@
     {%- endif %}</div></div>
   <div class="op-part"><h3>What will not happen</h3><div>
     {%- for n in c.what_not %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% else %}<p>No line is removed that you did not tick.</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops" id="deploy-operands">
+  {% call op_details(c.gates, checks_id='deploy-checks', reason_gate=c.reason_gate, summary_id='deploy-details-sum') -%}
+      <dl class="op-ops" id="deploy-operands">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono" data-operand="{{ o.name }}">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates" id="deploy-checks">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li data-gate="{{ g.state }}"{% if g.name == c.reason_gate %} data-reason-gate{% endif %}>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   </form>
   {%- if c.sent %}
   {#- PHASE8_PLAN 16.11 item 3 (board CR): a change record and rollback plan, drafted on a press

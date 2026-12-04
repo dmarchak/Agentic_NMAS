@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Rotate (7.3; the device-actions mockup signed off 2026-10-02, its
     "Rotate, a check failing" artboard): the card in place of the tab, from
@@ -35,16 +35,11 @@
     {%- else %}
     <p>{{ c.none }}</p>
     {%- endif %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm', 'not_applicable': 'n/a', 'not_reached': 'not reached'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info'}.get(g.state, 'muted')) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   <div class="op-ft">
     {%- if c.may %}
     <p class="op-note">{{ c.effect }} Bound to plan {{ c.fingerprint }}: if the account's line moves before you confirm, nothing is sent.</p>

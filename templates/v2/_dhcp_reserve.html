@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details_rows -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- Board B (DhcpReserve, approved 2026-10-06): a reservation's add, change and remove, in place
     of the Reservations tab. The form (Add, Edit), then the preview: the change, its checks,
@@ -60,8 +60,7 @@
     <pre class="op-diff">{% for sign, line in p.change %}<span class="{{ 'op-add' if sign == '+' else 'op-del' }}">{{ sign }} {{ line | times }}</span>{% if not loop.last %}
 {% endif %}{% endfor %}</pre></div></div>
   {%- if p.checks %}
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">{% for state, text in p.checks %}<li>{{ badge({'pass': 'pass', 'apply': 'at confirm', 'note': 'note', 'fail': 'fail'}[state], {'pass': 'ok', 'apply': '', 'note': 'warn', 'fail': 'danger'}[state]) }}<span>{{ text | times }}</span></li>{% endfor %}</ul></div></div>
+  {%- call op_details_rows(p.checks | check_summary) %}<ul class="op-gates">{% for state, text in p.checks %}<li>{{ badge({'pass': 'pass', 'apply': 'at confirm', 'note': 'note', 'fail': 'fail'}[state], {'pass': 'ok', 'apply': '', 'note': 'warn', 'fail': 'danger'}[state]) }}<span>{{ text | times }}</span></li>{% endfor %}</ul>{%- endcall %}
   {%- endif %}
   <div class="op-part"><h3>{{ 'What survives' if s.op == 'remove' else 'Not done' }}</h3><div>
     {%- for n in p.not_done %}<p>{{ n }}</p>{% else %}<p class="muted">Nothing left out: the client is given this address at its next request.</p>{% endfor %}</div></div>

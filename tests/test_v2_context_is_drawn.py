@@ -535,7 +535,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_breakglass_record.html r.errors": "the emergency access backup's errors: the walk's store holds no export to judge",
     "v2/_capture.html c.diff": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_capture.html c.failing": _FAILING,
-    "v2/_capture.html c.gates": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_coverage.html c.declined": "Coverage's declined cells: no device declines a section on the walk's lab",
     "v2/_coverage.html c.profile.sections": "Coverage's profile line: the lab's network has no committed monitoring profile",
     "v2/_credential_profiles.html op.r.skipped": _OP + " (Rotate due devices now's result)",
@@ -716,7 +715,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_restore.html c.checks": _RESULT,
     "v2/_restore.html c.did_not": _RESULT,
     "v2/_restore.html c.failing": _FAILING,
-    "v2/_restore.html c.gates": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.notes": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.operands": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.reasons": _OP + " (Restore's preview, a moment chosen)",
@@ -728,7 +726,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_retire.html c.survives #2": _RESULT,
     "v2/_rotate.html c.did_not": _RESULT,
     "v2/_rotate.html c.failing": _FAILING,
-    "v2/_rotate.html c.gates": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.operands": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.sent": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.then": _OP + " (Rotate's preview: its preflight read is not run)",
@@ -865,7 +862,9 @@ EMPTY_IN_FIXTURE = {
 #: (`ip.finished`) drew, measured.
 #: 323 with a re-subscribe's History row read in the walk (C3087, 2026-11-24): its stored reads'
 #: buttons drew, and with them the timeline's marks (`e.marks`), measured.
-EMPTY_IN_FIXTURE_CEILING = 323
+#: 320 with the operation cards' checks drawn by one macro (C4452 step 4, the fork): Capture's,
+#: Restore's and Rotate's own `for g in c.gates` loops are gone, measured.
+EMPTY_IN_FIXTURE_CEILING = 320
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

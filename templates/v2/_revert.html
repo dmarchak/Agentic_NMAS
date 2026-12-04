@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
 {#- The device page's Revert intent (7.3; the device-actions canvas, board 11): undo one intent
     commit's change, the change was WRONG. The card in place of the tab, from
     modules/device_actions.py over THE revert preview (`intent_ops.revert_entry`); choosing
@@ -8,8 +8,6 @@
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='revert', back=c.back, sha=c.chosen) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML"{% endif %}>
@@ -37,17 +35,11 @@
     {%- else %}<p>{{ c.none }}</p>{% endif %}</div></div>
   <div class="op-part"><h3>What it will not do</h3><div data-concept="revert-is-forward">
     {%- for n in c.what_not %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   </form>
   <div class="op-ft">
     {%- if c.may %}

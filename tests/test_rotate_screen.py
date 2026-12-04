@@ -125,7 +125,7 @@ class TestThePreview:
         # v2's card heads the program "What is sent" (a program that IS sent; today's renderer
         # said "will be sent" until it left with the routes, P7-24), its password masked.
         html = lab["preview_html"]
-        sent = html[html.index("What is sent"):html.index("Operands")]
+        sent = html[html.index("What is sent"):html.index("<h3>Details</h3>")]
         assert "&lt;generated&gt;" in sent
         said = " ".join(i["text"] for i in p["what_not"]["items"])
         assert "the template is not changed" in said and "DEAD credential" in said

@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how, clock -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, clock, op_details_rows -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_oob_outcome.html" import oob_level, oob_chip -%}
 {#- The one-decision out-of-band onboarding's card (boards B and C of
@@ -31,13 +31,14 @@
 
   {%- if c.state == 'review' %}
   {%- if p.refused_by %}
-  <div class="op-part"><h3>Checks ({{ p.refused_by | length }} refused)</h3><div>
+  {%- call op_details_rows((['fail'] * (p.refused_by | length)) | check_summary) %}
     <ul class="op-gates">
       {%- for key, why in p.refused_by.items() %}
       <li>{{ badge('fail', 'danger') }}<span><strong>{{ {'netbox': 'NetBox', 'device': 'The Planned record', 'address': 'The planned address', 'relay': 'The relay', 'uplink': 'The uplink', 'responder': 'The config server', 'list': 'The network', 'profile': 'The console profile', 'path': 'The console path', 'port': "The console-server port's record", 'transport': 'The transport', 'program': 'The console program', 'plan': "Create's plan", 'role': 'The role', 'review': 'The review'}.get(key, key) }}:</strong> {{ why }}</span></li>
       {%- endfor %}
     </ul>
-    {%- if p.refused_by.port %}<p class="small">Console-server ports are set up on <a href="{{ url_for('settings_v2.installation', tab='console') }}">Settings › Installation › Console servers</a>.</p>{% endif %}</div></div>
+    {%- if p.refused_by.port %}<p class="small">Console-server ports are set up on <a href="{{ url_for('settings_v2.installation', tab='console') }}">Settings › Installation › Console servers</a>.</p>{% endif %}
+  {%- endcall %}
   {%- endif %}
   {%- if 'uplink' in (d.asked or []) %}
   <form class="op-form" hx-post="{{ url_for('oob_onboard_v2.preview_view') }}" hx-target="#oob-card" hx-swap="outerHTML">

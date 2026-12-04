@@ -136,6 +136,52 @@ def capital(text) -> str:
     return words.capital(text)
 
 
+#: A check row's state → what its count is called in a Details summary (C4452, the fork's
+#: step 4). Waiting states are left for a later moment; a state that asks something of the
+#: person, or says a value differs, opens the fold the way a failure does.
+CHECK_WAITING = {"at_apply": "at confirm", "pending": "at confirm", "apply": "at confirm",
+                 "at commit": "at commit"}
+CHECK_ASKS = {"ack": ("needs your reason", "need your reason"), "warn": ("differs", "differ")}
+
+
+@bp.app_template_filter("check_summary")
+def check_summary(rows) -> dict:
+    """An operation card's checks counted for its Details summary: `{"open", "failed", "lead",
+    "rest"}`. A row is a state string, a `(state, text)` pair, or a mapping or object with a
+    `state`. `lead` counts the failures when any failed, else the passes; `rest` names the
+    waiting, asking and noted rows in that order. `open` is true while a check fails or asks
+    something, so its reason is never folded away (CLAUDE.md, "Never let a wrong thing look
+    like a working thing")."""
+    def state(r):
+        if isinstance(r, str):
+            return r
+        if isinstance(r, (tuple, list)):
+            return r[0]
+        return r.get("state") if isinstance(r, dict) else getattr(r, "state", None)
+
+    def checks(n, word):
+        return f"{n} check{'' if n == 1 else 's'} {word}"
+
+    states = [state(r) for r in rows or ()]
+    failed, passed = states.count("fail"), states.count("pass")
+    rest, asks = [], 0
+    for word in dict.fromkeys(CHECK_WAITING.values()):
+        n = sum(1 for s in states if CHECK_WAITING.get(s) == word)
+        if n:
+            rest.append(f"{n} {word}")
+    for key, (one, many) in CHECK_ASKS.items():
+        n = states.count(key)
+        asks += n
+        if n:
+            rest.append(f"{n} {one if n == 1 else many}")
+    notes = states.count("note")
+    if notes:
+        rest.append(f"{notes} note{'' if notes == 1 else 's'}")
+    return {"open": bool(failed or asks), "failed": failed,
+            "lead": checks(failed, "failed") if failed else checks(passed, "passed"),
+            "rest": rest}
+
+
 @bp.app_template_filter("setting_label")
 def setting_label(key) -> str:
     """A setting's key as its field is labelled on a Settings card (`settings_page.field_label`,

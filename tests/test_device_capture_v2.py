@@ -154,10 +154,10 @@ class TestThePreview:
         assert re.search(r'<time class="stamp" datetime="[^"]+" title="[^"]+ · read in [0-9.]+ s', html)
         assert "Nothing is sent to r2." in html and "No fleet snapshot is taken" in html
         assert "still differs from its committed intent" in html
-        diff = html[html.index("The difference"):html.index("Operands")]
+        diff = html[html.index("The difference"):html.index("<h3>Details</h3>")]
         assert '<span class="op-add">+ load-interval 30</span>' in diff
         assert "Against committed intent, r2 differs" in diff
-        ops = html[html.index("Operands"):html.index("Checks")]
+        ops = html[html.index(">Acts on<"):html.index(">Checks<")]
         assert re.search(r"Saved config now</dt><dd class=\"mono\">[0-9a-f]{7,}", ops)
         assert re.search(r"This read</dt><dd class=\"mono\">capture [0-9a-f]+", ops)
         assert re.search(r"host_vars/r2.yml at [0-9a-f]{7,}", ops)

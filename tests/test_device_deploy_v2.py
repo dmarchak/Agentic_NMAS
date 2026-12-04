@@ -105,7 +105,7 @@ class TestTheCard:
         assert "lldp run" in card and "shutdown" in card
         assert 'name="dz::0"' in card, "the dangerous line waits on its reason"
         assert "load-interval 30" in card and 'name="rm"' in card
-        assert "What will not happen" in card and "Operands" in card and "Checks" in card
+        assert "What will not happen" in card and "<h3>Details</h3>" in card and ">Acts on<" in card and ">Checks<" in card
         assert "op-confirm" not in card, "no confirm until every reason is given"
         assert "waits on your stated reason" in card
         assert "default-src" in r.headers.get("Content-Security-Policy", "")

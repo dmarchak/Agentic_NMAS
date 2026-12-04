@@ -162,7 +162,7 @@ class TestThePreview:
         assert "lldp run" in card and "VLAN 100 CORE (restore test)" in card
         assert "shutdown" in card and 'name="dz::0"' in card, "the dangerous line waits"
         assert "load-interval 30" in card and "will NOT be removed" in card
-        assert "Operands" in card and "Checks" in card
+        assert "<h3>Details</h3>" in card and ">Acts on<" in card and ">Checks<" in card
         assert "op-confirm" not in card, "no confirm until the reason is given"
 
     def test_a_reason_plans_again_and_offers_the_confirm_bound_to_it(self, history):

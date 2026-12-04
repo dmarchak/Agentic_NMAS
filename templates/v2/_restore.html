@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Restore from a moment (7.3; the device-actions canvas, boards 9 and 10):
     the card in place of the tab, from modules/device_actions.py over THE restore plan
@@ -14,8 +14,6 @@
 {%- macro choose_again() -%}
 <button type="button" class="btn" hx-get="{{ url_for('device_v2.restore', name=c.host, back=c.back, chosen=c.moment) }}" hx-target="#device-op" hx-swap="outerHTML">Choose another moment</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'choose' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} from a moment</h2>
@@ -110,17 +108,11 @@
     {%- if c.excluded %}<p>Excluded, as every restore: {{ c.excluded | join('; ') }}.</p>{% endif %}
     {%- for n in c.what_not %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% endfor %}
     {%- if not c.residue and not c.excluded and not c.what_not %}<p>Nothing on {{ c.host }} is removed.</p>{% endif %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   </form>
   <div class="op-ft">
     {%- if c.may %}

@@ -2178,6 +2178,13 @@ select { max-width: 100%; }
   font-size: 13px; }
 .op-gates li { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .op-gates .badge { justify-content: center; }
+/* The fork's step 4 (C4452): what an operation acts on and its checks, folded under Details;
+   the summary is the checks' count, a failing count in the danger colour. */
+.op-details details > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.op-details details[open] > summary { margin-bottom: 4px; }
+.op-details .op-details-fail { color: var(--danger); font-weight: 600; }
+.op-details .op-sub { margin: 10px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600; }
 /* C506 phase 3: the three declarations, each a disclosure under Expected effects; the open one
    lays its fields out under the row of choices. */
 .op-declare { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 4px 0 8px; }

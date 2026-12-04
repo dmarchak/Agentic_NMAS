@@ -102,7 +102,8 @@ nothing. Recorded: nothing. It says:
   Kea answers its renewals with silence, and when the lease ends the client asks again and is
   given an address from the new pool. A reserved address is never stranded by a pool change. A
   new lifetime applies to leases granted or renewed after the change.
-- **Checks**, each by name: the pool lies inside the subnet and overlaps no other subnet's pool;
+- **Details** (folded to the checks' count, open on arrival while one fails or differs): the
+  checks, each by name. The pool lies inside the subnet and overlaps no other subnet's pool;
   the gateway against intent's first-hop address for the prefix (the VRRP group's virtual
   address on its interfaces), said when it differs, or, on a subnet added for ZTP behind a
   relay, that it carries no route or resolver option (D4); Kea's own check on the candidate runs

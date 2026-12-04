@@ -290,3 +290,40 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
   {%- endfor %}
 </div>
 {%- endmacro %}
+
+{#- An operation card's evidence (C4452 step 4, the fork): what the operation acts on and the
+    checks it ran fold under one Details, its summary the checks' count. Open on arrival while
+    any check fails or asks something, so a refusal's reason is never folded away; closed
+    otherwise. Two forms, one code path: `op_details_rows` takes the counts (`check_summary`,
+    routes/v2.py) and a caller block drawing everything inside; `op_details` is it for a card
+    whose checks are a `gates` list, its caller block drawing what the operation acts on.
+    A card can sit in a live region, so the fold carries `data-keep` (C472): opened by a
+    person, a redraw keeps it open; keyed by its summary's id where the card names one. -#}
+{% macro details_summary(n, what='', summary_id='') -%}
+<summary{% if summary_id %} id="{{ summary_id }}"{% endif %}>{% if n.failed %}<span class="op-details-fail">{{ n.lead }}</span>{% else %}{{ n.lead }}{% endif %}{% for r in n.rest %} · {{ r }}{% endfor %}{% if what %} · {{ what }}{% endif %}</summary>
+{%- endmacro %}
+
+{% macro op_details_rows(n, what='', summary_id='') -%}
+  <div class="op-part op-details"><h3>Details</h3><div>
+    <details data-op-details data-keep="op-details{{ '-' ~ summary_id if summary_id }}"{% if n.open %} open{% endif %}>
+      {{ details_summary(n, what, summary_id) }}
+      {{- caller() }}
+    </details></div></div>
+{%- endmacro %}
+
+{% macro op_details(gates, checks_id='', reason_gate='', summary_id='') -%}
+{%- set GM = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
+              'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} %}
+{%- set acts_on = caller %}
+{%- call op_details_rows(gates | check_summary, what='what it acts on', summary_id=summary_id) %}
+      <p class="op-sub">Acts on</p>
+      {{- acts_on() }}
+      <p class="op-sub">Checks</p>
+      <ul class="op-gates"{% if checks_id %} id="{{ checks_id }}"{% endif %}>
+        {%- for g in gates %}
+        {%- set gs = GM.get(g.state, (g.state, 'muted')) %}
+        <li data-gate="{{ g.state }}"{% if reason_gate and g.name == reason_gate %} data-reason-gate{% endif %}>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
+        {%- endfor %}
+      </ul>
+{%- endcall %}
+{%- endmacro %}

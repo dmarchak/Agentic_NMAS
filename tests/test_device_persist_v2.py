@@ -65,10 +65,10 @@ class TestThePreview:
         assert "Persist r2" in html
         assert '<span class="op-add">write memory (the device&#39;s own save)</span>' in html
         assert "read the startup config back" in html
-        part = html[html.index("What will not happen"):html.index("Operands")]
+        part = html[html.index("What will not happen"):html.index("<h3>Details</h3>")]
         assert "Its running configuration is not changed" in part
         assert "No credential is rotated" in part and "No saved config is committed" in part
-        ops = html[html.index("Operands"):html.index("Checks")]
+        ops = html[html.index(">Acts on<"):html.index(">Checks<")]
         assert "cisco_xe" in ops and "cisco_iosxe" in ops and "Account" in ops
         assert "Startup config, last checked" in ops and "Plan hash" in ops
         checks = html[html.index("Checks"):html.index("op-ft")]
@@ -216,6 +216,32 @@ class TestInARealBrowser:
         assert b.js("return window.__notReloaded") == 1 and len(lab["sent"]) == 1
         b.click("#device-op .op-hd-actions button")
         b.wait_for(f"return !{CARD} && document.querySelector('#tab-body .card')", 10)
+
+    def test_details_folds_the_evidence_and_a_failing_check_arrives_open(self, served):
+        """The fork's step 4 (C4452): what Persist acts on and its checks fold under Details,
+        closed while every check passes and opened by a press; a failing check arrives open."""
+        b = served["b"]
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+        b.go(served["srv"].url("/v2/device/r2?op=persist"))
+        b.wait_for(f"return {CARD} && {CARD}.querySelector('.op-confirm') && {SETTLED}", 15)
+        shown = ("var d={CARD}.querySelector('details[data-op-details]'),"
+                 " o={CARD}.querySelector('.op-details .op-ops');"
+                 " return {{open: d.open, ops: o.checkVisibility(),"
+                 " words: d.querySelector('summary').textContent.trim()}};").format(CARD=CARD)
+        got = b.js(shown)
+        assert got["open"] is False and got["ops"] is False, got
+        assert re.fullmatch(r"\d+ checks passed( · \d+ at confirm)? · what it acts on", got["words"]), got
+        b.click("#device-op details[data-op-details] > summary")
+        b.wait_for(f"return {CARD}.querySelector('details[data-op-details]').open", 5)
+        assert b.js(shown)["ops"] is True
+        b.go(served["srv"].url("/v2/device/s9?op=persist"))
+        b.wait_for(f"return {CARD} && {CARD}.querySelector('details[data-op-details]') && {SETTLED}", 15)
+        got = b.js(shown)
+        assert got["open"] is True and got["ops"] is True, got
+        assert "failed" in got["words"], got
+        failing = b.js(f"var s={CARD}.querySelector('.op-gates [data-gate=fail]');"
+                       " return !!s && s.checkVisibility()")
+        assert failing is True
 
     def test_at_phone_width_nothing_runs_past_the_screen(self, served, monkeypatch):
         from modules import csp

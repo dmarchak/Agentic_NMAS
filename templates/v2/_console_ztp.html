@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, op_details_rows -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- Out-of-band ZTP's card (O6b and O7; the board docs/boards/console-ztp.html, boards B to E,
     drawn under the Phase 7 mode and logged in docs/STANDING_APPROVAL_LOG.md): the console
@@ -46,13 +46,14 @@
     </dl>
     {%- else %}<p class="muted">No console path was read: see the checks below.</p>{% endif %}</div></div>
   {%- if p.refused_by %}
-  <div class="op-part"><h3>Checks ({{ p.refusals | length }} refused)</h3><div>
+  {%- call op_details_rows((['fail'] * (p.refusals | length)) | check_summary) %}
     <ul class="op-gates">
       {%- for key, why in p.refused_by.items() %}
       <li>{{ badge('fail', 'danger') }}<span><strong>{{ {'list': 'The network', 'profile': 'The console profile', 'device': 'The device', 'netbox': 'NetBox', 'path': 'The console path', 'port': "The console-server port's record", 'transport': 'The transport', 'survey': 'The survey it stands on', 'params': 'The parameters'}.get(key, key) }}:</strong> {{ why | people | times }}</span></li>
       {%- endfor %}
     </ul>
-    {%- if p.refused_by.port %}<p class="small">Console-server ports are set up on <a href="{{ url_for('settings_v2.installation', tab='console') }}">Settings › Installation › Console servers</a>.</p>{% endif %}</div></div>
+    {%- if p.refused_by.port %}<p class="small">Console-server ports are set up on <a href="{{ url_for('settings_v2.installation', tab='console') }}">Settings › Installation › Console servers</a>.</p>{% endif %}
+  {%- endcall %}
   {%- endif %}
   {%- endif %}
 

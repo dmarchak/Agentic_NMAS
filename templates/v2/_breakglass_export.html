@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details_rows -%}
 {#- The export, on Credentials (board 7, A; signed off 2026-10-03), drawing the preview
     contract (preview_confirm.breakglass_preview) as it stands: what the record will hold, the
     checks, the passphrase twice, and one confirm. The confirm posts to routes/breakglass.py
@@ -30,12 +30,13 @@
     <dl class="op-ops">
       {%- for o in ops %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
     </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
+  {%- call op_details_rows(gates | check_summary) %}
     <ul class="op-gates">
       {%- for g in gates %}
       <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info'}.get(g.state, 'muted')) }}<span>{{ g.name[0] | upper }}{{ g.name[1:] }}{% if g.detail %} <span class="muted">({{ g.detail }})</span>{% endif %}</span></li>
       {%- endfor %}
-    </ul></div></div>
+    </ul>
+  {%- endcall %}
   {%- if t.selectable and p.confirm.may %}
   <div class="op-part"><h3>Passphrase</h3><div class="bg-pass">
     <label><span class="muted small">Passphrase</span><input type="password" autocomplete="new-password" data-bg-pass x-on:input="refresh"></label>

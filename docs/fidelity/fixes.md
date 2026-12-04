@@ -26,7 +26,10 @@ Compared again 2026-11-27 (Stage 5 step 6): the count line ends with whether any
 Compared again 2026-11-30 (Stage 5 step 6): `_macros.html`'s `not_read_yet` gained a sentence and a words form for pages with nothing else to draw; its box, the form this page draws, is unchanged. Every verdict unchanged. Templates sha256 before:
 `c6953fd7afa8cb97d5e44392ad88d539f59ec62f35c1ae26685bfeaf7a2ea112`.
 Compared again 2026-12-03 (C4452, the fork `ux/redesign` only): `_macros.html` gains the `home` and `services` icons, which only the sidebar draws; nothing on this page moves. Its place in the sidebar changes (`base.html`, not in this record's templates): Fixes is the second page of Incidents, drawn beneath it, shot in Firefox at 1280 on the layout test's world; the "Where it is" row below is a deviation logged (docs/STANDING_APPROVAL_LOG.md, "The fork's sidebar: nine destinations"). Templates sha256 before: `e5890c06c3f4422fa74c5f509d60f00d6f1f0c63f4ae3e3b885253cae4dc8514`.
-Templates sha256: `e9df3f57012e8aaa9201b886ce9ab0b2379d40447e7904fc75d2d3a035eedcb4`
+Compared again 2026-12-03 (C4452 step 4 part 1, the fork only): `_macros.html` gains `op_details`, which only the device's operation cards call; nothing on this page moves. Templates sha256 before: `e9df3f57012e8aaa9201b886ce9ab0b2379d40447e7904fc75d2d3a035eedcb4`.
+Compared again 2026-12-03 (C4452 step 4 part 2, the fork only): `_macros.html` gains `op_details_rows`, the second form of the operation cards' Details, and `details_summary`, its summary line, which only operation cards and Apply's per-device fold call; nothing on this page moves. Templates sha256 before: `376a0685c7274bc43d15f87e2556f453aa7cabc89fa4605ba674605a8ee590fe`.
+Compared again 2026-12-03 (C4452 step 4, the fork only): `op_details_rows`'s fold carries `data-keep` (C472), so a Details a person opened stays open across a live redraw; nothing on this page moves. Templates sha256 before: `36cd712750e04a6ece2d1bd82e5d3230c951273ec2f7a72c0b789edd19a5802f`.
+Templates sha256: `1ebf86ecba1c57064f4797c0ce3698bc6b54a2d2f33f98c2581acab31984823e`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.

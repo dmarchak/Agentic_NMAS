@@ -1,6 +1,6 @@
 # A change record drafted from the deploy preview
 
-On a device's **Deploy** preview, between **Checks** and the confirm, **Draft a change record**
+On a device's **Deploy** preview, between **Details** (what it acts on and its checks) and the confirm, **Draft a change record**
 drafts a change record and rollback plan for the program the preview shows, in a change board's
 format: Summary, Scope, Risk, Implementation, Verification, Rollback plan, Window and approver,
 and Status. You copy it as text or download it (.md) for your change board or ticket. It is a

@@ -31,7 +31,8 @@ The card asks Kea for its configuration and its leases and reads Mercury's file 
 Sent: nothing. Recorded: nothing. It says:
 
 - **Change:** the lines that would be added to or removed from the subnet's reservations.
-- **Checks**, each by name:
+- **Details** (folded to the checks' count, open on arrival while one fails), the checks each
+  by name:
   - the address is inside the subnet, and whether it is inside its pool (so no other client may
     be given it while it is reserved) or outside (only this client is ever given it). An address
     outside the subnet is refused: it would be *stranded*, a reservation Kea can never give;

@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how, clock -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, clock, op_details_rows -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Reload (P.14; cutover blocker 6, drawn under the Phase 7 mode,
     docs/STANDING_APPROVAL_LOG.md): the card in place of the tab. It starts its own read of the
@@ -70,13 +70,14 @@
   <div class="op-part"><h3>What will not happen</h3><div>
     <p>No configuration is sent: it boots the startup configuration it holds, which must be what it runs.</p>
     <p>There is no rollback: a reload cannot be undone. If it does not come back, its emergency access backup and the console are the way in.</p></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
+  {%- call op_details_rows(((p.gates | list) + ['pass' if c.may.may else 'fail']) | check_summary) %}
     <ul class="op-gates">
       {%- for g in p.gates %}
       <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm', 'ack': 'needs your reason'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info', 'ack': 'warn'}.get(g.state, 'muted')) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}: {{ g.detail }}{% if g.key == 'unsaved' and g.state == 'fail' %} <a data-op="persist" data-next-acts="persist" href="{{ url_for('device_v2.device', name=c.host, op='persist', list=c.list) }}">Persist…</a>{{ how('persist', compact=True, op='persist') }}{% endif %}</span></li>
       {%- endfor %}
       <li>{{ badge('pass' if c.may.may else 'fail', 'ok' if c.may.may else 'danger') }}<span>a verified person confirms: {{ c.may.statement }}</span></li>
-    </ul></div></div>
+    </ul>
+  {%- endcall %}
   <form class="op-ft" method="post" action="{{ url_for('device_v2.reload_confirm', name=c.host) }}"
         hx-post="{{ url_for('device_v2.reload_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
     {%- if c.can %}

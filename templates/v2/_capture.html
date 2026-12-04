@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how, clock -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, clock, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Capture (7.3; the mockup signed off 2026-10-02, "Device actions on v2"):
     one card drawn in place of the tab's content, from modules/device_actions.py. It starts
@@ -62,19 +62,13 @@
     {%- if c.read %}
     <p>Against committed intent, {{ c.host }} {{ c.intent.sentence }}.</p>
     {%- endif %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       <dt>Saved config now</dt><dd class="mono">{% if c.golden.commit %}{{ c.golden.commit }} · {{ clock(c.golden.at, 'date') }}{% elif c.golden.error %}could not be read: {{ c.golden.error }}{% else %}none committed{% endif %}</dd>
       <dt>This read</dt><dd class="mono">{{ 'capture ' ~ c.hash if c.hash else 'none: not read' }}</dd>
       <dt>Committed intent</dt><dd class="mono">{% if c.intent_commit.commit %}host_vars/{{ c.host }}.yml at {{ c.intent_commit.commit }}{% elif c.intent_commit.error %}could not be read: {{ c.intent_commit.error }}{% else %}none committed{% endif %}</dd>
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm', 'not_applicable': 'n/a', 'not_reached': 'not reached'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info'}.get(g.state, 'muted')) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul>
-  </div></div>
+    </dl>
+  {%- endcall %}
   <div class="op-ft">
     {%- if c.may %}
     {%- if c.acknowledge %}

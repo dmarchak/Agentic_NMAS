@@ -113,9 +113,9 @@ class TestThePreview:
         what = html[html.index("<h3>What</h3>"):html.index("What will not happen")]
         assert f"{_fp(world, 0)} (ssh-rsa), kept" in what and "test:first-contact" in what
         assert f"{_fp(world, 1)} (ssh-rsa)" in what
-        nots = html[html.index("What will not happen"):html.index("Operands")]
+        nots = html[html.index("What will not happen"):html.index("<h3>Details</h3>")]
         assert "Nothing is sent to the device" in nots and "The old key is not forgotten" in nots
-        ops = html[html.index("Operands"):html.index("Checks")]
+        ops = html[html.index(">Acts on<"):html.index(">Checks<")]
         assert "NO restart recorded since the key was kept" in ops
         assert "Plan hash" in ops
         checks = html[html.index("Checks"):html.index("op-ft")]

@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Retire (7.3; the device-actions canvas, board 12, signed off 2026-10-03):
     the whole exit, previewed and confirmed. The card in place of the tab, from
@@ -10,8 +10,6 @@
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='retire', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML" hx-include="find .op-form"{% endif %}>
@@ -45,20 +43,15 @@
     <p>Its credential survives ONLY in the emergency access backup. To manage {{ c.host }} again is onboarding or adopt, not an undo.</p></div></div>
   <div class="op-part"><h3>Not changed</h3><div>
     {%- for n in c.unchanged %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul>
-    {%- if c.breakglass_failing %}
-    <p><a class="btn" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=c.list, open='export') }}">Export {{ c.list }}'s emergency access backup on Credentials…</a>{{ how('breakglass-export', compact=True, op='the export') }}</p>
-    {%- endif %}</div></div>
+    </dl>
+  {%- endcall %}
+  {%- if c.breakglass_failing %}
+  <div class="op-part"><h3>What next</h3><div>
+    <p><a class="btn" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=c.list, open='export') }}">Export {{ c.list }}'s emergency access backup on Credentials…</a>{{ how('breakglass-export', compact=True, op='the export') }}</p></div></div>
+  {%- endif %}
   <div class="op-ft">
     {%- if c.may %}
     <p class="op-note">{{ c.effect }} Bound to plan <span class="mono">{{ c.hash }}</span>: if the plan moves before you confirm, nothing is done.</p>

@@ -38,7 +38,8 @@ leases. Sent: nothing. Recorded: nothing. It says:
 - **Leases now:** a client holding an excluded address keeps it until its lease ends (measured on
   Kea 2.4.1: its renewals are answered with silence), and is then given an address from the
   pool.
-- **Checks:** the range lies inside the subnet and overlaps no recorded exclusion; whether it is
+- **Details** (folded to the checks' count, open on arrival while one fails or differs): the
+  range lies inside the subnet and overlaps no recorded exclusion; whether it is
   inside the pool today; a reservation on an excluded address, said; Kea's own check at confirm.
 
 A removal says what survives: the exclusion stays in the repository's history, and its addresses

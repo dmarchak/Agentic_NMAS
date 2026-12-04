@@ -113,10 +113,10 @@ class TestThePreview:
         assert "Rotate r2's credential" in html
         not_doing = html[html.index("What will not happen"):html.index("What is sent")]
         assert "The template is not changed" in not_doing and "DEAD credential" in not_doing
-        sent = html[html.index("What is sent"):html.index("Operands")]
+        sent = html[html.index("What is sent"):html.index("<h3>Details</h3>")]
         assert "&lt;generated&gt;" in sent and "The new password is never shown" in sent
         assert "verify: a FRESH login" in sent and "persist: save on the device" in sent
-        ops = html[html.index("Operands"):html.index("Checks")]
+        ops = html[html.index(">Acts on<"):html.index(">Checks<")]
         assert "admin (privilege 15)" in ops and "32 characters" in ops and "fp-abc123" in ops
         checks = html[html.index("Checks"):html.index("op-ft")]
         # Board E2a: the person is named by display name, the part before the "@".

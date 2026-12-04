@@ -2175,8 +2175,23 @@
   function checksBlock(card) {
     return !!card.querySelector('#deploy-checks [data-gate="fail"], #deploy-checks [data-gate="unread"]');
   }
+  /* The fork's step 4 (C4452): a card's checks are folded under Details, open on arrival while
+     one fails. A re-plan that turns a check failing or unread opens it too, so a reason Deploy
+     waits on is never folded away; a person's own close is kept while every check passes. */
+  function openBlockingDetails(scope) {
+    var cards = scope.querySelectorAll ? scope.querySelectorAll('.op-card') : [];
+    for (var i = 0; i < cards.length; i++) {
+      var d = cards[i].querySelector('details[data-op-details]');
+      if (d && !d.open && checksBlock(cards[i])) d.open = true;
+    }
+    if (scope.matches && scope.matches('.op-card') && checksBlock(scope)) {
+      var own = scope.querySelector('details[data-op-details]');
+      if (own) own.open = true;
+    }
+  }
   function drawDeploys(scope) {
     if (!scope || !scope.querySelectorAll) return;
+    openBlockingDetails(scope);
     var list = scope.querySelectorAll('button[data-needs]');
     for (var i = 0; i < list.length; i++) {
       var b = list[i], card = b.closest('.op-card');
@@ -2207,7 +2222,7 @@
      drew it, or that is not this card's shape, draws the whole card again, as a ticked box
      does. A plan that does not answer says so on the check, and Deploy waits. */
   var REPLAN_MS = 300;
-  var REPLAN_REGIONS = ['deploy-checks', 'deploy-operands', 'deploy-auth-note'];
+  var REPLAN_REGIONS = ['deploy-checks', 'deploy-operands', 'deploy-auth-note', 'deploy-details-sum'];
   var replans = [];
   function replanOf(card) {
     for (var i = 0; i < replans.length; i++) if (replans[i].card === card) return replans[i];

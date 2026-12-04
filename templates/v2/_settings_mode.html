@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, stamp -%}
+{%- from "v2/_macros.html" import icon, badge, how, stamp, op_details_rows -%}
 {#- A network's mode (boards I and J1): the banner saying what the network chose, who made it
     so and when; the switch's preview in place of the banner (what becomes unconfigured or is
     picked up, what stops, what is kept), confirmed against its fingerprint; and the result.
@@ -25,7 +25,7 @@
   <div class="op-part"><h3>What stops</h3><div><p>{{ list_name }}'s pages and readers say "not configured for {{ list_name }}" for {{ p.unconfigured | join(', ') }}: nothing of them is read or drawn for it. Each returns when that group is configured here, or chosen to inherit again.</p></div></div>
   {%- endif %}
   <div class="op-part"><h3>What is kept</h3><div>{% for w in p.what_not %}<p>{{ w }}.</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Checks</h3><div><ul class="op-gates">{% for g in p.gates %}<li>{{ badge('pass' if g.state == 'pass' else 'fail', 'ok' if g.state == 'pass' else 'danger') }}<span>{{ g.gate }}: {{ g.why }}</span></li>{% endfor %}</ul></div></div>
+  {%- call op_details_rows(p.gates | check_summary) %}<ul class="op-gates">{% for g in p.gates %}<li>{{ badge('pass' if g.state == 'pass' else 'fail', 'ok' if g.state == 'pass' else 'danger') }}<span>{{ g.gate }}: {{ g.why }}</span></li>{% endfor %}</ul>{%- endcall %}
   <form class="op-ft" method="post" hx-post="{{ url_for('settings_v2.mode_switch', list_name=list_name) }}" hx-target="#settings-mode-op" hx-swap="outerHTML">
     <input type="hidden" name="to" value="{{ p.to }}"><input type="hidden" name="fingerprint" value="{{ p.fingerprint }}"><input type="hidden" name="seen" value='{{ p.operands | tojson }}'>
     <p class="op-note">{{ confirm.statement }} Bound to this preview ({{ p.fingerprint }}): if {{ list_name }}'s settings or Default's change before you confirm, nothing is saved and this says what moved. Recorded with who, when and what changed.</p>
