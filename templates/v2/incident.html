@@ -104,6 +104,18 @@
     opening anything; said once, so the Details head no longer carries it. A resolved
     incident's span ends when it ended (a fixed one at its verify, a declined one at the
     decline, a cleared one at its close: `incident_page.ended_at`). -#}
+{#- The progress rail (the UX fork's step 9a, board incident-rail): the incident's own lifecycle
+    (`incident_story.lifecycle`, the stages its Timeline draws in full below) as one row under
+    its title, the stages it did not need left out; each stage's time and words on hover. -#}
+{%- set page_rail %}
+{%- if p.story is defined and p.story and p.story.lifecycle %}
+<ol class="inc-progress" aria-label="Progress" data-rail>
+  {%- for n in p.story.lifecycle if n.state != 'skip' %}
+  <li class="inc-progress-step inc-progress-{{ n.state }}" data-stage="{{ n.name }}" data-state="{{ n.state }}"{% if n.at or n.words %} title="{{ n.name }}{% if n.at %}, {{ n.at }}{% endif %}{% if n.words %}: {{ n.words | people }}{% endif %}"{% endif %}><span class="inc-progress-name">{{ n.name }}</span><span class="sr-only"> ({{ {'done': 'done', 'now': 'now', 'failed': 'failed', 'todo': 'not yet'}.get(n.state, n.state) }})</span></li>
+  {%- endfor %}
+</ol>
+{%- endif %}
+{%- endset %}
 {%- set page_meta %}
 <p class="doc-asof inc-meta" data-meta>Incident <span class="mono">{{ p.id }}</span>
   {%- if p.resolved %} · <span class="inc-span">{% if p.opened %}{{ at(p.opened) }} to {% endif %}{% if p.ended_at or p.closed_at %}{{ at(p.ended_at or p.closed_at) }}{% else %}closed{% endif %}</span> <span class="inc-ro">resolved: read-only</span>

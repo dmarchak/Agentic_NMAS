@@ -1448,3 +1448,45 @@ def test_the_timings_line_says_the_one_duration_never_seconds(client):  # noqa: 
     assert model["ttr"]["seconds"] >= 60, model["ttr"]
     assert m and m.group(1) == RS.duration_words(model["ttr"]["seconds"]), m and m.group(1)
     assert not re.fullmatch(r"[\d,]+ s", m.group(1))
+
+
+# ── The progress rail under the title (the UX fork's step 9a, board incident-rail) ──────────
+
+def rail_of(body):
+    """The rail's stages as drawn: ``[(name, state)]``, under the title and before the action."""
+    m = re.search(r'<ol class="inc-progress" aria-label="Progress" data-rail>(.*?)</ol>', body,
+                  re.S)
+    assert m, "the rail is drawn"
+    head = body.index('id="inc-title"')
+    assert head < m.start() < body.index('data-bluf="fix"'), "under the title, before the action"
+    return re.findall(r'data-stage="([^"]+)" data-state="([a-z]+)"', m.group(1))
+
+
+class TestTheProgressRail:
+    def _lifecycle(self, iid):
+        """The stages the story computes for *iid*, read from the model's own builder."""
+        return [(n["name"], n["state"]) for n in IP.page(NET, iid)["story"]["lifecycle"]
+                if n["state"] != "skip"]
+
+    def test_a_healed_incident_draws_every_stage_it_needed_done(self, client):
+        iid = healed()
+        drawn = rail_of(page(client, iid))
+        assert drawn == self._lifecycle(iid)
+        assert drawn[0] == ("Detected", "done") and drawn[-1] == ("Healed", "done"), drawn
+        assert all(s == "done" for _n, s in drawn), "nothing left to do on a healed incident"
+
+    def test_a_rolled_back_fix_draws_its_stage_failed(self, client):
+        iid = rolled_back()
+        drawn = rail_of(page(client, iid))
+        assert drawn == self._lifecycle(iid)
+        assert "failed" in [s for _n, s in drawn], drawn
+        assert ("Healed", "done") not in drawn, "a failed verify never reads healed"
+
+    def test_an_incident_mercury_is_still_reading_draws_detected_alone_done(self, client):
+        """While Mercury still reads the device (`status`: watching), nothing after Detected
+        has started: the rail draws no stage as now, as its Timeline does."""
+        got = I.sight(NET, "edge-b", CFG, now=T0 - 1000)
+        drawn = rail_of(page(client, got["incident"]))
+        assert drawn == self._lifecycle(got["incident"])
+        assert drawn[0] == ("Detected", "done")
+        assert all(s == "todo" for _n, s in drawn[1:]), drawn

@@ -28,8 +28,11 @@ SDN incident are on [Needs attention](needs-attention) until theirs are built.
 
 ## At a glance {#at-a-glance}
 
-The page reads as a document: the incident's title first, its one action right under it, then
-its impact and a line with the incident's id and how long it has been open ("Incident hi-… ·
+The page reads as a document: the incident's title first, then its progress, a row of the
+stages it has passed (Detected, Self-heal tried, Diagnosing, Fix proposed, Approved, Applying,
+Verifying, Healed; those it did not need are left out): done in green, the one it is at now in
+blue, a failed one in red, the rest grey, each stage's time on hover, the same stages the
+Timeline section draws in full. Then its one action, then its impact and a line with the incident's id and how long it has been open ("Incident hi-… ·
 open since 10:42 (14 min ago)"; a resolved one's from and to) (the incident's card, below),
 then its story: its facts, then sections that open, each one line until opened.
 
