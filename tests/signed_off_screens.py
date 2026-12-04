@@ -308,6 +308,13 @@ SIGNED_OFF = {
                                          "artboards A to C), self-signed under the Phase 7 mode "
                                          "on the interface proposal the operator approved "
                                          "2026-12-03; compared, docs/fidelity/system-health.md"),
+    # The UX fork's step 9c (C4452, branch ux/redesign only): Incidents › Self-healing, one
+    # control panel (Overview, Fixes, Guards, Runs), self-signed under the Phase 7 mode
+    # (docs/STANDING_APPROVAL_LOG.md, "Board self-healing").
+    "self_healing.html": ("2026-12-04", "board self-healing (docs/boards/self-healing.html, "
+                                        "artboards A to D), self-signed under the Phase 7 mode "
+                                        "on the interface proposal the operator approved "
+                                        "2026-12-03; compared, docs/fidelity/self-healing.md"),
 }
 
 #: built without a recorded sign-off: (why, what happens to it). Only shrinks.

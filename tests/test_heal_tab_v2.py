@@ -2,7 +2,8 @@
 9 and 10), through the real app, its routes (routes/heal_v2.py), its templates and
 modules/heal/policy.py, on a temporary store of four networks. No device, no network.
 
-- **The tab is drawn** under the strict policy, beside Integrations and Network, with every
+- **The tab is drawn** under the strict policy, as Incidents › Self-healing's Guards tab (the
+  fork's step 9c; Settings' Self-healing tab opens it there), with every
   control the board draws: Change mode…, Turn off, History of this policy, Change fix kinds…,
   an Edit… per hard stop, Who is told's Save and Stop self-healing everywhere….
 - **A change is previewed in place and confirmed by hash:** a choice draws What this changes and
@@ -119,7 +120,7 @@ def test_no_tier_number_stands_in_for_words_on_the_tab(networks):
     for lab in (False, True):
         if lab:
             _mark_lab()
-        html = networks["client"].get("/v2/settings/network/Default?tab=heal").get_data(
+        html = networks["client"].get("/v2/self-healing?tab=guards&list=Default").get_data(
             as_text=True)
         text = visible(html)
         assert not numbered.search(text), numbered.findall(text)
@@ -139,7 +140,7 @@ def test_no_tier_number_stands_in_for_words_on_the_tab(networks):
         "part": "kinds", "heal_kinds_auto": ["", "session_clear"], "heal_kinds_propose": [""]})
     assert r.status_code == 200
     assert H.current("Default")["kinds_auto"] == ["session_clear"]
-    html = networks["client"].get("/v2/settings/network/Default?tab=heal").get_data(as_text=True)
+    html = networks["client"].get("/v2/self-healing?tab=guards&list=Default").get_data(as_text=True)
     fix = html.split('id="h-heal-kinds"', 1)[1].split("</table>")[0]
     row = fix.split("BGP session clear", 1)[1].split("</tr>")[0]
     assert 'title="Tier 1">Mercury by itself<' in row, row
@@ -163,10 +164,13 @@ def test_the_hard_stops_labels_read_as_phrases(networks):
 def test_the_tab_draws_every_control_the_board_draws(networks):
     from modules import csp
 
-    r = networks["client"].get("/v2/settings/network/Default?tab=heal")
+    r = networks["client"].get("/v2/self-healing?tab=guards&list=Default")
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-    assert 'aria-current="page">Self-healing</a>' in html
+    # Premise corrected (the fork's step 9c, board self-healing; the operator, 2026-12-03,
+    # "Approve all"): the panel is Incidents › Self-healing's Guards tab, which Settings'
+    # Self-healing tab opens (tests/test_self_healing_v2.py).
+    assert 'aria-current="page" data-tab="guards">Guards</a>' in html
     assert "Self-healing is each network's own: no network inherits it." in html
     tab = html.split('id="heal-tab"', 1)[1]
     for words in ("Self-healing on Default", "History of this policy",
@@ -426,7 +430,7 @@ def test_a_kind_in_both_lists_is_drawn_once_at_its_networks_tier(networks):
     words = "BGP session clear: one named neighbour"
 
     def kinds_card(network):
-        tab = networks["client"].get(f"/v2/settings/network/{network}?tab=heal")
+        tab = networks["client"].get(f"/v2/self-healing?tab=guards&list={network}")
         html = tab.get_data(as_text=True)
         fix = html.split('id="h-heal-kinds"', 1)[1].split("</table>")[0]
         return fix, modal_of(html, "heal-kinds").split("</form>")[0]
@@ -806,7 +810,7 @@ def test_in_a_real_browser_the_toggle_and_the_dropdown_open_their_modal_anchored
         pytest.skip(f"no real browser here ({why}); the tab's own checks above still run")
     import app as APP
 
-    page = "/v2/settings/network/Default?tab=heal"
+    page = "/v2/self-healing?tab=guards&list=Default"
     toggle = '#heal-kinds button[data-modal-open="heal-kind-missing_line"]'
     with kept_zone("Asia/Kolkata"), browser.Served(APP.app) as srv, browser.Browser() as b:
         try:
@@ -930,7 +934,7 @@ def test_in_a_real_browser_a_change_made_elsewhere_is_drawn_in_the_open_tab(netw
     from modules import invalidation as I
 
     assert I.DECLARED["heal_v2.policy_confirm"] == ("settings",)
-    page = "/v2/settings/network/Default?tab=heal"
+    page = "/v2/self-healing?tab=guards&list=Default"
     with browser.Served(APP.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url(page))
@@ -968,7 +972,7 @@ def test_in_a_real_browser_a_card_a_person_opened_stays_through_the_tabs_redraw(
         pytest.skip(f"no real browser here ({why}); the tab's own checks above still run")
     import app as APP
 
-    page = "/v2/settings/network/Default?tab=heal"
+    page = "/v2/self-healing?tab=guards&list=Default"
     with browser.Served(APP.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url(page))

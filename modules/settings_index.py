@@ -28,13 +28,16 @@ log = logging.getLogger(__name__)
 
 #: The page kinds a home names, each with how its address is made (`href`).
 NETWORK, INSTALLATION, SDN, CREDENTIALS = "network", "installation", "sdn", "credentials"
+#: Incidents › Self-healing (the UX fork's step 9c): the network's heal policy is set on its
+#: Guards tab, no longer on a Settings tab.
+SELF_HEALING = "self_healing"
 
 #: Groups drawn by their own templates: ``group: (page, tab, section id)``.
 OWN_HOMES = {
-    "heal_policy": (NETWORK, "heal", "heal-guards"),
-    "heal_notify": (NETWORK, "heal", "heal-told"),
-    "heal_kill_switch": (NETWORK, "heal", "heal-kill"),
-    "network_stage": (NETWORK, "heal", "heal-mode"),
+    "heal_policy": (SELF_HEALING, "guards", "heal-guards"),
+    "heal_notify": (SELF_HEALING, "guards", "heal-told"),
+    "heal_kill_switch": (SELF_HEALING, "guards", "heal-kill"),
+    "network_stage": (SELF_HEALING, "guards", "heal-mode"),
     "code_repository": (NETWORK, "network", "code-repo-card"),
     "ai_device_state": (NETWORK, "network", "ai-classes"),
     "ai_configuration": (NETWORK, "network", "ai-classes"),
@@ -117,6 +120,8 @@ def href(h: dict, network: str) -> str:
         base = url_for("settings_v2.installation", tab=tab)
     elif page == SDN:
         base = url_for("sdn_v2.responses", list=network)
+    elif page == SELF_HEALING:
+        base = url_for("self_healing_v2.page", tab=tab, list=network)
     else:
         base = url_for("credential_profiles_v2.page", list=network)
     return f"{base}#{section}"
@@ -124,16 +129,18 @@ def href(h: dict, network: str) -> str:
 
 #: The words a home's page and tab are named by, as the page draws them.
 _PAGES = {NETWORK: "Settings › {network}", INSTALLATION: "Settings › Installation",
-          SDN: "SDN", CREDENTIALS: "Credentials"}
+          SDN: "SDN", CREDENTIALS: "Credentials", SELF_HEALING: "Incidents › Self-healing"}
 
 
 def where_words(h: dict, network: str) -> str:
     """"Settings › Branch › Network": the page and the tab, as their own tabs name them."""
     from modules import installation_settings as I
     from modules import settings_page as P
+    from modules.nav import SELF_HEALING_TABS as SH_TABS
 
     tabs = dict(P.TABS) if h["page"] == NETWORK else dict(I.TABS) if \
-        h["page"] == INSTALLATION else {"responses": "Responses", "profiles": "Profiles"}
+        h["page"] == INSTALLATION else dict(SH_TABS) if h["page"] == SELF_HEALING else \
+        {"responses": "Responses", "profiles": "Profiles"}
     return _PAGES[h["page"]].format(network=network) + " › " + tabs.get(h["tab"], h["tab"])
 
 

@@ -38,6 +38,7 @@ sha256 before: `0d4433cc04c4705694cc8cc0a7612e257c16d25c29abcad9f60e904fcb8652f3
 Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes through `capital` (`words.capital`), never Jinja's `capitalize`, which lowered every letter after the first (a person's reason, a network's or product's name). No region moves; every verdict is unchanged. Templates sha256 before:
 `2d75d5f6ac6a625a04234b58f920b9f75459c7b22ff3495dcc34d59ce6f26d71`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `44be42d9dfa542d4de898bed22508ee8a7bba4a54dd7f9a8a9d8643e25a3fe19`.
+Compared again 2026-12-04 (C4452 step 9c, the fork only): the panel's templates are unchanged; the panel is drawn on Incidents › Self-healing's Guards tab in place of Settings' tab (board self-healing, B), shot there in Firefox (`test_heal_tab`, its page that tab now, and `test_self_healing`'s `self-healing-guards`). The "Where it is" and "The scope bar" rows move, a deviation logged (docs/STANDING_APPROVAL_LOG.md, "Board self-healing: Incidents › Self-healing, one control panel"); every region of the panel itself is unchanged.
 Templates sha256: `cc74b848746416a714acb9bcaab78fc851942122016c08762a32c8fe8e9e3843`
 
 **Compared again 2026-11-12 for C3196 (the BGP session clear listed twice):** by the template's
@@ -70,8 +71,8 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Where it is | a third tab, Self-healing, beside Integrations and Network, the page's subtitle adding "Self-healing is each network's own: no network inherits it." | the same tab and sentence, on Default's and every network's page | **same** |
-| The scope bar | Network ▾ with Settings › Installation | the product's scope bar (Installation, Default, A network), as every Settings page draws it | **same** |
+| Where it is | a third tab, Self-healing, beside Integrations and Network, the page's subtitle adding "Self-healing is each network's own: no network inherits it." | on the fork (step 9c), Incidents › Self-healing's Guards tab, for the page's network, the sentence kept; Settings' Self-healing tab opens it there | **deviation** (log: Board self-healing: Incidents › Self-healing, one control panel) |
+| The scope bar | Network ▾ with Settings › Installation | on the fork, the page's network as every Incidents page chooses it, no Settings scope bar | **deviation** (log: Board self-healing: Incidents › Self-healing, one control panel) |
 | The mode card's head | "Self-healing on Default" and the mode chip | the same; the chip reads off, dry run, Auto, not in force, stopped everywhere or cannot be read | **same** |
 | Mode | "Dry run: every step but the apply…" | the same words, and under them the mode now in words from `heal.policy.current` ("Now: dry run, by …: <reason>") | **deviation** (log: Board H built: the mode's why in words under the Mode row) |
 | Set and Network stage | when, by whom (verified), the reason; lab with the gate's words | the same | **same** |

@@ -29,7 +29,8 @@ Compared again 2026-12-03 (C4452, the fork `ux/redesign` only): `_macros.html` g
 Compared again 2026-12-03 (C4452 step 4 part 1, the fork only): `_macros.html` gains `op_details`, which only the device's operation cards call; nothing on this page moves. Templates sha256 before: `e9df3f57012e8aaa9201b886ce9ab0b2379d40447e7904fc75d2d3a035eedcb4`.
 Compared again 2026-12-03 (C4452 step 4 part 2, the fork only): `_macros.html` gains `op_details_rows`, the second form of the operation cards' Details, and `details_summary`, its summary line, which only operation cards and Apply's per-device fold call; nothing on this page moves. Templates sha256 before: `376a0685c7274bc43d15f87e2556f453aa7cabc89fa4605ba674605a8ee590fe`.
 Compared again 2026-12-03 (C4452 step 4, the fork only): `op_details_rows`'s fold carries `data-keep` (C472), so a Details a person opened stays open across a live redraw; nothing on this page moves. Templates sha256 before: `36cd712750e04a6ece2d1bd82e5d3230c951273ec2f7a72c0b789edd19a5802f`.
-Templates sha256: `1ebf86ecba1c57064f4797c0ce3698bc6b54a2d2f33f98c2581acab31984823e`
+Compared again 2026-12-04 (C4452 step 9c, the fork `ux/redesign` only): the page is Incidents › Self-healing's Fixes tab (board self-healing, artboard C): its heading is "Self-healing" with its (i), the control panel's tabs under it with Fixes current, and the sidebar's Self-healing item current; everything under the tabs is unchanged, at its own address. Shot in Firefox at 1280 (`tests/test_board_shots.py::test_self_healing`, `self-healing-fixes`) beside the board. The "Where it is" and "Heading" rows move, a deviation logged (docs/STANDING_APPROVAL_LOG.md, "Board self-healing: Incidents › Self-healing, one control panel"). Templates sha256 before: `1ebf86ecba1c57064f4797c0ce3698bc6b54a2d2f33f98c2581acab31984823e`.
+Templates sha256: `b9aafb08c9315b03ba1efd57d21e6bce33760787211d2fc4df1c95a2174913cb`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.
@@ -43,8 +44,8 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Where it is | Troubleshooting › Fixes in the sidebar, after Incidents, before Self-healing | on the fork, Incidents › Fixes: the second page beneath the Incidents destination (`base.html`, modules/nav.py) | **deviation** (log: The fork's sidebar: nine destinations) |
-| Heading | "Fixes" and its (i) | the same | **same** |
+| Where it is | Troubleshooting › Fixes in the sidebar, after Incidents, before Self-healing | on the fork, Incidents › Self-healing's Fixes tab: the sidebar's Self-healing item, the second page beneath the Incidents destination, current (`base.html`, modules/nav.py) | **deviation** (log: Board self-healing: Incidents › Self-healing, one control panel) |
+| Heading | "Fixes" and its (i) | "Self-healing" and its (i), then the tabs Overview, Fixes, Guards and Runs, Fixes current (board self-healing, C) | **deviation** (log: Board self-healing: Incidents › Self-healing, one control panel) |
 | New fix… | none: "a fix is saved from an incident's 'Save this fix' card, so the page has no New button" (screen 1); New fix… at the head's right on fix-manual-controls screen 2 | New fix… at the head's right with its (i) (da740aa1, the operator's manual controls of 2026-11-16, which supersede screen 1's note) | **same** (fix-manual-controls screen 2) |
 | The summary line | "6 fixes · 2 saved (1 Automatic, 1 Manual only) · 4 built-in · checked 12 s ago" | "18 fixes · 1 saved (1 Dry run) · 17 built-in": the same counts by mode, no age | **deviation** (log: Troubleshooting › Fixes: one sortable table, not the Saved and Built-in groups) |
 | Search or filter… | one link opening search and the filters | the same, the search and the Saved, Built-in and Deleted filters behind it, filtered on the server | **same** |

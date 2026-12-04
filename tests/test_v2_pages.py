@@ -320,7 +320,9 @@ SIDEBAR = ("Home", "Devices", "Map", "Incidents", "Monitoring", "Configuration",
 #: The pages each destination holds, drawn beneath it on one of its pages, in order.
 SUB_SIDEBAR = {
     "/v2/devices": ("All devices", "Run commands"),
-    "/v2/incidents": ("Incidents", "Fixes"),
+    # The fork's step 9c (board self-healing): Incidents › Self-healing, one control panel
+    # whose Fixes tab is the Fixes page, in Fixes' place.
+    "/v2/incidents": ("Incidents", "Self-healing"),
     "/v2/monitoring": ("Dashboards", "Explore", "Logs"),
     "/v2/intent": ("Intent", "Templates", "Fleet snapshots"),
     "/v2/dhcp": ("DHCP", "SDN"),

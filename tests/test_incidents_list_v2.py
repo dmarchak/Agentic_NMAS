@@ -668,9 +668,14 @@ class TestPressedInARealBrowser:
         # and Fixes, are drawn beneath it once it is open. Self-healing is not drawn (the
         # operator, 2026-11-28: "Remove it from the sidebar").
         assert not [s for s in before if s.isupper()], before
-        assert before[before.index("Map") + 1] == "Incidents" and "Fixes" not in before, before
+        # Premise corrected again (the fork's step 9c, board self-healing; the proposal the
+        # operator approved 2026-12-03, later than 2026-11-28's removal: "Incidents ›
+        # Self-healing as one control panel"): its pages are Incidents and Self-healing, whose
+        # Fixes tab is the Fixes page; Self-healing is a page now, never Settings' tab.
+        assert before[before.index("Map") + 1] == "Incidents", before
+        assert "Self-healing" not in before and "Fixes" not in before, before
         section = after[after.index("Incidents") + 1:after.index("Monitoring")]
-        assert section == ["Incidents", "Fixes"], after
+        assert section == ["Incidents", "Self-healing"], after
         # Premise corrected (C4084, the operator, 2026-11-18: "'Closed but not confirmed' stays
         # open and needs a person"; C3876 had put the rolled-back heal its store closed on
         # Closed): it is on Open, as TestTheRows holds: 3 open.

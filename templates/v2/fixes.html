@@ -8,13 +8,16 @@
     `LIST_SHOWN` rows, the rest counted; Search or filter… narrows on the server. The
     deleted saved fixes show only under the Deleted filter. One live region, drawn again when
     the saved plans or a run record change. Nothing here acts on a device. -#}
-{% block title %}Fixes · {{ brand.short }}{% endblock %}
+{#- The fork's step 9c (board self-healing, C): this page is Incidents › Self-healing's Fixes
+    tab, under the control panel's heading and tabs; its address and every fix's are unchanged. -#}
+{% block title %}Fixes · Self-healing · {{ brand.short }}{% endblock %}
 {% block main %}
-<div class="page-head"><div class="page-title"><h1>Fixes {{ info('fixes') }}</h1></div>
+<div class="page-head"><div class="page-title"><h1>Self-healing {{ info('self-healing') }}</h1></div>
   {#- New fix… (board fix-manual-controls screen 2): its form drawn in place below, outside the
       live list, so a redraw of the list never takes it away. -#}
   <div class="page-acts"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" aria-haspopup="true" hx-get="{{ url_for('fixes_v2.new', list=p.network) }}" hx-target="#fix-new" hx-swap="outerHTML" hx-disabled-elt="this" title="Write a fix from Mercury's own choices: what it fixes, its lines, its checks and verify; it starts Manual only"><span class="op-idle">New fix…</span><span class="op-busy">Opening…</span></button>{{ how('plans', compact=True, op='writing a fix') }}</span></div>
 </div>
+{% with tab='fixes', network=p.network %}{% include "v2/_self_healing_tabs.html" %}{% endwith %}
 <div id="fix-new" hidden></div>
 <div class="tab-body" id="fixes-live" hx-disinherit="*" hx-get="{{ url_for('fixes_v2.page', list=p.network, q=p.q or none, mode=p.mode or none, kind=p.kind or none) }}" hx-select="#fixes-live" hx-trigger="nmas:saved_plans from:body, nmas:privileged from:body" hx-swap="outerHTML">
 <p class="inc-list-sum" data-total="{{ p.total }}"><strong>{{ p.total }} fix{{ 'es' if p.total != 1 }}</strong> · {{ p.saved }} saved{% if p.saved_counts %} ({% for w, n in p.saved_counts | dictsort %}{{ n }} {{ w }}{{ ', ' if not loop.last }}{% endfor %}){% endif %} · {{ p.built }} built-in · {% if p.ran %}{{ p.ran }} {{ 'has' if p.ran == 1 else 'have' }} run{% elif p.runs_capped %}none of the newest runs is a fix's{% else %}none has run yet{% endif %}{% if p.deleted %} · <a href="{{ url_for('fixes_v2.page', list=p.network, kind='deleted') }}">{{ p.deleted }} deleted</a>{% endif %}</p>

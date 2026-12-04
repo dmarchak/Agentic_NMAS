@@ -77,7 +77,10 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
            "incidents.html": "incidents.md",
            # The UX fork's step 5a (C4452, branch ux/redesign only): Settings › System health,
            # board system-health (docs/boards/system-health.html, self-signed 2026-12-03).
-           "system_health.html": "system-health.md"}
+           "system_health.html": "system-health.md",
+           # The UX fork's step 9c (C4452, branch ux/redesign only): Incidents › Self-healing,
+           # board self-healing (docs/boards/self-healing.html, self-signed 2026-12-04).
+           "self_healing.html": "self-healing.md"}
 
 #: Components many screens share, each compared with its own boards (the operator, 2026-10-12:
 #: the one stepper, "add it to the board-fidelity records"): component -> its record.

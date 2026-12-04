@@ -4184,7 +4184,9 @@ def test_heal_tab(tmp_path, monkeypatch):
     p = H.plan("Default", {"heal_kinds_auto": ["added_line"]})
     H.apply("Default", {"heal_kinds_auto": ["added_line"]}, p["fingerprint"], reason="C3 passed",
             actor="operator@example.com", actor_verified="access", person=True)
-    page = "/v2/settings/network/Default?tab=heal"
+    # The fork's step 9c (board self-healing): the panel is Incidents › Self-healing's Guards
+    # tab, which Settings' Self-healing tab opens.
+    page = "/v2/self-healing?tab=guards&list=Default"
     until = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(time.time() + 5 * 86400))
 
     def change(b):
@@ -4493,25 +4495,9 @@ def test_incident_queue(tmp_path, monkeypatch):
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
     from tests import test_incident_page as T
-    from tests import test_incidents_list_v2 as LV
-    from tests.test_heal_policy import confirm, mark
-    from tests.test_sdn_connections import make_networks
 
-    for target, value in (("modules.restarts.explained_by", lambda d, n, now, **kw: None),
-                          ("modules.nsot.device_ops.holder", lambda n, d: None),
-                          ("modules.change_windows.holding", lambda now=None, given=None: None),
-                          ("modules.heal.detect.wake", lambda: None),
-                          ("modules.nsot.removal.host_addresses", lambda: ["192.0.2.60"]),
-                          ("modules.device.load_saved_devices",
-                           lambda path=None: [dict(T.EDGE)]),
-                          ("modules.integration_groups.network_names", lambda: ["Default"])):
-        monkeypatch.setattr(target, value)
+    docs = _incident_world(tmp_path, monkeypatch)
     import app as A
-    make_networks(tmp_path, monkeypatch)
-    mark("Default")
-    confirm("Default", heal_mode="dry_run")
-    docs = [LV._load(n) for n in ("healed", "closed_unconfirmed", "busy")]
-    LV.plant(docs)
     case = docs[2]["page"]
     kept = (T.I.read("Default"), T.SL.read("Default"))
     with browser.Served(A.app) as served:
@@ -4529,4 +4515,63 @@ def test_incident_queue(tmp_path, monkeypatch):
     # The shot is of the case it names, drawn beside the queue; and the page is a read: the
     # heal's stores are as they were.
     assert shown == case, shown
+    assert (T.I.read("Default"), T.SL.read("Default")) == kept
+
+
+def _incident_world(tmp_path, monkeypatch) -> list:
+    """Default in dry run with tests/test_incidents_list_v2.py's captured stores planted (a
+    heal done, a heal rolled back that needs a person, a can't-fix with a related incident
+    watching), as the incident boards are drawn; the planted documents, in that order."""
+    from tests import test_incident_page as T
+    from tests import test_incidents_list_v2 as LV
+    from tests.test_heal_policy import confirm, mark
+    from tests.test_sdn_connections import make_networks
+
+    for target, value in (("modules.restarts.explained_by", lambda d, n, now, **kw: None),
+                          ("modules.nsot.device_ops.holder", lambda n, d: None),
+                          ("modules.change_windows.holding", lambda now=None, given=None: None),
+                          ("modules.heal.detect.wake", lambda: None),
+                          ("modules.nsot.removal.host_addresses", lambda: ["192.0.2.60"]),
+                          ("modules.device.load_saved_devices",
+                           lambda path=None: [dict(T.EDGE)]),
+                          ("modules.integration_groups.network_names", lambda: ["Default"])):
+        monkeypatch.setattr(target, value)
+    make_networks(tmp_path, monkeypatch)
+    mark("Default")
+    confirm("Default", heal_mode="dry_run")
+    docs = [LV._load(n) for n in ("healed", "closed_unconfirmed", "busy")]
+    LV.plant(docs)
+    return docs
+
+
+def test_self_healing(tmp_path, monkeypatch):
+    """Board self-healing (the UX fork's step 9c, docs/boards/self-healing.html): Incidents ›
+    Self-healing's four tabs in the incident boards' world (`_incident_world`): the Overview
+    (A) and Guards (B) at 1280 and phone width, Fixes and Runs (C, D) at 1280, Runs once its
+    timeline has loaded in place."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from tests import test_incident_page as T
+
+    _incident_world(tmp_path, monkeypatch)
+    import app as A
+    kept = (T.I.read("Default"), T.SL.read("Default"))
+    base = "/v2/self-healing?list=Default"
+    with browser.Served(A.app) as served:
+        _shoot("self-healing", "self-healing.html", lambda w: base, served)
+        _shoot("self-healing-guards", None, lambda w: base + "&tab=guards", served)
+        _shoot("self-healing-fixes", None, lambda w: "/v2/fixes?list=Default", served,
+               widths=((1280, 1.0),))
+        loaded = "document.querySelector('.sh-body #hist-timeline')"
+        _shoot("self-healing-runs", None, lambda w: base + "&tab=runs", served,
+               widths=((1280, 1.0),), settled=loaded)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url(base + "&tab=runs"))
+            runs = b.wait_for(f"var t = {loaded}; return t && t.id")
+    # Runs drew History's timeline in place; and the page is a read: the heal's stores are as
+    # they were.
+    assert runs == "hist-timeline", runs
     assert (T.I.read("Default"), T.SL.read("Default")) == kept

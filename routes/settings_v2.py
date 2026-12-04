@@ -1212,6 +1212,13 @@ def network(list_name):
                             "not a network")}
         return _strict(render_template("v2/settings.html", who=_who(), active_nav="settings",
                                        v=v), 410)
+    if request.args.get("tab") == "heal":
+        # The fork's step 9c (board self-healing): the network's Self-healing panel is
+        # Incidents › Self-healing's Guards tab; this tab's address, and every link to it (a
+        # setting found, the control strip's gear, a Needs attention row), opens it there.
+        from flask import redirect, url_for
+        return redirect(url_for("self_healing_v2.page", tab="guards", list=list_name),
+                        code=302)
     v = settings_page.network_view(list_name, request.args.get("tab") or "integrations")
     src = sdn = aic = crepo = None
     if v.get("tab") == "network" and not v.get("error"):
@@ -1226,14 +1233,6 @@ def network(list_name):
     if v.get("tab") == "integrations" and not v.get("error"):
         from modules import sdn_page
         sdn = sdn_page.card(list_name)
-    heal = None
-    if v.get("tab") == "heal" and not v.get("error"):
-        # Board H, artboard A (H9): the network's Self-healing tab, its own template.
-        from modules import heal_page
-        from routes.v2 import viewer_zone
-        heal = heal_page.view(list_name)
-        # Every change the tab offers, each its own modal (C3158).
-        heal["modals"] = heal_page.modals(heal, list_name, zone=viewer_zone())
     # The page as one document (Stage 5 step 2): its sentence and its outline, from the
     # sections it draws.
     on_network = v.get("tab") == "network" and not v.get("error")
@@ -1241,7 +1240,7 @@ def network(list_name):
     v["outline"] = settings_page.outline(v, shown={
         "sdn": bool(sdn), "source": on_network, "crepo": bool(crepo), "aic": bool(aic),
         "delete": on_network and not v.get("is_default")})
-    return _page("v2/settings.html", v=v, list_name=list_name, src=src, sdn=sdn, heal=heal,
+    return _page("v2/settings.html", v=v, list_name=list_name, src=src, sdn=sdn,
                  aic=aic, crepo=crepo)
 
 

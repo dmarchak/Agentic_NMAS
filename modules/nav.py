@@ -37,7 +37,9 @@ SUB_TABS = (
     ("show_commands", "Run commands", "show", "reads_v2.show_commands", {}, "devices",
      ("show_commands",)),
     ("incidents", "Incidents", "incidents", "incidents_v2.page", {}, "incidents", ("incidents",)),
-    ("fixes", "Fixes", "fixes", "fixes_v2.page", {}, "incidents", ("fixes",)),
+    # The fork's step 9c (board self-healing): one control panel, its Fixes tab the Fixes page.
+    ("self_healing", "Self-healing", "heal", "self_healing_v2.page", {}, "incidents",
+     ("self_healing", "fixes")),
     ("monitoring", "Dashboards", "monitoring", "v2.monitoring_page", {}, "monitoring",
      ("monitoring",)),
     ("query", "Explore", "search", "v2.history_page", {"tab": "query"}, "monitoring", ()),
@@ -56,6 +58,12 @@ SUB_TABS = (
     ("system_health", "System health", "heal", "v2.system_health", {}, "settings",
      ("system_health",)),
 )
+
+#: Incidents › Self-healing's tabs, in order: (key, words) (the fork's step 9c, board
+#: self-healing). Fixes is its own page, drawn under the same tabs; the settings index names
+#: the Guards tab by these words.
+SELF_HEALING_TABS = (("overview", "Overview"), ("fixes", "Fixes"), ("guards", "Guards"),
+                     ("runs", "Runs"))
 
 #: An `active_nav` that names a destination outright (its page is the destination's only one).
 _DESTINATION_OF = {"attention": "home", "topology": "map", "history": "activity",

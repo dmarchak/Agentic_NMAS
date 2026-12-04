@@ -88,14 +88,25 @@ def _tab(list_name: str, code: int = 200, change: dict = None, **ctx):
     offers drawn as its own modal, and *change*'s (a refused confirm's) opened again holding
     what was sent."""
     from modules import heal_page
-    from routes.v2 import viewer_zone
 
     for kind in heal_page.ANSWER_KEYS:
         if ctx.get(kind):
             ctx[kind] = heal_page.answer(kind, ctx[kind])
+    return _fragment("v2/_heal.html", code, h=panel(list_name, change), list_name=list_name,
+                     **ctx)
+
+
+def panel(list_name: str, change: dict = None) -> dict:
+    """The Self-healing panel's model (`templates/v2/_heal.html`): the network's view with
+    every change it offers drawn as its own modal, and *change*'s (a refused confirm's) opened
+    again holding what was sent. The one builder: this tab's answers and Incidents ›
+    Self-healing's Guards tab (routes/self_healing_v2.py) both draw it."""
+    from modules import heal_page
+    from routes.v2 import viewer_zone
+
     h = heal_page.view(list_name)
     h["modals"] = heal_page.modals(h, list_name, change, zone=viewer_zone())
-    return _fragment("v2/_heal.html", code, h=h, list_name=list_name, **ctx)
+    return h
 
 
 def _until(form, out: dict, now: float = None) -> str:

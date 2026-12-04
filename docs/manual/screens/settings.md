@@ -215,8 +215,9 @@ is off, and a network carrying a classification marking has every class off.
 
 ## Self-healing {#self-healing}
 
-A network's own heal policy, on its **Self-healing** tab beside Integrations and Network
-(Default's and every other network's). It is each network's own and never inherited from
+A network's own heal policy, drawn on [Self-healing](self-healing#guards)'s **Guards** tab
+under Incidents (Default's and every other network's); the **Self-healing** tab of a network's
+Settings opens it there. It is each network's own and never inherited from
 Default: turning healing on for Default turns it on for no other network. Self-healing restores
 a device to its committed intent; nothing on this tab contacts a device.
 

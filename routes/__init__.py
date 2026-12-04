@@ -229,6 +229,8 @@ def register_blueprints(app) -> list:
     # Troubleshooting › Fixes and a fix's own page (C3849 pieces 2 to 4), with Delete… and
     # Restore… on a saved fix.
     from routes.fixes_v2 import bp as fixes_v2_bp
+    # Incidents › Self-healing, one control panel (the UX fork's step 9c, board self-healing).
+    from routes.self_healing_v2 import bp as self_healing_v2_bp
 
     for bp in (integrations_bp, identity_bp,
                remote_bp,
@@ -243,7 +245,7 @@ def register_blueprints(app) -> list:
                heal_v2_bp, notify_v2_bp, heal_proposal_v2_bp, ai_classes_v2_bp,
                sdn_analyse_v2_bp, sdn_dhcp_v2_bp, sdn_policies_v2_bp, resubscribe_v2_bp,
                incident_v2_bp, fixit_v2_bp, incidents_v2_bp, plans_v2_bp, control_v2_bp,
-               saved_plans_v2_bp, fixes_v2_bp):
+               saved_plans_v2_bp, fixes_v2_bp, self_healing_v2_bp):
         try:
             app.register_blueprint(bp)
             registered.append(bp.name)

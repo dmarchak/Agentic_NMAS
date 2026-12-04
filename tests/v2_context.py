@@ -4587,7 +4587,9 @@ def _heal_and_notify(client, _lab, _mp):
                 actor="v2-context", actor_verified="access", person=True)
         base = "/v2/settings/network/Lab/heal"
         # Every change is a modal the tab draws with it (C3158): no route draws a change card.
-        for url in ("/v2/settings/network/Lab?tab=heal", base + "/tab",
+        # The fork's step 9c (board self-healing): the panel is drawn on Incidents ›
+        # Self-healing's Guards tab; Settings' Self-healing tab opens it there.
+        for url in ("/v2/self-healing?tab=guards&list=Lab", base + "/tab",
                     "/v2/settings/installation/heal/stop/ask?list_name=Lab"):
             assert client.get(url, headers=hx).status_code == 200, url
         for data in ({"part": "mode", "heal_mode": "off"},

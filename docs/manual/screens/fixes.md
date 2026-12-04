@@ -1,6 +1,7 @@
 # Fixes
 
-**Fixes**, under **Troubleshooting** in the sidebar, lists every fix the network the page is
+**Fixes**, the **Fixes** tab of [Self-healing](self-healing) under **Incidents** in the
+sidebar, lists every fix the network the page is
 about has: the fixes saved on it (and those shared with every network), and Mercury's built-in
 fixes. Each one opens its own page, which says what it sends, what it checks, where it came from
 and what it has done. Opening either page starts nothing and changes nothing; nothing on them

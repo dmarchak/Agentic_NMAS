@@ -85,7 +85,11 @@ def _pages(client) -> dict:
     with A.app.test_request_context():
         paths = [url_for("settings_v2.installation", tab=t) for t, _ in I.TABS]
         for net in ("Default", "Branch", "Lab-3", "Remote"):
-            paths += [url_for("settings_v2.network", list_name=net, tab=t) for t, _ in P.TABS]
+            # Self-healing's policy is drawn on Incidents › Self-healing › Guards (the UX
+            # fork's step 9c); Settings' tab answers there by a redirect.
+            paths += [url_for("self_healing_v2.page", tab="guards", list=net) if t == "heal"
+                      else url_for("settings_v2.network", list_name=net, tab=t)
+                      for t, _ in P.TABS]
         paths += [url_for("settings_v2.install_replace_form", name=n)
                   for n, c in I.CARDS.items() if c["secret"]]
         paths += [url_for("settings_v2.records_replace_form"),

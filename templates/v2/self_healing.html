@@ -1,0 +1,36 @@
+{%- extends "v2/base.html" -%}
+{%- from "v2/_macros.html" import icon, badge, info, clock, stamp -%}
+{#- Incidents › Self-healing, one control panel (the UX fork's step 9c, board self-healing,
+    docs/boards/self-healing.html; on the interface proposal the operator approved 2026-12-03).
+    routes/self_healing_v2.py draws it for the page's network: its tabs (each a link), then the
+    tab's body, each drawn by what already draws it:
+    - Overview: the control strip's switches (`_control_strip.html`, the Incidents page's own
+      control), then the last 30 days and the categories (`_incidents_board.html`, from the
+      Incidents list's model `p`);
+    - Guards: the network's Self-healing panel whole (`_heal.html`, `heal` from
+      routes/heal_v2.panel; its posts answer with the panel in place);
+    - Fixes: the Fixes page itself, under these tabs (its own address);
+    - Runs: History's timeline of self-healing, its region loaded from /v2/history?kind=heal.
+    Nothing here acts on a device. -#}
+{% block title %}Self-healing · {{ brand.short }}{% endblock %}
+{% block main %}
+<div class="page-head"><div class="page-title"><h1>Self-healing {{ info('self-healing') }}</h1></div></div>
+{% include "v2/_self_healing_tabs.html" %}
+<div class="tab-body sh-body" data-sh-tab="{{ tab }}">
+{%- if tab == 'overview' %}
+{%- if strip %}{% with s = strip %}{% include "v2/_control_strip.html" %}{% endwith %}{% endif %}
+{%- if p.unreadable %}
+<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<div><strong>Part of {{ p.network }}'s self-healing record couldn't be read:</strong> {{ p.unreadable | join('; ') }}. The counts below are of what could be read.</div></div>
+{%- endif %}
+{%- if p.board is defined %}{% include "v2/_incidents_board.html" %}{% endif %}
+<p class="sh-more muted"><a href="{{ url_for('incidents_v2.page', list=network) }}">Every incident</a> · <a href="{{ url_for('incidents_v2.page', tab='closed', list=network) }}">How each closed</a></p>
+{%- elif tab == 'guards' %}
+<p class="sub">Self-healing is each network's own: no network inherits it.</p>
+{% with h=heal, list_name=network, change=None %}{% include "v2/_heal.html" %}{% endwith %}
+{%- elif tab == 'runs' %}
+{#- The Overview's window, 30 days (`incidents_board`), so the two tabs count one period. -#}
+<div class="sh-runs" hx-disinherit="*" hx-get="{{ url_for('v2.history_page', kind='heal', since='30', list=network) }}" hx-select="#hist-timeline" hx-trigger="load" hx-swap="outerHTML" data-what="the self-healing runs"><p class="muted">Reading the self-healing runs…</p></div>
+<p class="sh-more muted"><a href="{{ url_for('v2.history_page', kind='heal', since='30', list=network) }}">All on History</a></p>
+{%- endif %}
+</div>
+{% endblock %}

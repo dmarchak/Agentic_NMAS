@@ -161,6 +161,7 @@ PAGES = (
     ("incidents", "Incidents", "Screens", "screens/incidents.md"),
     ("incident", "An incident's page", "Screens", "screens/incident.md"),
     ("fixes", "Fixes", "Screens", "screens/fixes.md"),
+    ("self-healing", "Self-healing", "Screens", "screens/self-healing.md"),
     ("devices", "Devices", "Screens", "screens/devices.md"),
     ("onboard-discovered", "Onboard devices: Discovered", "Screens",
      "screens/onboard-discovered.md"),
@@ -214,6 +215,8 @@ SCREENS = {
     "Activity": "history", "Services": "dhcp", "All devices": "devices",
     "Run commands": "show-commands-screen", "Dashboards": "monitoring", "Explore": "history",
     "Fleet snapshots": "history", "General": "settings", "System health": "system-health",
+    # The fork's step 9c (board self-healing): Incidents › Self-healing, one control panel.
+    "Self-healing": "self-healing",
 }
 
 #: Every device-page tab (``routes/device_v2.TABS``) and its anchor on the
