@@ -4479,3 +4479,54 @@ def test_incident(tmp_path, monkeypatch):
         # The page is a read: shot at three widths and opened once more, with every fragment
         # its frame asks for, the heal's stores are as they were.
         assert (T.I.read("Default"), T.SL.read("Default")) == kept, name
+
+
+def test_incident_queue(tmp_path, monkeypatch):
+    """Board incident-queue (the UX fork's step 9b, docs/boards/incident-queue.html): the
+    Incidents list as the queue with one case drawn beside it, at 1440 (A), 1280 (A), and at
+    phone width the list alone (C, no case: under the split's width a case opens its own
+    page). The incidents are tests/test_incidents_list_v2.py's captured stores (a heal done,
+    a heal rolled back that needs a person, a can't-fix with a related incident watching),
+    planted on one lab; the case is the can't-fix."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from tests import test_incident_page as T
+    from tests import test_incidents_list_v2 as LV
+    from tests.test_heal_policy import confirm, mark
+    from tests.test_sdn_connections import make_networks
+
+    for target, value in (("modules.restarts.explained_by", lambda d, n, now, **kw: None),
+                          ("modules.nsot.device_ops.holder", lambda n, d: None),
+                          ("modules.change_windows.holding", lambda now=None, given=None: None),
+                          ("modules.heal.detect.wake", lambda: None),
+                          ("modules.nsot.removal.host_addresses", lambda: ["192.0.2.60"]),
+                          ("modules.device.load_saved_devices",
+                           lambda path=None: [dict(T.EDGE)]),
+                          ("modules.integration_groups.network_names", lambda: ["Default"])):
+        monkeypatch.setattr(target, value)
+    import app as A
+    make_networks(tmp_path, monkeypatch)
+    mark("Default")
+    confirm("Default", heal_mode="dry_run")
+    docs = [LV._load(n) for n in ("healed", "closed_unconfirmed", "busy")]
+    LV.plant(docs)
+    case = docs[2]["page"]
+    kept = (T.I.read("Default"), T.SL.read("Default"))
+    with browser.Served(A.app) as served:
+        _shoot("incident-queue", "incident-queue.html",
+               lambda w: "/v2/incidents?list=Default" + (f"&case={case}" if w >= 1100 else ""),
+               served, widths=((1440, 1.0), (1280, 1.0), (390, 2.0)),
+               settled="document.querySelector('#inc-case #incident-live') ||"
+                       " window.innerWidth < 1100")
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
+            b.go(served.url(f"/v2/incidents?list=Default&case={case}"))
+            shown = b.wait_for("var p = document.getElementById('inc-case');"
+                               " return p && p.querySelector('#incident-live') && p.dataset.case")
+    # The shot is of the case it names, drawn beside the queue; and the page is a read: the
+    # heal's stores are as they were.
+    assert shown == case, shown
+    assert (T.I.read("Default"), T.SL.read("Default")) == kept

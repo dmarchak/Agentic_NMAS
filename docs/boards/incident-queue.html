@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Incident queue and case board</title>
+<!-- Board for the UX fork's step 9, slice 9b (C4452, docs/UX_FORK.md; branch ux/redesign
+     only), on the interface proposal the operator approved 2026-12-03 ("the queue at the left,
+     the case at the right"). Incidents draws the queue on the left and the chosen incident's
+     case on the right, from the case's own page (/v2/incident/<id>, which keeps working
+     alone); the address is the list's with `case`. A: the queue with one case open. B: the
+     queue with none chosen. C: under the split's width, the queue alone; a case opens as its
+     own page, as before. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.art.phone{width:390px;padding:16px}
+.split{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+.queue{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 0}
+.queue h2{font-size:13px;color:var(--ink-2);margin:4px 16px 6px;font-weight:600}
+.q{display:flex;flex-direction:column;gap:2px;padding:8px 16px;border-left:3px solid transparent;cursor:pointer}
+.q.on{background:var(--accent-soft);border-left-color:var(--accent)}
+.q .t{font-weight:600}.q .m{font-size:12px;color:var(--ink-2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.crit{background:var(--danger)}.warn{background:var(--warn)}.ok{background:var(--ok)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.empty{color:var(--ink-2);padding:40px 20px;text-align:center}
+h1{font-size:20px;margin:0}
+.rail{display:flex;list-style:none;margin:0;padding:0}
+.rail li{flex:1;text-align:center;font-size:12px;color:var(--ink-2);position:relative;padding-top:20px}
+.rail li::before{content:"";position:absolute;top:5px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--surface);border:2px solid var(--line);z-index:1}
+.rail li::after{content:"";position:absolute;top:10px;left:-50%;width:100%;height:2px;background:var(--line)}
+.rail li:first-child::after{display:none}
+.rail li.done::before{background:var(--ok);border-color:var(--ok)}.rail li.done::after{background:var(--ok)}
+.rail li.now::before{background:var(--accent);border-color:var(--accent)}.rail li.now{color:var(--ink);font-weight:600}
+.btn{font:inherit;font-size:13px;border-radius:6px;padding:6px 12px;border:1px solid var(--accent);background:var(--accent);color:#fff;align-self:flex-start}
+.muted{color:var(--ink-2);font-size:13px}
+.link{color:var(--accent);font-size:13px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Incidents: the queue beside the case (the UX fork, step 9b)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board incident-queue"), on the interface
+proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. The queue with one case open</strong></div>
+<div class="art"><div class="split">
+  <div class="queue">
+    <h2><u>Open 3</u> · Closed 5 · <span class="link">Search or filter…</span></h2>
+    <h2><span class="dot crit"></span>Being fixed · 1</h2>
+    <div class="q on"><span class="t">r4 is not answering</span><span class="m">Not answering since 09:12 · Mercury is fixing it</span><span class="m">since 09:12</span></div>
+    <h2><span class="dot warn"></span>Needs a person · 2</h2>
+    <div class="q"><span class="t">ACL added on edge-b</span><span class="m">Needs your review</span><span class="m">since 08:44</span></div>
+    <div class="q"><span class="t">Unknown syslog source</span><span class="m">It names no device, so it has no case to open</span><span class="m">since 07:30</span></div>
+  </div>
+  <div class="card">
+    <h1>r4 is not answering</h1>
+    <ol class="rail" aria-label="Progress"><li class="done">Detected</li><li class="done">Self-heal tried</li><li class="now">Applying</li><li>Verifying</li><li>Healed</li></ol>
+    <a class="btn">Stop the fix</a>
+    <p class="muted">Critical · Mercury is fixing it · Incident hi-0214 · open since 09:12 (12 min ago)</p>
+    <a class="link">Open on its own page</a>
+  </div>
+</div>
+<p class="callout">The queue is today's list (incidents.html, board R5): the Open and Closed tabs, the
+  search and device filter behind "Search or filter…", state groups that collapse, each row its title, impact or
+  status, and since. A row naming no device has no case, as today (no link). Choosing a row draws that incident's card on the right from the case's own page (one render path,
+  no copy), and the address becomes /v2/incidents?case=&lt;id&gt; (the list page draws that case on first load),
+  so Back, a reload and a shared link all keep the queue beside the case; the case's own page stays as it is. The queue redraws itself on
+  the events it redraws on today; the open case redraws with it. A folded incident opens the incident it folded into.</p></div>
+
+<div class="artlabel"><strong>B. No case chosen</strong></div>
+<div class="art"><div class="split">
+  <div class="queue">
+    <h2>Open · 3</h2>
+    <div class="q"><span class="t"><span class="dot crit"></span>r4 is not answering</span><span class="m">Mercury is fixing it · 12 min</span></div>
+    <div class="q"><span class="t"><span class="dot warn"></span>ACL added on edge-b</span><span class="m">Needs your review · 40 min</span></div>
+    <div class="q"><span class="t"><span class="dot warn"></span>BGP peer down on edge-a</span><span class="m">Watching · 2 h</span></div>
+  </div>
+  <div class="card empty">Choose an incident to see its case.</div>
+</div></div>
+
+<div class="artlabel"><strong>C. Phone width: the queue alone</strong></div>
+<div class="art phone">
+  <div class="queue">
+    <h2>Open · 3</h2>
+    <div class="q"><span class="t"><span class="dot crit"></span>r4 is not answering</span><span class="m">Mercury is fixing it · 12 min</span></div>
+    <div class="q"><span class="t"><span class="dot warn"></span>ACL added on edge-b</span><span class="m">Needs your review · 40 min</span></div>
+  </div>
+  <p class="callout">Under the split's width, a row opens the case as its own page, as today.</p>
+</div>
+</body>
+</html>

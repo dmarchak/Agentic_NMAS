@@ -3118,6 +3118,32 @@
     trayDraw();
   }
 
+  /* The queue beside the case (the UX fork's step 9b, templates/v2/incidents.html): a row's
+     title asks the list for its case, drawn in the pane beside it, only while the pane is
+     drawn. Under the split's width (the pane not displayed) the title opens the case's own
+     page, as its href says, and a `case` address loading there opens that page in its place;
+     a press with Ctrl, Cmd or Shift opens the case's page in a new tab, as a link does. */
+  function caseShown() {
+    var pane = root.document.getElementById('inc-case');
+    return !!pane && pane.getClientRects().length > 0;
+  }
+  function casePressed(e) {
+    var d = (e && e.detail) || {}, el = d.elt, ev = d.triggeringEvent || {};
+    if (!el || !el.hasAttribute) return;
+    if (el.hasAttribute('data-case-row')) {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        e.preventDefault();
+        root.open(el.href, '_blank');
+      } else if (!caseShown()) {
+        e.preventDefault();
+        root.location.assign(el.href);
+      }
+    } else if (el.hasAttribute('data-case-load') && !caseShown()) {
+      e.preventDefault();
+      root.location.replace(el.getAttribute('data-case-load'));
+    }
+  }
+
   function modalClicked(e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
@@ -3304,6 +3330,7 @@
     root.document.addEventListener('change', trayEdited);
     root.document.addEventListener('click', trayDiscarded);
     root.document.addEventListener('htmx:afterSettle', trayDraw);
+    root.document.addEventListener('htmx:confirm', casePressed);
     root.document.addEventListener('htmx:beforeSwap', rememberOpen);
     root.document.addEventListener('htmx:beforeRequest', noteAsked);
     root.document.addEventListener('htmx:beforeRequest', markTab);

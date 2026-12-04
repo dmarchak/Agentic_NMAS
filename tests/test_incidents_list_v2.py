@@ -509,6 +509,109 @@ class TestTheChipsAndTheEmptyList:
             "the sentence before the board is the open tab's count"
 
 
+def tags(body: str, attr: str) -> list:
+    """Every element of *body* carrying *attr*, as (tag, its attributes), in page order."""
+    from html.parser import HTMLParser
+
+    found = []
+
+    class _P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            got = dict(attrs)
+            if attr in got:
+                found.append((tag, got))
+    _P().feed(body)
+    return found
+
+
+def asked(url: str) -> tuple:
+    """A URL as (its path, its query as one value a key)."""
+    from urllib.parse import parse_qs, urlsplit
+
+    u = urlsplit(url)
+    return u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
+
+
+class TestTheQueueBesideTheCase:
+    """The UX fork's step 9b (board incident-queue; docs/UX_FORK.md row 9): at a desktop's
+    width the list is a queue, and a row's case is drawn beside it from the case's own page;
+    its address this page's with ``case``. Each expectation is read from the list's model and
+    the case's own page, never from the template."""
+
+    def test_each_row_asks_the_list_for_its_case_and_pushes_that_address(
+            self, planted, client):  # noqa: F811
+        model = listed(L.page(NET, "open"))
+        body = client.get(f"/v2/incidents?list={NET}").get_data(as_text=True)
+        rows = {a["hx-get"]: a for _t, a in tags(body, "data-case-row")}
+        with_page = {i: r for i, r in model.items() if r["href"]}
+        assert with_page, "the open tab holds incidents with a page"
+        assert len(rows) == len(with_page), sorted(rows)
+        for got, a in rows.items():
+            path, q = asked(got)
+            assert path == "/v2/incidents" and q["list"] == NET and q["tab"] == "open", got
+            row = with_page[q["case"]]
+            # The case beside the queue, and the queue again with the row marked; the address
+            # pushed is the list's with the case; the link itself still the case's own page.
+            assert (a["hx-select"], a["hx-target"], a["hx-swap"], a["hx-select-oob"],
+                    a["hx-push-url"]) == ("#inc-case", "#inc-case", "outerHTML",
+                                          "#incidents-live", "true"), a
+            assert a["href"] == row["href"], a
+
+    def test_a_case_is_drawn_from_its_own_page_and_its_row_is_marked(self, planted,
+                                                                     client):  # noqa: F811
+        iid = planted["healed"]["page"]
+        own = IP.page(NET, iid, attention={})
+        assert own["kind"] == "page" and own["resolved"], "a healed incident is on Closed"
+        body = client.get(f"/v2/incidents?list={NET}&tab=closed&case={iid}").get_data(
+            as_text=True)
+        (_t, pane), = tags(body, "data-case")
+        assert pane["data-case"] == iid
+        (_t, load), = tags(body, "data-case-load")
+        from modules.heal import incidents as HI
+        # THE incident address (`incident_href`, the one builder), and a selection its own
+        # page holds.
+        assert load["hx-get"] == load["data-case-load"] == HI.incident_href(
+            NET, iid, device=own["device"]), load
+        assert (load["hx-select"], load["hx-trigger"]) == ("#incident-live", "load"), load
+        case_page = client.get(load["hx-get"]).get_data(as_text=True)
+        assert 'id="incident-live"' in case_page and own["title"] in case_page
+        marked = [a["data-incident"] for _t, a in tags(body, "data-incident")
+                  if a.get("aria-current") == "true"]
+        assert marked == [iid], marked
+        (_t, live), = [t for t in tags(body, "hx-get") if t[1].get("id") == "incidents-live"]
+        assert asked(live["hx-get"])[1].get("case") == iid, \
+            "the queue's own redraw keeps the row marked"
+
+    def test_no_case_asks_for_one_and_an_empty_list_draws_no_pane(self, planted,
+                                                                  client):  # noqa: F811
+        body = client.get(f"/v2/incidents?list={NET}").get_data(as_text=True)
+        assert L.page(NET, "open")["total"] >= 1
+        (_t, pane), = tags(body, "data-case")
+        assert pane["data-case"] == "" and not tags(body, "data-case-load")
+        assert "Choose an incident to see its case." in body
+
+    def test_an_empty_network_draws_the_list_alone(self, client):  # noqa: F811
+        p = L.page(NET, "open")
+        assert p["total"] == 0
+        assert not tags(drawn(p, case=""), "data-case")
+
+    @pytest.mark.parametrize("asked_for", ["", "   ", "a/b", "a b", "a\\b", "x" * 81, "x\x00"])
+    def test_a_case_that_is_no_id_is_not_drawn(self, planted, client, asked_for):  # noqa: F811
+        from routes import incidents_v2 as R
+
+        assert R.chosen_case(asked_for) == ""
+        body = client.get("/v2/incidents", query_string={"list": NET, "case": asked_for}
+                          ).get_data(as_text=True)
+        assert not tags(body, "data-case-load")
+
+    def test_an_id_is_taken_whole(self):
+        from routes import incidents_v2 as R
+
+        longest = "hi-" + "a" * (R.CASE_MOST - 3)
+        assert R.chosen_case(f" {longest} ") == longest
+        assert R.chosen_case(longest + "b") == ""
+
+
 def _browser():
     from tests import browser
 
@@ -585,12 +688,20 @@ class TestPressedInARealBrowser:
         healed, busy = planted["healed"]["page"], planted["busy"]
         with browser.Served(APP.app) as srv, browser.Browser() as b:
             try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1440, "height": 900})
                 b.go(srv.url(f"/v2/incidents?list={NET}"))
                 b.wait_for("return document.querySelector('.inc-list-sum')")
                 b.click('nav.tabs a[data-tab="closed"]')
                 b.wait_for("return /tab=closed/.test(location.search) &&"
                            " document.querySelector('.inc-row')")
+                # Premise corrected (the UX fork's step 9b, board incident-queue; the operator,
+                # 2026-12-03, "Approve all", and 2026-12-04, "continue with 9b"): at a
+                # desktop's width a row's title draws its case beside the list, and the case's
+                # own page is one link above it, "Open on its own page".
                 b.click(f'li[data-incident="{healed}"] a.inc-row-title')
+                b.wait_for("return document.querySelector('#inc-case #incident-live')")
+                b.click("#inc-case .inc-case-own a")
                 on_page = b.wait_for(
                     f"return location.pathname === '/v2/incident/{healed}' &&"
                     " Array.prototype.map.call(document.querySelectorAll("
@@ -619,6 +730,79 @@ class TestPressedInARealBrowser:
         # Closed after the healed one): Closed holds the heal Mercury fixed alone.
         assert back == [healed], back
         assert found == [busy["related"]], found
+
+    #: The queue and its case as the browser drew them: the address, the pane's case and the
+    #: case's own title in it, the marked rows, and whether the pane is displayed.
+    QUEUE = ("var p = document.getElementById('inc-case');"
+             " var t = p && p.querySelector('#incident-live #inc-title');"
+             " return {where: location.pathname + location.search,"
+             " pane: p ? p.dataset.case : null, shown: !!p && p.getClientRects().length > 0,"
+             " title: t ? t.textContent.trim() : null,"
+             " marked: Array.prototype.map.call(document.querySelectorAll("
+             "'.inc-row[aria-current=true]'), function (r) { return r.dataset.incident; })}")
+
+    def test_a_row_draws_its_case_beside_the_queue_kept_by_a_reload_cleared_by_back(
+            self, planted):
+        browser = _browser()
+        import app as APP
+
+        iid = planted["busy"]["page"]
+        own = IP.page(NET, iid, attention={})
+        assert own["kind"] == "page" and not own["resolved"], "the busy incident is open"
+        with browser.Served(APP.app) as srv, browser.Browser() as b:
+            try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1440, "height": 900})
+                b.go(srv.url(f"/v2/incidents?list={NET}"))
+                before = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                    " return document.querySelector('.inc-case-none') && q")
+                b.click(f'li[data-incident="{iid}"] a.inc-row-title')
+                chosen = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                    " return q.title && q")
+                b.go(srv.url(chosen["where"]))
+                reloaded = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                      " return q.title && q")
+                b.js("history.back(); return 1")
+                b.wait_for("return location.search.indexOf('case=') < 0")
+                gone = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                  " return document.querySelector('.inc-case-none') && q")
+            finally:
+                b.go("about:blank")
+                browser.close_socketio_sessions()
+        assert (before["pane"], before["shown"], before["marked"]) == ("", True, []), before
+        path, q = asked(chosen["where"])
+        assert path == "/v2/incidents" and q["case"] == iid, chosen
+        assert (chosen["pane"], chosen["title"], chosen["marked"]) == (iid, own["title"],
+                                                                      [iid]), chosen
+        assert {k: reloaded[k] for k in ("pane", "title", "marked")} == {
+            k: chosen[k] for k in ("pane", "title", "marked")}, reloaded
+        assert (gone["pane"], gone["marked"]) == ("", []), gone
+
+    def test_under_the_splits_width_a_row_and_a_case_address_open_the_cases_page(
+            self, planted):
+        browser = _browser()
+        import app as APP
+
+        iid = planted["busy"]["page"]
+        with browser.Served(APP.app) as srv, browser.Browser() as b:
+            try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 900, "height": 900})
+                b.go(srv.url(f"/v2/incidents?list={NET}"))
+                listed_ = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                     " return document.querySelector('.inc-row') && q")
+                b.click(f'li[data-incident="{iid}"] a.inc-row-title')
+                pressed = b.wait_for(f"return location.pathname === '/v2/incident/{iid}'"
+                                     " && location.pathname + location.search")
+                b.go(srv.url(f"/v2/incidents?list={NET}&case={iid}"))
+                sent = b.wait_for(f"return location.pathname === '/v2/incident/{iid}'"
+                                  " && document.getElementById('incident-live')"
+                                  " && location.pathname + location.search")
+            finally:
+                b.go("about:blank")
+                browser.close_socketio_sessions()
+        assert listed_["shown"] is False, listed_
+        assert pressed == sent == f"/v2/incident/{iid}?list={NET}", (pressed, sent)
 
 
 class TestTheAutoChipInARealBrowser:
