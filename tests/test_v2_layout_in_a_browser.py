@@ -598,7 +598,11 @@ class TestTheStatusMenu:
            " var v = getComputedStyle(p).backgroundColor; p.remove(); return v; }"
            " return {dot: getComputedStyle(d.querySelector('#nmas-status .status-dot'))"
            ".backgroundColor, ok: token('ok'), accent: token('accent'), warn: token('warn'),"
-           " danger: token('danger')};")
+           " danger: token('danger'),"
+           # C4455: what the update slot held when the dot was read, so a recurrence of the
+           # one CI failure (the dot the accent where nothing waited) says whether a late
+           # read of the update had drawn its pill after the plant.
+           " update: d.getElementById('nmas-update').innerHTML.slice(0, 120)};")
     #: Sets what the menu draws: the live state, and whether the strip warns, Auto is drawn
     #: and an update waits (the elements the reads draw, planted in place).
     PLANT = ("var d = document, a = arguments;"
@@ -625,7 +629,9 @@ class TestTheStatusMenu:
                             "danger": ("failed", True, True, True)}.items():
             b.js(self.PLANT, *plant)
             seen[name] = b.js(self.DOT)
-        assert seen["ok"]["dot"] == seen["ok"]["ok"], seen["ok"]
+        assert seen["ok"]["dot"] == seen["ok"]["ok"], (
+            f"the dot {seen['ok']['dot']} (ok is {seen['ok']['ok']}, the accent "
+            f"{seen['ok']['accent']}); the update slot held {seen['ok']['update']!r}")
         assert seen["accent"]["dot"] == seen["accent"]["accent"], seen["accent"]
         assert seen["warn-strip"]["dot"] == seen["warn-strip"]["warn"], seen["warn-strip"]
         assert seen["warn-auto"]["dot"] == seen["warn-auto"]["warn"], seen["warn-auto"]
