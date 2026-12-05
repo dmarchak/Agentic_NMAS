@@ -51,7 +51,13 @@ SIGNED_OFF = {
                                       "alert history, the operator's order of 2026-10-26): "
                                       "board P1-H, AlertsHistory.dc.html, signed off under the "
                                       "Phase 7 mode 2026-10-26 before it was built, compared, "
-                                      "docs/fidelity/alerts-history.md"),
+                                      "docs/fidelity/alerts-history.md. Its Overview tab (the "
+                                      "UX fork's step 10a, C4452, branch ux/redesign only): "
+                                      "board monitoring-overview (docs/boards/"
+                                      "monitoring-overview.html, artboards A to C), "
+                                      "self-signed under the Phase 7 mode 2026-12-04 on the "
+                                      "interface proposal the operator approved 2026-12-03; "
+                                      "compared, docs/fidelity/monitoring-overview.md"),
     "history.html": ("2026-10-03", "board D, History as one timeline (C369), signed off "
                                    "2026-10-03 by the operator: one reader (modules/"
                                    "history_sources.timeline) across every device and the fleet's "
@@ -66,7 +72,7 @@ SIGNED_OFF = {
                                 "self-signed under the Phase 7 operating mode and logged in "
                                 "docs/STANDING_APPROVAL_LOG.md, C3648): the card whole in the "
                                 "frame, where In progress reopens a plan's run"),
-    "credentials.html": ("2026-10-03", "board 7, the break-glass record on Source of truth > "
+    "credentials.html": ("2026-10-03", "board 7, the emergency access backup on Source of truth > "
                                        "Credentials (its placement signed off 2026-10-03, the card "
                                        "the same night's revision): the record's state, the export "
                                        "(A), checked intact by the browser (B), Check a break-glass "
@@ -109,19 +115,35 @@ SIGNED_OFF = {
     "logs.html": ("2026-10-11", "the sidebar's Logs, a live tail (C675, the operator's design, "
                                 "2026-10-11): board D (LogsTail, canvas v110, page 'History, "
                                 "Query'), drawn under the Phase 7 mode and counted as signed off "
-                                "(docs/STANDING_APPROVAL_LOG.md)"),
+                                "(docs/STANDING_APPROVAL_LOG.md); under Monitoring's heading "
+                                "and tabs with its minutes and a repeat folded, board "
+                                "monitoring-logs (the UX fork's step 10c, self-signed, its "
+                                "'Board monitoring-logs' row)"),
     "history_ask_metrics.html": ("2026-10-15", "History › Query › Ask your own, the metrics "
                                                "builder: board E3 (QueryBuilderMetrics3 and "
                                                "QueryBuilderMetrics3Phone, canvas page "
                                                "'History, Query'), approved by the operator "
                                                "with F3 on 2026-10-15; compared in "
-                                               "docs/fidelity/history-ask-metrics.md"),
+                                               "docs/fidelity/history-ask-metrics.md. Drawn "
+                                               "as Monitoring › Explore with its question a "
+                                               "sentence (the UX fork's step 10b, C4452, "
+                                               "branch ux/redesign only): board "
+                                               "monitoring-explore (docs/boards/"
+                                               "monitoring-explore.html, artboards A to C), "
+                                               "self-signed under the Phase 7 mode 2026-12-04 "
+                                               "on the interface proposal the operator "
+                                               "approved 2026-12-03; compared, "
+                                               "docs/fidelity/monitoring-explore.md"),
     "history_ask_logs.html": ("2026-10-15", "History › Query › Ask your own, the logs "
                                             "builder: board F3 (QueryBuilderLogs3 and "
                                             "QueryBuilderLogs3Phone, canvas page 'History, "
                                             "Query'), approved by the operator with E3 on "
                                             "2026-10-15; compared in "
-                                            "docs/fidelity/history-ask-logs.md"),
+                                            "docs/fidelity/history-ask-logs.md. Drawn under "
+                                            "Monitoring › Explore (the UX fork's step 10b, "
+                                            "board monitoring-explore, self-signed "
+                                            "2026-12-04; docs/fidelity/"
+                                            "monitoring-explore.md)"),
     "history_syslog.html": ("2026-10-04", "History › Query board C (AskLogs, 'Syslog by "
                                           "device'), signed off with A and B on canvas v31 "
                                           "(NSOT_STAGE7_PLAN 15.5 to 15.9); built 2026-10-10 "
@@ -300,6 +322,21 @@ SIGNED_OFF = {
                                  "2026-11-16), approved by the operator 2026-11-16 (\"build it "
                                  "with the fix page\") with three conditions (C3849 piece 2). "
                                  "Not compared yet (skip mode, docs/FAST_LANE_DEBT.md)"),
+    # The UX fork's step 5a (C4452, branch ux/redesign only): Mercury's own health, which the
+    # interface proposal (approved 2026-12-03, "Approve all, but implement as a fork") moves
+    # from Home to Settings; drawn as board system-health and self-signed under the Phase 7
+    # mode (docs/STANDING_APPROVAL_LOG.md, "Board system-health").
+    "system_health.html": ("2026-12-03", "board system-health (docs/boards/system-health.html, "
+                                         "artboards A to C), self-signed under the Phase 7 mode "
+                                         "on the interface proposal the operator approved "
+                                         "2026-12-03; compared, docs/fidelity/system-health.md"),
+    # The UX fork's step 9c (C4452, branch ux/redesign only): Incidents › Self-healing, one
+    # control panel (Overview, Fixes, Guards, Runs), self-signed under the Phase 7 mode
+    # (docs/STANDING_APPROVAL_LOG.md, "Board self-healing").
+    "self_healing.html": ("2026-12-04", "board self-healing (docs/boards/self-healing.html, "
+                                        "artboards A to D), self-signed under the Phase 7 mode "
+                                        "on the interface proposal the operator approved "
+                                        "2026-12-03; compared, docs/fidelity/self-healing.md"),
 }
 
 #: built without a recorded sign-off: (why, what happens to it). Only shrinks.

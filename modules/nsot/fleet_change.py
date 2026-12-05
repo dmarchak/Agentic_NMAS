@@ -90,7 +90,7 @@ def apply_steps(doc: dict, steps: list) -> tuple:
                            f"expected {_shown(step.get('before', B.ABSENT))}")
             continue
         if not B.set_path(after, path, copy.deepcopy(step["after"])):
-            refused.append(f"{' › '.join(map(str, path))} cannot be set in a layer")
+            refused.append(f"{' › '.join(map(str, path))} cannot be set in shared settings")
     return (doc, refused) if refused else (after, [])
 
 
@@ -158,7 +158,7 @@ def plan_layer(list_name: str, layer_key: str, steps: list) -> dict:
            "refused": [], "devices": [], "headline": "", "hash": "", "steps": []}
     m = L._FILE.match(f"{layer_key}.yml")
     if not m:
-        out["error"] = (f"{layer_key!r} is not a layer's name (network, or site-, role- or "
+        out["error"] = (f"{layer_key!r} names no shared settings (network, or site-, role- or "
                         "tag-<slug>)")
         return out
     rank = "network" if m.group(1) == "network" else m.group(2)
@@ -181,7 +181,7 @@ def plan_layer(list_name: str, layer_key: str, steps: list) -> dict:
     try:
         committed = {(r, s): d for r, s, _l, d in L._committed_layers(repo, "HEAD")}
     except L.LayersRefused as exc:
-        out["error"] = f"the network's layers cannot be read: {exc}"
+        out["error"] = f"the network's shared settings cannot be read: {exc}"
         return out
     before = copy.deepcopy(committed.get((rank, slug), {}))
     after, refused = apply_steps(before, steps)
@@ -453,7 +453,7 @@ def approve(list_name: str, layer_key: str, steps: list, confirmed_hash: str, *,
                 f"{plan['hash'][:10]}): a device, its intent, a layer or the repository changed. "
                 "Nothing was committed or sent; plan again and read the new plan")}
         if _canon(plan["layer"]["before"]) == _canon(plan["layer"]["after"]):
-            return {"ok": False, "plan": plan, "error": "the change leaves the layer as it is: "
+            return {"ok": False, "plan": plan, "error": "the change leaves the shared settings as they are: "
                                                          "there is nothing to commit"}
         # A change no device's program moves on (a value its own document already holds) is
         # still committed: the record is the change; the run then sends nothing.
@@ -482,7 +482,7 @@ def approve(list_name: str, layer_key: str, steps: list, confirmed_hash: str, *,
             elif os.path.exists(path):
                 os.remove(path)
             return {"ok": False, "plan": plan,
-                    "error": f"the layer could not be committed: {err or rc}. Nothing was sent"}
+                    "error": f"the shared settings could not be committed: {err or rc}. Nothing was sent"}
     return {"ok": True, "error": "", "commit": sha, "plan": plan}
 
 

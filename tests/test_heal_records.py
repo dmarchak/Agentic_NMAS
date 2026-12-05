@@ -377,7 +377,7 @@ class TestTheChangeRecord:
                     "person": {"words": "the line names the account alice"}}
         result = {"outcome": "healed", "words": "healed and verified", "steps": [
             {"step": "intent", "result": "ok", "words": "each healed unit at intent"},
-            {"step": "golden", "result": "ok", "words": "read again: at its golden"}]}
+            {"step": "golden", "result": "ok", "words": "read again: at its saved config"}]}
         policy = {"fingerprint": "fp-1", "by": SETTER, "reason": "Lab 10's AUTO"}
         return CR.build("Default", decision, result, host="edge-b", platform="cisco_iosxe",
                         prog=prog, read=kinds._stored(read), entry={}, authorise=[

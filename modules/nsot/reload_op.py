@@ -69,7 +69,7 @@ STEPS = (
 VERIFY_STEPS = (
     ("verify", "Sign in and compare",
      "signed in to within the bound, the pauses growing, and what it runs compared with its "
-     "committed golden", ("verify",)),
+     "committed saved config", ("verify",)),
     ("record", "Record", "the verify's row beside the reload's: who, when and the outcome",
      ("record",)),
 )
@@ -324,10 +324,10 @@ def judge(list_name: str, host: str, platform: str, reads: dict, *, holding: boo
     drift = roundtrip.stored_is_device(golden, running) if golden else {"equal": False}
     intent = intent_match(repo, list_name, host, running, platform)
     departs = (not drift.get("equal")) or intent.get("state") != "match"
-    gates.append({"name": "its golden and its intent", "key": "drift",
+    gates.append({"name": "its saved config and its intent", "key": "drift",
                   "state": "ack" if departs else "pass",
-                  "detail": ("it matches its golden and its committed intent" if not departs
-                             else ("its running configuration differs from its golden; "
+                  "detail": ("it matches its saved config and its committed intent" if not departs
+                             else ("its running configuration differs from its saved config; "
                                    if not drift.get("equal") else "") + explain(intent)
                              + ". Your reason is recorded as acknowledging it")})
     carries = onboard.startup_carries(startup, running)
@@ -698,23 +698,23 @@ def verify_again(list_name: str, host: str, *, actor: str, reader=None, clock=No
                 step("verify", False,
                      f"it answered with an SSH host key Mercury does not hold (offered "
                      f"{refused.offered.get('fingerprint', '?')}, held "
-                     f"{refused.held.get('fingerprint', '?')}): review it with Re-key…")
+                     f"{refused.held.get('fingerprint', '?')}): review it with Accept new host key…")
                 return finish("host_key_changed")
             if not tried["ok"]:
                 step("verify", False, _unread_words(tried))
                 return finish("unverified")
             golden = R.golden_at(_repo(list_name), host, "HEAD") or ""
             if not golden:
-                step("verify", False, "it signed in, and has no committed golden to compare "
+                step("verify", False, "it signed in, and has no committed saved config to compare "
                                       "what it runs with")
                 return finish("unverified")
             same = roundtrip.stored_is_device(golden, tried["reads"].get("running", ""))
             if same.get("equal"):
                 step("verify", True, "it signed in with the credential Mercury holds, and runs "
-                                     "what its committed golden holds")
+                                     "what its committed saved config holds")
                 return finish("reloaded", ok=True)
             step("verify", False, f"it signed in, and runs something other than its committed "
-                                  f"golden: {len(same.get('only_left') or [])} line(s) gone, "
+                                  f"saved config: {len(same.get('only_left') or [])} line(s) gone, "
                                   f"{len(same.get('only_right') or [])} new")
             return finish("differs")
     except device_ops.DeviceBusy as exc:

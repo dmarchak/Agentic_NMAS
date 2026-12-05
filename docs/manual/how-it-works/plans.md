@@ -52,15 +52,16 @@ else is refused, and nothing is drawn.
 ## An interface's common changes, with no AI {#interface-actions}
 
 A device's **Intent** tab lists each interface its committed intent holds, under **Interfaces**:
-its description, its state as intent declares it (shut, no shutdown, or not set: the
-platform's own default), its mode and access VLAN, and its IPv4 and IPv6 addresses. Each row
-offers the common changes, and no AI is asked for any of them:
+its description, its admin state as intent declares it, its mode and access VLAN, and its IPv4
+and IPv6 addresses. Each row offers the common changes, and no AI is asked for any of them:
 
+- The **Admin** column is one switch, **Up** and **Shut**: the side intent declares is pressed
+  and does nothing; pressing the other side draws the plan at once. Shut sets shutdown in
+  intent and clears no shutdown; Up sets no shutdown and clears shutdown. A port whose state is
+  **not set** (intent declares neither: the platform's own default) has neither side pressed,
+  offers both, and each says on hover what it sets.
 - **Edit description…** opens a small form under the row, filled with the description intent
   holds; **Preview the plan** draws the plan.
-- **Shut** (or **No shut**, on a port intent shuts) draws the plan at once. Shut sets
-  shutdown in intent and clears no shutdown; No shut does the reverse. A port whose state is
-  **not set** (intent declares neither) offers both, and each says on hover what it sets.
 - **Access VLAN…**, on an access port only, opens a form with its VLAN (1 to 4094).
 
 Each builds the same plan the assistant's change builds: **Make a change**, two steps. Step 1
@@ -79,6 +80,30 @@ GigabitEthernet3 to uplink", "shut Gi3 on edge1", "put Gi1/0 in VLAN 20"), namin
 network (or with its page open) and one of its interfaces, and it answers **Mercury does this
 without AI** with the same form, filled from your words: no model is asked, nothing is spent,
 and nothing is recorded as a gap in the manual. Anything else goes to the model as before.
+
+## A section's values edited, through the changes tray {#intent-changes}
+
+On a device's **Configuration** tab, **Sections** draws each plain value of the chosen section
+(a piece of text, a whole number, yes or no) as a field holding what committed intent holds,
+for a person who may commit intent. Typing in a field is a change; it goes in the **changes
+tray** at the foot of the tab, which says how many changes it holds and their paths
+(`interfaces.GigabitEthernet2.description`). The tray keeps its changes while you choose
+another section, for as long as the browser tab is open and intent has not changed since;
+setting a field back to what intent holds removes its change, and **Discard** removes them all.
+A field you changed is marked, and says on hover what it was.
+
+**Preview and deploy** draws the same plan an interface change draws, under the tray: step 1
+changes the device's intent, holding every change in the tray, each one compare-and-set (the
+value the field was drawn with, and the value it becomes); step 2 deploys that intent. Its
+card has each step's preview, the plan's hash, a reason and **Approve the plan**. Nothing
+changes until you approve it. If intent moved since the fields were drawn, the preview refuses,
+naming the path whose value is no longer the one drawn. A value keeps its kind: a whole number
+must be typed as one, and yes or no is chosen, never typed.
+
+Not every value is a field: a value holding a secret (drawn masked), a value holding several
+things ("2 items"), an entry's name, the device's hostname and platform, a path intent's schema
+does not know, and a list of values such as NTP servers are drawn as they are. **Edit**, above
+the sections, edits the whole document as YAML, as before. One plan holds at most 32 changes.
 
 ## Intent changes and their deploys, in an incident's fix
 
@@ -104,7 +129,7 @@ another device, or under one of those, is refused, naming it):
   not the one you approved (another commit landed, or the device's capture moved), the step
   stops, naming what moved and both hashes, and nothing is sent. Then it deploys exactly as
   Deploy… does: merge-only, held, verified, rolled back on failure, with its receipt. A line
-  comes off the device only when the step names that line's removal (Mode B), and only where
+  comes off the device only when the step names that line's removal (Remove lines), and only where
   the removal's shape is measured; your reason at Approve is recorded as the reason for each
   line that needs one. A deploy that sends nothing, or would cut Mercury's path to a device,
   is refused.

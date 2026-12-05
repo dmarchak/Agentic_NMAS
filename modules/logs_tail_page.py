@@ -24,7 +24,7 @@ READER = "logs-tail"
 SHOWN = 200
 SEVERITIES = {"all": ("every severity", 7), "warning": ("warning or worse", 4),
               "error": ("error or worse (0 to 3)", 3)}
-ASKS = {"d": "", "sev": "all", "mn": "", "text": "", "paused": "", "from": ""}
+ASKS = {"d": "", "sev": "all", "mn": "", "text": "", "paused": "", "from": "", "min": ""}
 
 
 def ask(values) -> dict:
@@ -32,6 +32,7 @@ def ask(values) -> dict:
     s["sev"] = s["sev"] if s["sev"] in SEVERITIES else "all"
     s["mn"] = s["mn"].upper()
     s["text"] = s["text"][:120]
+    s["min"] = s["min"] if _ts(s["min"]) else ""
     return s
 
 
@@ -59,7 +60,33 @@ def matches(line: dict, s: dict) -> bool:
         return False
     if s["text"] and s["text"].lower() not in (line.get("text") or "").lower():
         return False
+    if s.get("min") and not 0 <= line.get("ts", 0) - _ts(s["min"]) < 60:
+        return False
     return True
+
+
+def _band(sev) -> str:
+    """A line's severity band, as the counts and the minutes draw it."""
+    return "error" if sev is not None and sev <= 3 else "warning" if sev == 4 else "other"
+
+
+def minutes(window: list, read_at: str, window_seconds: int) -> list:
+    """The window counted per minute (Monitoring › Logs, the UX fork's step 10c, board
+    monitoring-logs): one ``{"at", "error", "warning", "other", "n"}`` per whole minute from
+    the window's first to the read's, oldest first, ``at`` the minute's start (ISO, UTC). Every
+    line of the window, whatever the filters, as the counts above it; nothing is read."""
+    end = int(_ts(read_at)) // 60 * 60 if read_at else 0
+    if not end:
+        return []
+    first = end - (max(int(window_seconds), 60) // 60 - 1) * 60
+    out = {t: {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)), "error": 0,
+               "warning": 0, "other": 0, "n": 0} for t in range(first, end + 1, 60)}
+    for line in window:
+        m = out.get(int(line.get("ts", 0)) // 60 * 60)
+        if m:
+            m[_band(line.get("sev"))] += 1
+            m["n"] += 1
+    return list(out.values())
 
 
 def stored(list_name: str) -> dict:
@@ -99,10 +126,11 @@ def view(list_name: str, values, now: float = None) -> dict:
     hits = [l for l in shown_from if matches(l, s)]
     counts = {"error": 0, "warning": 0, "other": 0}
     for l in window:
-        sev = l.get("sev")
-        counts["error" if sev is not None and sev <= 3 else "warning" if sev == 4 else "other"] += 1
+        counts[_band(l.get("sev"))] += 1
     read_at = v.get("read_at", "")
     out.update(
+        minutes=minutes(window, s["paused"] if paused else read_at,
+                        int(v.get("window_seconds", 900))),
         lines=hits[:SHOWN], matching=len(hits), total=len(window), counts=counts,
         devices=sorted({l.get("dev") for l in window if l.get("dev")}),
         truncated=bool(v.get("truncated")), window_minutes=int(v.get("window_seconds", 900)) // 60,
@@ -110,7 +138,7 @@ def view(list_name: str, values, now: float = None) -> dict:
         newest_at=window[0].get("at", "") if window else "",
         paused_at=s["paused"] if paused else "",
         new_since=sum(1 for l in window if paused and l.get("ts", 0) > paused and matches(l, s)),
-        filtered=any(s[k] for k in ("d", "mn", "text")) or s["sev"] != "all",
+        filtered=any(s[k] for k in ("d", "mn", "text", "min")) or s["sev"] != "all",
         from_query=s["from"] == "query",
         older={k: s[k] for k in ("d", "mn", "text")} | {"sev": "all" if s["sev"] == "all" else
                                                           s["sev"], "range": "24h"})

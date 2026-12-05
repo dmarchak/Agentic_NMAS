@@ -119,7 +119,7 @@ def stood(iid: str) -> dict:
     from modules.heal import incidents as I
     from modules.heal import steplog as SL
 
-    I.settle(NET, iid, {"state": "at_golden", "words": "read at its golden twice"},
+    I.settle(NET, iid, {"state": "at_golden", "words": "read at its saved config twice"},
              T.AT + 650)
     I.claim(NET, iid, by="the decision", now=T.AT + 651)
     d = DS.record(NET, {"incident": iid, "device": "s1", "outcome": "cant_fix",

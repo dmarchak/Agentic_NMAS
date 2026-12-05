@@ -11,7 +11,7 @@ PRODUCT_TAGLINE = "Network Automation Platform"
 
 
 #: The one line under the name on the About page (board B, approved 2026-10-05).
-PRODUCT_LINE = ("Intent and golden configurations in git, previewed, confirmed, deployed, "
+PRODUCT_LINE = ("Intent and saved configs in git, previewed, confirmed, deployed, "
                 "verified and recorded.")
 #: Where the name comes from (section 19), said on the About page.
 NAME_ORIGIN = "The name is a nod to the first place the author worked as a network engineer."

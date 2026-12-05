@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Restore from a moment (7.3; the device-actions canvas, boards 9 and 10):
     the card in place of the tab, from modules/device_actions.py over THE restore plan
@@ -14,8 +14,6 @@
 {%- macro choose_again() -%}
 <button type="button" class="btn" hx-get="{{ url_for('device_v2.restore', name=c.host, back=c.back, chosen=c.moment) }}" hx-target="#device-op" hx-swap="outerHTML">Choose another moment</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'choose' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} from a moment</h2>
@@ -28,7 +26,7 @@
   <input type="hidden" name="back" value="{{ c.back }}">
   {%- if c.show_all %}<input type="hidden" name="all" value="1">{% endif %}
   <div class="op-part"><h3>Choose the moment</h3><div>
-    <p>Each moment re-applies {{ c.host }}'s golden as it was then, and its committed intent with it. Merge-only: nothing on {{ c.host }} is removed (that is Mode B, in Plan a deploy).</p>
+    <p>Each moment re-applies {{ c.host }}'s saved config as it was then, and its committed intent with it. Merge-only: nothing on {{ c.host }} is removed (that is Remove lines, in Plan a deploy).</p>
     {%- if c.moments %}
     <ul class="op-list op-moments">
       {%- for m in c.moments %}
@@ -40,22 +38,22 @@
               "its golden now", so it is not repeated. -#}
           {%- if m.subject and m.kind != 'head' %} <span class="op-moment-msg" title="The message recorded with this moment">· {{ m.subject }}</span>{% endif %}</label>
         {{ badge(m.badge, m.level) }}
-        {%- if m.kind == 'head' %}<span class="muted small">Re-applying it sends nothing by construction (the program is a moment's golden against today's). To undo a hand change, capture {{ c.host }} first, then restore an earlier moment.</span>{% endif %}
-        {%- if m.same_as_now %}<span class="muted small">The same golden as now: re-applying it sends nothing.</span>{% endif %}
+        {%- if m.kind == 'head' %}<span class="muted small">Re-applying it sends nothing by construction (the program is a moment's saved config against today's). To undo a hand change, capture {{ c.host }} first, then restore an earlier moment.</span>{% endif %}
+        {%- if m.same_as_now %}<span class="muted small">The same saved config as now: re-applying it sends nothing.</span>{% endif %}
         {%- if m.adds_back %}<span class="muted small">It holds an account removed since: its preview asks your stated reason for adding it back, and an existing account is never changed.</span>{% endif %}
         {%- if m.why_not %}<span class="muted small">Cannot be chosen: {{ m.why_not }}.</span>{% endif %}
       </li>
       {%- endfor %}
     </ul>
-    {%- if c.more %}<p class="muted small"><a href="{{ url_for('device_v2.device', name=c.host, tab=c.back, op='restore', all='1') }}" hx-get="{{ url_for('device_v2.restore', name=c.host, back=c.back, all='1', chosen=c.chosen) }}" hx-target="#device-op" hx-swap="outerHTML">Show {{ c.more }} more</a>. Withdrawn baselines are not offered.</p>
-    {%- else %}<p class="muted small">Withdrawn baselines are not offered.</p>{% endif %}
+    {%- if c.more %}<p class="muted small"><a href="{{ url_for('device_v2.device', name=c.host, tab=c.back, op='restore', all='1') }}" hx-get="{{ url_for('device_v2.restore', name=c.host, back=c.back, all='1', chosen=c.chosen) }}" hx-target="#device-op" hx-swap="outerHTML">Show {{ c.more }} more</a>. Withdrawn fleet snapshots are not offered.</p>
+    {%- else %}<p class="muted small">Withdrawn fleet snapshots are not offered.</p>{% endif %}
     {%- else %}
-    <p>{{ c.host }} has no moment to be restored from: no golden is recorded for it.</p>
+    <p>{{ c.host }} has no moment to be restored from: no saved config is recorded for it.</p>
     {%- endif %}</div></div>
   </form>
   <div class="op-ft"><p class="op-note">Reads only: choosing previews; nothing is sent until you confirm the program.</p>
     {%- if c.chosen %}
-    <span class="op-act"><button type="button" class="btn btn-primary" id="restore-preview" data-op="restore" hx-sync="closest section:replace" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-include="#restore-choose" hx-target="#device-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview {{ 'golden now' if c.chosen == 'HEAD' else c.chosen }}</span><span class="op-busy">Planning the program…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
+    <span class="op-act"><button type="button" class="btn btn-primary" id="restore-preview" data-op="restore" hx-sync="closest section:replace" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-include="#restore-choose" hx-target="#device-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview {{ 'saved config now' if c.chosen == 'HEAD' else c.chosen }}</span><span class="op-busy">Planning the program…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
     {%- endif %}
   </div>
 </section>
@@ -104,23 +102,17 @@
   </div></div>
   <div class="op-part"><h3>What will not happen</h3><div>
     {%- if c.residue %}
-    <p>{{ c.residue | length }} line(s) on {{ c.host }} that this moment lacks will NOT be removed: removal has one home, Plan a deploy (Mode B).</p>
+    <p>{{ c.residue | length }} line(s) on {{ c.host }} that this moment lacks will NOT be removed: removal has one home, Plan a deploy's Remove lines.</p>
     <pre class="op-diff">{{ c.residue | join('\n') }}</pre>
     {%- endif %}
     {%- if c.excluded %}<p>Excluded, as every restore: {{ c.excluded | join('; ') }}.</p>{% endif %}
     {%- for n in c.what_not %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% endfor %}
     {%- if not c.residue and not c.excluded and not c.what_not %}<p>Nothing on {{ c.host }} is removed.</p>{% endif %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   </form>
   <div class="op-ft">
     {%- if c.may %}

@@ -201,8 +201,12 @@ def test_the_title_is_the_line_and_the_impact_and_ai_status_are_each_one_line_un
     monkeypatch.setattr(v2, "_attention", lambda: payload)
     measure = (
         "var s = document.querySelector('details.att > summary.att-line');"
+        # Premise corrected (the UX fork's step 5b, C4452): the page's own position, never the
+        # window's: Home's tiles put the row below a phone's first screen, so the click scrolls
+        # it into view, and a scroll is not the title moving.
         "function box(sel) { var e = s.querySelector(sel); var r = e.getBoundingClientRect();"
-        "  return {top: r.top, bottom: r.bottom, width: r.width, height: r.height,"
+        "  return {top: r.top + window.scrollY, bottom: r.bottom + window.scrollY,"
+        "          width: r.width, height: r.height,"
         "          lh: parseFloat(getComputedStyle(e).lineHeight) || 20,"
         "          text: e.textContent.trim()}; }"
         "return {what: box('.att-what'), impact: box('.att-impact'), ai: box('.att-ai'),"

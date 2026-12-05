@@ -39,16 +39,16 @@ def two_about_mercury(monkeypatch):
 
 
 def test_its_rows_wrap_one_under_another_inside_the_section(served, two_about_mercury):  # noqa: F811
+    """On the UX fork (C4452, step 5a) Mercury's own rows are Settings › System health's list,
+    drawn open: the same rows, held to the same layout there."""
     srv, b = served
     b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
-    b.go(srv.url("/v2/"))
+    b.go(srv.url("/v2/system-health"))
     b.wait_for(READY, 15)
-    b.click('details[data-keep="mercury-itself"] > summary')
-    b.wait_for("return document.querySelector('details[data-keep=\"mercury-itself\"]').open", 5)
     got = b.js(
-        "var d = document.querySelector('details[data-keep=\"mercury-itself\"]');"
+        "var d = document.querySelector('#attention');"
         "var box = d.getBoundingClientRect();"
-        "var items = Array.from(d.querySelectorAll('li[data-mercury]')).map(function (li) {"
+        "var items = Array.from(d.querySelectorAll('details[data-attention-row]')).map(function (li) {"
         "  var r = li.getBoundingClientRect();"
         "  return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width}; });"
         "return {box: {left: box.left, right: box.right, width: box.width}, items: items,"

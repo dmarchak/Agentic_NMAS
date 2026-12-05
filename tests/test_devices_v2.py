@@ -166,7 +166,7 @@ class TestTheListing:
         assert rows["r6"]["intent"]["state"] == "departs"
         # The device holds a line its intent lacks: "-1" in the trailer's words.
         assert rows["r6"]["intent"]["words"] == "differs (-1)"
-        assert rows["r6"]["measured"]["words"] == "a capture, golden changed"
+        assert rows["r6"]["measured"]["words"] == "a capture, saved config changed"
         assert rows["r2"]["intent"] == {"state": "at_intent", "words": "at intent"}
         assert rows["r6"]["measured"]["iso"] and rows["r6"]["platform"] == "cisco_iosxe"
         assert d["total"] == 2 and d["counts"]["departs"] == 1 and d["counts"]["at_intent"] == 1
@@ -204,7 +204,7 @@ class TestTheListing:
         monkeypatch.setattr(R, "git", lambda *a, **k: (128, "", "fatal: bad object")
                             if len(a) > 1 and a[1] == "log" else real(*a, **k))
         d = device_list.listing(_ref())
-        assert "the golden history could not be read (fatal: bad object)" in d["error"]
+        assert "the saved config history could not be read (fatal: bad object)" in d["error"]
         assert {r["intent"]["state"] for r in d["rows"]} == {"unknown"}
 
     def test_pending_onboardings_are_rows(self, inv, monkeypatch):
@@ -365,7 +365,7 @@ class TestTheLastMeasurement:
         rows = {r["name"]: r for r in listing(_ref())["rows"]}
         for host in ("r2", "r6"):
             assert rows[host]["measured"]["sha"] == decision, rows[host]
-            assert rows[host]["measured"]["words"] == "Save All, no change"
+            assert rows[host]["measured"]["words"] == "Save all configs, no change"
             assert rows[host]["measured"]["changed"] is False
         assert rows["r6"]["golden_changed"]["sha"] == golden_sha != decision
 
@@ -405,8 +405,8 @@ class TestTheLastMeasurement:
         assert "Devices: r6\n" in trailers and "Devices-Measured: r6,r2\n" in trailers, trailers
         rows = {r["name"]: r for r in listing(_ref())["rows"]}
         assert rows["r2"]["measured"]["sha"] == out["commit"][:7]
-        assert rows["r2"]["measured"]["words"].startswith("Save All, no change")
-        assert rows["r6"]["measured"]["words"].startswith("Save All, golden changed")
+        assert rows["r2"]["measured"]["words"].startswith("Save all configs, no change")
+        assert rows["r6"]["measured"]["words"].startswith("Save all configs, saved config changed")
         assert rows["r6"]["golden_changed"]["sha"] == out["commit"][:7]
 
     def test_the_page_draws_last_measured_with_the_golden_change_on_hover(self, inv):
@@ -414,16 +414,16 @@ class TestTheLastMeasurement:
         out = _save_all(inv, texts)
         html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
         assert '<th scope="col">Last measured</th>' in html and "Last capture" not in html
-        assert "by Save All, no change" in html
+        assert "by Save all configs, no change" in html
         golden_sha = _git(inv["repo"], "log", "-1", "--format=%h", "--", "golden/r6.cfg").strip()
-        assert re.search(rf'title="[^"]*golden last changed [^"]*\({golden_sha}\); measurement '
+        assert re.search(rf'title="[^"]*saved config last changed [^"]*\({golden_sha}\); measurement '
                          rf'{out["commit"][:7]}"', html), html
 
     def test_the_overview_says_when_it_was_last_measured(self, inv):
         texts = self._base(inv)
         out = _save_all(inv, texts)
         html = inv["client"].get("/v2/device/r2").get_data(as_text=True)
-        assert "<dt>Last measured</dt>" in html and "by Save All, no change" in html
+        assert "<dt>Last measured</dt>" in html and "by Save all configs, no change" in html
         assert f"measurement {out['commit'][:7]}" in html
 
 
@@ -440,7 +440,7 @@ class TestThePage:
         for host in ("r2", "r6"):
             assert f'<a href="/v2/device/{host}">{host}</a>' in html
         assert "<h1>Devices <span class=\"muted\">· 2</span>" in html
-        assert re.search(r'<a class="nav-item active" href="/v2/devices" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/devices" aria-current="page">', html)
 
     def test_a_held_device_s_row_reads_as_its_operation_linked(self, inv):
         # Board PS (C2274): the row names the operation and its step (the person on hover, by
@@ -638,12 +638,12 @@ class TestOneIntentState:
         # The device page answers once (C3714, the operator's Part C review: "two contradicting
         # statements never show together"): its Intent state says the live comparison, the
         # Intent check's, and names the Devices list's measured state as the list's.
-        state = html[html.index("<dt>Intent state</dt>"):]
-        state = state[:state.index("</dd>")]
-        # Premise corrected (Stage 5 step 5, C's "Intent against what it runs"): the Intent
-        # check is its own section above the facts now, so the row points up to it.
-        assert "at its intent" in state and \
-            "compared now, as Intent against what it runs, above" in state
+        # Premise corrected (the UX fork's step 7a, board device-header): the Intent state
+        # row became the Config health tile, which says the check's answer now and names
+        # the Devices list's measured state as the list's.
+        state = html[html.index('data-tile="config"'):]
+        state = state[:state.index("</a>")]
+        assert "runs its intent" in state and "compared now" in state
         assert "the Devices list shows “intent changed since measured”" in state, state
         assert "its last measurement read" not in state, "no second answer beside the first"
         assert "<strong>Intent</strong>: matches its committed intent" in html
@@ -738,17 +738,17 @@ class TestTheIntentRowBesideADriftedDevice:
         got = intent_beside(dict(self.MATCH), {"state": "ok", "text": "unchanged at the last run",
                                                "at": "2026-11-03 01:14:31"})
         assert got["state"] == "ok"
-        assert got["text"] == ("matches its committed intent, read in its committed golden "
+        assert got["text"] == ("matches its committed intent, read in its committed saved config "
                                "(956e515)")
 
     def test_a_match_while_the_device_has_changed_is_a_warning_naming_why(self):
         from modules.device_page import intent_beside
         drift = {"name": "Since last capture", "state": "warn", "open": True,
                  "at": "2026-11-03 00:43:42",
-                 "text": "changed: differs from its golden by 11 line(s)"}
+                 "text": "changed: differs from its saved config by 11 line(s)"}
         got = intent_beside(dict(self.MATCH), drift)
         assert got["state"] == "warn", got
-        assert "but the device has changed since that golden (changed: differs from its golden "\
+        assert "but the device has changed since that saved config (changed: differs from its saved config "\
                "by 11 line(s), at the drift check of 2026-11-03 00:43:42)" in got["text"]
         assert got["text"].endswith("so whether the device itself matches is not known until "
                                     "the drift check reads it again")

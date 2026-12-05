@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details_rows -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- Board D (DhcpExclusions, approved 2026-10-06), section 4: an exclusion added (Add an
     exclusion…, or Exclude… from a conflict with its reason filled from the source) or removed,
@@ -48,8 +48,7 @@
     <pre class="op-diff">{% for sign, line in p.change %}<span class="{{ 'op-add' if sign == '+' else ('op-del' if sign == '-' else 'muted') }}">{{ sign }} {{ line | times }}</span>{% if not loop.last %}
 {% endif %}{% endfor %}</pre></div></div>
   <div class="op-part"><h3>Leases now</h3><div>{% for n in p.leases %}<p>{{ n }}</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">{% for state, text in p.checks %}<li>{{ badge({'pass': 'pass', 'pending': 'at confirm', 'note': 'note', 'warn': 'differs', 'fail': 'fail'}[state], {'pass': 'ok', 'pending': '', 'note': '', 'warn': 'warn', 'fail': 'danger'}[state]) }}<span>{{ text | times }}</span></li>{% endfor %}</ul></div></div>
+  {%- call op_details_rows(p.checks | check_summary) %}<ul class="op-gates">{% for state, text in p.checks %}<li>{{ badge({'pass': 'pass', 'pending': 'at confirm', 'note': 'note', 'warn': 'differs', 'fail': 'fail'}[state], {'pass': 'ok', 'pending': '', 'note': '', 'warn': 'warn', 'fail': 'danger'}[state]) }}<span>{{ text | times }}</span></li>{% endfor %}</ul>{%- endcall %}
   {%- if p.survives %}<div class="op-part"><h3>What survives</h3><div>{% for n in p.survives %}<p>{{ n }}</p>{% endfor %}</div></div>{% endif %}
   <form class="op-ft" method="post" action="{{ url_for('dhcp_v2.exclusion_confirm', list=g.list) }}" hx-post="{{ url_for('dhcp_v2.exclusion_confirm', list=g.list) }}" hx-target="#dhcp" hx-swap="outerHTML">
     {%- for k in ('op', 'family', 'id', 'range', 'reason', 'source', 'detail', 'was') %}<input type="hidden" name="{{ k }}" value="{{ s[k] }}">{% endfor %}

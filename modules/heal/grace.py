@@ -119,7 +119,7 @@ def judge(reads: list, changes: list, grace_seconds: float, now: float, *,
                         apart_seconds=0, departure=newest.get("departure", ""), no_grace=once)
         return {"state": "persisted", "due_at": None, "first": i_new, "second": i_new,
                 "operands": operands,
-                "words": f"the read found it differing from its golden, and there is no grace: {once}"}
+                "words": f"the read found it differing from its saved config, and there is no grace: {once}"}
     # The first read of the run of drifted reads holding the newest one's departure, errors
     # between them skipped (they say nothing of the device's state).
     i_first, how = i_new, ""

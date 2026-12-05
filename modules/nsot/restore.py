@@ -86,7 +86,7 @@ def build_targets(list_name: str, ref: str, devices: list = None,
     source = _repo.RefSource(repo, ref, allow=("golden/", "host_vars/"))
     at_ref = source.devices()
     if not at_ref:
-        return [], [{"hostname": "", "reason": f"no golden configs at '{ref}'"}]
+        return [], [{"hostname": "", "reason": f"no saved configs at '{ref}'"}]
 
     wanted = set(devices) if devices else set(at_ref)
     rows = {d.get("hostname", ""): d for d in _devices_of(list_name)}
@@ -104,20 +104,20 @@ def build_targets(list_name: str, ref: str, devices: list = None,
         for name in sorted(set(rows) - set(at_ref)):
             skipped.append({
                 "hostname": name, "ip": rows[name].get("ip", ""),
-                "reason": "not in this baseline",
+                "reason": "not in this fleet snapshot",
                 "detail": (f"'{ref}' predates this device, so it holds no "
-                           "golden config for it. Restoring will leave it "
+                           "saved config for it. Restoring will leave it "
                            "exactly as it is, which is correct, and is why "
-                           "this baseline is a PARTIAL restore point for the "
+                           "this fleet snapshot is a PARTIAL restore point for the "
                            "current fleet."),
                 "not_at_ref": True})
     else:                             # a scoped restore: name what was asked
         for name in sorted(set(devices) - set(at_ref)):
             skipped.append({
                 "hostname": name, "ip": rows.get(name, {}).get("ip", ""),
-                "reason": f"no golden config at {ref}",
+                "reason": f"no saved config at {ref}",
                 "detail": ("You asked for this device and the ref holds no "
-                           "golden config for it, so nothing will be sent to "
+                           "saved config for it, so nothing will be sent to "
                            "it."),
                 "not_at_ref": True})
 
@@ -139,7 +139,7 @@ def build_targets(list_name: str, ref: str, devices: list = None,
         stored = source.golden(hostname)
         if stored is None:
             skipped.append({"hostname": hostname, "ip": mgmt_ip,
-                            "reason": f"no golden config at {ref}"})
+                            "reason": f"no saved config at {ref}"})
             continue
 
         platform = platform_for_device(row)
@@ -394,7 +394,7 @@ def validate_restored_intent(repo: str, hostname: str, intent: dict,
         sample = [m["line"] for m in report["details"]["missing"][:2]] + \
                  [e["line"] for e in report["details"]["extra"][:2]]
         gaps.append(
-            f"this ref's intent no longer reproduces its own golden through "
+            f"this ref's intent no longer reproduces its own saved config through "
             f"the current template ({report['missing_from_render']} missing, "
             f"{report['extra_in_render']} invented): " + "; ".join(sample))
     return gaps

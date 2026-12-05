@@ -205,7 +205,7 @@ class TestThePackFromTheCaptures:
         assert hist["state"] == "ok"
         # r1's golden, committed in the fixture, and nothing of r3's.
         assert [p["kind"] for p in hist["pieces"]] == ["golden"], hist["pieces"]
-        assert hist["pieces"][0]["what"] == "Golden recorded (capture)"
+        assert hist["pieces"][0]["what"] == "Saved config recorded (capture)"
         assert _section(pack, "logs")["state"] == "ok"
 
     def test_a_device_by_its_rules_label_with_its_golden_and_neighbours(self, pack_lab):

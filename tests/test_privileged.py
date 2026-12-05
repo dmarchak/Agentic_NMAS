@@ -163,7 +163,7 @@ class TestThePlan:
         assert a["command"] == "clear counters GigabitEthernet2" and a["prompt"] == P.COUNTERS_PROMPT
 
 
-REASON = "baseline before watching CRC errors"
+REASON = "fleet snapshot before watching CRC errors"
 
 
 class TestApply:

@@ -29,8 +29,8 @@ log = logging.getLogger(__name__)
 
 #: What a refused console-server key tells the person to do (C1560): this page's Re-key…, never
 #: the device page's, which a console server does not have.
-REMEDY = ("If the console server was rebuilt or its key generated anew, re-key it on Settings › "
-          "Installation › Console servers (Re-key… on its port's row); otherwise something "
+REMEDY = ("If the console server was rebuilt or its key generated anew, accept its new key on Settings › "
+          "Installation › Console servers (Accept new host key… on its port's row); otherwise something "
           "else answers at its address")
 
 #: The apply's steps, in order (the manual names each: `modules/manual.OPERATIONS`).
@@ -139,7 +139,7 @@ def apply(port_id, *, actor: str, confirmed_hash: str, read=None) -> dict:
             f"-> {p['hash']}): {p['host']} now answers with {p['now']['fingerprint']} and "
             f"Mercury holds {p['held']['fingerprint']}. Nothing was kept; preview again")}
     got = host_keys.replace(p["host"], expected=p["held"]["fingerprint"], new=p["now"],
-                            by=actor, why=f"re-keyed from Settings › Installation › Console "
+                            by=actor, why=f"new key accepted on Settings › Installation › Console "
                                           f"servers (console-server port {port_id})")
     if not got["ok"]:
         return {"ok": False, "state": "refused", "plan": p, "detail": got["error"] + "."}

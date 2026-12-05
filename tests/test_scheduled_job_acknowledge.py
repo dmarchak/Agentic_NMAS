@@ -109,13 +109,14 @@ class TestAcknowledgingAFailedRun:
         import re
 
         from modules.acknowledgements import read
-        # A scheduled developer job's row is about Mercury itself: drawn apart, under "Mercury
-        # itself" (7968c7d4, the operator, 2026-11-16), acknowledged there as before.
+        # A scheduled developer job's row is about Mercury itself: drawn apart (7968c7d4, the
+        # operator, 2026-11-16), on the UX fork on Settings › System health (C4452, step 5a),
+        # acknowledged there as before.
         (r,) = [x for x in _attention()["mercury"] if x["id"] == ROW]
         assert r["acknowledge"] is True and r["event"] == RUN_68 and r["kind"] == "failed"
         assert r["clears"]["ways"] == ["resolves", "acknowledge"]
         assert "until the workflow's next scheduled run by its cron" in r["clears"]["when"]
-        html = _client().get("/v2/attention").get_data(as_text=True)
+        html = _client().get("/v2/system-health/list").get_data(as_text=True)
         form = re.search(r'<div class="att-ack"[^>]*data-row="scheduled_jobs:mutation-nightly'
                          r'\.yml" data-event="(\d+)"', html)
         assert form and "Why this can wait until the next scheduled run" in html

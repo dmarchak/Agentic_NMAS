@@ -1,0 +1,14 @@
+{#- A first-run step (the UX fork's step 6, C4452; board setup-checklist): its words and its
+    link, the one place, for Home's checklist (`modules/setup_checklist.py` measures each) and
+    for each empty page that is waiting on one. -#}
+{% macro setup_step(key, network) -%}
+{%- if key == 'login' -%}
+<a href="{{ url_for('credential_profiles_v2.page') }}" data-setup-step="login">Add a login profile</a>
+{%- elif key == 'devices' -%}
+<a href="{{ url_for('onboard_v2.new', list=network) }}" data-setup-step="devices">Add your devices</a>
+{%- elif key == 'saved' -%}
+<a href="{{ url_for('v2.devices', list=network, state='no_golden') }}" data-setup-step="saved">Save each device's running config</a>
+{%- elif key == 'monitoring' -%}
+<a href="{{ url_for('settings_v2.network', list_name=network, tab='integrations') }}" data-setup-step="monitoring">Connect Prometheus or Grafana</a>
+{%- endif -%}
+{%- endmacro %}

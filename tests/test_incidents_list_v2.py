@@ -509,6 +509,109 @@ class TestTheChipsAndTheEmptyList:
             "the sentence before the board is the open tab's count"
 
 
+def tags(body: str, attr: str) -> list:
+    """Every element of *body* carrying *attr*, as (tag, its attributes), in page order."""
+    from html.parser import HTMLParser
+
+    found = []
+
+    class _P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            got = dict(attrs)
+            if attr in got:
+                found.append((tag, got))
+    _P().feed(body)
+    return found
+
+
+def asked(url: str) -> tuple:
+    """A URL as (its path, its query as one value a key)."""
+    from urllib.parse import parse_qs, urlsplit
+
+    u = urlsplit(url)
+    return u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
+
+
+class TestTheQueueBesideTheCase:
+    """The UX fork's step 9b (board incident-queue; docs/UX_FORK.md row 9): at a desktop's
+    width the list is a queue, and a row's case is drawn beside it from the case's own page;
+    its address this page's with ``case``. Each expectation is read from the list's model and
+    the case's own page, never from the template."""
+
+    def test_each_row_asks_the_list_for_its_case_and_pushes_that_address(
+            self, planted, client):  # noqa: F811
+        model = listed(L.page(NET, "open"))
+        body = client.get(f"/v2/incidents?list={NET}").get_data(as_text=True)
+        rows = {a["hx-get"]: a for _t, a in tags(body, "data-case-row")}
+        with_page = {i: r for i, r in model.items() if r["href"]}
+        assert with_page, "the open tab holds incidents with a page"
+        assert len(rows) == len(with_page), sorted(rows)
+        for got, a in rows.items():
+            path, q = asked(got)
+            assert path == "/v2/incidents" and q["list"] == NET and q["tab"] == "open", got
+            row = with_page[q["case"]]
+            # The case beside the queue, and the queue again with the row marked; the address
+            # pushed is the list's with the case; the link itself still the case's own page.
+            assert (a["hx-select"], a["hx-target"], a["hx-swap"], a["hx-select-oob"],
+                    a["hx-push-url"]) == ("#inc-case", "#inc-case", "outerHTML",
+                                          "#incidents-live", "true"), a
+            assert a["href"] == row["href"], a
+
+    def test_a_case_is_drawn_from_its_own_page_and_its_row_is_marked(self, planted,
+                                                                     client):  # noqa: F811
+        iid = planted["healed"]["page"]
+        own = IP.page(NET, iid, attention={})
+        assert own["kind"] == "page" and own["resolved"], "a healed incident is on Closed"
+        body = client.get(f"/v2/incidents?list={NET}&tab=closed&case={iid}").get_data(
+            as_text=True)
+        (_t, pane), = tags(body, "data-case")
+        assert pane["data-case"] == iid
+        (_t, load), = tags(body, "data-case-load")
+        from modules.heal import incidents as HI
+        # THE incident address (`incident_href`, the one builder), and a selection its own
+        # page holds.
+        assert load["hx-get"] == load["data-case-load"] == HI.incident_href(
+            NET, iid, device=own["device"]), load
+        assert (load["hx-select"], load["hx-trigger"]) == ("#incident-live", "load"), load
+        case_page = client.get(load["hx-get"]).get_data(as_text=True)
+        assert 'id="incident-live"' in case_page and own["title"] in case_page
+        marked = [a["data-incident"] for _t, a in tags(body, "data-incident")
+                  if a.get("aria-current") == "true"]
+        assert marked == [iid], marked
+        (_t, live), = [t for t in tags(body, "hx-get") if t[1].get("id") == "incidents-live"]
+        assert asked(live["hx-get"])[1].get("case") == iid, \
+            "the queue's own redraw keeps the row marked"
+
+    def test_no_case_asks_for_one_and_an_empty_list_draws_no_pane(self, planted,
+                                                                  client):  # noqa: F811
+        body = client.get(f"/v2/incidents?list={NET}").get_data(as_text=True)
+        assert L.page(NET, "open")["total"] >= 1
+        (_t, pane), = tags(body, "data-case")
+        assert pane["data-case"] == "" and not tags(body, "data-case-load")
+        assert "Choose an incident to see its case." in body
+
+    def test_an_empty_network_draws_the_list_alone(self, client):  # noqa: F811
+        p = L.page(NET, "open")
+        assert p["total"] == 0
+        assert not tags(drawn(p, case=""), "data-case")
+
+    @pytest.mark.parametrize("asked_for", ["", "   ", "a/b", "a b", "a\\b", "x" * 81, "x\x00"])
+    def test_a_case_that_is_no_id_is_not_drawn(self, planted, client, asked_for):  # noqa: F811
+        from routes import incidents_v2 as R
+
+        assert R.chosen_case(asked_for) == ""
+        body = client.get("/v2/incidents", query_string={"list": NET, "case": asked_for}
+                          ).get_data(as_text=True)
+        assert not tags(body, "data-case-load")
+
+    def test_an_id_is_taken_whole(self):
+        from routes import incidents_v2 as R
+
+        longest = "hi-" + "a" * (R.CASE_MOST - 3)
+        assert R.chosen_case(f" {longest} ") == longest
+        assert R.chosen_case(longest + "b") == ""
+
+
 def _browser():
     from tests import browser
 
@@ -541,6 +644,7 @@ class TestPressedInARealBrowser:
                                     "'nav.sidebar a.nav-item.active span').textContent,"
                                     " document.querySelector('.inc-list-sum').textContent"
                                     ".trim()]")
+                after = b.js(self.SIDEBAR)
                 # Navigation only: each item of the section is its icon and its label (the
                 # operator, 2026-11-14: no chip on either).
                 kids = b.js("return Array.prototype.map.call(document.querySelectorAll("
@@ -559,19 +663,25 @@ class TestPressedInARealBrowser:
             finally:
                 b.go("about:blank")
                 browser.close_socketio_sessions()
-        heads = [s for s in before if s.isupper()]
-        assert heads[:2] == ["TROUBLESHOOTING", "OBSERVE"], before
-        section = before[before.index("TROUBLESHOOTING") + 1:before.index("OBSERVE")]
-        # Premise corrected (measured 2026-11-18: templates/v2/base.html draws Troubleshooting ›
-        # Fixes between them, C3849, board fixes-list approved by the operator 2026-11-16).
-        # Premise corrected again (the operator, 2026-11-28: "Remove it from the sidebar"):
-        # Self-healing is not drawn.
-        assert section == ["Incidents", "Fixes"], section
+        # Premise corrected (C4452, docs/UX_FORK.md; the operator, 2026-12-03, "Approve all"):
+        # no section headings; Incidents is a destination after Map, and its pages, Incidents
+        # and Fixes, are drawn beneath it once it is open. Self-healing is not drawn (the
+        # operator, 2026-11-28: "Remove it from the sidebar").
+        assert not [s for s in before if s.isupper()], before
+        # Premise corrected again (the fork's step 9c, board self-healing; the proposal the
+        # operator approved 2026-12-03, later than 2026-11-28's removal: "Incidents ›
+        # Self-healing as one control panel"): its pages are Incidents and Self-healing, whose
+        # Fixes tab is the Fixes page; Self-healing is a page now, never Settings' tab.
+        assert before[before.index("Map") + 1] == "Incidents", before
+        assert "Self-healing" not in before and "Fixes" not in before, before
+        section = after[after.index("Incidents") + 1:after.index("Monitoring")]
+        assert section == ["Incidents", "Self-healing"], after
         # Premise corrected (C4084, the operator, 2026-11-18: "'Closed but not confirmed' stays
         # open and needs a person"; C3876 had put the rolled-back heal its store closed on
         # Closed): it is on Open, as TestTheRows holds: 3 open.
         assert landed[1] == "Incidents" and landed[2].startswith("3 open"), landed
-        assert kids == ["svg span"], kids
+        # The destination is its icon and its label; its page beneath it the label alone.
+        assert kids == ["svg span", "span"], kids
         assert count == "Open · 3", count
         assert heal == 0, heal
 
@@ -583,12 +693,20 @@ class TestPressedInARealBrowser:
         healed, busy = planted["healed"]["page"], planted["busy"]
         with browser.Served(APP.app) as srv, browser.Browser() as b:
             try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1440, "height": 900})
                 b.go(srv.url(f"/v2/incidents?list={NET}"))
                 b.wait_for("return document.querySelector('.inc-list-sum')")
                 b.click('nav.tabs a[data-tab="closed"]')
                 b.wait_for("return /tab=closed/.test(location.search) &&"
                            " document.querySelector('.inc-row')")
+                # Premise corrected (the UX fork's step 9b, board incident-queue; the operator,
+                # 2026-12-03, "Approve all", and 2026-12-04, "continue with 9b"): at a
+                # desktop's width a row's title draws its case beside the list, and the case's
+                # own page is one link above it, "Open on its own page".
                 b.click(f'li[data-incident="{healed}"] a.inc-row-title')
+                b.wait_for("return document.querySelector('#inc-case #incident-live')")
+                b.click("#inc-case .inc-case-own a")
                 on_page = b.wait_for(
                     f"return location.pathname === '/v2/incident/{healed}' &&"
                     " Array.prototype.map.call(document.querySelectorAll("
@@ -618,36 +736,114 @@ class TestPressedInARealBrowser:
         assert back == [healed], back
         assert found == [busy["related"]], found
 
+    #: The queue and its case as the browser drew them: the address, the pane's case and the
+    #: case's own title in it, the marked rows, and whether the pane is displayed.
+    QUEUE = ("var p = document.getElementById('inc-case');"
+             " var t = p && p.querySelector('#incident-live #inc-title');"
+             " return {where: location.pathname + location.search,"
+             " pane: p ? p.dataset.case : null, shown: !!p && p.getClientRects().length > 0,"
+             " title: t ? t.textContent.trim() : null,"
+             " marked: Array.prototype.map.call(document.querySelectorAll("
+             "'.inc-row[aria-current=true]'), function (r) { return r.dataset.incident; })}")
+
+    def test_a_row_draws_its_case_beside_the_queue_kept_by_a_reload_cleared_by_back(
+            self, planted):
+        browser = _browser()
+        import app as APP
+
+        iid = planted["busy"]["page"]
+        own = IP.page(NET, iid, attention={})
+        assert own["kind"] == "page" and not own["resolved"], "the busy incident is open"
+        with browser.Served(APP.app) as srv, browser.Browser() as b:
+            try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1440, "height": 900})
+                b.go(srv.url(f"/v2/incidents?list={NET}"))
+                before = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                    " return document.querySelector('.inc-case-none') && q")
+                b.click(f'li[data-incident="{iid}"] a.inc-row-title')
+                chosen = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                    " return q.title && q")
+                b.go(srv.url(chosen["where"]))
+                reloaded = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                      " return q.title && q")
+                b.js("history.back(); return 1")
+                b.wait_for("return location.search.indexOf('case=') < 0")
+                gone = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                  " return document.querySelector('.inc-case-none') && q")
+            finally:
+                b.go("about:blank")
+                browser.close_socketio_sessions()
+        assert (before["pane"], before["shown"], before["marked"]) == ("", True, []), before
+        path, q = asked(chosen["where"])
+        assert path == "/v2/incidents" and q["case"] == iid, chosen
+        assert (chosen["pane"], chosen["title"], chosen["marked"]) == (iid, own["title"],
+                                                                      [iid]), chosen
+        assert {k: reloaded[k] for k in ("pane", "title", "marked")} == {
+            k: chosen[k] for k in ("pane", "title", "marked")}, reloaded
+        assert (gone["pane"], gone["marked"]) == ("", []), gone
+
+    def test_under_the_splits_width_a_row_and_a_case_address_open_the_cases_page(
+            self, planted):
+        browser = _browser()
+        import app as APP
+
+        iid = planted["busy"]["page"]
+        with browser.Served(APP.app) as srv, browser.Browser() as b:
+            try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 900, "height": 900})
+                b.go(srv.url(f"/v2/incidents?list={NET}"))
+                listed_ = b.wait_for("var q = (function () {" + self.QUEUE + "})();"
+                                     " return document.querySelector('.inc-row') && q")
+                b.click(f'li[data-incident="{iid}"] a.inc-row-title')
+                pressed = b.wait_for(f"return location.pathname === '/v2/incident/{iid}'"
+                                     " && location.pathname + location.search")
+                b.go(srv.url(f"/v2/incidents?list={NET}&case={iid}"))
+                sent = b.wait_for(f"return location.pathname === '/v2/incident/{iid}'"
+                                  " && document.getElementById('incident-live')"
+                                  " && location.pathname + location.search")
+            finally:
+                b.go("about:blank")
+                browser.close_socketio_sessions()
+        assert listed_["shown"] is False, listed_
+        assert pressed == sent == f"/v2/incident/{iid}?list={NET}", (pressed, sent)
+
 
 class TestTheAutoChipInARealBrowser:
-    """In Firefox: in Auto the chip is drawn in the top bar just before the AI chip, inside the
-    bar and the screen, amber, at 1440, 1280 and 500 px (its words above 1366 px, "Auto" alone
-    up to it), and the AI chip is where it is without it (the bar read once nothing in it is
-    still changing)."""
+    """In Firefox, on the fork's top bar (C4452, docs/UX_FORK.md step 2; the operator,
+    2026-12-03, "Approve all"): in Auto the top bar's Status dot is amber, and its menu, opened,
+    carries the chip with its words whole, amber, on the screen, at 1440, 1280 and 500 px.
+    Auto lives in the menu, so nothing in the bar moves when it ends (the bar read once nothing
+    in it is still changing). Pressed, the chip opens the network's control strip.
 
-    #: The boxes read: the chip's, the AI chip's, the bar's, the screen's width and the words
-    #: the chip shows (its visible part).
-    BOXES = ("var w = window, d = document, c = d.querySelector('#nmas-heal-auto .heal-auto-chip'),"
-             " ai = d.getElementById('nmas-ai'), bar = d.querySelector('header.topbar');"
-             " if (!c || !ai || /reading/.test(ai.textContent)) return null;"
-             " function box(e) { var r = e.getBoundingClientRect();"
-             " return [r.left, r.right, r.top, r.bottom]; }"
-             " var shown = Array.prototype.filter.call(c.children, function (k) {"
-             " return k.getBoundingClientRect().width > 1; }).map(function (k) {"
-             " return k.textContent.trim(); });"
-             " return {chip: box(c), ai: box(ai), bar: box(bar), width: w.innerWidth,"
-             " shown: shown, bg: getComputedStyle(c).backgroundColor,"
-             " warn: (function () { var p = d.createElement('span');"
-             " p.style.background = 'var(--warn-soft)'; d.body.appendChild(p);"
-             " var v = getComputedStyle(p).backgroundColor; p.remove(); return v; })()};")
-    #: The bar once nothing in it is still changing: every item's box and the Live word, read
-    #: twice 0.3 s apart and equal (Live's word and the strip's arrive on their own).
-    BAR = ("return JSON.stringify([Array.prototype.map.call(document.querySelectorAll("
+    Premise corrected from the bar's own chip (board T; the operator, 2026-11-14 and 2026-11-15,
+    C3748 and C3789): a chip just before the AI chip, "Auto" alone up to 1366 px."""
+
+    #: The Status menu's dot and the chip in it: their colours, the chip's box, the words it
+    #: shows (its visible part), the screen's width and the amber tokens to compare with.
+    STATUS = ("var w = window, d = document, s = d.getElementById('nmas-status'),"
+              " c = d.querySelector('#nmas-heal-auto .heal-auto-chip'),"
+              " ai = d.getElementById('nmas-ai');"
+              " if (!s || !c || !ai || /reading/.test(ai.textContent)) return null;"
+              " function box(e) { var r = e.getBoundingClientRect();"
+              " return [r.left, r.right, r.top, r.bottom]; }"
+              " function token(n) { var p = d.createElement('span');"
+              " p.style.background = 'var(--' + n + ')'; d.body.appendChild(p);"
+              " var v = getComputedStyle(p).backgroundColor; p.remove(); return v; }"
+              " var shown = Array.prototype.filter.call(c.children, function (k) {"
+              " return k.getBoundingClientRect().width > 1; }).map(function (k) {"
+              " return k.textContent.trim(); });"
+              " return {open: s.open, chip: box(c), width: w.innerWidth, shown: shown,"
+              " dot: getComputedStyle(s.querySelector('.status-dot')).backgroundColor,"
+              " bg: getComputedStyle(c).backgroundColor, warn: token('warn'),"
+              " warn_soft: token('warn-soft')};")
+    #: The bar once nothing in it is still changing: every item's box, read twice 0.3 s apart
+    #: and equal (the AI chip and the strip arrive on their own).
+    BAR = ("return JSON.stringify(Array.prototype.map.call(document.querySelectorAll("
            "'header.topbar > *'), function (e) { var r = e.getBoundingClientRect();"
-           " return [r.left, r.right]; }), document.querySelector('.live-word').textContent])")
+           " return [r.left, r.right]; }))")
     REMOVE = "document.getElementById('nmas-heal-auto').innerHTML = ''; return 1"
-    AI = ("var r = document.getElementById('nmas-ai').getBoundingClientRect();"
-          " return [r.left, r.right, r.top, r.bottom];")
 
     def settled(self, b, bound=10.0):
         """The bar (`BAR`) once two reads 0.3 s apart agree; fails naming the reads."""
@@ -660,10 +856,10 @@ class TestTheAutoChipInARealBrowser:
             if time.monotonic() > deadline:
                 raise AssertionError(f"the top bar did not settle within {bound} s: {reads}")
 
-    #: A desktop, a laptop (the bar full: 5 px free at 1280, measured 2026-11-14) and a phone
-    #: (500 px, the narrowest window geckodriver makes; tests/browser.py).
+    #: A desktop, a laptop and a phone (500 px, the narrowest window geckodriver makes;
+    #: tests/browser.py).
     @pytest.mark.parametrize("width", [1440, 1280, 500])
-    def test_it_is_before_the_ai_chip_inside_the_bar_and_moves_nothing(self, client, width):  # noqa: F811
+    def test_it_is_in_the_status_menu_the_dot_amber_and_the_bar_unmoved(self, client, width):  # noqa: F811
         browser = _browser()
         import app as APP
 
@@ -674,22 +870,20 @@ class TestTheAutoChipInARealBrowser:
                 b._call("POST", f"/session/{b.session}/window/rect",
                         {"width": width, "height": 900})
                 b.go(srv.url(f"/v2/devices?list={NET}"))
-                b.wait_for(self.BOXES, 15)
+                closed = b.wait_for(self.STATUS, 15)
                 bar_with = self.settled(b)
-                got = b.js(self.BOXES)
+                b.click("#nmas-status > summary")
+                b.wait_for("return document.getElementById('nmas-status').open", 5)
+                got = b.js(self.STATUS)
+                b.js("document.getElementById('nmas-status').open = false; return 1")
                 b.js(self.REMOVE)
                 bar_without = self.settled(b)
-                without = b.js(self.AI)
-                got["items"] = (bar_with, bar_without)
-                # Pressed, it opens the control strip for the network. Premise
-                # corrected (C3748, the operator, 2026-11-15: "a top-bar status chip only while
-                # Auto or the AI toggle is on, opening the strip"): it opened Settings ›
-                # Self-healing before the strip. Premise corrected again (C3789, the operator,
-                # 2026-11-15: "keep it only on Incidents"): Troubleshoot › Incidents' strip,
-                # its Self-healing switch on it, where Needs attention's was before.
+                # Pressed, it opens the control strip for the network (C3748, C3789).
                 b.go(srv.url(f"/v2/devices?list={NET}"))
                 b.wait_for("return !!document.querySelector('#nmas-heal-auto .heal-auto-chip')",
                            15)
+                b.click("#nmas-status > summary")
+                b.wait_for("return document.getElementById('nmas-status').open", 5)
                 b.click("#nmas-heal-auto a.heal-auto-chip")
                 opened = b.wait_for("return location.pathname === '/v2/incidents' && "
                                     "!!document.querySelector('#control-strip [data-ctl=heal]')"
@@ -699,26 +893,18 @@ class TestTheAutoChipInARealBrowser:
                 b.go("about:blank")
                 browser.close_socketio_sessions()
         assert opened == f"/v2/incidents?list={NET}#control-strip", opened
-        auto, ai, bar = got["chip"], got["ai"], got["bar"]
-        assert got["width"] == width, got
-        if width > 640:
-            # Just before the AI chip, the bar's gap between them.
-            assert auto[1] <= ai[0] <= auto[1] + 17, f"the chip is not before the AI chip: {got}"
-        else:
-            # A phone's bar is packed from the left: just after it, so it never moves it.
-            assert ai[1] <= auto[0] <= ai[1] + 17, f"the chip is not after the AI chip: {got}"
-        assert bar[0] <= auto[0] and auto[1] <= got["width"], f"outside the bar: {got}"
-        assert bar[2] <= auto[2] and auto[3] <= bar[3], f"outside the bar's height: {got}"
-        assert all(abs(a - b) < 0.5 for a, b in zip(ai, without)), (
-            f"the AI chip moved: {ai} with the chip, {without} without; the bar's items "
-            f"(left, right) with and without: {got['items']}")
-        # Nothing in the bar runs past the screen with the chip drawn.
-        boxes = [x for x in __import__("json").loads(got["items"][0])[0] if x[1] > x[0]]
-        assert max(r for _l, r in boxes) <= got["width"], got["items"][0]
-        assert got["bg"] == got["warn"], f"not amber: {got['bg']} against {got['warn']}"
-        if width > 1366:
-            assert len(got["shown"]) == 1 and got["shown"][0].startswith(
-                "Self-healing: Auto until "), got["shown"]
-        else:
-            # Up to 1366 px "Auto" alone, as Update says "Update" (its words on hover).
-            assert got["shown"] == ["Auto"], got["shown"]
+        assert not closed["open"] and closed["dot"] == closed["warn"], (
+            f"the closed Status dot is not amber: {closed}")
+        chip = got["chip"]
+        assert got["open"] and got["width"] == width, got
+        assert 0 <= chip[0] and chip[1] <= width and chip[1] > chip[0], f"off the screen: {got}"
+        assert got["bg"] == got["warn_soft"], f"not amber: {got['bg']} against {got['warn_soft']}"
+        assert len(got["shown"]) == 1 and got["shown"][0].startswith(
+            "Self-healing: Auto until "), got["shown"]
+        # Auto is in the menu, not the bar: the bar's items are where they were without it, and
+        # none runs past the screen.
+        assert bar_with == bar_without, (bar_with, bar_without)
+        boxes = [x for x in json.loads(bar_with) if x[1] > x[0]]
+        assert max(r for _l, r in boxes) <= width, bar_with
+
+

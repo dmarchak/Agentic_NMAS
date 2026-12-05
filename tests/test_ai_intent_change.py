@@ -422,7 +422,7 @@ def test_a_deploy_receipt_records_its_intent_commit_and_history_links_both_ways(
     assert "Open its deploys" in both and f"commit={sha}" in both
     page = unescape(c.get("/v2/history?since=&list=Lab&kind=receipts").get_data(as_text=True))
     assert "not recorded (this receipt is from before the intent commit was recorded)" in page
-    assert "none: a restore or re-apply sends a golden, not intent" in page
+    assert "none: a restore or re-apply sends a saved config, not intent" in page
     assert f"<dd>{sha[:12]}</dd>" in page
 
 
@@ -537,7 +537,9 @@ def test_the_row_is_an_ai_control_and_the_intent_stays_shown(world, host, monkey
         return host["client"].get("/v2/device/s1?tab=intent&list=Lab").get_data(as_text=True)
 
     def parity(html):
-        assert '<pre class="apply-program intent-doc">' in html, "the committed intent drawn"
+        # Drawn by section since the UX fork's step 8a, the YAML one press away.
+        assert "data-intent-sections" in html and 'data-sec-shown="device"' in html, \
+            "the committed intent drawn"
     AIC.check_screen(monkeypatch, get, "intent_in_words", parity)
 
 

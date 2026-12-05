@@ -569,7 +569,7 @@ class TestTheConfirmIsBound:
         _commit_intent(host, "r2", {"bootstrap": {"source": "static"}, "hostname": "r2",
                                     "logging": {}, "secret_refs": [], "unmodeled": []})
         error = _refused(keep.preview("Lab", "r2"), 409, "intent")
-        assert "Seed intent" in error and "bootstrap" in error
+        assert "Start intent from saved config" in error and "bootstrap" in error
 
     def test_a_device_with_no_intent_is_pointed_at_seed(self, host):
         from modules.nsot import keep
@@ -578,7 +578,7 @@ class TestTheConfirmIsBound:
              "commit", "-q", "-m", "s1 has no intent")
         assert _git(host["repo"], "ls-tree", "HEAD", "host_vars/s1.yml") == ""
         error = _refused(keep.preview("Lab", "s1"), 409, "intent")
-        assert "Seed intent" in error and "no committed intent" in error
+        assert "Start intent from saved config" in error and "no committed intent" in error
 
     def test_intent_that_cannot_be_opened_says_why(self, host, monkeypatch):
         """A failure to open committed intent is worded from the failure, never as "no

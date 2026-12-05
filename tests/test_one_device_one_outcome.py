@@ -102,7 +102,7 @@ class TestOneDeviceOneOutcome:
         assert "acknowledge_structural_change" not in not_done["s9"]
         summary = out["result"]["happened"]["summary"]
         assert summary.startswith("s9 was not recorded: s9:")
-        assert "A baseline needs every device." in summary
+        assert "A fleet snapshot needs every device." in summary
         golden_r2 = subprocess.run(["git", "-C", two["repo"], "show", "HEAD:golden/r2.cfg"],
                                    capture_output=True, text=True).stdout
         assert "ip domain lookup source-interface Loopback0" in golden_r2
@@ -172,11 +172,11 @@ class TestADeployWhoseGoldenWasNotRecorded:
 
     def test_is_never_a_clean_success(self):
         res = self._result({"ok": False, "devices": ["r1"], "error": "r1: the capture has fewer "
-                            "structural sections than the golden it would replace (line 5->3)"})
+                            "structural sections than the saved config it would replace (line 5->3)"})
         assert res["level"] == "partial"
         text = str(res)
         assert "GOLDEN NOT RECORDED for r1" in text
-        assert "its golden was NOT recorded: r1: the capture has fewer" in text
+        assert "its saved config was NOT recorded: r1: the capture has fewer" in text
 
     def test_a_recorded_golden_is_still_a_success(self):
         res = self._result({"ok": True, "commit": "abcdef1234567", "devices": ["r1"],

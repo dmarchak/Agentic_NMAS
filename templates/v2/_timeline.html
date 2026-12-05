@@ -52,16 +52,9 @@
     row's, which a newer alike row joining it leaves the same. -#}
 {%- macro timeline_row(e, here='', opened='', run=none) -%}
     {%- set k = KIND.get(e.kind, (e.kind, 'muted')) %}
-    {%- set failed = (e.kind == 'receipt' and e.outcome and e.outcome != 'deployed')
-                     or (e.kind in ('rotation', 'persist', 'onboarding', 'reload') and ('failed' in (e.marks or []) or 'stopped' in (e.marks or [])))
-                     or (e.kind == 'restart' and e.outcome == 'crash')
-                     or (e.kind == 'update' and e.outcome and e.outcome not in ('confirmed', 'done', 'ok'))
-                     or (e.kind == 'breakglass' and e.outcome == 'not_intact')
-                     or (e.kind == 'netbox' and e.outcome in ('failed', 'partial'))
-                     or (e.kind == 'grafana' and e.outcome == 'failed')
-                     or (e.kind == 'ai_call' and e.outcome and e.outcome != 'ok')
-                     or (e.kind == 'ai_read' and e.outcome in ('refused', 'failed'))
-                     or (e.kind == 'heal' and e.outcome in ('rolled_back', 'failed', 'interrupted')) %}
+    {#- One rule for a row gone wrong, its badge red here and its hour red on Activity's bars
+        (history_sources.failed). -#}
+    {%- set failed = row_failed(e.kind, e.outcome, e.marks) %}
     {#- The row's id is its address (`#<id>`) and Load more's cursor (15.14 part B); an AI
         call's is its own id, which a feature's "in History" link opens. -#}
     {%- set rid = ('run-' ~ run[-1].id) if run else e.id %}
@@ -100,7 +93,7 @@
         {%- if e.changes %}<ul class="tl-changes">{% for c in e.changes %}<li><span class="of-change-value">{{ c.value }}</span>: {{ c.before }} → {{ c.after }}</li>{% endfor %}</ul>{% endif %}
         <p>{{ e.detail | people | times }}{% if e.sha %} <code class="muted">{{ e.sha[:10] }}</code>{% endif %}</p>
         {%- if e.who %}<p class="muted">By {{ e.who | people }}</p>{% endif %}
-        {%- if e.kind == 'golden' %}<p class="muted" data-concept="golden-is-a-record">A golden is a record of what the device ran when it was captured, not a target: the target is its committed intent, rendered, and a deploy sends that.</p>{% endif %}
+        {%- if e.kind == 'golden' %}<p class="muted" data-concept="golden-is-a-record">A saved config is a record of what the device ran when it was captured, not a target: the target is its committed intent, rendered, and a deploy sends that.</p>{% endif %}
         {%- if e.correction %}<p>Planned by a window recorded after the restart was seen, as a correction: {{ e.correction | people | times }}</p>{% endif %}
         {%- if e.acknowledged %}<p>Acknowledged by {{ e.acknowledged.by | people }}, {{ stamp(e.acknowledged.at) }}: {{ e.acknowledged.why | people }}</p>{% endif %}
         {%- if e.exception %}<p class="tl-exception">This {{ 'commit' if e.sha else 'row' }}'s record is known to be wrong: {{ e.exception }}</p>{% endif %}

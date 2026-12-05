@@ -6,7 +6,7 @@ way, recorded as acting for the person who asked it. Only Tier 1 of the command 
 (below): no device's configuration is changed, there is no configuration mode, and anything
 else is refused before any device is asked, naming its tier and where to go instead.
 
-![Show commands: every command is checked against Tier 1 of the command policy before any device is asked, and a refused run asks none and is recorded; each device is held while it is read, several at once up to the network's limit, and a device another operation holds is skipped and named; each answer is masked as a golden is and kept up to the network's cap, saying when it was cut; the run is recorded: who, when, the commands and each device's outcome. No device's configuration is changed.](diagrams/show-commands.svg)
+![Show commands: every command is checked against Tier 1 of the command policy before any device is asked, and a refused run asks none and is recorded; each device is held while it is read, several at once up to the network's limit, and a device another operation holds is skipped and named; each answer is masked as a saved config is and kept up to the network's cap, saying when it was cut; the run is recorded: who, when, the commands and each device's outcome. No device's configuration is changed.](diagrams/show-commands.svg)
 
 ## The steps
 
@@ -33,7 +33,7 @@ else is refused before any device is asked, naming its tier and where to go inst
    it had and how many were cut. A Linux host or Open vSwitch server answers through a terminal, so its programs colour and
    page their output; those terminal control codes are removed from the answer, and nothing
    else is.
-4. `mask`: each answer is masked as a golden is, by the position of every secret and by every
+4. `mask`: each answer is masked as a saved config is, by the position of every secret and by every
    credential the installation holds, before it is kept or drawn.
 5. `cap`: an answer longer than the network's cap (`reads_answer_cap_kib`, 32 KiB unless
    changed) is kept to the cap and marked cut, with its whole size and a fingerprint of the
@@ -141,19 +141,19 @@ every answer is, and a line holding a credential word is masked after that word.
 **Tier 2, changes the device's state, recoverably: not here.** `clear counters`,
 `clear arp-cache`, `clear logging`, `undebug all` (and `clear ip bgp <peer> soft`, not yet
 measured). Each is the operation [Run a privileged command](privileged), one device at a time
-from its page's Actions menu: a preview of what it affects, a confirm with a reason, and a
+from its page's More menu: a preview of what it affects, a confirm with a reason, and a
 record. The refusal here says so.
 
 **Tier 3, destructive: refused.** Each refusal names the operation that does it properly, or
 says that none does:
 
-- `reload` restarts the device. Use the device page's **Actions › Reload…** ([Reload a
+- `reload` restarts the device. Use the device page's **More › Reload…** ([Reload a
   device](reload)): it shows what else goes down, judges five gates, declares the
   planned-restart window before it acts and checks the device came back.
 - `write erase`, `erase`, `delete`, `format` change or destroy the device's files or its saved
   configuration.
 - `copy` moves files into or off the device. A configuration reaches a device by deploy, and a
-  golden is taken by Capture.
+  saved config is taken by Save running config.
 - `clear ip bgp *` and `clear ip ospf process` drop sessions and adjacencies.
 - `debug` loads the device. Its logs are read on the device page's Logs tab.
 - `crypto key zeroize` destroys the key Mercury reaches the device with.

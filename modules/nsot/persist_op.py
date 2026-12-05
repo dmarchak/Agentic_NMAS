@@ -72,7 +72,7 @@ NOT_DOING = (
     "no credential is rotated",
     "no boot file is written anywhere but the device: a tool that builds one elsewhere "
     "follows the golden-committed event, and a persist commits nothing",
-    "no golden is committed: the running config is not captured into the record",
+    "no saved config is committed: the running config is not captured into the record",
 )
 
 

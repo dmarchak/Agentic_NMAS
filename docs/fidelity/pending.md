@@ -38,7 +38,9 @@ console run onboards quotes that run's own words, "reachable: ready to Verify" (
 "answering", words the run never draws); words only, the same cell, no deviation. Compared by
 the template's diff and tests/test_onboard_board_m.py, not by new shots. Templates sha256
 before: `f88d16a18057d290e31b792551efea2dce67dc7e53b6446b3c366148da832376`.
-Templates sha256: `598fd516852b6015429626a1758702432f8616d6104a6ccbc57a464c8de94337`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden"; "Start intent from saved config…" where it said "Seed intent…". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `598fd516852b6015429626a1758702432f8616d6104a6ccbc57a464c8de94337`.
+Compared again 2026-12-04 (C4452 step 7, the fork only; docs/STANDING_APPROVAL_LOG.md, "Board device-header"): words only: Verify's next step reads "More › Start intent from saved config…" where it read "Actions › …", the device page's menu renamed. No control or region moves. Templates sha256 before: `c5d4205dd42820f628eab565720f5f1993eef4be66ff64ec75c7886543bdfa19`.
+Templates sha256: `14c31d0c582fb3027207106eabc3d0501a07c1ce08bf7954cb8265eb6a334068`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_pending_progress.html` and `_console_kick.html`, each

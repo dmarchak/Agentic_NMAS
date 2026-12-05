@@ -259,8 +259,8 @@ def held_words(rec: dict) -> str:
 
 #: What a refused device key tells the person to do: the device page's Re-key…. A host that is
 #: not a device (a console server, C1560) passes its own (`check`'s *remedy*).
-DEVICE_REMEDY = ("If the device was rebuilt or its key generated anew, re-key it on its page "
-                 "(Re-key…); otherwise something else answers at its address")
+DEVICE_REMEDY = ("If the device was rebuilt or its key generated anew, accept its new key on its page "
+                 "(Accept new host key…); otherwise something else answers at its address")
 
 
 def refusal_words(ip: str, got: dict, rec: dict, remedy: str = "") -> str:

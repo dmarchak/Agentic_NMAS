@@ -283,7 +283,7 @@ NOT_FREE_TEXT = {
     "modules/integrations/s3_archive.py:unmasked_members": "names the archive members that "
         "redact.redact_text would still change; it masks nothing, it asks the one masker (C743)",
     "modules/integrations/s3_archive.py:Unmaskable": "an exception `masked_golden` raises, "
-        "naming why a golden was not archived, never a value (C730)",
+        "naming why a saved config was not archived, never a value (C730)",
     "modules/nsot/credential_rotation.py:masked_commands": "builds the masked rotation "
         "commands from a username and a privilege",
     "modules/nsot/credential_rotation.py:masked_command": "the same, one command",

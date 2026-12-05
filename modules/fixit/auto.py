@@ -100,8 +100,8 @@ HELD_FOR_A_PERSON = (4,)
 ACT_FAILURES = ("symptom_remains", "partial", "rolled_back", "failed", "refused",
                 "interrupted")
 #: Each tail step in the words a failure's reason names it by (`heal.act.TAIL_STEPS`).
-TAIL_STEP_WORDS = {"saved": "the save to startup", "commit": "the golden commit",
-                   "golden": "the read against its new golden"}
+TAIL_STEP_WORDS = {"saved": "the save to startup", "commit": "the saved config commit",
+                   "golden": "the read against its new saved config"}
 #: A plan run's outcomes that are a failure of an approved plan (`plan_engine.RECORD_STATE`).
 PLAN_FAILURES = ("stopped", "failed")
 #: The incident states in which a failure may still start an investigation.

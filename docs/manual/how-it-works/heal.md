@@ -7,7 +7,7 @@ restores intent: it never adds anything intent does not hold. Each network's pol
 on its **Self-healing** tab ([Self-healing](settings#self-healing)), and **Turn off** stops a
 network's healing at once.
 
-![Self-healing, one incident: a trigger (a log line, an alert, an adjacency, a drift record) opens an incident on a device; the detect pass reads the device, the same read as Check drift now, and one read settles it, with no grace period; the decision finds the approved state, the golden where it matches intent, else committed intent, checks the guards in order and compares the device with it, classing each unit and its tier: in dry run it records what it would have done for a person to mark right or wrong; in Auto a Tier 1 fix is applied as the policy, holding the device, through the deploy's nine stages, verified and rolled back on failure; a Tier 2 fix waits for a person; anything else is can't fix. Every step is recorded in the step log and History, a healed device's golden committed and read again, and the network's team is told.](diagrams/heal.svg)
+![Self-healing, one incident: a trigger (a log line, an alert, an adjacency, a drift record) opens an incident on a device; the detect pass reads the device, the same read as Check drift now, and one read settles it, with no grace period; the decision finds the approved state, the saved config where it matches intent, else committed intent, checks the guards in order and compares the device with it, classing each unit and its tier: in dry run it records what it would have done for a person to mark right or wrong; in Auto a Tier 1 fix is applied as the policy, holding the device, through the deploy's nine stages, verified and rolled back on failure; a Tier 2 fix waits for a person; anything else is can't fix. Every step is recorded in the step log and History, a healed device's saved config committed and read again, and the network's team is told.](diagrams/heal.svg)
 
 ## Detect {#detect}
 
@@ -78,7 +78,7 @@ held. Its steps:
 1. `claim`: it takes the ready incident, once.
 2. `stops`: the kill switch, the network's mode and planned work a person declared (a planned
    window, or the device held by another operation), which is checked again after it ends.
-3. `approved`: it finds the approved state, the device's last golden. A device Mercury may not
+3. `approved`: it finds the approved state, the device's last saved config. A device Mercury may not
    change (observe-only in NetBox, or a host) has no approved state to heal to, and is held,
    naming the key and where NetBox set it.
 4. `guards`: many devices departing at once, and a fix something keeps undoing. Since the
@@ -91,10 +91,10 @@ held. Its steps:
 5. `read`: the device is read again and compared with the approved state; the decision is made
    on what it holds now.
 6. `classify`: each unit that departs is classed by kind, each kind has its tier, and the
-   program (the exact lines it would send) and its hash are computed. A golden that departs
+   program (the exact lines it would send) and its hash are computed. A saved config that departs
    from its committed intent (or whose intent state cannot be told) is a Tier 3 can't-fix,
    whether the departure leaves a unit to restore or none: a restore to intent that would add
-   lines the golden never held is not built yet, so it is no fix of Mercury's own, and the AI
+   lines the saved config never held is not built yet, so it is no fix of Mercury's own, and the AI
    investigates where that is on. Nothing is sent. A fix that would cut Mercury's own path to
    the device is Tier 4.
 7. `decide`: in **Dry run**, what it would have done is recorded and nothing is sent; in
@@ -142,13 +142,13 @@ can't-fix leads with **Open <device> (likely cause)**, labelled as a hypothesis.
 the one the symptom's own records name, or the only such device in the network. Mercury names
 none when several unnamed devices changed. **Acknowledge…** records the cause, if you know it.
 
-An incident whose read found the device at its golden, that golden matching its intent, has
+An incident whose read found the device at its saved config, that saved config matching its intent, has
 nothing to heal, so a person's revert ends "nothing to heal". A symptom read gone when it is
 decided is nothing to heal at once, "every symptom the incident named has cleared by itself",
 and raises no can't-fix: an incident whose device read finds no problem closes on that read,
-never on a quiet timer. A device at a golden that departs from its intent is still off its
+never on a quiet timer. A device at a saved config that departs from its intent is still off its
 intent, so it is never nothing to heal: with no symptom, or every symptom read gone, it is the
-Tier 3 can't-fix of [Decide](#decide) step 6, "<device> is at its golden, which departs from
+Tier 3 can't-fix of [Decide](#decide) step 6, "<device> is at its saved config, which departs from
 its intent (…)", and its incident stays open, needing a person. That can't-fix only stands, and
 starts automatic AI troubleshooting where that is turned on: no saved script fires on it and no
 alert is sent for it, so nothing is sent to the device until a person decides.
@@ -173,17 +173,17 @@ one incident however long it takes a person to deal with it:
   decision of the same thing.
 - **Anything else that changes the device** (a configuration change from outside Mercury, a
   person's revert, the drift check finding a different departure) sends it back to be judged
-  again on its next read. A revert that puts the device back at its golden ends "nothing
-  to heal" where that golden matches its intent. A symptom the reverted change caused is that change's, so it is not judged again as
+  again on its next read. A revert that puts the device back at its saved config ends "nothing
+  to heal" where that saved config matches its intent. A symptom the reverted change caused is that change's, so it is not judged again as
   a can't-fix of its own.
-- **It ends** when the device is read back at its golden or its intent: a later decision of
-  nothing to heal; a drift check that read the device at its golden after the decision (the
+- **It ends** when the device is read back at its saved config or its intent: a later decision of
+  nothing to heal; a drift check that read the device at its saved config after the decision (the
   check names each device it read clean, and only a read counts, never a device missing from
-  the list); for a can't-fix at its golden on a symptom, the symptom read gone, by the detect
+  the list); for a can't-fix at its saved config on a symptom, the symptom read gone, by the detect
   pass or by Mercury's own diagnosis before its notice ("cleared by itself at HH:MM UTC,
-  nothing to do"); or a verified fix ([Detect](#detect), step 8). A can't-fix whose golden
+  nothing to do"); or a verified fix ([Detect](#detect), step 8). A can't-fix whose saved config
   departs from its intent (or whose intent state is unknown) is not ended by a read at that
-  golden, nor by its symptom read gone, and an incident standing on a
+  saved config, nor by its symptom read gone, and an incident standing on a
   heal that did not heal ends only on Mercury's confirmation read ([Confirm first](#confirm)).
   Turning self-healing off ends nothing: every standing incident stays, waiting for it.
 
@@ -223,8 +223,8 @@ step is the deploy pipeline's ([Deploy](deploy)):
 9. `record`: the outcome is recorded. Fixed rests on verify and closes the incident; any other
    outcome leaves it open, saying what happened.
 10. `saved`: after Fixed, the running configuration is saved to startup.
-11. `commit`: after Fixed, the whole configuration is read and the golden committed from it.
-12. `golden`: after Fixed, the device is read again, its own read, against its new golden.
+11. `commit`: after Fixed, the whole configuration is read and the saved config committed from it.
+12. `golden`: after Fixed, the device is read again, its own read, against its new saved config.
 
 The last three are a tail under Fixed: each is drawn under Fixed with its state, and one that
 fails is flagged there and reopens the incident ([Only a healed heal closes](#outcomes)).
@@ -249,7 +249,7 @@ the card draws the run as ONE run on one stepper of five stages, from what was s
 | **Detected** | the incident opening on its first trigger, and the device's read that settled it (no grace period) | what was seen ("edge1's configuration changed outside Mercury") |
 | **Decided** | the decision's eight steps, done by the detection job, each with its time | the decision ("Heal: remove …") |
 | **Fixing** | the act's steps up to and including Apply; the deploy's stages inside Apply | "Applying 3 lines to edge1…", then "Applied 3 lines to edge1" |
-| **Checking** | Check intent, Read symptom, Save startup, Check golden | "Waiting for edge1's symptom to clear · up to 750 s: 120 s left", then "edge1 at intent; its symptom gone"; a heal that put the heartbeat applet back, "Waiting for edge1's heartbeat · up to 1050 s: 120 s left", then "edge1 at intent; its heartbeat back" |
+| **Checking** | Check intent, Read symptom, Save startup, Check saved config | "Waiting for edge1's symptom to clear · up to 750 s: 120 s left", then "edge1 at intent; its symptom gone"; a heal that put the heartbeat applet back, "Waiting for edge1's heartbeat · up to 1050 s: 120 s left", then "edge1 at intent; its heartbeat back" |
 | **Done** | Record | the outcome and how long from when it was seen ("Healed and verified in 4 min 12 s") |
 
 Each stage is one plain sentence, its time (in your zone; UTC on hover) and its state (**done**,
@@ -304,7 +304,7 @@ the incident's page draws under Fixed. Every other outcome leaves the incident o
 operator, 2026-11-16), standing on the heal and saying the outcome in Mercury's words:
 **healed configuration; symptom remains**, **healed, partly shown**, **nothing was sent**,
 **rolled back**, **failed after sending**, and **interrupted** (its job ended before it
-recorded its outcome). A drift run that later reads the device at its golden does not end it.
+recorded its outcome). A drift run that later reads the device at its saved config does not end it.
 
 Each of those is a failure AI troubleshooting starts on, where it starts by itself, once. A
 refusal by a guard that waits is not: a stop judged before sending, the device held by another
@@ -313,7 +313,7 @@ heal; its incident stands and is tried again by the retry. Nor is the failure of
 daily retry decided.
 
 **A failed step after Fixed reopens the incident.** When a healed heal's save to startup, its
-golden commit or its read against the new golden fails (a restart that cut the tail short
+saved config commit or its read against the new saved config fails (a restart that cut the tail short
 included), the incident it closed is reopened, standing on that failed step: "fixed, and a step
 after it failed: <why>". Only a heal's own tail reopens its own incident, and only one closed by
 that heal; a past incident is never reopened. When its device is already in another open
@@ -326,7 +326,7 @@ it, and Needs attention keeps its own item about the step.
 
 Before the AI is asked about a heal that did not heal, or a tail that failed, Mercury reads the
 device itself, holding it as the heal does, and asks no AI. The incident closes on that read as
-its proof only when every part of it holds: the device at its golden, which is at its intent;
+its proof only when every part of it holds: the device at its saved config, which is at its intent;
 the healed parts at intent; the symptom read again after the confirmation began, and gone; a
 port problem's port read clear; and, where the save was not shown done, startup holding what
 runs. It then reads "already fixed; confirmation was blocked (<why the heal said it did
@@ -336,7 +336,7 @@ failure attached to another open incident is not judged by its own incident's cl
 asked on the open incident it was attached to.
 
 Every other close that would end an incident standing on such a heal (a drift run reading the
-device at its golden, its symptom read gone, a decision of nothing to heal) asks for the same
+device at its saved config, its symptom read gone, a decision of nothing to heal) asks for the same
 confirmation read instead, at most once an hour for the same heal, and the incident closes only
 on its proof. An incident closed on such an outcome before this was built (no proof kept) is not
 read as closed: an incident closes only on a healed outcome, so it is on [Incidents](incidents)'
@@ -384,7 +384,7 @@ running: a step recorded as begun with no end of its own reads done, ended when 
 began, or names the later step that holds its outcome), the incident and decision
 ids, the program
 (masked) and its hash, the policy, and the records the incident wrote: the deploy receipt, the
-golden commit (`Source: heal_to_intent`, `Actor-Verified: policy`), the golden read again, the
+saved config commit (`Source: heal_to_intent`, `Actor-Verified: policy`), the saved config read again, the
 change record and the NetBox journal entry. A healed incident is History and a notice, never a Needs attention
 item.
 
@@ -445,10 +445,10 @@ NetBox, or it is a host. The decision names the guard (guard 4) and why, with th
 NetBox set it, and nothing is sent to the device. It is an item on **Needs attention**,
 "Self-healing holds <device> on <network>: <the guard>".
 
-Since the operator's decision of 2026-11-17 nothing else holds a device: a golden that departs
+Since the operator's decision of 2026-11-17 nothing else holds a device: a saved config that departs
 from its intent is a can't-fix ([Decide](#decide)), and the rates and many devices at once hold
 nothing. An item left from a hold recorded before then still draws what it held on: for a
-golden that departed, each line it departs by (the first ten and how many more), said as **on
+saved config that departed, each line it departs by (the first ten and how many more), said as **on
 the device, not in intent** or **in intent, not on the device**, with its two ways out
 (**Remove it from the device…** or **Adopt it into intent…**; **Deploy it…** or **Remove it from
 intent…**), each saying on hover what choosing it asserts.
@@ -469,7 +469,7 @@ nothing.
 
 A heal whose job ended before it recorded its outcome is **interrupted**; when it had started
 its apply, what reached the device is not known. Its incident stays open on it, and its item
-says to read the heal's steps and the device against its golden and acknowledge with what you
+says to read the heal's steps and the device against its saved config and acknowledge with what you
 found.
 
 ## Actions, and the flap record {#actions}
@@ -493,7 +493,7 @@ bounce](#bounce)), and so are the **clear of one BGP neighbour** ([The BGP sessi
 clear](#clear)) and the **dampening proposal** ([The dampening proposal](#dampening)). A
 device's intent can hold dampening on an interface (`dampening: true` under the interface in its
 host_vars, the bare `dampening` line, the platform's defaults), committed and deployed through
-the intent editor like any other change, and Mode B removes it again: `no dampening` was
+the intent editor like any other change, and Remove lines removes it again: `no dampening` was
 measured to remove exactly that line on IOS and IOS-XE. Under all of them runs
 the **flap record**: each time the network's syslog is read, every `%LINK-3-UPDOWN` and
 `%LINEPROTO-5-UPDOWN` line is recorded as a transition of its interface at the time Mercury

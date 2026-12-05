@@ -60,7 +60,7 @@ def committed_goldens(repo: str) -> tuple:
     if rc != 0:
         if "Not a valid object name" in err or "not a tree" in err:
             return {}, ""
-        return {}, f"the committed goldens could not be listed ({err or rc})"
+        return {}, f"the committed saved configs could not be listed ({err or rc})"
     entries = []
     for line in out.splitlines():
         m = re.match(r"^\d+ blob ([0-9a-f]+)\t(golden/.+)$", line)
@@ -73,9 +73,9 @@ def committed_goldens(repo: str) -> tuple:
                        input="".join(f"{sha}\n" for _r, sha in entries).encode(),
                        timeout=GIT_TIMEOUT, env=_git_env())
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return {}, f"the committed goldens could not be read ({exc})"
+        return {}, f"the committed saved configs could not be read ({exc})"
     if proc.returncode != 0:
-        return {}, ("the committed goldens could not be read "
+        return {}, ("the committed saved configs could not be read "
                     f"({proc.stderr.decode(errors='replace').strip()})")
     data, pos, texts = proc.stdout, 0, {}
     for rel, _sha in entries:
@@ -289,13 +289,13 @@ READER = reader_job.register(reader_job.Reader(
                "this host: the Topology reader's stored LLDP links"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("every write that moves it wakes it at once (an import, an adoption, an "
-                    "onboarding's Verify, a deploy's or a save's golden commit: reader_wakes); "
+                    "onboarding's Verify, a deploy's or a save's saved config commit: reader_wakes); "
                     "the schedule catches an edit made in NetBox's own screens, and an LLDP link "
                     "the Topology reader found since, within five minutes"),
     read=read,
     invalidates=("netbox",),
     remedy="Read the error above: it names what NetBox or the repository answered",
-    window="each device's committed golden and NetBox's records at the read",
+    window="each device's committed saved config and NetBox's records at the read",
     # C2568: NetBox still starting is waited out (reader_job rule 14).
     dependency=reader_job.NETBOX,
 ))

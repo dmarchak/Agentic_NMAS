@@ -155,13 +155,13 @@ class TestThePreviewDrawsTheProgram:
         and removal lives in the Deploy plan, so the residue says where to go,
         not only that the lines stay."""
         html = _html_of(_real_payload(monkeypatch))
-        assert "Removal has ONE home, the Deploy plan (Mode B)" in html, html
+        assert "Removal has ONE home, the Deploy plan (Remove lines)" in html, html
         assert "r1's Deploy plan" in html, html
 
     def test_a_blocked_device_says_nothing_is_sent_and_why(self, monkeypatch):
         payload = _real_payload(monkeypatch)
         html = _html_of(payload, "r2")
-        assert "Not sent: no golden config for this device at HEAD" in html
+        assert "Not sent: no saved config for this device at HEAD" in html
         assert "Nothing is sent to this device: it is blocked" in html
         # r9, skipped by the plan, has its own card: not restorable, saying why.
         assert "stale" in _html_of(payload, "r9")
@@ -183,7 +183,7 @@ class TestTheRestoresOwnGates:
     def test_a_restorable_device(self, monkeypatch):
         gates = _gates(_real_payload(monkeypatch), "r1")
         assert {n: g["state"] for n, g in gates.items()} == {
-            "golden config at this ref": "pass", "printable ASCII": "pass",
+            "saved config at this ref": "pass", "printable ASCII": "pass",
             "credential unchanged": "pass",
             "no secret re-added": "pass",                               # C79
             "this ref's intent usable today": "not_applicable",
@@ -193,7 +193,7 @@ class TestTheRestoresOwnGates:
 
     def test_a_device_with_no_stored_config_reached_nothing_else(self, monkeypatch):
         gates = _gates(_real_payload(monkeypatch), "r2")
-        assert gates["golden config at this ref"]["state"] == "fail"
+        assert gates["saved config at this ref"]["state"] == "fail"
         assert gates["printable ASCII"]["state"] == "not_reached"
         assert gates["credential unchanged"]["state"] == "not_reached"
         assert gates["no secret re-added"]["state"] == "not_reached"

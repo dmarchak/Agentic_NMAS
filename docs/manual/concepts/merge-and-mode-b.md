@@ -1,12 +1,11 @@
-# Merge-only, and Mode B
+# Merge-only, and removing lines
 
 Every deploy and every restore is a merge: the tool sends the lines intent has and the
 device lacks, each inside its section, and nothing else. A line the device has and intent
 does not mention stays where it is. Removing a line is a separate decision, made by a person
-one unit at a time, and only for line shapes the tool has measured on that platform. That is
-Mode B.
+one unit at a time, and only for line shapes the tool has measured on that platform: **Remove lines**.
 
-![Merge-only and Mode B: the merge sends only the lines intent has and the device lacks, each inside its section; residue stays on the device; a person may tick a residue unit for removal, and only a shape measured on the platform is sent, as the device's own line with no in front, at the end of the program.](diagrams/merge-and-mode-b.svg)
+![Merge-only and removing lines: the merge sends only the lines intent has and the device lacks, each inside its section; residue stays on the device; a person may tick a residue unit for removal, and only a shape measured on the platform is sent, as the device's own line with no in front, at the end of the program.](diagrams/merge-and-mode-b.svg)
 
 ## What a merge sends {#merge}
 
@@ -21,7 +20,7 @@ of three kinds:
 - **residue**: a line on the device that intent does not mention at all. It is not sent and
   not negated. The deploy card lists it under **Left on the device**: "On <device> and not in
   its committed intent. Merge-only leaves each as it is, unless you tick it for removal
-  (Mode B) with your reason."
+  with your reason."
 
 The program is exact: each added line is preceded by the headers of its section, in order,
 and each group ends with one `exit` per level it opened. It never contains `end`. What you
@@ -53,14 +52,14 @@ the push added, and that undo is itself checked against what was pushed.
 
 Residue is permanent in the record until a person removes it. While it remains:
 
-- the device departs from its intent, so a Save All records `Intent-Match: no` for it and
-  earns no baseline (see [How a baseline is earned](baselines));
-- a restore that leaves residue is not at the chosen moment, so it earns no baseline either.
+- the device departs from its intent, so a Save all configs records `Intent-Match: no` for it and
+  earns no fleet snapshot (see [How a fleet snapshot is earned](baselines));
+- a restore that leaves residue is not at the chosen moment, so it earns no fleet snapshot either.
 
 There are two ways out, and they mean opposite things: adopt the line into intent (it was
-right), or remove it from the device with Mode B (it was wrong).
+right), or remove it from the device with Remove lines (it was wrong).
 
-## Mode B: a person selects each removal {#mode-b}
+## Remove lines: a person selects each removal {#mode-b}
 
 The deploy preview lists the device's residue, and each item is a unit with a box:
 
@@ -76,7 +75,7 @@ selected by an identifier, not by its text, so a line in a secret position (an o
 community, for instance) can be selected although the preview shows it masked.
 
 The removals ride at the end of the deploy's program: the merge's additions first, then any
-re-created IP SLA operations, then the removals. See [Remove a line (Mode B)](removal) for
+re-created IP SLA operations, then the removals. See [Remove lines](removal) for
 the run itself.
 
 ## Only shapes measured on the platform {#measured}
@@ -134,7 +133,7 @@ if the deploy rolls back, is never a second negation: it re-adds the device's ow
 the snapshot taken before the change, and refuses to send any line that snapshot did not
 hold.
 
-## What Mode B does not do
+## What Remove lines does not do
 
 - It never converges a device to intent. Nothing is removed that a person did not tick.
 - It never sends `default <command>` to restore a platform default.

@@ -230,9 +230,9 @@ def _tab(r):
 #: Every timeline source that reads the network's repository, in `SOURCES`' order: the fleet's
 #: view reads all five; a device's view reads the first three (the other commits and the
 #: baseline decisions are about no one device).
-FLEET_UNBORN = ("the golden history, the intent history, the saves that measured devices, "
-                "the repository&#39;s other commits and the baseline decisions")
-DEVICE_UNBORN = "the golden history, the intent history and the saves that measured devices"
+FLEET_UNBORN = ("the saved config history, the intent history, the saves that measured devices, "
+                "the repository&#39;s other commits and the fleet snapshot decisions")
+DEVICE_UNBORN = "the saved config history, the intent history and the saves that measured devices"
 
 
 @pytest.fixture
@@ -288,16 +288,16 @@ class TestTheTimelineWithNoRepository:
         said = html.escape(redact_text(own.stderr.strip().splitlines()[0]), quote=False)
         card = _timeline_card(old_r1["client"].get("/v2/history?list=Old"))
         assert "No repository yet" not in card, card[-1200:]
-        for words in ("the golden history could not be read: ",
+        for words in ("the saved config history could not be read: ",
                       "the intent history could not be read: ",
                       "the saves that measured devices could not be read: ",
                       "the repository&#39;s other commits could not be read: ",
-                      "the baseline decisions could not be read: "):
+                      "the fleet snapshot decisions could not be read: "):
             assert words in card, f"{words!r} not said: {card[-1500:]}"
         assert said in card, f"git's error ({said!r}) not carried"
         tab = _tab(old_r1["client"].get("/v2/device/r1?list=Old&tab=history"))
         assert "No repository yet" not in tab
-        assert "the golden history could not be read: " in tab and said in tab
+        assert "the saved config history could not be read: " in tab and said in tab
         assert old_r1["state"]() == old_r1["before"]
 
 

@@ -1,35 +1,35 @@
-# Restore and re-apply a baseline
+# Restore and re-apply a fleet snapshot
 
-A restore sends a device back toward an earlier recorded moment: one device's golden, or a
-whole baseline across the devices you choose. It is a deploy whose target is the past
+A restore sends a device back toward an earlier recorded moment: one device's saved config, or a
+whole fleet snapshot across the devices you choose. It is a deploy whose target is the past
 instead of intent, and it runs through the same pipeline. It changes each device's running
-and startup configuration, its golden, and its committed intent, which moves back with it.
+and startup configuration, its saved config, and its committed intent, which moves back with it.
 
-![A restore in three bands. In the tool, the stored golden and intent at the chosen moment are read through a reader that allows nothing else, and the program is the difference between that golden and today's committed golden; a person confirms it. The run reads the device, sends the program over SSH, reads it again and verifies against the moment's intent. One commit records the new goldens and puts the moment's intent back for each device that succeeded.](diagrams/restore.svg)
+![A restore in three bands. In the tool, the stored saved config and intent at the chosen moment are read through a reader that allows nothing else, and the program is the difference between that saved config and today's committed saved config; a person confirms it. The run reads the device, sends the program over SSH, reads it again and verifies against the moment's intent. One commit records the new saved configs and puts the moment's intent back for each device that succeeded.](diagrams/restore.svg)
 
 ## The preview
 
-You start a restore from one of two places: the device page's **Actions › Restore from…**,
+You start a restore from one of two places: the device page's **More › Restore from…**,
 which opens the restore in place of the tab, listing that device's restore points (pick one,
-then **Preview** it); or [History](history) › Baselines' **Re-apply…**, which plans every
-device the baseline holds as one batch on its own page. Each asks the server for the one
+then **Preview** it); or Configuration › [Fleet snapshots](history)' **Re-apply…**, which plans every
+device the fleet snapshot holds as one batch on its own page. Each asks the server for the one
 restore plan at that moment for those devices, and the server answers from git and the
 credential store. The preview opens no device session:
 
-1. **Choose the moment and the scope.** Read: the device's golden now, its own
-   `golden/<device>/<time>` tags, and every baseline that holds a golden for it, from git;
-   for each point, the account lines its golden holds against those at HEAD. Sent: nothing.
+1. **Choose the moment and the scope.** Read: the device's saved config now, its own
+   `golden/<device>/<time>` tags, and every fleet snapshot that holds a saved config for it, from git;
+   for each point, the account lines its saved config holds against those at HEAD. Sent: nothing.
    Recorded: nothing. Each point is marked current, refused, an account added back, or no
-   golden, before you click; a withdrawn or deleted baseline is not offered.
-2. **Build each target.** Read: the moment's golden and intent, through a reader that allows
+   saved config, before you click; a withdrawn or deleted fleet snapshot is not offered.
+2. **Build each target.** Read: the moment's saved config and intent, through a reader that allows
    `golden/` and `host_vars/` and refuses anything else, and this list's inventory. Sent:
    nothing. Recorded: nothing. Templates, bindings and approvals are never read at the moment:
    they are code, and rolling them back to restore a network would revert template fixes.
    Each device left out is named with its reason: not in today's inventory; gone from NetBox
-   for this list; no golden at the moment (for a whole baseline, a device the baseline
-   predates, which is left exactly as it is and makes the baseline a partial restore point);
+   for this list; no saved config at the moment (for a whole fleet snapshot, a device the fleet snapshot
+   predates, which is left exactly as it is and makes the fleet snapshot a partial restore point);
    no committed intent at the moment; or the moment's intent no longer reproduces its own
-   golden through today's template, or names a secret the credential store does not hold.
+   saved config through today's template, or names a secret the credential store does not hold.
 3. **Ask about un-onboarding.** Read: nothing. Sent: nothing. Recorded: nothing. For a device
    that had no committed intent at the moment, its configuration cannot be re-applied while
    today's intent stays (the next plan would offer to undo the restore), so you are asked to
@@ -44,19 +44,19 @@ credential store. The preview opens no device session:
    the reasons go into the hash. An account added back is
    never typed past: it is a line with its reason, like a dangerous one, and an account the
    device holds is never changed.
-5. **Compute the program.** Read: the moment's golden and the device's golden as committed at
+5. **Compute the program.** Read: the moment's saved config and the device's saved config as committed at
    HEAD. Sent: nothing. Recorded: nothing. The program is what the moment had and today's
-   golden lacks, each line under its section, built by the deploy's own builder; a running IP
+   saved config lacks, each line under its section, built by the deploy's own builder; a running IP
    SLA operation the moment defines differently is deleted and defined again. It is ADDITIVE:
    lines are listed as `add` or `replace`, and residue (on the device, absent from the moment)
    is listed under its section and NOT removed. Blocks that cannot be re-applied at all
    (certificate chains, licence UDI, banners) are named.
-6. **Check the gates.** Read: the program and today's golden. Sent: nothing. Recorded:
-   nothing. Each gate is drawn by name: a golden at this moment; printable ASCII; credential
+6. **Check the gates.** Read: the program and today's saved config. Sent: nothing. Recorded:
+   nothing. Each gate is drawn by name: a saved config at this moment; printable ASCII; credential
    unchanged (a line that would rewrite an account the device holds now refuses the device); no
    secret re-added (a credential or community the moment had and the device no longer holds
    waits for your reason, with its program shown); no other operation holds the device; and,
-   at apply, the device and its stored capture unchanged. A baseline older than a rotation would otherwise put
+   at apply, the device and its stored capture unchanged. A fleet snapshot older than a rotation would otherwise put
    back a password the rotation retired.
 7. **State the intent half.** Read: the moment's intent and today's committed intent at HEAD.
    Sent: nothing. Recorded: nothing. Each device says whether its intent is unchanged, will be
@@ -68,13 +68,13 @@ of restore points with nothing sent. When a gate fails or a reason is still owed
 says so in place of the confirm and offers **Preview it again**, which builds the plan
 afresh.
 
-**The program comes from the goldens; the device is compared before anything is sent.** The
-program is the difference between the moment's golden and today's golden, never the device as it
-runs now. At apply the device's running configuration is read and compared with today's golden
+**The program comes from the saved configs; the device is compared before anything is sent.** The
+program is the difference between the moment's saved config and today's saved config, never the device as it
+runs now. At apply the device's running configuration is read and compared with today's saved config
 (as a deploy's `pre_snapshot` does, and on the read a device with nothing to send already gets):
 a device changed by hand since its capture is skipped as drifted with nothing sent, its result
 naming the lines that differ, rather than restored over a program that does not know about the
-change. To undo a hand change, capture the device first (see [Capture and Save All](capture)),
+change. To undo a hand change, save its running config first (see [Save running config and Save all configs](capture)),
 then restore from the point before the change; a line the hand change added is residue, which
 only a [removal](removal) takes away.
 
@@ -127,7 +127,7 @@ for the commands each stage sends and reads):
 
 Then, once for the batch:
 
-- **One commit.** Recorded: the new goldens of the devices that succeeded, with
+- **One commit.** Recorded: the new saved configs of the devices that succeeded, with
   `Source: restore` and `Actor:` you, and, in the SAME commit, the moment's committed intent
   written back verbatim for each of those devices (`Restored-Intent:`), or removed where you
   chose to un-onboard (`Un-Onboarded:`). Until the commit, that intent is staged in
@@ -137,25 +137,25 @@ Then, once for the batch:
 - **Receipts**, one row per device, with the action `restore` and the moment named; an approval
   item that handed off to this restore is closed only for devices that succeeded.
 
-## The baseline the restore earns
+## The fleet snapshot the restore earns
 
-A restore earns a new baseline only if EVERY device in the network is measured equivalent to
+A restore earns a new fleet snapshot only if EVERY device in the network is measured equivalent to
 the chosen moment afterwards, however it got there: pushed, already matching (read once for
 that reason), or needing one line. A device not measured, one that failed, or one still
 differing denies it. Residue denies it: a merge cannot remove a line, so the network is not at
-that moment while residue remains. As for every baseline, each capture must also match its
+that moment while residue remains. As for every fleet snapshot, each capture must also match its
 committed intent, and the decision is recorded in the commit's `Baseline:` trailer.
 
-## A withdrawn baseline
+## A withdrawn fleet snapshot
 
-A baseline someone withdrew (it recorded a broken state) is refused wherever it is read: the
+A fleet snapshot someone withdrew (it recorded a broken state) is refused wherever it is read: the
 preview and the apply answer with the reason it was withdrawn and send nothing, and the
 Device page's chooser does not offer it. The withdrawal is recorded with who decided it and
 why.
 
 ## What a restore does not do {#what-a-restore-does-not-do}
 
-- It removes nothing: residue stays. Removal is chosen on a deploy, line by line (Mode B).
+- It removes nothing: residue stays. Removal is chosen on a deploy, line by line (Remove lines).
 - It does not read the device to compute the program, so it does not undo a change made on the
   device since its last capture: that device is skipped as drifted, with nothing sent.
 - It never rolls back templates, bindings or approvals, and never rewrites an account's

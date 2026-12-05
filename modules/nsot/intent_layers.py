@@ -96,8 +96,8 @@ def _join(path: str, key: str) -> str:
 def problems(doc) -> list:
     """Every reason *doc* cannot be a layer, at once; ``[]`` when it can."""
     if not isinstance(doc, dict):
-        return ["a layer is a mapping"]
-    out = [f"{s} describes one device, so a layer cannot carry it" for s in PER_DEVICE_SECTIONS
+        return ["shared settings are a mapping"]
+    out = [f"{s} describes one device, so shared settings cannot carry it" for s in PER_DEVICE_SECTIONS
            if s in doc]
 
     def walk(node, path):
@@ -111,7 +111,7 @@ def problems(doc) -> list:
                 # A list of plain values (NTP servers) is one value, a later layer's replacing
                 # it whole; a list of entries no key names cannot merge entry by entry.
                 if any(isinstance(e, (dict, list)) for e in node):
-                    out.append(f"{path} is a list of entries no key names, so a layer cannot "
+                    out.append(f"{path} is a list of entries no key names, so shared settings cannot "
                                "merge it entry by entry")
                 return
             seen = set()
@@ -251,7 +251,7 @@ def _committed_layers(repo: str, ref: str) -> list:
         name = path.split("/", 1)[-1]
         m = _FILE.match(name)
         if not m:
-            raise LayersRefused(f"{path} is not a layer's name (network.yml, site-, role- or "
+            raise LayersRefused(f"{path} names no shared settings (network.yml, site-, role- or "
                                 "tag-<slug>.yml)")
         rc, text, err = R.git_raw(repo, "show", f"{ref}:{path}")
         if rc != 0:
@@ -299,7 +299,7 @@ def for_device(repo: str, row_of, intent: dict, ref: str = "HEAD") -> dict:
         f"{c['path']}: " + " and ".join(f"{name} says {value!r}" for name, value in c["layers"])
         for c in got["conflicts"]]
     if why:
-        raise LayersRefused("the intent layers cannot be merged: " + "; ".join(why))
+        raise LayersRefused("the shared settings cannot be merged: " + "; ".join(why))
     return got["doc"]
 
 
@@ -354,7 +354,7 @@ def provenance(repo: str, row_of, intent: dict, ref: str = "HEAD") -> dict:
         return out
     why = got["problems"] + [c["path"] for c in got["conflicts"]]
     if why:
-        out["error"] = "the intent layers cannot be merged: " + "; ".join(why)
+        out["error"] = "the shared settings cannot be merged: " + "; ".join(why)
         return out
     files = {label: layer_file(rank, slug) for rank, slug, label, _doc in layers}
     out["layers"] = [{"label": label, "file": files[label], **last_change(repo, files[label], ref)}

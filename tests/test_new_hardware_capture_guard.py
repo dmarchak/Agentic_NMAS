@@ -95,7 +95,7 @@ def _program(interface="GigabitEthernet4") -> list:
 
 TODAYS_WORDS = ("the device is not the capture this program was computed against: lines only "
                 "in the capture 0, only on the device 1 (interface GigabitEthernet4). Nothing "
-                "was sent. Capture the device (its golden becomes what it runs now), then "
+                "was sent. Save its running config (its saved config becomes what it runs now), then "
                 "preview again")
 
 

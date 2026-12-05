@@ -1,6 +1,6 @@
-# Export the break-glass record
+# Export the emergency access backup
 
-The break-glass record is the way back into the devices when the tool cannot sign in to them,
+The emergency access backup is the way back into the devices when the tool cannot sign in to them,
 and the way back to the stored secrets if the host loses its application key. The export
 builds one sealed file holding every device's credential in one list, and the application
 key, and hands it to your browser as a download. It contacts no device and changes no
@@ -12,19 +12,19 @@ credential. On the host it writes two rows that say an export was made, and neve
 
 One operation, reached from these places:
 
-- **Credentials**: the break-glass record's **Export the record…**.
+- **Credentials**: the emergency access backup's **Export the record…**.
 - **Needs attention**: the break-glass row's **Export it on Credentials…**, when no export is
   logged for a list, a device's credential has changed since the last one, or the last
   download did not arrive intact. An overdue drill is its own row,
   **Record the drill on Credentials…**, which opens [the drill](#drill).
 - **The result of a rotation**, as its next step: the record still holds the old password.
 - **The result of an adoption**, as its next step: the record does not hold the new device.
-- **The result of a retirement**: **Export <list>'s break-glass record on Credentials…**.
+- **The result of a retirement**: **Export <list>'s emergency access backup on Credentials…**.
 - **A failed check of a kept file**: **Export the record again…**.
 
-Each opens Credentials › The break-glass record, with the export ready and showing what the
+Each opens Credentials › The emergency access backup, with the export ready and showing what the
 record would hold, for the list it names. A Reload's result also links to Credentials
-(**Its break-glass record**), for the credential to sign in at a device's console.
+(**Its emergency access backup**), for the credential to sign in at a device's console.
 
 Exporting needs a signed-in person. A service is refused, because the file holds every
 device's credential.
@@ -106,7 +106,7 @@ needs a verified person, and nothing on a device or in the stores changes. Then:
 
 1. **The file is opened in memory** (`open`). Read: the file you chose, and its passphrase.
    Sent: nothing. Recorded: nothing yet. No file, or one over 2 MiB, is refused before it is
-   opened. A file that is not a break-glass record, or a wrong passphrase, is refused. A file
+   opened. A file that is not an emergency access backup, or a wrong passphrase, is refused. A file
    sealed for another list is refused naming that list. Each refusal says why, and nothing is
    compared.
 2. **Each credential is compared** (`compare`). Read: the list's credentials in use, decrypted
@@ -173,7 +173,7 @@ tool holds now, list by list, using the same salted digests, and no value moves:
 - A device whose credential changed since the export, or that joined the list since, is a
   danger row on [Needs attention](needs-attention): the record cannot recover it. Its action
   opens this export.
-- A list with no export logged is a warning row, "No break-glass record has been exported for
+- A list with no export logged is a warning row, "No emergency access backup has been exported for
   <network>": no record kept off the host holds its devices' credentials. Its action is the
   same, this export. An export log that cannot be read is a different row, "could not be
   checked", because then whether a record exists is not known.

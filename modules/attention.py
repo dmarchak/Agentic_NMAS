@@ -69,13 +69,13 @@ ROW_KINDS = {
     ("drift", "never"): ("no drift check has run yet for the network", "run a drift check"),
     ("drift", "failed"): ("the last drift check failed", "run it again and read its reason"),
     ("drift", "stale"): ("the last drift check is old", "run a drift check"),
-    ("drift", "drifted"): ("a device differs from its golden", "capture it, or put it back"),
+    ("drift", "drifted"): ("a device differs from its saved config", "capture it, or put it back"),
     ("drift", "skipped"): ("a device was not checked for drift",
-                           "capture its golden, or clear what the reason names and run again"),
+                           "capture its saved config, or clear what the reason names and run again"),
     ("drift", "unreachable"): ("a device could not be checked for drift",
                                "check it answers, then run a drift check"),
     ("approvals", "pending"): ("an approval is waiting for a person",
-                               "capture the device's golden, or let it expire"),
+                               "capture the device's saved config, or let it expire"),
     ("onboarding", "credential"): ("a pending device's staged credential cannot be found",
                                    "abandon it and onboard it again"),
     ("onboarding", "overdue"): ("a device onboarded long ago was never reached",
@@ -106,9 +106,9 @@ ROW_KINDS = {
                                "some of the lines it sent",
                                "read those lines in the device's golden: acknowledge a line "
                                "the device prints in another form, plan again for one absent"),
-    ("baseline", "denied"): ("the last baseline was not earned",
-                             "resolve each difference from intent, then Save All"),
-    ("baseline", "unusable"): ("no stored baseline can be re-applied", "take a current baseline"),
+    ("baseline", "denied"): ("the last fleet snapshot was not earned",
+                             "resolve each difference from intent, then Save all configs"),
+    ("baseline", "unusable"): ("no stored fleet snapshot can be re-applied", "take a current fleet snapshot"),
     ("authorisations", "repeated"): ("one line is authorised again and again",
                                      "read the reasons; move the line into intent, or its cause"),
     ("grafana", "stalled"): ("Grafana stopped evaluating a rule group", "check its scheduler"),
@@ -228,7 +228,7 @@ ROW_KINDS = {
     ("operations", "interrupted"): ("an operation on a device did not finish: the process ended "
                                     "while it held the device",
                                     "read each device as it is now and compare it with its "
-                                    "golden before changing it, then acknowledge what you found"),
+                                    "saved config before changing it, then acknowledge what you found"),
     ("adjacencies", "error"): ("a list's intent could not be read for its adjacencies",
                                "fix the intent file the reason names"),
     ("scheduled_rotation", "stopped"): ("a scheduled credential rotation stopped on a failure",
@@ -252,7 +252,7 @@ ROW_KINDS = {
     # Board H, H6 (H4's finding): a heal whose job ended before it recorded its outcome, which
     # left its decision taken and its incident claimed with nothing to show it.
     ("heal", "interrupted"): ("a heal's job ended before it recorded what it did",
-                              "read its step log, read the device against its golden, then "
+                              "read its step log, read the device against its saved config, then "
                               "acknowledge with what you found"),
     # Board H, H5 and H9 (artboard E): a Tier 2 fix waits for a person, its card on the row.
     ("heal", "proposal"): ("a fix that needs a person waits (Tier 2, Propose)",
@@ -276,7 +276,7 @@ ROW_KINDS = {
     # The operator, 2026-11-16 (decisions (a) and (b)): a heal is Fixed on its verify; its
     # save, golden commit and read again come after, and one that failed, did not match or did
     # not finish is said, never left silently Fixed.
-    ("heal", "tail_flag"): ("a device was fixed, and its save, golden or read again after it "
+    ("heal", "tail_flag"): ("a device was fixed, and its save, saved config or read again after it "
                             "failed",
                             "open the incident, read the step that failed, then save or "
                             "capture the device"),
@@ -488,11 +488,11 @@ CLEARS = {
     ("drift", "never"): (("resolves",), "a drift check runs for this list"),
     ("drift", "failed"): (("resolves",), "a later drift check completes"),
     ("drift", "stale"): (("resolves",), "a drift check runs"),
-    ("drift", "drifted"): (("resolves",), "a later drift check finds it matching its golden, "
-                           "or a golden is recorded for it (a capture answers the stored run)"),
+    ("drift", "drifted"): (("resolves",), "a later drift check finds it matching its saved config, "
+                           "or a saved config is recorded for it (a capture answers the stored run)"),
     ("drift", "skipped"): (("resolves",), "a later drift check checks it"),
     ("drift", "unreachable"): (("resolves",), "a later drift check reaches it"),
-    ("approvals", "pending"): (("resolves", "time"), "a capture records the device's golden, "
+    ("approvals", "pending"): (("resolves", "time"), "a capture records the device's saved config, "
                                "which closes it, or 48 h pass and it expires (expiry executes "
                                "nothing)"),
     ("onboarding", "credential"): (("resolves",), "the device is abandoned"),
@@ -516,8 +516,8 @@ CLEARS = {
                                "device finishes clean, or a person acknowledges this deploy "
                                "with a reason (a line the device prints in another form); a "
                                "later deploy that misses a line raises it again"),
-    ("baseline", "denied"): (("resolves",), "a later save earns a baseline"),
-    ("baseline", "unusable"): (("resolves",), "a stored baseline can be re-applied: a new one "
+    ("baseline", "denied"): (("resolves",), "a later save earns a fleet snapshot"),
+    ("baseline", "unusable"): (("resolves",), "a stored fleet snapshot can be re-applied: a new one "
                                "is earned"),
     ("authorisations", "repeated"): (("acknowledge",), "a person acknowledges it with a reason; "
                                      "the line authorised once more raises it again"),
@@ -573,7 +573,7 @@ CLEARS = {
                                         "(every 5 s)"),
     ("netbox-lag", "behind"): (("resolves",), "the reader reads NetBox holding the device's "
                                "committed interfaces, addresses and cables: at once when an "
-                               "import, an onboarding's Verify or a golden commit wakes it, "
+                               "import, an onboarding's Verify or a saved config commit wakes it, "
                                "else within 5 minutes"),
     ("intent-format", "hand"): (("resolves",), "the device's intent is committed in Mercury's "
                                 "own formatting (Normalise's commit, or any edit since, which "
@@ -700,7 +700,7 @@ CLEARS = {
                            "a later decision finds the device with nothing to heal, or a later "
                            "heal of it is healed and verified; or acknowledged with a reason"),
     ("heal", "tail_flag"): (("resolves", "acknowledge"),
-                            "a later heal of the device ends with its save, golden and read "
+                            "a later heal of the device ends with its save, saved config and read "
                             "again done; or acknowledged with a reason"),
     ("heal", "incident"): (("resolves", "acknowledge"),
                            "the incident is resolved or no longer needs a person (its page "
@@ -1138,13 +1138,13 @@ _JOB_STATES = {
     "not_monitored": ("is not configured for an integration the network uses", "warning"),
     "breakglass_stale": ("is out of date: it cannot recover a device rotated since its export",
                          "danger"),
-    "breakglass_not_intact": ("break-glass record's last download did not arrive intact",
+    "breakglass_not_intact": ("emergency access backup's last download did not arrive intact",
                               "danger"),
     # No export of the network is logged (`breakglass.currency`'s "never"): known, and a thing
     # to do, so never "could not be checked" (the operator, 2026-11-10). A warning, as the
     # Credentials page draws the same state ("none exported").
-    "breakglass_never": ("has no break-glass record: none has been exported", "warning"),
-    "breakglass_drill_overdue": ("break-glass record has not been opened offline for 90 days",
+    "breakglass_never": ("has no emergency access backup: none has been exported", "warning"),
+    "breakglass_drill_overdue": ("emergency access backup has not been opened offline for 90 days",
                                  "warning"),
     # The Update button's root-owned updater (docs/UPDATE.md).
     "writable": ("is run as root and writable by someone else", "danger"),
@@ -1390,7 +1390,7 @@ DRIFT_STALE_INTERVALS = 2
 #: A drifted device's action when nothing is queued for it: both remedies
 #: are on its Device page (7.1 steps 4 and 5). A queued drift item, when
 #: there is one, attaches and its action replaces this.
-_DRIFT_ACTION = {"label": "Capture what the device holds as its golden, or deploy its intent "
+_DRIFT_ACTION = {"label": "Save the device's running config as its saved config, or deploy its intent "
                           "back to it"}
 
 #: The actions a queued drift item never replaces when it attaches (`_attach`): C2824's two,
@@ -1418,7 +1418,7 @@ def drift_case(host: str, lst: str, cases: dict) -> dict:
     if cases.get("state") == "unreadable":
         return {"case": "unread", "capture": False,
                 "words": (f"whether anything broke with {host}'s change cannot be read "
-                          f"({cases.get('error') or 'no reason given'}), so Capture is not "
+                          f"({cases.get('error') or 'no reason given'}), so Save running config is not "
                           "offered until it can: put it back to intent, or keep it by adding it "
                           "to intent")}
     got = (cases.get("devices") or {}).get(host)
@@ -1431,7 +1431,7 @@ def drift_case(host: str, lst: str, cases: dict) -> dict:
                 "words": (f"{host} was {got['who']}, and at the same time something broke ("
                           f"{INC.symptoms_words(got['symptoms'])}). Capturing it would record "
                           f"the fault as {host}'s approved state, which self-healing would then "
-                          "put back, so Capture is not offered: put it back to intent, or keep "
+                          "put back, so Save running config is not offered: put it back to intent, or keep "
                           "it by adding it to intent")}
     return {"case": "quiet", "capture": True,
             "words": (f"{host} was {got['who']}, and nothing broke with it that self-healing "
@@ -1458,7 +1458,7 @@ def _drift_back_action(host: str, lst: str) -> dict:
     4 refuses a device that has left it (`deploy.device_against_capture`, C78), naming Capture
     as its way out, so it cannot complete on a drifted device (registered, C2848)."""
     return {"label": (f"Put it back to intent, or keep it: add it to intent (Edit intent, then "
-                      f"commit). Today Put it back's deploy is planned against {host}'s golden, "
+                      f"commit). Today Put it back's deploy is planned against {host}'s saved config, "
                       f"which {host} has left, so its apply refuses with nothing sent: Mercury "
                       "cannot yet put a drifted device back to intent without capturing it "
                       "first"),
@@ -1516,7 +1516,7 @@ def drift_source(status=None, now=None, presence=None) -> dict:
     now = now or started
     if status is None:
         marked = _no_devices_source("drift", "Drift", _page_network(),
-                                    "there is nothing to compare with a golden", presence)
+                                    "there is nothing to compare with a saved config", presence)
         if marked:
             return marked
     try:
@@ -1542,7 +1542,7 @@ def drift_source(status=None, now=None, presence=None) -> dict:
         by = st.get("disabled_by") or "nobody recorded"
         add("disabled", f"Drift checking is switched off for {lst}",
             f"switched off by {by}; nothing compares the devices with their "
-            "goldens until it is switched back on",
+            "saved configs until it is switched back on",
             {"label": f"Turn {lst}'s drift checks on in Settings › Installation › Diagnostics",
              "href": _DRIFT_HOME},
             "warning", since=_ts(st.get("disabled_at")))
@@ -1580,8 +1580,8 @@ def drift_source(status=None, now=None, presence=None) -> dict:
         case = drift_case(host, lst, cases)
         add(f"drifted:{host}",
             (f"{host} was changed from outside Mercury, and something broke at the same time"
-             if case["case"] == "broke" else f"{host} has drifted from its golden"),
-            f"{case['words']}. The running config differs from the committed golden by "
+             if case["case"] == "broke" else f"{host} has drifted from its saved config"),
+            f"{case['words']}. The running config differs from the committed saved config by "
             f"{n_lines}, {read}; it stands until the next drift check reads the device again "
             "(Check drift now, on its page's Actions and its drift card, reads it at once); "
             "since when it has differed is not recorded",
@@ -1597,21 +1597,21 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             operands={**({"changed_lines": d["changed_lines"]} if "changed_lines" in d
                          else {"diff_lines": d.get("diff_lines")}), "coverage": coverage})
     for d in last.get("skipped") or []:
-        no_golden = d.get("reason") == "no golden config saved"
+        no_golden = d.get("reason") in ("no saved config yet", "no golden saved")
         add(f"skipped:{d['hostname']}", f"{d['hostname']} was not checked for drift",
             d.get("reason") or "no reason recorded",
             # An observe-only device's first golden is a capture and nothing else: Save…
             # also writes its startup configuration, which observe refuses.
-            {"label": f"Capture it from its device page (Actions › Capture): {d['hostname']} "
-                      "is observe-only, so the capture records what it holds as its golden "
+            {"label": f"Save its running config from its device page (Save running config, beside its name): {d['hostname']} "
+                      "is observe-only, so the capture records what it holds as its saved config "
                       "and changes nothing on it",
              "href": "/v2/devices?" + urlencode({"state": "no_golden", "list": lst})}
             if no_golden and d.get("observe") else
             # C1153: v2's way, never today's index's no-golden capture scope. Devices filtered
             # to the state "no golden" lists every device without one; ticked, Actions › Save
             # records each as golden (and saves it to startup).
-            {"label": "Capture it from its device page (Actions › Capture), or on Devices "
-                      "choose the state \"no golden\", tick the devices and choose Actions › "
+            {"label": "Save its running config from its device page (Save running config, beside its name), or on Devices "
+                      "choose the state \"no saved config\", tick the devices and choose Actions › "
                       "Save…",
              "href": "/v2/devices?" + urlencode({"state": "no_golden", "list": lst})}
             if no_golden else
@@ -1717,7 +1717,7 @@ def approvals_source(read=None) -> dict:
                   + "; nothing is done until a person approves it",
             # Today's Approvals tab left with the AI family (D15): a capture closes the item,
             # from the device's History tab; one naming no device can only expire.
-            action=({"label": f"Capture {host}'s golden from its History tab, which closes "
+            action=({"label": f"Save {host}'s running config as its saved config from its History tab, which closes "
                               "this; or let it expire",
                      "href": f"/v2/device/{host}?tab=history"} if host else
                     {"label": "Let it expire: it names no device to capture"}),
@@ -1969,7 +1969,7 @@ def _newest_baseline(lst: str) -> dict:
             if tag and at.isdigit() and not withdrawn_baseline(commit):
                 return {"tag": tag, "at": float(at)}
     except (OSError, RuntimeError) as exc:
-        log.info("attention: the baselines of %s could not be read: %s", lst, exc)
+        log.info("attention: the fleet snapshots of %s could not be read: %s", lst, exc)
     return {}
 
 
@@ -2117,7 +2117,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                       f"back {n} line(s)"),
                 cause=(missed + ". The push raised nothing, the program sent matches the one "
                        "confirmed, and it was saved to startup"),
-                action={"label": (f"Read those lines in {host}'s golden on its History tab: "
+                action={"label": (f"Read those lines in {host}'s saved config on its History tab: "
                                   "if the device prints them in another form, acknowledge "
                                   "this deploy with that reason; if they are absent, plan "
                                   "the deploy again"),
@@ -2230,7 +2230,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                                   f"{len(latest) - len(rows) - pending_named - saved_later - met_later - at_intent_later} "
                                   "clean"
                                   + (f", {at_intent_later} failed and at intent since, in "
-                                     f"baseline {base['tag']}" if at_intent_later else "")
+                                     f"fleet snapshot {base['tag']}" if at_intent_later else "")
                                   + (f", {met_later} with a protocol unmet after the deploy and "
                                      "up since (the adjacency reader)" if met_later else "")
                                   + (f", {pending_named} commit PENDING (a batch still "
@@ -2291,8 +2291,8 @@ def baseline_source(log_fn=None, presence=None) -> dict:
 
     started = time.time()
     if log_fn is None:
-        marked = _no_devices_source("baseline", "Baseline", _page_network(),
-                                    "there is no golden to earn a baseline from", presence)
+        marked = _no_devices_source("baseline", "Fleet snapshot", _page_network(),
+                                    "there is no saved config to earn a fleet snapshot from", presence)
         if marked:
             return marked
     try:
@@ -2307,7 +2307,7 @@ def baseline_source(log_fn=None, presence=None) -> dict:
         else:
             out = log_fn()
     except Exception as exc:                       # noqa: BLE001
-        return source_result("baseline", "Baseline", read_at=started,
+        return source_result("baseline", "Fleet snapshot", read_at=started,
                              took_ms=int((time.time() - started) * 1000),
                              error=f"it raised {type(exc).__name__}: {exc}")
     took = int((time.time() - started) * 1000)
@@ -2315,9 +2315,9 @@ def baseline_source(log_fn=None, presence=None) -> dict:
         # The host's state on 2026-09-28: no decision recorded yet, and no
         # baseline usable. The usability row must not wait for a decision.
         usability = _baseline_usability_row(lst)
-        return source_result("baseline", "Baseline", read_at=started, took_ms=took,
+        return source_result("baseline", "Fleet snapshot", read_at=started, took_ms=took,
                              rows=usability["rows"],
-                             checked=f"list {lst}: no baseline decision recorded yet "
+                             checked=f"list {lst}: no fleet snapshot decision recorded yet "
                                      "(decisions are recorded from 2026-09-28); "
                                      + usability["checked"])
     def trailer(text, key):
@@ -2345,9 +2345,9 @@ def baseline_source(log_fn=None, presence=None) -> dict:
         usability = _baseline_usability_row(lst)
         cut = (f"; the read takes the newest {BASELINE_DECISIONS_READ} decisions, and older "
                "ones were not read" if len(records) >= BASELINE_DECISIONS_READ else "")
-        return source_result("baseline", "Baseline", read_at=started, took_ms=took,
+        return source_result("baseline", "Fleet snapshot", read_at=started, took_ms=took,
                              rows=usability["rows"],
-                             checked=f"list {lst}: no baseline decision about the network is "
+                             checked=f"list {lst}: no fleet snapshot decision about the network is "
                                      f"recorded{over}{cut}; " + usability["checked"])
     sha, ct, body, decision, source_line = found
     at = float(ct)
@@ -2377,19 +2377,19 @@ def baseline_source(log_fn=None, presence=None) -> dict:
     if partial and not usability["rows"]:
         rows.append(row(
             source="baseline", kind="denied", key=f"{lst}:last", level="warning",
-            what=(f"The last commit earned no baseline: {blocker['operation']} did not cover "
+            what=(f"The last commit earned no fleet snapshot: {blocker['operation']} did not cover "
                   "the network"),
             cause=(f"{_not_covered_words(blocker)} That is a partial operation's decision, "
-                   "not a Save All denied for differences from intent: no device was judged "
+                   "not a Save all configs denied for differences from intent: no device was judged "
                    "to differ from its intent"),
-            action={"label": "Save All takes one: it captures every device and earns a "
-                             "baseline if each is at its committed intent; if not, it records "
+            action={"label": "Save all configs takes one: it captures every device and earns a "
+                             "fleet snapshot if each is at its committed intent; if not, it records "
                              "the denial and names the device and its lines"},
             since=at, operands={"list": lst, "commit": sha[:10], "source": source_line}))
     elif decision.startswith("denied") and not usability["rows"]:
         rows.append(row(
             source="baseline", kind="denied", key=f"{lst}:last", level="warning",
-            what=f"The network's last baseline was not earned ({source_line or 'a save'})",
+            what=f"The network's last fleet snapshot was not earned ({source_line or 'a save'})",
             # The decision's OWN commit and time: a save of one device or a
             # heal since makes no decision about the network (C3165), so this can be
             # older than the newest save, and the row says whose it is. A Save All
@@ -2397,14 +2397,14 @@ def baseline_source(log_fn=None, presence=None) -> dict:
             cause=(reasons or "the decision recorded no reason")
                   + f" (decided by commit {sha[:10]} at {_iso(at)}; a capture of one device "
                     "or a heal since makes no decision about the network and leaves it "
-                    "standing; the next Save All decides again, even when no configuration "
+                    "standing; the next Save all configs decides again, even when no configuration "
                     "changed)",
             action={"label": _denial_remedy(reasons)},
             since=at, operands={"list": lst, "commit": sha[:10], "source": source_line}))
     rows += usability["rows"]
-    return source_result("baseline", "Baseline", read_at=started, took_ms=took, rows=rows,
+    return source_result("baseline", "Fleet snapshot", read_at=started, took_ms=took, rows=rows,
                          value_at=at,
-                         checked=f"list {lst}: the last baseline decision, {sha[:10]}: "
+                         checked=f"list {lst}: the last fleet snapshot decision, {sha[:10]}: "
                                  f"{decision.split(':', 1)[0] or 'unreadable'}{over}; "
                                  + usability["checked"])
 
@@ -2427,7 +2427,7 @@ def _denial_remedy(reasons: str, unusable: bool = False) -> str:
 
     if safety_record(reasons):
         return ("Check Mercury's path to each device the reason names, and repair it where it "
-                "is cut. Then Save All: it captures every device and earns a baseline if each "
+                "is cut. Then Save All: it captures every device and earns a fleet snapshot if each "
                 "is read and at its committed intent")
     got = uncaptured(reasons)
     if not got["any"]:
@@ -2435,17 +2435,17 @@ def _denial_remedy(reasons: str, unusable: bool = False) -> str:
             return ("Resolve each difference from intent the denial names, one of two ways "
                     "that mean opposite things: change the DEVICE if intent is right (a line only the "
                     "device has is removed by hand: the tool never removes one), or Edit "
-                    "INTENT if the device is right. Then Save All. Save All alone will be "
+                    "INTENT if the device is right. Then Save all configs. Save all configs alone will be "
                     "refused again while it differs")
         return ("Resolve each difference from intent the reasons name, one of two ways "
                 "that mean opposite things: change the DEVICE (a line intent "
                 "has is deployed; a line only the device has is removed by hand, "
                 "since the tool never removes one) if intent is right, or Edit "
-                "INTENT if the device is right. Then Save All")
-    capture = ("Capture the missing devices: "
+                "INTENT if the device is right. Then Save all configs")
+    capture = ("Save the missing devices' running configs: "
                + (f"that save could not read {', '.join(got['skipped'])} (its result says why "
                   "for each); once each answers, " if got["skipped"] else "")
-               + "Save All captures every device in the inventory and earns a baseline if "
+               + "Save all configs captures every device in the inventory and earns a fleet snapshot if "
                  "each is read and at its committed intent")
     if got["only"]:
         return capture
@@ -2473,7 +2473,7 @@ def _not_covered_words(blocker: dict) -> str:
     """The sentence for a partial operation's decision (C885), naming its commit."""
     return (f"The last commit ({blocker['operation']}, commit {blocker['commit']} at "
             f"{blocker['at']}) did not cover the network ({blocker['partial']} device(s) not "
-            "targeted), so it earned no baseline: Save All takes one.")
+            "targeted), so it earned no fleet snapshot: Save all configs takes one.")
 
 
 def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict:
@@ -2489,13 +2489,13 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
     good = ((got.get("doc") or {}).get("last_good") or {})
     value = ((good.get("value") or {}).get("lists") or {}).get(lst)
     if got.get("state") != "ok" or value is None:
-        return {"rows": [], "checked": "whether a baseline can be re-applied: not judged yet"}
+        return {"rows": [], "checked": "whether a fleet snapshot can be re-applied: not judged yet"}
     if value.get("error"):
-        return {"rows": [], "checked": f"whether a baseline can be re-applied: {value['error']}"}
+        return {"rows": [], "checked": f"whether a fleet snapshot can be re-applied: {value['error']}"}
     if value.get("usable"):
         return {"rows": [], "checked": f"{value['usable']} can be re-applied"}
     if not value.get("count"):
-        return {"rows": [], "checked": "no baseline is stored yet"}
+        return {"rows": [], "checked": "no fleet snapshot is stored yet"}
     newest = next((b for b in value["baselines"] if not b["withdrawn"]), None)
     withdrawn = [b["tag"] for b in value["baselines"] if b["withdrawn"]]
     # A partial operation's decision blocks nothing (C885): it is said as what it was, and
@@ -2507,20 +2507,20 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
              + (f" The newest, {newest['tag']}, would change the credential on "
                 f"{', '.join(newest['stale'])}." if newest else "")
              + (f" Withdrawn: {', '.join(withdrawn)}." if withdrawn else "")
-             + " A baseline's usefulness decays with every rotation."
-             + (f" A new one cannot be earned right now: the last Save All was denied "
+             + " A fleet snapshot's usefulness decays with every rotation."
+             + (f" A new one cannot be earned right now: the last Save all configs was denied "
                 f"({blocker['reasons']}; commit {blocker['commit']} at {blocker['at']})."
                 if blocker else "")
              + (" " + _not_covered_words(partial) if partial else ""))
     action = ({"label": _denial_remedy(blocker["reasons"], unusable=True)}
               if blocker else
-              {"label": "Take a current baseline: Save All captures every device, and earns "
-                        "a baseline if each is at its committed intent; if not, it records "
+              {"label": "Take a current fleet snapshot: Save all configs captures every device, and earns "
+                        "a fleet snapshot if each is at its committed intent; if not, it records "
                         "the denial and names the device and its lines"})
     unusable = row(
         source="baseline", kind="unusable", key=f"{lst}:unusable", level="warning",
-        what=("No stored baseline can be re-applied, and a new one cannot be earned yet"
-              if blocker else "No stored baseline can be re-applied"),
+        what=("No stored fleet snapshot can be re-applied, and a new one cannot be earned yet"
+              if blocker else "No stored fleet snapshot can be re-applied"),
         cause=cause,
         action=action,
         operands={"list": lst, "baselines": str(value["count"]),
@@ -2531,7 +2531,7 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
     # Its check is the baseline-usability reader's (its Run the check again, the overnight
     # item 9), though its source reads the decision log live.
     unusable["reader"] = "baseline-usability"
-    return {"rows": [unusable], "checked": "no baseline can be re-applied"}
+    return {"rows": [unusable], "checked": "no fleet snapshot can be re-applied"}
 
 
 # ---------------------------------------------------------------------------
@@ -4413,7 +4413,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
     from modules.netbox_guard import writes_allowed
 
     started = time.time()
-    label = "NetBox against the committed goldens"
+    label = "NetBox against the committed saved configs"
     got = reader_job.read_cached("netbox-lag") if cached is None else cached
     doc = got.get("doc") or {}
     good = doc.get("last_good") or {}
@@ -4442,11 +4442,11 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
         why = _no_devices_why(name, judge) if judge else ""
         if why:
             empty.append({"check": name, "mark": NO_DEVICES,
-                          "why": f"{why}, so there is no device's golden to compare with NetBox"})
+                          "why": f"{why}, so there is no device's saved config to compare with NetBox"})
             continue
         if net.get("error"):
             rows.append(row(source="netbox-lag", kind="unreadable", key=f"{name}:unreadable",
-                            level="unknown", what=f"{name}'s goldens could not be compared with "
+                            level="unknown", what=f"{name}'s saved configs could not be compared with "
                                                   "NetBox",
                             cause=(f"{net['error']}. Whether NetBox holds {name}'s committed "
                                    "configuration is unknown until it can be read"),
@@ -4467,7 +4467,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
                      for k in ("interfaces", "addresses", "cables") if lag.get(k)]
             cause = ((f"NetBox holds no record of {host}" if lag.get("absent") else
                       f"NetBox's record of {host} (device {lag.get('netbox_id')}) lacks what "
-                      "its committed golden holds")
+                      "its committed saved config holds")
                      + ": " + "; ".join(shown)
                      + (f". Cables are not counted: {net['lldp_error']}"
                         if net.get("lldp_error") else "")
@@ -4488,7 +4488,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
         stale_after_seconds=promise, reader="netbox-lag", not_applicable=empty,
         waiting=_still_waiting(doc, "its latest read"),
         checked=(f"{checked} device(s) in {judged} network(s) in NetBox compared with their "
-                 f"committed goldens, {len([r for r in rows if r['kind'] == 'behind'])} "
+                 f"committed saved configs, {len([r for r in rows if r['kind'] == 'behind'])} "
                  "holding more than NetBox"
                  + (f"; {len(empty)} network(s) with {NO_DEVICES} (each on its own line)"
                     if empty else "")))
@@ -6157,7 +6157,7 @@ def interrupted_source(found=None) -> dict:
                            and (_ts(p.get("at")) or 0) + 1 >= first})
         known = (f" {', '.join(finished)} finished before it ended: each has a receipt, "
                  "commit PENDING, naming the program sent and the checks that ran; their "
-                 "golden was not recorded." if finished else "")
+                 "saved config was not recorded." if finished else "")
         unknown = [d for d in devices if d not in finished]
         rows.append(row(
             source="operations", kind="interrupted",
@@ -6169,11 +6169,11 @@ def interrupted_source(found=None) -> dict:
                    f"{lst}); its last recorded step was {words} at {_iso(step_at)}. A process "
                    "that ends (a restart, an update, a crash) releases every hold, so nothing "
                    "else says this happened." + known
-                   + (f" What reached {', '.join(unknown)}, and whether a golden was "
+                   + (f" What reached {', '.join(unknown)}, and whether a saved config was "
                       "recorded, is not known." if unknown else "")),
             operands={"list": lst, "operation": op, "pid": pid, "step": step,
                       **({"pending_receipts": finished} if finished else {})},
-            action={"label": (f"Read {devices[0]} as it is now and compare it with its golden "
+            action={"label": (f"Read {devices[0]} as it is now and compare it with its saved config "
                               "before changing it" + (", and each other device" if
                                                       len(devices) > 1 else "")
                               + "; then acknowledge what you found"),
@@ -6286,7 +6286,7 @@ def adjacency_source(cached=None) -> dict:
                         cause=f"Intent implies adjacencies Prometheus does not measure: {names}. "
                               + (un[0].get("why") or ""),
                         action={"label": "Check the Prometheus targets row: the routing jobs' "
-                                         "files are generated from the goldens"}))
+                                         "files are generated from the saved configs"}))
     for e in v.get("errors") or []:
         rows.append(row(source="adjacencies", kind="error", key=f"error:{e[:40]}",
                         level="unknown",
@@ -6620,7 +6620,7 @@ def host_key_source(refused=None) -> dict:
         lst = names[0][0] if len(names) == 1 else ""
         who = ", ".join(hosts) or ip
         action = {"label": (f"If {who} was rebuilt or its key generated anew, review the new "
-                            "key with Re-key… on its page; if not, find what answers at "
+                            "key with Accept new host key… on its page; if not, find what answers at "
                             f"{ip} before anything signs in to it")}
         if len(hosts) == 1:
             action["href"] = (f"/v2/device/{hosts[0]}?op=rekey"
@@ -7125,7 +7125,7 @@ def _incidents_agree(rows: list, lst: str = None, listed=None) -> list:
                 since=_ts(inc.get("since")),
                 what=b.get("what") or f"{inc['title']}: it needs a person",
                 cause=((f"{b['impact']}. " if b.get("impact") else "")
-                       + f"Troubleshooting › Incidents holds {iid} open: "
+                       + f"Incidents holds {iid} open: "
                        f"{inc.get('waits') or inc.get('state_words') or 'it waits for a person'}"
                        ", and no other row here names it"),
                 action={"label": (b.get("fix") or {}).get("label")
@@ -8371,7 +8371,7 @@ def _heal_capped_rows(lst: str, now: float, said: list) -> list:
 #: on the device's History, never a row (CLAUDE.md, "Needs attention": a fact nobody acts on).
 HEAL_HELD_ACTIONS = {
     4: ("Adopt the change into {host}'s intent, or capture {host} after reverting it, so its "
-        "golden matches intent again", "/v2/device/{host}?tab=intent", False),
+        "saved config matches intent again", "/v2/device/{host}?tab=intent", False),
     # C2820's survey (rule 5): the devices are named on the row; the link opens their records.
     6: ("Open self-healing's records on History to find the rollout, template or event that "
         "changed them", "/v2/history?kind=heal", True),
@@ -8418,7 +8418,7 @@ def _held_said(g: dict, d: dict, host: str) -> tuple:
     if n == 4:
         return (f"Self-healing is paused on {host}: its saved configuration differs from its "
                 "intent",
-                f"{host}'s golden, its last saved configuration, differs from its intent, so "
+                f"{host}'s saved config, its last saved configuration, differs from its intent, so "
                 "Mercury has nothing approved to put back. Self-healing sends nothing to "
                 f"{host} for this until a person decides which is right")
     if n == 9 and {"heals_last_hour", "heal_max_per_device_hour"} <= set(ops):
@@ -8777,7 +8777,7 @@ def _heal_interrupted_rows(lst: str, rows: list, found=None) -> list:
                       ". Found at this read; the heal runner records it at its next pass.")
                    + halted),
             action={"label": (f"Read the heal's steps on {host}'s History, read {host} against "
-                              "its golden (Check drift now on its page), then acknowledge with "
+                              "its saved config (Check drift now on its page), then acknowledge with "
                               "what you found" + (f".{lift}" if lift else "")),
                     "href": f"/v2/device/{host}?tab=history"},
             operands={"list": lst, "decision": d.get("id"), "incident": d.get("incident"),
@@ -8823,7 +8823,7 @@ def reload_unverified_source(found=None) -> dict:
                        + (f": {detail}" if detail else "") + "."),
                 action={"label": (f"Verify again on {host}'s page: it signs in within 3 "
                                   "minutes and compares what it runs with its committed "
-                                  "golden, sending nothing"),
+                                  "saved config, sending nothing"),
                         "href": f"/v2/device/{host}?op=reload_verify&list={network}"},
                 operands={"device": host, "list": network, "reload_at": rec.get("at", "")}))
     error = ("the reload record could not be read for " + "; ".join(unread)) if unread else ""
@@ -10157,13 +10157,51 @@ SELF_SOURCES = ("ci", "ci_agreement", "scheduled_jobs")
 #: operator's warnings; it is the running-commit source's, whose behind-or-failed-update rows
 #: stay the operator's): a CI verdict on a commit is Mercury's own (`about_mercury`).
 SELF_KINDS = (("pushed", "ci_failed"),)
+#: The fork's step 5 (C4452, docs/UX_FORK.md; the operator's approval of the proposal,
+#: 2026-12-03: "Mercury's own health (readers, updater, jobs) moves to Settings › System
+#: health"): the declared row kinds (`ROW_KINDS` keys) about Mercury's own plumbing, its
+#: sources, stores, CI, integrations and notifications, not the network. Home counts them in
+#: one line; Settings › System health draws them. A kind about a device, the network, a
+#: person's decision, AI spend (CLAUDE.md: its cap raises a Needs attention row) or an alert
+#: stays on Home. So do a release behind its newest one or a failed update
+#: (``("pushed", "release")``) and a host step owed: the operator acts on them on the Update
+#: page, as `SELF_KINDS` says. So does a source not read or past its promise (``*``
+#: unreadable, freshness): CLAUDE.md, "a stale or unreadable source is itself a row", since it
+#: says the page cannot answer whether the network is all right.
+MERCURY_KINDS = frozenset({
+    ("ci", "verdict"), ("ci_agreement", "red-after-deploy"), ("ci_agreement", "disagree"),
+    ("ci_agreement", "unread"), ("scheduled_jobs", "failed"), ("scheduled_jobs", "overdue"),
+    ("scheduled_jobs", "unread"), ("pushed", "ci_failed"),
+    ("readiness", "not_ready"), ("records", "mismatch"),
+    ("records", "unreachable"), ("redaction", "unhealthy"), ("remote", "publication"),
+    ("integrations", "down"), ("integrations", "refused"), ("dashboards", "missing"),
+    ("dashboards", "unconfirmed"), ("notify", "failed"), ("netbox_inventory", "no_login"),
+})
+#: A job health row (`job_health`, kind `job`, its id `job_health:<unit>`) is Mercury's own
+#: when its unit is one of Mercury's processes or checks: a reader, the self-healing process,
+#: an `nmas-*` systemd unit, the running version, the updater, Mercury's SSH sessions, its
+#: Prometheus targets file, its startup check. A unit about a device or a network (startup:,
+#: rotation:, breakglass:, serial:, onboarding-staged:, ztp-*, monitoring:) stays on Home.
+MERCURY_UNITS = ("reader:", "self-healing:", "nmas-", "ssh:", "ssh-leak:", "startup-check")
+MERCURY_UNIT_NAMES = frozenset({"running-version", "updater", "ssh-sessions",
+                                "prometheus-targets"})
 
 
 def about_mercury(r: dict) -> bool:
-    """Whether row *r* is about Mercury itself (its CI, its scheduled developer jobs), not the
-    network: by its source (`SELF_SOURCES`) or its source and kind (`SELF_KINDS`)."""
+    """Whether row *r* is about Mercury itself, not the network: by its source
+    (`SELF_SOURCES`), its source and kind (`SELF_KINDS`, `MERCURY_KINDS`, a kind any source
+    emits under ``*``), or, for a job health row, its unit (`MERCURY_UNITS`,
+    `MERCURY_UNIT_NAMES`)."""
     base = str(r.get("source") or "").split("@", 1)[0]
-    return base in SELF_SOURCES or (base, r.get("kind")) in SELF_KINDS
+    kind = r.get("kind")
+    if base in SELF_SOURCES or (base, kind) in SELF_KINDS:
+        return True
+    if (base, kind) in MERCURY_KINDS or ("*", kind) in MERCURY_KINDS:
+        return True
+    if base == "job_health" and kind == "job":
+        unit = str(r.get("id") or "").split(":", 1)[1] if ":" in str(r.get("id") or "") else ""
+        return unit in MERCURY_UNIT_NAMES or unit.startswith(MERCURY_UNITS)
+    return False
 
 
 def assemble(results: list) -> dict:

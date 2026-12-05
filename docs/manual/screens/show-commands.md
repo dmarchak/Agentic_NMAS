@@ -28,7 +28,7 @@ you; a name already taken is refused.
 **Run on N devices** starts the run and opens its page. It is recorded in History, as yours.
 
 **Test the logging path on N devices** sends each chosen device one line for its log, at the
-level every chosen device's logging trap forwards (read from its golden, informational at
+level every chosen device's logging trap forwards (read from its saved config, informational at
 most), and watches Loki for it, 30 seconds per device; it needs no command and changes no
 configuration; the button's hover says so. It needs a verified person, and it is off, saying
 why first on the same hover, when Loki is not configured. **In progress** lists the test too and opens its page; its finished row counts
@@ -37,9 +37,18 @@ the lines received and not, green only when every line arrived. How it works:
 
 ## The result {#the-result}
 
-A run's page leads with the summary: per command, how many devices answered (and how many of
-those answers were empty), how many distinct answers there were, and which failed or were
-skipped. While it runs, the page says **running**: who started it and when, the devices it is
+A run's page leads with the answers as a grid: devices down, commands across. Each column is
+headed by its command and its counts: how many devices answered (and how many of those
+answers were empty), how many distinct answers there were, and how many failed or were
+skipped. Each row is the devices whose answers match on every command, named once with how many
+are alike (past twelve names, the rest counted), so a fleet of hundreds that answers alike is a few
+rows; the largest pattern is first, and past fifty patterns the grid says how many more are
+not drawn. A cell names its answer by a letter within its command, A for the answer most
+devices gave: the same letter in a column, the same answer. The letters are neutral until you
+choose who to compare against (below): then each cell with the reference's answer says "same
+as the reference", and every other answer is marked and says "differs". A cell opens to its
+answer. A device that did not answer is its own cell, failed (red) or skipped (amber) with
+why, never a letter; one not read yet says "still reading". While it runs, the page says **running**: who started it and when, the devices it is
 asking (the first twelve named, then how many more), how many are read so far and which it is
 still reading, and the answers as they arrive. It fills in by itself as devices answer and when
 the run ends, with no reload; you can leave and come back: **In progress** lists the run while it
@@ -50,7 +59,7 @@ none did. A run is on its page from the moment
 the reason and how many devices had been read; their answers are kept. "No such run" means the address names a run this network has no record of;
 the network's runs are under [Recent runs](show-commands-screen#recent-runs).
 
-The answers are **grouped**: devices whose answer is the same form one group, its answer shown
+Below the grid, each command's answers are **grouped**: devices whose answer is the same form one group, its answer shown
 once, collapsed, named by its devices in a neutral colour (nothing was expected, so no group is
 "right" or "wrong"). A group opens to its answer and its devices; a device opens its own answer
 on its page. An empty answer says "No output (empty answer)". A device that did not answer is
@@ -62,7 +71,7 @@ were cut. A line longer than the screen is kept and drawn whole: its box scrolls
 offered to tick; **Group again** blanks the ticked ones and groups again. The choice is
 recorded with the run, as you, and named above the groups; no device is asked again.
 
-**Find a device** and **Find in the answers** narrow the groups. **Compare against** chooses
+**Find a device** and **Find in the answers** narrow the grid and the groups. **Compare against** chooses
 the reference: nobody, until you choose a device, or "the most common answer" when at least two
 devices share one. **Show** chooses every answer grouped, only the differences (each group's
 lines against the reference you chose), or the failed and skipped. **Compare … with**, on a

@@ -345,7 +345,7 @@ class TestAnUnreadDeviceSaysWhy:
         summary = result["happened"]["summary"]
         assert summary.startswith("r2 could not be read: NetmikoTimeoutException: "
                                   "Paramiko: 'No existing session' error"), summary
-        assert "run Save All again: a baseline needs every device read" in summary
+        assert "run Save all configs again: a fleet snapshot needs every device read" in summary
         assert "Nothing was recorded for r2" in summary
         lines = [rec.getMessage() for rec in caplog.records]
         said = [m for m in lines if m.startswith("capture: r2 could not be read after ")]

@@ -360,7 +360,7 @@ def replace_refusal(profile: str) -> str:
     shown = ", ".join(holding[:8]) + (f" and {len(holding) - 8} more" if len(holding) > 8
                                       else "")
     return (f"{len(holding)} device{'s' if len(holding) != 1 else ''} hold{'' if len(holding) != 1 else 's'} "
-            f"{profile}'s read-only account ({shown}, as their goldens were read "
+            f"{profile}'s read-only account ({shown}, as their saved configs were read "
             f"{got['at'] or 'at a time not recorded'}), and a replaced password reaches none of "
             "them: each keeps the password it was given, so the AI's reads of it would fail to "
             "sign in. Replacing it waits for the rollout that carries a new password to every "

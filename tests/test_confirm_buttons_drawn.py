@@ -370,7 +370,7 @@ class TestCaptureLabCards(_Cards):
     lab = hosted(_dc.lab)
 
     CASES = {
-        "capture": ("_capture.html", "Record {{ c.host }}'s golden", r"Record r2's golden",
+        "capture": ("_capture.html", "Record {{ c.host }}'s saved config", r"Record r2's saved config",
                     "viewer"),
         "reload": ("_reload.html", "Reload {{ c.host }} (up to {{ (p.bound_s / 60) | "
                    "round(0, 'ceil') | int }} minutes out)",
@@ -416,7 +416,7 @@ class TestCaptureLabCards(_Cards):
         lab = self._moved(request)
         as_service(monkeypatch)
         html = _preview_card(lab)
-        assert "Capture r2 as its golden" in html, "floor: the preview is drawn"
+        assert "Save r2's running config" in html, "floor: the preview is drawn"
         return html
 
     def _reload(self, request, monkeypatch, **reads):
@@ -550,7 +550,7 @@ class TestRetireCards(_Cards):
 
     CASES = {
         "retire": ("_retire.html", "{{ c.button or ('Retire ' ~ c.host) }}", r"Retire r5",
-                   "data: the break-glass record does not hold r5 yet"),
+                   "data: the emergency access backup does not hold r5 yet"),
     }
 
     def drawn_retire(self, request):
@@ -560,7 +560,7 @@ class TestRetireCards(_Cards):
     def blocked_retire(self, request, monkeypatch):
         from tests.test_device_retire_v2 import _card
         html = _card(request.getfixturevalue("page"))[1]
-        assert "Refused until the break-glass record holds r5" in html, "floor: the refusal"
+        assert "Refused until the emergency access backup holds r5" in html, "floor: the refusal"
         return html
 
 

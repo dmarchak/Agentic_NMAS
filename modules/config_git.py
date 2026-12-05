@@ -98,7 +98,7 @@ def write_and_stage(list_name: str, hostname: str, config_text: str,
                          [GoldenItem(hostname, config_text, device_ip)],
                          source="manual", actor="user", allow_new=False)
     if not result.get("ok"):
-        log.warning("config_git: golden save failed for %s/%s: %s",
+        log.warning("config_git: saved config save failed for %s/%s: %s",
                     list_name, hostname, result.get("error"))
         return False
     return True

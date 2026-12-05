@@ -1,0 +1,12 @@
+{%- from "v2/_macros.html" import icon -%}
+{#- The Configuration tab's changes tray previewed (the UX fork's step 8c, board device-config E;
+    routes/device_v2.py `intent_changes`): the plan's own card (`c.plan_html`, THE plan an
+    interface action makes: one compare-and-set intent change holding the tray's changes, then
+    its deploy) under the tray, held from a live redraw while it is under review
+    (`data-holds-live`); or the refusal in place, naming what was compared. -#}
+<div class="intent-tray-plan" data-tray-plan{% if c.plan_html %} data-holds-live="review"{% endif %}>
+  {%- if c.error %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>No plan built:</strong> {{ c.error }}.</p></div>
+  {%- endif %}
+  {{ c.plan_html }}
+</div>

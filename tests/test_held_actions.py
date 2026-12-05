@@ -34,10 +34,10 @@ from tests.test_sdn_connections import networks  # noqa: F401 (the lab builds on
 WHO = "ops@example.invalid"
 #: WHO as a screen names them (board E2a): by display name, the part before the "@".
 SHOWN = WHO.split("@")[0]
-CHANGING = ("Plan a deploy…", "Capture", "Seed intent…", "Restore from…",
-            "Remove lines (Mode B)…", "Revert intent…", "Retry rolled-back change…",
+CHANGING = ("Plan a deploy…", "Save running config", "Start intent from saved config…", "Restore from…",
+            "Remove lines…", "Revert intent…", "Retry rolled-back change…",
             "Rotate credential…", "Persist", "Run a privileged command…", "Reload…",
-            "Verify again…", "Re-key…", "Retire…")
+            "Verify again…", "Accept new host key…", "Retire…")
 READS = ("Check drift now…", "Diagnose…")
 
 
@@ -75,8 +75,12 @@ def menu(c):
 
 
 def row_of(html, label):
-    """The menu row drawing *label*: its markup."""
+    """The menu row drawing *label*: its markup; or, for the two everyday actions, the button
+    beside More (the UX fork's step 7a, board device-header)."""
     rows = [x for x in html.split('<div class="menu-row">')[1:] if f">{label}<" in x]
+    if not rows and '<div class="page-buttons">' in html:
+        bar = html.split('<div class="page-buttons">', 1)[1].split('<div class="menu-wrap"', 1)[0]
+        rows = [x for x in re.split(r'(?=<(?:a|span) class="btn)', bar) if f">{label}<" in x]
     assert len(rows) == 1, f"{len(rows)} rows draw {label!r}"
     return rows[0]
 

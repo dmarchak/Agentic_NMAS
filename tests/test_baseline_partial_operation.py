@@ -102,17 +102,17 @@ class TestAPartialOperation:
         _repo, captured = nine
         out = _deploy_to_r2(captured)
         (r,) = A.baseline_source()["rows"]
-        assert r["what"] == ("The last commit earned no baseline: a deploy to r2 did not "
+        assert r["what"] == ("The last commit earned no fleet snapshot: a deploy to r2 did not "
                              "cover the network")
         assert (f"The last commit (a deploy to r2, commit {out['commit'][:10]} at "
                 in r["cause"])
         assert ("did not cover the network (8 device(s) not targeted), so it earned no "
-                "baseline: Save All takes one.") in r["cause"]
+                "fleet snapshot: Save all configs takes one.") in r["cause"]
         assert "Resolve each departure" not in r["action"]["label"]
-        assert r["action"]["label"].startswith("Save All takes one")
+        assert r["action"]["label"].startswith("Save all configs takes one")
         words = _drawn(client)
         assert "a deploy to r2 did not cover the network" in words
-        assert "Resolve each departure" not in words and "Save All was denied" not in words
+        assert "Resolve each departure" not in words and "Save all configs was denied" not in words
 
     def test_with_no_baseline_usable_the_usability_row_says_the_same(self, nine, client,
                                                                      monkeypatch):
@@ -120,10 +120,10 @@ class TestAPartialOperation:
         _deploy_to_r2(captured)
         _usable_none(monkeypatch)
         (r,) = A.baseline_source()["rows"]
-        assert r["what"] == "No stored baseline can be re-applied"
-        assert "the last Save All was denied" not in r["cause"]
-        assert "a deploy to r2" in r["cause"] and "Save All takes one." in r["cause"]
-        assert r["action"]["label"].startswith("Take a current baseline: Save All")
+        assert r["what"] == "No stored fleet snapshot can be re-applied"
+        assert "the last Save all configs was denied" not in r["cause"]
+        assert "a deploy to r2" in r["cause"] and "Save all configs takes one." in r["cause"]
+        assert r["action"]["label"].startswith("Take a current fleet snapshot: Save all configs")
         words = _drawn(client)
         assert "refused again" not in words and "Resolve each departure" not in words
         assert "a new one cannot be earned" not in words.lower()
@@ -147,7 +147,7 @@ class TestTheControls:
         assert r["action"]["label"].startswith("Resolve each difference from intent")
         _usable_none(monkeypatch)
         (r,) = A.baseline_source()["rows"]
-        assert "the last Save All was denied" in r["cause"]
+        assert "the last Save all configs was denied" in r["cause"]
         assert "will be refused again while it differs" in r["action"]["label"]
         assert "refused again" in _drawn(client)
 

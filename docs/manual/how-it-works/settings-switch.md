@@ -4,7 +4,7 @@ Every network either **inherits from Default** or is **standalone**. A network t
 
 ![Switching a network's settings: the preview reads the network's settings and Default's and shows each group or setting today and after, a secret only as set; you confirm against the preview's fingerprint; the switch reads both again and refuses, naming what moved, if either changed; then it writes the network's own settings file and appends who, when and what changed to its settings record, which keeps any value removed. No device is contacted.](diagrams/settings-switch.svg)
 
-You start it on the network's Settings page: **Make *network* standalone…** or **Change to inheriting from Default…** on the banner under the scope bar, and a group's three-way choice (or **Configure <group>…**) on its card. The preview opens in place of the banner or the card; the confirm and the result happen there.
+You start it on the network's Settings page: **Make *network* standalone…** or **Change to inheriting from Default…** on the banner under the scope bar, and on a group's card **Override** beside a value it takes from Default (its own, starting from Default's values, the preview opened at that value), the other choices' links at its foot, or **Configure <group>…**. The preview opens in place of the banner or the card; the confirm and the result happen there.
 
 ## The steps
 
@@ -32,7 +32,7 @@ A card whose values are set here (each of Default's cards, and a network's group
 
 ## Create a network {#create}
 
-**New network…**, at the foot of the scope bar's network menu, opens in place of the page's tabs:
+**New network…**, at the foot of the Settings menu's **Change** list, opens in place of the page:
 a name, a preview, then **Create**.
 
 1. `check`: the name is checked as the folder it derives (`lists/<name in lower case>`). Read:
@@ -54,7 +54,7 @@ The preview's button is **Create <network>** (a verified person's), bound to the
 ## Delete a network {#delete}
 
 **Delete this network…**, on a network's own Settings page (Network tab; never Default's, the
-base layer), opens a preview: the devices, committed goldens and commits it holds, its remote if
+base layer), opens a preview: the devices, committed saved configs and commits it holds, its remote if
 it has one, and where its data goes. To delete it, type its name and press
 **Delete <network>** (a verified person's); **Cancel** closes the preview with nothing
 changed. Once it is deleted the card offers **Default's settings**.
@@ -66,14 +66,14 @@ changed. Once it is deleted the card offers **Default's settings**.
    network refuses, naming it, and nothing changes. So does a network the tool created NetBox
    objects for, naming them, or one whose record cannot be read: deleting a network never
    deletes NetBox objects, and with the network gone nothing could remove them. Remove them
-   first on Source of truth › NetBox (Remove from NetBox…), or forget them there with Stop
+   first on Settings › NetBox (Remove from NetBox…), or forget them there with Stop
    tracking instead…, which deletes nothing in NetBox: the tool forgets what it created for the
    network, and NetBox keeps every object with its nmas-managed tag. When the record holds a
    type whose cascade has not been measured (a region, a site, a VRF, a prefix, a VLAN, a
    tunnel), Remove cannot delete them, and the refusal says the way through is Stop tracking:
    the network's Remove from NetBox…, then Stop tracking instead…, then delete the network.
 2. `move`: its folder is moved to `lists_removed/<folder>-<UTC time>` beside the networks,
-   inside its repository's lock. **Nothing is erased:** its goldens, intent, receipts and
+   inside its repository's lock. **Nothing is erased:** its saved configs, intent, receipts and
    history survive there, and its remote, if it has one, keeps its copy.
 3. `unregister`: the network leaves every page and every scheduled job. A person who had chosen
    it in the Network picker sees the installation's network instead: the one a page shows when
@@ -110,7 +110,7 @@ count:
   taken from the default driver), each device with its warning.
 - **No longer in NetBox**: the devices a refresh no longer found for these filters, each with
   its address and since when. They have left the network's inventory, so no list or operation
-  offers them, and drift checks, rotation and restore refuse them by name; their goldens,
+  offers them, and drift checks, rotation and restore refuse them by name; their saved configs,
   backups and history stay on this host. Each comes back when NetBox returns it again.
 
 1. `check`: the change is checked and previewed. Read: the source as configured and, for NetBox,

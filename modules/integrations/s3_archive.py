@@ -179,7 +179,7 @@ class S3ArchiveIntegration(IntegrationClient):
         # Under the prefix, or at the bucket's root whatever the prefix (a key built without it).
         for root in (self.key(GOLDENS), GOLDENS):
             if bare == root or bare.startswith(root + "/"):
-                raise ValueError(f"refused: the key {key} is under {root}/, where a golden is "
+                raise ValueError(f"refused: the key {key} is under {root}/, where a saved config is "
                                  "written only masked, by put_golden (C730)")
         self._put_object(key, data, metadata, client)
 

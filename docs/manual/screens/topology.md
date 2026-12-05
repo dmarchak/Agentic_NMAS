@@ -86,15 +86,26 @@ to select it (or click its entry in Needs attention): it glows, its card stays o
 entry is marked. To close it, click the card's **×**, click anywhere on the map's empty space, or
 press **Escape**.
 
+On a wide screen the map fills the page under the top bar, and everything else floats over it:
+the page's name with **Find** at the top left, the toolbar under it, the zoom at the bottom left,
+a minimap at the bottom right that outlines the part in view, and Needs attention as a drawer
+down the right edge. The drawer's **Hide** closes it and gives the map the whole width; its
+**Needs attention** button, with the count, opens it again (the choice is kept while you stay on
+the page). On a phone the page keeps its tabs: Attention, Devices and Map.
+
 The toolbar: **Protocols** chooses which protocols' chips and states are drawn (OSPF, OSPFv3, BGP,
 RIP / RIPng; EIGRP and IS-IS are drawn unpressed and do not press, since Mercury does not read
-them); **Ports** shows or hides the port names (on at the desktop, off at phone width); **Labels**
-Auto shows ports and chips at 100% and closer and hides them zoomed out, On always, Off never;
-**Snap to grid** and **Reset layout** (see below); **−, 100%, +** zoom about the middle, 100%
-fitting the whole map;
-**Weak points** tags single points of failure and islands on the map (on unless you turn it off).
-**Find** rings a device whose name, role or port contains what you typed, or one of whose
-addresses is exactly it; it never hides anything.
+them); **Path…** traces a path (see [A path](#path)); **What-if…** takes out a device (see
+[Take out a device](#what-if)); **View** holds what changes how the map is drawn, nothing about the
+network: **Ports** shows or hides the port names (on at the desktop, off at phone width);
+**Labels** Auto shows ports and chips at 100% and closer and hides them zoomed out, On always,
+Off never; **Snap to grid** and **Reset layout** (see below); **Weak points** tags single points
+of failure and islands on the map (on unless you turn it off). **?** (**What the map shows**)
+opens the legend: each line's meaning and each icon's class. **−, 100%, +** zoom about the
+middle, 100% fitting the whole map. **Find** rings a device whose name, role or port contains
+what you typed, or one of whose addresses is exactly it; it never hides anything.
+
+Every icon on the map is Mercury's own (`static/img/topology/`, under the project's licence).
 
 Above 150 devices the map is not drawn whole: Needs attention names every link to review,
 **Devices** lists every device by kind, and Find, a path or a device's page shows one part.
@@ -173,7 +184,7 @@ device of the network holds, or a device outside it such as the ISP's router: wh
 knowledge of the path ends, the right outcome for an address beyond the network), or a bound
 (more than 8 branches or 16 hops). On the map a delivered branch is drawn on, one leaving the
 network in grey to where it leaves, one that stops short in red to where it stops; the switches
-between two routed hops are dashed, since a trace reads layer 3 only. Every read is on History › Reads.
+between two routed hops are dashed, since a trace reads layer 3 only. Every read is on Activity › Reads.
 **Clear the path** takes it off the map; **Trace again** reads it afresh. The latest 50 traces
 of a network are kept; a link to an older one says it is no longer kept.
 
@@ -206,7 +217,7 @@ trace](sdn-trace).
 
 ## Take out a device (what-if) {#what-if}
 
-**Take out a device (what-if)…** works out, on the stored map, what losing one device would cut
+**What-if…** (take out a device) works out, on the stored map, what losing one device would cut
 off: choose it under Take out and press **Show what it cuts off**. The answer names the devices
 that would lose the rest, or that Mercury itself would lose every device when the device is its
 only way in. Those devices are marked "cut off" on the map. Nothing is sent to a device;

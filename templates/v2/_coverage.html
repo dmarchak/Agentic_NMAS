@@ -24,7 +24,7 @@
   <p class="cov-head" id="cov-summary">{{ full | length }} of {{ c.total }} devices fully covered
     <span class="muted">· {{ n_gaps }} template{{ 's' if n_gaps != 1 }} missing on {{ gapped | length }} device{{ 's' if gapped | length != 1 }}
     {%- if c.not_reporting %} · <strong class="cov-nr-count">{{ c.not_reporting }} not reporting</strong> on {{ c.not_reporting_devices }}{% endif %}
-    {%- if unreadable %} · {{ unreadable | length }} golden{{ 's' if unreadable | length != 1 }} could not be read{% endif %}
+    {%- if unreadable %} · {{ unreadable | length }} saved config{{ 's' if unreadable | length != 1 }} could not be read{% endif %}
     {%- if c.not_covered %} · {{ c.not_covered | length }} not in intent (add to intent, or decline){% endif %}
     {%- if c.declined %} · {{ c.declined | length }} declined{% endif %}</span></p>
   {%- endif %}
@@ -84,8 +84,8 @@
             </td>
             <th scope="row" class="gdev">
               <a href="{{ url_for('device_v2.device', name=d.host) }}">{{ d.host }}</a> <span class="muted"{% if d.platform %} title="{{ d.platform }}"{% endif %}>{{ (d.platform | platform_words) or 'platform unknown' }}</span>
-              {%- if d.golden == 'none' %}<span class="cov-why">No committed golden: nothing shows it configured.</span>{% endif %}
-              {%- if d.golden == 'unreadable' %}<span class="cov-why">Its golden could not be read ({{ d.error }}): not the same as not configured.</span>{% endif %}
+              {%- if d.golden == 'none' %}<span class="cov-why">No committed saved config: nothing shows it configured.</span>{% endif %}
+              {%- if d.golden == 'unreadable' %}<span class="cov-why">Its saved config could not be read ({{ d.error }}): not the same as not configured.</span>{% endif %}
             </th>
             {%- for col in c.columns %}{% set cell = d.cells[col.key] %}{% set at = d.host ~ ' · ' ~ col.words ~ ': ' %}
             {%- if cell.state == 'ok' %}

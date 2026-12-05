@@ -136,6 +136,52 @@ def capital(text) -> str:
     return words.capital(text)
 
 
+#: A check row's state → what its count is called in a Details summary (C4452, the fork's
+#: step 4). Waiting states are left for a later moment; a state that asks something of the
+#: person, or says a value differs, opens the fold the way a failure does.
+CHECK_WAITING = {"at_apply": "at confirm", "pending": "at confirm", "apply": "at confirm",
+                 "at commit": "at commit"}
+CHECK_ASKS = {"ack": ("needs your reason", "need your reason"), "warn": ("differs", "differ")}
+
+
+@bp.app_template_filter("check_summary")
+def check_summary(rows) -> dict:
+    """An operation card's checks counted for its Details summary: `{"open", "failed", "lead",
+    "rest"}`. A row is a state string, a `(state, text)` pair, or a mapping or object with a
+    `state`. `lead` counts the failures when any failed, else the passes; `rest` names the
+    waiting, asking and noted rows in that order. `open` is true while a check fails or asks
+    something, so its reason is never folded away (CLAUDE.md, "Never let a wrong thing look
+    like a working thing")."""
+    def state(r):
+        if isinstance(r, str):
+            return r
+        if isinstance(r, (tuple, list)):
+            return r[0]
+        return r.get("state") if isinstance(r, dict) else getattr(r, "state", None)
+
+    def checks(n, word):
+        return f"{n} check{'' if n == 1 else 's'} {word}"
+
+    states = [state(r) for r in rows or ()]
+    failed, passed = states.count("fail"), states.count("pass")
+    rest, asks = [], 0
+    for word in dict.fromkeys(CHECK_WAITING.values()):
+        n = sum(1 for s in states if CHECK_WAITING.get(s) == word)
+        if n:
+            rest.append(f"{n} {word}")
+    for key, (one, many) in CHECK_ASKS.items():
+        n = states.count(key)
+        asks += n
+        if n:
+            rest.append(f"{n} {one if n == 1 else many}")
+    notes = states.count("note")
+    if notes:
+        rest.append(f"{notes} note{'' if notes == 1 else 's'}")
+    return {"open": bool(failed or asks), "failed": failed,
+            "lead": checks(failed, "failed") if failed else checks(passed, "passed"),
+            "rest": rest}
+
+
 @bp.app_template_filter("setting_label")
 def setting_label(key) -> str:
     """A setting's key as its field is labelled on a Settings card (`settings_page.field_label`,
@@ -483,12 +529,13 @@ def history_runs(events) -> list:
 
 
 @bp.app_template_filter("log_runs")
-def log_runs(lines) -> list:
+def log_runs(lines, across: bool = False) -> list:
     """A log table's lines as runs of identical adjacent lines (`device_logs.line_runs`, by
-    History's one grouping, C3452), for `{% for run in g.lines | log_runs %}`."""
+    History's one grouping, C3452), for `{% for run in g.lines | log_runs %}`; ``across``,
+    every copy in the lines one run (Monitoring › Logs, the fork's step 10c)."""
     from modules import device_logs
 
-    return device_logs.line_runs(lines)
+    return device_logs.line_runs(lines, across=across)
 
 
 @bp.app_template_filter("age_words")
@@ -542,7 +589,8 @@ def _attention() -> dict:
     from routes.operations import viewer_key
     try:
         # With the rows folded under one (C2970's collector row): each still offers its action.
-        in_flight.mark_held([x for r in a.get("rows") or []
+        # Mercury's own rows too: System health draws them as this list (the fork's step 5).
+        in_flight.mark_held([x for r in (a.get("rows") or []) + (a.get("mercury") or [])
                              for x in [r] + (r.get("folded") or [])], viewer_key())
     except Exception as exc:                          # noqa: BLE001 (the server still refuses)
         log.warning("v2: which rows' devices are held could not be read: %s", exc)
@@ -550,40 +598,69 @@ def _attention() -> dict:
     # item 9): from this process's memory of the runs, for this request, never the store.
     from modules import recheck
     try:
-        recheck.mark(a.get("rows") or [])
+        recheck.mark((a.get("rows") or []) + (a.get("mercury") or []))
     except Exception as exc:                          # noqa: BLE001 (the control stays idle)
         log.warning("v2: which rows' checks are running again could not be read: %s", exc)
     # The GUI review's item 10 (C3457): rows of one shape drawn as one row, its members under
     # it, after the holds and the checks are marked on each; the count stays the findings'.
     from modules import attention
     a["rows"] = attention.group_alike(a.get("rows") or [])
+    # The fork's step 5 (C4452): Mercury's own items, counted for Home's one line as findings
+    # and grouped alike for Settings › System health, as the list's are.
+    a["mercury_count"] = len(a.get("mercury") or [])
+    a["mercury"] = attention.group_alike(a.get("mercury") or [])
     return a
 
 
-def _recent() -> dict:
-    """The last deploys and restores of the active list, from their receipts."""
+def _system_view(a: dict) -> dict:
+    """Settings › System health's value (the fork's step 5, C4452): the page `_attention`
+    holds, its rows Mercury's own, drawn by Home's own list (templates/v2/_attention.html, its
+    'system' view), so each row there opens, acts, runs its check again and is acknowledged as
+    on Home. The count is the items' (`mercury_count`); acknowledgements, an operation's
+    expected effects and the line about Mercury itself are Home's alone."""
+    return dict(a, rows=a.get("mercury") or [], mercury=[], mercury_count=0,
+                badge=dict(a.get("badge") or {}, n=a.get("mercury_count") or 0),
+                acknowledged=[], in_force=[], expected=[])
+
+
+def _receipts_read() -> dict:
+    """The active list's receipts, every row, newest first: read ONCE for a Home request, for
+    its Recent changes (the newest `RECENT_RECEIPTS`) and its Changes tile (the last 24 hours,
+    the UX fork's step 5b, C4452). Every row, never a page of them: a page as long as its
+    limit would be a truncated count (`10 ** 6`, as receipts' own whole-record readers ask)."""
+    from modules.nsot import listref, receipts
+
+    return receipts.read(listref.active().name, limit=10 ** 6)
+
+
+def _recent(got: dict = None) -> dict:
+    """The last deploys and restores of the active list, from their receipts (*got*, read by
+    the caller with `_receipts_read`, or read here)."""
     from modules.nsot import listref, receipts
 
     from modules.redact import redact_text
 
     ref = listref.active()
-    got = receipts.read(ref.name, limit=RECENT_RECEIPTS)
+    got = got if got is not None else receipts.read(ref.name, limit=RECENT_RECEIPTS)
+    got = dict(got, rows=(got.get("rows") or [])[:RECENT_RECEIPTS])
     # The rows as the receipts hold them (masked at write), the reason masked again on the way
     # out (C1128: a row written before masking, or by hand, is the second layer's case, as
     # History's receipts are); the template reads device, action, outcome, at, actor, reason
     # and program_lines.
     rows = [dict(r, reason=redact_text(str(r["reason"]))) if r.get("reason") else r
             for r in got.get("rows") or []]
+    # Each outcome in colour, by one rule, and in words naming a rollback by its state (the
+    # UX fork's step 5c, C4452; board recent-changes): read from the receipt as recorded.
+    rows = [dict(r, level=receipts.level(r), words=receipts.words(r)) for r in rows]
     # A heal's receipt (the operator, 2026-11-12): "Heal <device> · by Mercury's self-healing",
     # the policy's setter after it, and the lines it re-applied as its card counts them.
     rows = [dict(r, heal=True, doer=receipts.HEAL_DOER, config_lines=receipts.config_lines(r))
             if receipts.is_heal(r) else r for r in rows]
     # A command plan is "Reviewed commands", never its action's key, and one its precondition
     # refused with nothing sent is "skipped: nothing to fix", never "failed" (the operator,
-    # 2026-11-16; C3821's words, `receipts.skipped`).
-    rows = [dict(r, label="Reviewed commands",
-                 **({"outcome": receipts.SKIPPED_WORDS} if receipts.skipped(r) else {}))
-            if r.get("action") == "command_plan" else r for r in rows]
+    # 2026-11-16; C3821's words, said by `receipts.words` above).
+    rows = [dict(r, label="Reviewed commands") if r.get("action") == "command_plan" else r
+            for r in rows]
     return {"state": got["state"], "rows": rows, "list": ref.name}
 
 
@@ -599,11 +676,25 @@ def landing():
     """Needs attention: what is wrong and what needs a person, worst first. The control strip
     (C3748) is on Troubleshoot › Incidents alone (C3789); here, its run part, where G6's batch
     card's press answers (`control_strip.run_view`)."""
-    from modules import control_strip
+    from modules import control_strip, home_tiles
+    from modules.nsot import listref
     from routes.device_v2 import _page_ref
 
-    return _page("v2/landing.html", a=_attention(), recent=_recent(), active_nav="attention",
+    got = _receipts_read()
+    return _page("v2/landing.html", a=_attention(), recent=_recent(got),
+                 tiles=home_tiles.tiles(listref.active().name, got), active_nav="attention",
                  batch_run=control_strip.run_view(_page_ref().name), show=_attention_show())
+
+
+@bp.route("/home-tiles", methods=["GET"])
+def home_tiles():
+    """Home's four health tiles alone (the UX fork's step 5b, C4452), redrawn when a reading
+    they show moves (templates/v2/_home_tiles.html's trigger)."""
+    from modules import home_tiles as HT
+    from modules.nsot import listref
+
+    return _strict(render_template("v2/_home_tiles.html",
+                                   t=HT.tiles(listref.active().name, _receipts_read())))
 
 
 #: Needs attention's filter chips (Stage 5 step 3, B's queue): the group a chip shows, by its
@@ -651,6 +742,23 @@ def attention_list():
     """The list alone, re-fetched when a source's reader announces, with its chip kept."""
     return _strict(render_template("v2/_attention.html", a=_attention(),
                                    show=_attention_show()))
+
+
+@bp.route("/system-health", methods=["GET"])
+def system_health():
+    """Settings › System health (the fork's step 5, C4452): Mercury's own health, the rows
+    `attention.about_mercury` keeps off Home's list, and What was checked, from the same held
+    value Home draws (`_system_view`), never computed for this request."""
+    return _page("v2/system_health.html", a=_system_view(_attention()), view="system",
+                 show=_attention_show(), active_nav="system_health")
+
+
+@bp.route("/system-health/list", methods=["GET"])
+def system_health_list():
+    """System health's list alone, re-fetched when a source's reader announces, with its chip
+    kept, as Home's (`attention_list`)."""
+    return _strict(render_template("v2/_attention.html", a=_system_view(_attention()),
+                                   view="system", show=_attention_show()))
 
 
 def _subject(commit: str) -> str:
@@ -752,7 +860,7 @@ def about():
 
 #: Board D's tabs, and Query between Timeline and Baselines (C667: History › Query, boards A to
 #: C on the canvas page "History, Query").
-HISTORY_TABS = (("timeline", "Timeline"), ("query", "Query"), ("baselines", "Baselines"),
+HISTORY_TABS = (("timeline", "Timeline"), ("query", "Query"), ("baselines", "Fleet snapshots"),
                 # Lab 9 B5 (board H of docs/boards/lab9-sdn.html): the call and cost log and
                 # the false-positive and failure log, downloaded (modules/history_export.py).
                 ("export", "Export"))
@@ -828,8 +936,8 @@ _CALL_ID = re.compile(r"^ai-[0-9a-f]{1,32}$")
 #: What an uncommitted path is, by the folder it is in, and what clears it (C1136). Every write
 #: Mercury makes commits in its own call, so a path left over is a finding.
 _UNCOMMITTED_MEANS = {
-    "golden": "a golden no save committed; readers of the working tree take it as the device's "
-              "golden. Capture as golden on the device's page records what it holds through the "
+    "golden": "a saved config no save committed; readers of the working tree take it as the device's "
+              "saved config. Capture as saved config on the device's page records what it holds through the "
               "save path.",
     "host_vars": "intent not committed; a deploy reads committed intent only. Save it from the "
                  "device's Intent tab to commit it.",
@@ -960,6 +1068,12 @@ def _history_ctx(request) -> dict:
         members = _history_members(ref)
         ctx["devices"] = members or []
         ctx["h"] = _history_timeline(ref, f, members)
+        # The UX fork's step 12b: the bars over the last 14 days, the activity-days reader's
+        # held counts in the viewer's days (board activity-days).
+        from modules.device_page import _cached
+        from modules.readers import activity_days
+        value, ctx["days_at"], ctx["days_why"] = _cached(activity_days.NAME)
+        ctx["days"] = activity_days.days(value, ref.name, viewer_zone())
     elif tab == "query":
         from modules import history_query
         ctx["lib"] = history_query.library(ref.name)
@@ -988,7 +1102,7 @@ def _history_ctx(request) -> dict:
 REAPPLY_STATES = {"ready": ("will be restored", "ok"),
                   "needs_reason": ("needs a stated reason: restore it on its own page", "warn"),
                   "blocked": ("blocked: nothing is sent", "danger"),
-                  "nothing": ("already as the baseline holds it", "muted")}
+                  "nothing": ("already as the fleet snapshot holds it", "muted")}
 
 
 def _reapply_ctx(req) -> dict:
@@ -1008,8 +1122,8 @@ def _reapply_ctx(req) -> dict:
     if not tag.startswith("baseline/"):
         # Stage 5 step 6: with no tag this read "nothing is not a baseline"; it says what to
         # do, and the page links the Baselines tab a re-apply starts from.
-        ctx["error"] = (f"{tag} is not a baseline: a re-apply starts from a baseline" if tag
-                        else "No baseline was chosen: a re-apply starts from a baseline")
+        ctx["error"] = (f"{tag} is not a fleet snapshot: a re-apply starts from a fleet snapshot" if tag
+                        else "No fleet snapshot was chosen: a re-apply starts from a fleet snapshot")
         ctx["choose_baseline"] = True
         return ctx
     try:
@@ -1041,7 +1155,7 @@ def _reapply_ctx(req) -> dict:
                                               r["name"]))
     ctx["counts"] = {s: sum(1 for r in rows if r["state"] == s) for s in REAPPLY_STATES}
     ctx["skipped"] = [{"name": s.get("hostname", ""),
-                       "why": s.get("reason") or ("the baseline predates it"
+                       "why": s.get("reason") or ("the fleet snapshot predates it"
                                                   if s.get("not_at_ref") else "")}
                       for s in (plan.get("skipped") or [])]
     if ready:
@@ -1079,8 +1193,8 @@ def history_reapply_confirm():
     list_name, tag = (form.get("list") or "").strip(), (form.get("tag") or "").strip()
     if not list_name or not listref.exists(list_name) or not tag.startswith("baseline/"):
         return _apply_answer("", 400, refused=(
-            "Nothing was sent: the confirm names no known network and baseline "
-            f"({list_name or 'no network'}, {tag or 'no baseline'})."))
+            "Nothing was sent: the confirm names no known network and fleet snapshot "
+            f"({list_name or 'no network'}, {tag or 'no fleet snapshot'})."))
     try:
         data = _confirm_fields(form, ("confirmations", "command_hashes"))
     except ValueError as exc:
@@ -1190,8 +1304,9 @@ def _ask_logs_ctx(q: dict = None) -> dict:
     if q is None:
         q = history_logq.view(named_list(request) or ref.name, request.args)
     _words_model(q)
-    return {"tab": "query", "tabs": HISTORY_TABS, "ref": ref,
-            "f": _history_filters(request), "ask_logs": True, "q": q}
+    # The builder is drawn under Monitoring › Explore (the UX fork's step 10b), never in
+    # History's body: the builder's own model is all its page and region draw.
+    return {"q": q}
 
 
 def _words_model(q: dict) -> None:
@@ -1257,8 +1372,8 @@ def _ask_metrics_ctx(q: dict = None) -> dict:
     if q is None:
         q = history_promq.view(named_list(request) or ref.name, request.args)
     _words_model(q)
-    return {"tab": "query", "tabs": HISTORY_TABS, "ref": ref,
-            "f": _history_filters(request), "ask_metrics": True, "q": q}
+    # Drawn under Monitoring › Explore (the fork's step 10b): the builder's model alone.
+    return {"q": q}
 
 
 @bp.route("/history/query/ask/metrics", methods=["GET"])
@@ -1537,7 +1652,7 @@ def history_remote():
 
 
 # ------------------------------------------------------------------ Credentials
-# Source of truth > Credentials, its first piece: the break-glass record (board 7, signed off
+# Source of truth > Credentials, its first piece: the emergency access backup (board 7, signed off
 # 2026-10-03; modules/breakglass_page.py). The export itself is routes/breakglass.py's, the
 # one implementation; these draw it, and record the browser's word on the download.
 
@@ -1562,7 +1677,7 @@ def _breakglass_export_ctx(list_name: str) -> dict:
 
 @bp.route("/credentials", methods=["GET"])
 def credentials():
-    """The break-glass record: whether it holds the credentials in use, its last export, and
+    """The emergency access backup: whether it holds the credentials in use, its last export, and
     the export opened in place when the address asks (``open=export``)."""
     from flask import request
 
@@ -1983,6 +2098,20 @@ def monitoring_page():
     menu of its own)."""
     return _page("v2/monitoring.html", active_nav="monitoring", monitoring_tab="dashboards",
                  list_name=_monitoring_network(), **_fleet_ctx())
+
+
+@bp.route("/monitoring/overview", methods=["GET"])
+def monitoring_overview():
+    """Monitoring › Overview (the UX fork's step 10a, board monitoring-overview): small charts
+    on one range, each from a value the background holds, drawn with its age
+    (`modules/monitoring_overview.py`). Its own address, so Dashboards keeps `/v2/monitoring`."""
+    from flask import request
+
+    from modules import monitoring_overview
+    network = _monitoring_network()
+    return _page("v2/monitoring.html", active_nav="monitoring", monitoring_tab="overview",
+                 list_name=network,
+                 o=monitoring_overview.view(network, request.args.get("range", "")))
 
 
 @bp.route("/monitoring/dashboard", methods=["GET"])
@@ -2773,7 +2902,7 @@ def _apply_answer(job: str, code: int = 200, started_op: str = "", refused: str 
         return _strict(str(escape(
             f"Couldn't load: the batch {job} has a record that names no network (its `list` "
             "is missing or empty), so where it is cannot be read. What each device received "
-            "is in its receipts and in the golden history.")), 409)
+            "is in its receipts and in the saved config history.")), 409)
     run = deploy_job.run_card(got, got["list"], q=request.args.get("q", "")) if got else None
     # C1499: a finished batch on a scope this page previews offers each failed device's Retry:
     # a new preview of that device alone, never a resend of this batch's hash.

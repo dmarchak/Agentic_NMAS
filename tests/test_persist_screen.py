@@ -122,7 +122,7 @@ class TestThePreview:
         said = " ".join(i["text"] for i in p["what_not"]["items"])
         for claim in ("running configuration is not changed", "no credential is rotated",
                       "no boot file is written anywhere but the device",
-                      "no golden is committed"):
+                      "no saved config is committed"):
             assert claim in said, claim
         assert p["what"]["targets"][0]["selectable"] is True
         html = lab["preview_html"]

@@ -14,7 +14,7 @@ and that answer decides which device is asked next. It changes nothing on any de
    **Trace the path** needs a verified person, because each answer is shown to the person who asked.
 2. `read`: each device is asked `show ip cef <destination>`, its one field the address, through
    the reads engine: held while read (a device another operation holds is not read, and says
-   who holds it), masked, recorded on History › Reads as yours. The devices at one step of the
+   who holds it), masked, recorded on Activity › Reads as yours. The devices at one step of the
    trace are read together; each device is read once per trace.
 3. `follow`: the answer names the route the device uses and its next hops. Each next hop's
    address is looked up in committed intent, as the topology reader stores it, to find the

@@ -227,7 +227,7 @@ KEPT_STRINGS = {
     ("modules/nsot/bootstrap_config.py", " description NMAS management"):
         "a line written into a device's configuration: renaming it would change every device",
     ("modules/nsot/migrate.py", "the same device held in both stores"):
-        "names the legacy golden files' own header text",
+        "names the legacy saved config files' own header text",
 }
 
 

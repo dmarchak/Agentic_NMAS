@@ -388,7 +388,7 @@ def _profile_scope_parts(name: str, sc: dict, scope: str = "profile") -> tuple:
         extra.append({"target": name, "kind": "superseded",
                       "text": ("Superseded by the profile: the device holds another line of the "
                                "same kind as one the profile supplies. It stays unless you tick "
-                               "it for removal (Mode B) with a stated reason; a kind not measured "
+                               "it for removal with a stated reason; a kind not measured "
                                "on this platform cannot be ticked, and says why."),
                       "lines": [t + (f"   (cannot be removed: {r['why_not']})" if r.get("why_not")
                                      else "") for t, r in zip(_text(sc["superseded"]),
@@ -527,8 +527,8 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
             left = [l for l in (d.get("residue_in_context") or d.get("removal_warnings") or [])
                     if l.strip() not in removing]
             item = {"target": name, "kind": "residue",
-                    "text": ("On the device but not in intent. Tick a line to remove it "
-                             "(Mode B): it joins the program and needs your stated reason "
+                    "text": ("On the device but not in intent. Tick a line to remove it"
+                             ": it joins the program and needs your stated reason "
                              "there. An unticked line will NOT be removed."
                              if removable else
                              "On the device but not in intent: will NOT be removed. Remove "
@@ -717,7 +717,7 @@ def restore_preview(devices: list, skipped: list, *, ref: str, summary: str,
             none = f"Nothing is sent to this device: {failed}"
         else:
             none = ("Nothing will be sent: the device already matches this ref. It "
-                    "is still read back at apply, so the baseline can count it as "
+                    "is still read back at apply, so the fleet snapshot can count it as "
                     "measured.")
         # A running IP SLA operation the ref defines differently: re-created.
         notes = list(d.get("recreates") or [])
@@ -731,7 +731,7 @@ def restore_preview(devices: list, skipped: list, *, ref: str, summary: str,
                              "text": "On the device but not in this ref: will NOT be "
                                      "removed (a re-apply adds and replaces; it never "
                                      "removes). Removal has ONE home, the Deploy plan "
-                                     f"(Mode B): {name}'s Deploy plan offers each line "
+                                     f"(Remove lines): {name}'s Deploy plan offers each line "
                                      "the device holds and its committed intent lacks, "
                                      "for removal with a stated reason. After this "
                                      "re-apply, that intent is the ref's wherever the "
@@ -834,7 +834,7 @@ RESULT_LEVELS = ("success", "partial", "failed", "nothing")
 
 OUTCOME_WORDS = {
     "deployed": "done",
-    "captured": "recorded as its golden",
+    "captured": "recorded as its saved config",
     "unchanged": "unchanged: measured, nothing to record",
     "moved": "refused: it changed since the preview, nothing was recorded",
     "unread": "could not be read, nothing was recorded",
@@ -1116,7 +1116,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
             # Never "done": the device finished, and its batch's commit is not recorded.
             words = ("sent" if outcome == "deployed" else words) + "; " + PENDING_WORDS
             did_not.append({"target": name, "kind": "commit_pending",
-                            "text": "Its batch's golden commit and the rest of its receipt are "
+                            "text": "Its batch's saved config commit and the rest of its receipt are "
                                     "NOT recorded: the batch is still running, or its process "
                                     "ended before recording them (then Needs attention names "
                                     "the interrupted operation).", "lines": []})
@@ -1208,23 +1208,23 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
     golden_refused = {r.get("device"): r.get("reason", "") for r in golden.get("refused") or []}
     golden_failed = golden.get("ok") is False
     if golden_failed:
-        golden_refused = golden_refused or {d: golden.get("error") or "the golden save failed"
+        golden_refused = golden_refused or {d: golden.get("error") or "the saved config save failed"
                                             for d in golden.get("devices") or []}
     for name, why in golden_refused.items():
         did_not.append({"target": name, "kind": "golden_not_recorded",
-                        "text": "The change is on the device and its golden was NOT recorded: "
+                        "text": "The change is on the device and its saved config was NOT recorded: "
                                 + (why or "no reason was recorded")
-                                + ". Capture it from its Device page to record it.",
+                                + ". Save its running config from its device page to record it.",
                         "lines": []})
     recorded_devices = [d for d in golden.get("devices") or [] if d not in golden_refused]
-    statement = (f"Golden commit {commit[:12]} records the captures of "
+    statement = (f"Saved config commit {commit[:12]} records the captures of "
                  f"{', '.join(recorded_devices) or 'no device'}."
                  if commit and recorded_devices else
                  "GOLDEN NOT RECORDED for " + ", ".join(golden_refused) + "."
                  if golden_refused else
-                 "No golden commit: nothing succeeded, or no capture changed.")
-    statement += (f" Baseline {baseline} was tagged." if baseline else
-                  " No baseline tag: " + "; ".join(golden.get("baseline_reasons") or
+                 "No saved config commit: nothing succeeded, or no capture changed.")
+    statement += (f" Fleet snapshot {baseline} was tagged." if baseline else
+                  " No fleet snapshot tag: " + "; ".join(golden.get("baseline_reasons") or
                                                    ["not earned"]) + ".")
     if receipt_ok:
         statement += (f" Receipt: {receipt_status.get('written', 0)} device row(s) recorded, "
@@ -1362,7 +1362,7 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
                       + ", ".join(sorted((prof.get("by_section") or {}).keys())) + ")")
     summary = (f"Verify {host}: it answered at {plan.get('mgmt_ip') or '?'}. Phase 2 will rotate "
                f"its bootstrap credential, remove {len(rw.get('remove') or [])} read-write "
-               f"community line(s), {prof_words}, save it, record its first golden, create its "
+               f"community line(s), {prof_words}, save it, record its first saved config, create its "
                f"NetBox record and add it to the inventory.")
     what_not = [
         {"target": host, "kind": "credential", "lines": [],
@@ -1608,7 +1608,7 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
          "text": "Nothing is deleted: an import only creates and updates. Remove is its own "
                  "operation."},
         {"target": name, "kind": "no_device", "lines": [],
-         "text": "No device is reached: the import reads each device's committed golden "
+         "text": "No device is reached: the import reads each device's committed saved config "
                  "config, not the device, and its cables from LLDP as the Topology reader "
                  "last stored it."},
         {"target": name, "kind": "provenance", "lines": [],
@@ -1627,7 +1627,7 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
                     "caption": "What NetBox will be told to create and update. Nothing is "
                                "sent to a device",
                     "unit": "change(s) to NetBox",
-                    "none": "Nothing: NetBox already holds what the golden configs describe."},
+                    "none": "Nothing: NetBox already holds what the saved configs describe."},
         "operands": [
             {"name": "List", "value": name},
             {"name": "Devices", "value": str(d.get("device_count", 0))},
@@ -2235,7 +2235,7 @@ def onboard_create_result(run: dict, plan) -> dict:
     did_not.append({"target": host, "kind": "phase_two",
                     "text": "Not reached, not in the inventory, not in NetBox: phase 2 "
                             "(Verify) reaches the device, rotates its credential, records "
-                            "its first golden, creates its NetBox record and promotes it.",
+                            "its first saved config, creates its NetBox record and promotes it.",
                     "lines": []})
     target = {
         "name": host, "outcome": outcome, "words": words, "stage": failed_at,
@@ -2248,7 +2248,7 @@ def onboard_create_result(run: dict, plan) -> dict:
                           "checks what it finds"},
     }
     statement = (f"Commit {commit[:12]} records {host} as pending." if commit
-                 else "No commit was made.") + " Onboarding takes no baseline."
+                 else "No commit was made.") + " Onboarding takes no fleet snapshot."
     if (kept or {}).get("commit"):
         statement += (f" Its Kea reservation is recorded in {kea_owner}'s repository, commit "
                       f"{kept['commit'][:12]}.")
@@ -2300,7 +2300,7 @@ def onboard_verify_result(row: dict, record_status: dict = None) -> dict:
     if row.get("ok"):
         level = "success"
         summary = (f"{host} is onboarded: reached at {ip}, its credential rotated and saved on "
-                   "the device, its first golden recorded, its NetBox record created, and it "
+                   "the device, its first saved config recorded, its NetBox record created, and it "
                    "is now in the inventory.")
     elif at == "verify":
         level = "failed"
@@ -2359,11 +2359,11 @@ def onboard_verify_result(row: dict, record_status: dict = None) -> dict:
     # 2026-09-28: the rotation had committed it first, C147). Said as that,
     # never as the pending sentence, which contradicted the summary above it.
     if row.get("ok") and row.get("golden_commit"):
-        tail = (f"Its first golden is commit {row['golden_commit'][:12]}; its history is "
-                "the golden history, and it is in the inventory.")
+        tail = (f"Its first saved config is commit {row['golden_commit'][:12]}; its history is "
+                "the saved config history, and it is in the inventory.")
     elif row.get("ok"):
-        tail = ("Its golden step made no commit: the repository already held that "
-                "golden, committed earlier. Its history is the golden history, and it is "
+        tail = ("Its saved config step made no commit: the repository already held that "
+                "saved config, committed earlier. Its history is the saved config history, and it is "
                 "in the inventory.")
     else:
         tail = "The device's pending row shows it until the next run."
@@ -2573,7 +2573,7 @@ def netbox_sync_result(summary: dict) -> dict:
 # holds.
 # ---------------------------------------------------------------------------
 
-CAPTURE_TITLES = {"program": "What will change in its golden",
+CAPTURE_TITLES = {"program": "What will change in its saved config",
                   "what": "What will be recorded"}
 CAPTURE_RESULT_TITLES = {"sent": "What was recorded", "checks": "Checked against committed intent",
                          "happened": "What was recorded"}
@@ -2628,14 +2628,14 @@ def _repeats_words(repeats: dict, now: float = None, *, read: bool = True) -> st
                else f"{mins // 60} h ago" if mins < 2880 else f"{mins // 1440} days ago")
     except (TypeError, ValueError):
         ago = f"at {repeats.get('at') or 'an unrecorded time'}"
-    lead = (f"A baseline was taken {ago} by {repeats.get('actor') or 'someone not recorded'} "
+    lead = (f"A fleet snapshot was taken {ago} by {repeats.get('actor') or 'someone not recorded'} "
             f"({repeats.get('tag')})")
     if not read:
-        return (f"{lead}, and no golden has changed since. This plan reads no device, so "
+        return (f"{lead}, and no saved config has changed since. This plan reads no device, so "
                 "whether one has changed since is not known here; if none has, this Save "
                 "records the same state again.")
     return (f"{lead}; nothing has changed since: every device reads as its "
-            "golden, so another Save All would record the same state.")
+            "saved config, so another Save all configs would record the same state.")
 
 
 def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None,
@@ -2649,8 +2649,8 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     step 2); without it, it is decided from *request*."""
     targets, what_not = [], []
     if not_read:
-        what_not.append({"target": "devices that already have a golden", "kind": "scope",
-                         "text": (f"{len(not_read)} device(s) already have a committed golden "
+        what_not.append({"target": "devices that already have a saved config", "kind": "scope",
+                         "text": (f"{len(not_read)} device(s) already have a committed saved config "
                                   f"and are not read or recorded: " + ", ".join(sorted(not_read))
                                   + "."),
                          "lines": []})
@@ -2660,7 +2660,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     # golden has been committed since that baseline (*repeats*, from the caller).
     if fleet and repeats and entries and len(read) == len(entries) \
             and not any(e.get("changed") for e in read):
-        what_not.insert(0, {"target": "this baseline", "kind": "repeats",
+        what_not.insert(0, {"target": "this fleet snapshot", "kind": "repeats",
                             "text": _repeats_words(repeats), "lines": []})
     for e in entries:
         name = e["device"]
@@ -2673,11 +2673,11 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
             what_not.append({
                 "target": name, "kind": "departs_from_intent",
                 "text": (_intent_sentence(intent)[0].upper() + _intent_sentence(intent)[1:] + ". "
-                         "Recording it makes the golden a state nobody intended: it will be "
-                         "recorded, marked `Intent-Match: no`, and it cannot be part of a baseline."
+                         "Recording it makes the saved config a state nobody intended: it will be "
+                         "recorded, marked `Intent-Match: no`, and it cannot be part of a fleet snapshot."
                          if intent.get("state") == "differs" else
                          "Cannot be compared with committed intent (" + (intent.get("why") or "?")
-                         + "): it will be recorded, marked, and it cannot be part of a baseline."),
+                         + "): it will be recorded, marked, and it cannot be part of a fleet snapshot."),
                 "lines": list(intent.get("lines") or [])})
         targets.append({
             "name": name,
@@ -2688,11 +2688,11 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
             "program": {"lines": list(e.get("diff") or []) if e.get("read") else [],
                         # A capture SENDS NOTHING (C127): the diff is what the
                         # golden will become, not a program for the device.
-                        "caption": ("The difference between the device now and its golden. "
+                        "caption": ("The difference between the device now and its saved config. "
                                     "Nothing is sent: confirming records the device as it is"),
                         "unit": "line(s) of difference, none sent",
                         "none": ("Nothing is recorded: it could not be read." if not e.get("read")
-                                 else "Unchanged: the device matches its current golden. Confirming "
+                                 else "Unchanged: the device matches its current saved config. Confirming "
                                       "records that it was measured.")},
             "operands": [{"name": "capture hash", "value": e.get("capture_hash") or "none"},
                          {"name": "read in", "value": _read_in_words(timing, name)},
@@ -2701,7 +2701,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
                           # It decides a fleet capture's outcome: drawn apart,
                           # with its lines and the two ways out, each saying
                           # what it asserts.
-                          **({"blocks": "the baseline",
+                          **({"blocks": "the fleet snapshot",
                               "lines": list(intent.get("lines") or []),
                               "resolutions": _intent_resolutions(intent)}
                              if fleet and e.get("read") and intent.get("state") != "match"
@@ -2730,16 +2730,16 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
             reasons.append(f"{len(inventory) - len(read)} inventory device(s) could not be read")
         reasons += [f"{e['device']} does not match its committed intent"
                     for e in read if (e.get("intent") or {}).get("state") != "match"]
-        what_not.append({"target": "the baseline", "kind": "baseline",
-                         "text": ("No baseline tag will be taken: " + "; ".join(reasons) + ". A "
-                                  "baseline asserts the network is at its committed intent."
+        what_not.append({"target": "the fleet snapshot", "kind": "baseline",
+                         "text": ("No fleet snapshot tag will be taken: " + "; ".join(reasons) + ". A "
+                                  "fleet snapshot asserts the network is at its committed intent."
                                   if reasons else
-                                  "A baseline tag is taken only if you confirm EVERY device and "
+                                  "A fleet snapshot tag is taken only if you confirm EVERY device and "
                                   "each still matches its committed intent at apply."),
                          "lines": []})
     else:
-        what_not.append({"target": "the baseline", "kind": "baseline",
-                         "text": "No baseline tag: capturing part of the fleet never earns one.",
+        what_not.append({"target": "the fleet snapshot", "kind": "baseline",
+                         "text": "No fleet snapshot tag: capturing part of the fleet never earns one.",
                          "lines": []})
     changed = sum(1 for e in read if e.get("changed"))
     departs = sum(1 for e in read if (e.get("intent") or {}).get("state") != "match")
@@ -2761,23 +2761,23 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     if read and not changed:
         if not fleet:
             confirm.update(may=False, statement=(
-                "Nothing to confirm: every selected device matches its golden, so "
+                "Nothing to confirm: every selected device matches its saved config, so "
                 "nothing would be recorded."))
         elif len(read) == len(inventory) and not departs:
-            confirm.update(effect=("No golden will change: every device matches its golden. "
-                                   "Confirming takes a baseline at this measured state, and "
+            confirm.update(effect=("No saved config will change: every device matches its saved config. "
+                                   "Confirming takes a fleet snapshot at this measured state, and "
                                    "records the decision." + still_read),
-                           button=f"Read {reading} and take the baseline",
-                           working=f"Reading {reading} for the baseline…",
+                           button=f"Read {reading} and take the fleet snapshot",
+                           working=f"Reading {reading} for the fleet snapshot…",
                            mode="baseline_only")
         else:
             blockers = [f"{e['device']} {_intent_sentence(e.get('intent') or {})}"
                         for e in read if (e.get("intent") or {}).get("state") != "match"]
             if len(read) < len(inventory):
                 blockers.append(f"{len(inventory) - len(read)} device(s) could not be read")
-            confirm.update(effect=("Nothing will be recorded as a golden and no baseline will be "
+            confirm.update(effect=("Nothing will be recorded as a saved config and no fleet snapshot will be "
                                    "taken: " + "; ".join(blockers) + ". Confirming records only "
-                                   "that the fleet was measured and why no baseline was earned, "
+                                   "that the fleet was measured and why no fleet snapshot was earned, "
                                    "as a commit that changes nothing." + still_read),
                            button=f"Read {reading} and record the denial only",
                            working=f"Reading {reading} for the denial record…",
@@ -2785,7 +2785,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     return build(
         action="capture",
         summary=(f"Record the running config of {len(read)} of {len(entries)} device(s) as "
-                 f"their goldens, in one commit: {changed} differ from their current golden, "
+                 f"their saved configs, in one commit: {changed} differ from their current saved config, "
                  f"{departs} depart from committed intent."
                  + (" " + read_timing_words(timing) if timing else "")),
         targets=targets, what_not=what_not,
@@ -2835,8 +2835,8 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
         targets.append({
             "name": name, "outcome": outcome, "words": words, "reason": o.get("reason", ""),
             "sent": {"lines": list(o.get("diff") or []) if outcome == "captured" else [],
-                     "caption": f"{len(o.get('diff') or [])} line(s) of its golden changed",
-                     "none": ("Its golden already matched: measured, nothing to record."
+                     "caption": f"{len(o.get('diff') or [])} line(s) of its saved config changed",
+                     "none": ("Its saved config already matched: measured, nothing to record."
                               if outcome == "unchanged" else "Nothing was recorded.")},
             "checks": ({"ran": True, "ok": intent.get("state") == "match",
                         "statements": ["committed intent: " + _intent_words(intent)],
@@ -2854,8 +2854,8 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
                                     + _intent_words(intent) + "): marked `Intent-Match: no`.",
                             "lines": []})
     for reason in (save or {}).get("baseline_denied") or []:
-        did_not.append({"target": "the baseline", "kind": "no_baseline",
-                        "text": "No baseline tag: " + reason, "lines": []})
+        did_not.append({"target": "the fleet snapshot", "kind": "no_baseline",
+                        "text": "No fleet snapshot tag: " + reason, "lines": []})
     commit = (save or {}).get("commit", "")
     baseline = (save or {}).get("baseline", "")
     decision_only = bool((save or {}).get("decision_only"))
@@ -2867,28 +2867,28 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
     # 2026-09-28: "9 of 9 device(s) recorded" was drawn over a Save All that
     # wrote nothing). An unchanged device was MEASURED, and says so.
     if decision_only:
-        statement = (f"No golden changed. Commit {commit[:12]} records the baseline "
+        statement = (f"No saved config changed. Commit {commit[:12]} records the fleet snapshot "
                      f"decision ({'earned' if baseline else 'denied'}), so the reason is kept.")
     elif commit:
-        statement = (f"Golden commit {commit[:12]} records "
+        statement = (f"Saved config commit {commit[:12]} records "
                      f"{', '.join((save or {}).get('changed') or [])}. The commit's "
                      "`Intent-Match:` trailer says which captures depart from intent.")
     else:
         statement = "No commit: nothing changed, or nothing was recorded."
     if baseline:
-        statement += (f" Baseline {baseline} was tagged: every device captured and at its "
+        statement += (f" Fleet snapshot {baseline} was tagged: every device captured and at its "
                       "committed intent.")
     read_part = (f"{len(recorded)} of {len(outcomes)} device(s) read: {len(changed)} recorded "
-                 f"as a new golden, {len(unchanged)} unchanged"
-                 + (", so no golden changed" if recorded and not changed else "") + ".")
+                 f"as a new saved config, {len(unchanged)} unchanged"
+                 + (", so no saved config changed" if recorded and not changed else "") + ".")
     if fleet and not baseline:
         # THE THING SAVE ALL WAS RUN FOR leads the result, as the preview led
         # with it: the operator ran it because the panel said to take a
         # current baseline, and the result never said none was taken.
-        summary = ("No baseline was taken: " + ("; ".join(denied) if denied else
+        summary = ("No fleet snapshot was taken: " + ("; ".join(denied) if denied else
                    "not every device was captured") + ". " + read_part)
     else:
-        summary = read_part + (f" Baseline {baseline} taken." if baseline else "")
+        summary = read_part + (f" Fleet snapshot {baseline} taken." if baseline else "")
     # A device that could not be read leads with WHY and what to do (the
     # operator, 2026-09-29): s3's connect failed on a Save All and the result
     # said only "s3 skipped", while the reason sat in a lower row and the log.
@@ -2899,7 +2899,7 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
         # recorded or measured, and a baseline needs every device.
         summary = (" ".join(f"{o['device']} was not recorded: {o.get('reason')}"
                             for o in not_recorded)
-                   + (" A baseline needs every device. " if fleet else " ")
+                   + (" A fleet snapshot needs every device. " if fleet else " ")
                    + summary)
     if unread:
         summary = (" ".join(f"{o['device']} could not be read: "
@@ -2908,7 +2908,7 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
                    + (" Nothing was recorded for "
                       + ", ".join(o["device"] for o in unread)
                       + ". When it answers (its status dot on the Device page), "
-                      + ("run Save All again: a baseline needs every device read. "
+                      + ("run Save all configs again: a fleet snapshot needs every device read. "
                          if fleet else "capture it again. "))
                    + summary)
     if timing:
@@ -2934,8 +2934,8 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
         record={"commit": commit, "tags": list((save or {}).get("tags") or []),
                 "baseline": baseline, "statement": statement},
         not_watched="A capture records the device at one moment; nothing watches it after. "
-                    "The drift check compares the device with this golden from now on, and the "
-                    "Intent-Match trailer is what says whether this golden is what was intended.",
+                    "The drift check compares the device with this saved config from now on, and the "
+                    "Intent-Match trailer is what says whether this saved config is what was intended.",
         titles=CAPTURE_RESULT_TITLES)
 
 
@@ -2953,7 +2953,7 @@ SEED_RESULT_TITLES = {"sent": "What was committed as intent",
 SEED_WORDS = {
     "seeded": "seeded: its intent is committed",
     "refused": "refused: nothing was committed",
-    "moved": "refused: its golden moved since the preview, nothing was committed",
+    "moved": "refused: its saved config moved since the preview, nothing was committed",
     "busy": "refused: another operation holds this device (C98), nothing was committed",
     "failed": "failed: the commit did not happen, and each file is back as it was",
     "unknown_device": "refused: not in this list, nothing was committed",
@@ -3011,14 +3011,14 @@ def seed_preview(entries: list, *, request) -> dict:
                         else "Its committed intent already equals the seed."},
             "operands": [
                 {"name": "seed hash", "value": e.get("hash") or "none"},
-                {"name": "from golden", "value": e.get("golden") or "none"},
+                {"name": "from saved config", "value": e.get("golden") or "none"},
                 {"name": "platform", "value": e.get("platform") or "unknown"},
                 {"name": "committed intent now",
                  "value": _INTENT_NOW.get(state, state or not_read(e))},
                 {"name": "template", "value": _fidelity_words(e) if ok else "not parsed"},
                 {"name": "secrets into the credential store",
                  "value": ", ".join(e.get("secret_refs") or []) or "none"}],
-            "gates": ([gate("committed golden", "pass" if ok else "fail",
+            "gates": ([gate("committed saved config", "pass" if ok else "fail",
                             e.get("golden") and f"commit {e['golden']}" or (e.get("error") or ""))]
                       + ([gate("no full intent to replace",
                                "fail" if state == "full" else "pass",
@@ -3026,24 +3026,24 @@ def seed_preview(entries: list, *, request) -> dict:
                                if state == "full" else _INTENT_NOW.get(state, state))]
                          if ok else [])
                       + [busy_gate(e)]
-                      + ([gate("golden unchanged since this preview", "at_apply",
-                               "the golden is parsed again at apply, and a different seed hash "
+                      + ([gate("saved config unchanged since this preview", "at_apply",
+                               "the saved config is parsed again at apply, and a different seed hash "
                                "refuses this device")] if ok else [])),
         })
     what_not.append({"target": "the devices", "kind": "scope",
-                     "text": "Nothing is sent to any device, and no golden changes: a seed "
-                             "commits intent read from the golden.", "lines": []})
+                     "text": "Nothing is sent to any device, and no saved config changes: a seed "
+                             "commits intent read from the saved config.", "lines": []})
     seedable = sum(1 for t in targets if t["selectable"])
     return build(
         action="seed",
         summary=(f"Commit full intent for {seedable} of {len(entries)} device(s), parsed from "
-                 f"each one's committed golden, in one commit. A seeded device's template "
+                 f"each one's committed saved config, in one commit. A seeded device's template "
                  f"plan then deploys toward this intent."),
         targets=targets, what_not=what_not,
         nothing_left_out="Nothing: every device can be seeded and its template reproduces it.",
         confirm=confirm_part(request, "approve"), titles=SEED_TITLES,
         explain={"confirm": [{"concept": "confirm-by-hash",
-                              "text": "You are confirming this intent. Each golden is parsed "
+                              "text": "You are confirming this intent. Each saved config is parsed "
                                       "again at apply, and a device whose seed moved is refused."}],
                  "program": [{"concept": "intent",
                               "text": "Intent is what the device SHOULD be. Seeding takes it "
@@ -3239,7 +3239,7 @@ def seed_result(outcomes: list, save: dict) -> dict:
     commit = (save or {}).get("commit", "")
     seeded = [o for o in outcomes if o["outcome"] == "seeded"]
     statement = (f"Intent commit {commit[:12]} (`Source: seed`, one `Seeded-From:` trailer per "
-                 f"device naming its golden) records {', '.join(o['device'] for o in seeded)}."
+                 f"device naming its saved config) records {', '.join(o['device'] for o in seeded)}."
                  if commit else "No intent commit: nothing was seeded.")
     clean = (seeded and len(seeded) == len(outcomes)
              and all((o.get("entry") or {}).get("reproduced") for o in seeded))
@@ -3297,7 +3297,7 @@ RETIRE_GATES = (
                    "link is found",
      "Mercury's IPv4 subnet file was read for a subnet its Add device added, with what else is "
      "in it"),
-    ("tags", "its golden tags can be listed", "each is archived under retired/ after the commit"),
+    ("tags", "its saved config tags can be listed", "each is archived under retired/ after the commit"),
     ("rolled_back", "the record of rolled-back changes can be read",
      "its block, if any, is archived in the retire record, then cleared"),
     ("approvals", "the approval queue can be read", "its pending items, if any, are withdrawn"),
@@ -3357,7 +3357,7 @@ def retire_preview(plan: dict, *, busy: str, request) -> dict:
                  for a in plan.get("advisories") or []]
     if row_pending:
         what_not.append({"target": name, "kind": "basis", "lines": [], "text": (
-            "This screen does not open the break-glass record: it cannot reach a file on "
+            "This screen does not open the emergency access backup: it cannot reach a file on "
             "your laptop. It trusts the EXPORT LOG on this host, which records what an export "
             "wrote, and cannot show the file still exists or that its passphrase is known. "
             "On the command line, `nmas-retire --breakglass <file>` opens the record itself.")})
@@ -3396,7 +3396,7 @@ def retire_preview(plan: dict, *, busy: str, request) -> dict:
         files = ", ".join(plan.get("files") or []) or "no files"
         confirm["effect"] = (
             f"Retiring {name} takes it out of management. What SURVIVES: its intent and "
-            f"golden ({files}) stay in history, the parent of the retire commit; "
+            f"saved config ({files}) stay in history, the parent of the retire commit; "
             + (f"its credential survives ONLY in the break-glass export of "
                f"{export.get('at')} ({_export_where(export)}), since the CSV row is its only "
                "copy here and is deleted last. " if row_pending else "")
@@ -3427,9 +3427,9 @@ RETIRE_STEP_WORDS = {"netbox_mask": "masked the credentials NetBox held in its s
                                "Kea owner's repository",
                      "ztp_subnet": "removed the Kea subnet its Add device added for its link, "
                                    "nothing else being in it",
-                     "commit": "removed its intent, golden and template override and released "
+                     "commit": "removed its intent, saved config and template override and released "
                                "its identity, in one commit",
-                     "tags": "archived its golden tags under retired/, never offered as a "
+                     "tags": "archived its saved config tags under retired/, never offered as a "
                              "restore point",
                      "rolled_back": "archived its rollback block in the retire record and "
                                     "cleared it",
@@ -3499,7 +3499,7 @@ def retire_result(result: dict, plan: dict) -> dict:
         record={"commit": commit, "tags": [], "baseline": "",
                 "statement": (f"Retire commit {commit[:12]} (`Source: retire`, `Retired-Device: "
                               f"{name}`, one `Retire-Step:` trailer per step and one `Not-Done:` "
-                              "trailer per thing it did not do) removed its intent, golden and "
+                              "trailer per thing it did not do) removed its intent, saved config and "
                               "template override; history keeps them."
                               if commit else "No retire commit was made by this run.")},
         not_watched=(f"Nothing in Mercury watches {name} after this: no drift check, capture or "
@@ -3666,12 +3666,12 @@ def persist_result(result: dict, plan: dict, actor: str = "") -> dict:
 # after a person has looked at both. `modules/nsot/rekey_op.py`.
 # ---------------------------------------------------------------------------
 
-REKEY_TITLES = {"program": "What the re-key does, in order",
-                "what_not": "What the re-key does NOT do",
-                "what": "What will be re-keyed"}
+REKEY_TITLES = {"program": "What accepting the new key does, in order",
+                "what_not": "What accepting the new key does NOT do",
+                "what": "Whose new key will be accepted"}
 REKEY_RESULT_TITLES = {"sent": "What was sent to the device",
                        "checks": "The record, read back",
-                       "happened": "What was re-keyed", "did_not": "What the re-key did NOT do"}
+                       "happened": "Whose new key was accepted", "did_not": "What accepting the new key did NOT do"}
 
 
 def rekey_preview(plan: dict, *, busy: str, request) -> dict:
@@ -3721,14 +3721,14 @@ def rekey_preview(plan: dict, *, busy: str, request) -> dict:
     confirm = confirm_part(request, "confirm")
     if selectable:
         confirm["effect"] = (
-            f"Re-keying makes {now.get('fingerprint')} the key Mercury trusts for {name}: every "
+            f"Accepting it makes {now.get('fingerprint')} the key Mercury trusts for {name}: every "
             "later session signs in to whatever presents it. Confirm only when you know why "
             "it changed: the device was rebuilt or its key generated anew (the restart "
             "recorded since, above, says when).")
         confirm["button"] = f"Keep the new key for {name}"
     return build(
         action="rekey",
-        summary=(f"Re-key {name}: keep the SSH host key it answers with now, "
+        summary=(f"Accept {name}'s new host key: keep the SSH host key it answers with now, "
                  f"{now.get('fingerprint') or 'not read'}, in place of "
                  f"{held.get('fingerprint') or 'the one held'}."),
         targets=[target], what_not=what_not,
@@ -3748,8 +3748,8 @@ def rekey_result(result: dict, plan: dict, actor: str = "") -> dict:
     held = (plan or {}).get("held") or {}
     now = (plan or {}).get("now") or {}
     if state == "rekeyed":
-        level, words = "success", "re-keyed"
-        summary = (f"{name} is re-keyed: Mercury now holds {now.get('fingerprint')} for it, and "
+        level, words = "success", "new key accepted"
+        summary = (f"{name}'s new key is accepted: Mercury now holds {now.get('fingerprint')} for it, and "
                    f"keeps {held.get('fingerprint')} in the record's history.")
     elif state == "not_verified":
         level, words = "failed", "kept, NOT verified"
@@ -3757,7 +3757,7 @@ def rekey_result(result: dict, plan: dict, actor: str = "") -> dict:
                    f"hold it: {detail}. Preview again before its next session.")
     else:
         level, words = "failed", "refused: nothing was kept"
-        summary = f"{name} was not re-keyed: {detail}"
+        summary = f"{name}'s new key was not accepted: {detail}"
     kept = state in ("rekeyed", "not_verified")
     did_not = [{"target": name, "kind": "not_doing", "text": n, "lines": []}
                for n in (plan or {}).get("not_doing") or []]
@@ -3853,7 +3853,7 @@ def rotate_preview(plan: dict, *, busy: str, request, drawn_on: str = "today") -
                                    "verify: a FRESH login with the new credential; only a "
                                    "failed verify reverts, on the held session",
                                    "record: the credential store and devices.csv, and the "
-                                   "golden and intent in one commit, as you",
+                                   "saved config and intent in one commit, as you",
                                    # C760: the boot-file chain went with C663; the persist
                                    # is the device's save and its read-back, nothing more.
                                    "persist: save on the device and read the startup config "
@@ -3880,7 +3880,7 @@ def rotate_preview(plan: dict, *, busy: str, request, drawn_on: str = "today") -
     if selectable:
         confirm["effect"] = (
             f"After this {name} accepts ONLY the new password. The tool records it before "
-            "anything else, and the break-glass record then holds the OLD one: export it "
+            "anything else, and the emergency access backup then holds the OLD one: export it "
             "again. It runs as a job, so this " + ("page can close: " if drawn_on == "v2" else
                                                    "window can close; ")
             + ROTATE_KEPT[drawn_on])
@@ -3911,7 +3911,7 @@ def _rotate_state_action(state: str, name: str, list_name: str, failed_stage: st
                 + ", so its running config holds the only working one. Persist it again: "
                 "Persist saves the running config to startup and reads it back.")
     return {
-        cr.ROTATED_PERSISTED: ("Export the break-glass record again: the record you keep holds "
+        cr.ROTATED_PERSISTED: ("Export the emergency access backup again: the record you keep holds "
                                "the credential this rotation replaced."),
         # C541: the most dangerous state, its risk named and its ONE action first.
         cr.ROTATED_PENDING_PERSIST: (f"Persist it now: {name} runs the new credential and its "
@@ -3922,7 +3922,7 @@ def _rotate_state_action(state: str, name: str, list_name: str, failed_stage: st
         cr.ROTATED_NOT_RECORDED: (f"Do not rotate again or reload it. Run "
                                   f"nmas-rotation-recover {name} --list {list_name}."),
         cr.REVERTED: "Nothing to do: the device is unchanged. Read why the verify failed.",
-        cr.REVERT_FAILED: "Recover the device on its console, with the break-glass record.",
+        cr.REVERT_FAILED: "Recover the device on its console, with the emergency access backup.",
         cr.REVERTED_UNPROVEN: f"Check {name} directly before assuming anything.",
         cr.NOT_STARTED: "Nothing was sent. Read the refusal, fix it, and preview again.",
     }.get(state, "The state above is what is known.")
@@ -3941,7 +3941,7 @@ def _rotate_still_true(state: str, name: str) -> str:
     if state in (cr.ROTATED_PENDING_PERSIST, cr.ROTATED_UNVERIFIED, cr.ROTATED_NOT_RECORDED):
         return (f"Job health's rotation row for {name} stays until a persist reads SAFE; the "
                 "break-glass currency row until you export again.")
-    return (f"{name}'s credential is unchanged, so the break-glass record still holds it; job "
+    return (f"{name}'s credential is unchanged, so the emergency access backup still holds it; job "
             "health's rotation row names this state until another rotation.")
 
 
@@ -4066,7 +4066,7 @@ def revert_preview(entry: dict, *, list_name: str, request) -> dict:
                 {"target": name, "kind": "not_removed", "lines": [],
                  "text": (f"A revert takes nothing off {name}: a deploy is merge-only, so a line "
                           "this change already put on the device stays there after the revert "
-                          "and after the next deploy. Taking it off is Mode B (Plan a deploy, "
+                          "and after the next deploy. Taking it off is Remove lines (Plan a deploy, "
                           "Left on the device), with your reason.")}]
     if note:
         what_not.append({"target": name, "kind": "block",
@@ -4373,7 +4373,7 @@ def breakglass_preview(plan: dict, *, request) -> dict:
         confirm["button"] = f"Build, verify and download ({len(devices)} device(s))"
     return build(
         action="breakglass_export",
-        summary=f"Export {name}'s break-glass record to this browser, sealed with your passphrase.",
+        summary=f"Export {name}'s emergency access backup to this browser, sealed with your passphrase.",
         targets=[target], what_not=what_not, nothing_left_out="",
         confirm=confirm, titles=BREAKGLASS_TITLES)
 
@@ -4385,7 +4385,7 @@ def breakglass_result(out: dict, list_name: str, actor: str = "") -> dict:
     plan = out.get("plan") or {}
     stage = out.get("stage", "")
     if ok:
-        summary = (f"{list_name}'s break-glass record was built, opened with your passphrase and "
+        summary = (f"{list_name}'s emergency access backup was built, opened with your passphrase and "
                    f"verified ({v.get('devices')} device(s), the key opening "
                    f"{v.get('key_opens')} stored value(s)), and sent to this browser. sha256 "
                    f"{out.get('sha256')}.")

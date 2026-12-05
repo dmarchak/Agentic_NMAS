@@ -16,7 +16,7 @@ routes, job registry and templates:
   (`device_holds`); `when-free` answers 204 while held and the card again once free;
 - the confirm starts the rotation as a job through the same confirm as `/rotate/apply`, the
   device held across rotate and persist; the card waits for `rotation`, then draws the result
-  with its one next step (export the break-glass record); a persist that stopped is partial,
+  with its one next step (export the emergency access backup); a persist that stopped is partial,
   named; a plan whose fingerprint moved is refused with nothing sent and no job;
 - a write naming no list, an unknown list, or no plan is refused;
 - releasing a hold announces `device_holds` from the app's process, and a process with no
@@ -113,10 +113,10 @@ class TestThePreview:
         assert "Rotate r2's credential" in html
         not_doing = html[html.index("What will not happen"):html.index("What is sent")]
         assert "The template is not changed" in not_doing and "DEAD credential" in not_doing
-        sent = html[html.index("What is sent"):html.index("Operands")]
+        sent = html[html.index("What is sent"):html.index("<h3>Details</h3>")]
         assert "&lt;generated&gt;" in sent and "The new password is never shown" in sent
         assert "verify: a FRESH login" in sent and "persist: save on the device" in sent
-        ops = html[html.index("Operands"):html.index("Checks")]
+        ops = html[html.index(">Acts on<"):html.index(">Checks<")]
         assert "admin (privilege 15)" in ops and "32 characters" in ops and "fp-abc123" in ops
         checks = html[html.index("Checks"):html.index("op-ft")]
         # Board E2a: the person is named by display name, the part before the "@".
@@ -168,7 +168,7 @@ class TestTheConfirm:
                                        ("persist", True)]
         assert "op-card op-ok" in out and "rotated and persisted" in out
         assert "fresh login with the new credential" in out
-        assert "Export the break-glass record again" in out
+        assert "Export the emergency access backup again" in out
         assert 'data-op="breakglass-export"' in out
         assert "abc1234def56"[:12] in out[out.index("Recorded"):]
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in out, "Close puts back the tab it replaced"

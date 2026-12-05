@@ -2,7 +2,8 @@
 
 **Incidents**, under **Troubleshooting** in the sidebar, lists every self-healing incident on
 the network the page is about: what is open now, and how each closed one ended. It is each
-incident's home: every row opens the [incident's own page](incident), and that page's
+incident's home: every row opens its incident, beside the list on a wide screen (below,
+[The case beside the list](#case)) or as the [incident's own page](incident), and that page's
 breadcrumb leads back here, to **Incidents**, then **Open** or **Closed**. Opening the list
 starts nothing and changes nothing; nothing on it acts on a device.
 
@@ -18,8 +19,8 @@ fails; off, back to Manual), each with its gear to its full setting, both showin
 and usable only by a person who may change those settings. With open incidents Automatic would
 start on, one line beside its switch says so ("Also starts on N open incidents, about $X"); it
 is refused until the network's spending limits are acknowledged in Settings, and the refusal
-links there ([the control strip](heal-batch#self-healing-toggle)). The top bar's status chip
-opens it here.
+links there ([the control strip](heal-batch#self-healing-toggle)). The Self-healing line in the top
+bar's **Status** menu opens it here.
 
 ## The last 30 days {#fleet-view}
 
@@ -108,6 +109,20 @@ table; and its status:
 Times are in your own time zone, with UTC on hover. Select the title to open the incident's
 page, which has the whole story: its timeline, what Mercury did, and what to do.
 
+## The case beside the list {#case}
+
+On a wide screen the list is a queue, and the incident you select opens beside it, on the
+right: the same page its own address draws, with its action, its progress and its story, and it
+stays in view while you scroll the list. Its row is marked. **Open on its own page**, above the
+case, opens it alone. The address names the case, so Back goes to the incident before, and
+reloading or sharing the address shows the list with the same case beside it. The case updates
+itself as Mercury works on it, as its own page does. Until you select one, the right side says
+"Choose an incident to see its case."
+
+On a narrower screen, under 1100 pixels wide, the list is drawn alone, and selecting a title
+opens the incident's own page, as does an address naming a case. With Ctrl, Cmd or Shift held,
+a title opens the incident's page in a new tab.
+
 ## Search and the device filter {#search}
 
 With many incidents, the groups start closed: open one to see its rows. Each group draws its
@@ -134,6 +149,6 @@ Searching reads the list again and changes nothing.
 
 Self-healing's policy and who is told are set on the network's
 [Self-healing tab in Settings](settings#self-healing) (Settings › the network › Self-healing);
-the sidebar has no item of its own for it. While a network's self-healing runs in **Auto**, the top bar
-says so instead ([the Self-healing chip](getting-started#self-healing-auto)); in dry run or
+the sidebar has no item of its own for it. While a network's self-healing runs in **Auto**, the top bar's
+Status menu says so instead ([the Self-healing chip](getting-started#self-healing-auto)); in dry run or
 off nothing is drawn.

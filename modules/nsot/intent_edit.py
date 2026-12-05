@@ -376,8 +376,8 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
     if not capture:
         return {"status": 200, "ok": True, "valid": True, "rendered": "", "unmodelled": lines,
                 **checks,
-                "message": ("Valid. No golden is recorded for this device yet (its page's "
-                            "Capture records one), so there is nothing to render against.")}
+                "message": ("Valid. No saved config is recorded for this device yet (its page's "
+                            "Save running config records one), so there is nothing to render against.")}
     platform, template, _eff = ctx["platform"], ctx["template"], ctx["eff"]
 
     # `artifact_for()`, never `build_artifact()` directly, which reports every device as not
@@ -555,10 +555,10 @@ def where_from(repo: str, hostname: str, pairs) -> dict:
         if unreadable:
             continue
         if held is not None:
-            labels[pair] = {"words": f"on {hostname} until its golden of", "sha": held["sha"],
+            labels[pair] = {"words": f"on {hostname} until its saved config of", "sha": held["sha"],
                             "at": held["timestamp"], "then": "gone since: changed on the device"}
         elif held is None:
-            within = (f" in its last {len(history)} goldens"
+            within = (f" in its last {len(history)} saved configs"
                       if len(history) >= GOLDENS_READ else "")
             labels[pair] = {"words": f"never on {hostname}{within}: not yet deployed",
                             "sha": "", "at": ""}
@@ -752,7 +752,7 @@ def commit_many(list_name: str, edits: list, summary: str, actor: str, *,
             if current is None:
                 return {"status": 404, "ok": False, "error": (
                     f"'{hostname}' has no committed intent yet. Commit the extraction "
-                    "first, so the edit has a reviewed baseline to diff against.")}
+                    "first, so the edit has a reviewed fleet snapshot to diff against.")}
             if current != (base or "").strip():
                 return moved(repo, hostname, (base or "").strip(), current, text)
             currents[hostname] = current

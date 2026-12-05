@@ -1,49 +1,49 @@
 # Check drift
 
 The drift check reads every device in the network and compares its running configuration with
-its committed golden. It changes nothing on any device and nothing in the repository: it
+its committed saved config. It changes nothing on any device and nothing in the repository: it
 records what it found, names every device it could not check, and queues one item for each
 device that has drifted, for a person to resolve. What drift is, and what does not count, is
 on [Drift](drift).
 
-![The drift check: the inventory is the population; each device is skipped with a reason, read once, or found unreachable; each read is compared with the committed golden; a drifted device queues an approval item; the run is recorded and every device lands in one bucket.](diagrams/drift-check.svg)
+![The drift check: the inventory is the population; each device is skipped with a reason, read once, or found unreachable; each read is compared with the committed saved config; a drifted device queues an approval item; the run is recorded and every device lands in one bucket.](diagrams/drift-check.svg)
 
 ## The run, step by step
 
 The same run serves the schedule and Check now, on the Drift checks card of Settings ›
-Installation › Diagnostics. A run is for ONE network, named, and the schedule runs every
+Diagnostics. A run is for ONE network, named, and the schedule runs every
 network on its own: each has its own next run (its last run plus the interval), its own on/off
 switch and its own record, whichever network the tool is showing. The card has a row per
 network, and its Check now and Turn off or Turn on act on that row's network.
 
 1. **Take the population from the inventory.** Read: the network's inventory, every device in
    it. Sent: nothing. Recorded: nothing. The inventory,
-   not the golden store, is what is checked, so a device without a golden is named instead of
+   not the saved config store, is what is checked, so a device without a saved config is named instead of
    being absent. An empty inventory ends the run with "Inventory is empty, nothing to check".
    Three kinds of device are outside config drift and are named with their reason, never
-   read: a host (a Linux server Mercury manages services on has no golden); a device with no
-   login; and a device whose platform Mercury keeps no golden for (an Arista or ProCurve
-   switch, an Open vSwitch server: Mercury keeps a golden only for a platform whose
+   read: a host (a Linux server Mercury manages services on has no saved config); a device with no
+   login; and a device whose platform Mercury keeps no saved config for (an Arista or ProCurve
+   switch, an Open vSwitch server: Mercury keeps a saved config only for a platform whose
    configuration it parses). See [the buckets](#buckets).
-2. **Set aside what cannot be checked.** Read: whether the device is stale, and its golden as
+2. **Set aside what cannot be checked.** Read: whether the device is stale, and its saved config as
    committed in git. Sent: nothing. Recorded: the device and its reason in the run's
    "not checked" list. Three reasons: no longer in NetBox for this list (a stale device of a
-   NetBox-sourced list, which nothing acts on); the golden is refused (a file nothing
-   committed, or a commit with no `Source:`); no golden saved yet.
+   NetBox-sourced list, which nothing acts on); the saved config is refused (a file nothing
+   committed, or a commit with no `Source:`); no saved config yet.
 3. **Read the device.** Read: one `show running-config` per device, up to six devices at
    once. Sent: that one show command, nothing that changes the device. Recorded: nothing yet.
    The read is judged before it is compared: output that came back stitched together (a
    second `end`, a prompt, an echoed command, another device's hostname, or far larger than
-   its golden) is refused as unreliable, and that session is closed and never read again. A
+   its saved config) is refused as unreliable, and that session is closed and never read again. A
    device that cannot be read, or whose read is refused, goes to the run's unreachable list
    with the reason.
-4. **Compare with the golden.** Read: nothing new. Sent: nothing. Recorded: nothing yet. Both
+4. **Compare with the saved config.** Read: nothing new. Sent: nothing. Recorded: nothing yet. Both
    sides lose the lines that change with nobody changing anything, and the device's own
    self-signed certificate (see [What counts as drift](drift#what-counts)); the rest is
    compared line by line, in order.
 5. **A clean device closes what is stale.** Read: the approval queue. Sent: nothing.
    Recorded: every pending drift item for that device, queued by an earlier run, is withdrawn
-   with the reason (this run found the device at its golden under the current rules). A
+   with the reason (this run found the device at its saved config under the current rules). A
    withdrawn item is neither approved nor rejected.
 6. **A drifted device queues one item.** Read: the approval queue. Sent: nothing. Recorded:
    one pending approval item (`update_golden_config`) naming the device and carrying the diff
@@ -60,15 +60,15 @@ network, and its Check now and Turn off or Turn on act on that row's network.
 
 Every device in the inventory ends the run in one of these:
 
-- **Clean**: read, and the same as its golden. The run names each clean device and when it
+- **Clean**: read, and the same as its saved config. The run names each clean device and when it
   was read, so a self-healing incident standing on that device's departure ends on the read
   ([Standing](heal#standing)); a device the run did not read ends nothing.
-- **Drifted**: read, and different from its golden, with the number of diff lines.
-- **Not checked**: stale, golden refused, or no golden, each with its reason.
+- **Drifted**: read, and different from its saved config, with the number of diff lines.
+- **Not checked**: stale, saved config refused, or no saved config, each with its reason.
 - **Unreachable**: the read failed or could not be trusted, with the reason. The device may
   have answered: a refused read is listed here too, so read the reason.
 
-A device outside config drift (a host, a device with no login, a platform with no golden) is
+A device outside config drift (a host, a device with no login, a platform with no saved config) is
 in none of them and is not counted in M below: the summary names it after "Not in config
 drift", and Needs attention says how many there are and why under What was checked, never as
 a row, because there is nothing to compare and nothing for a person to do. Its page's Since
@@ -113,18 +113,19 @@ Switching it back on schedules the next run one interval from then.
 
 ## What the queue does with a drift item {#queue}
 
-- **Capturing the device closes its item**: its Needs attention row offers
-  **Capture <device>…**, which opens the Capture card on the device's page, where a capture reads the
-  device again now and records nothing until you confirm (see [Capture and Save All](capture)),
+- **Saving the device's running config closes its item**: its Needs attention row offers
+  **Save <device>'s running config…**, which opens the Save running config card on the
+  device's page, where a capture reads the device again now and records nothing until you
+  confirm (see [Save running config and Save all configs](capture)),
   and **Deploy intent to <device>…**, which puts intent back instead. The queued diff is what the check saw at the
   time, context only, never sent or recorded. (Today's Approvals tab, with its Approve and
   Approve all, left with the AI family on 2026-10-14.)
-- **An item is withdrawn** when a later run finds the device clean, or when a golden is
-  recorded for the device (a capture, Save All or a deploy). Recording a golden also marks that
+- **An item is withdrawn** when a later run finds the device clean, or when a saved config is
+  recorded for the device (a capture, Save all configs or a deploy). Recording a saved config also marks that
   device clean in the stored run, saying by what and when, without reading it again.
 - **An item expires** 48 hours after it was queued. Expiry never executes anything.
 
-Restoring the device from its golden is the other resolution, and it is not queued: it is on
+Restoring the device from its saved config is the other resolution, and it is not queued: it is on
 the device page (see [Two ways to resolve drift](drift#resolve)).
 
 ## Where the result shows
@@ -132,7 +133,7 @@ the device page (see [Two ways to resolve drift](drift#resolve)).
 - **Needs attention** draws one row per device the last run did not clear: drifted (danger,
   with a queued item folded into it), not checked (warning, with what to do), unreachable
   (unknown). It also draws the checker's own state: switched off, never run, a failed run, or
-  a last run older than two intervals. A device with no golden is asked for a capture; an
+  a last run older than two intervals. A device with no saved config is asked for a capture; an
   observe-only one is asked for a capture alone, since Save also writes its startup
   configuration, which observe refuses. The devices outside config drift are one sentence
   under What was checked.
@@ -144,10 +145,10 @@ No page reads a device to draw a drift row: every row comes from the stored run.
 
 ## Check drift now, one device {#one-device}
 
-The device page's **Actions › Check drift now…** opens a card that reads that one device now,
+The device page's **More › Check drift now…** opens a card that reads that one device now,
 the same read and comparison the scheduled run makes, of it alone: the read-only way to
 confirm a revert from the device itself. Its **Check drift now** is busy until the read
-answers, and the card says what it found: at its golden, differing by some changed lines, or
+answers, and the card says what it found: at its saved config, differing by some changed lines, or
 why it could not check.
 
 - What it found is merged into the network's stored run: the device's drift row clears, or
@@ -155,13 +156,14 @@ why it could not check.
   network's schedule are left as they were.
 - A run of the same network already in progress refuses it by name; the run reads the device
   too.
-- It sends nothing to the device but the read, and changes neither its golden nor its intent.
+- It sends nothing to the device but the read, and changes neither its saved config nor its intent.
 
 ## What the check does not do {#not}
 
 - It sends nothing that changes a device, and writes nothing to the repository.
 - It never compares with intent: a clean device can still depart from its intent.
-- It never resolves drift. Capture or restore is a person's choice, previewed and confirmed.
+- It never resolves drift. Save running config or restore is a person's choice, previewed and
+  confirmed.
 - It does not record since when a device has differed, only when the check saw it.
 - A run does not check devices outside the network it names; the schedule runs each network
   on its own.

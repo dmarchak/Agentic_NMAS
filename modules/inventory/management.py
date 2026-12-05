@@ -57,7 +57,7 @@ FROM_UNRENDERED = ("not read: NetBox's answer carried no rendered config context
 #:   device's address under another name is refused by `observe_at`.
 MAY_HOLD = frozenset({
     "read", "capture", "rekey", "retire", "abandon",
-    "seed intent", "revert intent", "decline a profile section", "undo a decline",
+    "start intent from saved config", "revert intent", "decline a profile section", "undo a decline",
     # Keep device (`nsot/keep.py`): intent from the device's own capture, in git, as Seed's.
     "keep device",
 })

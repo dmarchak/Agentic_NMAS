@@ -11,13 +11,13 @@ provisional, operator review pending.
 ## Where it is {#where}
 
 On **Credentials › Profiles**, the card **Read-only account on the devices**: **Probe…** on a
-device's row, where its intent names the read-only account or its golden holds it. It opens
+device's row, where its intent names the read-only account or its saved config holds it. It opens
 the preview in place; **Cancel** closes it with nothing changed.
 
 ## The preview {#preview}
 
 1. `preview`. Read: the credential store's name of the account (never its password), the
-   device's committed intent and golden, and the AI read set. Sent: nothing. Recorded:
+   device's committed intent and saved config, and the AI read set. Sent: nothing. Recorded:
    nothing. Whom it signs in as (the account and its profile), every command in the order it
    is sent and what each is expected to answer, each argument from what Mercury holds for the
    device, the shapes not measured (no argument to fill) or not asked (another platform's form,

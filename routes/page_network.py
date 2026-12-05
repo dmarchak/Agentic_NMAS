@@ -96,7 +96,7 @@ NETWORK_FREE = {
     # Requests v2 pages make outside /v2/ (`listref._request_choice` reads an address's network
     # there only for `PAGE_ROUTES_OUTSIDE_V2`): each is about every network, or names its own.
     "operations.in_flight": "In progress: what runs now in every network",
-    "breakglass.export": ("the break-glass record names its network in its body, from the "
+    "breakglass.export": ("the emergency access backup names its network in its body, from the "
                           "preview that was confirmed, never from an address"),
     "update.*": "the application's update: the installation's",
     "health.health": "the application's health: the installation's",

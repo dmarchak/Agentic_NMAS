@@ -234,7 +234,9 @@ def _width(b, width):
 @pytest.mark.parametrize("width", [1280, 1920])
 def test_the_tail_s_time_device_and_mnemonic_never_break_at_desktop_widths(tail_served, width):
     """The review's 77 lines and the newest sent twice more; every run opened, so its lines'
-    times are measured too."""
+    times are measured too. The tail folds a line's copies across its window (the UX fork's
+    step 10c): the newest ×3, s3's three SSH lines, two licence lines and two GRUB lines ×6
+    each, counted by their fields (device, mnemonic, severity, words)."""
     srv, b, put = tail_served
     lines = _window()
     put([_repeat(lines[0], 2), _repeat(lines[0], 1)] + lines)
@@ -243,17 +245,20 @@ def test_the_tail_s_time_device_and_mnemonic_never_break_at_desktop_widths(tail_
     b.wait_for(READY, 15)
     b.js(OPEN, "")
     opened = b.js(RUNS, "")
-    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [("×3", 3), ("×2", 2)], opened
+    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [
+        ("×3", 3), ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6)], opened
     got = b.js(TOKENS, "")
     assert got["probe"] > 1, ("the measure sees a token broken in two", got)
-    assert got["mnemonics"] and got["cells"] >= 3 * 70 + 5, got
+    # The floor: each of the 64 rows' three token cells (step 10c folds across the window).
+    assert got["mnemonics"] and got["cells"] >= 3 * 64, got
     assert got["broken"] == [], got
 
 
 def test_the_tail_draws_a_repeat_as_one_row_that_opens_to_each_line(tail_served):
-    """79 lines (the review's 77, the newest sent twice more): 76 rows, the repeat one row
-    "×3" with its first and last times, opened to its three lines, newest first, each at its
-    own time; the counts are of lines, and the note under the table says so."""
+    """79 lines (the review's 77, the newest sent twice more): 64 rows, every line's copies in
+    the window one row (step 10c), the newest "×3" with its first and last times, opened to its
+    three lines, newest first, each at its own time; the counts are of lines, and the note under
+    the table says so."""
     srv, b, put = tail_served
     lines = _window()
     top = [_repeat(lines[0], 2), _repeat(lines[0], 1)] + lines
@@ -264,18 +269,27 @@ def test_the_tail_draws_a_repeat_as_one_row_that_opens_to_each_line(tail_served)
     b.js(OPEN, "")
     got = b.js(RUNS, "")
     first = got["runs"][0]
-    assert [r["n"] for r in got["runs"]] == ["×3", "×2"] and got["rows"] == 76, got["runs"]
+    assert [r["n"] for r in got["runs"]] == ["×3", "×3", "×2", "×6", "×6"] and \
+        got["rows"] == 64, (got["runs"], got["rows"])
     assert first["open"] and first["at"] == [top[0]["at"], top[1]["at"], top[2]["at"]], first
     assert first["summary"].startswith(lines[0]["text"].strip()[:40]), first
     assert "79 lines in the last 15 minutes" in got["text"]
-    assert "is one row, ×N, opening to each; every count here is of lines." in got["text"]
+    assert ("is one row, ×N, at its newest time, opening to each; every count here is of "
+            "lines.") in got["text"]
 
 
 def test_a_repeat_arriving_live_draws_its_run_and_the_note(tail_served):
     """A window with no repeat draws a row a line and no note; a line arriving that repeats
-    the newest makes that row "×2", and the note appears."""
+    the newest makes that row "×2", and the note appears. The tail folds copies across its
+    window (step 10c), so the window with no repeat keeps each line's first copy only, by its
+    fields (device, mnemonic, severity, words)."""
     srv, b, put = tail_served
-    lines = [l for i, l in enumerate(_window()) if i != 73]
+    seen, lines = set(), []
+    for line in _window():
+        key = (line.get("dev"), line.get("mn"), line.get("sev"), line.get("text"))
+        if key not in seen:
+            seen.add(key)
+            lines.append(line)
     put(lines)
     _width(b, 1280)
     b.go(srv.url("/v2/logs?list=Lab"))
@@ -322,7 +336,10 @@ def test_at_phone_width_a_long_token_scrolls_in_its_cell_and_the_page_never_side
                20)
     b.js(OPEN, "phone")
     opened = b.js(RUNS, "phone")
-    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [("×2", 2)], opened["runs"]
+    # Folded across the window (step 10c): s3's three SSH lines, two licence lines, two GRUB
+    # lines ×6 each, counted by their fields.
+    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [
+        ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6)], opened["runs"]
     got = b.js(TOKENS, "phone")
     assert got["inner"] <= 390 and got["probe"] > 1, got
     assert got["broken"] == [], got

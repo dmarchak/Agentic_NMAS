@@ -24,7 +24,7 @@
 {%- endmacro %}
 {%- set d = p.diffs or {} %}
 {%- macro golden_words() -%}
-{%- if d.golden %}its golden <span class="mono">{{ d.golden.sha[:7] }}</span> (captured {{ stamp(d.golden.timestamp) }}){% else %}its golden{% endif %}
+{%- if d.golden %}its saved config <span class="mono">{{ d.golden.sha[:7] }}</span> (captured {{ stamp(d.golden.timestamp) }}){% else %}its saved config{% endif %}
 {%- endmacro %}
 <div class="ie-col">
   {%- if p.proof %}
@@ -43,7 +43,7 @@
     {%- elif p.message %}<p class="muted">{{ p.message }}</p>
     {%- else %}<p class="muted">Nothing yet: the document is what is committed.</p>{% endif %}
     {%- if d.not_removed %}
-    <div class="notice notice-warn ie-keep">{{ icon('warn', 16) }}<div><p><strong>A deploy will not remove what this edit deletes.</strong> Deploys are merge-only: they add and change lines, never remove them. After this commit {{ host }} keeps these, and differs from its intent by them, until you remove them with Actions › Remove lines (Mode B)…, which removes only lines you select, each with a reason:</p>
+    <div class="notice notice-warn ie-keep">{{ icon('warn', 16) }}<div><p><strong>A deploy will not remove what this edit deletes.</strong> Deploys are merge-only: they add and change lines, never remove them. After this commit {{ host }} keeps these, and differs from its intent by them, until you remove them with Actions › Remove lines…, which removes only lines you select, each with a reason:</p>
       {{ rows(d.not_removed, 'ie-diff-keep') }}</div></div>
     {%- endif %}</div>
   <div><h3 class="ie-k">What a deploy would send to {{ host }}, after this commit</h3>
@@ -56,7 +56,7 @@
       <li><span class="mono">{{ n.line }}</span>{% if n.section != '(global)' and n.section != n.line %} <span class="faint">in {{ n.section }}</span>{% endif %} <span class="muted">{{ n.words }}{% if n.sha %} {{ stamp(n.at) }} (<span class="mono">{{ n.sha[:7] }}</span>), {{ n.then }}{% endif %}</span></li>
       {%- endfor %}
     </ul>
-    <p class="muted small">Where each came from is read from {{ host }}'s golden history: a line its goldens never held was committed and not yet deployed; a line an earlier golden held and a later one lacks was changed on the device. When the history cannot say, the line reads "already pending" alone.</p>
+    <p class="muted small">Where each came from is read from {{ host }}'s saved config history: a line its saved configs never held was committed and not yet deployed; a line an earlier saved config held and a later one lacks was changed on the device. When the history cannot say, the line reads "already pending" alone.</p>
     {%- endif %}
     <p class="muted small">Against {{ golden_words() }}, merge-only, {{ d.sent }} line{{ '' if d.sent == 1 else 's' }} in all.{% if p.masked_not_compared %} {{ p.masked_not_compared }} secret-bearing line{{ "" if p.masked_not_compared == 1 else "s" }} could not be compared.{% endif %}</p>
     {%- elif p.rendered is defined and p.rendered %}<p class="muted">Nothing: {{ host }} already holds what this document renders.</p>

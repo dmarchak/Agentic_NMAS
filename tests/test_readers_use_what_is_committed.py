@@ -138,7 +138,7 @@ class TestAGoldenNothingCommittedIsRefusedByName:
         monkeypatch.setattr("modules.device.load_saved_devices", lambda path: [dict(dev)])
         r = drift_check.run_drift_check("test")
         reason = r["skipped"][0]["reason"]
-        assert reason.startswith("golden refused:") and "golden/r9.cfg" in reason
+        assert reason.startswith("saved config refused:") and "golden/r9.cfg" in reason
 
     def test_the_netbox_import_names_it(self, lab, never):
         from modules.netbox_client import _scan_device_from_golden

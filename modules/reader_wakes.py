@@ -40,6 +40,11 @@ log = logging.getLogger(__name__)
 #: reader -> the invalidation keys of the operations that change its answer, each because it
 #: reads a store those operations write (its `endpoints` name the store).
 WOKEN_BY = {
+    # Activity's bars (the UX fork's step 12b): each network's timeline, which every record
+    # Mercury writes joins: the keys History's own timeline card redraws on, and intent.
+    "activity-days": ("goldens", "intent", "heal_decisions", "deploy_job", "restarts",
+                      "fault_drills", "acknowledgements", "rotation", "device_state",
+                      "inventory", "reveals", "netbox", "ai_calls", "notifications"),
     # committed host_vars at HEAD: an intent commit moves the adjacencies intent implies; a
     # settings change can move the Prometheus it reads.
     "adjacencies": ("intent", "settings"),
@@ -140,6 +145,9 @@ NOT_WOKEN = {
                    "detection (C3330)",
     "loki-labels": "the log store's labels and bounds: the log shipper and Loki's configuration "
                    "change them, never an operation here",
+    "fleet-charts": "the metrics store's CPU, interface errors and traffic over the Overview's "
+                    "ranges: the devices change them, never an operation here; read every 5 "
+                    "minutes (the UX fork's step 10a)",
 }
 
 

@@ -1,6 +1,6 @@
 # Ask in words
 
-On **History › Query › Ask your own › Metrics**, **Ask in words** takes a question as you
+On **Monitoring › Explore › Ask your own › Metrics**, **Ask in words** takes a question as you
 would say it ("input errors per interface, top 5, last 7 days") and fills the metrics
 builder's choices for you: the metric, the devices, the operations, the range. It never writes
 a query you cannot see. The builder forms the query from those choices, as it does from yours,
@@ -12,7 +12,7 @@ in place of yours.
 
 It makes one call to a hosted model (Anthropic's, the model named in the button's hover),
 through {{product}}'s AI gateway: allowed only once hosted AI is allowed on **Settings ›
-Installation › AI (hosted)**, capped, and recorded with who asked.
+AI**, the AI (hosted) card, capped, and recorded with who asked.
 
 The row carries the **AI** mark: hover it for the task, its pinned model and its typical cost per call.
 When hosted AI cannot answer (it is off, no key is set, or today's cap would be crossed), the
@@ -212,7 +212,7 @@ come from Prometheus; nothing is read from or sent to a device.
 
 ## On the logs builder {#logs}
 
-**History › Query › Ask your own › Logs** has the same row, and the same steps fill the logs
+**Monitoring › Explore › Ask your own › Logs** has the same row, and the same steps fill the logs
 builder: `offer` gives the kinds of log Loki holds, its other labels, the events your
 devices' platforms log, each with what it records (a reload, a restart, an interface or line
 protocol going up or down, an OSPF or BGP adjacency changing, a configuration change),

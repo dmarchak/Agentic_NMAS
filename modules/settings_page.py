@@ -96,10 +96,10 @@ def card(list_name: str, group: str, store: dict = None, default_keys=None) -> d
         keys = [group] + [k for k in store["not_applicable"] if k != group]
         decl = next((store["not_applicable"][k] for k in keys if k in store["not_applicable"]),
                     {})
+    # The card's choices are drawn from its `choice` (the UX fork's step 11c: the other two as
+    # links at its foot, its own as Override where the group inherits).
     return _chip(dict(st, kind=STATE_KIND[st["state"]], fields=_fields(list_name, group, store),
-                      declaration=decl, choices=[{"value": c, "words": L.CHOICE_WORDS[c],
-                                                  "on": c == st["choice"]}
-                                                 for c in L.CHOICES]))
+                      declaration=decl))
 
 
 #: A group set nowhere that runs on its built-in values (`runs_on_builtin`), as its chip says
@@ -299,7 +299,11 @@ def one_card(list_name: str, group: str) -> dict:
     from modules import list_settings as L
 
     c = default_card(group) if L.is_default(list_name) else card(list_name, group)
-    return _editing(list_name, group, c)
+    c = _editing(list_name, group, c)
+    if group in tab_groups("integrations"):
+        # Drawn again as its page drew it: an Integrations card keeps its answer and its fold.
+        c["health"] = health(list_name, c, held_health())
+    return c
 
 
 def network_view(list_name: str, tab: str = "integrations") -> dict:
@@ -309,12 +313,12 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     from modules.settings_schema import load_user_settings
 
     tab = tab if tab in dict(TABS) else "integrations"
-    out = {"network": list_name, "tab": tab, "tabs": TABS, "scope": scope_bar(list_name),
+    out = {"network": list_name, "tab": tab, "tabs": TABS,
            "is_default": L.is_default(list_name), "cards": [], "error": ""}
     try:
         if out["is_default"]:
             out["cards"] = [_editing(list_name, g, default_card(g)) for g in tab_groups(tab)]
-            return out
+            return _with_health(out)
         store = L.load(list_name)
     except L.ListSettingsUnreadable as exc:
         out["error"] = str(exc)
@@ -326,7 +330,93 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
                       for g in tab_groups(tab)])
     out["summary"] = _network_summary(list_name, store, tab_groups("integrations"),
                                       default_keys)["parts"]
-    return out
+    return _with_health(out)
+
+
+def _with_health(view: dict) -> dict:
+    """*view* with each Integrations card's answer to "does it work?" (`health`), from the
+    integrations reader's one stored value: no card asks a service while the page draws."""
+    if view["tab"] == "integrations" and view["cards"]:
+        held = held_health()
+        view["cards"] = [dict(c, health=health(view["network"], c, held))
+                         for c in view["cards"]]
+    return view
+
+
+#: Each Integrations card's answer, its words, its chip's kind and its one button's words
+#: (the UX fork's step 11b, board settings-integrations): a service Mercury asks is Connected
+#: or Failing; a group that only configures (Grafana dashboards) is Set; either is Not set up
+#: with nothing to run on.
+HEALTH = {"connected": ("Connected", "ok", "Change"),
+          "failing": ("Failing", "danger", "Fix"),
+          "not_set_up": ("Not set up", "warn", "Set up"),
+          "set": ("Set", "ok", "Change"),
+          "builtin": (BUILTIN_WORDS[:1].upper() + BUILTIN_WORDS[1:], "muted", "Change"),
+          "not_applicable": ("Not applicable", "muted", "Change"),
+          "not_read": ("Not checked yet", "muted", "Change")}
+
+
+def held_health() -> dict:
+    """The integrations reader's last good value for the cards: ``{"value", "at", "why"}``,
+    *value* None (and *why* said) when none is stored or it cannot be read."""
+    from modules import reader_job
+    from modules.readers import integration_health
+
+    got = reader_job.read_cached(integration_health.READER.name)
+    good = (got.get("doc") or {}).get("last_good") or {}
+    if got["state"] != "ok" or not good:
+        return {"value": None, "at": None,
+                "why": got.get("why") or "Mercury has not checked it yet"}
+    return {"value": good.get("value") or {}, "at": good.get("value_at"), "why": ""}
+
+
+def health(list_name: str, c: dict, held: dict) -> dict:
+    """Whether the integration *c* configures works for *list_name*: ``{"state", "words",
+    "kind", "button", "why", "at"}``. Read from *held* (`held_health`), the reader's probe of
+    the configuration this network uses (`integration_groups.group_id`: Default's, or its
+    own), with the values it reads now (`integration_groups.fingerprint`); a configuration
+    set or changed since the last probe is Not checked yet, never a guess."""
+    from modules import integration_groups as IG
+
+    def out(state, why="", at=None):
+        words, kind, button = HEALTH[state]
+        return {"state": state, "words": words, "kind": kind, "button": button, "why": why,
+                "at": at}
+
+    group = c["group"]
+    if c["state"] == "not_applicable":
+        return out("not_applicable")
+    cls = integration_for(group)
+    name = cls.name if cls is not None else None
+    if name is None:
+        if c["state"] in ("own", "inherited"):
+            return out("set")
+        return out("builtin" if c.get("builtin") else "not_set_up")
+    if not IG.configured(group, list_name):
+        return out("not_set_up")
+    value = held["value"]
+    if value is None:
+        return out("not_read", held["why"])
+    gid = IG.group_id(group, list_name)
+    if gid == IG.DEFAULT_GROUP:
+        item = next((i for i in value.get("integrations") or [] if i.get("name") == name), None)
+    else:
+        item = ((value.get("configs") or {}).get(name) or {}).get(gid)
+    if item is None:
+        return out("not_read", value.get("configs_error") or
+                   "it was set after Mercury's last check; Mercury checks every minute")
+    if item.get("values") != IG.fingerprint(group, list_name):
+        # The check was of other values (changed since, or not recorded): never shown as
+        # these values' answer.
+        return out("not_read", "its values changed after Mercury's last check; Mercury "
+                               "checks every minute")
+    if item["state"] == "up":
+        return out("connected", at=held["at"])
+    if item["state"] == "not_configured":
+        return out("not_set_up")
+    return out("failing", item.get("message") or (
+        "it refuses its credential" if item["state"] == "refused" else "it does not answer"),
+        at=held["at"])
 
 
 

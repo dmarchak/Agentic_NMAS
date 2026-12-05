@@ -178,6 +178,11 @@ a { color: var(--accent); }
 .nav-todays { margin-left: auto; font-size: 11px; color: var(--side-ink-2); white-space: nowrap; }  /* C569: a sidebar item that opens today's page says so */
 .nav-off { opacity: .6; cursor: default; }  /* C633: a screen not built yet says so, and goes nowhere */
 .v2-failure { max-width: 720px; margin: 48px auto; padding: 0 16px; }
+/* C4452 (docs/UX_FORK.md): a destination's pages, drawn beneath it while it is the active one.
+   The destination that holds the page shows it is open without the accent bar, which marks the
+   page itself. */
+.nav-item.open { color: var(--side-strong); font-weight: 600; }
+.nav-sub { padding: 4px 10px 4px 38px; font-size: 13px; }
 .nav-head { padding: 18px 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: var(--side-ink-2); font-weight: 600; }
 .nav-rule { height: 1px; background: var(--side-rule); margin: 8px 6px; }
 .sidebar .grow { min-height: 12px; }
@@ -623,6 +628,25 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spa
 .inc-row-sub, .inc-row-when { font-size: 12.5px; }
 .inc-row-when { white-space: nowrap; }
 .inc-more, .inc-list-note { margin: 6px 0 0; font-size: 12.5px; }
+/* The queue beside the case (the UX fork's step 9b, board incident-queue): the list on the
+   left, the chosen case on the right, held in view while the queue scrolls; under 1100px the
+   list alone, a row opening the case's own page (nmas_v2.js, `casePressed`). */
+.inc-case { display: none; }
+.inc-case-own { margin: 0 0 8px; font-size: 13px; text-align: right; }
+.inc-case-none { margin: 0; padding: 40px 20px; text-align: center; background: var(--surface);
+  border: 1px dashed var(--line); border-radius: var(--r-card); }
+.inc-row.is-case { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 8px; }
+@media (min-width: 1100px) {
+  .inc-split { display: grid; grid-template-columns: minmax(380px, 2fr) minmax(0, 3fr);
+    gap: 16px; align-items: start; }
+  .inc-case { display: block; position: sticky; top: 72px; max-height: calc(100vh - 88px);
+    overflow-y: auto; min-width: 0; }
+  .inc-split .inc-row { grid-template-columns: 120px minmax(0, 1fr); }
+  .inc-split .inc-row-when { grid-column: 2; }
+  /* The case's heading under the page's own: its page draws it at 30px as the page's title. */
+  .inc-case #inc-bluf h1.simple-title { font-size: 22px; }
+}
 @media (max-width: 640px) {
   .inc-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .inc-row-when { white-space: normal; }
@@ -888,6 +912,48 @@ button.menu-item { border: none; background: none; font: inherit; text-align: le
 .menu-item .tick { width: 14px; visibility: hidden; }
 .menu-item.on .tick { visibility: visible; }
 .theme-menu { min-width: 200px; }
+
+/* ---- C4452 (docs/UX_FORK.md step 2): the top bar's Status and You ---- */
+/* Status: one dot for the live connection, the integrations, self-healing in Auto and Update
+   available, which are drawn in its menu. The dot takes the worst of what they draw: later
+   rules win (each :has argument inside :where, so every rule weighs the same), so they run
+   from the mildest to the worst. */
+.sysstat > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 11px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; color: var(--ink-2); }
+.sysstat > summary::-webkit-details-marker { display: none; }
+.sysstat[open] > summary { box-shadow: 0 0 0 2px var(--accent-soft); }
+.sysstat:not([open]) .status-menu { display: none; }
+.status-dot { width: 9px; height: 9px; border-radius: 5px; background: var(--ink-3); flex-shrink: 0; }
+.sysstat:has(:where(.live[data-live="connected"])) .status-dot { background: var(--ok); }
+.sysstat:has(:where(.update-pill)) .status-dot { background: var(--accent); }
+.sysstat:has(:where(.strip-item.warn)) .status-dot, .sysstat:has(:where(.heal-auto-chip)) .status-dot { background: var(--warn); }
+.sysstat:has(:where(.live[data-live="disconnected"])) .status-dot, .sysstat:has(:where(.live[data-live="silent"])) .status-dot,
+.sysstat:has(:where(.live[data-live="failed"])) .status-dot { background: var(--danger); }
+.status-menu { width: 360px; max-width: calc(100vw - 32px); padding: 10px 14px; display: flex; flex-direction: column;
+  gap: 10px; white-space: normal; }
+.status-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 13px; }
+.status-name { color: var(--ink-3); flex-shrink: 0; }
+.status-line:has(> .heal-auto-slot:empty), .status-line:has(> .update-slot:empty) { display: none; }
+/* In the menu there is room: every item says its words, whatever the bar's width hides. */
+.status-menu .strip { color: var(--ink-2); min-width: 0; }
+.status-menu .strip-words, .status-menu .update-pill .strip-words, .status-menu .live-word { display: inline; }
+.status-menu .heal-auto-words { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+.status-menu .heal-auto-short { display: none; }
+/* You: the name chip and the theme in its menu. */
+.you { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.you-btn { display: inline-flex; align-items: center; gap: 2px; border: none; background: transparent; color: inherit;
+  padding: 2px; border-radius: 16px; cursor: pointer; min-width: 0; font: inherit; }
+.you-btn:hover { background: var(--accent-soft); }
+.topbar > .you { flex-shrink: 1; min-width: 28px; }
+.you > .who, .you-btn, .you-btn > .who { min-width: 0; flex-shrink: 1; }
+@media (max-width: 860px) {
+  .sysstat > summary { border-color: var(--side-rule); color: var(--side-strong); }
+  .sysstat .status-menu { position: fixed; top: 52px; left: 16px; right: 16px; width: auto; max-width: none; }
+}
+@media (max-width: 640px) {
+  .status-word { display: none; }
+  .sysstat > summary { padding: 6px 8px; }
+}
 .menu-item.off:hover { background: none; }
 .menu-why { display: block; font-size: 11px; color: var(--ink-3); }
 button.who { border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; }
@@ -987,8 +1053,74 @@ a.att-filt.on b { color: var(--accent-ink); }
 .att-ops dd { margin: 0; overflow-wrap: anywhere; }
 .att-members { margin: 2px 0 0; padding-left: 18px; font-size: 12px; }
 .att-grp-head { margin: 0; cursor: default; }
-.att-mercury { font-size: 12.5px; overflow-wrap: anywhere; }
-.att-mercury > li { margin: 4px 0; }
+/* The UX fork's step 5a (C4452; board system-health A): Home's one line about Mercury itself,
+   under the list, its link in the danger colour while one of its items is critical. */
+.att-mercury-line { margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line);
+  font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.att-mercury-line .ico { flex: none; }
+.att-mercury-danger a, .att-mercury-danger .danger-text { color: var(--danger); font-weight: 600; }
+.att-mercury-warning .ico { color: var(--warn); }
+/* The UX fork's step 5b (C4452; board home-tiles): Home's four health tiles, four across, two
+   by two at phone width; colour only where a person acts (a left edge and the value). */
+.home-tiles { margin: 0 0 18px; }
+.home-tiles-head { margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+.home-tiles-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .home-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.home-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--ink); text-decoration: none; min-width: 0; }
+.home-tile:hover { background: var(--hover); }
+.home-tile-label { font-size: 12px; color: var(--ink-2); }
+.home-tile-value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.home-tile-of { font-size: 14px; font-weight: 400; color: var(--ink-2); }
+.home-tile-sub { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.home-tile-danger { border-left: 4px solid var(--danger); }
+.home-tile-danger .home-tile-value { color: var(--danger); }
+.home-tile-warning { border-left: 4px solid var(--warn-mark); }
+.home-tile-warning .home-tile-value { color: var(--warn); }
+.home-tile-unread .home-tile-value { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+/* Step 5d (board availability-strip): each device's last 24 hours, a cell an hour; a name
+   column and the cells filling the rest, narrower cells at phone width. */
+.home-strip { margin: 12px 0 0; }
+.home-strip-head { margin: 0 0 6px; font-size: 12px; color: var(--ink-2); display: flex;
+  flex-wrap: wrap; gap: 4px 12px; }
+.home-strip-key { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.home-strip-key .strip-cell { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
+.home-strip-rows { list-style: none; margin: 0; padding: 0; }
+.home-strip-rows li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px;
+  align-items: center; padding: 2px 0; }
+.home-strip-host { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-strip-cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.strip-cell { display: inline-block; height: 14px; border-radius: 2px; background: var(--line); }
+.strip-ok { background: var(--ok); }
+.strip-missed { background: var(--warn-mark); }
+.strip-down { background: var(--danger); }
+.strip-none { background: var(--line); }
+.home-strip-axis { display: flex; justify-content: space-between; margin: 2px 0 0 128px;
+  font-size: 11px; color: var(--ink-3); }
+.home-strip-more { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }
+/* Step 6 (board setup-checklist): the first-run checklist above the tiles, each step a mark
+   (done, to do, not read), its link and why. */
+.setup-list { margin: 0 0 14px; padding: 12px 16px; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+.setup-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; }
+.setup-head h2 { font-size: 16px; margin: 0; }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  gap: 6px; }
+.setup-step { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.setup-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.setup-what { font-weight: 600; }
+.setup-why { color: var(--ink-2); overflow-wrap: anywhere; }
+.setup-mark { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%;
+  border: 2px solid var(--line); box-sizing: border-box; }
+.setup-done .setup-mark { background: var(--ok); border-color: var(--ok); }
+.setup-done .setup-what a { color: var(--ink-2); font-weight: 400; }
+.setup-unread .setup-mark { border-color: var(--warn-mark); }
+@media (max-width: 720px) {
+  .home-strip-rows li { grid-template-columns: 72px minmax(0, 1fr); }
+  .home-strip-cells { gap: 1px; }
+  .home-strip-axis { margin-left: 80px; }
+}
 .att-also { margin: 0; font-size: 12px; color: var(--ink-2); }
 .att-meta { margin: 0; font-size: 12px; color: var(--ink-2); display: flow-root; }
 /* Run the check again never moves when its own answer appears (C3401; docs/UI_RULES.md, "No
@@ -1436,6 +1568,31 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 /* The kinds one click away (the operator's walk, 2026-10-18, B): wraps at phone width, never
    a horizontal scroll. */
 .seg.hist-quick { flex-wrap: wrap; max-width: 100%; margin: 0 0 12px; }
+/* The UX fork's step 12b (board activity-days): Activity's bars, a day each over the last 14,
+   the part that went wrong red at its foot; a bar opens the list at its day. */
+.act-days { margin: 0 0 12px; }
+.act-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.act-head h2 { margin: 0; font-size: 15px; }
+.act-age { margin-left: auto; }
+.act-bars { display: flex; align-items: stretch; gap: 6px; }
+.act-bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink-3); border-radius: 4px; padding: 2px; }
+.act-bar svg { display: block; width: 100%; height: 88px; border-bottom: 1px solid var(--line); }
+.act-bar:hover, .act-bar:focus-visible { background: var(--accent-soft); }
+.act-bar.on { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--accent); }
+.act-n { fill: var(--accent); opacity: .55; }
+.act-bad { fill: var(--danger); }
+.act-zero { fill: var(--line); }
+.act-day { font-size: 11px; text-align: center; white-space: nowrap; }
+.act-key { margin: 8px 0 0; }
+.act-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 8px; }
+.act-sw:first-child { margin-left: 0; }
+.act-sw-n { background: var(--accent); opacity: .55; }
+.act-sw-bad { background: var(--danger); }
+@media (max-width: 700px) {
+  .act-bars { gap: 3px; }
+  .act-bar svg { height: 64px; }
+  .act-bar:nth-child(even):not(:last-child) .act-day { visibility: hidden; }
+}
 .hist-head, .hist-sum { display: grid; gap: 12px; align-items: baseline; grid-template-columns: var(--cols); }
 .hist-head { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 8px 0;
   border-bottom: 1px solid var(--line); }
@@ -1979,6 +2136,14 @@ button.menu-item[disabled]:hover { background: none; }
 .ifa-table { font-size: 13px; }
 .ifa-table td:first-child { white-space: nowrap; }
 .ifa-acts .op-act { display: inline-flex; margin: 0 4px 4px 0; }
+/* The admin state as one switch (the UX fork's step 8c, board device-config D): the side intent
+   declares pressed and inert, the other a button previewing THE plan that sets it. */
+.ifa-admin { white-space: nowrap; }
+.ifa-switch { vertical-align: middle; }
+.ifa-switch .seg-btn { font: inherit; font-size: 12.5px; padding: 3px 10px; border-top: 0; border-right: 0; border-bottom: 0; }
+.ifa-switch button.seg-btn { background: none; color: var(--accent-ink); cursor: pointer; }
+.ifa-switch button.seg-btn:hover { background: var(--accent-soft); }
+.ifa-switch button.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ifa-slot > td:empty { display: none; }
 .ifa-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
 .ifa-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
@@ -2004,6 +2169,16 @@ button.menu-item[disabled]:hover { background: none; }
 .il-values { margin: 8px 0 10px; font-size: 13px; }
 .il-values td:first-child { white-space: nowrap; }
 .il-refs { font-size: 13px; }
+/* The UX fork's step 12e (board configuration-stack): the layers as a stack, a band per rank,
+   the device last; a value's reach opens to who gets it and who overrides it. */
+.il-band { border-left: 3px solid var(--line); padding: 2px 0 2px 8px; }
+.il-band.il-dev { border-left-color: var(--accent); }
+.il-rank { margin: 2px 0; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600; }
+.il-none { margin: 2px 10px; font-size: 12px; color: var(--ink-3); }
+.il-then { margin: 2px 0 2px 6px; font-size: 11px; color: var(--ink-3); }
+.il-reach > summary { cursor: pointer; }
+.il-who { margin: 6px 0 0; font-size: 12.5px; }
 @media (max-width: 760px) { .il-grid { grid-template-columns: 1fr; } }
 /* A layer change's plan (board FC4, C2283): the layer now and after side by side. */
 .fc-layer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -2131,6 +2306,13 @@ select { max-width: 100%; }
   font-size: 13px; }
 .op-gates li { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .op-gates .badge { justify-content: center; }
+/* The fork's step 4 (C4452): what an operation acts on and its checks, folded under Details;
+   the summary is the checks' count, a failing count in the danger colour. */
+.op-details details > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.op-details details[open] > summary { margin-bottom: 4px; }
+.op-details .op-details-fail { color: var(--danger); font-weight: 600; }
+.op-details .op-sub { margin: 10px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600; }
 /* C506 phase 3: the three declarations, each a disclosure under Expected effects; the open one
    lays its fields out under the row of choices. */
 .op-declare { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 4px 0 8px; }
@@ -2255,12 +2437,47 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .scope-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: var(--r); text-decoration: none; color: var(--ink); }
 .scope-row:hover, .scope-row:focus-visible { background: var(--hover); }
 .scope-row small { color: var(--ink-2); font-size: 12px; }
+/* Settings' side menu (the UX fork's step 11a, board settings-menu): beside every Settings
+   page, two groups; on a phone its items wrap above the page. */
+.set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.set-main { min-width: 0; }
+.set-menu { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.set-menu-h { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.set-menu-h:first-child { margin-top: 0; }
+.set-menu-net { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px 6px; }
+.set-menu-net .scope-pick[open] { flex-basis: 100%; }
+.set-menu-net .scope-pick[open] > .scope-menu { position: static; width: auto; max-width: none; margin-top: 6px; }
+.set-menu-group { display: flex; flex-direction: column; gap: 2px; }
+.set-menu-i { display: block; padding: 6px 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.set-menu-i:hover, .set-menu-i:focus-visible { background: var(--hover); color: var(--ink); }
+.set-menu-i.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 900px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-menu { position: static; }
+  .set-menu-group { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .set-menu-i { border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; }
+}
 .banner-mode { align-items: center; flex-wrap: wrap; }
 .set-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 12px; }
 .set-card { display: flex; flex-direction: column; gap: 10px; }
 .set-card-done { border-color: var(--ok); }
-.set-choice { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.set-choice .seg-btn { cursor: pointer; }
+/* The UX fork's step 11b (board settings-integrations): an Integrations card is one line, its
+   answer and one button; the switch and fields open under it. */
+.set-fold > summary { list-style: none; cursor: pointer; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold-head h2 { flex-grow: 0; }
+.set-from { color: var(--ink-2); font-size: 13px; flex-grow: 1; }
+.set-fold-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.set-fold-open { display: none; }
+.set-fold[open] .set-fold-open { display: inline; }
+.set-fold[open] .set-fold-shut { display: none; }
+.set-why { flex-basis: 100%; color: var(--danger); font-size: 13px; }
+.set-why.muted { color: var(--ink-2); }
+.set-fold[open] > summary { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.set-fold > :not(summary) + :not(summary) { margin-top: 10px; }
+/* The UX fork's step 11c: the group's other choices, links at the card's foot. */
+.set-other { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.set-over { font-size: 12px; white-space: nowrap; }
 .set-origin { font-size: 11.5px; color: var(--ink-3); }
 /* A setting's one-line description (`_macros.setting_desc`): its own line under the setting,
    in the secondary ink, above the state notes in the tertiary one. */
@@ -2289,6 +2506,11 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .in-usd.in-usd > input { padding-left: 20px; }
 .ai-cap .in-usd { width: 140px; }
 .set-form-note { grid-column: 1 / -1; margin: 4px 0 0; }
+/* Inside an operation card the form sits in the part's second column, beside its heading: each
+   label over its field there, so a field keeps the column's width (the UX fork's step 11c: under
+   Settings' side menu, a preview's fields were a few characters wide). */
+.op-part .set-form { grid-template-columns: minmax(0, 1fr); gap: 4px 12px; }
+.op-part .set-form > label:not(:first-child) { margin-top: 8px; }
 /* A heading, a paragraph or a notice in a form spans both columns. In one cell it took the
    label column and moved every label beside the next pair's field: the read-only account's
    form drew "Account name" beside its heading and "Password" beside the name field (the
@@ -2352,6 +2574,13 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .set-found > li { padding: 7px 0; border-bottom: 1px solid var(--line-2); }
 .set-found a { font-weight: 600; }
 .set-found-where { font-size: 13px; color: var(--ink-3); }
+/* Platforms: each select takes its column's width, never its longest option's, so the map
+   fits its card beside Settings' side menu (the fork's step 11a): at 1366 px on CI's fonts the
+   Remove button ended 11 px past the card. */
+.set-maps { table-layout: fixed; width: 100%; }
+.set-maps th:first-child { width: 22%; }
+.set-maps th:last-child { width: 132px; }
+.set-maps select, .set-maps input[type=text] { width: 100%; min-width: 0; box-sizing: border-box; }
 /* F4, Platforms and roles: a map row of controls stacks into a two-column grid on a narrow
    screen, so no select or button runs past its card. */
 @media (max-width: 720px) {
@@ -2499,6 +2728,17 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 /* Show commands (C548, boards B to E, signed off 2026-10-08). */
 .sc-pick, .sc-result, .sc-runs { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
 .sc-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* The UX fork's step 12d (board run-grid): the answers as a grid, a row per answer pattern;
+   a differing cell marked only once a person chose a reference. */
+.sc-grid th, .sc-grid td { vertical-align: top; }
+.sc-grid thead th { white-space: nowrap; }
+.sc-grid .sc-counts { white-space: normal; font-weight: 400; }
+.sc-gdevs { font-weight: 500; min-width: 120px; }
+.sc-gcell { min-width: 140px; }
+.sc-gcell.sc-gdiff { background: var(--warn-soft); }
+.sc-gopen > summary { cursor: pointer; white-space: nowrap; }
+.sc-gopen[open] .ask-pre { margin-top: 6px; max-width: 60ch; max-height: 320px; overflow: auto; }
+.sc-gkey, .sc-gmore { margin: 0; }
 .sc-hd h2, .sc-h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .sc-form { display: flex; flex-direction: column; }
 .sc-part { padding: 12px 0; border-top: 1px solid var(--line-2); display: grid;
@@ -2839,6 +3079,50 @@ a.topo-ent:hover { background: var(--hover); }
 .topo-sheet { display: none; }
 .topo-foot { margin: 0; }
 .topo-link { font-size: 12.5px; }
+/* The UX fork's step 12a (board map-canvas): a drawn map fills the page and everything else
+   floats over it. The legend and how to move the map are ? (a popover), the drawing's settings
+   are View, the zoom and the minimap sit in the map's bottom corners, and what needs attention is
+   a drawer at the right that closes (`topo-drawer-t`, kept as the person left it). The phone
+   keeps its tabs (below). */
+.topo-helpform { flex-direction: column; align-items: flex-start; gap: 8px; width: min(440px, calc(100vw - 32px)); }
+.topo-helpform .topo-legend { border-top: 0; padding: 0; }
+.topo-helpform .topo-how, .topo-helpform p { margin: 0; }
+.topo-mini-view { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 2;
+  vector-effect: non-scaling-stroke; }
+.topo-drawer-t > summary { list-style: none; cursor: pointer; }
+.topo-drawer-t > summary::-webkit-details-marker { display: none; }
+.topo-drawer-t[open] .topo-drawer-shut, .topo-drawer-t:not([open]) .topo-drawer-open { display: none; }
+@media (min-width: 701px) {
+  .main:has(> #topo.topo-canvas) { padding: 0; gap: 0; }
+  .topo-canvas { position: relative; height: calc(100vh - 57px); min-height: 480px; overflow: hidden; }
+  .topo-canvas > .topo-float { position: absolute; z-index: 7; top: 12px; left: 12px; display: flex;
+    flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 408px); }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) > .topo-float { max-width: calc(100% - 210px); }
+  .topo-canvas .topo-head, .topo-canvas .topo-tools { background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-card); box-shadow: var(--shadow); padding: 6px 10px; gap: 6px 8px; }
+  .topo-canvas .topo-head h1 { font-size: 16px; }
+  .topo-canvas .topo-find input { width: 200px; padding: 4px 8px; }
+  .topo-canvas > .topo-float > .notice, .topo-canvas > .topo-float > .topo-cov { box-shadow: var(--shadow); }
+  .topo-canvas > .topo-float > .topo-panel { max-height: 50vh; overflow: auto; box-shadow: var(--shadow); }
+  /* The map runs to the drawer's edge while it is open, so nothing on it is under the drawer. */
+  .topo-canvas > .topo-body { position: absolute; inset: 0 396px 0 0; display: block; }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) > .topo-body { right: 0; }
+  .topo-canvas .topo-pane-map, .topo-canvas .topo-mapbox, .topo-canvas .topo-scroll { height: 100%; }
+  .topo-canvas .topo-mapbox { position: relative; border: 0; border-radius: 0; }
+  /* The drawer is drawn in the strip the map leaves it (the map's box ends 396 px from the right). */
+  .topo-canvas .topo-aside { position: absolute; z-index: 6; top: 54px; right: -384px; bottom: 12px; width: 372px;
+    overflow: auto; }
+  .topo-canvas .topo-aside > .topo-panel { box-shadow: var(--shadow); }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) .topo-aside { display: none; }
+  .topo-canvas > .topo-drawer-t { position: absolute; z-index: 7; top: 12px; right: 12px; }
+  .topo-canvas > .topo-drawer-t > summary { box-shadow: var(--shadow); }
+  .topo-canvas .topo-zoom { position: absolute; z-index: 5; left: 12px; bottom: 12px; background: var(--surface);
+    box-shadow: var(--shadow); }
+  .topo-canvas .topo-minimap { position: absolute; z-index: 5; bottom: 12px; right: 12px; width: 180px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow);
+    padding: 4px; }
+  .topo-canvas .topo-minimap .topo-mini { display: block; height: 110px; border: 0; }
+}
 @media (max-width: 700px) {
   /* The phone (board TopoPhone): Attention, Devices and Map as tabs, Attention first; Ports off
      by default; the selected link as a sheet at the bottom. */
@@ -2900,6 +3184,18 @@ a.topo-ent:hover { background: var(--hover); }
 .lt-counts strong { font-size: 20px; font-weight: 600; }
 .lt-came { background: var(--accent-soft); }
 .lt-older { margin: 0; }
+/* Monitoring › Logs (10c, board monitoring-logs): the window's minutes as stacked bars, each a
+   link to its minute; the axis under them. */
+.lt-minutes { display: flex; flex-direction: column; gap: 4px; }
+.lt-bars { width: 100%; height: 64px; display: block; }
+.lt-bar .lt-bg { fill: var(--surface-2); }
+.lt-bar .lt-o { fill: var(--ink-3); }
+.lt-bar .lt-w { fill: var(--warn); }
+.lt-bar .lt-e { fill: var(--danger); }
+.lt-bar:hover .lt-bg, .lt-bar:focus-visible .lt-bg, .lt-bar.on .lt-bg { fill: var(--accent-soft); }
+.lt-bar.on .lt-bg { stroke: var(--accent); stroke-width: 1; }
+.lt-axis { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
+@media (max-width: 640px) { .lt-axis .muted { display: none; } }
 .lg-crumb { font-size: 13px; color: var(--ink-3); }
 .lg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .lg-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
@@ -3043,7 +3339,35 @@ a.topo-ent:hover { background: var(--hover); }
 .dh-refuse p { margin: 0; }
 .dh-acts { white-space: nowrap; }
 .dh-acts .btn + .btn { margin-left: 6px; }
+/* The UX fork's step 12c (board dhcp-bars): a line per subnet, its bar of the pool in use, the
+   count; red only when the pool is full. It opens to the subnet's own panel. */
+.dh-key { margin: 0; }
+.dh-subs { display: flex; flex-direction: column; border-top: 1px solid var(--line-2); }
+.dh-subrow { border-bottom: 1px solid var(--line-2); }
+.dh-subsum { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 2fr) minmax(110px, auto) auto;
+  gap: 8px 16px; align-items: center; padding: 9px 4px; cursor: pointer; list-style: none; }
+.dh-subsum::-webkit-details-marker { display: none; }
+.dh-subsum::before { content: "▸"; color: var(--ink-3); position: absolute; margin-left: -14px; }
+.dh-subrow[open] > .dh-subsum::before { content: "▾"; }
+.dh-subrow { position: relative; padding-left: 14px; }
+.dh-subsum:hover { background: var(--hover); }
+.dh-bar svg { display: block; width: 100%; height: 10px; border-radius: 3px; overflow: hidden; }
+.dh-bar-track { fill: var(--line-2); }
+.dh-bar-fill { fill: var(--accent); }
+.dh-full .dh-bar-fill { fill: var(--danger); }
+.dh-used { font-size: 13px; white-space: nowrap; }
+.dh-full-words { color: var(--danger); font-weight: 600; }
+.dh-subsum .dh-acts { justify-self: end; }
+.dh-subpanel { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 4px 12px;
+  padding: 10px 12px; background: var(--surface-2); border-radius: 6px; font-size: 13px; }
+.dh-subpanel dt { color: var(--ink-3); }
+.dh-subpanel dd { margin: 0; }
 @media (max-width: 700px) {
+  .dh-subsum { grid-template-columns: 1fr auto; }
+  .dh-subsum .dh-bar, .dh-subsum .dh-nobar { grid-column: 1 / -1; grid-row: 2; }
+  .dh-subsum .dh-acts { grid-column: 1 / -1; justify-self: start; }
+  .dh-subpanel { grid-template-columns: 1fr; gap: 2px; }
+  .dh-subpanel dd { margin-bottom: 6px; }
   .dh-find input { min-width: 0; width: 100%; }
   .dh-find select { width: 100%; }
   .dh-fields { grid-template-columns: 1fr 1fr; }
@@ -3183,6 +3507,30 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 .lq-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
 .lq-top .faint { font-size: 12.5px; }
 .lq-panel { border: none; padding: 0; background: var(--surface-2); }
+/* Monitoring › Overview (the UX fork's step 10a, board monitoring-overview): one range, a grid
+   of small charts, each with its age; one column on a phone. */
+.mo-body { display: flex; flex-direction: column; gap: 12px; }
+.mo-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mo-gap { font-size: 13px; }
+.mo-gap b { color: var(--warn); }
+.mo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mo-card { display: flex; flex-direction: column; gap: 8px; }
+.mo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mo-head h2 { font-size: 15px; margin: 0; }
+.mo-head .faint { font-size: 12px; }
+.mo-panel { border: none; padding: 0; background: var(--surface-2); }
+.mo-legend { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+@media (max-width: 640px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Monitoring › Explore's sentence (10b, board monitoring-explore): the builder's choices read
+   back, each slot opening its row; stacked on a phone. */
+.pq-sentence { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 17px; }
+.pq-word { color: var(--ink-2); }
+.pq-slot { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink);
+  border-radius: var(--r); padding: 3px 10px; font-weight: 600; text-decoration: none; }
+.pq-slot.faint { border-style: dashed; font-weight: 500; }
+.pq-slot:hover, .pq-slot:focus-visible { background: var(--accent); color: var(--surface); }
+.lq-row:target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r); }
+@media (max-width: 640px) { .pq-sentence { flex-direction: column; align-items: stretch; font-size: 15px; } }
 .lq-pick { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
 .lq-pick[hidden] { display: none; }
@@ -4260,6 +4608,26 @@ h1.simple-title { font-size: 22px; }
 .inc-life-words { display: block; font-size: 12px; color: var(--ink-3); line-height: 1.3;
   margin-top: 2px; overflow-wrap: anywhere; }
 .inc-life-skip .inc-life-name, .inc-life-skip .inc-life-words { color: var(--ink-3); }
+/* The progress rail under an incident's title (the UX fork's step 9a, board incident-rail): the
+   same stages in one row, done in the ok colour, the current one in the accent, a failed one in
+   danger, the rest grey; the line into a stage green only once that stage is done. */
+.inc-progress { display: flex; list-style: none; margin: 4px 0 8px; padding: 0; }
+.inc-progress-step { flex: 1 1 0; min-width: 0; position: relative; padding-top: 20px;
+  text-align: center; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.inc-progress-step::before { content: ""; position: absolute; top: 5px; left: 50%; z-index: 1;
+  width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--surface);
+  border: 2px solid var(--line); box-sizing: border-box; }
+.inc-progress-step::after { content: ""; position: absolute; top: 10px; left: -50%; width: 100%;
+  height: 2px; background: var(--line); }
+.inc-progress-step:first-child::after { display: none; }
+.inc-progress-done::before { background: var(--ok); border-color: var(--ok); }
+.inc-progress-done::after { background: var(--ok); }
+.inc-progress-now { color: var(--ink); font-weight: 600; }
+.inc-progress-now::before { background: var(--accent); border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.inc-progress-failed { color: var(--danger); font-weight: 600; }
+.inc-progress-failed::before { background: var(--danger); border-color: var(--danger); }
+@media (max-width: 640px) { .inc-progress-step { font-size: 11px; } }
 .inc-story-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px;
   align-items: start; }
 .inc-story-main > .card, .inc-rail > .card { margin-bottom: 14px; }
@@ -4325,4 +4693,84 @@ h1.simple-title { font-size: 22px; }
 .inc-autonomy[data-autonomy="AI + approval"] { border-color: var(--ai); color: var(--ai); }
 @media (max-width: 700px) {
   .inc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The UX fork's step 7a (board device-header): a device's three health tiles across the
+   Overview under its sentence, Home's tiles' look; the Reachable tile's 24 cells as Home's
+   strip draws them. The two everyday actions as buttons beside More. */
+.overview-doc > .dev-health { grid-column: 1 / -1; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .overview-doc > .dev-health { grid-template-columns: minmax(0, 1fr); } }
+.dev-health .home-tile-value { font-size: 17px; }
+.dev-health-cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px;
+  margin: 4px 0 0; }
+.dev-health-cells .strip-cell { height: 12px; }
+.dev-health-axis { display: flex; justify-content: space-between; font-size: 11px;
+  color: var(--ink-3); }
+.page-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The buttons carry their help in words (a control outside any card or menu), so a device's
+   actions take their own row under its name, one line on a desktop. */
+.dev-head { flex-wrap: wrap; row-gap: 10px; }
+.dev-head > .page-title { flex: 1 1 100%; }
+/* Steps 7b and 7c (board device-header, D): Activity's two views as a smaller tab row inside
+   its card; the command bar at the foot of every view. */
+.subtabs { margin: 0 0 10px; font-size: 13px; border-bottom: 0; }
+.cmd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0;
+  padding: 10px 0 0; border-top: 1px solid var(--line); }
+.cmd-bar-label { font-size: 13px; color: var(--ink-2); }
+.cmd-bar-input { flex: 1 1 240px; min-width: 0; }
+.cmd-bar-card { color: var(--ink-2); white-space: nowrap; }
+/* Step 7d (board device-op): an operation's card over the page, the tab behind it dimmed and
+   left as it was. Above the top bar, the menus and the phone's sidebar; under the manual's side
+   panel (60), which opens beside it. A click on the dimmed page does nothing. */
+.op-layer { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center;
+  align-items: flex-start; padding: 48px 16px 16px; background: var(--scrim); overflow-y: auto;
+  overscroll-behavior: contain; }
+.op-layer[hidden] { display: none; }
+.op-layer-body { width: min(60rem, 100%); }
+.op-layer-body > .op-card { box-shadow: var(--shadow); margin: 0; }body.op-open { overflow: hidden; }
+/* Step 8a (board device-config): committed intent as sections, the list beside the chosen
+   one; on a phone the list is a row of chips above it. */
+.intent-views { margin: 12px 0 8px; }
+.intent-secs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px;
+  align-items: start; }
+.intent-sec-list { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.intent-sec-link { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px;
+  border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.intent-sec-link:hover { background: var(--hover); color: var(--ink); }
+.intent-sec-link.on { background: var(--muted-soft); color: var(--ink); font-weight: 600; }
+.intent-sec-link.is-empty { color: var(--ink-3); }
+.intent-sec-count { color: var(--ink-3); font-weight: 400; }
+.intent-sec-h { margin: 0 0 8px; font-size: 15px; }
+.intent-sec-items { margin: 0; padding-left: 18px; }
+.intent-sec .table-scroll { max-width: 100%; overflow-x: auto; }
+/* A wide section scrolls sideways; its cells never break inside a name or an address. */
+.intent-sec .table-scroll .intent-sec-table td { white-space: nowrap; }
+/* Step 8c (board device-config E): a plain value as a field, an edited one marked until it is
+   previewed or discarded; the tray under the sections, kept in view at the page's foot. */
+.intent-field { font: inherit; font-size: 13px; min-width: 8ch; width: 100%; padding: 3px 6px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); }
+.intent-field.is-number { width: 9ch; min-width: 9ch; }
+/* In a table a field is as wide as its column lets it, which cut a description to its last
+   eleven characters (measured at 1280): text fields keep room for a sentence; the table
+   scrolls sideways. */
+.intent-sec-table input.intent-field:not(.is-number) { min-width: 22ch; }
+.intent-field.is-changed { border-color: var(--warn-line); background: var(--warn-soft); }
+.intent-tray { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 12px;
+  align-items: center; justify-content: space-between; margin-top: 12px; padding: 8px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.intent-tray[hidden] { display: none; }
+/* While the tray shows, nothing scrolled or tabbed to ends under it (a link at the foot of the
+   section list was covered, measured in Firefox at 1280 x 1000). */
+html:has(.intent-tray:not([hidden])) { scroll-padding-bottom: 96px; }
+.intent-tray-said { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.intent-tray-acts { display: inline-flex; gap: 8px; align-items: center; }
+.intent-tray-plan { margin-top: 12px; }
+@media (max-width: 640px) {
+  .intent-secs { grid-template-columns: minmax(0, 1fr); }
+  .intent-sec-list { flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .op-layer { padding: 0; }
+  .op-layer-body { min-height: 100%; background: var(--surface); }
+  .op-layer-body > .op-card { border: 0; border-radius: 0; box-shadow: none; }
 }

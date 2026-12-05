@@ -54,7 +54,7 @@
     <li><strong>First-boot config:</strong> the management plane only (hostname, the one-time account, the domain, the address the tool reaches it on, SSH); nothing else is sent at first boot. Get the bootstrap config… below shows it.</li>
     <li><strong>Confirmed</strong> {{ stamp(p.onboarded_at) }}: {% if ztp_way %}reserved in Kea{% if p.mgmt_mac and p.reserved_address %} (<span class="mono">{{ p.mgmt_mac }}</span> → <span class="mono">{{ p.reserved_address }}</span>){% endif %} and served to the device that asks with that MAC{% else %}committed, its one-time credential staged{% endif %}.</li>
     <li><strong>Waiting for it:</strong> {% if ztp %}{{ badge(ztp.stage | replace('_', ' '), 'warn' if ztp.stage in ('reservation_missing', 'asked_not_served', 'unknown') else 'info') }} {{ ztp.summary }}{% else %}{{ waits }}{% endif %}.</li>
-    <li><strong>Arrival:</strong> Verify… reaches it with the one-time account, rotates it to its role's credential, records its first golden and adds it to the inventory. Then its intent follows as an ordinary deploy, previewed, confirmed, verified and rolled back on failure.</li>
+    <li><strong>Arrival:</strong> Verify… reaches it with the one-time account, rotates it to its role's credential, records its first saved config and adds it to the inventory. Then its intent follows as an ordinary deploy, previewed, confirmed, verified and rolled back on failure.</li>
   </ul>
 </section>
 </div>

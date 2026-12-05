@@ -23,10 +23,10 @@ OUTCOMES = (("unreadable", "could not be checked", "danger"),
 
 #: The check's steps, per device and then once, named on the manual's Templates page.
 STEPS = (
-    ("golden", "Read its committed golden", "the manifest's golden at HEAD, never a file on disk"),
+    ("golden", "Read its committed saved config", "the manifest's saved config at HEAD, never a file on disk"),
     ("render", "Render it through its template",
-     "the golden parsed into intent, rendered through the template the device is bound to"),
-    ("compare", "Compare", "line by line: reproduced, missing, rendered but not in the golden"),
+     "the saved config parsed into intent, rendered through the template the device is bound to"),
+    ("compare", "Compare", "line by line: reproduced, missing, rendered but not in the saved config"),
     ("keep", "Keep the answer", "masked, dated, with the commit it measured, for the tab"),
 )
 
@@ -58,7 +58,7 @@ def measure(list_name: str, *, now=None) -> dict:
         got = committed_golden_for(repo, entry)
         if not got.get("text"):
             devices.append({"host": host, "outcome": "unreadable", "why": (
-                got.get("refused") or "the manifest names a golden no commit holds")})
+                got.get("refused") or "the manifest names a saved config no commit holds")})
             continue
         try:
             src = templates_repo.render_source(repo, host, platform)

@@ -1,0 +1,12 @@
+{#- The UX fork's step 7b (board device-tabs): the Activity tab holds two views, the device's
+    changes (its History timeline) and its logs, chosen here; each keeps its own address
+    (`?tab=history`, `?tab=logs`), so a link or bookmark to either still opens it. -#}
+{%- macro activity_views(device, current) -%}
+<div class="tabs subtabs" role="tablist" aria-label="{{ device.hostname }}'s activity" data-subviews>
+  {%- for key, label in (('history', 'Changes'), ('logs', 'Logs')) %}
+  <a role="tab" class="tab{% if key == current %} on{% endif %}" aria-selected="{{ 'true' if key == current else 'false' }}"
+     href="{{ url_for('device_v2.device', name=device.hostname, tab=key) }}"
+     hx-get="{{ url_for('device_v2.' + key, name=device.hostname) }}" hx-target="#tab-body" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab=key) }}">{{ label }}</a>
+  {%- endfor %}
+</div>
+{%- endmacro %}

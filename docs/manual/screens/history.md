@@ -2,16 +2,16 @@
 
 What happened to the network and its devices, and when, in four tabs: **Timeline**, one
 timeline of everything the tool records; **Query**, questions asked of the network's history;
-**Baselines**, the network's baselines; and **Export**, the call and cost log and the
+**Fleet snapshots**, the network's fleet snapshots; and **Export**, the call and cost log and the
 false-positive and failure log, downloaded for a report. The remote's state is at the top of
-Timeline, Baselines and Export; Query's pages open on their question without it.
+Timeline, Fleet snapshots and Export; Query's pages open on their question without it.
 
 ## The remote {#remote}
 
 One sentence says whether everything is committed and whether it is pushed to the network's
 remote repository, with when that was last checked. It names up to five paths that are not
-committed, and how many more, and lists each with what it is and what clears it: a golden no
-save committed (Capture as golden on the device's page records it through the save path),
+committed, and how many more, and lists each with what it is and what clears it: a saved config no
+save committed (Save running config on the device's page records it through the save path),
 intent not committed (save it from the device's Intent tab), a template not committed (save it
 again from Templates' Edit…), Mercury's own record (committed with the network's next commit),
 or a file nothing in Mercury writes (changed outside Mercury on the host). A network whose folder has no repository yet (one made before
@@ -35,9 +35,22 @@ naming why.
 
 ## Timeline {#timeline}
 
+The page is named **Activity** in the sidebar and its heading. It opens on **Last 14 days**: a
+bar for each day in your time zone, today last, its height the records the timeline holds for
+that day and, red at its foot, the part that went wrong (a deploy that rolled back, a restart
+that crashed, a heal that failed or was interrupted: the same rule that draws a row's kind red
+below). The bars count every kind, device and person; the filters narrow the list, not the
+bars. Hover a bar, or tab to it, for its day and counts. A bar opens the list at the end of its
+day, keeping the filters (the same as **Jump to** that day), and stays marked while the list
+starts there; **Back to the newest** returns. Mercury counts the last 14 days in the
+background, every 5 minutes and at once when an operation records something, and the card says
+how long ago ("counted 2 min ago"); until the first count it says so and draws no bars. A
+network with more records in 14 days than one count reads (800) says "at least", and a record
+store that could not be read is named above the bars, never drawn as a shorter bar.
+
 Every record the tool keeps, across every device, newest first, for the time you choose (7 days
 by default). It also holds the records that belong to no one device: a commit to the monitoring
-profile or the templates, a Save All's baseline decision (earned, denied with why, or not
+profile or the templates, a Save all configs' fleet snapshot decision (earned, denied with why, or not
 taken: a deploy that did not cover the network, or a heal's commit, which decides nothing for
 the network; its Details for the record say the same cause first, then the reasons its commit
 recorded, a count recorded as "of an unstated number" said as "N captured; the save was given
@@ -97,7 +110,7 @@ Open a line for the full record underneath. It shows:
   call), or **refused** or **failed** with the reason, drawn in danger. The answer's text is not
   here: the bytes that left the host are the second call's prompt, under **Show the prompt and
   the answer** on that call. **Open pass 1's call**, **Open pass 2's call** and **Open the read
-  on History › Reads** open the two calls and the read itself. A **Show commands** row of such a
+  on Activity › Reads** open the two calls and the read itself. A **Show commands** row of such a
   read says whom each device signed in as;
 - for a **Show commands** row, a run a person (or the agent, for a person) asked. A read an
   operation or a heal made as part of its own run is not a row: it is in that operation's
@@ -127,7 +140,7 @@ Open a line for the full record underneath. It shows:
 - **Open (device)'s History** for each device the record names. A device's own History tab
   shows the AI calls about that device.
 
-The Baselines tab works the same way, with each baseline's reasons under its line.
+The Fleet snapshots tab works the same way, with each fleet snapshot's reasons under its line.
 
 Filters:
 
@@ -137,14 +150,14 @@ Filters:
   and History of every device still holds them. A device's History tab reads the same way.
 - **Person.**
 - **Kind,** in four groups:
-  - **The repository:** goldens, intent, commits (golden, intent and profile together) and
+  - **The repository:** saved configs, intent, commits (saved config, intent and profile together) and
     measured-unchanged saves.
   - **What ran on a device:** deploys and restores, rotations, persists, privileged commands
     (Tier 2), reloads, onboarding and adopt, runs cut off midway, and authorised retries.
   - **What happened to a device:** restarts and planned windows.
   - **Decisions and records:** approvals, acknowledgements, break-glass exports, credential
     profiles, expected islands, Topology layouts, saved views, reveals, SSH host keys,
-    baseline decisions, app updates, NetBox imports and removals, Grafana writes (each
+    fleet snapshot decisions, app updates, NetBox imports and removals, Grafana writes (each
     silence Mercury set, moved or expired in Grafana, for whom, with Grafana's answer; one
     Grafana refused is drawn in red; and each re-measure of the heartbeat windows, written from
     the heartbeat check's row on Needs attention, who wrote it and each of the network's
@@ -179,13 +192,13 @@ it is. A read of Grafana that failed, or whose rules came back incomplete, recor
 Rows appear when the page next loads.
 
 A row's **who** is a verified person's display name (the name set for them in Settings ›
-Installation › Access and identity, else the part of their identity before the "@"), or, for a
+Access and identity, else the part of their identity before the "@"), or, for a
 host command, the host login labelled "host login, not a verified identity". The **Person**
 filter lists the same names. Opened, a row's "By" names the person the same way, and **The
 identity as recorded** under it, closed until you open it, holds the identity the record keeps;
 every other line, a self-healing record's steps under **Details for the record** among them,
 names a person by display name. Every row of one heal (its self-healing row, its deploy
-receipt, and the commits it made: the golden it recorded, or the measurement when the golden
+receipt, and the commits it made: the saved config it recorded, or the measurement when the saved config
 was unchanged) reads one attribution, **Mercury's self-healing · policy set by <name>**; an
 approved proposal ran as the person who approved it, so its rows name that person. A deploy of
 part of intent is named by what it sent:
@@ -193,10 +206,10 @@ part of intent is named by what it sent:
 never "Deployed". A withdrawn approval names what withdrew it and why.
 
 **Every kind** and **Commits only** are one click away in the Kind menu. Under the filters, the
-kinds most often looked for are one click away too: **All**, **Goldens**, **Intent**, **Deploys
+kinds most often looked for are one click away too: **All**, **Saved configs**, **Intent**, **Deploys
 and restores**, **Measured, unchanged** and **Restarts**, each keeping your device, person and
 time filters. A kind is chosen before the list is cut to its newest records, so a device's last
-golden is found under **Goldens** however many saves came after it. A kind the tool does not
+saved config is found under **Saved configs** however many saves came after it. A kind the tool does not
 know (a mistyped link) is not applied, and the list says so above its rows ("Not applied: the
 kind filter 'goldn' is not a kind History records") and draws every kind; a device or person
 that is not a name is said the same way. Each filter is part of the page's
@@ -232,18 +245,18 @@ call's row says it was committed. A deploy's row names the intent it deployed an
 the intent change it deployed**, and an intent change's row links **Open its deploys**. Both
 open `?commit=<sha>`: that commit's row and every deploy that sent it, among the newest rows
 of each record, said as such. A deploy recorded before Mercury recorded this says "not
-recorded", and a restore says it sent a golden, not intent.
+recorded", and a restore says it sent a saved config, not intent.
 
 A network with no repository yet says so once above the list ("No repository yet: the network's
-first commit makes it"), naming the records the repository will hold (the golden and intent
-histories, the measured saves, the other commits, the baseline decisions), never "could not be
+first commit makes it"), naming the records the repository will hold (the saved config and intent
+histories, the measured saves, the other commits, the fleet snapshot decisions), never "could not be
 read"; a repository git cannot read keeps each of those as could not be read, with git's own
 error. A commit whose record is known to be wrong says so in its row.
 
-**A golden that departs from intent is marked.** A golden row whose commit recorded the device
+**A saved config that departs from intent is marked.** A saved config row whose commit recorded the device
 departing from its intent says so beside its title, from the commit's own `Intent-Match:`
 line: "captured, differs from intent (1 line in intent not on the device, 1 line on the device
-not in intent)" for a Capture, Save or Save All ("recorded, …" for any other save). When the
+not in intent)" for a Save running config, Save or Save all configs ("recorded, …" for any other save). When the
 capture took in a change no rule explains, the mark says how the device's own log says it was
 changed, kept with the capture: "captured, differs from intent (…); changed out-of-band, by
 console per SYS-5-CONFIG_I". On History, a commit of several
@@ -268,8 +281,8 @@ person was identified when it was not a verified sign-in.
 
 ## Reveal a version {#reveal}
 
-A golden row (on a device's History tab, or on History when the commit is one device's) offers
-**Reveal <device>'s version…**: the device's golden at that commit, unmasked, drawn under the
+A saved config row (on a device's History tab, or on History when the commit is one device's) offers
+**Reveal <device>'s version…**: the device's saved config at that commit, unmasked, drawn under the
 row. **Show the change** is masked, like every screen; a reveal is the one place secrets are
 drawn in the clear. It needs a verified person, and it is recorded in the reveal record (who,
 when, which device and which commit) before the text is drawn; a refusal draws nothing, and so
@@ -278,14 +291,14 @@ does a reveal the record could not take: nothing is ever shown unrecorded.
 ## Reveals on the Timeline {#reveals}
 
 Every reveal the reveal record holds is one row on the Timeline under **Reveals** (in Decisions
-and records), and on the device's History tab: a golden version, a golden diff, a pending
+and records), and on the device's History tab: a saved config version, a saved config diff, a pending
 device's bootstrap config (to a person, or served to the device over TFTP), and a log line.
 Each says who, when and which object (the device and the commit, the line's stream and time),
 and the reason where the reveal asked for one (a log line's); how the person was identified is
 under the row. **The value is never drawn**: the record holds what was looked at, never what was
 seen. A reveal recorded before reveals named their network is drawn by its device's name, and
 says so. The break-glass export is its own row, under Break-glass exports. The Timeline redraws
-when a log line or a bootstrap config is revealed; a golden version, revealed in place inside
+when a log line or a bootstrap config is revealed; a saved config version, revealed in place inside
 the Timeline, is listed the next time it is drawn, so the redraw does not take away the version
 you are reading.
 
@@ -544,25 +557,25 @@ what its probe last found, with **Ask again**; or **No data in range**, saying w
 range is inside what Prometheus keeps, so no samples is not mistaken for a zero. These are
 reads: nothing is written, and nothing reaches a device.
 
-## Baselines {#baselines}
+## Fleet snapshots {#baselines}
 
-Every baseline: when it was taken, what its commit recorded it earned, and whether it can be
-re-applied without changing a credential a device holds now (a baseline older than a
-rotation cannot). A withdrawn baseline is drawn with why. The judgement is made in the
+Every fleet snapshot: when it was taken, what its commit recorded it earned, and whether it can be
+re-applied without changing a credential a device holds now (a fleet snapshot older than a
+rotation cannot). A withdrawn fleet snapshot is drawn with why. The judgement is made in the
 background whenever a commit or a tag moves.
 
-**Re-apply…** on a baseline's row opens its re-apply: every device the baseline holds, with
-the counts first (will be restored, needs a stated reason, blocked, already as the baseline
+**Re-apply…** on a fleet snapshot's row opens its re-apply: every device the fleet snapshot holds, with
+the counts first (will be restored, needs a stated reason, blocked, already as the fleet snapshot
 holds it, and the devices it predates, left as they are), each device's program and checks
 one level down. A device whose program needs a stated reason (a dangerous line, a secret
 added back) is not part of the batch: its link,
-**Restore <device> to <baseline> on its own page…**, opens that device's Restore at that
-baseline, where each line is given its reason.
+**Restore <device> to <fleet snapshot> on its own page…**, opens that device's Restore at that
+fleet snapshot, where each line is given its reason.
 One confirm, **Re-apply to N device(s)** (it needs a verified person, and is drawn disabled
 with the reason otherwise), restores the rest, one device at a time, each
-verified and rolled back alone, its configuration and its intent from the baseline; the batch
+verified and rolled back alone, its configuration and its intent from the fleet snapshot; the batch
 is drawn below as it runs. Like every restore it is merge-only: a line the device gained since
-the baseline is not removed. See [Restore and re-apply a baseline](restore).
+the fleet snapshot is not removed. See [Restore and re-apply a fleet snapshot](restore).
 
 ## Export {#export}
 
@@ -611,5 +624,5 @@ in it says so, and its files still download, saying none. A record that cannot b
 said on the card and in the file, never a shorter log. The cards redraw when an AI call, an
 SDN record or an answer said wrong is recorded; a refusal by the protected set is counted
 when the tab is next opened. Nothing is written. See
-[History › Export: the two logs](history-export).
+[Activity › Export: the two logs](history-export).
 

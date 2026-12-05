@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import badge, how, setting_desc -%}
+{%- from "v2/_macros.html" import badge, how, setting_desc, op_details_rows -%}
 {#- One group's switch, previewed in place of its card (boards B, C and J2): what changes,
     each setting today and after (a secret only as set or unset), what is removed and where
     it survives, and the confirm. "Its own" takes the group's values here (B, I) and "not
@@ -19,11 +19,11 @@
     <label for="f-{{ f.key }}">{{ f.label }}</label>
     <div>
       {%- if f.kind == 'switch' %}
-      <select id="f-{{ f.key }}" name="{{ f.key }}"><option value="on"{% if f.value == 'on' %} selected{% endif %}>on</option><option value="off"{% if f.value == 'off' %} selected{% endif %}>off</option></select>
+      <select id="f-{{ f.key }}" name="{{ f.key }}"{% if f.key == focus %} autofocus{% endif %}><option value="on"{% if f.value == 'on' %} selected{% endif %}>on</option><option value="off"{% if f.value == 'off' %} selected{% endif %}>off</option></select>
       {%- elif f.kind == 'json' %}
-      <textarea id="f-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2">{{ f.value }}</textarea>
+      <textarea id="f-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2"{% if f.key == focus %} autofocus{% endif %}>{{ f.value }}</textarea>
       {%- else %}
-      <input id="f-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ f.value }}" autocomplete="off">
+      <input id="f-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ f.value }}" autocomplete="off"{% if f.key == focus %} autofocus{% endif %}>
       {%- endif %}
       {{- setting_desc(f.key) }}
       {%- if f.note %}<span class="set-origin">{{ f.note }}</span>{% elif f.origin == 'inherited from Default' %}<span class="set-origin">from Default's</span>{% endif %}
@@ -43,7 +43,7 @@
     <p class="muted small">A reason in the shape of one. It is shown on the card with who and when, and it stops the lookup: {{ list_name }} never reads Default's {{ p.label }}.</p></div></div>
   {%- endif %}
   <div class="op-part"><h3>What will not happen</h3><div>{% for w in p.what_not %}<p>{{ w }}.</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Checks</h3><div><ul class="op-gates">{% for c in p.gates %}<li>{{ badge('pass' if c.state == 'pass' else 'fail', 'ok' if c.state == 'pass' else 'danger') }}<span>{{ c.gate }}: {{ c.why }}</span></li>{% endfor %}</ul></div></div>
+  {%- call op_details_rows(p.gates | check_summary) %}<ul class="op-gates">{% for c in p.gates %}<li>{{ badge('pass' if c.state == 'pass' else 'fail', 'ok' if c.state == 'pass' else 'danger') }}<span>{{ c.gate }}: {{ c.why }}</span></li>{% endfor %}</ul>{%- endcall %}
   <div class="op-ft">
     <input type="hidden" name="to" value="{{ p.to }}"><input type="hidden" name="fingerprint" value="{{ p.fingerprint }}"><input type="hidden" name="seen" value='{{ p.operands | tojson }}'>
     <p class="op-note">{{ confirm.statement }} Bound to this preview ({{ p.fingerprint }}): if {{ list_name }}'s {{ p.label }} or Default's change before you confirm, nothing is saved and this says what moved. Recorded with who, when and what changed.</p>

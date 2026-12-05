@@ -36,7 +36,9 @@ no element moves. Compared by the template's diff (tests/test_actors_drawn_by_na
 once (docs/STANDING_APPROVAL_LOG.md, "Records name people by display name on every v2 screen
 (C3715)"). Templates sha256 before: `ac5f63296228f8a71f8347d8224fb23239f2dddec385bdeb658e8c8e07fbdc29`.
 Compared again 2026-11-24 (C3087, its card half): a read under a step that the read engine kept draws "its answer" after its line, opening the stored, masked answer on its run page, where the card that draws the stepper names its network (the heal run card, the re-subscribe card); words added at a line's end, nothing moves; compared by the template's diff and the v2 walk, not by new shots; logged once (docs/STANDING_APPROVAL_LOG.md, "C3087: a run card's reads open their answers"). Templates sha256 before: `e4e04c2df3b444a4174877e218dec7655d2e8d4d966f04dcedebbf99564c4c2c`.
-Templates sha256: `d67ab837c92d14ebdc0ed79469426d0b9a387650a634f37ac92948d0a94103d2`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `d67ab837c92d14ebdc0ed79469426d0b9a387650a634f37ac92948d0a94103d2`.
+Compared again 2026-12-05 (C4452 step 12d, the fork only): the summary table is the answers grid, compared with board run-grid in the section "Board run-grid" below; the table's counts head the grid's columns, and each cell keeps its own key, so a redraw leaves an opened cell open (C472). Every other region and verdict stands. Templates sha256 before: `ea4231dbf62988888ebc0e24d20501d86ee099e324f3a4ecfb21b44c918eb294`.
+Templates sha256: `7cf14d8477419b41575804c11823a6483eff9ef8d9f3f10c8c4bd22af52b665e`
 
 **Hashed again 2026-11-13 for the one stepper's stages** (C3454, docs/fidelity/stepper.md): a
 stage draws its whole sentence one level down where its line was cut. This page draws the
@@ -150,3 +152,31 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | History's row (D 12, F) | a Reads row with what to act on | History's Show commands source (`history_sources.show_commands`; the walk's row "Logging path on 2 devices", the operator's W1 capture 08), History's own screen | **same** |
 | Phone: a fleet result (E) | per command one line, "9 devices · 7 answered · 2 distinct · 1 failed · 1 skipped", the groups under it | the desk's summary table, its cells wrapping; the filters stacked, the Show select running past the card's right edge (shot `show-commands-run-page-390`, the page held to a 390 px column) | **deviation** (log: Show commands run: at phone width the Show select leaves the card (a defect, register C650 follow-up)) |
 | Phone: C2 and F (G) | C2's boxes wrapping, each answer scrolling in its box, the empty answer; F's groups and Test again | the same, the answers scrolling in their boxes (tests/test_show_commands.py `test_boards_c2_and_f_in_a_real_browser_stay_inside_their_cards`) | **same** |
+
+## Board run-grid: the answers as a grid (C4452 step 12d, the fork only)
+
+Board: docs/boards/run-grid.html (A, a finished run at 1280; B, a reference chosen and a cell
+opened; C, the states; D, the phone), self-signed 2026-12-05 under the Phase 7 mode. Shots
+(`tests/test_board_shots.py::test_run_grid`): the board at 1280 (`run-grid-board-1280`); a
+finished run of `show clock` and `show ip interface` on r3 and r9 (tests/test_show_commands.py's
+fleet, r3's and s3's captures) at 1280 and 390 (`run-grid-page-*`), and the same against r3 with
+r9's differing cell opened (`run-grid-against-page-*`). The board's example devices and
+commands differ from the fixture's; the regions are compared, not the values. Compared
+2026-12-05. The summary table (board C's, above) is the grid's column heads now.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Place | first in the result, under its heading and who ran it | the same, where the summary table was | **same** |
+| Column heads | the command, then "N answered · K distinct · F failed" | the same, with the summary's own words ("every device's answer is its own", "the largest shared by N", "(1 empty)") | **same** |
+| Rows | a row per answer pattern, its devices named, "2 alike" | the same, the largest pattern first | **same** |
+| A row of many | the first twelve named, "and 28 more", "40 alike" | the same | **same** |
+| A cell | its letter in a neutral badge, the answer's lines | the same; "empty" or "archived" in place of the lines | **same** |
+| Neutral | no colour until a reference is chosen | the same (board C2's rule, C577 and C578) | **same** |
+| A reference chosen | the differing cells marked, their letters amber, "differs"; the others "same as the reference" | the same | **same** |
+| A cell opened | its answer under its letter, in the cell | the same, the answer's box at most 60 characters wide and 320 px tall, scrolling | **same** |
+| Failed, skipped | a red or amber badge and why, never a letter | the same; unknown too | **same** |
+| Still reading | "still reading" | the same; "not read" for a device with no answer to that command once the run ended | **same** |
+| More patterns | "50 patterns are drawn; 12 more are not", with Find | the same | **same** |
+| The key | under the grid: what a row and a letter are | the same | **same** |
+| Phone | the grid scrolls sideways in its box, the devices first | the same (the table's own box, as every wide table on a phone) | **same** |
+| The pick (three steps in a row, saved sets as cards) | not on this board | today's pick card, unchanged | **later** the proposal's three steps in a row, a slice of its own (docs/UX_FORK.md row 12) |

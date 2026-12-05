@@ -34,7 +34,7 @@ PLANTED = [
     ("egress_snmp_priv",
      "user ops in GRP: v3 auth sha plantedAuthPass1 priv aes 128 plantedPrivPass2",
      "plantedPrivPass2"),
-    ("egress_hash", "the golden's hash $1$mERr$plantedMd5Crypt. differs from the device's",
+    ("egress_hash", "the saved config's hash $1$mERr$plantedMd5Crypt. differs from the device's",
      "$1$mERr$plantedMd5Crypt."),
     ("egress_hash", "compare $5$plantedSha256Crypt and $14$plantedType14Hash done",
      "$14$plantedType14Hash"),

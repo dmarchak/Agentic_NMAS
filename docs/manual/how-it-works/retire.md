@@ -9,7 +9,7 @@ survey or NetBox record).
 Retiring sends nothing to the device; it changes the tool's own records, Kea's reservations
 and NetBox's record of the device.
 
-![Retiring: nothing is sent to the device; the tool masks NetBox's stored credentials first, clears the credential overrides and the staged credential, removes the device's Kea reservations, commits the removal of the golden, intent and template override (history keeps them), archives its golden tags and rollback block, withdraws its queued items, rotation-policy memberships, Topology entries and heartbeat rule, sets its NetBox record to Decommissioning and renames it, deletes the legacy file if it survives elsewhere, forgets the SSH host key it kept for the device's address, and deletes the inventory row last, only against a break-glass export holding the current credential.](diagrams/retire.svg)
+![Retiring: nothing is sent to the device; the tool masks NetBox's stored credentials first, clears the credential overrides and the staged credential, removes the device's Kea reservations, commits the removal of the saved config, intent and template override (history keeps them), archives its saved config tags and rollback block, withdraws its queued items, rotation-policy memberships, Topology entries and heartbeat rule, sets its NetBox record to Decommissioning and renames it, deletes the legacy file if it survives elsewhere, forgets the SSH host key it kept for the device's address, and deletes the inventory row last, only against a break-glass export holding the current credential.](diagrams/retire.svg)
 
 ## How you start it {#start}
 
@@ -19,8 +19,8 @@ because it sends nothing to the device: the menu's note says so there. The card 
 **What Retire does**, before the reason: nothing is sent to the device; what changes in
 Mercury's records; what changes in NetBox's record of the device, in the plan's own words (set
 to Decommissioning and renamed where NetBox writes are on, and said as not changed where they
-are off); and what survives and where (its intent and golden stay in the repository's history,
-its credential only in the break-glass record). You type
+are off); and what survives and where (its intent and saved config stay in the repository's history,
+its credential only in the emergency access backup). You type
 a reason, and the card plans again with it; the reason is part of the plan's hash, so the
 confirm is bound to the reason you see. Confirming (**Retire <device>**, which needs a
 verified person) sends that hash back to be checked, and the result is drawn in the same
@@ -57,7 +57,7 @@ NOT do. It refuses when:
   only copy of what the device accepts now. Settle it first (`nmas-rotation-recover`, or
   `nmas-adopt-recover` for an adoption), then retire.
 - **A store the steps change cannot be read**: Kea's reservations (ZTP's fragment, or a DHCP
-  reservation Kea refuses to plan the removal of), the golden tags, the record of rolled-back
+  reservation Kea refuses to plan the removal of), the saved config tags, the record of rolled-back
   changes, the approval queue, the Topology declarations or layout, Mercury's NetBox
   created-object record, or another network's inventory (asked when a rotation policy names
   the device). Each is "could not read", never "nothing there".
@@ -73,7 +73,7 @@ NOT do. It refuses when:
 
 The preview also reads, and states as read, what still watches the device after it leaves,
 in two kinds (see [What watches it afterwards](#afterwards)): what is generated and so
-dropped, and what survives with how it is removed. An advisory says when its golden carries
+dropped, and what survives with how it is removed. An advisory says when its saved config carries
 the `NMAS-HEARTBEAT` applet, which stays on the device: the tool cannot remove it.
 
 ## The apply
@@ -128,13 +128,13 @@ finished by running it again:
    `Not-Done:` trailer per thing deliberately kept. Only those paths are staged. Every file
    stays in history. The post-commit hooks then push the commit to the remote. A failed
    commit puts the tree back.
-6. **Its golden tags** (`tags`). Read: the repository's tags `golden/<device>/*`. Sent:
+6. **Its saved config tags** (`tags`). Read: the repository's tags `golden/<device>/*`. Sent:
    nothing. Recorded: each archived as `retired/<device>/<identity>/<time>`, an annotated tag
    on the same commit carrying the old one's message and where it came from, then the old
    name deleted; the archived tags are pushed. A restore point at or before the device's
    retirement is never offered to a device of the same name, whatever its tag is called
-   (the remote keeps its copies of the old names: a push deletes no tag), and a baseline
-   holding the old device's golden is not its restore point either.
+   (the remote keeps its copies of the old names: a push deletes no tag), and a fleet snapshot
+   holding the old device's saved config is not its restore point either.
 7. **Its rollback block** (`rolled_back`). Read: the record of rolled-back changes. Sent:
    nothing. Recorded: the block cleared, after the retire commit archived it (a run finishing
    after the commit records it in a commit of its own first): it survives there, masked.
@@ -198,11 +198,11 @@ finished by running it again:
 15. **The legacy file** (`legacy`). Read: the deprecated `golden_configs/` store and the
     repository. Sent: nothing. Recorded: the device's legacy file deleted, only when its
     content survives in the repository (the migration's verbatim backup or an equivalent
-    committed golden), and the step says where. A file whose lines exist nowhere else is
+    committed saved config), and the step says where. A file whose lines exist nowhere else is
     kept and named.
 16. **The SSH host key** (`host_key`). Read: the tool's record of SSH host keys, and every
     network's inventory and onboarding record. Sent: nothing. Recorded: the key the tool kept
-    for the device's address (see [Re-key](rekey#every-session)) is forgotten: it moves into
+    for the device's address (see [Accept a new host key](rekey#every-session)) is forgotten: it moves into
     the record's history with when, who and why ("r5 retired by you: your reason"), and the
     next machine to answer at that address is a first contact, its key kept as the first one
     was. The preview names the key, by its fingerprint, and the apply forgets only that key.
@@ -211,7 +211,7 @@ finished by running it again:
     stops here can be run again.
 17. **The inventory row** (`row`). Read: the break-glass basis again. Sent: nothing.
     Recorded: the device's row deleted from the list's inventory. LAST, and only against a
-    break-glass record holding this device's current credential, because the row is the
+    emergency access backup holding this device's current credential, because the row is the
     only stored copy. Deleting it also tells the app's Prometheus target keeper the
     inventory changed, so the generated scrape files drop the device where the app writes
     them.
@@ -228,7 +228,7 @@ Nothing is sent to the device at any step.
 ## What a new device of the same name sees {#same-name}
 
 The records the tool keeps by a device's NAME count only what came after the name's newest
-retirement: its restore points (and no baseline holding the old device's golden), its deploy
+retirement: its restore points (and no fleet snapshot holding the old device's saved config), its deploy
 and restore receipts (Needs attention's rows, a preview's earlier authorisations), and its
 credential's age for rotation. The retired device's receipts stay in the record, and History
 draws them.
@@ -254,7 +254,7 @@ for an omission:
 drops at its next regeneration, and the card says when:
 
 - Prometheus's scrape targets, where the app writes them (a target directory is set): they
-  are generated from the inventory, and a device with no committed golden is no target, so
+  are generated from the inventory, and a device with no committed saved config is no target, so
   the retire commit drops it at the target keeper's next run. After the commit the result
   regenerates them and reads the files back, saying whether the device is gone from them.
   Where no target directory is set, the targets are not the tool's, and they are listed under
@@ -280,7 +280,7 @@ drops at its next regeneration, and the card says when:
   approved now is listed; a revoked one has no approval to keep.
 - The SSH host key the tool kept for its address, only when another device in any network
   has that address: it is still that device's key.
-- Its credential, only in the break-glass record. Managing it again is onboarding or adopt,
+- Its credential, only in the emergency access backup. Managing it again is onboarding or adopt,
   not an undo.
 
 **Its address afterwards.** The device has no device page once retired: its address shows

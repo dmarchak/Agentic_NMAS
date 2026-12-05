@@ -118,6 +118,25 @@ def register_blueprints(app) -> list:
         return settings_schema.describe(key)
     app.jinja_env.globals["setting_description"] = setting_description
 
+    # A timeline row that records something going wrong (history_sources.failed): its badge
+    # red on the row, its hour red on Activity's bars (the UX fork's step 12b), one rule.
+    def row_failed(kind, outcome, marks):
+        from modules import history_sources
+        return history_sources.failed({"kind": kind, "outcome": outcome, "marks": marks})
+    app.jinja_env.globals["row_failed"] = row_failed
+
+    # The sidebar's destinations and their sub-items (C4452, docs/UX_FORK.md): one table,
+    # modules/nav.py, which base.html draws.
+    from modules import nav as _nav
+    app.jinja_env.globals["sidebar_nav"] = _nav
+
+    # Settings' side menu (the UX fork's step 11a, board settings-menu): base.html draws it
+    # beside every Settings page, from the page's own network and item.
+    def settings_menu_here():
+        from modules import settings_menu
+        return settings_menu.for_request()
+    app.jinja_env.globals["settings_menu_here"] = settings_menu_here
+
     # The toolbar's Assistant on or off (the operator, 2026-11-16: "hide it via a setting",
     # off by default; `installation_settings.assistant_on`): base.html draws its button and
     # panel only while it is on, and while it is off every assistant route refuses before it
@@ -224,6 +243,8 @@ def register_blueprints(app) -> list:
     # Troubleshooting › Fixes and a fix's own page (C3849 pieces 2 to 4), with Delete… and
     # Restore… on a saved fix.
     from routes.fixes_v2 import bp as fixes_v2_bp
+    # Incidents › Self-healing, one control panel (the UX fork's step 9c, board self-healing).
+    from routes.self_healing_v2 import bp as self_healing_v2_bp
 
     for bp in (integrations_bp, identity_bp,
                remote_bp,
@@ -238,7 +259,7 @@ def register_blueprints(app) -> list:
                heal_v2_bp, notify_v2_bp, heal_proposal_v2_bp, ai_classes_v2_bp,
                sdn_analyse_v2_bp, sdn_dhcp_v2_bp, sdn_policies_v2_bp, resubscribe_v2_bp,
                incident_v2_bp, fixit_v2_bp, incidents_v2_bp, plans_v2_bp, control_v2_bp,
-               saved_plans_v2_bp, fixes_v2_bp):
+               saved_plans_v2_bp, fixes_v2_bp, self_healing_v2_bp):
         try:
             app.register_blueprint(bp)
             registered.append(bp.name)

@@ -109,7 +109,7 @@ class TestRefusals:
 
     def test_a_file_that_is_not_a_layer_refuses_naming_it(self, repo, monkeypatch):
         _commit(repo, "layers/notes.yml", {"x": 1})
-        with pytest.raises(L.LayersRefused, match="layers/notes.yml is not a layer's name"):
+        with pytest.raises(L.LayersRefused, match="layers/notes.yml names no shared settings"):
             _effective(repo, monkeypatch, {})
 
     def test_a_layer_carrying_interfaces_refuses(self, repo, monkeypatch):

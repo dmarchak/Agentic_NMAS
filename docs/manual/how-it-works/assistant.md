@@ -29,7 +29,7 @@ in the conversation, which runs only once you approve it ([below](#handoff)). As
 something no operation or read of {{product}}'s does and it says so ([below](#no-tool)).
 It never changes, deploys, approves or saves anything itself, writes nothing to any source of
 truth, and names no command to type into a device. For a fact across the network use **Ask in
-words** (History › Query).
+words** (Monitoring › Explore).
 
 **What NetBox reads send.** Only fixed fields are read (names, statuses, addresses, prefixes,
 VLANs, sites, descriptions), never contacts, comments or custom fields; an email address, and
@@ -135,12 +135,12 @@ billed. While it is stopping, **Send** waits for it.
 The reads are the same read-only tools a person has: the device's own reads by {{product}}'s
 allowlist (show, a configuration form, ping and traceroute, as Show commands holds them whole)
 and {{product}}'s reads of what it already holds about the device (its committed intent, its
-golden configuration, its neighbours, History, logs and health figures). Each read goes through
+saved config, its neighbours, History, logs and health figures). Each read goes through
 {{product}}'s own tools: the allowlist and its checks (an address or interface must be the
 device's), its reads engine, which holds the device while it reads and signs in as AI device
 reads do, and the egress classes: while the device state class is off for the network (the
 default, **Settings › AI**), nothing is read and the answer comes from the manual alone. Every
-read is recorded: on History beside the calls, and a device read on History › Reads. A read's
+read is recorded: on History beside the calls, and a device read on Activity › Reads. A read's
 answer is masked before it is sent, a line with a secret's shape withheld.
 
 **Which shows.** The AI's read families list the forms a show may take, and on a device with no
@@ -149,9 +149,9 @@ help, measured once per platform and software train), a show inside one of the f
 grammar fills (interfaces, IP and IPv6 routes, CEF, BGP, OSPF, neighbours, ARP, MAC addresses,
 spanning tree, VLANs and a few more) may also take another form the device offers: each word a
 keyword the device offers at its place, or a value of the kind it takes there (an interface its
-golden configuration holds, written as one word; an IPv4 or IPv6 address or prefix of the
+saved config holds, written as one word; an IPv4 or IPv6 address or prefix of the
 network; a number in its range; a name). Such a form must name the object it reads first: a
-word only the grammar allows is taken only after an interface the golden holds, an address of
+word only the grammar allows is taken only after an interface the saved config holds, an address of
 the network
 (an IPv4 address with its mask where the device takes one, since without it the device reads
 the address's classful network), or a prefix inside a subnet of the network no wider than /16
@@ -179,10 +179,10 @@ once more; when none of that call's reads can run, the answer says the AI stoppe
 An answer's words are drawn as {{product}} renders them: lists, code and tables, every character
 the model wrote shown as text (a link it wrote is shown as its words, never followed). Under
 them, its sources as small chips, each with **Open**: a manual passage opens its section, and a
-read opens the device tab it came from (Intent, Overview for the golden, Neighbours, History,
+read opens the device tab it came from (Intent, Overview for the saved config, Neighbours, History,
 Logs, Monitoring, or Ask the device for a device read). The reads it ran are one line, **Ran 2
 reads**, closed; opened, it lists every read asked for, run, refused (with why) or failed, and
-each read opens to its record on History › Reads. Last, one quiet line: the model's confidence
+each read opens to its record on Activity › Reads. Last, one quiet line: the model's confidence
 ([below](#confidence)), the model that answered, the cost, how long it took and each call's link
 in History (for example "Confidence 78/100 Haiku 5.5 · $0.0031 · 9 s · History").
 

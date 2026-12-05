@@ -77,11 +77,13 @@ class TestThePage:
         from modules import csp
 
         r, html = _get(networks, "/v2/settings")
-        assert r.status_code == 200 and "<h1>Settings · Default" in html, "opens on the active list"
+        # The heading names the network and the menu's item (the UX fork's step 11a).
+        assert r.status_code == 200 and "<h1>Default · Integrations" in html, \
+            "opens on the active list"
         r, html = _get(networks, "/v2/settings/network/Branch")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         # The page's network is the one its path names (W2's A1, routes/page_network).
-        assert re.search(r'class="nav-item active" href="/v2/settings\?list=Branch"', html)
+        assert re.search(r'class="nav-item nav-sub active" href="/v2/settings\?list=Branch"', html)
         assert 'data-manual="settings"' in html
 
     def test_each_card_says_where_its_values_come_from_and_never_a_secret(self, networks):
@@ -138,9 +140,11 @@ def _sentence(html):
 
 
 def _badges(html):
-    """Each group's card and the words of its state chip, as the page draws them."""
-    return dict(re.findall(r'id="h-(\w+)">[^<]*</h2><span class="badge badge-\w+">([^<]*)<',
-                           html))
+    """Each group's card and the words of its state chip, as the page draws them: an
+    Integrations card's line says them beside its name (`set-from`, the UX fork's step 11b),
+    its chip saying whether the integration works."""
+    return dict(re.findall(r'id="h-(\w+)">[^<]*</h2><span class="(?:badge badge-\w+|set-from)">'
+                           r'([^<]*)<', html))
 
 
 class TestTheDocument:
@@ -193,7 +197,8 @@ class TestTheDocument:
         assert settings_page.runs_on_builtin("deploy_max_workers")
         _r, html = _get(networks, "/v2/settings/network/Branch?tab=integrations")
         assert _badges(html)["kea"] == L.UNSET_EVERYWHERE
-        assert '<span class="badge badge-warn">unset everywhere</span>' in html
+        # Its warn chip is its answer on the Integrations tab (the UX fork's step 11b).
+        assert '<span class="badge badge-warn">Not set up</span>' in _card(html, "kea")
         # C4265: a standalone network's group it does not set runs on the built-in values when
         # every key has one (`list_settings.value` reads them), so its card draws them with
         # their source, never "nothing of it is read"; Kea, with nothing to run on, still says so.
@@ -515,7 +520,10 @@ class TestInARealBrowser:
         b.go(served["srv"].url("/v2/settings/network/Branch"))
         b.wait_for("return !!window.Alpine && " + SETTLED, 15)
         b.js("window.__notReloaded = 1; return 1")
-        b.click('#card-grafana .seg a.seg-btn[href$="to=inherit"]')
+        # The card's one button first: its switch opens under its line (the UX fork's 11b).
+        b.click("#card-grafana .set-fold > summary")
+        # Its other choices are links at its foot (11c, board settings-inherited).
+        b.click('#card-grafana .set-other a[data-to="inherit"]')
         b.wait_for("var c=document.getElementById('card-grafana');"
                    f"return c && c.querySelector('.op-confirm') && {SETTLED}", 15)
         assert L.resolve("Branch", "grafana_url")[1] == L.SET_HERE, "a choice saved nothing"

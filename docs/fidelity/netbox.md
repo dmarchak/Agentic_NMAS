@@ -34,7 +34,8 @@ read in words, and its confirm Set status (busy as Setting…), drawn by the tem
 tests/test_netbox_status.py, no capture or board shot. One deviation logged (Set status… on a
 device's NetBox tab). Templates sha256 before:
 `b04c1f241c5cb5a08be9ae540b2a7c8d4bb6bb468a6bfff3528af6ae4ea4e2c2`.
-Templates sha256: `f27fbf25e1591df0b7dfe1282375c97b043c09604dae333ea7796a78f7937c07`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f27fbf25e1591df0b7dfe1282375c97b043c09604dae333ea7796a78f7937c07`.
+Templates sha256: `5a1b59ca85e31f5b8c9f643f38c3fa2c7db10eb4227c00c71b6bdfcdff1f072e`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan, named).

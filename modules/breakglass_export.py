@@ -236,7 +236,7 @@ def check_file(list_name: str, blob: bytes, passphrase: str, *, actor: str) -> d
     if not blob:
         return refused("file", "no file was chosen. Nothing was opened.")
     if len(blob) > MAX_CHECK_BYTES:
-        return refused("file", f"the file is {len(blob)} bytes, more than a break-glass record "
+        return refused("file", f"the file is {len(blob)} bytes, more than an emergency access backup "
                                 f"({MAX_CHECK_BYTES} at most). Nothing was opened.")
     sha = hashlib.sha256(blob).hexdigest()
     try:

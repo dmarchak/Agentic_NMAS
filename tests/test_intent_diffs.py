@@ -137,7 +137,7 @@ class TestWhereEachCameFrom:
         first = _git(repo, "rev-list", "--max-parents=0", "HEAD")
         got = intent_edit.where_from(repo, "r3", [("(global)", "logging host 192.0.2.50")])
         label = got["labels"][("(global)", "logging host 192.0.2.50")]
-        assert label["words"] == "on r3 until its golden of" and label["sha"] == first
+        assert label["words"] == "on r3 until its saved config of" and label["sha"] == first
         assert label["then"] == "gone since: changed on the device"
         assert got["golden"]["sha"] == _git(repo, "rev-parse", "HEAD") and got["read"] == 2
 

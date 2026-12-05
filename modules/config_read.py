@@ -109,7 +109,7 @@ def problems(text: str, hostname: str, previous: str = None, strict: bool = True
     if previous:
         before = len(_body(previous))
         if before >= SIZE_FLOOR and len(body) > SIZE_RATIO * before:
-            out.append(f"it is {len(body)} lines against {before} in the committed golden "
+            out.append(f"it is {len(body)} lines against {before} in the committed saved config "
                        f"({len(body) / before:.1f}x; a real change has never passed "
                        f"1.05x here)")
     return out

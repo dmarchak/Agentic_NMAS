@@ -29,7 +29,7 @@
     </div>
     <p class="ra-tick"><label><input type="checkbox" name="pause_after_canary" value="1"{% if roll.options.pause_after_canary %} checked{% endif %}> Pause after the canary for my Continue <span class="small muted">(off: the canary and every wave run by themselves, the first failure rolled back and the run stopped, the team told)</span></label></p>
     {%- if roll.devices %}
-    <details class="rot-group" data-keep="ra-roll-devices"{% if roll.devices | length <= 12 %} open{% endif %}><summary>{{ badge(roll.devices | length ~ ' to deploy', 'info') }} <span class="small">its intent names the account, its golden does not hold it</span></summary>
+    <details class="rot-group" data-keep="ra-roll-devices"{% if roll.devices | length <= 12 %} open{% endif %}><summary>{{ badge(roll.devices | length ~ ' to deploy', 'info') }} <span class="small">its intent names the account, its saved config does not hold it</span></summary>
       <p class="ra-ticks">{% for d in roll.devices %}<label class="ra-tick"><input type="checkbox" name="device" value="{{ d }}" checked> <span class="mono">{{ d }}</span></label>{% endfor %}</p>
     </details>
     <details class="rot-group" data-keep="ra-roll-named" data-ra-named-form{% if roll.named %} open{% endif %}><summary>{{ badge(roll.named | length ~ ' named as the management path', 'warn' if roll.named else 'muted') }} <span class="small">devices that carry Mercury's management path, named by you; each goes last, alone, after every device reached through it</span></summary>
@@ -92,7 +92,7 @@
   {%- if p.error %}<div class="op-part"><h3>Refused</h3><div><div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ p.error }}.</p></div></div></div>{% endif %}
   <div class="op-part"><h3>What</h3><div>
     <p data-ra-add-summary><strong>{{ p.taking | length }} take it</strong>{% if p.refused %} · {{ badge(p.refused | length ~ ' refused', 'danger') }}{% endif %}{% if p.holding %} · {{ p.holding | length }} hold it already{% endif %} · {{ p.networks | length }} network{{ '' if p.networks | length == 1 else 's' }}, one commit each · level {{ p.level }}</p>
-    <p class="small muted">Nothing is written by this preview. Each device's golden is judged as the coverage last read it ({{ stamp(p.judged_at) }}); the deploy checks again and refuses a change of account.</p>
+    <p class="small muted">Nothing is written by this preview. Each device's saved config is judged as the coverage last read it ({{ stamp(p.judged_at) }}); the deploy checks again and refuses a change of account.</p>
   </div></div>
   {%- if p.groups %}
   <div class="op-part"><h3>Each device</h3><div>

@@ -1,13 +1,21 @@
-{#- Monitoring's tabs: the fleet dashboard (the default), Coverage, and Profile (C566, board A,
-    signed off 2026-10-07). Nothing else (the operator, 2026-10-02): IP SLA and Heartbeat were built as tabs
-    with no mockup and no sign-off, and a new screen needs both first. The IP
-    SLA page is reached from Coverage's IP SLA cells until it folds into the
-    monitoring profile's proposal; the heartbeat re-measure only from the
-    heartbeat check's Needs attention row. Alerts (PHASE8_PLAN 15.9, P1's evidence pack) was
-    built ahead of its board: board owed Saturday, the operator's ruling of 2026-10-25. -#}
+{#- Monitoring's tabs (C566, board A, signed off 2026-10-07; the UX fork's step 10a, board
+    monitoring-overview, and 10b, board monitoring-explore): Overview first, the page's own
+    charts from held values; Dashboards, the fleet's Grafana dashboard; Explore, the metrics and
+    logs builders, their question a sentence (their addresses still under History › Query);
+    Logs, the live tail with each minute's lines by severity (step 10c, board monitoring-logs,
+    at its own address /v2/logs); Alerts; Coverage; Profile.
+    Nothing else (the operator, 2026-10-02): IP SLA and Heartbeat were built as tabs with no
+    mockup and no sign-off, and a new screen needs both first. The IP SLA page is reached from
+    Coverage's IP SLA cells until it folds into the monitoring profile's proposal; the heartbeat
+    re-measure only from the heartbeat check's Needs attention row. Alerts (PHASE8_PLAN 15.9,
+    P1's evidence pack) was built ahead of its board: board owed Saturday, the operator's
+    ruling of 2026-10-25. -#}
 <nav class="tabs" aria-label="Monitoring">
+  <a class="tab{% if monitoring_tab == 'overview' %} on{% endif %}" href="{{ url_for('v2.monitoring_overview') }}"{% if monitoring_tab == 'overview' %} aria-current="page"{% endif %}>Overview</a>
   <a class="tab{% if monitoring_tab == 'dashboards' %} on{% endif %}" href="{{ url_for('v2.monitoring_page') }}"{% if monitoring_tab == 'dashboards' %} aria-current="page"{% endif %}>Dashboards</a>
+  <a class="tab{% if monitoring_tab == 'explore' %} on{% endif %}" href="{{ url_for('v2.history_ask_metrics') }}"{% if monitoring_tab == 'explore' %} aria-current="page"{% endif %}>Explore</a>
+  <a class="tab{% if monitoring_tab == 'logs' %} on{% endif %}" href="{{ url_for('logs_v2.page') }}"{% if monitoring_tab == 'logs' %} aria-current="page"{% endif %}>Logs</a>
+  <a class="tab{% if monitoring_tab == 'alerts' %} on{% endif %}" href="{{ url_for('v2.monitoring_alerts') }}"{% if monitoring_tab == 'alerts' %} aria-current="page"{% endif %}>Alerts</a>
   <a class="tab{% if monitoring_tab == 'coverage' %} on{% endif %}" href="{{ url_for('v2.coverage') }}"{% if monitoring_tab == 'coverage' %} aria-current="page"{% endif %}>Coverage</a>
   <a class="tab{% if monitoring_tab == 'profile' %} on{% endif %}" href="{{ url_for('v2.monitoring_profile') }}"{% if monitoring_tab == 'profile' %} aria-current="page"{% endif %}>Profile</a>
-  <a class="tab{% if monitoring_tab == 'alerts' %} on{% endif %}" href="{{ url_for('v2.monitoring_alerts') }}"{% if monitoring_tab == 'alerts' %} aria-current="page"{% endif %}>Alerts</a>
 </nav>

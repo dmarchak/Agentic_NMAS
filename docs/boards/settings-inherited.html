@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Settings inherited values board</title>
+<!-- Board for the UX fork's step 11, slice 11c (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Settings: one side menu, each
+     integration a card that says whether it works": "An inherited value says "from Default ·
+     Override" where it is drawn, instead of being a separate layer to choose."). A, a card
+     whose values come from Default, opened: each value "from Default · Override", the group's
+     other choice a link; B, Override pressed: the switch to its own, today's preview, the
+     field pressed focused and every field seeded with Default's value; C, a card that is the
+     network's own: its fields, and the other choices as links; D, the phone. Inheritance stays
+     by group (a network takes a whole group from Default or none of it): Override on one value
+     makes the group the network's own, as the preview says before anything is saved.
+     Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--surface-2:#F7F8F6;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px;display:flex;flex-direction:column;gap:10px}
+.art.phone{width:390px;padding:16px}
+h1{font-size:24px;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px;max-width:720px}
+.line{display:flex;align-items:center;gap:10px}
+.line b{font-size:15px}
+.from{color:var(--ink-2);font-size:13px}
+.grow{flex:1}
+.chip{border-radius:10px;padding:1px 8px;font-size:12px;border:1px solid var(--line)}.ok{color:var(--ok);background:#E7F4EC}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 12px;font-size:13px}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.body{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:grid;grid-template-columns:180px 1fr;gap:8px 16px;font-size:13px}
+.mono{font-family:monospace;font-size:12.5px}
+.origin{color:var(--ink-3);font-size:12px}
+a{color:var(--accent);text-decoration:none}
+.links{grid-column:1/-1;display:flex;gap:8px}
+.field{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--surface);font-family:monospace;font-size:12.5px}
+.field.focus{outline:2px solid var(--accent)}
+.op{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px;max-width:720px;font-size:13px}
+.op h2{font-size:15px;margin:0 0 8px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;max-width:720px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Settings: an inherited value says where it comes from, with Override (the UX fork, step 11c)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board settings-inherited"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. Lab's Loki, its values Default's, opened</b></div>
+<div class="art">
+  <h1>Lab · Integrations</h1>
+  <div class="card"><div class="line"><b>Loki</b><span class="from">inherited from Default</span><span class="grow"></span><span class="chip ok">Connected</span><span class="btn">Close</span></div>
+    <div class="body">
+      <span>URL</span><span><span class="mono">http://192.0.2.10:3100</span> <span class="origin">from Default</span> · <a>Override</a></span>
+      <span>Username</span><span><span class="mono">unset</span> <span class="origin">built-in default, set nowhere</span> · <a>Override</a></span>
+      <span>Verify TLS</span><span><span class="mono">true</span> <span class="origin">built-in default, set nowhere</span> · <a>Override</a></span>
+      <span class="links origin">Every value here is Default's. A change in Default changes Lab's too.</span>
+      <span class="links"><a class="btn">Not applicable…</a></span>
+    </div>
+  </div>
+  <div class="callout">Each value Lab takes from Default says so where it is drawn, with Override beside it. There is no separate "Its own" choice to make first: Override is that choice, made from the value a person wants to change. The group's other choice (not applicable) is a link under the values.</div>
+</div>
+
+<div class="artlabel"><b>B. Override pressed on URL</b></div>
+<div class="art">
+  <h1>Lab · Integrations</h1>
+  <div class="op"><h2>Make Loki Lab's own</h2>
+    <p>What changes: Lab stops reading Default's Loki and reads its own values, starting from Default's.</p>
+    <div class="body" style="border:0;margin:0;padding:0">
+      <span>URL</span><span><span class="field focus">http://192.0.2.10:3100</span> <span class="origin">from Default's</span></span>
+      <span>Username</span><span><span class="field">&nbsp;</span></span>
+      <span>Verify TLS</span><span><span class="field">on</span></span>
+    </div>
+    <p><span class="btn primary">Make Loki Lab's own</span> <span class="btn">Cancel</span></p>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. Lab's own Grafana, opened</b></div>
+<div class="art">
+  <h1>Lab · Integrations</h1>
+  <div class="card"><div class="line"><b>Grafana</b><span class="from">its own</span><span class="grow"></span><span class="chip ok">Connected</span><span class="btn">Close</span></div>
+    <div class="body">
+      <span>URL</span><span class="field">http://192.0.2.60:3000</span>
+      <span>Token</span><span><span class="btn">Replace…</span></span>
+      <span class="links"><span class="btn primary">Save</span><span class="btn">Test</span></span>
+      <span class="links"><a class="btn">Inherit from Default…</a><a class="btn">Not applicable…</a></span>
+    </div>
+  </div>
+</div>
+
+<div class="artlabel"><b>D. Phone</b></div>
+<div class="art phone">
+  <div class="card"><div class="line"><b>Loki</b><span class="grow"></span><span class="chip ok">Connected</span><span class="btn">Close</span></div>
+    <p style="font-size:13px">URL<br><span class="mono">http://192.0.2.10:3100</span><br><span class="origin">from Default</span> · <a>Override</a></p>
+    <p><a class="btn">Not applicable…</a></p>
+  </div>
+</div>
+</body>
+</html>

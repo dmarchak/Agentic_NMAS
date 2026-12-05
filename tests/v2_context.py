@@ -609,7 +609,7 @@ def _store_aside() -> str:
     """The test store emptied for the measurement (its key files kept), its contents copied
     aside: the walk reads a store as a fresh install has it, never what an earlier test in this
     process left there. Measured 2026-10-15: in the full suite a heartbeat re-measure's record
-    and a break-glass record, left by earlier tests, added three keys the module run alone never
+    and an emergency access backup, left by earlier tests, added three keys the module run alone never
     carried, so the verdict depended on test order."""
     import shutil
     import tempfile
@@ -872,7 +872,7 @@ def _fleet_plan(client, _lab, _mp):
             "groups": [{"lines": ["ntp server 192.0.2.123"], "left": ["ntp server 192.0.2.9"],
                         "devices": ["r3"]}],
             "unchanged": [{"device": "r4", "by": "this device"}],
-            "refused": [{"device": "r9", "reasons": ["no committed golden"]}],
+            "refused": [{"device": "r9", "reasons": ["no committed saved config"]}],
             "devices": [{"device": "r3", "change": ["ntp server 192.0.2.123"], "pending": 2,
                          "command_hash": "h"}],
             "headline": "1 device, 1 group", "hash": "x",
@@ -1228,7 +1228,9 @@ def batch_fixture(now: float = None):
 
 def _attention_alike(client, _lab, _mp):
     """Needs attention with alike rows (the GUI review's item 10, C3457): three failing jobs
-    are one row, Open the list on its line, each job inside it as itself."""
+    are one row, Open the list on its line, each job inside it as itself. On the UX fork
+    (C4452, step 5a) `nmas-*` jobs are Mercury's own, drawn by the same list on Settings ›
+    System health, which is read here."""
     import pytest
 
     from modules import attention
@@ -1244,7 +1246,7 @@ def _attention_alike(client, _lab, _mp):
     mp = pytest.MonkeyPatch()
     try:
         mp.setattr(attention, "SOURCES", [jobs])
-        r = client.get("/v2/attention")
+        r = client.get("/v2/system-health/list")
         assert r.status_code == 200, r.status_code
         html = r.get_data(as_text=True)
         assert "3 jobs are failing" in html and "Open the list" in html, "no group drawn"
@@ -2210,6 +2212,45 @@ def _logs_older(client, _lab, _mp):
         mp.undo()
 
 
+def _logs_tail_minutes(client, _lab, _mp):
+    """Monitoring › Logs (the UX fork's step 10c): the logs-tail reader's window held, read from
+    the lab Loki's captured lines (tests/test_logs_tail.py's `_read`), so the page draws its
+    minutes, each a bar, and one minute pressed. The reader's store and the buffers its read
+    keeps are in a folder of the provider's own; its patches and that folder are undone before
+    the next provider."""
+    import json
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import reader_job
+    from tests import test_logs_tail as LT
+
+    mp = pytest.MonkeyPatch()
+    own = tempfile.mkdtemp(prefix="nmas-ctx-logs-tail-")
+    try:
+        mp.setattr("modules.reader_job.store_path",
+                   lambda name: os.path.join(own, f"{name}.json"))
+        mp.setattr("modules.reader_job.read_cached_for",
+                   lambda name, list_name: reader_job.read_cached(name))
+        # The lab's syslog job, as tests/conftest.py's stand-in answers it for a test.
+        mp.setattr("modules.device_logs.syslog_jobs",
+                   lambda client=None, now=None: ["network_syslog"])
+        value = LT._read()                                          # noqa: SLF001
+        with open(reader_job.store_path("logs-tail"), "w", encoding="utf-8") as fh:
+            json.dump({"last_attempt": {"at": "2026-10-11T18:20:17Z", "ok": True, "error": ""},
+                       "last_good": {"value": value, "value_at": "2026-10-11T18:20:12Z"}}, fh)
+        html = client.get("/v2/logs?list=Lab").get_data(as_text=True)
+        bars = re.findall(r'data-lt-minute="([^"]+)"', html)
+        assert len(bars) == 15, len(bars)
+        html = client.get(f"/v2/logs?list=Lab&min={bars[-2]}").get_data(as_text=True)
+        assert "Showing the minute from" in html, html[-600:]
+    finally:
+        mp.undo()
+        shutil.rmtree(own, ignore_errors=True)
+
+
 def _alert_history(client, _lab, _mp):
     """Monitoring › Alerts › History (the alert history, 2026-10-26): the captured state
     history of 21 Oct, 01:00 to 03:00 UTC (tests/fixtures/grafana/alert_history/), backfilled
@@ -2470,7 +2511,7 @@ def _read_account_fleet(client, _lab, _mp):
                "groups": [{"platform": "IOS-XE", "change": ["users gains mercury-ro"],
                            "lines": [{"line": "privilege exec level 1 show",
                                       "effect": "puts show back"}], "devices": ["r6"]}],
-               "refused": [{"network": "Lab", "device": "r3", "why": "its golden holds it"}],
+               "refused": [{"network": "Lab", "device": "r3", "why": "its saved config holds it"}],
                "holding": [{"network": "Lab", "device": "r8"}],
                "updating": [{"network": "Lab", "device": "r9",
                              "lines": [{"old": "privilege exec level 3 x",
@@ -4585,7 +4626,9 @@ def _heal_and_notify(client, _lab, _mp):
                 actor="v2-context", actor_verified="access", person=True)
         base = "/v2/settings/network/Lab/heal"
         # Every change is a modal the tab draws with it (C3158): no route draws a change card.
-        for url in ("/v2/settings/network/Lab?tab=heal", base + "/tab",
+        # The fork's step 9c (board self-healing): the panel is drawn on Incidents ›
+        # Self-healing's Guards tab; Settings' Self-healing tab opens it there.
+        for url in ("/v2/self-healing?tab=guards&list=Lab", base + "/tab",
                     "/v2/settings/installation/heal/stop/ask?list_name=Lab"):
             assert client.get(url, headers=hx).status_code == 200, url
         for data in ({"part": "mode", "heal_mode": "off"},
@@ -5213,7 +5256,7 @@ def _heal_proposal(client, _lab, _mp):
         def drift_source():
             return A.source_result("drift", "Drift", read_at=_time.time(), took_ms=0, rows=[
                 A.row(source="drift", kind="drifted", key=f"{net}:drifted:{host}",
-                      what=f"{host} has drifted from its golden", cause="2 lines differ",
+                      what=f"{host} has drifted from its saved config", cause="2 lines differ",
                       action={"label": "Capture it, or put it back", "open": "drift",
                               "device": host, "list": net},
                       level="danger", devices=[host])])
@@ -6019,7 +6062,7 @@ def _fixit_captured(client, _lab, _mp):
                 fh.writelines(_json.dumps(row) + "\n" for row in healed[key])
         mp.setattr(FS, "_identity", lambda net, dev: ids.get(dev, "nb:3"))
         fixed = get(healed["page"])
-        assert 'data-tail="ok"' in fixed and "Golden committed: 4e2e7da21b" in fixed, \
+        assert 'data-tail="ok"' in fixed and "Saved config committed: 4e2e7da21b" in fixed, \
             fixed[:400]
         assert "Verified: at intent · show proof" in fixed and 'data-check="pass"' in fixed
         mp.setattr(PL, "_check_one", preview)
@@ -6224,7 +6267,67 @@ def _incidents_list(client, _lab, _mp):
                 _os.rmdir(d)
 
 
+def _home_first_run(client, _lab, _mp):
+    """Home's tiles on a network still being set up (the UX fork's steps 5c and 6, C4452): the
+    reachability reader's ring held for two of its devices, one of which missed probes, so the
+    24 h strip draws a row and its cells; and its devices step not done, so the first-run
+    checklist draws its steps. Its patches are undone before the next provider."""
+    import pytest
+
+    from modules import config
+    from tests.test_home_strip import NOW, _dev, _hours
+
+    net = config.get_current_list_name()
+    held = {"devices": {
+        "192.0.2.31": _dev("192.0.2.31", "edge-a", _hours(h0="ok", h2="missed"), lst=net),
+        "2001:db8::32": _dev("2001:db8::32", "edge-b", _hours(h0="ok", h1="ok"), lst=net)}}
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.device_page._cached",
+                   lambda reader, list_name="": (held, "2026-12-04T03:00:00Z", ""))
+        mp.setattr("modules.setup_checklist._devices",
+                   lambda network: (False, "no device yet"))
+        mp.setattr("time.time", lambda: NOW)
+        r = client.get("/v2/home-tiles")
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200, r.status_code
+        assert 'data-device="edge-a"' in html and 'id="setup-checklist"' in html, html[:2000]
+    finally:
+        mp.undo()
+
+
+def _activity_days(client, _lab, _mp):
+    """Activity's bars (the UX fork's step 12b, C4452): the activity-days reader's count held
+    for the walk's network, an hour of today with four records, one gone wrong, and a store the
+    count could not read; then Activity, which draws each bar and the store's notice. Its
+    patches are undone before the next provider."""
+    import time as _time
+
+    import pytest
+
+    from modules.nsot import listref
+
+    net = listref.active().name          # the network Activity draws (routes/v2._history_ctx)
+    hour = str(int(_time.time() // 3600 * 3600))
+    held = {"lists": {listref.network_id(net): {"hours": {hour: [4, 1]}, "complete": True,
+                             "errors": ["The deploy receipts could not be read"]}}}
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.device_page._cached",
+                   lambda reader, list_name="": (held, "2026-12-05T03:00:00Z", "")
+                   if reader == "activity-days" else (None, None, "not held in this walk"))
+        r = client.get("/v2/history")
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200, r.status_code
+        drawn = html[html.find('id="act-days"'):][:3000]
+        assert html.count('role="listitem" data-day=') == 14, drawn
+        assert "the bars below lack it" in html, drawn
+    finally:
+        mp.undo()
+
+
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
+                   _home_first_run, _activity_days,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,
                    _attention_expected, _attention_explain, _attention_heal_analysis,
@@ -6233,7 +6336,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _persist_read, _unlinked, _rekey, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _silenced_alert,
-                   _alert_evidence, _logs_builder_leftovers, _logs_older, _alert_history,
+                   _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
+                   _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,
                    _save_no_golden, _profile_versions,
                    _no_change_window, _read_only_account, _read_account_fleet,

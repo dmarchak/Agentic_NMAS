@@ -122,7 +122,7 @@ class TestTheNextStep:
         page = _verify(client, monkeypatch, {"state": "seed", "adds": 0, "why": self.RAW})
         text = _text(page)
         assert ("Intent can't be checked yet: bp1's intent is its first-boot config. "
-                "Next: Actions › Seed intent…") in text, text
+                "Next: More › Start intent from saved config…") in text, text
         assert 'href="/v2/device/bp1?list=probe&amp;op=seed"' in page
         notice = page[page.index('id="ob-next"'):]
         notice = notice[:notice.index("</div>")]
@@ -195,4 +195,4 @@ def test_no_golden_is_unknown_with_why(monkeypatch):
                         lambda name: SimpleNamespace(name="probe", repo_dir="/r"))
     monkeypatch.setattr("modules.nsot.manifest.find_by_name", lambda repo, name: (None, None))
     got = V._next_intent("probe", "bp1")
-    assert got == {"state": "unknown", "adds": 0, "why": "no golden is recorded for it yet"}
+    assert got == {"state": "unknown", "adds": 0, "why": "no saved config is recorded for it yet"}

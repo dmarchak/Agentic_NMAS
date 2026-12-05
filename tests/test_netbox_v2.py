@@ -80,7 +80,7 @@ class TestThePage:
         r = networks["client"].get("/v2/netbox")
         html = re.sub(r"\s+", " ", r.get_data(as_text=True))
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert re.search(r'class="nav-item active" href="/v2/netbox\?list=Default" aria-current="page"',
+        assert re.search(r'class="nav-item nav-sub active" href="/v2/netbox\?list=Default" aria-current="page"',
                          html)
         for name in ("Default", "Branch", "Lab-3", "Remote"):
             assert f"<td>{name}</td>" in html, name

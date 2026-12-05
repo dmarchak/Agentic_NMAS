@@ -52,7 +52,7 @@ def _commit(repo, msg):
 
 def _tag(repo, name, sha):
     R.git(repo, "-c", "user.name=t", "-c", "user.email=t@x", "tag", "-a", name,
-          "-m", f"network baseline {name}", sha)
+          "-m", f"network fleet snapshot {name}", sha)
 
 
 def build_golden_panel_lab(monkeypatch, tmp_path):
@@ -77,11 +77,11 @@ def build_golden_panel_lab(monkeypatch, tmp_path):
         with open(os.path.join(repo, "golden", f"{d['hostname']}.cfg"), "w") as fh:
             fh.write(f"hostname {d['hostname']}\n{ACCOUNT}\n")
     shas = {}
-    shas["old"] = _commit(repo, "golden: baseline via save_all\n\nSource: save_all\nActor: t")
+    shas["old"] = _commit(repo, "golden: fleet snapshot via save_all\n\nSource: save_all\nActor: t")
     _tag(repo, "baseline/20260921T000000Z", shas["old"])
     with open(os.path.join(repo, "golden", "r1.cfg"), "a") as fh:
         fh.write("! the deleted one\n")
-    shas["deleted"] = _commit(repo, "golden: baseline via save_all\n\nSource: save_all")
+    shas["deleted"] = _commit(repo, "golden: fleet snapshot via save_all\n\nSource: save_all")
     with open(os.path.join(repo, "golden", "r1.cfg"), "a") as fh:
         fh.write("! earned\n")
     shas["earned"] = _commit(repo, "golden: 2 device(s) via save_all\n\nSource: save_all\n"
@@ -89,7 +89,7 @@ def build_golden_panel_lab(monkeypatch, tmp_path):
     _tag(repo, "baseline/20260926T000000Z", shas["earned"])
     with open(os.path.join(repo, "golden", "r2.cfg"), "a") as fh:
         fh.write("! broken by hand\n")
-    shas["withdrawn"] = _commit(repo, "golden: baseline via save_all\n\nSource: save_all")
+    shas["withdrawn"] = _commit(repo, "golden: fleet snapshot via save_all\n\nSource: save_all")
     _tag(repo, "baseline/20260927T000000Z", shas["withdrawn"])
     # r5's golden, then its retirement removing it, as nmas-retire does.
     with open(os.path.join(repo, "golden", "r5.cfg"), "w") as fh:
@@ -268,10 +268,10 @@ class TestNoUsableBaselineIsANeedsAttentionRow:
 
         out = _baseline_usability_row(LIST, cached=self._cached(self._none_usable()))
         (r,) = out["rows"]
-        assert r["what"] == "No stored baseline can be re-applied"
+        assert r["what"] == "No stored fleet snapshot can be re-applied"
         assert "baseline/20260925T201032Z" in r["cause"] and "s1" in r["cause"]
         assert "Withdrawn: baseline/20260927T154517Z" in r["cause"]
-        assert "Save All" in r["action"]["label"]
+        assert "Save all configs" in r["action"]["label"]
 
     def test_a_usable_baseline_is_no_row(self):
         from modules.attention import _baseline_usability_row
@@ -289,7 +289,7 @@ class TestNoUsableBaselineIsANeedsAttentionRow:
         monkeypatch.setattr(reader_job, "read_cached",
                             lambda name: self._cached(self._none_usable()))
         res = attention.baseline_source(log_fn=lambda: "")
-        assert [r["what"] for r in res["rows"]] == ["No stored baseline can be re-applied"]
+        assert [r["what"] for r in res["rows"]] == ["No stored fleet snapshot can be re-applied"]
 
 
 class TestANoticeSaysWhatToDoOrIsNotDrawn:

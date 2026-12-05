@@ -9,12 +9,12 @@ knows it by. Each section is derived from the monitoring tools themselves (the c
 Settings), and each device inherits it, its own value winning where it has one. Applying the
 profile sends a device the profile's lines it lacks, and nothing else.
 
-![Applying the monitoring profile: Coverage reads each device's committed golden; the preview plans each ticked device's profile-only program from its stored capture and sends nothing; one confirm starts a batch that deploys one device after another, each through the deploy pipeline, and records one golden commit and a receipt per device.](diagrams/monitoring-templates.svg)
+![Applying the monitoring profile: Coverage reads each device's committed saved config; the preview plans each ticked device's profile-only program from its stored capture and sends nothing; one confirm starts a batch that deploys one device after another, each through the deploy pipeline, and records one saved config commit and a receipt per device.](diagrams/monitoring-templates.svg)
 
 ## Where you see it
 
 Monitoring > Coverage shows every device against eight columns: SNMP, Syslog, Heartbeat, NTP,
-LLDP, Telemetry, IP SLA and Mgmt sources, each read from the device's committed golden (never
+LLDP, Telemetry, IP SLA and Mgmt sources, each read from the device's committed saved config (never
 from the device). A cell reads configured; configured and not reporting, saying where it is
 looked into; missing, saying whether the profile supplies it; missing because the device's
 template does not render the section the profile supplies (never offered for a deploy); for
@@ -22,7 +22,7 @@ IP SLA, missing with the number of probes committed to its intent and not yet se
 measured from the device that probes it; declined, with who, when and why
 ([Decline a monitoring section](decline-section)); excluded by the device's intent, with the
 reason; not applicable, with why (the profile scopes the section to other platforms or
-roles); not used, when the network has no connector for it; or unknown, when the golden
+roles); not used, when the network has no connector for it; or unknown, when the saved config
 cannot be read. CDP is a profile section with no Coverage column. A box for
 **Deploy missing templates…** is drawn only where it has something to send; any other device
 has no box, and says why on hover.
@@ -48,12 +48,12 @@ Apply is a deploy scoped to the profile's lines (see [Deploy a change](deploy)):
    nothing. Recorded: nothing. The device travels in the page's address to the preview.
    Coverage has no profile-only apply: its **Deploy missing templates…** sends the profile's
    missing lines together with the IP SLA probes committed to intent ([below](#combined)).
-2. **The preview.** Read: each device's committed golden (the capture the plan computes
+2. **The preview.** Read: each device's committed saved config (the capture the plan computes
    against), its committed intent and the committed profile. Sent: nothing; no device is
    contacted. Recorded: nothing. Each device's plan is the deploy plan with scope `profile`:
    the lines it would send (masked), the profile's lines already in place, the device's own
    intent changes held back (never sent by this action), and each OLD monitoring line the
-   profile supersedes, with a box to remove it (Mode B) and a field for its reason. A device
+   profile supersedes, with a box to remove it (Remove lines) and a field for its reason. A device
    with nothing to send leaves the order. With more than one device, **Earlier**, **Later**
    or a drag by a device's grip reorders the page and plans nothing (no program or hash
    depends on the order); **Leave out** plans again, reading "Leaving out…", and every control
@@ -100,8 +100,8 @@ Each device runs the deploy's pipeline, its stages in the order the code declare
    line is read back.
 9. **Save** (`save_startup`). Sent: `write memory`, only once verify passed. Recorded: whether
    it saved.
-10. **The golden** (`save_golden`). Read: the configuration after the change. Sent: nothing.
-   Recorded: the batch's captures as ONE golden commit, as you, after the last device.
+10. **The saved config** (`save_golden`). Read: the configuration after the change. Sent: nothing.
+   Recorded: the batch's captures as ONE saved config commit, as you, after the last device.
 11. **The record** (`audit_log`). Read: nothing. Sent: nothing. Recorded: the run's audit
     file, whatever happened; and, after the commit, a receipt per device (what was sent, the
     checks that ran, any rollback), shown on the device page's History tab.
@@ -116,7 +116,7 @@ is removed. It is the deploy above with scope `templates`:
 1. **Choose the devices.** On Coverage, tick devices (a box is drawn only where something can
    be deployed) and press **Deploy missing templates…**. Read: nothing yet. Sent: nothing.
    Recorded: nothing.
-2. **The preview.** Read: each device's committed golden, its committed intent, the
+2. **The preview.** Read: each device's committed saved config, its committed intent, the
    committed profile, and Coverage's stored reading of which templates are missing and which
    are configured and not reporting. Sent: nothing; no device is contacted. Recorded:
    nothing. A card per device in the order they will go: the templates its program holds, the
@@ -134,7 +134,7 @@ is removed. It is the deploy above with scope `templates`:
    refused, with nothing sent to it, naming what moved. The server answers at once and starts
    the deploy as a job, as you.
 4. **The deploy.** As the batch above, one device after another in your order, each through
-   the deploy's pipeline, then one golden commit and a receipt per device, with two
+   the deploy's pipeline, then one saved config commit and a receipt per device, with two
    differences:
    - **Verify reads every line it sent back,** quick or full. A line the device does not show
      fails verify, and the device's whole program is rolled back: one change, rolled back as
@@ -159,7 +159,7 @@ is removed. It is the deploy above with scope `templates`:
 Waiting for each device's data inside its verify would add 5 to 6 minutes to every device
 (the heartbeat fires every 5 minutes, and the reading is taken once a minute), and could
 never see SNMP: a device's scrape target is written only after the last device, when the
-batch's golden commit wakes the targets keeper, which rewrites from the committed goldens the
+batch's saved config commit wakes the targets keeper, which rewrites from the committed saved configs the
 target files of the Prometheus that serves the device's network (Default's, or the network's
 own), in the targets directory that network's settings name. So the batch deploys and verifies what it
 sent, and arrival is watched afterwards, as a report, not a gate.

@@ -19,7 +19,7 @@ derived with scrypt.
 private GitHub remote. A file of live plaintext credentials is exactly what
 Phase 2b's history scan exists to keep out.
 
-**Verifiable without being read.** A break-glass record nobody has opened is
+**Verifiable without being read.** An emergency access backup nobody has opened is
 not a record, it is a hope. :func:`describe` decrypts and reports structure --
 device count, fields present, a per-device digest -- and prints no value. The
 rule "never print a secret value" is unconditional, and a verification step
@@ -162,7 +162,7 @@ def unseal(blob: bytes, passphrase: str) -> dict:
         envelope = json.loads(blob.decode("utf-8"))
         salt = base64.b64decode(envelope["salt"])
     except Exception as exc:                   # noqa: BLE001
-        raise BreakglassError(f"not a break-glass record: {exc}") from exc
+        raise BreakglassError(f"not an emergency access backup: {exc}") from exc
 
     if envelope.get("breakglass") != FORMAT_VERSION:
         raise BreakglassError(
@@ -418,7 +418,7 @@ def write_record(path: str, payload: dict, passphrase: str) -> dict:
     with os.fdopen(descriptor, "wb") as handle:
         handle.write(blob)
     os.chmod(resolved, 0o600)
-    log.info("break-glass record written for %d device(s)",
+    log.info("emergency access backup written for %d device(s)",
              len(payload.get("devices", [])))
     return {"ok": True, "path": resolved, "devices": len(payload.get("devices", [])),
             "mode": oct(os.stat(resolved).st_mode & 0o777)}

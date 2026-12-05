@@ -1,6 +1,6 @@
 # SDN
 
-A network's SDN controllers and the flow tables of the switches they manage, under OBSERVE.
+A network's SDN controllers and the flow tables of the switches they manage, under Services.
 The sidebar's SDN opens it for the network you are on (`/v2/sdn?list=<network>`). Its tabs are
 **Controllers**, **Flows**, **Apps** (the apps each controller runs, deployed by Mercury),
 **Policies** (a policy in words, checked and confirmed: [SDN › Policies](sdn-policies)) and
@@ -145,7 +145,7 @@ Each switch's flow table, Mercury's expected flows beside what is installed.
   traces list carries each read ready to ask), asked for that press only, so a candidate can be
   measured live before it is adopted; the answer names the prompts it was asked with. How it
   works: [Analyse with the trace tool](sdn-analyse-tools).
-- **Trace a packet…**, beside the filter, opens Topology › Path… on this network with the Flow
+- **Trace a packet…**, beside the filter, opens Map › Path… on this network with the Flow
   tables layer chosen and its form open: the trace has one home ([A flow-table
   trace](sdn-trace)).
 - **The filter**: words matched against the switch, a flow's match, its actions or its cookie;

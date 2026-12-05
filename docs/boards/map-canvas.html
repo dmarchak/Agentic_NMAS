@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Map canvas board</title>
+<!-- Board for the UX fork's step 12, slice 12a (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Map (was Topology): the map
+     fills the page, and everything else floats over it ... The controls become one floating
+     toolbar: protocol layers, search, Path, What-if. ... The overview moves into a corner
+     minimap, so a second copy is no longer needed. ... The legend becomes a "?" popover. The
+     icon paragraph moves to Help."). A, the map filling the page at 1280: one floating toolbar
+     (the page's name and read, Find, the protocol layers, Path…, What-if…, View, ?), the zoom
+     at the bottom left, the minimap at the bottom right, and the drawer at the right holding
+     what needs attention on the map; B, the drawer closed, the map the whole page; C, ? open,
+     the legend and how to move the map; D, the phone: the tabs stay (Attention, Devices,
+     Map), the Map tab the map alone. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;height:640px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden}
+.art.phone{width:390px;height:700px}
+.canvas{position:absolute;inset:0;background:#FBFBF9}
+svg.map{position:absolute;inset:0;width:100%;height:100%}
+.ln{stroke:#7A8794;stroke-width:2.5}.ln.bad{stroke:var(--danger);stroke-dasharray:6 4}.ln.warn{stroke:var(--warn)}
+.nd rect{fill:#fff;stroke:#5A6673;stroke-width:1.5}.nd text{font-size:12px;fill:var(--ink);text-anchor:middle}
+.badgec{fill:var(--warn)}.badget{fill:#fff;font-size:10px;font-weight:700;text-anchor:middle}
+.float{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.bar{top:12px;left:12px;display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:13px}
+.bar b{font-size:15px;margin-right:2px}.sub{color:var(--ink-3);font-size:12px;margin-right:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px;white-space:nowrap}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.find{border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--ink-3);font-size:12.5px;width:150px}
+.sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.zoom{left:12px;bottom:12px;display:flex}.zoom span{padding:4px 10px;border-right:1px solid var(--line);font-size:13px}.zoom span:last-child{border:0}
+.mini{right:376px;bottom:12px;width:150px;height:96px}
+.mini.wide{right:12px}
+.drawer{top:12px;right:12px;bottom:12px;width:350px;padding:12px 14px;overflow:hidden;font-size:13px}
+.drawer h2{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.chip{border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line)}
+.c-warn{color:var(--warn);background:#FFF4DD}.c-danger{color:var(--danger);background:#FDECEA}
+.ent{border-top:1px solid var(--line);padding:8px 0}.ent .mono{font-family:monospace;font-size:12.5px}
+.what{display:block;color:var(--ink-2);font-size:12.5px}
+.grp{font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 2px}
+.pop{top:52px;left:520px;width:360px;padding:12px 14px;font-size:12.5px}
+.pop p{margin:0 0 6px}
+.callout{position:absolute;font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;max-width:330px}
+.tabs{position:absolute;top:0;left:0;right:0;display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Map: the map fills the page, everything else floats over it (the UX fork, step 12a)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board map-canvas"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. The Map at 1280: one floating toolbar, the zoom and minimap in the corners, the drawer with what needs attention</b></div>
+<div class="art"><div class="canvas">
+  <svg class="map" viewBox="0 0 1180 640">
+    <line class="ln" x1="200" y1="250" x2="360" y2="180"/><line class="ln" x1="360" y1="180" x2="520" y2="250"/>
+    <line class="ln warn" x1="200" y1="250" x2="300" y2="400"/><line class="ln bad" x1="520" y1="250" x2="430" y2="400"/>
+    <line class="ln" x1="300" y1="400" x2="430" y2="400"/><line class="ln" x1="430" y1="400" x2="560" y2="500"/>
+    <g class="nd"><rect x="183" y="233" width="34" height="34" rx="8"/><text x="200" y="290">r1</text></g>
+    <g class="nd"><rect x="343" y="163" width="34" height="34" rx="8"/><text x="360" y="220">r2</text></g>
+    <g class="nd"><rect x="503" y="233" width="34" height="34" rx="8"/><text x="520" y="290">r3</text></g>
+    <g class="nd"><rect x="283" y="383" width="34" height="34" rx="8"/><text x="300" y="440">s1</text></g>
+    <g class="nd"><rect x="413" y="383" width="34" height="34" rx="8"/><text x="430" y="440">s3</text>
+      <circle class="badgec" cx="450" cy="382" r="9"/><text class="badget" x="450" y="386">!</text></g>
+    <g class="nd"><rect x="543" y="483" width="34" height="34" rx="8"/><text x="560" y="540">s2</text></g>
+  </svg>
+  <div class="float bar"><b>Map</b><span class="sub">Lab · 6 devices, 6 links · read 1 min ago</span>
+    <span class="find">Find a device…</span><span class="sep"></span>
+    <span class="btn on">OSPF</span><span class="btn on">BGP</span><span class="btn">RIP</span><span class="sep"></span>
+    <span class="btn">Path…</span><span class="btn">What-if…</span><span class="btn">View ▾</span><span class="btn">?</span></div>
+  <div class="float zoom"><span>−</span><span>100%</span><span>+</span></div>
+  <div class="float mini"><svg viewBox="0 0 1180 640" width="150" height="96"><rect x="160" y="150" width="440" height="400" fill="none" stroke="#1E5E8C" stroke-width="10"/><g fill="#5A6673"><circle cx="200" cy="250" r="16"/><circle cx="360" cy="180" r="16"/><circle cx="520" cy="250" r="16"/><circle cx="300" cy="400" r="16"/><circle cx="430" cy="400" r="16"/><circle cx="560" cy="500" r="16"/></g></svg></div>
+  <div class="float drawer">
+    <h2>Needs attention on the map <span class="chip c-danger">2</span><span style="flex:1"></span><span class="btn">Close</span></h2>
+    <div class="grp">Down or a neighbour missing · 1</div>
+    <div class="ent"><span class="mono">r3 Gi2 ↔ s3 Gi0/1</span><span class="what">Down: OSPF lost its neighbour 12 min ago</span></div>
+    <div class="grp">Not as intended · 1</div>
+    <div class="ent"><span class="mono">r1 Gi3 ↔ s1 Gi0/2</span><span class="what">Up, cost 20 where intent says 10</span></div>
+    <div class="grp">Weak points · 1</div>
+    <div class="ent"><span class="mono">s3 <span class="chip c-warn">SPOF</span></span><span class="what">The only path from Mercury to 3 devices. If s3 fails, Mercury loses them. <span class="btn">Accept…</span></span></div>
+    <div class="grp">Devices · 6</div>
+    <div class="ent"><span class="what">Devices by band, closed until opened</span></div>
+  </div>
+</div></div>
+
+<div class="artlabel"><b>B. The drawer closed: the map is the whole page; Needs attention (2), where the drawer was, opens it again</b></div>
+<div class="art"><div class="canvas">
+  <svg class="map" viewBox="0 0 1180 640">
+    <line class="ln" x1="300" y1="250" x2="520" y2="160"/><line class="ln" x1="520" y1="160" x2="760" y2="250"/>
+    <line class="ln warn" x1="300" y1="250" x2="440" y2="430"/><line class="ln bad" x1="760" y1="250" x2="640" y2="430"/>
+    <line class="ln" x1="440" y1="430" x2="640" y2="430"/><line class="ln" x1="640" y1="430" x2="840" y2="540"/>
+    <g class="nd"><rect x="283" y="233" width="34" height="34" rx="8"/><text x="300" y="290">r1</text></g>
+    <g class="nd"><rect x="503" y="143" width="34" height="34" rx="8"/><text x="520" y="200">r2</text></g>
+    <g class="nd"><rect x="743" y="233" width="34" height="34" rx="8"/><text x="760" y="290">r3</text></g>
+    <g class="nd"><rect x="423" y="413" width="34" height="34" rx="8"/><text x="440" y="470">s1</text></g>
+    <g class="nd"><rect x="623" y="413" width="34" height="34" rx="8"/><text x="640" y="470">s3</text>
+      <circle class="badgec" cx="660" cy="412" r="9"/><text class="badget" x="660" y="416">!</text></g>
+    <g class="nd"><rect x="823" y="523" width="34" height="34" rx="8"/><text x="840" y="580">s2</text></g>
+  </svg>
+  <div class="float bar"><b>Map</b><span class="sub">Lab · 6 devices, 6 links · read 1 min ago</span>
+    <span class="find">Find a device…</span><span class="sep"></span>
+    <span class="btn on">OSPF</span><span class="btn on">BGP</span><span class="btn">RIP</span><span class="sep"></span>
+    <span class="btn">Path…</span><span class="btn">What-if…</span><span class="btn">View ▾</span><span class="btn">?</span></div>
+  <div class="float" style="top:12px;right:12px;padding:6px 8px"><span class="btn">Needs attention <span class="chip c-danger">2</span></span></div>
+  <div class="float zoom"><span>−</span><span>100%</span><span>+</span></div>
+  <div class="float mini wide"><svg viewBox="0 0 1180 640" width="150" height="96"><rect x="260" y="130" width="620" height="460" fill="none" stroke="#1E5E8C" stroke-width="10"/></svg></div>
+</div></div>
+
+<div class="artlabel"><b>C. ? open: what each icon and line means, and how to move the map (the icon paragraph moves to Help)</b></div>
+<div class="art"><div class="canvas">
+  <div class="float bar"><b>Map</b><span class="sub">Lab · 6 devices, 6 links · read 1 min ago</span>
+    <span class="find">Find a device…</span><span class="sep"></span>
+    <span class="btn on">OSPF</span><span class="btn on">BGP</span><span class="btn">RIP</span><span class="sep"></span>
+    <span class="btn">Path…</span><span class="btn">What-if…</span><span class="btn">View ▾</span><span class="btn on">?</span></div>
+  <div class="float pop">
+    <p><b>Lines</b>: up and as intended · not as intended (amber) · down or a neighbour missing (red, dashed) · not read (grey).</p>
+    <p><b>Devices</b>: router, switch, layer-3 switch, firewall, server, access point, controller, outside, unknown; a cross over one that does not answer.</p>
+    <p>Drag a device to move it, saved for everyone on Lab. Drag empty space to pan; the wheel or a pinch zooms at the pointer.</p>
+    <p><a>What the map shows, on Help</a></p>
+  </div>
+  <div class="callout" style="left:12px;top:330px">View ▾ holds Ports, Labels (Auto, On, Off), Snap to grid, Weak points and Reset layout: settings of the drawing, used now and then, so they leave the toolbar's first row.</div>
+</div></div>
+
+<div class="artlabel"><b>D. Phone: the tabs stay; the Map tab is the map alone, its toolbar a row that scrolls</b></div>
+<div class="art phone"><div class="canvas">
+  <div class="tabs"><span class="btn">Attention (2)</span><span class="btn">Devices</span><span class="btn on">Map</span></div>
+  <svg class="map" viewBox="0 0 390 700" style="top:48px">
+    <line class="ln" x1="80" y1="200" x2="200" y2="140"/><line class="ln bad" x1="200" y1="140" x2="310" y2="260"/>
+    <line class="ln" x1="80" y1="200" x2="150" y2="360"/><line class="ln" x1="150" y1="360" x2="280" y2="400"/>
+    <g class="nd"><rect x="63" y="183" width="34" height="34" rx="8"/><text x="80" y="240">r1</text></g>
+    <g class="nd"><rect x="183" y="123" width="34" height="34" rx="8"/><text x="200" y="180">r2</text></g>
+    <g class="nd"><rect x="293" y="243" width="34" height="34" rx="8"/><text x="310" y="300">r3</text></g>
+    <g class="nd"><rect x="133" y="343" width="34" height="34" rx="8"/><text x="150" y="400">s1</text></g>
+    <g class="nd"><rect x="263" y="383" width="34" height="34" rx="8"/><text x="280" y="440">s3</text></g>
+  </svg>
+  <div class="float bar" style="top:60px;left:8px;right:8px;overflow:hidden"><b>Map</b><span class="btn on">OSPF</span><span class="btn">Ports: off</span><span class="btn">Labels: auto</span><span class="btn">?</span></div>
+</div></div>
+</body>
+</html>

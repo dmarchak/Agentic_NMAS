@@ -1,9 +1,13 @@
 {%- extends "v2/base.html" -%}
-{#- History › Query › Ask your own, the logs builder (board F3, QueryBuilderLogs3 and its phone
-    board, approved by the operator 2026-10-15): History's page body (_history_body.html), its
-    Query tab on, and the builder drawn as one region, _history_ask_logs.html, compared region by
-    region in docs/fidelity/history-ask-logs.md. -#}
-{% block title %}Ask your own, logs · History · {{ brand.short }}{% endblock %}
+{#- Monitoring › Explore, the logs builder (board F3, QueryBuilderLogs3 and its phone board,
+    approved by the operator 2026-10-15; the UX fork's step 10b, board monitoring-explore):
+    Monitoring's heading and tabs, Explore current, and the builder drawn as one region,
+    _history_ask_logs.html, compared region by region in docs/fidelity/history-ask-logs.md. Its
+    address stays under History › Query, whose questions open it. -#}
+{% block title %}Explore, logs · Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
-{% include "v2/_history_body.html" %}
+{% include "v2/_monitoring_explore_head.html" %}
+<div class="tab-body">
+{% include "v2/_history_ask_logs.html" %}
+</div>
 {% endblock %}

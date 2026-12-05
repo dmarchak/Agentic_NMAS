@@ -2,7 +2,7 @@
 
 Every log line {{product}} shows is masked: a password, a secret, an SNMP community or a key in
 the line is drawn as a placeholder such as `<redacted:snmp_community>`, and the placeholder is
-marked. In History › Query's logs builder, a line with a masked value offers **Reveal…**: it
+marked. In Monitoring › Explore's logs builder, a line with a masked value offers **Reveal…**: it
 shows you that one line unmasked, once you have said why, and records that you did. It reads
 the network's log store; it changes nothing on any device and writes nothing but its record.
 
@@ -10,7 +10,7 @@ the network's log store; it changes nothing on any device and writes nothing but
 
 ## Where to open it {#open}
 
-**History › Query › Ask your own › Logs**, Show **Lines**, Ask: each line holding a masked
+**Monitoring › Explore › Ask your own › Logs**, Show **Lines**, Ask: each line holding a masked
 value has **Reveal…** at the end of its row. It opens a box asking why you need to see it, with
 **Reveal** and **Cancel**. A line with nothing masked has no Reveal…: there is nothing to show.
 

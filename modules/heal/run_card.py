@@ -195,7 +195,7 @@ def heal_stage_table(act_prefix: str = "") -> tuple:
 
 #: What the first trigger was, as the Detected stage says it.
 SEEN_WORDS = {"config_change": "{device}'s configuration changed outside Mercury",
-              "drift": "{device} differs from its golden",
+              "drift": "{device} differs from its saved config",
               "alert": "An alert fired on {device}",
               "adjacency": "An adjacency went down on {device}",
               "adjacency_log": "{device} logged an adjacency drop",
@@ -214,7 +214,7 @@ RUNNING_WORDS = {"take": "Checking {device} again before the fix…",
                  "intent": "Checking {device} is at intent…",
                  "symptom": "Waiting for {device}'s symptom to clear",
                  "saved": "Saving {device}'s startup…",
-                 "golden": "Reading {device} against its new golden…",
+                 "golden": "Reading {device} against its new saved config…",
                  "record": "Recording the outcome…"}
 #: What a running step waits for, when it names it (its record's ``wait_for``), as its stage's
 #: sentence in place of the step's own; the countdown follows it (`run_stepper._wait`). The

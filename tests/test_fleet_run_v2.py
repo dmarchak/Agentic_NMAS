@@ -328,7 +328,7 @@ class TestInProgressReopensThem:
         assert (done["level"], done["words"]) == ("ok", "ready to read"), done
         html = page.get(href).get_data(as_text=True)
         assert 'action="/v2/intent/change/approve' in html, "the plan's card, its approval"
-        assert "Intent · layers · Lab" in html, "on the intent page, above the layers"
+        assert "Intent · shared settings · Lab" in html, "on the intent page, above the layers"
 
     def test_a_run_is_listed_running_and_paused_and_its_page_draws_the_run(self, page,
                                                                            monkeypatch):

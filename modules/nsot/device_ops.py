@@ -101,8 +101,8 @@ OPERATION_WORDS = {
 #: not listed here is drawn as it always was.
 MODE_WORDS = {
     ("capture", "denial_only"): "read for the denial record (nothing will be recorded as "
-                                "its golden)",
-    ("capture", "baseline_only"): "read for the baseline (nothing will be recorded as its "
+                                "its saved config)",
+    ("capture", "baseline_only"): "read for the fleet snapshot (nothing will be recorded as its "
                                   "golden)",
 }
 
@@ -220,7 +220,7 @@ STEP_WORDS = {
     "post_snapshot": "reading the device after the change",
     "verify": ("verifying: routing protocols are given up to 90 s to settle, "
                "and it waits for them"),
-    "save_golden": "recording the new golden",
+    "save_golden": "recording the new saved config",
     "audit_log": "writing the audit record",
     # Save (`save_op`): through its turn, still held until its record lands (C2030).
     "commit_wait": "waiting for the batch's one commit, still held until its record lands",

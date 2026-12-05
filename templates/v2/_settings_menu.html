@@ -1,0 +1,28 @@
+{%- from "v2/_settings_pick.html" import scope_pick -%}
+{#- Settings' side menu (the UX fork's step 11a, board settings-menu): every Settings page in two
+    groups, "This network" (the network the pages are for, the scope bar's picker to choose
+    another, Default among them) and "Mercury" (the installation's pages). Every page keeps its
+    address; the one shown marked. `settings_menu.view` builds it; base.html draws it beside a
+    Settings page; `settings_v2.scope` draws it alone, read again when a network is created or
+    deleted (`lists`, P7-05). On a phone its items wrap above the page. -#}
+{%- set m = settings_menu_view -%}
+{%- set s = m.scope -%}
+<nav class="set-menu" id="settings-scope" aria-label="Settings" hx-disinherit="*" hx-get="{{ url_for('settings_v2.scope', at=m.network, on=m.marked) }}" hx-trigger="nmas:lists from:body" hx-swap="outerHTML">
+  <h3 class="set-menu-h">This network</h3>
+  <div class="set-menu-net">
+    {#- A network that is none (deleted, or never one) says so here, as the page does. -#}
+    <b>{{ m.network }}</b>{% if m.gone %}<small>{{ m.gone }}</small>{% elif m.is_base %} <small class="muted">the base layer</small>{% endif %}
+    {{ scope_pick(s, 'Change') }}
+  </div>
+  <div class="set-menu-group">
+  {%- for key, words, href in m.network_items %}
+  <a class="set-menu-i{% if key == m.marked %} on{% endif %}" href="{{ href }}"{% if key == m.marked %} aria-current="page"{% endif %}>{{ words }}</a>
+  {%- endfor %}
+  </div>
+  <h3 class="set-menu-h">Mercury</h3>
+  <div class="set-menu-group">
+  {%- for key, words, href in m.mercury_items %}
+  <a class="set-menu-i{% if key == m.marked %} on{% endif %}" href="{{ href }}"{% if key == m.marked %} aria-current="page"{% endif %}>{{ words }}</a>
+  {%- endfor %}
+  </div>
+</nav>

@@ -1095,6 +1095,7 @@ def _finish(out: dict, spec: dict, client=None, lim=None, disc=None) -> dict:
     # viewer's zone, UTC on hover (one zone per view, the operator, 2026-10-26).
     out["answer_what"], out["answer_span"] = title, (rng["start"], rng["end"])
     out["answer_title"] = f"{title}, {history_ask.span(rng['start'], rng['end'])} UTC"
+    out["sentence"] = sentence(out)
     secs = rng["seconds"]
     out["code_range"] = ("24h" if secs <= 86400 else "7d" if secs <= 7 * 86400 else
                          "30d" if secs <= 30 * 86400 else "180d")
@@ -1136,3 +1137,48 @@ def _finish(out: dict, spec: dict, client=None, lim=None, disc=None) -> dict:
             "to": utc(rng["end"], "%Y-%m-%d %H:%M"), "ask": "1", "hl": "range"}}
     out["answer"] = ans
     return out
+
+
+# ---------------------------------------------------------------------------
+# The question as a sentence (the UX fork's step 10b, board monitoring-explore): "Show <what>
+# for <which devices> over <the range> by <the group>", each slot one of the builder's rows.
+# ---------------------------------------------------------------------------
+
+#: The sentence's slots, in order: (key, the word before it, the builder's row it opens).
+SLOTS = (("what", "Show", "what"), ("for", "for", "dev"), ("over", "over", "range"),
+         ("by", "by", "op"))
+
+
+def sentence(out: dict) -> list:
+    """``[{"key", "word", "row", "words", "chosen"}]``, one per `SLOTS`, from the builder's
+    *out* (`view`'s): *words* what the slot says now, *chosen* whether a person chose it (an
+    unchosen slot reads as the builder's default would). Words only: nothing is asked."""
+    spec = out.get("s") or DEFAULTS
+    preset = next((a for k, _t, a, _p in PRESETS if k == out.get("preset_on")), "")
+    what = preset or spec.get("m") or "a metric"
+    devs, role = list(spec.get("dev") or []), spec.get("role") or ""
+    if role and not devs:
+        who = f"the {role} role"
+    elif devs:
+        who = devs[0] if len(devs) == 1 else f"{len(devs)} devices"
+        who += f" in the {role} role" if role else ""
+    else:
+        who = "every device"
+    rng = out.get("range") or {}
+    over = (rng.get("words") or RANGES[DEFAULTS["range"]][0]).replace("the last ", "")
+    groups = [parse_op(t) for t in spec.get("op") or []]
+    aggs = [g for g in groups if g and g[0] in AGGS]
+    if aggs:
+        kind, label = aggs[-1]
+        by = label or "all together"
+        by = by if kind == "sum" or not label else f"{by} ({AGGS[kind]})"
+    else:
+        by = "each series"
+    if spec.get("top"):
+        by += f", top {spec['top']}"
+    words = {"what": what, "for": who, "over": over, "by": by}
+    chosen = {"what": bool(spec.get("m")), "for": bool(devs or role),
+              "over": spec.get("range") != DEFAULTS["range"] or bool(spec.get("within")),
+              "by": bool(aggs or spec.get("top"))}
+    return [{"key": k, "word": w, "row": r, "words": words[k], "chosen": chosen[k]}
+            for k, w, r in SLOTS]

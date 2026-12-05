@@ -443,7 +443,7 @@ class TestRecentChangesShowsTheDeployItMissed:
         url = re.search(r'hx-get="([^"]+)"', card.group(0)).group(1).replace("&amp;", "&")
         self._deploy()
         _r, part = _get(lab, url)
-        assert "Deploy r3 · deployed · 4 lines" in _text(part), _text(part)
+        assert "deployed Deploy r3 · 4 lines" in _text(part), _text(part)
         assert "by test-person" in _text(part)           # by display name (board E2a)
         assert "test-person@example.invalid" not in _text(part)
         assert "No deploy or restore recorded" not in part
@@ -475,7 +475,7 @@ class TestRecentChangesShowsTheDeployItMissed:
 
         _r, part = _get(lab, "/v2/recent?list=Lab")
         text = unescape(_text(part))
-        assert "Heal r3 · deployed · 3 lines re-applied" in text, text
+        assert "deployed Heal r3 · 3 lines re-applied" in text, text
         assert "by Mercury's self-healing, policy set by policy-setter" in text, text
         assert "@" not in part, "no address on the card"
         assert "Deploy r3" not in text and "4 lines" not in text, "one fact, said once"
@@ -496,7 +496,7 @@ class TestRecentChangesShowsTheDeployItMissed:
         from tests.test_device_v2 import _get, _text
         self._deploy()
         _r, part = _get(lab, "/v2/recent?list=Lab")
-        assert "Deploy r3 · deployed · 4 lines" in _text(part)
+        assert "deployed Deploy r3 · 4 lines" in _text(part)
         assert "by test-person" in _text(part) and "self-healing" not in _text(part)
         (row,) = receipts.read("Lab", device="r3")["rows"]
         assert row["actor_kind"] == "person" and not receipts.is_heal(row)
@@ -507,7 +507,7 @@ class TestRecentChangesShowsTheDeployItMissed:
         from tests.test_device_v2 import _get, _text
         self._deploy()
         _r, html = _get(lab, "/v2/?list=Lab")
-        assert "Deploy r3 · deployed · 4 lines" in _text(html)
+        assert "deployed Deploy r3 · 4 lines" in _text(html)
 
 
 #: Words that send a person to a device's Changes tab, which no page has since today's device

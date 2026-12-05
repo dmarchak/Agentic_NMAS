@@ -19,7 +19,7 @@ its rows. Before it: NSOT_STAGE7_PLAN 1g, step (a).
 Shots: the board at 1280; the tab at 1280, 1440 and 390, its rows closed (`tab-history-rows`)
 and the newest opened (`tab-history-open`).
 Compared 2026-10-16.
-Templates compared: templates/v2/_history.html, templates/v2/_timeline.html
+Templates compared: templates/v2/_history.html, templates/v2/_timeline.html, templates/v2/_activity_views.html
 Hashed again 2026-11-11 for declared fault drills (the operator's decision of that day):
 `_history.html`'s region also re-reads on `fault_drills` (a declaration made on the device),
 so its "Fault drill declared" row appears without a reload. Nothing drawn moved; compared by
@@ -55,7 +55,10 @@ Compared again 2026-11-24 (C2851): the tab's region hears `heal_decisions` too; 
 alone, nothing drawn moves. Templates sha256 before: `5df5280c1aaa5976fd27ec89059432687afdb5eba590a9ef8406eb5a22e00ce4`.
 Compared again 2026-11-26 (Stage 5 step 6): the tab opens with C's sentence, its newest record ("r3's newest record, 2 min ago: Deployed: deployed."), never a count of a page of 50; the tab is drawn as a section, no box. One deviation logged (Stage 5 step 6: the History tab's sentence). Templates sha256 before:
 `3effc06bbcc5eb45eb3848bed8126e89e552bc5cdcb54700e2e336735063d702`.
-Templates sha256: `f6accafa5627e3150d54b78969b4f90bd86be639e8d466295806a0988534aff1`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f6accafa5627e3150d54b78969b4f90bd86be639e8d466295806a0988534aff1`.
+Compared again 2026-12-04 (C4452 step 7b, the fork only; board device-header D, docs/STANDING_APPROVAL_LOG.md, "Board device-header"; `_activity_views.html` compared here from now on): this tab is the Activity tab's first view, Changes; a row of two views, Changes and Logs, at its top, the one shown chosen, each opening the other in place with its address pushed: **same** as board D (shot from this tree in Firefox at 1280 and 390, `device-header-activity`, and pressed in tests/test_device_health.py's browser walk). Nothing below the views' row moves; every verdict below stands. Templates sha256 before: `0744072bb29f0b2f677c20b0163beeab221ac5735fed2b5fe806e3461adbbfb4`.
+Compared again 2026-12-05 (C4452 step 12b, the fork only): in `_timeline.html` a row's red badge is the same rule as before, now called from Python (`row_failed(e.kind, e.outcome, e.marks)`, `history_sources.failed`, which Activity's bars count by), so no row's colour moves and every verdict stands; compared by the template's diff and tests/test_activity_days.py, not by new shots. Templates sha256 before: `383e5ac93af089191feac1524245b4621449b0c46b14ada507c08deb34d4e9e4`.
+Templates sha256: `38bc89d338d1b2ec702f7361c2b212c871c1f27fc25cd43fa47c36f471d445ac`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_timeline.html`, each place that draws a person now

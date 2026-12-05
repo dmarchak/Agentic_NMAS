@@ -470,7 +470,7 @@ STAGE_WORDS = {
                                           "protocol settle window is waited)"}),
     "save_startup": ("Save", "the running configuration written to startup, only once verify "
                              "passed; a verify that did not pass holds it for a person"),
-    "save_golden": ("Record golden", "the golden recorded from what was sent"),
+    "save_golden": ("Record saved config", "the saved config recorded from what was sent"),
     "audit_log": ("Audit", "the receipt written"),
     # Not a stage of the table: the checks a run declares between stage 5 and the send
     # (`PipelineContext.pre_apply`, C3757), named by these words when they refuse.
@@ -3055,7 +3055,7 @@ def run_tail(ctx: PipelineContext, on_step=None, check=None) -> dict:
               if held else "NOT saved to startup: " + "; ".join(
                   s.get("error") or "not saved" for s in bad)) if bad else
              "Saved" if ctx.saved_startup else "NOT saved to startup: nothing was saved")
-        tell("commit", "running", "Committing the golden…")
+        tell("commit", "running", "Committing the saved config…")
         for dev in ctx.selected_devices:
             ip = dev["ip"]
             post = ctx.post_snapshots.get(ip)
@@ -3073,7 +3073,7 @@ def run_tail(ctx: PipelineContext, on_step=None, check=None) -> dict:
                 else:
                     out["full_read"] = {"state": "failed", "words": (
                         "the whole configuration could not be read after the change ("
-                        f"{post.get('running_config_error') or 'it read empty'}), so no golden "
+                        f"{post.get('running_config_error') or 'it read empty'}), so no saved config "
                         "is committed")}
             else:
                 out["full_read"] = {"state": "ok", "words": "read in full before Fixed: "
@@ -3096,7 +3096,7 @@ def run_tail(ctx: PipelineContext, on_step=None, check=None) -> dict:
             _stage_save_golden(ctx)
         except PipelineStageError as exc:
             ctx.warnings.append(f"save_golden: {exc}")
-        lap(ctx.laps, "tail: golden capture")
+        lap(ctx.laps, "tail: saved config capture")
         out["golden_pending"] = list(ctx.golden_pending or [])
         if not out["golden_pending"]:
             # Said by the caller, which draws the commit's end once the batch has committed.
@@ -3260,7 +3260,7 @@ def _stage_save_golden(ctx: PipelineContext) -> None:
 
     if not result.get("ok"):
         raise PipelineStageError(
-            f"golden save failed: {result.get('error')} — the config IS on the "
+            f"saved config save failed: {result.get('error')} — the config IS on the "
             "device, but was not recorded")
 
     log.info("pipeline[8.5/save_golden]: recorded %d device(s) in %s (%d skipped)",
@@ -3426,7 +3426,7 @@ def _post_config_not_read(ctx, ip: str) -> str:
     access = _access_scope(ctx, ip)
     if access:
         return access["words"]
-    return ("a transient run (net zero): it saves nothing and records no golden, and its own "
+    return ("a transient run (net zero): it saves nothing and records no saved config, and its own "
             "net-zero check reads the configuration after it, so stage 7 does not")
 
 

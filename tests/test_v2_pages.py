@@ -224,7 +224,12 @@ class TestTheLanding:
         assert r.status_code == 200
         text = _text(html)
         assert "Nothing needs attention" in text and "none reports anything a person must do" in text
-        assert '<details class="evidence" data-keep="evidence">' in html and "9 devices probed" in text
+        # What was checked left Home for Settings › System health (the UX fork's step 5a,
+        # C4452): one level down is that page, the line linking to it with the sources' count.
+        assert 'data-mercury-line="0"' in html and 'href="/v2/system-health?list=' in html
+        assert "1 source checked" in text and "9 devices probed" not in text
+        page = _client().get("/v2/system-health").get_data(as_text=True)
+        assert "9 devices probed" in _text(page)
 
     def test_a_row_draws_its_level_cause_devices_and_one_action(self, landing):
         landing["page"] = _page([attention.row(
@@ -278,7 +283,9 @@ class TestTheLanding:
                                      "program_lines": 4}]})
         text = _text(_client().get("/v2/").get_data(as_text=True))
         # Board E2a: who deployed, by display name (the part before the "@").
-        assert "Deploy r6 · deployed · 4 lines" in text and "by operator " in text
+        # Premise corrected (the UX fork's step 5c, board recent-changes): the outcome is a
+        # coloured label before the change's words, never a word after them.
+        assert "deployed Deploy r6 · 4 lines" in text and "by operator " in text
         assert "operator@example.com" not in text
         monkeypatch.setattr("modules.nsot.receipts.read", lambda list_name, device="", limit=50: {
             "state": "unreadable", "rows": []})
@@ -304,11 +311,25 @@ class TestTheLanding:
 # operator 2026-11-16). Self-healing left it (the operator, 2026-11-28: "the 'Self-healing'
 # page on the sidebar just opens a page in settings, making it redundant. Remove it from the
 # sidebar"): its policy is the network's tab in Settings.
-SIDEBAR = ("Needs attention", "Devices", "History",
-           "TROUBLESHOOTING", "Incidents", "Fixes",
-           "OBSERVE", "Monitoring", "Topology", "SDN", "Show commands", "Logs",
-           "SOURCE OF TRUTH", "Intent", "Templates", "NetBox", "DHCP", "Credentials",
-           "—", "Help", "Settings")
+# Premise corrected on the fork (C4452, docs/UX_FORK.md; the operator, 2026-12-03, "Approve
+# all"): the sidebar is the destinations named for the jobs people do, no section headings, the
+# pages a destination holds drawn beneath it only while it is the active one (`SUB_SIDEBAR`).
+SIDEBAR = ("Home", "Devices", "Map", "Incidents", "Monitoring", "Configuration", "Activity",
+           "Services", "—", "Help", "Settings")
+
+#: The pages each destination holds, drawn beneath it on one of its pages, in order.
+SUB_SIDEBAR = {
+    "/v2/devices": ("All devices", "Run commands"),
+    # The fork's step 9c (board self-healing): Incidents › Self-healing, one control panel
+    # whose Fixes tab is the Fixes page, in Fixes' place.
+    "/v2/incidents": ("Incidents", "Self-healing"),
+    # The fork's step 10a (board monitoring-overview): Monitoring's first page opens on its
+    # Overview, every one of its tabs current there.
+    "/v2/monitoring": ("Monitoring", "Explore", "Logs"),
+    "/v2/intent": ("Intent", "Templates", "Fleet snapshots"),
+    "/v2/dhcp": ("DHCP", "SDN"),
+    "/v2/settings": ("General", "Credentials", "NetBox", "System health"),
+}
 
 _SIDEBAR_PART = re.compile(r'<div class="nav-head">([^<]+)</div>'
                            r'|class="nav-item[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>'

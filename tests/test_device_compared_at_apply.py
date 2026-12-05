@@ -71,7 +71,7 @@ class TestTheReason:
         assert lost.strip() in reason
         assert "only on the device 1 (username breakin" in reason
         assert secret not in reason
-        assert "Nothing was sent. Capture the device" in reason
+        assert "Nothing was sent. Save its running config" in reason
 
     @pytest.mark.parametrize("lost", [3, 4])
     def test_each_side_is_its_count_and_at_most_three_of_its_lines(self, lost):

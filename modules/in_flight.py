@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 #: How far back "finished recently" reaches. Long enough to outlive a reload and a coffee;
 #: short enough that the panel is about now.
 RECENT_SECONDS = 1800
-NOT_RECORDED = ("A capture writes no receipt: its golden commit is its record, on the Git "
+NOT_RECORDED = ("A capture writes no receipt: its saved config commit is its record, on the Git "
                 "tab.")
 
 
@@ -162,7 +162,7 @@ def read_all(networks, now: float = None) -> dict:
 
 #: A hold's operation, as the In progress list names it.
 OPERATION_NAMES = {
-    "deploy": "Deploy", "restore": "Restore", "capture": "Capture",
+    "deploy": "Deploy", "restore": "Restore", "capture": "Save running config",
     "rotate": "Rotate credential", "onboard": "Onboard", "persist": "Persist",
     "retire": "Retire", "save": "Save", "command": "A command that is not a read",
     "bulk": "Bulk change", "reload": "Reload", "file": "File action",

@@ -242,11 +242,11 @@ class TestC400:
                      "h.checked = true; h.dispatchEvent(new Event('change', {bubbles: true}));"
                      "return 1")
                 b.wait_for("var b = document.querySelector('#restore-preview');"
-                           "return b && /Preview golden now/.test(b.textContent) && "
+                           "return b && /Preview saved config now/.test(b.textContent) && "
                            "!b.classList.contains('htmx-request') && !b.disabled && " + SETTLED, 10)
                 time.sleep(3.0)          # past the held preview's answer
                 assert b.js("var b = document.querySelector('#restore-preview');"
-                            "return !!b && /Preview golden now/.test(b.textContent)"), \
+                            "return !!b && /Preview saved config now/.test(b.textContent)"), \
                     "the older preview landed over the newer card"
                 assert not b.js("var s = document.querySelector('#restore-preview .op-busy');"
                                 "return !!(s && s.offsetParent !== null)")
@@ -282,10 +282,10 @@ class TestC400:
                 b.js(tick, history["middle"])
                 b.js(tick, "HEAD")
                 b.wait_for("var b = document.querySelector('#restore-preview');"
-                           "return b && /Preview golden now/.test(b.textContent) && " + SETTLED, 10)
+                           "return b && /Preview saved config now/.test(b.textContent) && " + SETTLED, 10)
                 time.sleep(3.0)          # past the first tick's held answer
                 assert b.js("var b = document.querySelector('#restore-preview');"
-                            "return !!b && /Preview golden now/.test(b.textContent)"), \
+                            "return !!b && /Preview saved config now/.test(b.textContent)"), \
                     "the older tick's answer landed over the newer card"
             finally:
                 b.go("about:blank")
@@ -296,8 +296,8 @@ class TestC401C402:
     def test_a_moment_already_matched_says_one_thing_and_names_the_device(self, matched):
         r = matched["client"].get("/v2/device/r2/restore/preview?moment=HEAD&back=overview")
         card = html_mod.unescape(r.get_data(as_text=True))
-        assert "r2 already holds every line of golden now: nothing to send." in card, re.sub(r"<[^>]+>", " ", card)[:900]
-        assert "Nothing to send, so nothing to confirm: r2 already matches golden now." in card
+        assert "r2 already holds every line of saved config now: nothing to send." in card, re.sub(r"<[^>]+>", " ", card)[:900]
+        assert "Nothing to send, so nothing to confirm: r2 already matches saved config now." in card
         assert "read back at apply" not in card
         assert "you selected" not in card and "of 1 device(s)" not in card
         assert "op-confirm" not in card

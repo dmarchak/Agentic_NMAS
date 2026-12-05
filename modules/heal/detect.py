@@ -537,7 +537,7 @@ def _standing(network, incidents_now, out, mode, now, by, symptom=None) -> None:
         try:
             departs = decide.golden_ends_nothing(network, inc["device"])
         except Exception as exc:                      # said; it stands, read at the next pass
-            log.error("heal: %s's %s: its golden could not be read: %s", network, inc["id"],
+            log.error("heal: %s's %s: its saved config could not be read: %s", network, inc["id"],
                       exc)
             continue
         if departs:
@@ -547,7 +547,7 @@ def _standing(network, incidents_now, out, mode, now, by, symptom=None) -> None:
         d = decide.end_standing(
             network, inc["id"],
             (f"nothing to heal: every symptom the incident named has cleared by itself at "
-             f"{decide._hhmm(now)} UTC, nothing to do: {inc['device']} is at its golden"),
+             f"{decide._hhmm(now)} UTC, nothing to do: {inc['device']} is at its saved config"),
             now=now, by=by,
             read_words=f"every symptom {inc['id']} named read again from its store: gone")
         if d:

@@ -873,7 +873,7 @@ def _skip(ipam_stats: dict, what: str, why: str, device: str, count: int = 1) ->
 #: routers), and it is right to: a default route is a ROUTE, not a block of
 #: address space, and NetBox has no object for a route.
 DEFAULT_ROUTE_SKIP = ("a default route is a route, not a block of address space, and NetBox "
-                      "holds no /0 prefix; the route stays in the golden and in NetBox's "
+                      "holds no /0 prefix; the route stays in the saved config and in NetBox's "
                       "masked config text")
 
 
@@ -3437,8 +3437,8 @@ def _scan_device_from_golden(dev: dict, list_name: str = "", manifest: dict = No
             "ip":       ip,
             "hostname": csv_hostname or ip,
             "app_role": app_role,
-            "error":    (f"golden refused: {record['refused']}" if record["refused"]
-                         else "No golden config saved: capture the device first"),
+            "error":    (f"saved config refused: {record['refused']}" if record["refused"]
+                         else "No saved config yet: capture the device first"),
         }
 
     facts           = _parse_facts_from_config(golden)

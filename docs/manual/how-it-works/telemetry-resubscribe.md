@@ -107,7 +107,7 @@ its order: the card carries both, and a confirm for another selection than the o
 refused, naming both selections and both hashes.
 
 An IPv6 receiver (`receiver ip address 2001:db8::10 57000 …`) is sent the same way. Removing a
-receiver is a removal, so it is Mode B: you choose each subscription, your reason is in the hash
+receiver is a removal, so you choose each subscription, your reason is in the hash
 and the record, and the removal is allowed only where it was measured (IOS-XE: the operator's
 hand run on a lab router, 2026-11-08). A platform where it is not measured is refused, naming
 why.

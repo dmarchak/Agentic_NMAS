@@ -91,9 +91,9 @@ class TestEveryKindIsARow:
             "Log line revealed: r2 at 2025-10-09 08:53:20 UTC",
             "Bootstrap config served to r2 over TFTP",
             "Bootstrap config revealed: r2",
-            f"Golden diff revealed: r2, {sha}..{sha}",
-            f"Golden config revealed: r2 at {sha[:10]}",
-            f"Golden config revealed: r2 at {sha[:10]}"], whats
+            f"Saved config diff revealed: r2, {sha}..{sha}",
+            f"Saved config revealed: r2 at {sha[:10]}",
+            f"Saved config revealed: r2 at {sha[:10]}"], whats
         for e in got["events"]:
             assert e["kind"] == "reveal" and e["devices"] == ["r2"], e
             assert e["at"].startswith("20") and e["who"], e
@@ -152,7 +152,7 @@ class TestNetworksAndOtherSources:
         reveal_audit.record(actor=WHO, kind="person", what="golden_config", target="r2",
                             detail="0123456789abcdef", peer="192.0.2.5")
         mine = HS.reveals(_ctx(members={"r2"}))["events"]
-        assert [e["what"] for e in mine] == ["Golden config revealed: r2 at 0123456789"]
+        assert [e["what"] for e in mine] == ["Saved config revealed: r2 at 0123456789"]
         assert dict(mine[0]["record"])["Network"].startswith("not recorded")
         assert HS.reveals(_ctx(members={"r1"}))["events"] == [], \
             "a device of no network of this list was drawn by a guess"

@@ -271,7 +271,7 @@ class TestWhatStillWatchesIt:
         monkeypatch.setattr("modules.prometheus_targets.target_dir", lambda *_a: "/srv/targets")
         p = RT.plan("Lab", "r5", "x y z")
         how = self._kind(p, "generated", "Prometheus")
-        assert "a device with no committed golden is no target" in how
+        assert "a device with no committed saved config is no target" in how
         assert "drops it at its next run" in how
         assert not [w for w in p["survives"] if "Prometheus" in w["what"]]
 

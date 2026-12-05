@@ -113,11 +113,11 @@ class TestTheChooser:
         refs = re.findall(r'name="chosen" value="([^"]+)"', card)
         assert refs[0] == "HEAD" and history["middle"] in refs
         assert "credentials current" in card
-        assert "Withdrawn baselines are not offered" in card
+        assert "Withdrawn fleet snapshots are not offered" in card
         # The newest EARLIER moment is ticked: the golden now sends nothing by construction.
         assert f">Preview {history['middle']}<" in card, "the button names the moment ticked"
         assert "sends nothing by construction" in card
-        assert "The same golden as now: re-applying it sends nothing." in card, "today's own tag"
+        assert "The same saved config as now: re-applying it sends nothing." in card, "today's own tag"
         assert "default-src" in r.headers.get("Content-Security-Policy", "")
 
     @pytest.mark.parametrize("url", ["/v2/device/r2/restore", "/v2/device/r2/restore/preview"])
@@ -162,7 +162,7 @@ class TestThePreview:
         assert "lldp run" in card and "VLAN 100 CORE (restore test)" in card
         assert "shutdown" in card and 'name="dz::0"' in card, "the dangerous line waits"
         assert "load-interval 30" in card and "will NOT be removed" in card
-        assert "Operands" in card and "Checks" in card
+        assert "<h3>Details</h3>" in card and ">Acts on<" in card and ">Checks<" in card
         assert "op-confirm" not in card, "no confirm until the reason is given"
 
     def test_a_reason_plans_again_and_offers_the_confirm_bound_to_it(self, history):

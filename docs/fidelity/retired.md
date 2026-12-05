@@ -18,7 +18,9 @@ the device it retired, and the history its link opens (screenshots 52, 53 and 55
 the shots: the same regions, the same words.
 Compared 2026-10-18.
 Templates compared: templates/v2/retired.html
-Templates sha256: `caecb6915a592997c43cd619b6b5e4b44df355506b958eb364ed1c3cc2229561`
+Compared again 2026-12-03 (C4452 step 3 batch 1, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 1"): "emergency access backup" where the page said "break-glass record". No control or region moves; the row below that quotes the old words reads in the new ones, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `caecb6915a592997c43cd619b6b5e4b44df355506b958eb364ed1c3cc2229561`.
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `d0ce68ba7e32fbd6c4554f4bda33af0b450495c3d30cd95762605d1905c3e9eb`.
+Templates sha256: `cd9b5b36a6f811c239aef368fc044f8d7b01ce923a75432efb11b6e13b10d289`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `retired.html`, "Retired by <who>" now draws the person

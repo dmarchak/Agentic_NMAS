@@ -20,7 +20,7 @@
 </section>
 {%- elif not j %}
 <section class="card apply-job" id="apply-job" data-job="{{ job }}">
-  <div class="notice notice-warn">{{ icon('warn') }}<p>This server has no record of that batch: it expired, or the server restarted while it ran. What each device received is in its receipts (each device's Changes) and in the golden history.</p></div>
+  <div class="notice notice-warn">{{ icon('warn') }}<p>This server has no record of that batch: it expired, or the server restarted while it ran. What each device received is in its receipts (each device's Changes) and in the saved config history.</p></div>
 </section>
 {%- elif j.state == 'running' %}
 {#- `data-running`: what the preview above keys its "is running" note on (C883). -#}
@@ -34,7 +34,7 @@
 </section>
 {%- elif j.state == 'failed' %}
 <section class="card apply-job" id="apply-job" data-job="{{ job }}">
-  <div class="notice notice-danger">{{ icon('warn') }}<p>The batch stopped with an error: {{ j.error }}. What reached each device before it stopped is in its receipts and the golden history; read them before applying again.</p></div>
+  <div class="notice notice-danger">{{ icon('warn') }}<p>The batch stopped with an error: {{ j.error }}. What reached each device before it stopped is in its receipts and the saved config history; read them before applying again.</p></div>
 </section>
 {%- else %}
 {%- set res = (j.payload or {}).get('result') or {} %}
@@ -106,6 +106,6 @@
   {%- endif %}
   <p class="muted">{{ (res.record or {}).statement }}</p>
   <p class="muted">{{ res.not_watched }}</p>
-  <p><a href="{{ url_for('v2.coverage') }}">Back to Coverage</a>: it redraws from the new goldens.</p>
+  <p><a href="{{ url_for('v2.coverage') }}">Back to Coverage</a>: it redraws from the new saved configs.</p>
 </section>
 {%- endif %}

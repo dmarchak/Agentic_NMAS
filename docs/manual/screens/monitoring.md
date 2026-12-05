@@ -1,6 +1,44 @@
 # Monitoring
 
-The fleet's monitoring, in four tabs: **Dashboards**, **Coverage**, **Profile** and **Alerts**.
+How the network is performing, in tabs: **Overview** (the page opens here), **Dashboards**,
+**Explore**, **Logs**, **Alerts**, **Coverage** and **Profile**. Logs opens the Logs page.
+
+## Overview {#overview}
+
+Small charts on one range, chosen with the **1 h**, **24 h** and **7 d** buttons:
+
+- **Availability:** of the network's devices probed in each hour, the share that answered
+  every probe, from the reachability check. It is held hourly for the last 24 hours, so the
+  1 h range draws the current hour and the 7 d range draws those 24 hours, and the chart says
+  so. An hour in which no device was probed is a gap, not 0% or 100%.
+- **Top CPU**, **Interface errors** and **Traffic in:** three of Explore's **Start from**
+  questions (CPU per device, its five busiest; input errors per interface, the top five; bits
+  in per role), asked of the network's Prometheus every 5 minutes over each range. **Open in
+  Explore** opens the same question there, where it can be changed. A question Prometheus
+  refuses, or a metric it does not hold, says why in the chart's place.
+
+Every chart is drawn from what Mercury last read, never asked at page load, and shows when it
+was read; the page redraws itself when a newer reading arrives.
+
+Above the charts, **N devices not monitored** counts the devices whose saved configuration
+lacks an integration the network uses (the same check as Needs attention's rows), and **Fix on
+Coverage** opens Coverage, where each gap is fixed. With no metrics store set up for the
+network, a notice links to **Settings › network › Integrations** and only Availability is
+drawn.
+
+## Explore {#explore}
+
+Asks the network's metrics, or its logs, a question of your own: [the metrics
+builder](history#ask-metrics) and [the logs builder](history#ask-logs), drawn here under
+Monitoring's tabs. Their addresses are unchanged, so a question opened from History's list of
+questions, or a link saved before, opens the same builder here.
+
+The metrics builder leads with its question as a sentence: **Show** what **for** which devices
+**over** the range **by** how the series are grouped (for example "Show Input errors per
+interface for every device over 24 h by each series, top 5"). Each slot is the builder's own
+choice read back; pressing it opens its row below (What, Devices, Range, Operations), where it
+is changed. A slot no one has chosen reads as the builder's default and is drawn with a dashed
+border. **Code** shows and edits the PromQL the choices form.
 
 ## Dashboards {#dashboards}
 
@@ -52,7 +90,7 @@ Monitoring tab.
 
 ## Coverage {#coverage}
 
-Every device against every monitoring section, read from each device's committed golden. The
+Every device against every monitoring section, read from each device's committed saved config. The
 line above the grid gives the answer first: how many devices are fully covered, how many
 templates are missing, and how many are not reporting.
 
@@ -82,11 +120,11 @@ covered or missing, and the IP SLA page suggests nothing for it.
 
 IP SLA's ring links to the IP SLA page for that device, where probes are suggested. The last
 column, Mgmt sources, is the profile's management section: `ip tftp source-interface` and
-`ip ssh source-interface` on the management interface, configured when the golden holds both;
+`ip ssh source-interface` on the management interface, configured when the saved config holds both;
 it is configuration only, never judged as reporting or not.
 
 The columns are SNMP, Syslog, Heartbeat, NTP, LLDP, Telemetry and IP SLA. NTP's server lines and
-LLDP's `lldp run` are read from the golden. A golden with no `lldp run` means LLDP is off only
+LLDP's `lldp run` are read from the saved config. A saved config with no `lldp run` means LLDP is off only
 where that platform's default has been measured as off. Where the default has not been measured,
 the cell reads unknown, never "not configured". Whether NTP synchronises and whether LLDP finds
 neighbours is not read here yet. Their hover says so, and they are never marked not reporting.

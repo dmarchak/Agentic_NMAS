@@ -73,15 +73,17 @@ class TestTheMenu:
         _r, page = _get(lab, "/v2/device/r2")
         menu = page[page.index('role="menu"'):page.index('class="tabs"')]
         assert 'hx-get="/v2/device/r2/seed?back=overview&amp;list=Lab"' in menu
-        assert "manage_device" not in menu.split("Seed intent")[0][-400:]
+        assert "manage_device" not in menu.split("Start intent from saved config")[0][-400:]
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
-        assert labels[:4] == ["Plan a deploy…", "Capture", "Seed intent…", "Restore from…"], labels
+        # Premise corrected (the UX fork's step 7a): Plan a deploy… and Save running config
+        # are buttons beside More now, so the menu begins at Start intent.
+        assert labels[:2] == ["Start intent from saved config…", "Restore from…"], labels
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu
         _r, page = _get(lab, "/v2/device/r2?op=seed")
         body = page[page.index('id="tab-body"'):]
-        assert 'id="device-op"' in body and "Seed r2's intent from its golden" in body
+        assert 'id="device-op"' in body and "Seed r2's intent from its saved config" in body
 
 
 class TestTheCard:
@@ -95,13 +97,13 @@ class TestTheCard:
         assert "host_vars/r2.yml" in what and "more line(s), in the whole document below" in what
         assert "The whole document (" in what and "interfaces:" in what
         assert len(shown) <= 8
-        assert "Every line of r2's golden is modelled by its template" in card
+        assert "Every line of r2's saved config is modelled by its template" in card
         owned = _part(card, "Device-owned")
         for h in ("crypto pki trustpoint TP-self-signed-2968666059",
                   "crypto pki certificate chain SLA-TrustPoint", "license udi pid C8000V"):
             assert h in owned, h
         assert "never blocking" in owned and "regenerated at boot" in owned
-        assert "Nothing is sent to any device, and no golden changes" in card
+        assert "Nothing is sent to any device, and no saved config changes" in card
         vals = _vals(card)
         assert vals["list"] == "Lab" and vals["hash"]
         assert _git(lab["repo"], "rev-parse", "HEAD") == head, "a preview commits nothing"
@@ -141,7 +143,7 @@ class TestTheConfirm:
         text, _ = hostvars.committed_at_head(lab["repo"], "r2")
         assert "TP-self-signed" not in text, "the device's own trustpoint is not intent (C397)"
         assert "SLA-TrustPoint" in text
-        assert "intent reproduces its golden" in out
+        assert "intent reproduces its saved config" in out
         assert 'data-next-acts="intent_tab"' in out and 'data-next-acts="deploy_card"' in out
 
     def test_a_golden_that_moved_since_the_preview_commits_nothing(self, lab):
@@ -172,7 +174,7 @@ class TestTheConfirm:
 
 def test_a_free_device_draws_the_card_again(lab):
     _r, out = _get(lab, "/v2/device/r2/when-free?op=seed&back=history")
-    assert "Seed r2's intent from its golden" in out and 'id="device-op"' in out
+    assert "Seed r2's intent from its saved config" in out and 'id="device-op"' in out
 
 
 #: The card, and htmx at rest (a swapped-in control binds while it settles).

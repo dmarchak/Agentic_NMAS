@@ -278,7 +278,7 @@ STAGES = {
     # verifies that it runs what it ran. A reload cannot be undone.
     "device_v2.reload_confirm": Stages(
         "device_v2.reload_start", "fingerprint", "modules.nsot.reload_op.run",
-        "n/a: a reload cannot be undone; the preview says so and names the break-glass record "
+        "n/a: a reload cannot be undone; the preview says so and names the emergency access backup "
         "and the console as the way in if it does not come back",
         "modules.nsot.reload_op.record"),
     # Adopt (board G): the preview reads the device over the supplied login and sends nothing;

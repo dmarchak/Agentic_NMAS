@@ -104,7 +104,7 @@ def _golden_history(repo: str, only: str = None) -> tuple:
 
 
 #: A save's `Source:` in words, for "measured by ...". Anything else reads as its slug.
-SOURCE_WORDS = {"save_all": "Save All", "capture": "a capture", "pipeline": "a deploy",
+SOURCE_WORDS = {"save_all": "Save all configs", "capture": "a capture", "pipeline": "a deploy",
                 "save": "a Save", "restore": "a restore", "rotation": "a rotation",
                 "scheduled_rotation": "a scheduled rotation",
                 "onboarding": "onboarding",
@@ -194,8 +194,8 @@ def last_measured(repo: str, bound: int = LOG_BOUND, only: str = None) -> tuple:
 
 def measured_words(m: dict) -> str:
     """"Save All, no change" / "a deploy, golden changed", plus a baseline it earned."""
-    return (f"{m['how']}, {'golden changed' if m['changed'] else 'no change'}"
-            + (", which earned a baseline" if m.get("baseline") else ""))
+    return (f"{m['how']}, {'saved config changed' if m['changed'] else 'no change'}"
+            + (", which earned a fleet snapshot" if m.get("baseline") else ""))
 
 
 def _departure(host: str, trailer: str):
@@ -395,8 +395,8 @@ def intent_state(host: str, got: dict) -> dict:
     m = newest_measurement(host, got)
     if m is None:
         return {"state": "no_golden", "words": (
-            f"no golden in the last {LOG_BOUND} golden commits" if got["history_full"]
-            else "no golden")}
+            f"no saved config in the last {LOG_BOUND} saved config commits" if got["history_full"]
+            else "no saved config")}
     recorded = dict(m["intent"])
     if got["moves_error"]:
         return {"state": "unknown", "words": "unknown",
@@ -411,7 +411,7 @@ def intent_state(host: str, got: dict) -> dict:
                 "why": (f"{move['what']} changed in {move['sha']} at {_iso(move['at'])}, "
                         f"after its last measurement ({m['sha']}, {_iso(m['at'])}). Its "
                         "device page compares it now; a "
-                        "capture or Save All measures it again")}
+                        "capture or Save all configs measures it again")}
     reach = got["moves"]["reach"]
     if reach is not None and m["at"] <= reach:
         return {"state": "unknown", "words": "unknown",
@@ -428,6 +428,24 @@ def _status(reach: dict, ip: str) -> dict:
         return {"state": "unknown", "words": "not probed yet"}
     return ({"state": "ok", "words": "Reachable"} if row.get("answering") else
             {"state": "danger", "words": "Not reachable", "since": row.get("since")})
+
+
+def status_of(reach: dict, ip: str, host: str, planned_ctx: dict, list_name: str,
+              now: float) -> dict:
+    """A device's status as Devices draws it: the reachability reader's word (`_status`), or,
+    under a planned operation (board PS, `planned_state.state`), that operation, amber while
+    it is planned and red past it. Home's Devices up tile counts the same (the UX fork's step
+    5b, C4452: one status, two pages)."""
+    from modules import planned_state as PS
+
+    status = _status(reach, ip)
+    planned = PS.state(planned_ctx, host, list_name,
+                       ((reach or {}).get("devices") or {}).get(ip), now)
+    if planned:
+        status = {"state": "warn" if planned["level"] == "plan" else "danger",
+                  "words": planned["short"], "title": planned["title"],
+                  "link": planned["link"], "href": planned.get("href") or "", "since": None}
+    return status
 
 
 def _iso(ts) -> str:
@@ -494,7 +512,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     got = reads(ref.repo_dir)
     history, hist_err = got["history"], got["error"]
     if hist_err:
-        errors.append(f"the golden history could not be read ({hist_err}): intent states and "
+        errors.append(f"the saved config history could not be read ({hist_err}): intent states and "
                       "measurement ages are unknown")
     if got["intent_error"]:
         errors.append(f"committed intent could not be listed ({got['intent_error']})")
@@ -540,13 +558,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         h = history.get(host)
         m = newest_measurement(host, got)
         intent = intent_state(host, got)          # THE state, the device page's too (C532)
-        status = _status(reach, dev.get("ip", ""))
-        planned = PS.state(planned_ctx, host, ref.name,
-                           ((reach or {}).get("devices") or {}).get(dev.get("ip", "")), now)
-        if planned:
-            status = {"state": "warn" if planned["level"] == "plan" else "danger",
-                      "words": planned["short"], "title": planned["title"],
-                      "link": planned["link"], "href": planned.get("href") or "", "since": None}
+        status = status_of(reach, dev.get("ip", ""), host, planned_ctx, ref.name, now)
         if dev.get("_login"):
             # C2607: listed by NetBox, unreadable by Mercury: the state, never a probe's
             # answer (no session is opened to it); its words on hover.

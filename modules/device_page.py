@@ -193,17 +193,17 @@ def model_from_golden(text: str) -> tuple:
     `Unknown` for a model it builds from a golden (`_parse_facts_from_config`),
     so reading it back would name nothing."""
     if not text:
-        return "", "no committed golden to read it from"
+        return "", "no committed saved config to read it from"
     m = _CHASSIS.search(text)
     if m and m.group(1).lower() != "processor":
-        return m.group(1), "the golden's Chassis type line"
+        return m.group(1), "the saved config's Chassis type line"
     m = _UDI.search(text)
     if m:
-        return m.group(1), "the golden's license udi line"
+        return m.group(1), "the saved config's license udi line"
     m = _IMAGE.search(text)
     if m:
-        return m.group(1), "the golden's image line (the device reports no chassis model)"
-    return "", "the golden names no model"
+        return m.group(1), "the saved config's image line (the device reports no chassis model)"
+    return "", "the saved config names no model"
 
 
 def hardware(ref, dev: dict) -> dict:
@@ -227,7 +227,7 @@ def hardware(ref, dev: dict) -> dict:
         try:
             golden = R.committed_golden_for(ref.repo_dir, entry)
         except Exception as exc:                 # noqa: BLE001
-            log.info("device page: golden unreadable for %s (%s)", dev.get("hostname"),
+            log.info("device page: saved config unreadable for %s (%s)", dev.get("hostname"),
                      type(exc).__name__)
     model, basis, from_golden = model_of(golden.get("text") or "", dev.get("hostname") or "")
     return {"platform": platform, "platform_from": platform_from if platform else "",
@@ -244,7 +244,7 @@ def model_of(text: str, hostname: str, known: tuple = None) -> tuple:
     from modules.readers import platform_facts
 
     model, basis = model_from_golden(text)
-    if model and not basis.startswith("the golden's image line"):
+    if model and not basis.startswith("the saved config's image line"):
         return model, basis, True
     seen, seen_why = platform_facts.measured(hostname, known)
     if seen:
@@ -283,11 +283,11 @@ def intent_beside(intent: dict, drift: dict) -> dict:
     if intent.get("state") != "ok":
         return intent
     commit = intent.get("commit") or ""
-    text = (f"{intent.get('text')}, read in its committed golden"
+    text = (f"{intent.get('text')}, read in its committed saved config"
             + (f" ({commit})" if commit else ""))
     if drift.get("state") == "warn" and drift.get("open"):
         return dict(intent, state="warn", text=(
-            f"{text}; but the device has changed since that golden ({drift.get('text')}, at the "
+            f"{text}; but the device has changed since that saved config ({drift.get('text')}, at the "
             f"drift check of {drift.get('at') or 'an unrecorded time'}), so whether the device "
             "itself matches is not known until the drift check reads it again"))
     return dict(intent, text=text)
@@ -305,7 +305,7 @@ def drift_row(ref, host: str, taken_in: str = "") -> dict:
     last = _drift_last(ref)
     if last.get("_error"):
         return {"name": name, "state": "unknown", "unreadable": True,
-                "text": last["_error"] + f"; whether {host} is at its golden is not known"
+                "text": last["_error"] + f"; whether {host} is at its saved config is not known"
                         + (f"; {taken_in}" if taken_in else "")}
     if not last:
         return {"name": name, "state": "unknown",
@@ -327,7 +327,7 @@ def drift_row(ref, host: str, taken_in: str = "") -> dict:
                 "text": f"not in config drift, never checked: {outside[host]}"}
     if host in drifted:
         return {"name": name, "state": "warn", "at": last.get("timestamp"), "open": True,
-                "text": f"changed: differs from its golden by {drifted[host]}"}
+                "text": f"changed: differs from its saved config by {drifted[host]}"}
     if host in skipped:
         return {"name": name, "state": "unknown", "at": last.get("timestamp"),
                 "text": "skipped by the last run" + (f"; {taken_in}" if taken_in else "")}
@@ -493,7 +493,7 @@ def drift_detail(ref, dev: dict, now: float = None) -> dict:
 #: list's (`device_list.intent_state`): what the device runs against what it should.
 _INTENT_SAID = {"ok": "runs its intent", "warn": "differs from its intent",
                 "at_intent": "runs its intent", "departs": "differs from its intent",
-                "no_intent": "has no committed intent", "no_golden": "has no golden to compare"}
+                "no_intent": "has no committed intent", "no_golden": "has no saved config to compare"}
 
 
 
@@ -729,10 +729,10 @@ def _intent_check(ref, dev: dict) -> tuple:
         golden = R.committed_golden_for(ref.repo_dir, entry) if entry else {}
     except Exception as exc:                     # noqa: BLE001
         return {"name": "Intent", "state": "unknown",
-                "text": f"the committed golden could not be read ({type(exc).__name__})"}, {}
+                "text": f"the committed saved config could not be read ({type(exc).__name__})"}, {}
     if not golden.get("text"):
         return {"name": "Intent", "state": "unknown",
-                "text": "no committed golden to compare with its intent"}, {}
+                "text": "no committed saved config to compare with its intent"}, {}
     r = intent_match(ref.repo_dir, ref.name, host, golden["text"],
                      platform=(dev.get("platform") or "").strip())
     from modules.nsot.intent_match import first_boot, first_boot_words

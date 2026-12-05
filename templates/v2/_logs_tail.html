@@ -2,14 +2,16 @@
 {%- from "v2/_log_run.html" import log_run -%}
 {#- The sidebar's Logs, the live tail (C675; board D, LogsTail): the logs-tail reader's stored
     15-minute window, filtered here (modules/logs_tail_page.py). Redrawn when the reader announces
-    `logs`; paused, the window stays as it was and the count of what arrived since moves. -#}
+    `logs`; paused, the window stays as it was and the count of what arrived since moves. Drawn
+    under Monitoring's heading and tabs (the UX fork's step 10c, board monitoring-logs): the
+    window counted per minute, each minute a link to its lines, and a repeat folded across the
+    window. -#}
 {%- macro go(over, words, cls='', label='') -%}
 <a class="{{ cls }}" href="{{ url_for('logs_v2.page') }}{{ g.qs(over) }}" hx-get="{{ url_for('logs_v2.tail') }}{{ g.qs(over) }}" hx-target="#logs-tail" hx-swap="outerHTML" hx-push-url="{{ url_for('logs_v2.page') }}{{ g.qs(over) }}"{% if label %} aria-label="{{ label }}"{% endif %}>{{ words }}</a>
 {%- endmacro -%}
 {%- set older = url_for('v2.history_query_syslog', list=g.list, **g.older) if g.older is defined else url_for('v2.history_query_syslog', list=g.list) %}
 <div id="logs-tail" class="lt" hx-get="{{ url_for('logs_v2.tail') }}{{ g.qs() }}" hx-trigger="nmas:logs from:body" hx-swap="outerHTML">
 <div class="lt-head">
-  <h1>Logs {{ info('logs') }} <span class="chip dh-net">network: {{ g.list }}</span></h1>
   {%- if g.state == 'ok' %}
   <span class="lt-acts">
     {%- if g.paused_at %}
@@ -37,7 +39,7 @@
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>The log store did not answer{% if g.failed_at %} at {{ clock(g.failed_at, 'seconds') }}{% endif %} ({{ g.failed }}). Showing the lines read {{ stamp(g.read_at) }}; asked again every 5 seconds.</p></div>
 {%- endif %}
 {%- if g.from_query and g.filtered %}
-<div class="notice lt-came" role="status">{{ icon('info', 16) }}<p>Filtered as you came from History › Query{% if g.s.d %}: device <span class="mono">{{ g.s.d }}</span>{% endif %}{% if g.s.sev != 'all' %}, {{ g.severities[g.s.sev][0] }}{% endif %}{% if g.s.mn %}, mnemonic <span class="mono">{{ g.s.mn }}</span>{% endif %}{% if g.s.text %}, text <span class="mono">{{ g.s.text }}</span>{% endif %}. {{ go({'d': '', 'sev': 'all', 'mn': '', 'text': '', 'from': ''}, 'Clear filters') }} to see every line.</p></div>
+<div class="notice lt-came" role="status">{{ icon('info', 16) }}<p>Filtered as you came from History › Query{% if g.s.d %}: device <span class="mono">{{ g.s.d }}</span>{% endif %}{% if g.s.sev != 'all' %}, {{ g.severities[g.s.sev][0] }}{% endif %}{% if g.s.mn %}, mnemonic <span class="mono">{{ g.s.mn }}</span>{% endif %}{% if g.s.text %}, text <span class="mono">{{ g.s.text }}</span>{% endif %}. {{ go({'d': '', 'sev': 'all', 'mn': '', 'text': '', 'from': '', 'min': ''}, 'Clear filters') }} to see every line.</p></div>
 {%- endif %}
 <section class="card lt-card" aria-label="The last {{ g.window_minutes }} minutes">
   <div class="lt-counts">
@@ -47,6 +49,20 @@
     <span>{{ badge(g.counts.other ~ ' notice and below') }}</span>
     <span class="muted">from {{ g.devices | length }} device{{ 's' if g.devices | length != 1 }}</span>
   </div>
+  {%- if g.minutes %}
+  {#- Each minute of the window, its lines by severity (`logs_tail_page.minutes`): a bar a
+      link to that minute's lines, the minute shown marked. -#}
+  {%- set top = [g.minutes | map(attribute='n') | max, 1] | max %}
+  <div class="lt-minutes" data-lt-minutes>
+    <svg class="lt-bars" viewBox="0 0 {{ g.minutes | length * 10 }} 60" preserveAspectRatio="none" role="img" aria-label="Lines each minute, by severity">
+      {%- for m in g.minutes %}{% set x = loop.index0 * 10 + 1 %}{% set h_o = m.other * 58 / top %}{% set h_w = m.warning * 58 / top %}{% set h_e = m.error * 58 / top %}
+      <a href="{{ url_for('logs_v2.page') }}{{ g.qs({'min': m.at}) }}" class="lt-bar{% if g.s.min == m.at %} on{% endif %}" data-lt-minute="{{ m.at }}"><title>{{ (m.at | clock_words('')).words }}: {{ m.n }} line{{ 's' if m.n != 1 }}, {{ m.error }} error or worse, {{ m.warning }} warning</title><rect class="lt-bg" x="{{ x }}" y="0" width="8" height="60"></rect><rect class="lt-o" x="{{ x }}" y="{{ '%.2f' % (60 - h_o) }}" width="8" height="{{ '%.2f' % h_o }}"></rect><rect class="lt-w" x="{{ x }}" y="{{ '%.2f' % (60 - h_o - h_w) }}" width="8" height="{{ '%.2f' % h_w }}"></rect><rect class="lt-e" x="{{ x }}" y="{{ '%.2f' % (60 - h_o - h_w - h_e) }}" width="8" height="{{ '%.2f' % h_e }}"></rect></a>
+      {%- endfor %}
+    </svg>
+    <p class="lt-axis"><span>{{ clock(g.minutes[0].at) }}</span><span class="muted">error or worse · warning · notice and below, each minute; a bar shows its minute's lines</span><span>{{ clock(g.minutes[-1].at) }}</span></p>
+    {%- if g.s.min %}<p class="small">Showing the minute from {{ clock(g.s.min) }}. {{ go({'min': ''}, 'Every minute') }}</p>{% endif %}
+  </div>
+  {%- endif %}
   <form class="lg-filters" method="get" action="{{ url_for('logs_v2.page') }}" hx-get="{{ url_for('logs_v2.tail') }}" hx-target="#logs-tail" hx-swap="outerHTML" hx-push-url="true" aria-label="Filter the lines">
     <input type="hidden" name="list" value="{{ g.list }}">{% if g.paused_at %}<input type="hidden" name="paused" value="{{ g.paused_at }}">{% endif %}
     <label>Device<select name="d"><option value="">every device ({{ g.devices | length }})</option>{% for d in g.devices %}<option value="{{ d }}"{% if g.s.d == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
@@ -54,14 +70,15 @@
     <label>Mnemonic<input type="text" name="mn" value="{{ g.s.mn }}" placeholder="%LINK-3-UPDOWN" maxlength="80"></label>
     <label>Text contains<input type="text" name="text" value="{{ g.s.text }}" maxlength="120"></label>
     <span class="op-act"><button type="submit" class="btn btn-small" hx-disabled-elt="this"><span class="op-idle">Show</span><span class="op-busy">Filtering…</span></button></span>
-    {%- if g.filtered %} {{ go({'d': '', 'sev': 'all', 'mn': '', 'text': '', 'from': ''}, 'Clear filters', 'btn btn-small') }}{% endif %}
+    {%- if g.filtered %} {{ go({'d': '', 'sev': 'all', 'mn': '', 'text': '', 'from': '', 'min': ''}, 'Clear filters', 'btn btn-small') }}{% endif %}
   </form>
-  {%- set lruns = g.lines | log_runs if g.lines else [] %}
+  {%- set lruns = g.lines | log_runs(across=True) if g.lines else [] %}
   {%- if g.lines %}
   <div class="table-wrap"><table class="table lg-lines" aria-label="The newest lines first">
     <thead><tr><th scope="col">Received</th><th scope="col">Device</th><th scope="col">Severity</th><th scope="col">Mnemonic</th><th scope="col">Message</th></tr></thead>
-    {#- C3452: identical adjacent lines are one row, "×N", its time the newest's, opening to
-        each line (`log_runs`); a line arriving that repeats the newest run joins it. -#}
+    {#- C3452, and 10c (board monitoring-logs): every copy of a line in the window is one row,
+        "×N", at its newest copy's place and time, opening to each line (`log_runs`, across);
+        a line arriving that repeats one joins its row. -#}
     <tbody>{% for run in lruns %}{% set l = run.lines[0] %}<tr{% if run.n > 1 %} class="lg-run" data-key="lg-run-{{ run.key }}"{% endif %}><td class="mono">{{ clock(l.at, 'seconds') }}</td><td class="mono">{% if l.dev %}<a href="{{ url_for('device_v2.device', name=l.dev, list=g.list) }}">{{ l.dev }}</a>{% else %}<span class="muted">—</span>{% endif %}</td><td>{% if l.sev is not none %}{{ badge(l.sev ~ ' ' ~ {0: 'emergency', 1: 'alert', 2: 'critical', 3: 'error', 4: 'warning', 5: 'notice', 6: 'informational', 7: 'debug'}[l.sev], 'danger' if l.sev <= 3 else ('warn' if l.sev == 4 else 'neutral')) }}{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono">{{ l.mn or '—' }}</td>{% if run.n > 1 %}<td class="lg-msg">{{ log_run(run, 'seconds') }}</td>{% else %}<td class="lg-msg" data-verbatim="the device's log line">{{ l.text }}</td>{% endif %}</tr>{% endfor %}</tbody>
   </table></div>
   {%- else %}
@@ -71,7 +88,7 @@
     {%- if g.filtered %}{{ g.matching }} of {{ g.total }} lines match. {% endif %}
     {%- if g.matching > g.lines | length %}The newest {{ g.lines | length }} of {{ g.matching }} are drawn; filter to narrow them. {% endif %}
     {%- if g.truncated %}More arrived than the window keeps (1000): the oldest are not here. {% endif %}
-    {%- if lruns | length < g.lines | length %}A line repeated beside itself (the same device, mnemonic and words) is one row, ×N, opening to each; every count here is of lines. {% endif %}
+    {%- if lruns | length < g.lines | length %}A line repeated in the window (the same device, mnemonic and words, wherever the copies fall) is one row, ×N, at its newest time, opening to each; every count here is of lines. {% endif %}
     A line's time is when the collector received it, never the device's clock; heartbeat lines are left out. Each device opens its page.</p>
   <p class="small lt-older">Older than {{ g.window_minutes }} minutes: <a href="{{ older }}">History › Query › Syslog by device</a>, with the filters you set here.</p>
 </section>

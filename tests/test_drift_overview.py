@@ -4,7 +4,7 @@ The operator, 2026-10-02: r3's Overview said "Drift: differs from its golden by 
 now" with no way to see the lines or act. The row now opens, in place, onto the lines the drift
 run kept (masked on the way out), what the device's own log says about when and how it changed
 (each line at the time Mercury RECEIVED it), and the three choices: keep it (Capture), put
-intent back (Plan a deploy…), remove lines (Remove lines (Mode B)…), each with its help.
+intent back (Plan a deploy…), remove lines (Remove lines…), each with its help.
 
 On `test_device_v2`'s lab (r3, r2's REAL configuration as its committed golden). The drift is
 the REAL drift run (`drift_check.run_drift_check`) over r3 answering with that configuration
@@ -226,7 +226,7 @@ class TestTheRow:
         n = d["changed_lines"]
         assert 0 < n < d["diff_lines"], d
         row = _drift_row(_overview(lab))
-        assert f"changed: differs from its golden by {n} changed line(s)" in row and \
+        assert f"changed: differs from its saved config by {n} changed line(s)" in row and \
             "check-warn" in row
         details = re.search(r"<details [^>]*>", row)
         assert details, "a drifted row draws nothing to open"
@@ -247,7 +247,7 @@ class TestTheRow:
         text = _text(row)
         assert "check-unreadable" in row and 'class="check-unread"' in row
         assert "unreadable" in text and "the drift record could not be read" in text
-        assert "whether r3 is at its golden is not known" in text
+        assert "whether r3 is at its saved config is not known" in text
         assert "no drift run recorded" not in text and "unchanged at the last run" not in text
         assert "check-ok" not in row and "<details" not in row
 
@@ -265,7 +265,7 @@ class TestTheLines:
         html = _detail(lab)
         text = _text(html)
         assert "-" + DESCRIPTION in html and "+" + EDITED_DESCRIPTION in html
-        assert "2 lines only on r3, 2 only in its golden" in text
+        assert "2 lines only on r3, 2 only in its saved config" in text
         # C2807: the run's count of the lines that differ (2 + 2), the count its Needs
         # attention row says, never its diff's length with headers and context.
         n = result["drifted_devices"][0]["changed_lines"]
@@ -317,7 +317,7 @@ class TestTheLines:
         assert Q.withdraw(item["id"], "a test withdrew it", by="test", list_name="Lab")["ok"]
         text = _text(_detail(lab))
         assert "Not kept: the drift item for r3 was withdrawn: a test withdrew it" in text
-        assert "Capture's preview reads r3" in text
+        assert "Save running config's preview reads r3" in text
 
 
 class TestTheLog:
@@ -382,11 +382,11 @@ class TestTheChoices:
         _drift(monkeypatch)
         html = _detail(lab)
         want = {
-            "capture": ("Capture", "/v2/device/r3/capture?back=overview&amp;list=Lab",
+            "capture": ("Save running config", "/v2/device/r3/capture?back=overview&amp;list=Lab",
                         "/v2/device/r3?tab=overview&amp;op=capture&amp;list=Lab"),
             "deploy": ("Plan a deploy…", "/v2/device/r3/deploy?back=overview&amp;list=Lab",
                        "/v2/device/r3?tab=overview&amp;op=deploy&amp;list=Lab"),
-            "removal": ("Remove lines (Mode B)…",
+            "removal": ("Remove lines…",
                         "/v2/device/r3/deploy?back=overview&amp;focus=removal&amp;list=Lab",
                         "/v2/device/r3?tab=overview&amp;op=deploy&amp;focus=removal&amp;list=Lab"),
         }

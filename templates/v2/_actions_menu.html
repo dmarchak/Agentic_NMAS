@@ -6,36 +6,49 @@
   {#- C2268 (PHASE8_PLAN 21): an open menu is a person working in the region, so the page-wide
       hold (nmas_v2.js `editingIn`) keeps a live redraw from closing it; closed, the held
       redraw happens at once. -#}
+  {%- set changes = changes or {'offered': True, 'state': '', 'why': '', 'host': False} %}
+  {#- A run holds the device (the operator, 2026-11-11; `in_flight.held_action`, the hold
+      the server refuses by): every control that would change it is greyed, its SHORT reason
+      on hover and for a reader ("held by <run> since <time>"). The notice itself is the
+      banner under the device's name (`_held_banner.html`), never menu text. Reads stay
+      offered. The menu reads again when the run ends (`device_holds`, `in_progress`). -#}
+  {%- if held %}
+  {%- set changes = {'offered': False, 'state': changes.state, 'why': held.short, 'host': changes.host} %}
+  {%- set block = {'blocked': False, 'why': held.short} %}
+  {%- set rekey = {'held': False, 'why': held.short} %}
+  {%- set verify_again = {'offered': False, 'why': held.short} %}
+  {%- endif %}
+  {#- The UX fork's step 7a (board device-header; the interface proposal approved 2026-12-03:
+      "the two everyday actions sit as buttons; the rare and dangerous ones stay under More"):
+      Plan a deploy… and Save running config are buttons beside More, offered or greyed by the
+      rules their menu rows had, each with its How does this work?. This supersedes the
+      operator's 2026-10-04 "one control for every action, no separate button" by the later
+      approval; each action is still one control, now outside the menu. A button opens its
+      card in place of the tab; its href opens the page with the card without script. -#}
+  <div class="page-buttons">
+  {%- if changes.offered %}
+    <a class="btn btn-primary" data-op="deploy" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML">Plan a deploy…</a>{{ how('deploy', op='a deploy') }}
+  {%- else %}
+    <span class="btn btn-primary" aria-disabled="true" title="Not offered: {{ changes.why }}">Plan a deploy…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span>
+  {%- endif %}
+  {%- if not held and (changes.offered or not changes.host) %}
+    <a class="btn" data-op="capture" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='capture') }}" hx-get="{{ url_for('device_v2.capture', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML">Save running config</a>{{ how('capture', op='saving the running config') }}
+  {%- else %}
+    <span class="btn" aria-disabled="true" title="Not offered: {{ changes.why }}">Save running config<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span>
+  {%- endif %}
+  </div>
   <div class="menu-wrap" x-data="menu" x-bind:data-editing="isOpen ? 'true' : 'false'" x-on:keydown.escape="close" x-on:click.outside="close" x-on:nmas-close-menu="close">
-    <button type="button" class="btn btn-primary" aria-haspopup="menu" x-bind:aria-expanded="expanded" x-on:click="toggle">Actions{{ icon('down', 14) }}</button>
+    <button type="button" class="btn" aria-haspopup="menu" x-bind:aria-expanded="expanded" x-on:click="toggle">More{{ icon('down', 14) }}</button>
     <div class="menu" role="menu" x-show="isOpen" x-cloak>
-      {%- set changes = changes or {'offered': True, 'state': '', 'why': '', 'host': False} %}
       {#- Items only (the operator, 2026-11-11: "The menu keeps only its items, greyed, each with a
           SHORT reason on hover. Move the menu's general explanation to the (i) next to
           Actions": it is the manual's Actions section, which the (i) beside the menu opens).
           An observe-only device's or a host's state stays said here (C2606, C2992). -#}
       {%- if changes.state %}<p class="menu-note"><span data-management="{{ 'host' if changes.host else 'observe' }}">{{ device.hostname }} is {{ changes.state }}: nothing that changes it is offered. Retire… is offered: it sends nothing to {{ device.hostname }}, and changes {{ brand.short }}'s records and, where NetBox writes are on, NetBox's record of it.</span></p>{% endif %}
-      {#- A run holds the device (the operator, 2026-11-11; `in_flight.held_action`, the hold
-          the server refuses by): every row that would change it is greyed, its SHORT reason
-          on hover and for a reader ("held by <run> since <time>"). The notice itself is the
-          banner under the device's name (`_held_banner.html`), never menu text. Reads stay
-          offered. The menu reads again when the run ends (`device_holds`, `in_progress`). -#}
-      {%- if held %}
-      {%- set changes = {'offered': False, 'state': changes.state, 'why': held.short, 'host': changes.host} %}
-      {%- set block = {'blocked': False, 'why': held.short} %}
-      {%- set rekey = {'held': False, 'why': held.short} %}
-      {%- set verify_again = {'offered': False, 'why': held.short} %}
-      {%- endif %}
       {#- A row built on v2 draws its card in place of the tab; its href opens the page with
           the card for a browser without script. C2606, C2608: on an observe-only device or a
           host a changing row is drawn greyed, saying why, as Revert and Retry are. -#}
-      {#- Plan a deploy is the FIRST row (the operator, 2026-10-04): one control for every action, no separate button. -#}
-      {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="deploy" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Plan a deploy…</a>{{ how('deploy', compact=True, op='deploy') }}</div>
-      {%- else %}
-      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Plan a deploy…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
-      {%- endif %}
-      {% for label, op, words in [('Capture', 'capture', 'capture'), ('Seed intent…', 'seed', 'seeding'), ('Restore from…', 'restore', 'restore')] %}
+      {% for label, op, words in [('Start intent from saved config…', 'seed', 'seeding'), ('Restore from…', 'restore', 'restore')] %}
       {%- if not held and (changes.offered or (op != 'restore' and not changes.host)) %}
       <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">{{ label }}</a>{{ how(op, compact=True, op=words) }}</div>
       {%- else %}
@@ -45,9 +58,9 @@
       {#- Mode B lives in the deploy card (C403): the row opens it at what is left on the device;
           with nothing removable the server answers the row itself, and the menu stays open. -#}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal') }}" hx-target="this" hx-swap="outerHTML">Remove lines (Mode B)…</a>{{ how('removal', compact=True, op='removal') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal') }}" hx-target="this" hx-swap="outerHTML">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}</div>
       {%- else %}
-      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines (Mode B)…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
+      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
       <div class="menu-rule"></div>
       {#- The two ways out of a rollback (board 11): offered only while a block stands; else
@@ -108,9 +121,9 @@
       {#- Re-key (C2239): offered only while Mercury holds a refused SSH host key for the device;
           else it says why, as Revert and Retry do. -#}
       {%- if rekey.held %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Re-key…</a>{{ how('rekey', compact=True, op='re-key') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Accept new host key…</a>{{ how('rekey', compact=True, op='re-key') }}</div>
       {%- else %}
-      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ rekey.why }}">Re-key…<span class="sr-only"> (not offered: {{ rekey.why | times }})</span></span></div>
+      <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ rekey.why }}">Accept new host key…<span class="sr-only"> (not offered: {{ rekey.why | times }})</span></span></div>
       {%- endif %}
       <div class="menu-rule"></div>
       {%- if held %}

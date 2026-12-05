@@ -214,6 +214,8 @@
 {%- set SEV = page_sev if page_sev is defined and page_sev else ({'words': {'critical': 'Critical', 'warning': 'Warning', 'info': 'Info'}.get(B.severity or '', ''), 'kind': {'critical': 'danger', 'warning': 'warn', 'info': 'info'}.get(B.severity or '', 'neutral')}) %}
 <section class="card inc-bluf simple" id="inc-bluf" data-card="incident" aria-labelledby="inc-title" data-inc-state="{{ x.page_state }}" data-fix="{{ F.kind or 'none' }}"{% if B.severity %} data-severity="{{ B.severity }}"{% endif %}{% if item_state is defined %} data-item="{{ item_state }}"{% endif %}>
   <h1 class="simple-title" id="inc-title" data-bluf="what"{% if B.problem %} data-condition="{{ B.problem.condition }}"{% endif %} title="{{ TITLE }}">{{ TITLE }}</h1>
+  {#- The incident page's progress rail under the title (the UX fork's step 9a). -#}
+  {%- if page_rail is defined %}{{ page_rail }}{% endif %}
       {#- C's order (the operator's GUI pick, 2026-11-25; Stage 5 step 4): the action row right
           under the title, then the impact and status lines and the incident's id and span. -#}
       {#- Which control the fix names: its kind, and for a "button" the action whose route it

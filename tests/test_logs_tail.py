@@ -147,7 +147,7 @@ def _drawn(html):
 class TestThePage:
     def test_the_sidebar_s_logs_is_the_tail(self, web):
         html = web["client"].get("/v2/logs?list=Lab").get_data(as_text=True)
-        assert re.search(r'<a class="nav-item active" href="/v2/logs\?list=Lab"', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/logs\?list=Lab"', html)
         assert 'hx-trigger="nmas:logs from:body"' in html and 'id="logs-tail"' in html
         assert "Live · checked every 5 s" in html and "Pause</a>" in html
 
@@ -219,7 +219,9 @@ class TestThePage:
         with no log store, the page's answer is the sentence under its title (`doc-summary`),
         with where to set the store as a link, and no box says it again."""
         web["store"](None)
-        html = _get(web)
+        # The title is the page's, Monitoring's heading (the UX fork's step 10c); the region
+        # redrawn has none of its own.
+        html = web["client"].get("/v2/logs?list=Lab").get_data(as_text=True)
         head = html.index("</h1>")
         said = re.search(r'<p class="doc-summary" data-said data-not-read>Live device logs have '
                          r'not been read yet\. Mercury reads them every 5 seconds', html)

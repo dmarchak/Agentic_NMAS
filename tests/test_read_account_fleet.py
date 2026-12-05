@@ -136,7 +136,7 @@ class TestJudge:
     def test_neither(self):
         got = self._j(golden={})
         assert got["state"] == "not_yet" and got["platform"] == "IOS-XE"
-        assert self._j(golden=None)["why"] == "no golden is recorded yet"
+        assert self._j(golden=None)["why"] == "no saved config is recorded yet"
 
     def test_the_probe_rides_on_the_row(self):
         probe = {"network": "Lab", "at": "2026-11-13T19:40:00Z", "actor": "op@example.com",

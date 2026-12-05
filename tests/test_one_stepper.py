@@ -103,8 +103,10 @@ _CLASS = re.compile(r'class="([^"]*)"')
 _STEPPISH = re.compile(r"^(stepper|step-[a-z_]+|[a-z]+-steplist|[a-z]+-step|[a-z]+-steps)$")
 #: Class tokens that name a list of steps that is NOT progress: a preview's program and gates,
 #: a settings card's Test results, setup instructions (`set-steps`), a plan's own steps as it
-#: will run them, before it runs (`simple-step`, the fix-it section's plan card).
-NOT_PROGRESS = {"set-steps", "simple-step"}
+#: will run them, before it runs (`simple-step`, the fix-it section's plan card), and Home's
+#: first-run checklist (`setup-steps`, `setup-step`: what a network still needs set up, each
+#: measured, never an operation running; the UX fork's step 6, C4452).
+NOT_PROGRESS = {"set-steps", "simple-step", "setup-steps", "setup-step"}
 
 
 def progress_marks(text: str) -> list:

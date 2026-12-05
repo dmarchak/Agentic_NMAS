@@ -86,13 +86,13 @@ class TestSameRank:
 class TestWhatALayerMayCarry:
     def test_interfaces_and_routing_are_refused_naming_each(self):
         got = L.problems({"interfaces": [], "routing": {"ospf": []}})
-        assert got == ["interfaces describes one device, so a layer cannot carry it",
-                       "routing describes one device, so a layer cannot carry it"]
+        assert got == ["interfaces describes one device, so shared settings cannot carry it",
+                       "routing describes one device, so shared settings cannot carry it"]
 
     def test_a_list_of_entries_no_key_names_is_refused_and_plain_values_are_one_value(self):
         got = L.problems({"ntp": {"servers": ["192.0.2.123"]},
                           "banners": [{"type": "motd", "text": "x"}]})
-        assert got == ["banners is a list of entries no key names, so a layer cannot merge "
+        assert got == ["banners is a list of entries no key names, so shared settings cannot merge "
                        "it entry by entry"], got
 
     def test_an_entry_with_no_key_or_a_repeated_key_is_refused(self):
@@ -102,8 +102,8 @@ class TestWhatALayerMayCarry:
 
     def test_a_layer_s_problems_are_returned_by_the_merge_with_its_label(self):
         got = L.merge([("network", "network default", {"interfaces": []})], {"hostname": "e"})
-        assert got["problems"] == ["network default: interfaces describes one device, so a "
-                                   "layer cannot carry it"]
+        assert got["problems"] == ["network default: interfaces describes one device, so "
+                                   "shared settings cannot carry it"]
 
     def test_every_list_the_key_table_names_is_a_list_the_intent_schema_has(self):
         # The table keys only what intent holds (hostvars.INTENT_SECTIONS), never a guess.

@@ -1,12 +1,25 @@
 # Settings
 
-The tool's configuration, in three scopes of one page: **Installation** (what every network shares: sign-in, the central NetBox connection, this host), **Default** (the base layer the networks that inherit take their values from) and **a network** (its own settings). The scope bar at the top moves between them; its network picker, **Choose a network**, leads with the networks that differ from Default, standalone ones first.
+The tool's configuration, in three scopes: **Mercury** (the installation: what every network shares, sign-in, the central NetBox connection, this host), **Default** (the base layer the networks that inherit take their values from) and **a network** (its own settings).
+
+## The menu {#menu}
+
+A menu beside every Settings page holds every one of them, in two groups. **This network**
+names the network the pages are for, with **Change** to pick another: Default first, then the
+networks that differ from Default, standalone ones first, then those that inherit everything,
+and **New network…**. Its pages are **Integrations**, **Network**, **Credentials** and
+**NetBox**. **Mercury** holds the installation's pages: **Connections**, **Access and
+identity**, **Platforms and roles**, **Console servers**, **Diagnostics**, **AI**,
+**Notifications** and **System health**. The page you are on is marked, and its heading names
+it ("Lab · Integrations", "Mercury · Connections"). Every page keeps its own address, so a link
+or bookmark opens it with the menu beside it. On a phone the menu's items wrap above the page.
+The menu reads again when a network is created or deleted.
 
 Every setting a Settings page draws has a one-line description under it, saying what the setting does in plain words: the same words wherever the setting appears (a card's field, a row of a table, a switch's preview).
 
 ## Find a setting {#find}
 
-Every Settings page has **Find a setting** above its scope bar. Type a few words of a setting's
+Every Settings page has **Find a setting** under its heading. Type a few words of a setting's
 name, what it does or its group, and the settings matching every word appear under the box. A
 count comes first ("heal" matches 30 settings: 27 in Settings › Lab › Self-healing; …). Then
 each setting: its name links to the section it is set in, on whichever page and tab that is,
@@ -28,11 +41,23 @@ list.
 
 - **Its mode**, on the banner: it inherits from Default, or it is standalone and takes nothing from Default, with who made it so and when. The banner's button opens the switch's preview (see [Inherit or stand alone](settings-switch)).
 - **Self-healing**, a third tab, is the network's own heal policy and who is told about it (see [Self-healing](#self-healing)).
-- **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Golden tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: escalate an unanswered incident after (minutes) (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Saved config tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: escalate an unanswered incident after (minutes) (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **Whether each integration works** (Integrations tab): each card is one line. It shows where
+  its values come from, then one answer: **Connected**, **Failing** (the reason under the
+  line), **Not set up** (nothing to run on), **Set** (a group that only configures, Grafana
+  dashboards), **Not applicable**, or **Not checked yet**. Each card has one button: **Change**,
+  **Fix** or **Set up**. Pressing it opens the card's choice and fields under the line, and
+  **Close** folds it again. A card stays open after a Save, a Test or a switch.
+  - The answer is Mercury's last check, made every minute in the background; hover over it for
+    when. The page asks no service while it draws.
+  - A network that takes Default's values is answered by Default's check. A network with its
+    own values is checked with those values, once however many networks share them.
+  - Values set since the last check say **Not checked yet** until the next one. The card's
+    **Test** asks now.
 - **The S3 archive** is Mercury's connection to MinIO: Default's values are every network's
-  unless a network sets its own. It holds each network's goldens, masked (a community, a
+  unless a network sets its own. It holds each network's saved configs, masked (a community, a
   password hash or a key reads `<redacted:…>`, so a copy there restores no secret; the
-  repository keeps the golden whole), at `goldens/<network>/<device>/<stamp>.masked.cfg`, and
+  repository keeps the saved config whole), at `goldens/<network>/<device>/<stamp>.masked.cfg`, and
   Show commands answers past their retention at
   `reads/<network>/<run>.json`, under its prefix. Its key can read and write the bucket and
   never delete. The top bar's integrations and Needs attention ask only whether its bucket answers, and
@@ -52,14 +77,14 @@ list.
 - **What AI may send** (Network tab): the network's AI data classes, each with its state (see [What AI may send](#ai-classes)).
 - **SDN controllers** (Integrations tab): the network's own controller connections, on their
   own card, never inherited from Default (see [SDN controllers](#sdn-controllers)).
-- **Each group's own choice**: inherit from Default, its own, or not applicable. Choosing another opens that switch's preview in place of the card; nothing is saved by the choice itself. A group not configured has **Configure <group>…**, which takes its values in the card; a group that is its own takes its fields in place, with **Save** and **Test** (see [Save a card](settings-switch#save) and [Test a connection](settings-switch#test)).
+- **Each group's own choice**: inherit from Default, its own, or not applicable. The card says which; a value the network takes from Default says **from Default** where it is drawn, with **Override** beside it, and the group's other choices are links at the card's foot (**Inherit from Default…**, **Set its own…**, **Not applicable…**). **Override** makes the whole group the network's own, starting from Default's values, and opens its preview at the value pressed; each link opens that switch's preview in place of the card, and nothing is saved by the choice itself. A group not configured has **Configure <group>…**, which takes its values in the card; a group that is its own takes its fields in place, with **Save** and **Test** (see [Save a card](settings-switch#save) and [Test a connection](settings-switch#test)).
 
 ## A deleted network's page {#deleted}
 
 A link, a bookmark or a tab drawn before a network was deleted leads to its page, which says
 only that: **"Branch was deleted"**, when (its time on hover) and by whom, and where its data
 is (`lists_removed/<folder>-<UTC time>`, kept, never erased). It has no mode banner, no tabs, no
-cards and no buttons; the scope bar above it leads to Installation, Default or another network.
+cards and no buttons; the menu beside it leads to Mercury's pages, Default or another network.
 A tab drawn before the delete keeps its cards on screen, but each Save, switch, preview or
 Delete there answers in place, refused, naming the network and where its data went, and nothing
 is written anywhere. Any other page whose address names the deleted network (a sidebar link,
@@ -117,7 +142,7 @@ on a card asks it again now.
 
 The installation's console servers, for out-of-band ZTP ([how it works](onboard#out-of-band-ztp)): how Mercury reaches each console-server port NetBox holds, the console servers' keys, and their SSH host keys. Every card opens above the tab's three cards, and the cards below read themselves again when anything here changes, in any tab.
 
-- **Console-server ports**: one row per port Mercury has a record for: its NetBox port (the console server and the port's name, or "not in NetBox", or "not read" when NetBox could not be read, said once above the table with why), the driver, the host (with its jump host and SSH port), the console (a container name, or a TCP port), the key's name (with its user, or **no key stored** when the name holds none), the SSH host key held (its key type and its whole fingerprint, monospace and selected in one click, to compare with the server's own; **refused** when a session was refused, or "kept on first contact" before the first session), and who changed it and when. Each row has **Edit…** and **Remove…**, and **Re-key…** where a host key is held ([how it works](rekey#console-server)). NetBox's console-server ports with no record are listed under it, each with **Set up…**; **Add a port record…** opens an empty form (a port's NetBox id is chosen from NetBox's ports, or typed when NetBox cannot be read). Saving is checked by the store and refused, naming every field, with nothing written ([how it works](installation-settings#console-servers)).
+- **Console-server ports**: one row per port Mercury has a record for: its NetBox port (the console server and the port's name, or "not in NetBox", or "not read" when NetBox could not be read, said once above the table with why), the driver, the host (with its jump host and SSH port), the console (a container name, or a TCP port), the key's name (with its user, or **no key stored** when the name holds none), the SSH host key held (its key type and its whole fingerprint, monospace and selected in one click, to compare with the server's own; **refused** when a session was refused, or "kept on first contact" before the first session), and who changed it and when. Each row has **Edit…** and **Remove…**, and **Accept new host key…** where a host key is held ([how it works](rekey#console-server)). NetBox's console-server ports with no record are listed under it, each with **Set up…**; **Add a port record…** opens an empty form (a port's NetBox id is chosen from NetBox's ports, or typed when NetBox cannot be read). Saving is checked by the store and refused, naming every field, with nothing written ([how it works](installation-settings#console-servers)).
 - **Keys**: each console-server key stored (its name, user, fingerprint and when it was made, and whether a port uses it), and **Generate a key…**, which shows only the public key and its `authorized_keys` line, never the private half ([how it works](installation-settings#console-server-keys)).
 - **Changes**: the store's own log, the last ten records added, replaced or removed, with who and when.
 
@@ -194,7 +219,7 @@ the network may carry, by class, each with its state:
   every network**, and each network's own: turning it on for Default turns it on for Default
   alone. With it off, the AI analysis asks for no reads, and its first pass is the whole
   analysis.
-- **Configuration**: a device's golden (Mercury's committed capture of its configuration) and
+- **Configuration**: a device's saved config (Mercury's committed capture of its configuration) and
   show running-config's forms, masked, a line with a secret's shape dropped whole. **Off by
   default on every network**, each network's own, turned on and off exactly as device state
   is. With it on, the assistant and AI troubleshooting can read the route-maps, access lists
@@ -215,8 +240,9 @@ is off, and a network carrying a classification marking has every class off.
 
 ## Self-healing {#self-healing}
 
-A network's own heal policy, on its **Self-healing** tab beside Integrations and Network
-(Default's and every other network's). It is each network's own and never inherited from
+A network's own heal policy, drawn on [Self-healing](self-healing#guards)'s **Guards** tab
+under Incidents (Default's and every other network's); the **Self-healing** tab of a network's
+Settings opens it there. It is each network's own and never inherited from
 Default: turning healing on for Default turns it on for no other network. Self-healing restores
 a device to its committed intent; nothing on this tab contacts a device.
 
@@ -230,7 +256,7 @@ a device to its committed intent; nothing on this tab contacts a device.
   [Incidents](incidents) turns it on; [The Self-healing toggle](heal-batch#self-healing-toggle));
   production's bar (30 days and 100 dry-run events at 1% wrong or fewer; lab drills never
   count); and the policy's fingerprint. Values a person did not confirm are not in force, and
-  the chip says **not in force: off**. While Auto is in force, every page's top bar says so too
+  the chip says **not in force: off**. While Auto is in force, every page's top bar Status says so too
   ([the Self-healing chip](getting-started#self-healing-auto)), and selecting it opens this
   tab. **History of this policy** opens the network's own
   records of it: each confirmed change, each Turn off, an Auto that reached its expiry, and Who

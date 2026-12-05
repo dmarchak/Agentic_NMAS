@@ -347,4 +347,4 @@ class TestDeparture:
         read = D.read_device(get_current_list_name(), "r2", by="heal to intent")
         assert (read["state"], read["departure"]) == ("drifted", got["departure"])
         skipped = D.read_device(get_current_list_name(), "r3", by="heal to intent")
-        assert skipped["state"] == "skipped" and "no golden" in skipped["error"]
+        assert skipped["state"] == "skipped" and "no saved config" in skipped["error"]

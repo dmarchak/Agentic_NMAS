@@ -111,13 +111,13 @@ class TestBroke:
         assert "the account alice" in r["cause"], r["cause"]
         broke = "core-b: a firing alert" if walk is _broke_w3 else "leaf-c: a firing alert"
         assert broke in r["cause"], r["cause"]
-        assert "so Capture is not offered" in r["cause"]
+        assert "so Save running config is not offered" in r["cause"]
         html = _html(r)
         assert ('href="/v2/device/core-b?list=Default&amp;op=deploy">Put it back to intent…</a>'
                 in html), html
         assert ('href="/v2/device/core-b?list=Default&amp;tab=intent&amp;edit=1">Keep it: add '
                 "it to intent…</a>" in html), html
-        assert "op=capture" not in html and "Capture core-b" not in html
+        assert "op=capture" not in html and "Save core-b's running config" not in html
         assert "which closes this" not in html, "the queued item's Capture replaced them"
         assert "Also: An approval is waiting: Config drift detected on core-b — 4 changed " \
                "lines" in html
@@ -150,7 +150,7 @@ class TestCaptureStaysWhereNothingBroke:
         change("core-b", T0)
         assert decide("core-b", R8, T0 + 150)["outcome"] == "would_heal"
         r = _row()
-        assert r["action"]["open"] == "drift" and r["what"] == "core-b has drifted from its golden"
+        assert r["action"]["open"] == "drift" and r["what"] == "core-b has drifted from its saved config"
         assert "core-b was changed from outside Mercury at " in r["cause"]
         assert "nothing broke with it that self-healing saw" in r["cause"], r["cause"]
         html = _html(_with_item(r))
@@ -162,7 +162,7 @@ class TestCaptureStaysWhereNothingBroke:
         assert ("self-healing holds no incident for core-b's change, so who made it and "
                 "whether anything broke with it are not known here") in r["cause"]
         html = _html(r)
-        assert 'op=capture">Capture core-b…</a>' in html
+        assert 'op=capture">Save core-b\'s running config…</a>' in html
 
     def test_a_closed_incident_is_not_the_change_s(self, fold):
         change("core-b", T0)
@@ -180,7 +180,7 @@ class TestUnread:
         r = _row()
         assert r["action"]["open"] == "drift_back", r["action"]
         assert "whether anything broke with core-b's change cannot be read" in r["cause"]
-        assert "so Capture is not offered until it can" in r["cause"]
+        assert "so Save running config is not offered until it can" in r["cause"]
 
 
 class TestTheCounts:
@@ -226,4 +226,4 @@ def test_the_manual_says_the_rule():
         text = open(os.path.join(root, "docs", "manual", page), encoding="utf-8").read()
         flat = re.sub(r"\s+", " ", text)
         assert "Put it back to intent" in flat and "Keep it: add it to intent" in flat, page
-        assert re.search(r"never (offers|offered) Capture", flat), page
+        assert re.search(r"never (offers|offered) Save running config", flat), page

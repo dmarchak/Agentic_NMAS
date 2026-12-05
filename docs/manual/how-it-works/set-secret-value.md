@@ -47,7 +47,7 @@ line. **Store the value** runs these steps; **Cancel** closes the form, storing 
 4. `capture_back` **After its deploy.** [Plan a deploy](deploy) now renders the account's line
    with the value, masked in the preview. A device stores its own form of a typed secret (a
    salted type 9 hash, for instance), so the line it holds never matches the one typed. Once
-   the deploy verifies, its stage that records the golden reads the device's own form from the
+   the deploy verifies, its stage that records the saved config reads the device's own form from the
    configuration it captured, and stores it in place of what you typed, kind *hash*. Intent
    then renders the line the device holds, so the Intent check matches and a later deploy
    changes nothing. A device whose line is absent, or not in a form it made, keeps what you
@@ -59,5 +59,5 @@ line. **Store the value** runs these steps; **Cancel** closes the form, storing 
 - It never shows, returns or logs a value, and never writes one into the record.
 - It never changes the account {{product}} signs in with: that is Rotate's.
 - It never removes an account, and {{product}} does not offer that yet: a `username` line is
-  not one of the shapes [Mode B](removal) allows, because no removal of one has been measured
+  not one of the shapes [Remove lines](removal) allows, because no removal of one has been measured
   to remove exactly itself.

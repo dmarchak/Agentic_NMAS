@@ -460,7 +460,7 @@ def test_the_lab_reports_exactly_these_records(lab):
         _rec("render", "note", "templates/cisco_iosxe/base.j2", "r2",
              "templates/cisco_iosxe/base.j2 is NOT approved: a deploy refuses until it is"),
         _rec("intent-match", "pass", "golden/r2.cfg", "r2",
-             "the golden matches its rendered intent (3 secret value(s) not compared)")]
+             "the saved config matches its rendered intent (3 secret value(s) not compared)")]
 
 
 @pytest.mark.parametrize("answer, words", [
@@ -503,7 +503,7 @@ def test_an_intent_that_departs_from_its_golden_shows_both_sides(lab, monkeypatc
     report = config_check.run(lab["repo"], notes=True)
     assert _records(report["results"], "intent-match") == [_rec(
         "intent-match", "note", "golden/r2.cfg", "r2",
-        "differs (-1 +1): a `-` line is in the golden and not in intent, a `+` line in intent "
+        "differs (-1 +1): a `-` line is in the saved config and not in intent, a `+` line in intent "
         "and not in the golden: - (global) / hostname r2; + (global) / hostname r2x")]
     monkeypatch.setattr(roundtrip, "change_rows", lambda golden, rendered, **_kw: {
         "removed": [("a", "1"), ("b", ""), ("c", "3"), ("d", "4")],
@@ -621,7 +621,7 @@ def test_a_match_with_nothing_masked_says_only_that_it_matches(lab, monkeypatch)
                         lambda golden, rendered, **_kw: {"removed": [], "added": [], "masked": 0})
     match = _records(config_check.run(lab["repo"], notes=True)["results"], "intent-match")
     assert match == [_rec("intent-match", "pass", "golden/r2.cfg", "r2",
-                          "the golden matches its rendered intent")]
+                          "the saved config matches its rendered intent")]
 
 
 def test_a_password_hash_anywhere_fails_by_its_shape_and_is_never_printed(lab, tmp_path):

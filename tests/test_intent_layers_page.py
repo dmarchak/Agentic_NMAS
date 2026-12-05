@@ -16,6 +16,7 @@ the same repository and the inventory's rows given their tags:
 """
 
 import os
+import re
 import subprocess
 
 import pytest
@@ -59,7 +60,7 @@ class TestNoLayer:
     def test_it_says_the_network_has_none(self, page):
         r, html = page()
         assert r.status_code == 200 and "data-layers-none" in html
-        assert "Lab has no intent layers" in html
+        assert "Lab has no shared settings" in html
 
     def test_an_unknown_network_says_so(self, page, lab):
         r = lab["client"].get("/v2/intent?list=Nowhere")
@@ -70,7 +71,11 @@ class TestNoLayer:
         from modules import csp
         r, html = page()
         assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
-        assert 'aria-current="page"><svg' in html.split("<span>Intent</span>")[0][-700:]
+        # Premise corrected (C4452, docs/UX_FORK.md): Intent is Configuration's first page, a
+        # sub-item drawn beneath it with no icon of its own; it is the one current item.
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/intent[?"][^>]*'
+                         r'aria-current="page"><span>Intent</span>', html)
+        assert html.count('aria-current="page"') == 1
         assert 'hx-trigger="nmas:goldens from:body"' in html
 
 
@@ -135,3 +140,44 @@ class TestScale:
         monkeypatch.setattr("modules.nsot.hostvars.committed_at_head", alone)
         r, html = page()
         assert r.status_code == 200 and "2 devices · 1 value" in html
+
+
+def _head(repo):
+    return subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], check=True, text=True,
+                          capture_output=True).stdout.strip()
+
+
+class TestTheStack:
+    """Board configuration-stack (the UX fork's step 12e): the layers as a stack, a band per
+    rank in merge order, a rank with none said, the device last; a value's reach opens to the
+    devices that get it and those that override it, with what overrides each."""
+
+    def test_a_band_per_rank_in_merge_order_the_device_last(self, lab, page):
+        sha = _commit_layer(lab["repo"], "tag-blind-lab.yml", LAB_USER)
+        _r, html = page()
+        assert _head(lab["repo"]) == sha, "drawing the stack commits nothing"
+        bands = re.findall(r'<div class="il-band[^"]*" data-rank="([a-z]+)">', html)
+        assert bands == ["network", "site", "role", "tag", "device"], bands
+        tag = html.split('data-rank="tag">')[1].split('data-rank="device"')[0]
+        assert 'data-layer="tag-blind-lab"' in tag and "1 device · 1 value" in tag
+        for rank in ("network", "site", "role"):
+            assert f"<p class=\"il-none\">No {rank} settings.</p>" in html, rank
+        assert "No tag settings." not in html
+        device = html.split('data-rank="device">')[1].split("</div>")[0]
+        assert "Each device's own values, on its Configuration tab." in device
+        assert html.index("winning over every layer") < html.index('data-rank="device"')
+
+    def test_a_value_opens_to_who_gets_it_and_who_overrides_it(self, lab, page):
+        _commit_layer(lab["repo"], "network.yml", {"domain_name": "corp.example"})
+        _commit_layer(lab["repo"], "tag-blind-lab.yml", LAB_USER)
+        sha = _head(lab["repo"])
+        _r, html = page("&layer=network")
+        row = html.split("<td>domain_name</td>")[1].split("</tr>")[0]
+        who = re.search(r'<p class="il-who">(.*?)</p>', row, re.S).group(1)
+        assert who == ("<strong>Get it:</strong> none<br><strong>Override it:</strong> "
+                       "r2 (this device), r6 (this device)"), who
+        assert '<details class="il-reach" data-keep="il-reach-network-domain_name">' in row
+        _r, html = page("&layer=tag-blind-lab")
+        row = html.split("<td>users › lab</td>")[1].split("</tr>")[0]
+        assert re.search(r'<p class="il-who"><strong>Get it:</strong> r2</p>', row), row
+        assert _head(lab["repo"]) == sha, "a read commits nothing"

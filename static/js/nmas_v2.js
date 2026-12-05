@@ -53,6 +53,10 @@
               'diagnosis',
               // Coverage's not-reporting cells: when each device's data last arrived.
               'coverage_reporting',
+              // Monitoring › Overview's charts: the fleet-charts reader stored its answers.
+              'fleet_charts',
+              // Activity's bars: the activity-days reader stored its counts.
+              'activity_days',
               // A held device's operation reached its next step: a running card redraws its
               // stepper (C370).
               'device_progress',
@@ -1473,6 +1477,22 @@
     var s = d.querySelector('summary');
     if (s && s.focus) s.focus();
   }
+  /* C4452 (docs/UX_FORK.md step 2): a menu drawn as a <details data-close-outside> (the top
+     bar's Status) closes on Esc, giving its summary the focus back, and on a press outside it. */
+  function closeOutsideMenus(e) {
+    var open = root.document.querySelectorAll('details[data-close-outside][open]');
+    for (var i = 0; i < open.length; i++) {
+      var d = open[i];
+      if (e.type === 'keydown') {
+        if (e.key !== 'Escape') continue;
+        d.open = false;
+        var s = d.querySelector('summary');
+        if (s && s.focus) s.focus();
+      } else if (!(e.target && d.contains(e.target))) {
+        d.open = false;
+      }
+    }
+  }
 
   /* The pause's words where the person is: in the open entry, under its summary (with Show it
      now), or beside the action in flight. One note per region; the reason it names is the
@@ -1746,6 +1766,8 @@
   function relayIntegrationHealth() { relay('integration_health'); }
   function relayRecords() { relay('records'); }
   function relayCoverageReporting() { relay('coverage_reporting'); }
+  function relayFleetCharts() { relay('fleet_charts'); }
+  function relayActivityDays() { relay('activity_days'); }
   function relayAlerts() { relay('alerts'); }
   function relayDrift() { relay('drift'); }
   function relayReads() { relay('reads'); }
@@ -2053,6 +2075,8 @@
     NMAS.subscribe('integration_health', 'v2IntegrationHealth', relayIntegrationHealth);
     NMAS.subscribe('records', 'v2Records', relayRecords);
     NMAS.subscribe('coverage_reporting', 'v2CoverageReporting', relayCoverageReporting);
+    NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
+    NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);
     NMAS.subscribe('drift', 'v2Drift', relayDrift);
     NMAS.subscribe('reads', 'v2Reads', relayReads);
@@ -2159,8 +2183,23 @@
   function checksBlock(card) {
     return !!card.querySelector('#deploy-checks [data-gate="fail"], #deploy-checks [data-gate="unread"]');
   }
+  /* The fork's step 4 (C4452): a card's checks are folded under Details, open on arrival while
+     one fails. A re-plan that turns a check failing or unread opens it too, so a reason Deploy
+     waits on is never folded away; a person's own close is kept while every check passes. */
+  function openBlockingDetails(scope) {
+    var cards = scope.querySelectorAll ? scope.querySelectorAll('.op-card') : [];
+    for (var i = 0; i < cards.length; i++) {
+      var d = cards[i].querySelector('details[data-op-details]');
+      if (d && !d.open && checksBlock(cards[i])) d.open = true;
+    }
+    if (scope.matches && scope.matches('.op-card') && checksBlock(scope)) {
+      var own = scope.querySelector('details[data-op-details]');
+      if (own) own.open = true;
+    }
+  }
   function drawDeploys(scope) {
     if (!scope || !scope.querySelectorAll) return;
+    openBlockingDetails(scope);
     var list = scope.querySelectorAll('button[data-needs]');
     for (var i = 0; i < list.length; i++) {
       var b = list[i], card = b.closest('.op-card');
@@ -2191,7 +2230,7 @@
      drew it, or that is not this card's shape, draws the whole card again, as a ticked box
      does. A plan that does not answer says so on the check, and Deploy waits. */
   var REPLAN_MS = 300;
-  var REPLAN_REGIONS = ['deploy-checks', 'deploy-operands', 'deploy-auth-note'];
+  var REPLAN_REGIONS = ['deploy-checks', 'deploy-operands', 'deploy-auth-note', 'deploy-details-sum'];
   var replans = [];
   function replanOf(card) {
     for (var i = 0; i < replans.length; i++) if (replans[i].card === card) return replans[i];
@@ -2609,7 +2648,7 @@
   /* C388: a swap that yields nothing, or a request that fails, is never silent. htmx 2 swaps
      nothing on a 4xx or 5xx, and swaps an EMPTY slot when the selection (hx-select, passed
      down from an ancestor unless one disinherits it) matches nothing in the answer: C385, the
-     break-glass record's buttons, did nothing on the host. A drawn refusal (an HTML fragment,
+     emergency access backup's buttons, did nothing on the host. A drawn refusal (an HTML fragment,
      whatever its status) is the server's answer and is drawn; anything else says
      "Couldn't load <what>." in the region that was meant to update, keeping what it showed,
      the technical reason on hover and Try again beside it (C409: it was inserted beside the
@@ -2953,6 +2992,166 @@
     }
   }
 
+  /* AN OPERATION OVER THE PAGE (the UX fork's step 7d, board device-op, docs/boards/
+     device-op.html): a device's operation card (`id="device-op"`), asked by a person into the
+     tab's place (`#tab-body`), is drawn in the page's layer (`#op-layer`, templates/v2/
+     device.html) instead, the tab left as it was behind it. The card's routes, targets and
+     answers without script are unchanged: only where the script draws it moves. A person's
+     own swap into the tab's place that is not a card (the card's Cancel or Close, which put
+     the tab back, a tab, the command bar) closes the layer, and so does Escape; a live redraw
+     of the tab neither opens nor closes it. Not a modal <dialog>: the manual's side panel
+     ("How does this work?" in the card) opens beside it, which showModal() would hold inert. */
+  var OP_CARD = /\sid="device-op"/;
+
+  function opLayer() {
+    var layer = root.document.getElementById('op-layer');
+    return layer && layer.firstElementChild ? layer : null;
+  }
+
+  function opIntoLayer(e) {
+    var d = e.detail || {}, layer = opLayer();
+    if (!layer || !d.target || d.target.id !== 'tab-body' || !d.shouldSwap || isLiveUpdate(d)) return;
+    if (OP_CARD.test(d.serverResponse || '')) {
+      d.target = layer.firstElementChild;
+      if (layer.hidden) openOpLayer(layer, askedBy(d, e));
+    } else if (!layer.hidden) {
+      closeOpLayer(layer, false);
+    }
+  }
+
+  function openOpLayer(layer, by) {
+    // The control that asked: a row of More closes with its menu, so the focus goes back to
+    // More's own button.
+    var wrap = by && by.closest ? by.closest('.menu-wrap') : null;
+    layer.nmasOpener = (wrap && wrap.querySelector('button')) || by;
+    layer.hidden = false;
+    root.document.body.classList.add('op-open');
+  }
+
+  function closeOpLayer(layer, refocus) {
+    layer.hidden = true;
+    layer.firstElementChild.innerHTML = '';
+    root.document.body.classList.remove('op-open');
+    var opener = layer.nmasOpener;
+    layer.nmasOpener = null;
+    if (refocus && opener && opener.isConnected && opener.focus) {
+      try { opener.focus({preventScroll: true}); } catch (x) { opener.focus(); }
+    }
+  }
+
+  /* The card drawn in the layer has the focus, on its title, so a keyboard and a reader start
+     there; and again when a redraw inside it took the focused part away (a card that loads
+     replaces itself), never when the person has moved it elsewhere (the manual's panel). */
+  function opLayerDrawn(e) {
+    var layer = opLayer();
+    if (!layer || layer.hidden || !e.target || !layer.contains(e.target)) return;
+    var title = layer.querySelector('#op-title'), at = root.document.activeElement;
+    var lost = !at || at === root.document.body;
+    if (!title || (at && layer.contains(at))) return;
+    if (e.target !== layer.firstElementChild && !lost) return;
+    title.setAttribute('tabindex', '-1');
+    try { title.focus({preventScroll: true}); } catch (x) { title.focus(); }
+  }
+
+  /* Escape closes the layer, after anything open over or inside it has taken it: a modal
+     (its own Escape), a menu drawn as <details data-close-outside>. */
+  function opLayerEscape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var layer = opLayer();
+    if (!layer || layer.hidden) return;
+    if (root.document.querySelector('dialog[open], details[data-close-outside][open]')) return;
+    closeOpLayer(layer, true);
+  }
+
+  /* The Configuration tab's changes tray (the UX fork's step 8c, board device-config E). Each
+     field of a section holds what committed intent holds (`data-before`, JSON); an edit is a
+     change {path, before, after}, kept in this tab's session under the device and the intent
+     commit the fields were drawn from, so it survives choosing another section (which draws
+     the tab again) and is forgotten once intent moves on. The tray says how many and which,
+     and carries them as the `changes` its Preview and deploy sends. Nothing here posts. */
+  function trayOf() { return root.document.querySelector('[data-intent-tray]'); }
+  function trayKey(t) { return 'nmas-intent-tray:' + t.dataset.host + ':' + t.dataset.sha; }
+  function trayRead(t) {
+    try { return JSON.parse(root.sessionStorage.getItem(trayKey(t)) || '[]') || []; }
+    catch (x) { return []; }
+  }
+  function trayWrite(t, list) {
+    try {
+      if (list.length) root.sessionStorage.setItem(trayKey(t), JSON.stringify(list));
+      else root.sessionStorage.removeItem(trayKey(t));
+    } catch (x) { /* a full or refused store: the tray still draws this page's edits */ }
+  }
+  function fieldText(v) { return String(v); }
+  function trayDraw() {
+    var t = trayOf();
+    if (!t) return;
+    var list = trayRead(t), byPath = {};
+    list.forEach(function (c) { byPath[JSON.stringify(c.path)] = c; });
+    root.document.querySelectorAll('[data-intent-field]').forEach(function (f) {
+      var c = byPath[JSON.stringify(JSON.parse(f.dataset.path))];
+      var before = fieldText(JSON.parse(f.dataset.before));
+      if (c && f.value !== c.after) f.value = c.after;
+      var changed = !!c && c.after !== before;
+      f.classList.toggle('is-changed', changed);
+      if (changed) f.title = 'was “' + before + '”'; else f.removeAttribute('title');
+    });
+    var n = list.length;
+    t.hidden = !n;
+    t.querySelector('[data-tray-count]').textContent = n + (n === 1 ? ' change' : ' changes');
+    t.querySelector('[data-tray-paths]').textContent =
+      list.map(function (c) { return c.path.join('.'); }).join(', ');
+    t.querySelector('[data-tray-changes]').value = JSON.stringify(list);
+  }
+  function trayEdited(e) {
+    var f = e.target && e.target.closest ? e.target.closest('[data-intent-field]') : null;
+    var t = f && trayOf();
+    if (!t) return;
+    var path = JSON.parse(f.dataset.path), before = JSON.parse(f.dataset.before);
+    var key = JSON.stringify(path);
+    var list = trayRead(t).filter(function (c) { return JSON.stringify(c.path) !== key; });
+    if (f.value !== fieldText(before)) list.push({path: path, before: before, after: f.value});
+    trayWrite(t, list);
+    trayDraw();
+  }
+  function trayDiscarded(e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-tray-discard]') : null;
+    var t = b && trayOf();
+    if (!t) return;
+    trayWrite(t, []);
+    root.document.querySelectorAll('[data-intent-field]').forEach(function (f) {
+      f.value = fieldText(JSON.parse(f.dataset.before));
+    });
+    var plan = root.document.getElementById('intent-tray-plan');
+    if (plan) plan.textContent = '';
+    trayDraw();
+  }
+
+  /* The queue beside the case (the UX fork's step 9b, templates/v2/incidents.html): a row's
+     title asks the list for its case, drawn in the pane beside it, only while the pane is
+     drawn. Under the split's width (the pane not displayed) the title opens the case's own
+     page, as its href says, and a `case` address loading there opens that page in its place;
+     a press with Ctrl, Cmd or Shift opens the case's page in a new tab, as a link does. */
+  function caseShown() {
+    var pane = root.document.getElementById('inc-case');
+    return !!pane && pane.getClientRects().length > 0;
+  }
+  function casePressed(e) {
+    var d = (e && e.detail) || {}, el = d.elt, ev = d.triggeringEvent || {};
+    if (!el || !el.hasAttribute) return;
+    if (el.hasAttribute('data-case-row')) {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        e.preventDefault();
+        root.open(el.href, '_blank');
+      } else if (!caseShown()) {
+        e.preventDefault();
+        root.location.assign(el.href);
+      }
+    } else if (el.hasAttribute('data-case-load') && !caseShown()) {
+      e.preventDefault();
+      root.location.replace(el.getAttribute('data-case-load'));
+    }
+  }
+
   function modalClicked(e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
@@ -3119,6 +3318,7 @@
       drawDeploys(root.document);
       applyRemembered(root.document);
       applySorted(root.document);
+      trayDraw();
       root.setInterval(function () { drawLive(); catchUpInFlight(); drawBadge(); releaseHeld(); drawStale(); }, 1000);
       root.setInterval(function () { drawAges(); }, 15000);
     });
@@ -3130,6 +3330,15 @@
     root.document.addEventListener('input', drawDeployOf);
     root.document.addEventListener('htmx:beforeRequest', replanStops);
     root.document.addEventListener('change', drawDeployOf);
+    // Step 7d: Escape is heard before the menus close on it (the layer's swap hook is below,
+    // after the holds).
+    root.document.addEventListener('htmx:afterSettle', opLayerDrawn);
+    root.document.addEventListener('keydown', opLayerEscape);
+    root.document.addEventListener('input', trayEdited);
+    root.document.addEventListener('change', trayEdited);
+    root.document.addEventListener('click', trayDiscarded);
+    root.document.addEventListener('htmx:afterSettle', trayDraw);
+    root.document.addEventListener('htmx:confirm', casePressed);
     root.document.addEventListener('htmx:beforeSwap', rememberOpen);
     root.document.addEventListener('htmx:beforeRequest', noteAsked);
     root.document.addEventListener('htmx:beforeRequest', markTab);
@@ -3165,13 +3374,18 @@
     root.document.addEventListener('nmas:ai_calls', aiSpendPanel);
     root.document.addEventListener('keydown', aiSpendClose);
     root.document.addEventListener('click', aiSpendClose);
+    root.document.addEventListener('keydown', closeOutsideMenus);
+    root.document.addEventListener('click', closeOutsideMenus);
     root.document.addEventListener('click', aiSpendOpenClicked);
     root.document.addEventListener('htmx:afterSettle', assistantDrawn);
     root.document.addEventListener('htmx:beforeSend', holdSubmitter);
     root.document.addEventListener('htmx:afterRequest', releaseSubmitter);
     root.document.addEventListener('htmx:beforeSwap', neverSilent);
     root.document.addEventListener('htmx:beforeSwap', holdWhileEditing);  // after: the last word on a swap
-    root.document.addEventListener('htmx:beforeSwap', mergeLive);         // a swap the holds let through merges
+    // Step 7d: a person's operation card goes to the layer over the page once the holds and
+    // an error's answer have had their say (a live redraw is never moved).
+    root.document.addEventListener('htmx:beforeSwap', opIntoLayer);
+    root.document.addEventListener('htmx:beforeSwap', mergeLive);        // a swap the holds let through merges
     root.document.addEventListener('htmx:afterSwap', captureSwapped);
     root.document.addEventListener('click', answersSeen, true);  // before the press's own swap
     root.document.addEventListener('input', answersSeen, true);

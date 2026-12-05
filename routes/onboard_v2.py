@@ -238,7 +238,7 @@ def _next_intent(list_name: str, name: str) -> dict:
         golden = R.committed_golden_for(ref.repo_dir, entry) if entry else {}
         if not golden.get("text"):
             return {"state": "unknown", "adds": 0,
-                    "why": golden.get("refused") or "no golden is recorded for it yet"}
+                    "why": golden.get("refused") or "no saved config is recorded for it yet"}
         im = _im.intent_match(ref.repo_dir, ref.name, name, golden["text"])
     except Exception as exc:                          # noqa: BLE001 (a read, said in place)
         log.warning("onboard_v2: %s's intent could not be compared: %s", name, exc)

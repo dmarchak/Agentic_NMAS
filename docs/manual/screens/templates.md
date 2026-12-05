@@ -65,9 +65,9 @@ deploy through the template is refused until it is approved again.
 
 Opens the template below the table, as committed, in an editor. As you type it is checked: a
 syntax error is named with its line, and otherwise your edit is rendered for every device it
-governs, from each device's committed golden, with every line it would no longer reproduce
+governs, from each device's committed saved config, with every line it would no longer reproduce
 named as Approve… names them (a shared macro file is checked through each template importing
-it). A device with no golden yet is named with **Capture <device>…**. Beside the commit: which
+it). A device with no saved config yet is named with **Save <device>'s running config…**. Beside the commit: which
 approvals the commit revokes. **Commit** records it as you with your one-line reason, refused
 naming both versions if someone committed the template after you opened it; the result offers
 **Approve…** for each template whose approval it revoked. See [Edit a template](edit-template).
@@ -88,20 +88,20 @@ and commits them as you, overwriting nothing. Each template then needs Approve�
 
 ## Coverage {#coverage}
 
-The **Coverage** tab answers how much of each device's golden its template reproduces, across
+The **Coverage** tab answers how much of each device's saved config its template reproduces, across
 the network: the question an approval does not answer. It shows the last measurement, when it
-was taken, for whom, and at which commit; when the repository has moved since (a golden or a
+was taken, for whom, and at which commit; when the repository has moved since (a saved config or a
 template changed), it says so, because the answer may no longer hold.
 
 **Check coverage now** measures again, as a job; the card fills in when it ends. You may leave
 the page: **In progress** lists the check while it runs and once it ends, and opens this tab
 on it. For every
-device with a committed golden it runs four steps, and reaches no device:
+device with a committed saved config it runs four steps, and reaches no device:
 
-1. `golden`: read its committed golden (the manifest's, at HEAD; never a file on disk).
+1. `golden`: read its committed saved config (the manifest's, at HEAD; never a file on disk).
 2. `render`: parse it into intent and render that through the template the device is bound to.
-3. `compare`: line by line, as seed and Approve do: reproduced, in the golden but not rendered,
-   rendered but not in the golden.
+3. `compare`: line by line, as seed and Approve do: reproduced, in the saved config but not rendered,
+   rendered but not in the saved config.
 4. `keep`: the answer is kept, masked and dated with the commit it measured, for this tab.
 
 The counts come first: could not be checked, not fully reproduced, reproduced exactly. Then

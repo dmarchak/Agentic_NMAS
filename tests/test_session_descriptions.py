@@ -17,7 +17,7 @@ import pytest
 
 from modules.nsot import hostvars
 
-LEFTOVERS = ["NSoT-managed - batch 4 baseline", "NSoT-managed - route seam smoke",
+LEFTOVERS = ["NSoT-managed - batch 4 fleet snapshot", "NSoT-managed - route seam smoke",
              "NSoT-managed - run_targets check", "NSoT-managed - CSCI 5840 Lab 4"]
 DECIDED = ["mgmt identity", "spare"]
 

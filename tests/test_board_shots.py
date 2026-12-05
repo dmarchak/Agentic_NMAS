@@ -1557,12 +1557,21 @@ class _DevicePage:
         self.b.wait_for(f"return ({cond}) && {_DEVICE_SETTLED}", timeout)
 
     def swap(self, url, until, method="GET", values=None, timeout=30):
-        """The control's own request into the tab's place (`#tab-body`), as its hx-get does."""
-        self.b.js("var t = document.getElementById('tab-body'); var m = "
-                  "document.createElement('i'); m.id = 'shot-marker'; t.appendChild(m); "
+        """The control's own request into the tab's place (`#tab-body`), as its hx-get does. An
+        operation's card is drawn over the page instead (the UX fork's step 7d, `#op-layer`),
+        so a marker in each place says the answer is drawn when either is replaced."""
+        self.b.js("var places = [document.getElementById('tab-body'), "
+                  "document.querySelector('#op-layer > .op-layer-body')];"
+                  "window.nmasShotMarkers = 0;"
+                  "places.forEach(function (t) { if (!t) return; var m = "
+                  "document.createElement('i'); m.className = 'shot-marker'; t.appendChild(m);"
+                  " window.nmasShotMarkers += 1; });"
                   "htmx.ajax(arguments[0], arguments[1], {target: '#tab-body', swap: "
                   "'innerHTML', values: arguments[2] || {}}); return 1", method, url, values)
-        self.until(f"!document.getElementById('shot-marker') && ({until})", timeout)
+        self.until("document.querySelectorAll('.shot-marker').length < window.nmasShotMarkers"
+                   f" && ({until})", timeout)
+        self.b.js("document.querySelectorAll('.shot-marker').forEach(function (m) { m.remove(); });"
+                  "return 1")
 
     def click(self, css, until, timeout=30):
         self.b.js("var e = document.querySelector(arguments[0]); e.scrollIntoView("
@@ -1669,6 +1678,96 @@ def test_device_page(tmp_path, monkeypatch):
             with _DevicePage(served, width, scale) as p:
                 p.open("/v2/device/r2")
                 p.shot("device-planned")
+
+
+def test_device_header(tmp_path, monkeypatch):
+    """The UX fork's step 7, slices 7a to 7c (C4452): board device-header (docs/boards/
+    device-header.html, copied into NMAS_BOARDS_DIR; artboards A to D) beside r2's page on
+    test_capture's lab, its last 24 hours held by the reachability reader (a missed hour and a
+    down one) and its adjacencies (two up, one down): the Overview's tiles, the header's
+    buttons and More, Activity with its two views, and the Ask card opened from the command
+    bar, at 1280 and at phone width; slice 7d's board device-op beside an operation's card
+    drawn over the page; and step 8's board device-config beside Configuration's sections,
+    Interfaces chosen, and a field edited with the changes tray at the foot (8c, E)."""
+    from tests import browser
+    from tests import test_device_capture_v2 as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _device_fx(T.lab, tmp_path, monkeypatch)
+    _device_boards([("device-header", "device-header.html", 1280, 1.0),
+                    ("device-header", "device-header.html", 390, 2.0),
+                    ("device-op", "device-op.html", 1280, 1.0),
+                    ("device-op", "device-op.html", 390, 2.0),
+                    ("device-config", "device-config.html", 1280, 1.0),
+                    ("device-config", "device-config.html", 390, 2.0)])
+    from modules import device_page, neighbours
+
+    now = time.time()
+    iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - s))  # noqa: E731
+    shape = {"o": "720", "m": "720.2.0", "d": "720.40.37"}
+    row = {"answering": True, "last_result": "answered", "since": iso(5 * 3600),
+           "checked_at": iso(20), "list": "Default",
+           "hours": {"hour": int(now // 3600) * 3600,
+                     "cells": " ".join(shape[c] for c in "o" * 14 + "dm" + "o" * 8)}}
+
+    class _Every(dict):
+        def __bool__(self):
+            return True
+
+        def get(self, key, default=None):
+            return row
+
+    cached = device_page._cached
+    monkeypatch.setattr(device_page, "_cached", lambda reader, *a, **k: (
+        ({"devices": _Every()}, iso(20), "") if reader == "reachability"
+        else cached(reader, *a, **k)))
+    held = []
+    monkeypatch.setattr(neighbours, "held_view", lambda ref, dev: held.append(
+        dev.get("hostname", "")) or {
+        "device": dev.get("hostname", ""), "errors": [], "configured": True,
+        "protocols": [{"proto": "ospf", "words": "OSPF", "rows": []},
+                      {"proto": "bgp", "words": "BGP", "rows": []}],
+        "counts": {"up": 2, "down": 1, "not_seen": 0, "unexpected": 0},
+        "held": {"state": "held", "at": iso(60)}})
+    tiles = "!!document.querySelector('[data-device-health]')"
+    import app as A
+    with browser.Served(A.app) as served:
+        for width, scale in ((1280, 1.0), (390, 2.0)):
+            with _DevicePage(served, width, scale) as p:
+                p.open("/v2/device/r2")
+                p.until(tiles)
+                p.shot("device-header")
+                # 7d (board device-op): an operation's card over the page, Declare a fault
+                # drill…'s, which reads and sends nothing (Save running config's starts a
+                # read, whose job this lab leaves failed in the top bar).
+                p.menu()
+                p.click('.page-actions .menu-item[data-op="fault-drill"]',
+                        "!document.getElementById('op-layer').hidden && "
+                        "!!document.querySelector('#op-layer #device-op:not([aria-busy])')")
+                p.shot("device-op")
+                p.click('#op-layer #device-op button[hx-target="#tab-body"]',
+                        "document.getElementById('op-layer').hidden")
+                p.menu()
+                p.shot("device-header-more")
+                p.open("/v2/device/r2?tab=logs")
+                p.until("!!document.querySelector('#tab-body #logs')")
+                p.shot("device-header-activity")
+                # 8a (board device-config): Configuration's sections, Interfaces chosen.
+                p.open("/v2/device/r2?tab=intent&sec=interfaces")
+                p.until("!!document.querySelector('[data-sec-shown=\"interfaces\"]')")
+                p.shot("device-config")
+                # 8c (board device-config E): a field edited, the changes tray at the foot.
+                p.b.type('[data-intent-field][data-path*="description"]', " x")
+                p.until("!document.querySelector('[data-intent-tray]').hidden")
+                p.shot("device-config-tray")
+                p.click("[data-tray-discard]",
+                        "document.querySelector('[data-intent-tray]').hidden")
+                p.click("form.cmd-bar .cmd-bar-card",
+                        "!!document.querySelector('#tab-body #ask')")
+                p.shot("device-header-ask")
+    # The tiles drew the adjacencies Mercury holds for r2, on each width's Overview.
+    assert held and set(held) == {"r2"}, held
 
 
 def test_device_deploy(tmp_path, monkeypatch):
@@ -3072,7 +3171,7 @@ def _e2_walk(name, served, states, widths, boards=()):
 
 
 def test_credentials(tmp_path, monkeypatch, capsys):
-    """Credentials › The break-glass record beside board 7 (`DevBreakglassExport.dc.html`) and
+    """Credentials › The emergency access backup beside board 7 (`DevBreakglassExport.dc.html`) and
     board 20 (`BreakglassRestore.dc.html`), on test_breakglass_export's lab (a real key, r1 and
     s1's credentials, the real export, check, drill and record format; its fixture's lines
     inline, Save's `lab` holding the name): a real export drilled by the CLI's own `drill` and
@@ -3224,15 +3323,14 @@ def test_landing(tmp_path, monkeypatch):
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
     _landing_world(tmp_path, monkeypatch)
-    evidence = ("document.querySelector('#attention details.evidence').open = true",
-                "document.querySelector('#attention details.evidence').open")
+    # What was checked left Home for Settings › System health (the UX fork's step 5a, C4452):
+    # its opened state is shot there (test_system_health).
     drawer = ("document.querySelector('.menu-btn').click()",
               "!!document.querySelector('.sidebar.open')")
     import app as A_
     with browser.Served(A_.app) as served:
         _f1_walk(served, "landing", "/v2/", ((1440, 1.0), (1280, 1.0)),
-                 boards=("redesign/Main.dc.html",),
-                 states=(("", "", "true"), ("evidence",) + evidence))
+                 boards=("redesign/Main.dc.html",))
         _f1_walk(served, "landing-brand", "/v2/", ((1440, 1.0),),
                  boards=("BrandSidebar.dc.html", "KnownNoise.dc.html", "C566Coverage.dc.html"))
         _f1_walk(served, "landing-dark", "/v2/", ((1440, 1.0),), dark=True)
@@ -3259,6 +3357,130 @@ def test_landing_nar(tmp_path, monkeypatch):
                  states=(("", "", "true"), ("opened",) + opened))
         _f1_walk(served, "nar-phone", "/v2/", ((390, 2.0),),
                  states=(("", "", "true"), ("opened",) + opened))
+
+
+def test_system_health(tmp_path, monkeypatch):
+    """The UX fork's step 5a (C4452): board system-health (docs/boards/system-health.html,
+    copied into NMAS_BOARDS_DIR; artboards A to C) beside Home and Settings › System health in
+    the landing walk's world, whose job health raises a row per reader that never ran and whose
+    planted source cannot be read: all Mercury's own, so Home draws the one line and System
+    health the items, the readers one group, opened in a second state."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    # The group opened as a person opens it: a click on its summary.
+    group = "#attention details[data-attention-row^=\"alike:\"]"
+    opened = (f"document.querySelector('{group} > summary').click()",
+              f"document.querySelector('{group}').open")
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "system-health-home", "/v2/", ((1280, 1.0),),
+                 boards=("system-health.html",))
+        _f1_walk(served, "system-health", "/v2/system-health", ((1280, 1.0),),
+                 states=(("", "", "true"), ("opened",) + opened))
+        _f1_walk(served, "system-health-dark", "/v2/system-health", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "system-health-phone", "/v2/system-health", ((390, 2.0),))
+
+
+def test_home_tiles(tmp_path, monkeypatch):
+    """The UX fork's step 5b (C4452): board home-tiles (docs/boards/home-tiles.html, copied into
+    NMAS_BOARDS_DIR; artboards A to C) beside Home in the landing walk's world, at 1280, dark,
+    and at phone width with the drawer opened."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    drawer = ("document.querySelector('.menu-btn').click()",
+              "!!document.querySelector('.sidebar.open')")
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "home-tiles", "/v2/", ((1280, 1.0),), boards=("home-tiles.html",))
+        _f1_walk(served, "home-tiles-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "home-tiles-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"), ("drawer",) + drawer))
+
+
+def test_home_strip_and_recent_changes(tmp_path, monkeypatch):
+    """The UX fork's steps 5c and 5d (C4452): boards recent-changes and availability-strip
+    (copied into NMAS_BOARDS_DIR) beside Home in the landing walk's world, with a rollback and
+    a failure among its receipts and five devices' last 24 hours held by the reachability
+    reader, at 1280, dark, and at phone width."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    from modules import device_page
+    from modules.nsot import receipts
+
+    now = time.time()
+    iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - s))  # noqa: E731
+    assert receipts.write("Lab", [
+        {"id": "s5a", "at": iso(7200), "action": "deploy", "device": "r3",
+         "actor": "operator@example.com", "outcome": "failed", "program_lines": 4,
+         "reason": "OSPF lost its neighbour", "golden_commit": "",
+         "rollback": {"performed": True, "state": "restored"}},
+        {"id": "s5b", "at": iso(300), "action": "deploy", "device": "r9",
+         "actor": "operator@example.com", "outcome": "deployed", "program_lines": 3,
+         "reason": "", "golden_commit": "abc1234def", "matches_confirmed": True,
+         "checks": {"ran": True, "ok": True}}])["ok"]
+    shape = {"o": "720", "m": "720.2.0", "d": "720.40.37", "n": "0"}
+
+    def ring(cells):
+        """The reader's ring (`reachability.ring`), oldest hour first."""
+        return {"hour": int(now // 3600) * 3600, "cells": " ".join(shape[c] for c in cells)}
+    devices = {ip: {"address": ip, "hostname": host, "list": "Lab", "answering": True,
+                    "since": iso(3600), "hours": ring(cells)}
+               for ip, host, cells in (
+                   ("192.0.2.2", "r2", "o" * 14 + "dm" + "o" * 8),
+                   ("2001:db8::3", "r3", "o" * 20 + "m" + "o" * 3),
+                   ("192.0.2.6", "r6", "o" * 24),
+                   ("192.0.2.9", "r9", "n" * 6 + "o" * 18),
+                   ("192.0.2.10", "r10", "o" * 24))}
+    real = device_page._cached
+    monkeypatch.setattr(device_page, "_cached", lambda reader, list_name="": (
+        ({"devices": devices}, iso(20), "") if reader == "reachability"
+        else real(reader, list_name)))
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "home-strip", "/v2/", ((1280, 1.0),),
+                 boards=("availability-strip.html", "recent-changes.html"))
+        _f1_walk(served, "home-strip-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "home-strip-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"),
+                         ("drawer", "document.querySelector('.menu-btn').click()",
+                          "!!document.querySelector('.sidebar.open')")))
+
+
+def test_setup_checklist(tmp_path, monkeypatch):
+    """The UX fork's step 6 (C4452): board setup-checklist (copied into NMAS_BOARDS_DIR) beside
+    Home in the landing walk's world with its network's sources read as a fresh network's (no
+    profile, no device, no saved config, no monitoring), at 1280, dark, and at phone width with
+    the drawer; and Devices with no device."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    monkeypatch.setattr("modules.credentials.list_profiles", lambda: [])
+    monkeypatch.setattr("modules.setup_checklist._devices", lambda network: (
+        False, "its devices file lists no device, and it has no repository yet"))
+    monkeypatch.setattr("modules.setup_checklist._saved", lambda network: (
+        False, "no saved config yet"))
+    monkeypatch.setattr("modules.setup_checklist._monitoring", lambda network: (
+        False, "neither Prometheus nor Grafana set"))
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "setup-checklist", "/v2/", ((1280, 1.0),),
+                 boards=("setup-checklist.html",))
+        _f1_walk(served, "setup-checklist-dark", "/v2/", ((1280, 1.0),), dark=True)
+        _f1_walk(served, "setup-checklist-phone", "/v2/", ((390, 2.0),),
+                 states=(("", "", "true"),
+                         ("drawer", "document.querySelector('.menu-btn').click()",
+                          "!!document.querySelector('.sidebar.open')")))
 
 
 def _landing_world(tmp_path, monkeypatch):
@@ -3962,7 +4184,9 @@ def test_heal_tab(tmp_path, monkeypatch):
     p = H.plan("Default", {"heal_kinds_auto": ["added_line"]})
     H.apply("Default", {"heal_kinds_auto": ["added_line"]}, p["fingerprint"], reason="C3 passed",
             actor="operator@example.com", actor_verified="access", person=True)
-    page = "/v2/settings/network/Default?tab=heal"
+    # The fork's step 9c (board self-healing): the panel is Incidents › Self-healing's Guards
+    # tab, which Settings' Self-healing tab opens.
+    page = "/v2/self-healing?tab=guards&list=Default"
     until = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(time.time() + 5 * 86400))
 
     def change(b):
@@ -4257,3 +4481,692 @@ def test_incident(tmp_path, monkeypatch):
         # The page is a read: shot at three widths and opened once more, with every fragment
         # its frame asks for, the heal's stores are as they were.
         assert (T.I.read("Default"), T.SL.read("Default")) == kept, name
+
+
+def test_incident_queue(tmp_path, monkeypatch):
+    """Board incident-queue (the UX fork's step 9b, docs/boards/incident-queue.html): the
+    Incidents list as the queue with one case drawn beside it, at 1440 (A), 1280 (A), and at
+    phone width the list alone (C, no case: under the split's width a case opens its own
+    page). The incidents are tests/test_incidents_list_v2.py's captured stores (a heal done,
+    a heal rolled back that needs a person, a can't-fix with a related incident watching),
+    planted on one lab; the case is the can't-fix."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from tests import test_incident_page as T
+
+    docs = _incident_world(tmp_path, monkeypatch)
+    import app as A
+    case = docs[2]["page"]
+    kept = (T.I.read("Default"), T.SL.read("Default"))
+    with browser.Served(A.app) as served:
+        _shoot("incident-queue", "incident-queue.html",
+               lambda w: "/v2/incidents?list=Default" + (f"&case={case}" if w >= 1100 else ""),
+               served, widths=((1440, 1.0), (1280, 1.0), (390, 2.0)),
+               settled="document.querySelector('#inc-case #incident-live') ||"
+                       " window.innerWidth < 1100")
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
+            b.go(served.url(f"/v2/incidents?list=Default&case={case}"))
+            shown = b.wait_for("var p = document.getElementById('inc-case');"
+                               " return p && p.querySelector('#incident-live') && p.dataset.case")
+    # The shot is of the case it names, drawn beside the queue; and the page is a read: the
+    # heal's stores are as they were.
+    assert shown == case, shown
+    assert (T.I.read("Default"), T.SL.read("Default")) == kept
+
+
+def _incident_world(tmp_path, monkeypatch) -> list:
+    """Default in dry run with tests/test_incidents_list_v2.py's captured stores planted (a
+    heal done, a heal rolled back that needs a person, a can't-fix with a related incident
+    watching), as the incident boards are drawn; the planted documents, in that order."""
+    from tests import test_incident_page as T
+    from tests import test_incidents_list_v2 as LV
+    from tests.test_heal_policy import confirm, mark
+    from tests.test_sdn_connections import make_networks
+
+    for target, value in (("modules.restarts.explained_by", lambda d, n, now, **kw: None),
+                          ("modules.nsot.device_ops.holder", lambda n, d: None),
+                          ("modules.change_windows.holding", lambda now=None, given=None: None),
+                          ("modules.heal.detect.wake", lambda: None),
+                          ("modules.nsot.removal.host_addresses", lambda: ["192.0.2.60"]),
+                          ("modules.device.load_saved_devices",
+                           lambda path=None: [dict(T.EDGE)]),
+                          ("modules.integration_groups.network_names", lambda: ["Default"])):
+        monkeypatch.setattr(target, value)
+    make_networks(tmp_path, monkeypatch)
+    mark("Default")
+    confirm("Default", heal_mode="dry_run")
+    docs = [LV._load(n) for n in ("healed", "closed_unconfirmed", "busy")]
+    LV.plant(docs)
+    return docs
+
+
+def test_self_healing(tmp_path, monkeypatch):
+    """Board self-healing (the UX fork's step 9c, docs/boards/self-healing.html): Incidents ›
+    Self-healing's four tabs in the incident boards' world (`_incident_world`): the Overview
+    (A) and Guards (B) at 1280 and phone width, Fixes and Runs (C, D) at 1280, Runs once its
+    timeline has loaded in place."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from tests import test_incident_page as T
+
+    _incident_world(tmp_path, monkeypatch)
+    import app as A
+    kept = (T.I.read("Default"), T.SL.read("Default"))
+    base = "/v2/self-healing?list=Default"
+    with browser.Served(A.app) as served:
+        _shoot("self-healing", "self-healing.html", lambda w: base, served)
+        _shoot("self-healing-guards", None, lambda w: base + "&tab=guards", served)
+        _shoot("self-healing-fixes", None, lambda w: "/v2/fixes?list=Default", served,
+               widths=((1280, 1.0),))
+        loaded = "document.querySelector('.sh-body #hist-timeline')"
+        _shoot("self-healing-runs", None, lambda w: base + "&tab=runs", served,
+               widths=((1280, 1.0),), settled=loaded)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url(base + "&tab=runs"))
+            runs = b.wait_for(f"var t = {loaded}; return t && t.id")
+    # Runs drew History's timeline in place; and the page is a read: the heal's stores are as
+    # they were.
+    assert runs == "hist-timeline", runs
+    assert (T.I.read("Default"), T.SL.read("Default")) == kept
+
+
+def test_monitoring_overview(tmp_path, monkeypatch):
+    """Board monitoring-overview (the UX fork's step 10a, docs/boards/monitoring-overview.html):
+    Monitoring › Overview at 24 h with every chart held (A, at 1280 and phone width), the
+    charts the fleet-charts reader's answers to the lab Prometheus's captures
+    (tests/test_monitoring_overview.py's stand-in) and Availability the ring; then the network
+    with no metrics store (B). Once every chart has drawn."""
+    from types import SimpleNamespace
+
+    from tests import browser
+    from tests import test_logs_v2 as L
+    from tests import test_monitoring_overview as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from modules import history_promq as HP
+    from modules.readers import fleet_charts as F
+
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.readers.adjacencies.lists",
+                        lambda: [("Lab", SimpleNamespace(repo_dir=str(tmp_path)), L.MANAGED)])
+    monkeypatch.setattr("modules.history_promq._now", lambda: T.NOW)
+    monkeypatch.setattr("modules.monitoring_overview._clock", lambda: T.NOW)
+    HP.forget()
+    state = {"fleet-charts": F.read("Lab", now=T.NOW, client=T.FleetProm()),
+             "reachability": T.REACH, "job-health": T.HEALTH}
+    HP.forget()
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 120))
+    monkeypatch.setattr("modules.device_page._cached",
+                        lambda reader, list_name="": (state[reader], at, "")
+                        if reader in state else (None, None, "not read"))
+    drawn = "document.querySelectorAll('.mo-panel .panel-wait').length === 0"
+    import app as A
+    base = "/v2/monitoring/overview?list=Lab&range=24h"
+    with browser.Served(A.app) as served:
+        _shoot("monitoring-overview", "monitoring-overview.html", lambda w: base, served,
+               settled=drawn)
+        state["fleet-charts"] = {"configured": False, "read_at": T.NOW, "ranges": {}}
+        _shoot("monitoring-overview-unconfigured", None,
+               lambda w: base.replace("24h", "1h"), served, widths=((1280, 1.0),),
+               settled=drawn)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url(base))
+            left = b.wait_for(f"return {drawn} && document.querySelectorAll('.mo-panel').length")
+    # Every chart the page held was drawn: none still waits; and the page is a read: the
+    # network's folder holds nothing it wrote.
+    assert left == 1, left
+    assert os.listdir(tmp_path / "lab") == []
+
+
+def test_monitoring_explore(tmp_path, monkeypatch):
+    """Board monitoring-explore (the UX fork's step 10b, docs/boards/monitoring-explore.html):
+    Monitoring › Explore asked, the sentence leading the metrics builder over the builder
+    tests' stand-in for the lab Prometheus (tests/test_history_ask_metrics.py), at 1280 and
+    phone width (A, C); then a slot pressed, its row opened (B). Once the answer has drawn."""
+    from types import SimpleNamespace
+
+    from tests import browser
+    from tests import test_history_ask_logs as LQ
+    from tests import test_history_ask_metrics as T
+    from tests import test_logs_v2 as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from urllib.parse import urlencode
+
+    from modules import history_logq
+    from modules import history_promq as HP
+
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.readers.adjacencies.lists",
+                        lambda: [("Lab", SimpleNamespace(repo_dir=str(tmp_path)), L.MANAGED)])
+    monkeypatch.setattr("modules.history_promq._now", lambda: T.NOW)
+    prom = T.FakeProm()
+    monkeypatch.setattr("modules.history_promq._client", lambda list_name, wait=125.0: prom)
+    monkeypatch.setattr("modules.history_logq._client",
+                        lambda list_name, wait=65.0: LQ.FakeLoki())
+    HP.forget()
+    history_logq.forget()
+    drawn = "document.querySelectorAll('#lq .panel-wait').length === 0"
+    import app as A
+    base = "/v2/history/query/ask/metrics?" + urlencode(dict(T.BOARD, list="Lab", ask="1"),
+                                                         doseq=True)
+    try:
+        with browser.Served(A.app) as served:
+            _shoot("monitoring-explore", "monitoring-explore.html", lambda w: base, served,
+                   settled=drawn)
+
+            def press_for(b):
+                b.js("document.querySelector('[data-pq-slot=\"for\"]').click()")
+            _shoot("monitoring-explore-slot", None, lambda w: base, served,
+                   widths=((1280, 1.0),), settled=drawn, act=press_for)
+            from tests.browser import Browser
+            with Browser() as b:
+                b.go(served.url(base))
+                b.wait_for(f"return {drawn}")
+                b.js("document.querySelector('[data-pq-slot=\"for\"]').click()")
+                opened = b.wait_for("return location.hash")
+    finally:
+        HP.forget()
+        history_logq.forget()
+    # Pressing a slot opens its row: the address names the builder's Devices row.
+    assert opened == "#pq-row-dev", opened
+    assert os.listdir(tmp_path / "lab") == []
+
+
+def test_monitoring_logs(tmp_path, monkeypatch):
+    """Board monitoring-logs (the UX fork's step 10c, docs/boards/monitoring-logs.html):
+    Monitoring › Logs, live, its minutes drawn and a repeat folded across the window, at 1280
+    and phone width (A, C); a folded line opened (B); one minute pressed. Fed by the logs-tail
+    reader's value built from real lines of the lab's Loki (tests/test_logs_tail's fixtures),
+    as test_logs_tail is."""
+    from tests import browser
+    from tests import test_logs_tail as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    from modules import reader_job
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.reader_job.read_cached_for",
+                        lambda name, list_name: reader_job.read_cached(name))
+    monkeypatch.setattr("modules.reader_job.store_path",
+                        lambda name: str(tmp_path / "readers" / f"{name}.json"))
+    path = reader_job.store_path("logs-tail")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"last_attempt": {"at": "2026-10-11T18:20:17Z", "ok": True, "error": ""},
+                   "last_good": {"value": T._read(), "value_at": "2026-10-11T18:20:12Z"}}, fh)
+    import app as A
+
+    def open_run(b):
+        b.js("var d = document.querySelector('details.lg-run-d'); if (d) d.open = true;")
+    with browser.Served(A.app) as served:
+        _shoot("monitoring-logs", "monitoring-logs.html", lambda w: "/v2/logs?list=Lab", served)
+        _shoot("monitoring-logs-open", None, lambda w: "/v2/logs?list=Lab", served,
+               widths=((1280, 1.0),), act=open_run)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/logs?list=Lab"))
+            b.wait_for("return document.querySelectorAll('[data-lt-minute]').length === 15")
+            b.js("document.querySelectorAll('a.lt-bar')[13].dispatchEvent(new MouseEvent("
+                 "'click', {bubbles: true}))")
+            shown = b.wait_for("return document.querySelector('a.lt-bar.on') && "
+                               "location.search")
+    # Pressing a minute shows its lines: the address names that minute.
+    assert "min=" in shown, shown
+    assert os.listdir(tmp_path / "lab") == []
+
+
+def test_settings_menu(networks):  # noqa: F811
+    """Board settings-menu (the UX fork's step 11a, docs/boards/settings-menu.html): a
+    network's Integrations with the menu beside it at 1280 and phone width (A, C), Mercury ›
+    Connections (B), and Change pressed, the picker open. The settings tests' four networks
+    (tests/test_settings_v2.py, `networks`)."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    def change(b):
+        b.js("document.querySelector('.set-menu .scope-pick > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-menu", "settings-menu.html",
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served)
+        _shoot("settings-menu-mercury", None, lambda w: "/v2/settings/installation", served,
+               widths=((1280, 1.0),))
+        _shoot("settings-menu-change", None, lambda w: "/v2/settings/network/Branch", served,
+               widths=((1280, 1.0),), act=change)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Branch?tab=integrations"))
+            b.js("Array.prototype.filter.call(document.querySelectorAll('.set-menu-i'),"
+                 " function (a) { return a.textContent === 'Connections'; })[0].click()")
+            # Waited for until the page has left Integrations (its own item is marked too).
+            landed = b.wait_for("return location.pathname.indexOf('/network/') < 0 &&"
+                                " document.querySelector('.set-menu-i.on') &&"
+                                " location.pathname + '|' +"
+                                " document.querySelector('.set-menu-i.on').textContent")
+    # Pressing a Mercury item opens its page, marked there.
+    assert landed == "/v2/settings/installation|Connections", landed
+
+
+def test_settings_integrations(networks):  # noqa: F811
+    """Board settings-integrations (the UX fork's step 11b,
+    docs/boards/settings-integrations.html): a network's Integrations, every card one line, at
+    1280 and phone width (A, D); its failing Grafana opened by Fix (B); Default's Kea opened by
+    Set up (C). The integrations reader's value is stored from the card tests' probes
+    (tests/test_settings_integration_cards.py, `_store`)."""
+    from tests import browser
+    from tests.test_settings_integration_cards import _store
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    _store()
+
+    def fix(b):
+        b.js("document.querySelector('#card-grafana .set-fold > summary').click()")
+
+    def set_up(b):
+        b.js("document.querySelector('#card-kea .set-fold > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-integrations", "settings-integrations.html",
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served)
+        _shoot("settings-integrations-fix", None,
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served,
+               widths=((1280, 1.0),), act=fix)
+        _shoot("settings-integrations-setup", None,
+               lambda w: "/v2/settings/network/Default?tab=integrations", served,
+               widths=((1280, 1.0),), act=set_up)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Branch?tab=integrations"))
+            # `checkVisibility`: a closed details' content keeps its boxes under Firefox's
+            # content-visibility, so offsetParent cannot tell.
+            shut = b.js("return !document.querySelector('#card-grafana form')"
+                        ".checkVisibility()")
+            fix(b)
+            shown = b.js("return document.querySelector('#card-grafana .set-fold').open &&"
+                         " document.querySelector('#card-grafana form').checkVisibility()"
+                         " && document.querySelector('#card-grafana .set-fold-open')"
+                         ".checkVisibility()")
+    # Its fields are hidden until Fix is pressed, then shown with Close.
+    assert (shut, shown) == (True, True)
+
+
+def test_settings_inherited(networks):  # noqa: F811
+    """Board settings-inherited (the UX fork's step 11c, docs/boards/settings-inherited.html):
+    Lab-3's Loki, every value Default's, opened, at 1280 and phone width (A, D); Override
+    pressed on its URL, the switch to its own previewed with that field focused (B); Branch's
+    own Grafana opened, its other choices links (C)."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    opened = "!!document.querySelector('#card-loki .set-fold')"
+
+    def open_loki(b):
+        b.js("document.querySelector('#card-loki .set-fold > summary').click()")
+
+    def override(b):
+        open_loki(b)
+        b.js("document.querySelector('#card-loki a.set-over[href*=\"focus=loki_url\"]').click()")
+        b.wait_for("var c = document.getElementById('card-loki');"
+                   "return !!c && c.className.indexOf('op-card') >= 0 &&"
+                   " !document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')", 15)
+
+    def open_grafana(b):
+        b.js("document.querySelector('#card-grafana .set-fold > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-inherited", "settings-inherited.html",
+               lambda w: "/v2/settings/network/Lab-3?tab=integrations", served,
+               settled=opened, act=open_loki)
+        _shoot("settings-inherited-override", None,
+               lambda w: "/v2/settings/network/Lab-3?tab=integrations", served,
+               widths=((1280, 1.0),), settled=opened, act=override)
+        _shoot("settings-inherited-own", None,
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served,
+               widths=((1280, 1.0),), act=open_grafana)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Lab-3?tab=integrations"))
+            override(b)
+            focused = b.js("return document.activeElement && document.activeElement.id")
+            wide = b.js("var f = document.activeElement.getBoundingClientRect(),"
+                        " p = document.activeElement.closest('.op-part > div')"
+                        ".getBoundingClientRect(); return [f.width, p.width]")
+    # Override opens the switch to its own with the value pressed ready to type, the field as
+    # wide as its part's column (under the side menu it was a few characters wide).
+    assert focused == "f-loki_url", focused
+    assert wide[0] >= 0.9 * wide[1], wide
+
+
+def test_map_canvas(tmp_path, monkeypatch):
+    """Board map-canvas (the UX fork's step 12a, docs/boards/map-canvas.html): the Map filling
+    the page at 1280 with its drawer (A), the drawer closed (B), ? open (C) and the phone's Map
+    tab (D), the topology reader's value built from the real captures (tests/test_topology_v2's
+    `_store` and `_value`)."""
+    from tests import browser
+    from tests.test_topology_v2 import _store, _value
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    _store(_value())
+    import app as A
+
+    drawn = "!!document.querySelector('#topo .topo-map')"
+
+    def hide(b):
+        b.js("document.querySelector('.topo-drawer-t > summary').click()")
+
+    def legend(b):
+        b.js("document.querySelector('.topo-help > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("map-canvas", "map-canvas.html", lambda w: "/v2/topology?list=Lab"
+               + ("&tab=map" if w < 480 else ""), served, settled=drawn)
+        _shoot("map-canvas-closed", None, lambda w: "/v2/topology?list=Lab", served,
+               widths=((1280, 1.0),), settled=drawn, act=hide)
+        _shoot("map-canvas-help", None, lambda w: "/v2/topology?list=Lab", served,
+               widths=((1280, 1.0),), settled=drawn, act=legend)
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/topology?list=Lab"))
+            b.wait_for(f"return {drawn}", 15)
+            box = "document.querySelector('.topo-scroll').getBoundingClientRect()"
+            open_ = b.js(f"var m = {box}, a = document.querySelector('.topo-aside')"
+                         ".getBoundingClientRect(), v = document.querySelector('.topo-mini-view');"
+                         " return [m.top, m.bottom, window.innerHeight, a.width > 0,"
+                         " +v.getAttribute('width') > 0]")
+            mini = "return +document.querySelector('.topo-mini-view').getAttribute('width')"
+            wide = b.js(mini)
+            b.js("document.querySelector('[data-topo-zoom=\"in\"]').click()")
+            b.wait_for(f"return ({mini[7:]}) < {wide} * 0.8", 5)
+            hide(b)
+            b.wait_for("return !document.querySelector('.topo-drawer-t').open", 5)
+            shut = b.js("return document.querySelector('.topo-aside').checkVisibility()")
+            before = b.js("return document.querySelector('.topo-legend').checkVisibility()")
+            legend(b)
+            shown = b.js("return document.querySelector('.topo-legend').checkVisibility()")
+    # The map's box runs from the top bar to the window's foot; the drawer is drawn and the
+    # minimap outlines the part in view (and shrinks its outline as + zooms in, or the wait above
+    # fails); Hide closes the drawer; the legend is under ?, shown
+    # when ? is pressed.
+    top, bottom, height, drawer, outlined = open_
+    assert top <= 60 and bottom >= height - 2, open_
+    assert drawer and outlined, open_
+    assert (shut, before, shown) == (False, False, True)
+
+
+def test_activity_days(tmp_path, monkeypatch):
+    """Board activity-days (the UX fork's step 12b, docs/boards/activity-days.html): Activity
+    at 1280 with its bars over the last 14 days (A), a bar pressed (B) and the phone (D). The
+    timeline is three planted rows through the timeline's own row building
+    (`history_sources._event`, `_kept`); the bars are the activity-days reader's count of
+    them, held, through its own `count`."""
+    import datetime as dt
+    import types
+
+    from modules import history_sources as HS
+    from modules.readers import activity_days as AD
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    now = time.time()
+    rows = [HS._event(now - 3600 * 2, "golden", "Saved config recorded (capture)", ["r2"],
+                      who="ana@example.invalid", outcome="ok"),
+            HS._event(now - 86400, "receipt", "Deploy · 4 lines", ["r6"],
+                      who="ana@example.invalid", outcome="rolled_back"),
+            HS._event(now - 86400 * 3, "intent", "Intent: Gi3 description", ["r4"],
+                      who="ana@example.invalid")]
+    rows += [HS._event(now - 86400 * d - 600 * i, "golden", "Saved config recorded (capture)",
+                       ["r2"], who="ana@example.invalid") for d in (4, 6, 9) for i in range(d)]
+
+    def timeline(ref, **kw):
+        before = kw.get("before")
+        events, people, counts = HS._kept({"planted": {"events": rows}},
+                                          {"since": None,
+                                           "until": before[0] if before else None},
+                                          "", "", set(), False, "", before, None)
+        return {"events": events, "errors": [], "unborn": [], "limit": 50,
+                "total": len(events), "unreached": [], "more": False, "next": "",
+                "people": people, "counts": counts, "identity": HS.identity(events)}
+    held = {"lists": {"lab": AD.count({"events": rows}, now)}}
+    monkeypatch.setattr("modules.nsot.listref.network_id", lambda name: str(name).lower())
+    real = __import__("modules.device_page", fromlist=["_cached"])._cached
+    monkeypatch.setattr("modules.device_page._cached",
+                        lambda r, n="": (held, HS.iso(now - 120), "") if r == AD.NAME
+                        else real(r, n))
+    monkeypatch.setattr(HS, "timeline", timeline)
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    ref = types.SimpleNamespace(name="Lab", repo_dir=str(tmp_path / "lab" / "config_repo"),
+                                data_dir=str(tmp_path / "lab"),
+                                csv_path=str(tmp_path / "lab" / "devices.csv"))
+    monkeypatch.setattr("modules.nsot.listref.active", lambda: ref)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda *a, **k: [{"hostname": "r2"}, {"hostname": "r4"},
+                                         {"hostname": "r6"}])
+    import app as A
+
+    yesterday = dt.date.fromtimestamp(now - 86400).isoformat()
+    with browser.Served(A.app) as served:
+        _shoot("activity-days", "activity-days.html", lambda w: "/v2/history", served)
+        _shoot("activity-days-pressed", None, lambda w: f"/v2/history?on={yesterday}", served,
+               widths=((1280, 1.0),))
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/history"))
+            got = b.js("var bars = document.querySelectorAll('.act-bar'),"
+                       " r = [...bars].map(a => a.getBoundingClientRect());"
+                       " return [bars.length, Math.min(...r.map(x => x.width)),"
+                       " r.every(x => Math.abs(x.top - r[0].top) < 1),"
+                       " document.querySelectorAll('.act-bad').length]")
+            b.js("document.querySelector('.act-bar[data-day=\"%s\"]').click()" % yesterday)
+            b.wait_for("return location.search.indexOf('on=%s') >= 0" % yesterday, 10)
+            marked = b.js("return [...document.querySelectorAll('.act-bar.on')]"
+                          ".map(a => a.dataset.day)")
+    # Fourteen bars in one row, each wide enough to press, one with a red foot; a bar pressed
+    # opens the list at its day, and that bar is the one marked.
+    assert got[0] == 14 and got[1] >= 24 and got[2] is True and got[3] == 1, got
+    assert marked == [yesterday], marked
+
+
+def test_dhcp_bars(tmp_path, monkeypatch):
+    """Board dhcp-bars (the UX fork's step 12c, docs/boards/dhcp-bars.html): DHCP › Subnets as
+    a line per subnet with its bar, at 1280 (A), a line opened (B), a full pool and ZTP's no
+    pool among them (C) and the phone (D). Fed the lab's Kea answers (tests/fixtures/kea/,
+    test_dhcp_v2's `_value`), every subnet Mercury's, and IPv4 subnet 20's pool narrowed to
+    one address so its one lease fills it."""
+    from tests import browser
+    from tests import test_dhcp_v2 as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.reader_job.read_cached_for",
+                        lambda name, list_name: __import__("modules.reader_job").reader_job
+                        .read_cached(name))
+    value = T._value()
+    value["intent"] = dict(T._s1_intent(), error="")
+    value["families"]["dhcp4"]["held"] = {"10": "mercury", "20": "mercury", "255": "mercury"}
+    value["families"]["dhcp6"]["held"] = {"10": "mercury", "20": "mercury", "30": "mercury"}
+    T._subnet(value, "10.10.20.0/24")["pools"] = ["10.10.20.100-10.10.20.100"]
+    T._store(value)
+    import app as A
+
+    with browser.Served(A.app) as served:
+        _shoot("dhcp-bars", "dhcp-bars.html", lambda w: "/v2/dhcp?list=Lab", served)
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/dhcp?list=Lab"))
+            got = b.js("var s = [...document.querySelectorAll('.dh-subsum')],"
+                       " h = s.map(x => x.getBoundingClientRect().height),"
+                       " fills = [...document.querySelectorAll('.dh-bar-fill')]"
+                       ".map(r => getComputedStyle(r).fill);"
+                       " return [s.length, Math.max(...h), new Set(fills).size,"
+                       " document.querySelectorAll('.dh-full').length,"
+                       " document.body.textContent.split('Every subnet is Mercury').length - 1,"
+                       " [...document.querySelectorAll('.dh-subrow')].filter(d => d.open"
+                       " || d.querySelector('.dh-subpanel').checkVisibility()).length]")
+            b.js("document.querySelector('.dh-subrow[data-subnet=\"10.10.10.0/24\"] summary')"
+                 ".click()")
+            opened = b.js("var p = document.querySelector("
+                          "'.dh-subrow[data-subnet=\"10.10.10.0/24\"] .dh-subpanel');"
+                          " return [p.checkVisibility() && p.getBoundingClientRect().height,"
+                          " p.textContent]")
+        _shoot("dhcp-bars-opened", None, lambda w: "/v2/dhcp?list=Lab", served,
+               act=lambda b: b.js("document.querySelector('.dh-subrow"
+                                  "[data-subnet=\"10.10.10.0/24\"] summary').click();"
+                                  " return 1"))
+    # Six subnets, each one line (a summary no taller than two lines of text with its
+    # buttons); two fills only, the accent and full's red, on the one full pool; the holder
+    # said once, by the note under the list; a panel closed until its line is pressed, then its pools and times.
+    assert got[0] == 6 and got[1] < 60 and got[2] == 2 and got[3] == 1, got
+    assert got[4] == 1 and got[5] == 0, got
+    assert opened[0] > 60 and "10.10.10.100 – 10.10.10.200" in opened[1] \
+        and "365 d" in opened[1], opened
+
+
+def test_run_grid(tmp_path, monkeypatch):
+    """Board run-grid (the UX fork's step 12d, docs/boards/run-grid.html): a run's answers as
+    a grid, devices down and commands across, beside the board at 1280 (A) and at 390 (D); then
+    against r3 with r9's differing cell opened (B). A run of `show clock` and
+    `show ip interface` started through the real route on Show commands' lab (r3's and s3's
+    captures, so the clock is alike and the interfaces are not)."""
+    from tests import browser
+    from tests import test_show_commands as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    gen, sc = _f2_reads_lab(tmp_path, monkeypatch)
+    try:
+        _r, plain = T._run(sc, ["show clock", "show ip interface"])
+        import app as A
+        with browser.Served(A.app) as served:
+            _shoot("run-grid", "run-grid.html", lambda w: plain, served)
+            opened = ("document.querySelector('.sc-gdiff .sc-gopen > summary').click();"
+                      " return 1")
+            _shoot("run-grid-against", None, lambda w: plain + "&against=r3", served,
+                   act=lambda b: b.js(opened))
+            from tests.browser import Browser
+            with Browser() as b:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1280, "height": 1000})
+                b.go(served.url(plain + "&against=r3"))
+                got = b.js("var g = document.querySelector('.sc-grid'),"
+                           " card = document.querySelector('#sc-result').getBoundingClientRect(),"
+                           " rows = g.querySelectorAll('tbody tr'),"
+                           " cell = g.querySelector('.sc-gdiff');"
+                           " return [rows.length, g.getBoundingClientRect().right <= card.right"
+                           " + 1, getComputedStyle(cell).backgroundColor,"
+                           " getComputedStyle(g.querySelector('.sc-gcell:not(.sc-gdiff)'))"
+                           ".backgroundColor, cell.querySelector('details').open]")
+                b.js(opened)
+                shown = b.js("var p = document.querySelector('.sc-gdiff pre');"
+                             " return [p.checkVisibility(), p.textContent.length]")
+    finally:
+        next(gen, None)
+    # Two patterns (r3; r9), inside the card; the one differing cell shaded apart from the
+    # others and closed until pressed, then its answer shown.
+    assert got[0] == 2 and got[1] is True and got[2] != got[3] and got[4] is False, got
+    assert shown[0] is True and shown[1] > 100, shown
+
+
+def test_configuration_stack(monkeypatch, tmp_path):
+    """Board configuration-stack (the UX fork's step 12e, docs/boards/configuration-stack.html):
+    Configuration › Shared settings as a stack beside the board at 1280 and 390, then the
+    network's domain_name opened to who gets it and who overrides it. On the browser layout
+    test's lab (r2 and r6), given a network layer (the domain, which both devices' own
+    override, and an NTP server), site lab-a and tag blind-lab, as `layers/` files are
+    committed; no role layer, so its band says so."""
+    import subprocess
+
+    import yaml
+
+    from tests import browser
+    from tests import test_profile_apply as P
+    from tests import test_v2_layout_in_a_browser as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab = P.lab.__wrapped__(monkeypatch, tmp_path)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda path=None: [dict(L.R2), dict(L.R6)])
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [
+        dict(L.R2, _tags=["blind-lab"], _site="lab-a"), dict(L.R6, _site="lab-a")])
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+    for name, doc, why in (
+            ("network.yml", {"domain_name": "corp.example", "ntp_servers": ["192.0.2.123"]},
+             "network: the domain and the NTP server"),
+            ("site-lab-a.yml", {"snmp": {"settings": ["location lab-a"]}},
+             "site lab-a: its location"),
+            ("tag-blind-lab.yml", {"users": [{"name": "lab", "privilege": 15,
+                                              "secret_kind": "secret",
+                                              "secret_ref": "user_lab_secret"}]},
+             "tag blind-lab: the temporary lab account")):
+        os.makedirs(os.path.join(lab["repo"], "layers"), exist_ok=True)
+        with open(os.path.join(lab["repo"], "layers", name), "w", encoding="utf-8") as fh:
+            fh.write(yaml.safe_dump(doc))
+        for args in (("add", "--", f"layers/{name}"), ("commit", "-q", "-m", why)):
+            subprocess.run(["git", "-C", lab["repo"], *args], check=True, env=env,
+                           capture_output=True)
+    url = "/v2/intent?list=Lab&layer=network"
+    opened = ("var d = [...document.querySelectorAll('.il-reach')].find(x => x.dataset.keep"
+              " === 'il-reach-network-domain_name'); d.querySelector('summary').click();"
+              " return 1")
+
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("configuration-stack", "configuration-stack.html", lambda w: url, served)
+        _shoot("configuration-stack-opened", None, lambda w: url, served,
+               act=lambda b: b.js(opened))
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url(url))
+            got = b.js("var bands = [...document.querySelectorAll('.il-band')],"
+                       " tops = bands.map(x => x.getBoundingClientRect().top),"
+                       " who = document.querySelector('.il-who');"
+                       " return [bands.map(x => x.dataset.rank), tops.every((t, i) => !i ||"
+                       " t > tops[i - 1]), getComputedStyle(bands[4]).borderLeftColor !="
+                       " getComputedStyle(bands[0]).borderLeftColor, who.checkVisibility()]")
+            b.js(opened)
+            shown = b.js("var w = document.querySelector('[data-keep=\"il-reach-network-"
+                         "domain_name\"] .il-who'); return [w.checkVisibility(), w.textContent]")
+    # Five bands, one under another in merge order, the device's accented apart; a value's
+    # reach closed until pressed, then who gets it and who overrides it.
+    assert got[0] == ["network", "site", "role", "tag", "device"] and got[1] is True \
+        and got[2] is True and got[3] is False, got
+    assert shown[0] is True and "Override it:" in shown[1] and "r2 (this device)" in shown[1], \
+        shown

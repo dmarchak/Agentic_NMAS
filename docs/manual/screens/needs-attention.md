@@ -2,11 +2,71 @@
 
 The landing page answers one question: does anything need you?
 
+## Setting up a network {#setup}
+
+While the network is not set up yet, the page opens with **Set up <network>** and its steps,
+each with a mark (filled when done), a link to the page where it is done, and why it is or is
+not done yet:
+
+1. **Add a login profile** (optional): the username and password {{product}} signs in to
+   devices with. Optional because a device can carry its own login. Opens Credentials.
+2. **Add your devices**: by address, by DHCP or by zero-touch provisioning. Opens Add device.
+3. **Save each device's running config**: the record every change is compared with. Opens
+   Devices, showing those with no saved config, where Actions saves them.
+4. **Connect Prometheus or Grafana** (optional): for the map, the device graphs and the checks
+   that read metrics. Opens the network's Integrations settings.
+
+Nothing is ticked by hand: each step is read from where it lives (a profile in the credential
+store, a device in the network's inventory, a saved config in its repository, the network's
+integration settings), so a step done any way counts. A step that could not be read says
+"Not read" and why, and never counts as done. The list goes away once the devices are added and
+their configs saved; there is nothing to dismiss. Devices with no device, and Map with no
+Prometheus, link to their step in the same words.
+
+## The network at a glance {#tiles}
+
+Above the list, four tiles give the network's state in numbers, each linking to the page that
+explains it. The line above them names the network and when its devices were last probed.
+
+- **Devices up**: how many of the network's probed devices answer, of how many ("8 / 9"), and
+  which do not. A device restarting inside its planned-restart window, or under an operation,
+  counts as planned, not down. Opens Devices.
+- **Config in sync**: how many devices the last drift check found matching their saved config,
+  of the network's devices, then how many drifted and how many it did not check, and when it
+  ran. Opens Devices.
+- **Open incidents**: the incidents not yet resolved, and how many need a person. Opens
+  Incidents.
+- **Changes, last 24 h**: the changes Mercury recorded in the last 24 hours (deploys,
+  restores, heals and reviewed commands, each by its receipt), and how many rolled back. Opens
+  Activity.
+
+A tile is red where a device does not answer or an incident needs a person, and amber where a
+device has drifted; otherwise it has no colour. Each shows a value the background already
+holds, so the page never waits for it, and it updates itself when that value changes. A value
+not read yet says so ("not probed yet", "no drift check yet", "not read"), never a zero.
+
+Under the tiles, **the last 24 hours** draws each device as a row and each hour as a cell, from
+{{product}}'s own probes (every 5 seconds, ICMP and then SSH's port):
+
+- **green**: every probe that hour answered;
+- **amber**: a probe went unanswered, but the device never missed enough in a row to count as
+  not answering (three). The probe keeps no response time, so amber means a missed probe, not
+  a slow one;
+- **red**: for part of that hour the device was not answering;
+- **grey**: nobody probed it that hour ({{product}} was not running, or the device was not in
+  the inventory yet). Never green.
+
+Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes"); a
+device's name opens it. The devices with a red or amber hour come first; past twelve devices
+the rest are counted ("and 888 more"), and the link opens Devices. A red hour inside a
+planned restart stays red here: the Devices up tile says which devices are planned now. A cell
+turning amber is drawn within a minute.
+
 ## The sentence and the queue {#queue}
 
 The list opens with **one sentence** that answers it from the rows under it: what is critical,
 by the rows' own titles (three of them, then how many more), and what is below them ("1
-critical item needs you now: edge1 has drifted from its golden. Below it: 1 warning."). With
+critical item needs you now: edge1 has drifted from its saved config. Below it: 1 warning."). With
 nothing critical it names the warnings the same way. With nothing at all, the line under it
 says **Nothing needs attention**. A group of alike rows counts as its members and is named once.
 It updates with the list.
@@ -30,7 +90,7 @@ press).
 ## Self-healing's switches {#control-strip}
 
 The **Self-healing** and **Automatic AI troubleshooting** switches are on
-[Troubleshooting › Incidents](incidents), at the top of that page, not here. Nothing holds
+[Incidents](incidents), at the top of that page, not here. Nothing holds
 several devices at once any more (the operator, 2026-11-17), so this page draws no batch card
 and no "fix all" button: switching self-healing on, on Incidents, is the approval for the open
 problems Mercury can fix, and runs them all at once, each on its own
@@ -127,17 +187,19 @@ failed on the incident is not offered again: the row names the incident's next a
   that is an address, open the device in its own network when that is known; for a name two
   networks hold, it opens in the network you are looking at.
 - **The sources kept per network** (drift, approvals, pending onboardings, rollback blocks,
-  deploys, baselines and repeated authorisations) are the network the page names: its address,
+  deploys, fleet snapshots and repeated authorisations) are the network the page names: its address,
   else your own choice of network. A network with no drift run says "No drift check has run
   yet", never another network's run.
 - **One cause is one row.** A device whose configuration has no heartbeat is its one "not
   monitored" row; Grafana's "no heartbeat rule" row leaves it out, and says so.
 - **Mercury itself is apart.** A row about Mercury itself, not your network (its CI and the
   verdicts on its commits, a CI failure on the newest commit, and its scheduled developer jobs
-  such as the weekly mutation run), is not in the list, its counts or the sidebar's count: it is
-  under **Mercury itself · N**, closed, after the list, each with its action and
-  **Acknowledge…** where it has one. A CI run still going raises no row at all. A release
-  behind its newest one and a failed update stay rows of your own.
+  such as the weekly mutation run, and its readers, updater, stores and integrations), is not in
+  the list, its counts or the sidebar's count. Home has one line instead, **Mercury itself: N
+  issues**, which links to [System health](system-health), where each item has its action and
+  **Acknowledge…** where it has one, and where *What was checked* lists every source. A CI run
+  still going raises no row at all. A release behind its newest one and a failed update stay
+  rows of your own.
 - **Never a fact with nothing to do.** Every row names something wrong and an action you can
   take. Something true that needs nothing, such as a new release being available, or a
   check that missed a booting device once, is
@@ -163,7 +225,7 @@ failed on the incident is not offered again: the row names the incident's next a
   device unreachable, anything about the kit's own network's devices. A kit that configures
   Grafana or Proxmox gets their rows back. On the Mercury host, the default, nothing is marked.
 - **A network with no devices yet marks its device checks.** On any installation, while a
-  network holds no device, its drift check, its baseline and its intent formatting are each one
+  network holds no device, its drift check, its fleet snapshot and its intent formatting are each one
   line under *What was checked*, saying **no devices yet** and why, never a row. Its first
   device makes them rows again, exactly as before. A network whose device list cannot be read
   is not "no devices": its checks stay rows.
@@ -177,10 +239,15 @@ failed on the incident is not offered again: the row names the incident's next a
   containers' start to its first answer. Past the grace it is the row it always was, and that
   row clears at the next answered read. An HTTP error, a certificate refused or a wrong answer
   is NetBox answering, and is a row at once. The checks it covers: NetBox's stored
-  credentials, NetBox against the committed goldens, and the NetBox API token's expiry.
+  credentials, NetBox against the committed saved configs, and the NetBox API token's expiry.
 - **Recent changes**: the last deploys and restores, from their receipts. It reads itself again
   when a deploy or restore finishes, so a page left open shows the new one without a reload.
-  A heal reads "Heal edge1 · … · 3 lines re-applied", by {{product}}'s self-healing, with the
+  Each change starts with its outcome in colour: green only when it landed as confirmed and
+  its verify passed; amber when it was rolled back and the device is as it was, when it landed
+  and was not verified, or while its commit is pending; red when it failed, when its rollback
+  did not restore the device ("rollback incomplete", "rollback failed"), or when what landed
+  was not what was confirmed; grey when nothing was sent (refused, skipped).
+  A heal reads "deployed Heal edge1 · 3 lines re-applied", by {{product}}'s self-healing, with the
   person whose policy allowed it after: the lines are the configuration lines it re-applied,
   never the `exit` that closes a sub-mode.
 
@@ -199,7 +266,7 @@ schedule, and the page draws what was last read, at once. So every value says ho
   move a row (a deploy, a heal, an approval decided) has its sources read again within about
   2 seconds of it, once however many steps it announced, so a fix you make clears its row
   within seconds. The check that raised the row runs again too: each background check whose
-  answer the operation changes (the baselines after a Save All, NetBox's stored credentials
+  answer the operation changes (the fleet snapshots after a Save all configs, NetBox's stored credentials
   after an import, job health after a rotation) runs once about 2 seconds after the
   operation's first announcement, however many it makes, and the row clears, or stays with
   its new reading's age, on what that fresh run finds. An acknowledgement you record takes
@@ -283,7 +350,7 @@ Background readers keep each source's value: job health (the host's scheduled ch
 approvals, pending onboardings, rollback blocks, Grafana's alerts (a device's heartbeat
 stopping is one), integrations, reachability, routing adjacencies (as Prometheus reads them, and
 as the devices log them),
-baselines, the remote's publication, unplanned device restarts (a crash file saved makes the row critical) and the app's own version. A
+fleet snapshots, the remote's publication, unplanned device restarts (a crash file saved makes the row critical) and the app's own version. A
 reader that finishes announces it, and the page redraws in place.
 
 A live update keeps what you were doing. Only the rows that changed are redrawn; every other
@@ -301,11 +368,11 @@ held for a person (a warning naming verify's own words; **Persist <device>…** 
 control rolls back a change whose verify did not fail yet, so the row says that until it is
 saved startup holds the device as it was before the change); a deploy, recorded before saves
 were held, that landed and was saved while verify could not read back some
-of the lines it sent, a warning naming the lines (read them in the device's golden on its
+of the lines it sent, a warning naming the lines (read them in the device's saved config on its
 History tab: acknowledge the row with that reason when the device prints them in another
 form, or plan the deploy again when they are absent; a later deploy that misses a line raises
 it again); operations interrupted while they held a device (the process ended
-mid-run); a device's SSH host key that changed (**Re-key…** on its page), and the new keys a
+mid-run); a device's SSH host key that changed (**Accept new host key…** on its page), and the new keys a
 planned window kept; the records database's stores that do not match or do not answer; the
 scheduled rotation's timer, stopped on a failure; templates behind the shipped version in a
 way that drops lines, or that stops a bound device's round trip the shipped version passes
@@ -381,13 +448,13 @@ again after a router-id fix: "no duplicate router-id logged" is the fix's check.
 
 Oxidized is retired (2026-10-08), and its freshness check with it: nothing here compares
 Oxidized's copy. A change made on a device outside Mercury is raised by the drift check, which reads each
-device's running configuration against its golden on the interval set for it (four hours
-unless changed). A drifted device's row carries both answers: **Capture** records what the device
-holds as its golden (the change was wanted), and **Deploy intent** puts its committed intent back
+device's running configuration against its saved config on the interval set for it (four hours
+unless changed). A drifted device's row carries both answers: **Save running config** records what the device
+holds as its saved config (the change was wanted), and **Deploy intent** puts its committed intent back
 (it was not); each opens its card on the device's page, with its preview and confirm.
 
 **When the change came from outside Mercury and something broke at the same time, the row
-never offers Capture.** Capturing then would record the fault as the device's approved state,
+never offers Save running config.** Saving it then would record the fault as the device's approved state,
 and self-healing would later put the fault back. Mercury knows both from self-healing's
 incident for the device: its configuration-change line, judged not Mercury's (or no record of
 Mercury making it), and a symptom with it (an alert, an adjacency down, a logged drop) on the
@@ -396,11 +463,11 @@ changed from outside Mercury, and something broke at the same time") and in its 
 changed it, when, and what broke), and offers two actions: **Put it back to intent…** (the
 device's Deploy: committed intent, merge-only, each line intent lacks removable with a reason)
 and **Keep it: add it to intent…** (the device's Intent tab, its editor open, committed with
-your reason). The queued drift item's Capture does not replace them. Today a deploy is planned
-against the device's golden, which a drifted device has left, so Put it back's apply refuses
+your reason). The queued drift item's Save running config does not replace them. Today a deploy is planned
+against the device's saved config, which a drifted device has left, so Put it back's apply refuses
 with nothing sent; the row says so, and Mercury cannot yet put a drifted device back to intent
 without capturing it first. When self-healing's incidents cannot be read, whether something
-broke is not known, and Capture is not offered until they can be. Capture stays offered where
+broke is not known, and Save running config is not offered until they can be. It stays offered where
 the change broke nothing, and where self-healing holds no incident for the change (it is off,
 or saw no change): the words say which.
 
@@ -416,17 +483,17 @@ applied from there.
 
 **An operation re-reads what it changed, at once.** Each reader runs on its own interval, and
 an operation that changes what a reader reports runs that reader again as soon as it is done:
-a Save All re-reads the baselines, a rotation or an onboarding re-reads job health (the
-rotation's safety, the break-glass record) and credential health, a break-glass export or drill
+a Save all configs re-reads the fleet snapshots, a rotation or an onboarding re-reads job health (the
+rotation's safety, the emergency access backup) and credential health, a break-glass export or drill
 re-reads job health, a persist re-reads the save record, an acknowledgement re-reads its alert.
 So a row the operation resolved clears for everyone looking, without waiting for the next
 cycle. A rotation still running raises no "persistence not attempted" row: that is the moment
 between its rotate and its persist; the row appears only if the rotation ends there. Every row
-says how old the reading it stands on is ("read 2 min ago"), and a Save All that would record
-the same state as a baseline just taken says so in its preview, with when and by whom.
+says how old the reading it stands on is ("read 2 min ago"), and a Save all configs that would record
+the same state as a fleet snapshot just taken says so in its preview, with when and by whom.
 
-**Baselines** (the newest `Baseline:` decision about the network in its history, and the
-stored baselines' usability): a commit that did not earn a baseline is a row, with its commit
+**Fleet snapshots** (the newest `Baseline:` decision about the network in its history, and the
+stored fleet snapshots' usability): a commit that did not earn a fleet snapshot is a row, with its commit
 and time. A self-healing repair decides nothing about the network and raises no row; a
 denial one recorded before 2026-11-12 is passed over, and the decision before it is read
 (What was checked counts what was passed over). The exception is a repair whose program cut
@@ -434,14 +501,14 @@ Mercury's path to a device: that denial is recorded and drawn like any deploy's,
 check the path and repair it. The row's remedy depends on why. A deploy or restore that did
 not cover the network (devices "not targeted", and nothing else) is a partial operation's
 decision, not a denial: the row says so ("the last commit (a deploy to edge2) did not cover
-the network, so it earned no baseline: Save All takes one"), and Save All alone takes one. A
+the network, so it earned no fleet snapshot: Save all configs takes one"), and Save all configs alone takes one. A
 save that did not capture every device says to capture the missing ones, naming each device
-it could not read or the count ("12 of 13"). A Save All denied because a device departs from
+it could not read or the count ("12 of 13"). A Save all configs denied because a device departs from
 its intent names
-each departure, and Save All will be refused again until each is resolved, by changing the
-device or the intent. When no stored baseline can be re-applied (each predates a credential
+each departure, and Save all configs will be refused again until each is resolved, by changing the
+device or the intent. When no stored fleet snapshot can be re-applied (each predates a credential
 rotation, or is withdrawn), one row says so and carries whichever the last decision was. The
-row clears when a later decision earns a baseline: the next Save All that reads every device
+row clears when a later decision earns a fleet snapshot: the next Save all configs that reads every device
 at its intent earns one, even when no configuration changed.
 
 **A source that has not been read within its promise** is a row of its own: each reader says
@@ -458,17 +525,17 @@ kept with the time of the last good read. Fix the filter on Settings › the net
 Network, or restore what it names in NetBox; the row clears when a refresh reads NetBox again.
 
 **NetBox behind a device's committed configuration.** Onboarding records a device in NetBox
-once, from its first golden; a deploy changes the golden and never writes NetBox. So for each
-managed device of a network that is in NetBox, a reader compares the committed golden with
+once, from its first saved config; a deploy changes the saved config and never writes NetBox. So for each
+managed device of a network that is in NetBox, a reader compares the committed saved config with
 what NetBox holds (every 5 minutes, and at once after an import, an onboarding's Verify, an
-adoption, or a deploy or Save that commits a golden). A device holding more than NetBox is one
+adoption, or a deploy or Save that commits a saved config). A device holding more than NetBox is one
 row: "NetBox holds less than edge1's committed configuration: 1 interface, 2 addresses, 1
 cable to add". It counts the interfaces and the IPv4 and IPv6 addresses the import would add,
 and the cables it would make from LLDP (a link both ends report between two managed devices).
 Its cause names each one. Its action, **Import into NetBox…**, opens the device's NetBox tab,
 whose **Import into NetBox…** previews the import of that device alone. While NetBox writes
 are off the row says so, and where they come on. The row clears when the import lands and the
-reader finds NetBox holding the golden. A network nobody imports into NetBox (no site and no
+reader finds NetBox holding the saved config. A network nobody imports into NetBox (no site and no
 device record there) is not compared.
 
 **Intent laid out by hand.** Change it in words and bulk intent change a device's intent by
@@ -600,7 +667,7 @@ Every row says, under its cause, how it leaves the page: "Clears when …". Ther
   incident, while a fix of it runs or has passed (Mercury working), until the incident
   closes. One change is one row: where self-healing holds a
   device's change as a proposal, a can't-fix or a hold, that device's drift ("<device> has
-  drifted from its golden") is drawn inside that row as "Also: …", never as a Critical row of
+  drifted from its saved config") is drawn inside that row as "Also: …", never as a Critical row of
   its own; a dry-run record goes the other way, inside the drift row, which is then the row
   to act on.
 - **A person acknowledges it.** For an event that cannot un-happen: an unplanned restart, the
@@ -623,7 +690,7 @@ Every row says, under its cause, how it leaves the page: "Clears when …". Ther
   changes self-healing could not scan (when detection read again, the changes were older than
   its 24 h horizon, so it skipped them) clears a day after detection read again, the moment
   drawn on the item. Nothing you press scans that span now, so the item offers only
-  **Acknowledge…**; the drift check still compares each device with its golden on its own
+  **Acknowledge…**; the drift check still compares each device with its saved config on its own
   schedule.
 
 The acknowledgements in force are listed beside the table ("Acknowledged, so not listed"),
@@ -656,7 +723,7 @@ that failed, was not verified, tripped again or was rolled back and not restored
 - **An acknowledgement covers that one event.** A new restart of the same device is a new row;
   the same line authorised once more after you acknowledged it raises the row again. A planned
   window's new host keys, corrected after you acknowledged them (a key moved to the window
-  that should have taken it: [Re-key](rekey#planned-window)), are a new row
+  that should have taken it: [Accept a new host key](rekey#planned-window)), are a new row
   too.
 - **An acknowledgement covers the device it was made for.** One made for a device that was
   retired or abandoned, or before the Create of the device now holding the name, hides none of

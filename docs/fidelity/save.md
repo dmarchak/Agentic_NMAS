@@ -26,7 +26,8 @@ Compared 2026-10-18.
 Templates compared: templates/v2/save.html, templates/v2/_save.html
 Compared again 2026-11-27 (Stage 5 step 6): Save with no device chosen titles the task alone ("Save: to startup, and as golden"), never "Save 0 devices"; with devices chosen it counts them as before. Templates sha256 before:
 `f3dd35c5d98ca6af143c28c00450d72b74dfb79bf47fbd84177e3005f4149ca1`.
-Templates sha256: `705469dcb800d637a5e14be38fa86da70afeaf67f7320ab57f8b90ed8aa4b772`
+Compared again 2026-12-03 (C4452 step 3 batches 2 and 4, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2", "The fork's words, batch 4"): "saved config" where it said "golden"; "fleet snapshot" where it said "baseline"; "Save running config" where it named the action Capture. No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `705469dcb800d637a5e14be38fa86da70afeaf67f7320ab57f8b90ed8aa4b772`.
+Templates sha256: `7364df5c47f0ef36b08ff959dd865f22976f8a28d32d0a7039fe711bfef9dd29`
 
 Compared again 2026-11-24 (C3601), by `save.html`'s diff: opened on a Save's job (In
 progress's link, `job`), the page draws that run's card; when the job carries no count (this

@@ -37,7 +37,9 @@ Compared again 2026-11-30 (Stage 5 step 6, the survey's DHCP views line: "name t
 Compared again 2026-11-30 (Stage 5 step 6, the same layout pattern): the counts with their tabs, and each tab's table, are drawn with a rule above each and no box (the stylesheet's `#dhcp > .card.dh-sum, #dhcp > .card.dh-sec[aria-labelledby]`); a change's card opened in place keeps its box; the templates are unchanged, so their hash is too. Every region's content and order unchanged; board A's card frames are the deviation logged ("DHCP as sections").
 Compared again 2026-11-30 (Stage 5 step 6, one set of words for a read not done yet): the never-read words are `not_read_yet`'s, in its words form, inside the one paragraph ("The DHCP server has not been read yet. Mercury reads it every 5 minutes, and this fills itself when it has."). Every verdict unchanged. Templates sha256 before:
 `e94e6c70ecfcb3a1589165e8912e493e4277b01d1d4970e054e09537a42991c5`.
-Templates sha256: `5fd06163369ebdce967b60dd06f279c49baca57b917f48510176f3b68846e986`
+Compared again 2026-12-03 (C4452 step 4 part 2, the fork `ux/redesign` only): the lease, reservation and subnet cards' Checks parts are drawn as Details (`op_details_rows`), folded to the checks' count while every check passes, open while one fails or differs ("1 differs"); the rows, What survives and the confirms are unchanged. A deviation logged (docs/STANDING_APPROVAL_LOG.md, "The fork's Details, step 4 part 2"). Compared by the templates' diff, not by new shots. Templates sha256 before: `5fd06163369ebdce967b60dd06f279c49baca57b917f48510176f3b68846e986`.
+Compared again 2026-12-05 (C4452 step 12c, the fork `ux/redesign` only): the Subnets table is a line per subnet with its bar, opening to its panel, compared with board dhcp-bars in the section "Board dhcp-bars" below; board C's columns (2026-10-11 above) are each subnet's panel now. Templates sha256 before: `fb1a2fef0fdc0368df8506e36d2f53441afb5b359fdb6f4d34b6f4f0400d1e58`.
+Templates sha256: `79bfd4d60f4471f9a0011fe75c2a557f5b0f0eea8449c6c8b6b0fb0cd4c1df86`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_dhcp_lease.html` and `_dhcp_view.html`, a lease's last renewal and end, the lease list's end day and an event's day are `_macros.clock`'s: the viewer's own time (or day), the zone named once on the screen, the UTC instant on hover, in the same element and position; nothing else moves. Compared by the templates' diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `8ab7925e4d39eac2eb2177b0a84057e1a2e7f93d250540755032db59f7766791`.
 
@@ -142,3 +144,29 @@ what the 1440 ones do; there is no phone board.
 | A ZTP subnet's gateway check | not drawn | where intent gives the prefix a VRRP address, the gateway check still reads "differs: the gateway (none) is not intent's VRRP address (198.51.100.5)" on a subnet that must carry no gateway, under the D4 check that passed (`dhcp-subnet-add-ztp-page-1440`) | **deviation** (log: Add a subnet for ZTP: the gateway check says "differs" on a subnet that must carry no gateway (a defect, to be registered)) |
 | Footer | "Recorded as a commit."; Cancel; Add 10.10.30.0/24 | the reason (required), what the apply does and that it is bound to the preview, Cancel and Add <prefix> with its (i) | **deviation** (log: A required reason, as Reload's) |
 | Phone | not drawn (no phone board) | at 390 the fields two to a row, the checkbox and its message whole under Family and Prefix, the change wrapped in its box | **deviation** (log: Add a subnet as built against board C's section 4) |
+
+## Board dhcp-bars: a line per subnet with how full it is (C4452 step 12c, the fork only)
+
+Board: docs/boards/dhcp-bars.html (A, Subnets at 1280; B, a line opened; C, the states; D, the
+phone), self-signed 2026-12-05 under the Phase 7 mode. Shots
+(`tests/test_board_shots.py::test_dhcp_bars`): the board at 1280 (`dhcp-bars-board-1280`); the
+Subnets tab at 1280 and 390 (`dhcp-bars-page-*`) and with 10.10.10.0/24 opened at 1280 and 390
+(`dhcp-bars-opened-page-*`), fed the lab's Kea answers (test_dhcp_v2's `_value`), every
+subnet Mercury's, s1's committed intent, and IPv4 subnet 20's pool narrowed to one address so
+its one lease fills it. The board's example prefixes differ from the fixture's; the regions are
+compared, not the values. Compared 2026-12-05.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| The heading | "Subnets", Add a subnet… at its right | the same (the existing heading and control) | **same** |
+| Said once | one sentence above the list: who holds every subnet | the page's existing note under the list says it once ("Every subnet is Mercury's: …"), and no panel repeats it | **deviation** (log: Board dhcp-bars: DHCP › Subnets), the log's 4 |
+| A line | ▸, the prefix, a bar, the count, Edit… and Remove… | the same, in a `<details>` summary, one line at 1280 | **same** |
+| The bar | the pool's addresses in use of its size, the accent's fill | the same, an SVG, at least 1% filled when one address is leased | **same** |
+| The count | "31 of 50 in use" | "2 of 101 in use" | **same** |
+| Full | the bar and the count red, "10 of 10: full" | the same ("1 of 1: full"), red only when every pool address is leased | **same** |
+| ZTP's subnet | the ZTP badge, "no pool: ZTP answers only its reservations" in the bar's place, "N asking" | the same ("0 asking") | **same** |
+| No pool size | "no pool size read", the leases alone | the same words; "N leases" | **same** |
+| The panel's place | opened under its line, indented under the prefix | under its line, the list's width | **deviation** (log: Board dhcp-bars: DHCP › Subnets), the log's 2 |
+| The panel's rows | Pools, Gateway, DNS, Lease time, Kea id with the reserved count | the same rows, labelled with the table's headings ("Gateway (3)", "DNS (6 / 23)", the four times named), Held by when the holders differ | **deviation** (log: Board dhcp-bars: DHCP › Subnets), the log's 1 |
+| The key | under the list: what the bar is, red only when full | the same words, drawn while any subnet has a bar | **same** |
+| Phone | the prefix, the bar under it, the count; no actions | the same, with Edit… and Remove… wrapped under the bar | **deviation** (log: Board dhcp-bars: DHCP › Subnets), the log's 3 |

@@ -32,7 +32,7 @@ which port, which cause, and when it was read. If the switch disagrees with the 
 Mercury takes no action and says so. An incident opened before Mercury knew this problem is
 named the same way, from its own evidence, without the fault being injected again.
 
-On Needs attention the incident is one row in the same words as Troubleshooting › Incidents
+On Needs attention the incident is one row in the same words as Incidents
 and its page, and its two alerts are folded under it as its evidence.
 
 ## Before you approve {#plan}
@@ -50,7 +50,7 @@ drawn, Mercury checks it, asking no device:
   platform; reload, erase, delete, boot, accounts, AAA, crypto, a vty line, a save, and an
   object not named by a parameter are refused whoever proposed them. These three shapes were
   sent by this recovery before it became a plan, and its first run records their measurement.
-- **The golden.** A golden holding `errdisable recovery cause <cause>` (or `all`) refuses the
+- **The saved config.** A saved config holding `errdisable recovery cause <cause>` (or `all`) refuses the
   plan: the switch recovers the port by itself, and Mercury does not race it.
 
 What its hash binds is drawn before Approve: the plan and its version, the network, the
@@ -109,7 +109,7 @@ equals the one before. Only a verified person approves it.
    device rewrites by itself (the last-change and NVRAM comments, `ntp clock-period`). Any
    difference fails the run, each line named. Since the run is net zero, no whole running
    configuration is read after it for anything else, and nothing is saved or committed as a
-   golden.
+   saved config.
 7. **Roll back** (`rollback`) when it did not verify: the deploy's own rollback, from the
    configuration read before, read back afterwards and saying what it achieved.
 8. **Record** (`record`): a receipt on the device's History ("Ran reviewed commands"), the run's

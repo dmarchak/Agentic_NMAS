@@ -123,7 +123,7 @@ class TestADriftRunUnderTheCurrentRules:
         assert r["clean"] == 1
         e = _status(i)
         assert e["status"] == "withdrawn" and e["withdrawn_by"] == "drift check"
-        assert "found r2 at its golden under the current rules" in e["withdrawn_reason"]
+        assert "found r2 at its saved config under the current rules" in e["withdrawn_reason"]
 
     def test_a_device_still_drifted_keeps_its_item(self, drift, monkeypatch):
         monkeypatch.setattr("modules.approval_queue.add_approval", lambda **kw: {"ok": True})
@@ -164,7 +164,7 @@ class TestARecordedGoldenAnswersTheDriftRow:
         assert (last["drifted"], last["clean"]) == (1, 1)
         assert last["answered"][0]["hostname"] == "r2"
         assert last["answered"][0]["why"].startswith("recorded by commit ")
-        assert "Since this run: r2 at its golden" in last["summary"]
+        assert "Since this run: r2 at its saved config" in last["summary"]
         res = A.drift_source(status=lambda: {"list": "Lab", "last_ts": time.time() - 720,
                                              "last_run": last})
         drifted = [r["devices"] for r in res["rows"] if "has drifted" in r["what"]]

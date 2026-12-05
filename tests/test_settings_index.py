@@ -35,7 +35,9 @@ def test_every_setting_has_one_home_or_says_why_none():
             none.append(k)
             groups_none.add(h["group"])
         else:
-            assert h["page"] in (X.NETWORK, X.INSTALLATION, X.SDN, X.CREDENTIALS), (k, h)
+            # The fork's step 9c: the heal policy's home is Incidents › Self-healing.
+            assert h["page"] in (X.NETWORK, X.INSTALLATION, X.SDN, X.CREDENTIALS,
+                                 X.SELF_HEALING), (k, h)
             assert h["tab"] and h["section"], (k, h)
     assert groups_none == set(X.NO_SCREEN), "every group declared set by no screen is one"
     # The gaps, named exactly (C4266): a setting a person cannot set in Mercury joins this
@@ -81,7 +83,9 @@ def test_find_matches_every_word_and_links_the_home(networks):  # noqa: F811
     assert heal["count"] >= 20, heal["count"]                 # 30 on 2026-11-25
     _r, html = _get(networks, "/v2/settings/find?q=heal&at=Branch")
     assert f'"heal" matches {heal["count"]} settings' in html
-    assert 'href="/v2/settings/network/Branch?tab=heal#heal-guards"' in html
+    # Premise corrected (the fork's step 9c, board self-healing; the operator, 2026-12-03,
+    # "Approve all"): the heal policy is set on Incidents › Self-healing's Guards tab.
+    assert 'href="/v2/self-healing?tab=guards&amp;list=Branch#heal-guards"' in html
     _r, html = _get(networks, "/v2/settings/find?q=&at=Branch")
     assert html.strip() == "", "nothing typed, nothing drawn"
     _r, html = _get(networks, "/v2/settings/find?q=zzqx+nothing&at=Branch")

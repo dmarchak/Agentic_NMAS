@@ -63,7 +63,7 @@ def _s3(client):
     from modules import device_page
     return device_page.monitoring({"hostname": "s3", "ip": "192.0.2.23"}, "Default", client=client,
                                   streams=(False, "s3 doesn't stream model-driven telemetry"),
-                                  model=("vios_l2", "the golden's image line"))
+                                  model=("vios_l2", "the saved config's image line"))
 
 
 class TestTheSelectorsAsked:

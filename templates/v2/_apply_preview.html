@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, details_summary -%}
 {%- from "v2/_attribution.html" import attribution -%}
 {#- The batch Apply's preview (P.9 step d2), drawn server-side from the six
     parts routes.v2._apply_ctx builds with deploy_preview(): what happens, the
@@ -132,8 +132,9 @@
     </fieldset>
     {%- endif %}
     {%- if r.authorisation_error %}<div class="notice notice-warn">{{ icon('warn') }}<p>{{ r.authorisation_error }}</p></div>{% endif %}
-    <details class="apply-evidence">
-      <summary>Gates and operands</summary>
+    {%- set n = r.gates | check_summary %}
+    <details class="apply-evidence"{% if n.open %} open{% endif %}>
+      {{ details_summary(n, 'what it acts on') }}
       <ul class="apply-gates">
         {%- for g in r.gates %}
         <li class="gate gate-{{ g.state }}"><strong>{{ g.name }}</strong> {{ GATE.get(g.state, g.state) }}{% if g.detail %}: {{ g.detail }}{% endif %}</li>
@@ -157,7 +158,7 @@
   {%- else %}
   <p class="muted">Nothing is held back from a device that can receive it.</p>
   {%- endif %}
-  <p class="muted">{{ words.only }} Lines on the devices that their intent lacks are left as they are; Mode B removes them from a device's own deploy.</p>
+  <p class="muted">{{ words.only }} Lines on the devices that their intent lacks are left as they are; Remove lines removes them from a device's own deploy.</p>
 
   {#- The confirm is THE pattern (C850, Stage 7 acceptance criterion 6): htmx posts the body this
       preview drew from the hashes it shows (routes.v2._apply_ctx), exactly those fields

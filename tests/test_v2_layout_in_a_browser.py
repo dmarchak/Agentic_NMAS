@@ -42,14 +42,14 @@ def _timeline(ref, f, members):
     Save All naming nine devices, a long person, a known-wrong record."""
     nine = ["r1", "r2", "r3", "r4", "r6", "s1", "s2", "s3", "s4"]
     return {"events": [
-        {"at": "2026-10-02T08:00:00Z", "kind": "decision", "what": f"Baseline {DENIED} (save_all)",
+        {"at": "2026-10-02T08:00:00Z", "kind": "decision", "what": f"Fleet snapshot {DENIED} (save_all)",
          "devices": [], "devices_words": "fleet", "marks": [], "outcome": "denied",
          "who": "a-person-with-a-long-name@example.com",
          "who_short": "a-person-with-a-long-name@example.com",
          "detail": "golden: 9 device(s) via save_all, the whole fleet read at once after the lab "
                    "redeploy, every capture compared with its intent",
          "sha": "abc0def" + "0" * 33, "record": [("Baseline", DENIED)]},
-        {"at": "2026-10-02T07:59:00Z", "kind": "golden", "what": "Golden recorded (save_all)",
+        {"at": "2026-10-02T07:59:00Z", "kind": "golden", "what": "Saved config recorded (save_all)",
          "devices": nine, "devices_words": "9 devices", "marks": ["record known wrong"],
          "exception": LONG_NOTE, "outcome": "",
          "who": "a-person-with-a-long-name@example.com (host login, not verified)",
@@ -402,11 +402,19 @@ class TestTheTopBarFits:
             "var who=d.getElementById('nmas-who').getBoundingClientRect();"
             "var jump=d.querySelector('.jump').getBoundingClientRect();"
             "var btn=d.querySelector('.jump-btn').getBoundingClientRect();"
-            "var pill=d.querySelector('.update-pill').getBoundingClientRect();"
+            "var st=d.querySelector('#nmas-status > summary').getBoundingClientRect();"
             "return {inner: W, over: out, scroll: d.documentElement.scrollWidth,"
             " who: [Math.round(who.left), Math.round(who.right), who.width],"
             " jump: Math.round(jump.width), btn: [Math.round(btn.right), btn.width],"
-            " pill: [Math.round(pill.right), pill.width]};")
+            " status: [Math.round(st.right), st.width]};")
+        # Premise corrected (C4452, docs/UX_FORK.md step 2): Update available is a line of the
+        # top bar's Status menu, so it is on the screen once that menu is opened.
+        pill = b.js("var w=document.getElementById('phone').contentWindow, d=w.document;"
+                    "d.getElementById('nmas-status').open = true;"
+                    "var r=d.querySelector('.update-pill').getBoundingClientRect();"
+                    "return [Math.round(r.left), Math.round(r.right), r.width];")
+        b.js("document.getElementById('phone').contentDocument"
+             ".getElementById('nmas-status').open = false; return 1")
         assert got["inner"] == width, got
         assert not got["over"], got
         assert got["who"][2] > 0 and got["who"][1] <= width, ("the avatar is not on the screen", got)
@@ -426,7 +434,10 @@ class TestTheTopBarFits:
                 "the opened box is not the screen's width", box)
         else:
             assert got["jump"] >= 60, ("the search box gave way to nothing usable", got)
-        assert got["pill"][1] > 0 and got["pill"][0] <= width, ("Update available not shown", got)
+        assert got["status"][1] > 0 and got["status"][0] <= width, ("Status not shown", got)
+        assert pill[2] > 0 and pill[0] >= 0 and pill[1] <= width, (
+            "Update available not shown in the Status menu", pill)
+
 
     @pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1280])
     def test_the_in_progress_chip_fits_and_its_list_opens_on_the_screen(self, served, width,
@@ -573,6 +584,153 @@ class TestTheTopBarFits:
                                                (False, True) if width > 400 else (False, False)), got
         assert closed, "Esc did not close the spend panel"
 
+
+
+class TestTheStatusMenu:
+    """C4452 (docs/UX_FORK.md step 2): the top bar's Status dot takes the worst of what its
+    menu draws (red while the live connection is lost, amber while an integration is down or
+    self-healing is in Auto, the accent while an update waits, green when connected), and the
+    menu closes on Esc, giving its summary the focus, and on a press outside it."""
+
+    #: The dot's colour, and each token's, read in the page.
+    DOT = ("var d = document; function token(n) { var p = d.createElement('span');"
+           " p.style.background = 'var(--' + n + ')'; d.body.appendChild(p);"
+           " var v = getComputedStyle(p).backgroundColor; p.remove(); return v; }"
+           " return {dot: getComputedStyle(d.querySelector('#nmas-status .status-dot'))"
+           ".backgroundColor, ok: token('ok'), accent: token('accent'), warn: token('warn'),"
+           " danger: token('danger'),"
+           # C4455: what the update slot held when the dot was read, so a recurrence of the
+           # one CI failure (the dot the accent where nothing waited) says whether a late
+           # read of the update had drawn its pill after the plant.
+           " update: d.getElementById('nmas-update').innerHTML.slice(0, 120)};")
+    #: Sets what the menu draws: the live state, and whether the strip warns, Auto is drawn
+    #: and an update waits (the elements the reads draw, planted in place).
+    PLANT = ("var d = document, a = arguments;"
+             " d.getElementById('nmas-live').setAttribute('data-live', a[0]);"
+             " d.getElementById('nmas-strip').innerHTML = a[1]"
+             " ? '<span class=\"strip-item warn\">Integrations 1 of 2</span>'"
+             " : '<span class=\"strip-item ok\">Integrations 2 of 2</span>';"
+             " d.getElementById('nmas-heal-auto').innerHTML = a[2]"
+             " ? '<a class=\"heal-auto-chip\" href=\"#\">Self-healing: Auto</a>' : '';"
+             " d.getElementById('nmas-update').innerHTML = a[3]"
+             " ? '<a class=\"update-pill\" href=\"#\">Update</a>' : ''; return 1")
+
+    def test_the_dot_takes_the_worst_of_what_the_menu_draws(self, served):
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/devices"))
+        b.wait_for("return !!document.querySelector('#nmas-strip .strip-item')"
+                   " && document.querySelector('#nmas-update').hasAttribute('hx-get')", 15)
+        seen = {}
+        for name, plant in {"ok": ("connected", False, False, False),
+                            "accent": ("connected", False, False, True),
+                            "warn-strip": ("connected", True, False, True),
+                            "warn-auto": ("connected", False, True, True),
+                            "danger": ("failed", True, True, True)}.items():
+            b.js(self.PLANT, *plant)
+            seen[name] = b.js(self.DOT)
+        assert seen["ok"]["dot"] == seen["ok"]["ok"], (
+            f"the dot {seen['ok']['dot']} (ok is {seen['ok']['ok']}, the accent "
+            f"{seen['ok']['accent']}); the update slot held {seen['ok']['update']!r}")
+        assert seen["accent"]["dot"] == seen["accent"]["accent"], seen["accent"]
+        assert seen["warn-strip"]["dot"] == seen["warn-strip"]["warn"], seen["warn-strip"]
+        assert seen["warn-auto"]["dot"] == seen["warn-auto"]["warn"], seen["warn-auto"]
+        assert seen["danger"]["dot"] == seen["danger"]["danger"], seen["danger"]
+        # Pressed, the menu shows what the dot summed up: the four lines, each with its read
+        # in place, on the screen; the bar keeps the rest, in order, outside it.
+        b.click("#nmas-status > summary")
+        shown = b.wait_for(
+            "var s = document.getElementById('nmas-status'); if (!s.open) return null;"
+            " function on(e) { var r = e.getBoundingClientRect();"
+            " return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth; }"
+            " var lines = Array.from(s.querySelectorAll('.status-line')).filter(on);"
+            " var bar = document.querySelector('header.topbar');"
+            " var ids = ['nmas-in-progress', 'nmas-ai', 'nmas-assistant', 'nmas-status',"
+            " 'nmas-who'];"
+            " return {lines: lines.map(function (l) {"
+            " return l.querySelector('.status-name').textContent.trim(); }),"
+            " reads: ['nmas-live', 'nmas-strip', 'nmas-heal-auto', 'nmas-update']"
+            ".map(function (i) { var e = document.getElementById(i);"
+            " return s.contains(e) && on(e); }),"
+            " outside: ids.map(function (i) { var e = document.getElementById(i);"
+            " return !!e && bar.contains(e) && (i === 'nmas-status' || !s.contains(e)); }),"
+            " order: ids.map(function (i) { return Array.from(bar.querySelectorAll('[id]'))"
+            ".indexOf(document.getElementById(i)); })};", 5)
+        assert shown and shown["lines"] == ["Live updates", "Integrations", "Self-healing",
+                                            "Mercury"], shown
+        assert all(shown["reads"]) and all(shown["outside"]), shown
+        assert shown["order"] == sorted(shown["order"]), shown
+
+    def test_your_name_opens_the_theme(self, served):
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/devices"))
+        b.wait_for("return !!window.Alpine && !!document.querySelector('.you')", 10)
+        b.click(".you > button")
+        got = b.wait_for(
+            "var m = document.querySelector('.you .theme-menu');"
+            " if (!m || !m.offsetParent) return null;"
+            " return Array.from(m.querySelectorAll('[role=menuitemradio]'))"
+            ".map(function (r) { return r.textContent.trim(); });", 5)
+        assert got and [g[:6].rstrip() for g in got] == ["System", "Light", "Dark"], got
+
+    def test_esc_and_a_press_outside_close_it(self, served):
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/devices"))
+        b.wait_for("return !!window.htmx", 10)
+        b.click("#nmas-status > summary")
+        opened = b.wait_for("return document.getElementById('nmas-status').open", 5)
+        b.js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',"
+             " {key: 'Escape', bubbles: true})); return 1")
+        after_esc = b.wait_for("var s = document.getElementById('nmas-status');"
+                               " return !s.open && document.activeElement ==="
+                               " s.querySelector('summary') && 'closed'", 5)
+        b.click("#nmas-status > summary")
+        b.wait_for("return document.getElementById('nmas-status').open", 5)
+        b.js("document.getElementById('main').dispatchEvent(new MouseEvent('click',"
+             " {bubbles: true})); return 1")
+        after_out = b.wait_for("return !document.getElementById('nmas-status').open"
+                               " && 'closed'", 5)
+        assert opened and after_esc == "closed" and after_out == "closed"
+
+
+class TestTheSidebarPressed:
+    """C4452 (docs/UX_FORK.md step 1): pressing a destination's page beneath it opens that
+    page, which marks it the one current item, keeps the same pages beneath the same
+    destination, and opens no other destination."""
+
+    #: The sidebar as drawn now: each open destination, and its pages with the current one's.
+    READ = ("var n = document.querySelector('nav.sidebar');"
+            " return {open: Array.from(n.querySelectorAll('a.nav-item.open'))"
+            ".map(function (a) { return a.textContent.trim(); }),"
+            " subs: Array.from(n.querySelectorAll('a.nav-sub'))"
+            ".map(function (a) { return a.textContent.trim(); }),"
+            " current: Array.from(n.querySelectorAll('[aria-current=page]'))"
+            ".map(function (a) { return a.textContent.trim(); }), path: location.pathname};")
+
+    def test_each_page_beneath_a_destination_opens_and_is_marked(self, served):
+        from tests.test_v2_pages import SUB_SIDEBAR
+
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        for start, subs in SUB_SIDEBAR.items():
+            b.go(srv.url(start))
+            b.wait_for("return !!document.querySelector('nav.sidebar a.nav-sub')", 10)
+            first = b.js(self.READ)
+            assert first["subs"] == list(subs), (start, first)
+            for label in subs:
+                # The old page is marked, so the wait reads only the page the press opened.
+                b.js("var l = arguments[0]; window.nmasOldPage = 1;"
+                     " Array.from(document.querySelectorAll('nav.sidebar a.nav-sub'))"
+                     ".find(function (a) { return a.textContent.trim() === l; })"
+                     ".click(); return 1", label)
+                b.wait_for("return !window.nmasOldPage && document.readyState === 'complete'"
+                           " && !!document.querySelector('nav.sidebar')", 10)
+                now = b.js(self.READ)
+                assert now["current"] == [label], (start, label, now)
+                assert now["subs"] == list(subs), (start, label, now)
+                assert now["open"] == first["open"] and len(now["open"]) == 1, (label, now)
 
 #: C502 (the operator, 2026-10-05: the Templates table's first column touched the card's left
 #: border). Every drawn table's first cell: its text starts at least TABLE_GAP_PX inside the

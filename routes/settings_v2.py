@@ -52,8 +52,11 @@ def installation():
     tab = request.args.get("tab") or "connections"
     if tab not in dict(I.TABS):
         tab = "connections"
-    v = {"scope": dict(settings_page.scope_bar(listref.active().name), is_installation=True),
-         "mode_words": ""}
+    # The installation's sentence names how many networks it serves, and its finder searches
+    # the viewer's network: the two facts of board H's model this page draws (its picker is
+    # the side menu's, the UX fork's step 11a).
+    bar = settings_page.scope_bar(listref.active().name)
+    v = {"scope": {"networks": bar["networks"], "current": bar["current"]}}
     # A card with its own template (the relay's) is drawn by its tab's own template.
     cards = [I.card(name) for name, spec in I.CARDS.items()
              if spec["tab"] == tab and not spec.get("template")]
@@ -193,31 +196,16 @@ def network_create():
 
 @bp.route("/scope", methods=["GET"])
 def scope():
-    """Board H's scope bar alone, read again when a network is created or deleted (`lists`,
-    P7-05): *at* is the network the page is about, or empty on Installation. A network deleted
-    since the page drew is said, and nothing of it is read."""
-    from modules import list_settings as L
-    from modules import settings_page
+    """Settings' side menu alone (the UX fork's step 11a, board settings-menu; it holds board
+    H's picker, which was the scope bar's), read again when a network is created or deleted
+    (`lists`, P7-05): *at* is the network the pages are for (the viewer's when empty), *on* the
+    page shown. Nothing of a deleted network is read but its name."""
+    from modules import settings_menu
     from modules.nsot import listref
 
-    at = (request.args.get("at") or "").strip()
-    if not at:
-        v = {"scope": dict(settings_page.scope_bar(listref.active_name()), is_installation=True),
-             "mode_words": ""}
-        return _fragment("v2/_settings_scope.html", v=v)
-    words = ""
-    if not listref.exists(at):
-        from modules import network_admin
-        # The page's own rule (Stage 5 step 6): deleted only when a deletion is held.
-        words = ("deleted: it has left every page" if network_admin.deletion(at) else
-                 "not a network")
-    elif not L.is_default(at):
-        try:
-            words = L.MODE_WORDS[L.load(at)["mode"]]
-        except L.ListSettingsUnreadable:
-            words = ""
-    return _fragment("v2/_settings_scope.html",
-                     v={"scope": settings_page.scope_bar(at), "mode_words": words})
+    at = (request.args.get("at") or "").strip() or listref.active_name()
+    return _fragment("v2/_settings_menu.html",
+                     settings_menu_view=settings_menu.view(at, request.args.get("on", "")))
 
 
 @bp.route("/network/<list_name>/delete", methods=["GET"])
@@ -1207,11 +1195,17 @@ def network(list_name):
         # One statement (Stage 5 step 6, the survey's Settings line): deleted when a deletion
         # is held, never a network otherwise, in the strip as in the notice.
         v = {"network": list_name, "deleted": gone,
-             "scope": settings_page.scope_bar(list_name),
              "mode_words": ("deleted: it has left every page" if gone else
                             "not a network")}
         return _strict(render_template("v2/settings.html", who=_who(), active_nav="settings",
                                        v=v), 410)
+    if request.args.get("tab") == "heal":
+        # The fork's step 9c (board self-healing): the network's Self-healing panel is
+        # Incidents › Self-healing's Guards tab; this tab's address, and every link to it (a
+        # setting found, the control strip's gear, a Needs attention row), opens it there.
+        from flask import redirect, url_for
+        return redirect(url_for("self_healing_v2.page", tab="guards", list=list_name),
+                        code=302)
     v = settings_page.network_view(list_name, request.args.get("tab") or "integrations")
     src = sdn = aic = crepo = None
     if v.get("tab") == "network" and not v.get("error"):
@@ -1226,14 +1220,6 @@ def network(list_name):
     if v.get("tab") == "integrations" and not v.get("error"):
         from modules import sdn_page
         sdn = sdn_page.card(list_name)
-    heal = None
-    if v.get("tab") == "heal" and not v.get("error"):
-        # Board H, artboard A (H9): the network's Self-healing tab, its own template.
-        from modules import heal_page
-        from routes.v2 import viewer_zone
-        heal = heal_page.view(list_name)
-        # Every change the tab offers, each its own modal (C3158).
-        heal["modals"] = heal_page.modals(heal, list_name, zone=viewer_zone())
     # The page as one document (Stage 5 step 2): its sentence and its outline, from the
     # sections it draws.
     on_network = v.get("tab") == "network" and not v.get("error")
@@ -1241,7 +1227,7 @@ def network(list_name):
     v["outline"] = settings_page.outline(v, shown={
         "sdn": bool(sdn), "source": on_network, "crepo": bool(crepo), "aic": bool(aic),
         "delete": on_network and not v.get("is_default")})
-    return _page("v2/settings.html", v=v, list_name=list_name, src=src, sdn=sdn, heal=heal,
+    return _page("v2/settings.html", v=v, list_name=list_name, src=src, sdn=sdn,
                  aic=aic, crepo=crepo)
 
 
@@ -1279,9 +1265,10 @@ def _card(list_name: str, group: str, result: dict = None, saved: dict = None,
     except L.ListSettingsUnreadable as exc:
         return _fragment("v2/_settings_refused.html", 409, list_name=list_name, group="",
                          why=str(exc))
+    # Drawn alone, the card was in hand (Cancel, Close, a switch): its fold stays open.
     return _fragment("v2/_settings_card.html", c=c, list_name=list_name,
                      is_default=L.is_default(list_name), result=result, saved=saved,
-                     tested=tested)
+                     tested=tested, alone=True)
 
 
 @bp.route("/network/<list_name>/group/<group>/switch", methods=["GET"])
@@ -1299,7 +1286,9 @@ def group_preview(list_name, group):
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
         return _fragment("v2/_settings_refused.html", 409, why=str(exc), list_name=list_name,
                          group=group)
+    # The UX fork's step 11c: Override on one value opens this preview at that field.
     return _fragment("v2/_settings_switch.html", p=plan, list_name=list_name, fields=fields,
+                     focus=(request.args.get("focus") or "").strip(),
                      confirm=preview_confirm.confirm_part(request, "configure"))
 
 

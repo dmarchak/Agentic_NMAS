@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details_rows -%}
 {#- The export, on Credentials (board 7, A; signed off 2026-10-03), drawing the preview
     contract (preview_confirm.breakglass_preview) as it stands: what the record will hold, the
     checks, the passphrase twice, and one confirm. The confirm posts to routes/breakglass.py
@@ -14,7 +14,7 @@
          x-data="breakglassExport" data-list="{{ list_name }}" data-hash="{{ t.select_data.hash }}"
          data-export-url="{{ url_for('breakglass.export') }}" data-intact-url="{{ url_for('v2.credentials_intact') }}"
          data-label="{{ p.confirm.button or 'Export' }}" data-min="{{ 12 }}">
-  <div class="op-hd"><h2 id="bg-title">Export {{ list_name }}'s break-glass record</h2>
+  <div class="op-hd"><h2 id="bg-title">Export {{ list_name }}'s emergency access backup</h2>
     <div class="op-hd-actions">{{ how('breakglass-export') }}<a class="btn" href="{{ url_for('v2.credentials', list=list_name) }}">Cancel</a></div></div>
   <div class="op-part"><h3>What</h3><div>
     <p>One file holding every device's credential in <strong>{{ list_name }}</strong> and the key that opens the tool's stored secrets, sealed with a passphrase you choose. Built and opened again in memory, sent to this browser, never written on the tool's host.</p>
@@ -30,12 +30,13 @@
     <dl class="op-ops">
       {%- for o in ops %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
     </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
+  {%- call op_details_rows(gates | check_summary) %}
     <ul class="op-gates">
       {%- for g in gates %}
       <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info'}.get(g.state, 'muted')) }}<span>{{ g.name[0] | upper }}{{ g.name[1:] }}{% if g.detail %} <span class="muted">({{ g.detail }})</span>{% endif %}</span></li>
       {%- endfor %}
-    </ul></div></div>
+    </ul>
+  {%- endcall %}
   {%- if t.selectable and p.confirm.may %}
   <div class="op-part"><h3>Passphrase</h3><div class="bg-pass">
     <label><span class="muted small">Passphrase</span><input type="password" autocomplete="new-password" data-bg-pass x-on:input="refresh"></label>

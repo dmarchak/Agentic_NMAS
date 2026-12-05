@@ -47,7 +47,7 @@ class TestFC2sControls:
         html = page.get("/v2/intent?list=Lab&layer=tag-blind-lab").get_data(as_text=True)
         assert 'href="/v2/intent/change?list=Lab&amp;layer=tag-blind-lab&amp;path=domain_name"' \
             in html and ">Edit…</a>" in html
-        assert ">Add a value…</a>" in html and ">Add a layer…</a>" in html
+        assert ">Add a value…</a>" in html and ">Add shared settings…</a>" in html
 
     def test_edit_prefills_what_the_layer_holds(self, page, r2):  # noqa: F811
         _commit_layer(r2["repo"], "tag-blind-lab.yml", "domain_name: corp.example\n")

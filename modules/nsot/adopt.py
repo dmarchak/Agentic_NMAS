@@ -609,7 +609,7 @@ STEPPER = (
     ("profile", "The monitoring profile", "the profile's lines the device lacks, sent once",
      ("profile",)),
     ("persist", "Save", "write memory, and startup read back", ("persist",)),
-    ("golden", "The first golden", "the running configuration read and committed",
+    ("golden", "The first saved config", "the running configuration read and committed",
      ("golden",)),
     ("netbox", "NetBox", "the device recorded in NetBox", ("netbox",)),
     ("promote", "Into the inventory", "the device's inventory row, last", ("promote",)),
@@ -1082,20 +1082,20 @@ def _credential_gate(running: str, username: str, password: str, enable: str,
               if l.rstrip() not in {r["line"] for r in mine}]
     clear = any(v and re.search(rf"\b(?:password|secret)\s+(?:0\s+)?{re.escape(v)}(?:\s|$)",
                                 l) for v in (password, enable) for l in others)
-    why = ("the golden records the configuration verbatim, in a repository pushed to its "
+    why = ("the saved config records the configuration verbatim, in a repository pushed to its "
            "remote, so nothing was sent")
     out = {"ok": False, "detail": "", "convert": None, "offer": None}
     if theirs:
         named = "; ".join(("the enable password" if r["kind"] == "enable"
                            else f"account '{r['name']}'") + f" (`{r['form']}`)" for r in theirs)
-        out["detail"] = (f"the device's first golden would carry {len(theirs)} credential(s) "
+        out["detail"] = (f"the device's first saved config would carry {len(theirs)} credential(s) "
                          f"in a reversible form: {named}. The tool does not know these "
                          "passwords, so it cannot store them as secrets; they would have to "
                          f"be secrets on the device before it is adopted: {why}")
         return out
     if clear:
         out["detail"] = ("the supplied password appears in clear in another credential line, "
-                         f"which the golden would carry: {why}")
+                         f"which the saved config would carry: {why}")
         return out
     if mine:
         line = mine[0]["line"]
@@ -1103,7 +1103,7 @@ def _credential_gate(running: str, username: str, password: str, enable: str,
             out["offer"] = {"key": "convert_supplied", "label": CONVERT_LABEL,
                             "account": username, "from": mine[0]["form"]}
             out["detail"] = (f"'{username}' is stored as `{mine[0]['form']}`, which the "
-                             f"first golden would carry ({why}). Choose \"{CONVERT_LABEL}\" "
+                             f"first saved config would carry ({why}). Choose \"{CONVERT_LABEL}\" "
                              "to have adopt re-send it with the same password")
             return out
         # EVERY line the account has, not only the reversible one: the delete
@@ -1123,12 +1123,12 @@ def _credential_gate(running: str, username: str, password: str, enable: str,
         out.update(ok=True, detail=(
             f"'{username}' will be re-sent as a secret with the same password: its owner "
             f"keeps logging in with the password they know, the stored form changes from "
-            f"`{mine[0]['form']}` to a salted hash the device makes, and the golden holds "
+            f"`{mine[0]['form']}` to a salted hash the device makes, and the saved config holds "
             "that hash. Proven on a fresh login with the same password; put back as it was "
             "if that fails"))
         return out
     out.update(ok=True, detail=(
-        "no local credential is stored in a reversible form, so the golden holds none"
+        "no local credential is stored in a reversible form, so the saved config holds none"
         + ("; nothing to convert" if convert else "")))
     return out
 
@@ -1369,7 +1369,7 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
         saved = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
     result["golden"] = saved
     if not _step("golden", saved.get("ok"), saved.get("error") or saved.get("commit", "")):
-        return _stop("golden", saved.get("error") or "the golden was not saved")
+        return _stop("golden", saved.get("error") or "the saved config was not saved")
 
     # ---- NetBox: what existed is recorded as ADOPTED, before the import ----
     existing = (netbox_existing or _netbox_existing)(hostname)
@@ -1422,10 +1422,10 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
     result["state"] = "adopted"
     result["reason"] = (f"{hostname} adopted: the tool logs in as '{tool_username}', and "
                         f"'{supplied_username}' was not changed and is used by nothing")
-    result["next"] = {"label": (f"Export the break-glass record: it holds no entry for "
+    result["next"] = {"label": (f"Export the emergency access backup: it holds no entry for "
                                 f"{hostname} until you do"),
                       "open": "breakglass_export", "list": list_name}
-    result["then"] = "Seed its intent from the golden, on its Device page"
+    result["then"] = "Seed its intent from the saved config, on its Device page"
     return _finish()
 
 

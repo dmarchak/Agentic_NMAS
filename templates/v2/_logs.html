@@ -1,5 +1,6 @@
 {%- from "v2/_macros.html" import integrations_link, not_read_yet, icon, badge, stamp, info -%}
 {%- from "v2/_log_run.html" import log_run -%}
+{%- from "v2/_activity_views.html" import activity_views -%}
 {#- The device page's Logs (NSOT_GUI_BRIEF 3.3), from
     modules/device_logs.held_tab(): what the device sent to syslog, as the
     logs-tail reader's buffer holds it (C3166: never Loki on the request), newest
@@ -8,6 +9,7 @@
     reading back says from when it holds. -#}
 <section class="card logs" id="logs" hx-get="{{ url_for('device_v2.logs', name=device.hostname) }}"
          hx-trigger="nmas:goldens from:body, nmas:logs from:body" hx-swap="outerHTML">
+{{ activity_views(device, 'logs') }}
 <p class="tab-help">{{ info('device-page', 'logs-tab', 'About this tab') }}</p>
   {%- set h = g.held %}
   {%- for e in g.errors %}

@@ -189,7 +189,7 @@ class TestEachSourceReachesTheTab:
         html = _history(lab)
         assert "Planned-restart window declared" in html and "IOS-XE upgrade" in html
         assert "Acknowledged: shutdown authorised 3 times" in html
-        assert "Break-glass record exported (1 device)" in html
+        assert "Emergency access backup exported (1 device)" in html
 
     def test_an_interrupted_hold_and_an_approval(self, lab):  # noqa: F811
         """C708: the retired freshness gate's authorisations left History with its tab (the
@@ -219,7 +219,7 @@ class TestEachSourceReachesTheTab:
                             "golden: measured\n\nSource: save_all\nActor: alex@example.com\n"
                             "Devices-Measured: r3, r9\nIntent-Match: yes (2 of 2)")
         assert rc == 0, err
-        assert "Measured, golden unchanged (save_all)" in _history(lab)
+        assert "Measured, saved config unchanged (save_all)" in _history(lab)
 
 
 class TestPersistEndToEnd:

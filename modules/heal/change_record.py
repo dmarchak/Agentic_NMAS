@@ -86,7 +86,7 @@ def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dic
            "## Scope", "",
            f"1 device: {host} ({f['platform']}), network {network}. "
            + (f"Interfaces {', '.join(f['interfaces'])}. " if f["interfaces"] else "")
-           + (f"The approved state: golden {f['golden']}." if f["golden"] else ""), "",
+           + (f"The approved state: saved config {f['golden']}." if f["golden"] else ""), "",
            "## Risk", "", f"Level: {f['risk']['level']}. {f['risk']['rule']}", "",
            "## Implementation", "",
            f"Program {f['program_hash'][:12]}, {len(f['lines'])} line(s), recomputed from "
@@ -105,7 +105,7 @@ def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dic
     for name, label in (("intent", "Each healed unit at intent"),
                         ("symptom", "The symptom read again"),
                         ("saved", "Saved to startup"),
-                        ("golden", "The golden read again")):
+                        ("golden", "The saved config read again")):
         s = _step(steps, name)
         if s:
             out.append(f"- {label}: {s.get('result')}: {s.get('words')}")
@@ -120,7 +120,7 @@ def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dic
 
         out.append(f"The process reset is not in that rollback: {RESET_ROLLBACK}.")
     if f["golden"]:
-        out.append(f"A manual back-out: restore {host}'s golden {f['golden']} from its History "
+        out.append(f"A manual back-out: restore {host}'s saved config {f['golden']} from its History "
                    "tab.")
     window = (f"The standing policy {policy.get('fingerprint') or '(no fingerprint)'} for "
               f"{network}, confirmed by {policy.get('by') or 'nobody recorded'} ("
@@ -139,7 +139,7 @@ def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dic
             "## Status", "",
             (f"{act.OUTCOME_WORDS.get(outcome, outcome)}"
              + (f" at {at}" if at else "") + f": {result.get('words') or ''}"
-             + (f" Golden {golden_commit[:10]} committed." if golden_commit else ""))]
+             + (f" Saved config {golden_commit[:10]} committed." if golden_commit else ""))]
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -213,8 +213,8 @@ def _action_rollback(family: str, decision: dict, result: dict) -> list:
 
     undo = dampening.rollback_program(a.get("interface") or "",
                                       (decision.get("dampening") or {}).get("dialect") or "")
-    head = (f"Mode B's `{dampening.SHAPE}` removal, the pipeline's own rollback on a failed "
-            "verify, then the intent edit put back as the person (one forward commit)")
+    head = (f"The `{dampening.SHAPE}` removal (Remove lines), the pipeline's own rollback on a "
+            "failed verify, then the intent edit put back as the person (one forward commit)")
     body = ([head + ":", "", "```"] + list(undo.get("commands") or []) + ["```"]
             if undo.get("commands") else [f"{head}: not available ({undo.get('refused')})."])
     return body + ["", f"Intent put back: {rec.get('put_back') or 'not needed'}."]
@@ -254,7 +254,7 @@ def action_markdown(network: str, decision: dict, result: dict, *, approval: dic
             + (f", from {'; '.join(t for t in decision.get('triggers') or [] if t)}"
                if decision.get("triggers") else "")
             + f". It ended: {words.get(outcome, outcome)}. "
-            + ("An action, not a heal to intent: no configuration line changes, and no golden "
+            + ("An action, not a heal to intent: no configuration line changes, and no saved config "
                "is committed." if family != "dampening" else
                "A change to intent, a person's: the intent edit is committed and deployed under "
                "one hash.")), "",

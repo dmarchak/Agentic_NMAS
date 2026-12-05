@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Device configuration sections board</title>
+<!-- Board for the UX fork's step 8, slice 8a (C4452, docs/UX_FORK.md; branch ux/redesign only):
+     a device's committed intent drawn as sections, as the interface proposal approved
+     2026-12-03 draws its Configuration tab ("a section list on the left and that section as a
+     form or table on the right. The YAML stays one click away"). Artboard A: the Interfaces
+     section chosen. B: a mapping section (Routing), its paths flattened. C: phone width.
+     Read only in this slice: the form view and the changes tray are later slices.
+     Self-contained: no external fonts or scripts. Example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--muted-soft:#E9EBE7;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px;display:flex;flex-direction:column;gap:12px}
+.art.phone{width:390px;padding:16px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0}h3{font-size:15px;margin:0 0 8px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--ink-2);font-size:13px}
+.btn{font:inherit;font-size:13px;border-radius:6px;padding:6px 12px;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);font-size:14px}
+.tabs a{padding:6px 0;color:var(--ink-2);text-decoration:none}
+.tabs a.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--accent)}
+.tabs.sub{border-bottom:0;font-size:13px;gap:16px}
+.secs{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+.phone .secs{grid-template-columns:1fr}
+.list{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.phone .list{flex-direction:row;flex-wrap:wrap}
+.list a{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;border-radius:6px;color:var(--ink-2);text-decoration:none}
+.list a.on{background:var(--muted-soft);color:var(--ink);font-weight:600}
+.list a.empty{color:var(--ink-3)}
+.list .n{color:var(--ink-3);font-weight:400}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--surface)}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
+th{font-family:var(--mono);font-size:12px;color:var(--ink-2);font-weight:500}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface);font-size:12.5px}
+.seg span{padding:3px 10px;color:var(--ink-2);border-left:1px solid var(--line)}
+.seg span:first-child{border-left:0}
+.seg span.on{background:var(--muted-soft);color:var(--ink);font-weight:600}
+.seg span.go{color:var(--accent);text-decoration:underline;cursor:pointer}
+.small-btn{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:3px 10px;background:var(--surface)}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>A device's intent as sections (the UX fork, step 8a)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board device-config"), on the interface proposal
+the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><strong>A. Configuration › Sections: the list of the document's sections, Interfaces chosen</strong></div>
+<div class="art">
+  <nav class="tabs"><a>Overview</a><a class="on">Configuration</a><a>Activity</a><a>Performance</a><a>Inventory</a></nav>
+  <p>edge2's intent last changed 2 h ago, in <span class="mono">3f9a1c2e07</span> Commit intent for edge2.</p>
+  <div style="display:flex;justify-content:space-between"><h2>Committed intent</h2><a class="btn">Edit</a></div>
+  <nav class="tabs sub"><a class="on">Sections</a><a>YAML</a></nav>
+  <div class="secs">
+    <nav class="list"><a>Device<span class="n">3</span></a><a class="on">Interfaces<span class="n">4</span></a><a class="empty">Vlans<span class="n">none</span></a><a>Users<span class="n">2</span></a><a>Routing<span class="n">2</span></a><a class="empty">Static routes<span class="n">none</span></a><a>Snmp<span class="n">3</span></a><a>Ntp servers<span class="n">2</span></a><a>Lines<span class="n">2</span></a></nav>
+    <div><h3>Interfaces</h3>
+      <table><thead><tr><th>name</th><th>description</th><th>ipv4</th><th>shutdown</th></tr></thead>
+        <tbody><tr><td>GigabitEthernet1</td><td>management</td><td>192.0.2.12/24</td><td>no</td></tr>
+        <tr><td>GigabitEthernet2</td><td>uplink to core1</td><td>198.51.100.1/30</td><td>no</td></tr>
+        <tr><td>GigabitEthernet3</td><td></td><td></td><td>yes</td></tr>
+        <tr><td>Loopback0</td><td>router id</td><td>203.0.113.2/32</td><td>no</td></tr></tbody></table></div>
+  </div>
+  <p class="callout">Each of the document's top-level sections, in its own order; its top-level values (hostname,
+    platform) together as Device, first. A list of entries is a table, its columns the keys in the order first
+    seen; a mapping is a row per path; a list of values a row each; a nested value says what it holds ("2 items"),
+    never code. An empty section says "none" and is greyed. Drawn from the same masked text the YAML view draws, so
+    a section shows nothing the document did not. YAML draws the document itself, as today. A section and the view
+    each have their own address. Read only: Edit, above, edits the document as before; the form view, the changes
+    tray and the sync line are later slices of the step.</p>
+</div>
+
+<div class="artlabel"><strong>B. A mapping section: Routing, its paths flattened</strong></div>
+<div class="art">
+  <div class="secs">
+    <nav class="list"><a>Device<span class="n">3</span></a><a>Interfaces<span class="n">4</span></a><a class="on">Routing<span class="n">2</span></a></nav>
+    <div><h3>Routing</h3>
+      <table><tbody><tr><th>ospf.process_id</th><td>1</td></tr><tr><th>ospf.router_id</th><td>203.0.113.2</td></tr>
+        <tr><th>ospf.networks</th><td>2 items</td></tr><tr><th>bgp.asn</th><td>65002</td></tr><tr><th>bgp.neighbors</th><td>1 item</td></tr></tbody></table></div>
+  </div>
+</div>
+
+<div class="artlabel"><strong>C. Phone width: the list a row of chips above the section</strong></div>
+<div class="art phone">
+  <nav class="tabs sub"><a class="on">Sections</a><a>YAML</a></nav>
+  <div class="secs">
+    <nav class="list"><a>Device<span class="n">3</span></a><a class="on">Interfaces<span class="n">4</span></a><a>Users<span class="n">2</span></a><a>Routing<span class="n">2</span></a></nav>
+    <div><h3>Interfaces</h3><table><thead><tr><th>name</th><th>description</th></tr></thead>
+      <tbody><tr><td>GigabitEthernet1</td><td>management</td></tr><tr><td>GigabitEthernet2</td><td>uplink to core1</td></tr></tbody></table>
+      <p class="muted">A wide table scrolls sideways.</p></div>
+  </div>
+</div>
+
+<div class="artlabel"><strong>D. Slice 8c's first part: the Interfaces card's admin state as one switch (Up | Shut)</strong></div>
+<div class="art">
+  <h2>Interfaces</h2>
+  <table><thead><tr><th>Interface</th><th>Description</th><th>Admin</th><th>Mode</th><th>Addresses</th><th></th></tr></thead>
+    <tbody>
+    <tr><td class="mono">GigabitEthernet2</td><td>uplink to core1</td><td><span class="seg" role="group" aria-label="GigabitEthernet2's admin state in intent"><span class="on" aria-current="true">Up</span><span class="go">Shut</span></span></td><td>routed</td><td>198.51.100.1/30</td><td><span class="small-btn">Edit description…</span></td></tr>
+    <tr><td class="mono">GigabitEthernet3</td><td></td><td><span class="seg" role="group"><span class="go">Up</span><span class="on" aria-current="true">Shut</span></span></td><td>routed</td><td></td><td><span class="small-btn">Edit description…</span></td></tr>
+    <tr><td class="mono">GigabitEthernet4</td><td></td><td><span class="seg" role="group"><span class="go">Up</span><span class="go">Shut</span></span> <span class="muted">not set</span></td><td>access, VLAN 10</td><td></td><td><span class="small-btn">Edit description…</span> <span class="small-btn">Access VLAN…</span></td></tr>
+    </tbody></table>
+  <p class="callout">The admin state intent declares, as one switch in the Admin column, in place of the State badge
+    and the Shut and No shut buttons: the side intent declares is pressed and does nothing; the other side previews
+    THE plan Shut or No shut previews today, under its row (the intent change and its deploy, approved by its hash
+    with a reason). A port whose intent declares neither has neither side pressed and says "not set" (the
+    platform's own default), both sides offered. Up sets no shutdown, Shut sets shutdown, each saying so on hover.
+    Edit description… and Access VLAN… stay as they are.</p>
+</div>
+
+<div class="artlabel"><strong>E. Slice 8c's second part: a section edited as a form, its edits in the changes tray</strong></div>
+<div class="art">
+  <nav class="tabs sub"><a class="on">Sections</a><a>YAML</a></nav>
+  <div class="secs">
+    <nav class="list"><a>Device<span class="n">3</span></a><a class="on">Interfaces<span class="n">4</span></a><a>Users<span class="n">2</span></a><a>Routing<span class="n">2</span></a></nav>
+    <div><h3>Interfaces</h3>
+      <table><thead><tr><th>name</th><th>description</th><th>ipv4</th><th>mtu</th></tr></thead>
+        <tbody><tr><td>GigabitEthernet1</td><td><input value="management" style="width:100%"></td><td><input value="192.0.2.12/24"></td><td><input value="1500" size="5"></td></tr>
+        <tr><td>GigabitEthernet2</td><td><input value="uplink to core2" style="width:100%;outline:2px solid #C9A23A"> <span class="muted">was “uplink to core1”</span></td><td><input value="198.51.100.1/30"></td><td><input value="9000" size="5" style="outline:2px solid #C9A23A"> <span class="muted">was 1500</span></td></tr>
+        <tr><td>Loopback0</td><td><input value="router id" style="width:100%"></td><td><input value="203.0.113.2/32"></td><td class="muted">not set</td></tr></tbody></table>
+      <p class="muted">A value holding a secret, a nested value ("2 items") and a name are drawn, not edited: the YAML editor (Edit, above) changes those.</p></div>
+  </div>
+  <div style="position:sticky;bottom:0;display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px">
+    <span><strong>2 changes</strong> <span class="muted">interfaces.GigabitEthernet2.description, interfaces.GigabitEthernet2.mtu</span></span>
+    <span><span class="small-btn">Discard</span> <a class="btn">Preview and deploy</a></span>
+  </div>
+  <p class="callout">In Sections, each plain value of the chosen section is a field holding what committed intent
+    holds. An edit is a change in the tray, kept across sections until it is previewed or discarded, the field
+    marked with what it was; setting a field back removes its change. Preview and deploy draws THE plan an
+    interface change draws, under the tray: one intent change holding every change in the tray (compare-and-set:
+    each change's before is the value drawn, and the preview refuses, naming the path, if intent moved since), then
+    its deploy; its preview, its hash, a reason and Approve, as on every plan. Nothing changes until it is approved.
+    A value keeps its kind: a number stays a number, true or false stays a switch. At most 32 changes, the plan's
+    own limit, said in the tray when reached.</p>
+</div>
+</body>
+</html>

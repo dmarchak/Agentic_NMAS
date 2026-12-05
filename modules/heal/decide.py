@@ -59,7 +59,7 @@ log = logging.getLogger(__name__)
 #: The decision's steps, in order, for the manual's How it works page (H10).
 STEPS = (("claim", "Take a ready incident"),
          ("stops", "Check the kill switch, the mode and planned work"),
-         ("approved", "Find the approved state: the golden that matched intent"),
+         ("approved", "Find the approved state: the saved config that matched intent"),
          ("guards", "Check many devices at once, and a fight the network stops"),
          ("read", "Read the device again and compare"),
          ("classify", "Class each unit and its tier, and compute the program and its hash"),
@@ -121,7 +121,7 @@ class Sources:
         rec = goldens._golden_record(dev.get("ip", ""), self.network)
         if rec.get("text") is None:
             return {"text": None, "commit": "", "state": "unknown",
-                    "words": rec.get("refused") or "no golden is saved"}
+                    "words": rec.get("refused") or "no saved config is saved"}
         repo = self.ref().repo_dir
         # C2815 (H11 W3): THE intent state (C532's one owner, which the Devices list and the
         # device page draw): the device's NEWEST measurement, a Save All that found it
@@ -373,12 +373,12 @@ def _departing_golden(base: dict, device: str, golden: dict, *, at_golden: bool)
     carries `INTERIM`, so no Automatic saved script fires on it (`run`'s `SCRIPT_OUTCOMES`, and
     R1's own start, `fixit.auto.fires_no_scripts`), and it raises no Alert notice, so no
     diagnosis action, team message or analysis call starts from it (`heal_notice.due`)."""
-    why = ("a restore to intent that adds lines the golden never held is not built yet: no fix "
+    why = ("a restore to intent that adds lines the saved config never held is not built yet: no fix "
            "of Mercury's own, so the AI investigates")
     from modules.nsot.intent_match import state_said
-    words = (f"{device} is at its golden, which differs from its intent "
+    words = (f"{device} is at its saved config, which differs from its intent "
              f"({state_said(golden)}), and {why}" if at_golden else
-             f"{device}'s golden differs from its committed intent, and {why}")
+             f"{device}'s saved config differs from its committed intent, and {why}")
     return dict(base, tier=3, outcome="cant_fix", words=words, **{INTERIM: True})
 
 
@@ -573,12 +573,12 @@ def _decide_one(network: str, incident: dict, *, now: float, sources=None, mode=
         # C3909: no golden to judge the departure against is a failure R1 starts on, never
         # a hold.
         return dict(base, outcome="cant_fix",
-                    words=f"no golden of {device} can be read: {golden.get('words') or 'none'}")
+                    words=f"no saved config of {device} can be read: {golden.get('words') or 'none'}")
     commit = (golden.get("commit") or "")[:10] or "(no commit)"
-    passed("approved", (f"the golden {commit} is the approved state: "
+    passed("approved", (f"the saved config {commit} is the approved state: "
                         f"{golden.get('words') or golden.get('state')}"
                         if golden.get("state") == "at_intent" else
-                        f"the golden {commit} differs from intent "
+                        f"the saved config {commit} differs from intent "
                         f"({intent_match.state_said(golden)}): the restore's lines "
                         "come from committed intent"), "guards")
     # The operator, 2026-11-17 (round 2): guard 10 (the decisions store unread) is a wait,
@@ -659,10 +659,10 @@ def _decide_one(network: str, incident: dict, *, now: float, sources=None, mode=
             return dict(base, outcome="nothing",
                         words=(f"nothing to heal: every symptom the incident named has cleared "
                                f"by itself at {_hhmm(now)} UTC, nothing to do: {device} is at "
-                               "its golden, which matches its intent (each symptom read again "
+                               "its saved config, which matches its intent (each symptom read again "
                                "after it)"))
         return dict(base, outcome="nothing",
-                    words=f"nothing to heal: {device} is at its golden, which matches its intent")
+                    words=f"nothing to heal: {device} is at its saved config, which matches its intent")
     text, error = src.read(dev)
     if not text:
         return dict(base, outcome="deferred", until=now + 60,
@@ -695,7 +695,7 @@ def _decide_one(network: str, incident: dict, *, now: float, sources=None, mode=
                     words=(f"nothing to heal: what differs is not from the approved state "
                            f"({c['left_out']['intent_only']} line(s) only intent holds: an "
                            f"intent edit not deployed; {c['left_out']['golden_behind']} the "
-                           "golden lacks while intent holds them)"))
+                           "saved config lacks while intent holds them)"))
     if c["tier"] < 3 and not c.get("blocked"):
         from modules.nsot import expected_effects
         from modules.pipeline import dangerous_commands

@@ -175,7 +175,7 @@ class TestGoldenTagsAndBaselines:
         p = RT.plan("Lab", HOST, REASON)
         what = _step(p, "tags")["what"]
         assert not _step(p, "tags")["done"]
-        assert f"archive its 1 golden tag(s) golden/{HOST}/*" in what
+        assert f"archive its 1 saved config tag(s) golden/{HOST}/*" in what
         assert f"retired/{HOST}/uid-" in what and "kept in git" in what
         assert "never offered as a restore point" in what
 

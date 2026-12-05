@@ -39,4 +39,4 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | When something is wrong | a card listing Needs attention's rows (a host 2 commits behind as a Warning, a commit not CI-verified as Danger) | no such card: the footer says what is a row and when (a release on offer is information, the operator, 2026-10-02); the operator's walk found the footer's words claimed a host behind was always a row, corrected 2026-10-18 | **deviation** (log: About: no card of Needs attention's rows; the footer says when a release is one) |
 | The footer | "Quiet when fine: the top bar no longer carries the commit or its verdict." | "Quiet when fine: the top bar carries no commit.", then when a release becomes a row, its hours read from the code | **same** |
 | Phone width | the boards draw none | one column, the help navigation above the cards (2026-10-15's shot) | **same** |
-| Theme | light | light; dark by the theme switch | **same** |
+| Theme | light | light; dark by the theme's choice, in the person's menu on the fork (C4452) | **same** |

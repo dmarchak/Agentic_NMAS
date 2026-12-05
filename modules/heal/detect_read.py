@@ -371,7 +371,7 @@ def liveness(reader, got: dict, now: float) -> list:
                      detail=(f"When detection read again, these changes were older than its "
                              f"{HORIZON_SECONDS // 3600} h horizon, so it skipped them. A "
                              "change made then was not decided by self-healing; the drift "
-                             "check still compares each device with its golden."),
+                             "check still compares each device with its saved config."),
                      action={"label": ("Acknowledge it with a reason once you know nothing "
                                        "changed then needs a fix, or let it clear by time")})]
     lag = value.get("behind_seconds") or 0

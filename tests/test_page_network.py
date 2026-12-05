@@ -490,6 +490,12 @@ SCRIPT_REQUESTS = {
     ("nmas_credentials.js", "return root.fetch(el.getAttribute('data-intact-url')"): (
         "drawn: data-intact-url"),
     ("nmas_drag.js", "root.htmx.ajax('GET', url"): "drawn: the element's own hx-get",
+    # The queue beside the case (the UX fork's step 9b): under the split's width a row's title
+    # and a `case` address open the case's own page, the address the list drew.
+    ("nmas_v2.js", "root.location.assign(el.href);"): (
+        "drawn: the row title's href, the incident's own page (`incident_href`, its ?list=)"),
+    ("nmas_v2.js", "root.location.replace(el.getAttribute('data-case-load'));"): (
+        "drawn: data-case-load, the case's own page, its ?list= the page's network"),
     # The Assistant chat (2026-11-28): the head's Looking at asked again when the page's
     # address changes without a new page, from the address the panel drew, which names the
     # page's network (page_network writes ?list= into data-*-url as the panel leaves).

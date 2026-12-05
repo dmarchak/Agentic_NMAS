@@ -52,48 +52,26 @@
     {{ mercury_mark(brand.short) }}
     <div class="brand-words"><span class="brand-name">{{ brand.short }}</span><span class="brand-sub">{{ brand.tagline }}</span></div>
   </div>
-  <a class="nav-item{% if active_nav == 'attention' %} active{% endif %}" href="{{ url_for('v2.landing') }}"{% if active_nav == 'attention' %} aria-current="page"{% endif %}>{{ icon('attention') }}<span class="grow">Needs attention</span>{% with initial=True, ok=True, badge=None %}{% include "v2/_count.html" %}{% endwith %}</a>
-  <a class="nav-item{% if active_nav == 'devices' %} active{% endif %}" href="{{ url_for('v2.devices') }}"{% if active_nav == 'devices' %} aria-current="page"{% endif %}>{{ icon('devices') }}<span>Devices</span></a>
-  <a class="nav-item{% if active_nav == 'history' %} active{% endif %}" href="{{ url_for('v2.history_page') }}"{% if active_nav == 'history' %} aria-current="page"{% endif %}>{{ icon('history') }}<span>History</span></a>
-  {#- Board T, the sidebar's Troubleshooting section (provisional, operator review pending; the
-      operator, 2026-11-13), above OBSERVE: Incidents, the incident's own home (its Open and
-      Closed tabs are the page's own, not repeated here), and Fixes. Self-healing is not here
-      (the operator, 2026-11-28: it "just opens a page in settings, making it redundant"): its
-      policy is the network's Self-healing tab in Settings, and its switch is on Incidents'
-      control strip, which the top bar's Auto chip opens.
-      Navigation only, no chip (the operator, 2026-11-14: "Needs attention is the one inbox and its badge
-      the one count"; "the sidebar is navigation only; status lives in the top bar, by
-      exception": Auto's chip is the top bar's, `_heal_auto_chip.html`). The board's suggested
-      Problems tab, Drills and Reports have no page yet, so they are not drawn. -#}
-  <div class="nav-head">TROUBLESHOOTING</div>
-  <a class="nav-item{% if active_nav == 'incidents' %} active{% endif %}" href="{{ url_for('incidents_v2.page') }}"{% if active_nav == 'incidents' %} aria-current="page"{% endif %}>{{ icon('incidents') }}<span>Incidents</span></a>
-  {#- Troubleshooting › Fixes (C3849; board fixes-list, approved by the operator 2026-11-16):
-      every fix the network has, saved and built-in, beside Incidents. -#}
-  <a class="nav-item{% if active_nav == 'fixes' %} active{% endif %}" href="{{ url_for('fixes_v2.page') }}"{% if active_nav == 'fixes' %} aria-current="page"{% endif %}>{{ icon('fixes') }}<span>Fixes</span></a>
-  <div class="nav-head">OBSERVE</div>
-  <a class="nav-item{% if active_nav == 'monitoring' %} active{% endif %}" href="{{ url_for('v2.monitoring_page') }}"{% if active_nav == 'monitoring' %} aria-current="page"{% endif %}>{{ icon('monitoring') }}<span>Monitoring</span></a>
-  <a class="nav-item{% if active_nav == 'topology' %} active{% endif %}" href="{{ url_for('topology_v2.page') }}"{% if active_nav == 'topology' %} aria-current="page"{% endif %}>{{ icon('topology') }}<span>Topology</span></a>
-  {#- PHASE8_PLAN 17.1 S11: SDN, a network's controllers and their switches' flows (boards
-      SdnControllers and SdnFlows, signed off 2026-10-27). -#}
-  <a class="nav-item{% if active_nav == 'sdn' %} active{% endif %}" href="{{ url_for('sdn_v2.page') }}"{% if active_nav == 'sdn' %} aria-current="page"{% endif %}>{{ icon('sdn') }}<span>SDN</span></a>
-  <a class="nav-item{% if active_nav == 'show_commands' %} active{% endif %}" href="{{ url_for('reads_v2.show_commands') }}"{% if active_nav == 'show_commands' %} aria-current="page"{% endif %}>{{ icon('show') }}<span>Show commands</span></a>
-  {#- C652: Logs opens the queryable logs, the network's syslog by device (History › Query
-      board C); Mercury's own log stays in Settings › Installation › Diagnostics. -#}
-  <a class="nav-item{% if active_nav == 'logs' %} active{% endif %}" href="{{ url_for('logs_v2.page') }}"{% if active_nav == 'logs' %} aria-current="page"{% endif %}>{{ icon('logs') }}<span>Logs</span></a>
-  <div class="nav-head">SOURCE OF TRUTH</div>
-  {#- Board FC's FC2 (C2283): the network's intent layers, first under Source of Truth as the
-      board draws it. -#}
-  <a class="nav-item{% if active_nav == 'intent' %} active{% endif %}" href="{{ url_for('intent_layers_v2.page') }}"{% if active_nav == 'intent' %} aria-current="page"{% endif %}>{{ icon('intent') }}<span>Intent</span></a>
-  <a class="nav-item{% if active_nav == 'templates' %} active{% endif %}" href="{{ url_for('templates_v2.page') }}"{% if active_nav == 'templates' %} aria-current="page"{% endif %}>{{ icon('templates') }}<span>Templates</span></a>
-  <a class="nav-item{% if active_nav == 'netbox' %} active{% endif %}" href="{{ url_for('netbox_v2.page') }}"{% if active_nav == 'netbox' %} aria-current="page"{% endif %}>{{ icon('netbox') }}<span>NetBox</span></a>
-  {#- C529: DHCP moved from OBSERVE to SOURCE OF TRUTH, after NetBox (the operator, 2026-10-06):
-      it holds intended configuration, with the live leases as evidence beside it. -#}
-  <a class="nav-item{% if active_nav == 'dhcp' %} active{% endif %}" href="{{ url_for('dhcp_v2.page') }}"{% if active_nav == 'dhcp' %} aria-current="page"{% endif %}>{{ icon('dhcp') }}<span>DHCP</span></a>
-  <a class="nav-item{% if active_nav == 'credentials' %} active{% endif %}" href="{{ url_for('v2.credentials') }}"{% if active_nav == 'credentials' %} aria-current="page"{% endif %}>{{ icon('credentials') }}<span>Credentials</span></a>
+  {#- The sidebar (C4452, docs/UX_FORK.md): destinations named for the jobs people do, drawn
+      from one table, modules/nav.py. The active destination opens its pages beneath it; the
+      page shown carries the accent and aria-current. Home keeps the one count (the operator,
+      2026-11-14: "Needs attention is the one inbox and its badge the one count"); otherwise the
+      sidebar is navigation only, no chip. -#}
+  {%- set _here = sidebar_nav.where(active_nav or '', request.path, request.args.get('tab', '')) %}
+  {%- for _group in (sidebar_nav.NAV_TABS, sidebar_nav.FOOT_TABS) %}
+  {%- if loop.index == 2 %}
   <div class="grow"></div>
   <div class="nav-rule"></div>
-  <a class="nav-item{% if active_nav == 'help' %} active{% endif %}" href="{{ url_for('v2.help_page', slug='getting-started') }}"{% if active_nav == 'help' %} aria-current="page"{% endif %}>{{ icon('help') }}<span>Help</span></a>
-  <a class="nav-item{% if active_nav == 'settings' %} active{% endif %}" href="{{ url_for('settings_v2.index') }}"{% if active_nav == 'settings' %} aria-current="page"{% endif %}>{{ icon('settings') }}<span>Settings</span></a>
+  {%- endif %}
+  {%- for key, label, ico, endpoint, args in _group %}
+  {%- set _subs = sidebar_nav.subs(key) if _here[0] == key else [] %}
+  {%- set _is_page = _here[0] == key and not _subs %}
+  <a class="nav-item{% if _is_page %} active{% elif _subs %} open{% endif %}" href="{{ url_for(endpoint, **args) }}"{% if _is_page %} aria-current="page"{% endif %}>{{ icon(ico) }}<span{% if key == 'home' %} class="grow"{% endif %}>{{ label }}</span>{% if key == 'home' %}{% with initial=True, ok=True, badge=None %}{% include "v2/_count.html" %}{% endwith %}{% endif %}</a>
+  {%- for skey, slabel, _sico, sendpoint, sargs, _d, _n in _subs %}
+  <a class="nav-item nav-sub{% if _here[1] == skey %} active{% endif %}" href="{{ url_for(sendpoint, **sargs) }}"{% if _here[1] == skey %} aria-current="page"{% endif %}><span>{{ slabel }}</span></a>
+  {%- endfor %}
+  {%- endfor %}
+  {%- endfor %}
 </nav>
 <div class="frame">
   <header class="topbar">
@@ -119,13 +97,6 @@
         or end, each hold's release and each step (`in_progress`, `device_holds`,
         `device_progress`): never on a timer. -#}
     <span class="ip-slot" id="nmas-in-progress" hx-get="{{ url_for('operations.in_flight') }}" hx-trigger="load, nmas:in_progress from:body, nmas:device_holds from:body, nmas:device_progress from:body" hx-swap="innerHTML"></span>
-    <span class="update-slot" id="nmas-update" hx-get="{{ url_for('device_v2.update_available') }}" hx-trigger="load, nmas:app_version from:body" hx-swap="innerHTML"></span>
-    <span class="strip" id="nmas-strip" hx-get="{{ url_for('device_v2.strip') }}" hx-trigger="load, nmas:integration_health from:body" hx-swap="innerHTML"></span>
-    {#- Self-healing in Auto (the operator, 2026-11-14; provisional, operator review pending):
-        before the AI chip, drawn only while some network's self-healing runs in Auto, nothing
-        in dry run or off. Read on load, again when self-healing announces (`drift`) or a
-        setting is saved (`settings`), and once at Auto's expiry (`_heal_auto_chip.html`). -#}
-    <span class="heal-auto-slot" id="nmas-heal-auto" hx-get="{{ url_for('incidents_v2.heal_auto') }}" hx-trigger="load, nmas:drift from:body, nmas:settings from:body" hx-swap="innerHTML"></span>
     {#- Boards AI1 and AI2 (C1843; PHASE8_PLAN 18.3 rule 10): the AI chip after the integrations
         strip and before Live, never blank, read on load and again on each recorded call
         (`ai_calls`) or settings change (`settings`), never on a timer. It opens the spend
@@ -148,20 +119,54 @@
     {%- else %}
     <button type="button" class="asb" id="nmas-assistant" aria-label="Assistant" disabled aria-disabled="true" title="{{ asb.why }}"><span class="asb-mark" aria-hidden="true">AI</span><span class="asb-word">Assistant</span></button>
     {%- endif %}
-    <span class="live" id="nmas-live" data-live="unknown"><span class="live-dot"></span><span class="live-word">Connecting</span></span>
-    <div class="menu-wrap theme" x-data="theme" x-on:keydown.escape="close" x-on:click.outside="close">
-      <button type="button" class="icon-btn" aria-haspopup="true" x-bind:aria-expanded="expanded" x-bind:aria-label="label" x-bind:title="label" x-on:click="toggle">{{ icon('theme', 18) }}</button>
+    {#- Status (C4452, docs/UX_FORK.md step 2; the operator, 2026-12-03, "Approve all"): one dot
+        for what Mercury itself is doing, opening the four things that were chips of their own:
+        the live connection, the integrations, self-healing in Auto, and Update available. Each
+        keeps its element, its read and its announcements; only where it is drawn moves. The
+        dot is coloured by CSS from what they draw (nmas-v2.css, `.sysstat:has(...)`), the worst
+        first: red while the live connection is lost, amber while an integration is down or
+        stale or self-healing runs in Auto, the accent while an update is installable, green
+        while connected. Self-healing and Update are listed only while they say something (by
+        exception, the operator, 2026-11-14). Esc or a press outside closes it. -#}
+    <details class="sysstat menu-wrap" id="nmas-status" data-keep="status" data-close-outside>
+      <summary class="status-btn" title="Mercury's status: the live connection, the integrations, self-healing in Auto and updates"><span class="status-dot" aria-hidden="true"></span><span class="status-word">Status</span></summary>
+      <div class="menu status-menu card" role="group" aria-label="Status">
+        <div class="status-line"><span class="status-name">Live updates</span><span class="live" id="nmas-live" data-live="unknown"><span class="live-dot"></span><span class="live-word">Connecting</span></span></div>
+        <div class="status-line"><span class="status-name">Integrations</span><span class="strip" id="nmas-strip" hx-get="{{ url_for('device_v2.strip') }}" hx-trigger="load, nmas:integration_health from:body" hx-swap="innerHTML"></span></div>
+        {#- Self-healing in Auto (the operator, 2026-11-14): drawn only while some network's
+            self-healing runs in Auto, nothing in dry run or off. Read on load, again when
+            self-healing announces (`drift`) or a setting is saved (`settings`), and once at
+            Auto's expiry (`_heal_auto_chip.html`). -#}
+        <div class="status-line"><span class="status-name">Self-healing</span><span class="heal-auto-slot" id="nmas-heal-auto" hx-get="{{ url_for('incidents_v2.heal_auto') }}" hx-trigger="load, nmas:drift from:body, nmas:settings from:body" hx-swap="innerHTML"></span></div>
+        <div class="status-line"><span class="status-name">Mercury</span><span class="update-slot" id="nmas-update" hx-get="{{ url_for('device_v2.update_available') }}" hx-trigger="load, nmas:app_version from:body" hx-swap="innerHTML"></span></div>
+      </div>
+    </details>
+    {#- You (C4452, step 2): the name chip, and the theme in its menu. Identified, the name is
+        the menu's button; otherwise the chip keeps its own action (sign in, or ask again) and
+        a caret beside it opens the menu. -#}
+    <div class="menu-wrap theme you" x-data="theme" x-on:keydown.escape="close" x-on:click.outside="close">
+      {%- if who.identified %}
+      <button type="button" class="you-btn" aria-haspopup="true" x-bind:aria-expanded="expanded" x-on:click="toggle" title="Your name and the theme">{% include "v2/_who.html" %}{{ icon('down', 14) }}</button>
+      {%- else %}
+      {% include "v2/_who.html" %}
+      <button type="button" class="icon-btn you-caret" aria-haspopup="true" x-bind:aria-expanded="expanded" x-bind:aria-label="label" x-bind:title="label" x-on:click="toggle">{{ icon('down', 14) }}</button>
+      {%- endif %}
       <div class="menu theme-menu" role="menu" aria-label="Theme" x-show="isOpen" x-cloak>
+        <p class="menu-note"><strong>Theme</strong></p>
         <p class="menu-note">Kept in this browser only.</p>
         <button type="button" role="menuitemradio" x-bind:class="systemClass" x-bind:aria-checked="systemChecked" x-on:click="chooseSystem">{{ icon('tick', 14, 'tick') }}<span class="grow">System</span><span class="muted small">follows this device</span></button>
         <button type="button" role="menuitemradio" x-bind:class="lightClass" x-bind:aria-checked="lightChecked" x-on:click="chooseLight">{{ icon('tick', 14, 'tick') }}<span class="grow">Light</span></button>
         <button type="button" role="menuitemradio" x-bind:class="darkClass" x-bind:aria-checked="darkChecked" x-on:click="chooseDark">{{ icon('tick', 14, 'tick') }}<span class="grow">Dark</span></button>
       </div>
     </div>
-    {% include "v2/_who.html" %}
   </header>
   <main id="main" class="main">
+    {#- Settings' side menu (the UX fork's step 11a, board settings-menu) beside every Settings
+        page: the page's own body in `#set-main`, which New network… opens in. -#}
+    {%- set _set_menu = _here[0] == 'settings' %}
+    {%- if _set_menu %}{% set settings_menu_view = settings_menu_here() %}<div class="set-layout">{% include "v2/_settings_menu.html" %}<div class="set-main" id="set-main">{% endif %}
     {% block main %}{% endblock %}
+    {%- if _set_menu %}</div></div>{% endif %}
   </main>
 </div>
 <aside class="help-panel" aria-label="Help" x-show="help" x-cloak>

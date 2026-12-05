@@ -2,11 +2,11 @@
 
 Adoption brings a device the tool did NOT build under management. You supply a working
 login; the tool uses it once, adds its own account, saves the device, records its first
-golden, records it in NetBox and adds it to the inventory, and from then on uses only its
+saved config, records it in NetBox and adds it to the inventory, and from then on uses only its
 own account. The supplied account is not changed unless you choose to have it stored as a
 hash.
 
-![Adoption: the preview reads the device over the supplied login and sends nothing; the apply adds the tool's own account over a held session and proves it on a fresh login, sends the monitoring profile's missing lines, saves the device, commits its first golden, records NetBox (what existed as adopted) and adds the device to the inventory last.](diagrams/adopt.svg)
+![Adoption: the preview reads the device over the supplied login and sends nothing; the apply adds the tool's own account over a held session and proves it on a fresh login, sends the monitoring profile's missing lines, saves the device, commits its first saved config, records NetBox (what existed as adopted) and adds the device to the inventory last.](diagrams/adopt.svg)
 
 ## How you start it {#start}
 
@@ -17,9 +17,9 @@ below in the same card. When nothing blocks, the card asks for the supplied pass
 (no page ever holds it, so the confirm cannot carry it from the preview) and for why;
 **Adopt <device>** starts the apply as a job, and the card follows its steps until it ends,
 then draws each step's outcome. When the device is adopted, the card names the two steps that
-finish it, in order: **Seed <device>'s intent…** (its intent parsed from the golden just
+finish it, in order: **Seed <device>'s intent…** (its intent parsed from the saved config just
 recorded, how much the template reproduces, each unmodelled line, and one commit as its
-intent; see [Seed intent](seed)), then **Export the break-glass record…**, because a record
+intent; see [Start intent from saved config](seed)), then **Export the emergency access backup…**, because a record
 exported before lacks the account the tool now signs in with. Adopting needs a verified person. A run that stops is run
 again from the same card and resumes. Settling a password a stopped run kept staged is not
 offered in v2 yet: it is a host command, `nmas-adopt-recover <device> --list <list>` (see
@@ -59,10 +59,10 @@ the supplied login. Every reason to refuse is drawn at once, each by name.
    nothing. Recorded: nothing. A device whose SSH logins would never consult a local account
    (vty `login local` absent, or AAA with `local` not first in the lists the vty uses) is
    refused, naming why.
-4. **Every credential the golden would carry in a reversible form.** Read: the running
+4. **Every credential the saved config would carry in a reversible form.** Read: the running
    configuration. Sent: nothing. Recorded: nothing. A `username ... password 0` or
    `password 7`, or an `enable password`, is refused by name (its form, never its value),
-   because the golden is stored verbatim and pushed to the remote. SNMP communities are the
+   because the saved config is stored verbatim and pushed to the remote. SNMP communities are the
    accepted exception. Only the SUPPLIED account may be converted, if you choose to store it
    as a secret (same password; the device hashes it); that works only when its line carries
    nothing but a privilege and a password and it is the account's only line.
@@ -127,13 +127,13 @@ moved since the preview:
    Sent: the device's save. Recorded: a row in the rotation record, which job health reads.
    The startup configuration must carry every `username` line the running configuration
    holds, verbatim; until it does, the tool's account would not survive a reload.
-6. **The first golden** (`golden`). Read: `show running-config`, as the tool's account.
+6. **The first saved config** (`golden`). Read: `show running-config`, as the tool's account.
    Sent: nothing. Recorded: the device's identity in the manifest, marked adopted (never
-   onboarded), and its first golden committed as you, `Source: adopt`; the commit is pushed
+   onboarded), and its first saved config committed as you, `Source: adopt`; the commit is pushed
    to the remote by the post-commit hook. It comes after the account, the conversion, the
    profile and the save, so the first record is the device as it will be managed.
 7. **NetBox** (`netbox`). Read: NetBox's objects for the device again (REST API). Sent:
-   nothing. Recorded: in NetBox, the import from the golden (what it creates is tagged
+   nothing. Recorded: in NetBox, the import from the saved config (what it creates is tagged
    `nmas-managed` and recorded as created; what it updates is recorded as modified); in
    `data/netbox_adopted.json` (or, once the NetBox objects adopted store is moved to the
    records database, there), every object that EXISTED before, as adopted, with who, when,
@@ -143,7 +143,7 @@ moved since the preview:
    device's row in the list's inventory, with the tool's account and its password
    (encrypted), and the manifest marks it verified. Last, because the row is the claim
    "this device is managed". On a NetBox-sourced list no row is written; the device arrives
-   at the next refresh. Then the manifest's two changes since the golden's commit, the
+   at the next refresh. Then the manifest's two changes since the saved config's commit, the
    NetBox id and the verified time, are committed together as you, `Source: adopt`
    (`adopt: <device> verified and recorded in NetBox`), so the list's repository is left
    clean and the next operation that needs it clean (Retire) is not refused. A manifest
@@ -151,12 +151,12 @@ moved since the preview:
    and says so, naming git's reason.
 
 Adoption adds nothing to Oxidized: its step went with Oxidized's retirement (2026-10-08). The
-first golden's commit is the device's backup.
+first saved config's commit is the device's backup.
 
 Whatever happened, the run is recorded in the list's `onboarding_runs.jsonl` (or, once the
 Onboarding runs store is moved to the records database, there) as an `adopt` run. A finished
 adoption's card names the two steps that finish it, in order: seed its intent from the
-golden, on its Device page; then export the break-glass record, which holds no entry for the
+saved config, on its Device page; then export the emergency access backup, which holds no entry for the
 device until you do.
 
 ## When a run stops {#stops}

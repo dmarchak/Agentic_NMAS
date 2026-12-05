@@ -287,7 +287,10 @@ class TestThePage:
         # tab is drawn disabled.
         tabs = html[html.index('role="tablist"'):html.index('id="tab-body"')]
         assert tabs.count('aria-disabled="true"') == 0
-        assert 'hx-get="/v2/device/r3/ask?list=Lab"' in tabs
+        # Premise corrected (the UX fork's step 7c, board device-header): Ask the device is
+        # the command bar at the foot of every view, posting to the Ask card's run.
+        assert 'hx-get="/v2/device/r3/ask' not in tabs
+        assert 'class="cmd-bar"' in html and 'hx-post="/v2/device/r3/ask?list=Lab"' in html
 
     def test_an_unknown_device_is_a_404_naming_it_and_the_list(self, lab):
         r, html = _get(lab, "/v2/device/nope")
@@ -744,7 +747,7 @@ class TestTheShippedScripts:
                                                     # P7-05: the picker's list (lists,
                                                     # active_list), Settings' scope bar
                                                     # (lists), Access and identity at rest
-                                                    # (posture), the break-glass record card
+                                                    # (posture), the emergency access backup card
                                                     # (breakglass).
                                                     "/v2/network/picker?next=/v2/",
                                                     "/v2/settings/scope?at=Lab",
@@ -768,7 +771,10 @@ class TestTheShippedScripts:
                                                     + "&job=x",
                                                     # R5 (becced07): Troubleshooting ›
                                                     # Incidents' list (ai_step).
-                                                    "/v2/incidents?list=Lab"))
+                                                    "/v2/incidents?list=Lab",
+                                                    # The UX fork's 10a: Monitoring ›
+                                                    # Overview (fleet_charts).
+                                                    "/v2/monitoring/overview?list=Lab"))
         from modules import device_page
         from modules.nsot import rotate_op
         from routes import device_v2
@@ -805,7 +811,7 @@ class TestTheShippedScripts:
         # log line's reveal is recorded, C818).
         # +4 2026-10-15 (P7-05): lists and active_list (the top bar's network picker, and
         # Settings' scope bar for lists), posture (Access and identity at rest), breakglass
-        # (Credentials' break-glass record card).
+        # (Credentials' emergency access backup card).
         # +1 2026-10-16: host_keys (Needs attention and its count redraw when a device's SSH
         # host key is kept, refused or re-keyed, C906).
         # +1 2026-10-16: in_progress (the top bar's In progress chip reads again when a job
@@ -844,7 +850,11 @@ class TestTheShippedScripts:
         # self-healing decisions are recorded).
         # +1 2026-11-28: assistant (the Assistant chat: a question being answered re-reads its
         # turn on each announced step, routes/assistant_v2.turn; heard below).
-        assert len(keys) == 61
+        # +1 2026-12-04: fleet_charts (the UX fork's step 10a: Monitoring › Overview redraws
+        # when the fleet-charts reader stores a new answer; heard above).
+        # +1 2026-12-05: activity_days (the UX fork's step 12b: Activity's bars redraw when the
+        # activity-days reader stores a new count; heard above).
+        assert len(keys) == 63
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {
@@ -992,13 +1002,13 @@ class TestTheModelAndPlatform:
     def test_the_model_is_read_from_the_committed_golden_with_its_basis(self):
         from modules import device_page as D
 
-        assert D.model_from_golden(self._golden("r2")) == ("C8000V", "the golden's Chassis type line")
+        assert D.model_from_golden(self._golden("r2")) == ("C8000V", "the saved config's Chassis type line")
         model, basis = D.model_from_golden(self._golden("s1"))
         assert model == "vios_l2" and "image line" in basis and "no chassis model" in basis
         assert D.model_from_golden("hostname x\nlicense udi pid ISR4331/K9 sn X\n") == \
-            ("ISR4331/K9", "the golden's license udi line")
+            ("ISR4331/K9", "the saved config's license udi line")
         assert D.model_from_golden("hostname x\n")[0] == ""
-        assert D.model_from_golden("")[1] == "no committed golden to read it from"
+        assert D.model_from_golden("")[1] == "no committed saved config to read it from"
 
     def test_the_page_names_model_and_platform_and_where_each_came_from(self, lab, monkeypatch):
         import modules.device as device_mod
@@ -1007,7 +1017,7 @@ class TestTheModelAndPlatform:
         monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: rows)
         text = html_mod.unescape(_get(lab, "/v2/device/r3")[1])
         assert "C8000V" in text and "cisco_iosxe" in text
-        assert "from the golden's Chassis type line" in text and "from the inventory" in text
+        assert "from the saved config's Chassis type line" in text and "from the inventory" in text
 
     def test_the_title_names_its_kind_in_words_beside_the_name(self, lab, monkeypatch):
         """Stage 5 step 5 (C's head, "r2 IOS-XE router · C8000V"): the platform in words and
@@ -1032,7 +1042,7 @@ class TestTheModelAndPlatform:
 
     def test_a_device_with_no_golden_says_so(self, lab):
         text = html_mod.unescape(_get(lab, "/v2/device/r9/overview")[1])
-        assert "no committed golden to read it from" in text
+        assert "no committed saved config to read it from" in text
 
 
 class TestThePanelsFollowTheDashboardsLayout:

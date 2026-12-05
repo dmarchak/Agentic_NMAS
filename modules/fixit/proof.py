@@ -35,7 +35,7 @@ SHORT = {"errdisable.port_connected": "connected",
          "errdisable.port_not_listed": "no re-trip"}
 #: A heal's verify step's few words when it passed.
 ACT_SHORT = {"intent": "at intent", "symptom": "symptom gone", "saved": "saved to startup",
-             "golden": "matches its new golden"}
+             "golden": "matches its new saved config"}
 #: The most of one read's answer drawn in place; the rest is the read's own record (History).
 OUTPUT_CHARS = 4000
 #: The most reads one proof lists (a re-subscribe's verify polls up to 90).

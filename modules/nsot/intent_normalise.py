@@ -164,7 +164,7 @@ def proof(list_name: str, hostname: str, text: str, committed_text: str, ctx: di
         ctx = ctx or intent_edit.render_context(list_name, hostname)
         why = ("" if ctx.get("ok") and ctx.get("capture") else
                ctx.get("error") if not ctx.get("ok") else
-               f"no golden is recorded for {hostname}, so its render cannot be compared")
+               f"no saved config is recorded for {hostname}, so its render cannot be compared")
         if why:
             for key, words in (("render", "The configuration it renders"),
                                ("device", "The device diff"),
@@ -211,7 +211,7 @@ def proof(list_name: str, hostname: str, text: str, committed_text: str, ctx: di
                     f"The device diff is empty: the render against {hostname}'s committed "
                     "golden." if not vs_device else
                     f"The device diff is not empty: {len(dlines)} lines between the render "
-                    f"and {hostname}'s committed golden."))
+                    f"and {hostname}'s committed saved config."))
                 try:
                     got = _masked_compared(ctx, hostname, list_name, old_doc, new_doc)
                 except Exception as exc:          # noqa: BLE001 - said on its line

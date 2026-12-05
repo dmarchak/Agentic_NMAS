@@ -30,7 +30,16 @@
   {%- endfor %}
   <span class="inc-list-age muted">checked {{ stamp(p.read_at) }}</span>
 </nav>
-<div id="incidents-live" class="tab-body" hx-disinherit="*" hx-get="{{ url_for('incidents_v2.page', tab=p.tab, q=p.q or None, device=p.device or None, list=p.network) }}" hx-select="#incidents-live" hx-select-oob="#incidents-tabs" hx-trigger="nmas:drift from:body, nmas:attention from:body, nmas:ai_step from:body" hx-swap="outerHTML">
+{#- The queue beside the case (the UX fork's step 9b, board incident-queue): at a desktop's
+    width the list is the queue on the left and the chosen incident's case is drawn on the
+    right, from the case's own page (`#incident-live`, selected from /v2/incident/<id>: one
+    render path), its address this page's with ``case``, so Back, a reload and a shared link
+    keep both. A row's title asks this page for its case (the pane, and the queue again with
+    the row marked); under the split's width the pane is not drawn and the title opens the
+    case's own page, as before (nmas_v2.js, `casePressed`). -#}
+{%- set split = p.total or case %}
+{%- if split %}<div class="inc-split">{% endif %}
+<div id="incidents-live" class="tab-body" hx-disinherit="*" hx-get="{{ url_for('incidents_v2.page', tab=p.tab, q=p.q or None, device=p.device or None, list=p.network, case=case or None) }}" hx-select="#incidents-live" hx-select-oob="#incidents-tabs" hx-trigger="nmas:drift from:body, nmas:attention from:body, nmas:ai_step from:body" hx-swap="outerHTML">
 {%- if p.unreadable %}
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<div><strong>Part of {{ p.network }}'s self-healing record couldn't be read:</strong> {{ p.unreadable | join('; ') }}. What could be read is listed below, so this list may be short: an incident it does not show is not known to be absent.</div></div>
 {%- endif %}
@@ -73,10 +82,10 @@
     {#- R5 (board R5, approved 2026-11-15): each row is a card of three lines, its title (the
         link to the incident), its impact and its status; its device is on the title's hover
         (the title names it), and what an open row waits for is its status. -#}
-    <li class="inc-row" data-state="{{ r.state }}" data-incident="{{ r.id }}" data-card="{{ r.id }}"{% if r.drill %} data-drill="{{ r.drill.id }}"{% endif %}>
+    <li class="inc-row{{ ' is-case' if case and r.id == case }}" data-state="{{ r.state }}" data-incident="{{ r.id }}" data-card="{{ r.id }}"{% if r.drill %} data-drill="{{ r.drill.id }}"{% endif %}{% if case and r.id == case %} aria-current="true"{% endif %}>
       <span class="inc-row-state">{{ badge(r.state_words, r.kind) }}{% if r.drill %} {{ badge('Drill', 'warn', title=r.drill.hover) }}{% endif %}{% if r.acknowledged %} {{ badge('Acknowledged', 'muted', title=r.acknowledged) }}{% endif %}{% if r.autonomy %} <span class="inc-autonomy" data-autonomy="{{ r.autonomy }}">{{ r.autonomy }}</span>{% endif %}</span>
       <span class="inc-row-what">
-        {%- if r.href %}<a class="inc-row-title" href="{{ r.href }}" title="{{ r.title }} ({{ r.device or 'no device recorded' }}, {{ r.id }})">{{ r.title }}</a>{% else %}<span class="inc-row-title" title="{{ r.id }}: it names no device, so it has no page">{{ r.title }}</span>{% endif %}
+        {%- if r.href %}<a class="inc-row-title" href="{{ r.href }}" title="{{ r.title }} ({{ r.device or 'no device recorded' }}, {{ r.id }})" data-case-row hx-disinherit="*" hx-get="{{ url_for('incidents_v2.page', tab=p.tab, q=p.q or None, device=p.device or None, list=p.network, case=r.id) }}" hx-select="#inc-case" hx-target="#inc-case" hx-swap="outerHTML" hx-select-oob="#incidents-live" hx-push-url="true">{{ r.title }}</a>{% else %}<span class="inc-row-title" title="{{ r.id }}: it names no device, so it has no page">{{ r.title }}</span>{% endif %}
         {%- if r.impact %}<span class="simple-impact" data-impact title="{{ r.impact }}">{{ r.impact }}</span>{% endif %}
         {#- Gate 2: the AI's investigation, live (the job announces its start and end), is the
             status while it says something; else what the row waits for. -#}
@@ -111,4 +120,16 @@
 <p class="muted inc-list-note">Self-healing keeps {{ p.network }}'s open incidents and its newest {{ p.kept }} closed ones; an older one that reached a decision is listed from its step log, and every one is on <a href="{{ url_for('v2.history_page', kind='heal') }}">History</a>.</p>
 {%- endif %}
 </div>
+{%- if split %}
+<section id="inc-case" class="inc-case" aria-label="The chosen incident" data-case="{{ case or '' }}">
+  {%- if case %}
+  {%- set case_href = url_for('incident_v2.incident', incident_id=case, list=p.network) %}
+  <p class="inc-case-own"><a href="{{ case_href }}">Open on its own page</a></p>
+  <div class="inc-case-load" hx-disinherit="*" hx-get="{{ case_href }}" hx-select="#incident-live" hx-trigger="load" hx-swap="outerHTML" data-case-load="{{ case_href }}" data-what="this incident"><p class="muted">Reading the incident…</p></div>
+  {%- else %}
+  <p class="inc-case-none muted">Choose an incident to see its case.</p>
+  {%- endif %}
+</section>
+</div>
+{%- endif %}
 {% endblock %}

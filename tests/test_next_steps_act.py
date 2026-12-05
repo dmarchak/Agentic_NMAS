@@ -1,5 +1,5 @@
 """Every next step a v2 result offers lands on something that ACTS (C372; the operator,
-2026-10-03: "Export the break-glass record…" on the rotate result opened today's device page by
+2026-10-03: "Export the emergency access backup…" on the rotate result opened today's device page by
 address and nothing on it; a link that only navigates is a dead end).
 
 - The population, by parsing the templates: every control in a result card's "What next"
@@ -63,8 +63,9 @@ OPENERS = {
     # The v2 device page's intent editor, open (C569: Capture's "Edit intent…" opened today's).
     "intent_edit": ("document.querySelector('#intent-form #ie-text') && /Editing r2's intent/"
                     ".test(document.getElementById('ed-h').textContent)"),
-    # The v2 device page's Intent tab (a seed's next step: read what was committed).
-    "intent_tab": ("document.querySelector('[role=tab].on') && /Intent/"
+    # The v2 device page's Intent tab (a seed's next step: read what was committed), drawn
+    # under the tab named Configuration since the UX fork's step 7b (`device_v2.BAR`).
+    "intent_tab": ("document.querySelector('[role=tab].on') && /Configuration/"
                    ".test(document.querySelector('[role=tab].on').textContent) && "
                    "document.querySelector('#tab-body')"),
     # The v2 device page's Persist card (C541: a rotation left unpersisted, on its result card
@@ -72,7 +73,7 @@ OPENERS = {
     "persist": ("document.querySelector('#device-op h2') && /Persist r2/"
                 ".test(document.querySelector('#device-op h2').textContent)"),
     # The v2 device page's Capture card (C739: a drift row's Capture…).
-    "capture_card": ("document.querySelector('#device-op h2') && /Capture r2/"
+    "capture_card": ("document.querySelector('#device-op h2') && /Save r2's running config/"
                      ".test(document.querySelector('#device-op h2').textContent)"),
     # The top bar's spend panel, open in place and read (C2056: an AI spend row's Open the
     # spend panel).
@@ -80,7 +81,7 @@ OPENERS = {
                        "document.querySelector('#nmas-ai-panel .ai-head')"),
     # The v2 device page's Re-key card (C2239: a Reload back with a new SSH key's Review the
     # new key).
-    "rekey_card": ("document.querySelector('#device-op h2') && /Re-key r2/"
+    "rekey_card": ("document.querySelector('#device-op h2') && /Accept r2's new host key/"
                    ".test(document.querySelector('#device-op h2').textContent)"),
     # A self-healing proposal's Review the fix… (board H, H9, C2448): its card drawn in place on
     # the opened row, Approve bound to the proposal's hash (pressed in a browser by

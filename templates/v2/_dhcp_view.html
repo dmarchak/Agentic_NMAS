@@ -53,25 +53,52 @@
   <div class="dh-head2"><h2 id="dh-sub-h">Subnets</h2>
     {%- if g.writable and not (sop is defined and sop) and g.subnets and g.subnets | selectattr('held', 'equalto', 'mercury') | list %}<span class="dh-acts"><a class="btn btn-primary" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet">Add a subnet…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }}</span>{% endif %}</div>
   {%- if sop is defined and sop %}{% include "v2/_dhcp_subnet.html" %}{% endif %}
-  <div class="dh-scroll"><table class="table">
-    <thead><tr><th scope="col">Subnet</th><th scope="col">Pools <span class="faint">as set</span></th><th scope="col">Gateway (3)</th><th scope="col">DNS (6 / 23)</th><th scope="col">Lease time <span class="faint">valid · preferred · renew · rebind</span></th><th scope="col">Leases now</th><th scope="col">Held by</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
-    <tbody>
+  {#- The UX fork's step 12c (board dhcp-bars): a subnet's first question is how full it is, so
+      each is one line, its prefix, a bar of its pool's addresses in use and the count, and its
+      actions; it opens to its own panel (pools, gateway, DNS, lease times). Who holds the
+      subnets, when every one shares it, is the note under the list's alone, never each panel's. -#}
+  {%- set helds = g.subnets | map(attribute='held') | unique | list %}
+  {%- set held_once = g.subnets | length > 1 and helds | length == 1 %}
+  <div class="dh-subs" role="list">
     {%- for x in g.subnets %}
-    <tr>
-      <td class="mono">{{ x.prefix }}{% if x.ztp %} {{ badge('ZTP') }}{% endif %}{% if x.shared_network %} <span class="faint">in {{ x.shared_network }}</span>{% endif %}<br><span class="faint small">Kea id {{ x.id }}{% if x.reservations %} · {{ x.reservations | length }} reserved{% endif %}</span></td>
-      <td class="mono">{% for p in x.pools %}{{ g.pool_words(p) }}{% set note = (x.pool_notes or [])[loop.index0] if (x.pool_notes or []) | length > loop.index0 else '' %}{% if note %}<br><span class="dh-pool-note">{{ note }}</span>{% elif x.held == 'mercury' %}<br><span class="dh-pool-note faint">no description: Edit… adds one</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="faint">no pool{% if x.ztp %}: ZTP answers only its reservations{% endif %}</span>{% endfor %}{% for p in x.pd_pools %}<br>{{ p }}{% endfor %}</td>
-      <td>{%- set gw = x.gateway %}
-        {%- if gw.state == 'ra' %}<span class="faint">{{ gw.words }}</span>{% for r in gw.ra %}<br><span class="small">{{ r.device }} {{ r.iface }}: M {{ 'set' if r.managed else 'not set' }}, O {{ 'set' if r.other else 'not set' }}</span>{% else %}<br><span class="small faint">no router in intent advertises on it</span>{% endfor %}
-        {%- else %}<span class="mono">{{ gw.kea or '—' }}</span>{% if gw.inherited %} <span class="faint">(global)</span>{% endif %}<br><span class="small{% if gw.state in ('differs', 'missing') %} dh-warn{% else %} faint{% endif %}"{% if gw.where %} title="intent: {{ gw.where | join(', ') }}"{% endif %}>{{ gw.words }}</span>{% endif %}</td>
-      <td class="mono">{% for d in x.dns.servers %}{{ d }}{% if not loop.last %}<br>{% endif %}{% else %}<span class="faint">none</span>{% endfor %}{% if x.dns.inherited %} <span class="faint">(global)</span>{% endif %}</td>
-      <td>{{ g.duration(x.times.valid) }} · {{ g.duration(x.times.preferred) }} · {{ g.tee_words(x) }}{% if x.same_as_global %} <span class="faint">the same as Kea's global</span>{% endif %}</td>
-      <td>{% if x.ztp_relayed %}{{ x.used_reserved }} reserved{% if x.used > x.used_reserved %}, {{ x.used - x.used_reserved }} other{% endif %}{% elif x.ztp %}{{ x.used }} asking{% elif x.size %}{{ x.used }} of {{ x.size }}{% else %}{{ x.used }}{% endif %}</td>
-      <td class="small">{% if x.held %}{{ g.held_words[x.held] }}{% else %}<span class="faint">not known: Kea's file is not on this host</span>{% endif %}</td>
-      <td>{% if x.held == 'mercury' and g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Edit {{ x.prefix }}">Edit…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }} <a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Remove {{ x.prefix }}">Remove…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }}{% endif %}</td>
-    </tr>
-    {%- else %}<tr><td colspan="8" class="faint">Kea serves no subnet that was read.</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
+    {%- set full = x.size and x.used >= x.size %}
+    {%- set used_words %}{% if x.ztp_relayed %}{{ x.used_reserved }} reserved{% if x.used > x.used_reserved %}, {{ x.used - x.used_reserved }} other{% endif %}{% elif x.ztp %}{{ x.used }} asking{% elif x.size %}{{ x.used }} of {{ x.size }}{% if full %}: full{% else %} in use{% endif %}{% else %}{{ x.used }} lease{{ 's' if x.used != 1 }}{% endif %}{% endset %}
+    <details class="dh-subrow" role="listitem" data-subnet="{{ x.prefix }}" data-keep="dh-sub-{{ x.family }}-{{ x.id }}">
+      <summary class="dh-subsum">
+        <span class="mono dh-subpfx">{{ x.prefix }}{% if x.ztp %} {{ badge('ZTP') }}{% endif %}{% if x.shared_network %} <span class="faint">in {{ x.shared_network }}</span>{% endif %}</span>
+        {%- if x.size %}
+        {%- set pct = [100, x.used * 100 / x.size] | min %}
+        <span class="dh-bar{% if full %} dh-full{% endif %}" role="img" aria-label="{{ x.used }} of {{ x.size }} addresses in use"><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="dh-bar-track" x="0" y="0" width="100" height="10"></rect><rect class="dh-bar-fill" x="0" y="0" width="{{ ([pct, 1] | max if x.used else 0) | round(2) }}" height="10"></rect></svg></span>
+        {%- else %}
+        <span class="faint small dh-nobar">{% if not x.pools and x.ztp %}no pool: ZTP answers only its reservations{% elif not x.pools %}no pool{% else %}no pool size read{% endif %}</span>
+        {%- endif %}
+        <span class="dh-used{% if full %} dh-full-words{% endif %}">{{ used_words }}</span>
+        <span class="dh-acts">{% if x.held == 'mercury' and g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Edit {{ x.prefix }}">Edit…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }} <a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Remove {{ x.prefix }}">Remove…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }}{% endif %}</span>
+      </summary>
+      <dl class="dh-subpanel">
+        <dt>Pools <span class="faint">as set</span></dt>
+        <dd class="mono">{% for p in x.pools %}{{ g.pool_words(p) }}{% set note = (x.pool_notes or [])[loop.index0] if (x.pool_notes or []) | length > loop.index0 else '' %}{% if note %}<br><span class="dh-pool-note">{{ note }}</span>{% elif x.held == 'mercury' %}<br><span class="dh-pool-note faint">no description: Edit… adds one</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="faint">no pool{% if x.ztp %}: ZTP answers only its reservations{% endif %}</span>{% endfor %}{% for p in x.pd_pools %}<br>{{ p }}{% endfor %}</dd>
+        <dt>Gateway (3)</dt>
+        <dd>{%- set gw = x.gateway %}
+          {%- if gw.state == 'ra' %}<span class="faint">{{ gw.words }}</span>{% for r in gw.ra %}<br><span class="small">{{ r.device }} {{ r.iface }}: M {{ 'set' if r.managed else 'not set' }}, O {{ 'set' if r.other else 'not set' }}</span>{% else %}<br><span class="small faint">no router in intent advertises on it</span>{% endfor %}
+          {%- else %}<span class="mono">{{ gw.kea or '—' }}</span>{% if gw.inherited %} <span class="faint">(global)</span>{% endif %}<br><span class="small{% if gw.state in ('differs', 'missing') %} dh-warn{% else %} faint{% endif %}"{% if gw.where %} title="intent: {{ gw.where | join(', ') }}"{% endif %}>{{ gw.words }}</span>{% endif %}</dd>
+        <dt>DNS (6 / 23)</dt>
+        <dd class="mono">{% for d in x.dns.servers %}{{ d }}{% if not loop.last %}<br>{% endif %}{% else %}<span class="faint">none</span>{% endfor %}{% if x.dns.inherited %} <span class="faint">(global)</span>{% endif %}</dd>
+        <dt>Lease time <span class="faint">valid · preferred · renew · rebind</span></dt>
+        <dd>{{ g.duration(x.times.valid) }} · {{ g.duration(x.times.preferred) }} · {{ g.tee_words(x) }}{% if x.same_as_global %} <span class="faint">the same as Kea's global</span>{% endif %}</dd>
+        {%- if not held_once %}
+        <dt>Held by</dt>
+        <dd class="small">{% if x.held %}{{ g.held_words[x.held] }}{% else %}<span class="faint">not known: Kea's file is not on this host</span>{% endif %}</dd>
+        {%- endif %}
+        <dt>Kea</dt>
+        <dd class="faint small">Kea id {{ x.id }}{% if x.reservations %} · {{ x.reservations | length }} reserved{% endif %}</dd>
+      </dl>
+    </details>
+    {%- else %}<p class="faint">Kea serves no subnet that was read.</p>{% endfor %}
+  </div>
+  {%- if g.subnets | selectattr('size') | list %}
+  <p class="small faint dh-key">The bar is the pool's addresses in use, of the pool's size, and the words beside it the same count. Red only when the pool is full: no address left to give.</p>
+  {%- endif %}
   {%- set lc = g.families | map(attribute='lifetime_classes') | sum(start=[]) %}
   {%- if lc %}
   <p class="note small" data-lifetime-classes>A client class's lease time beats its subnet's: {% for c in lc %}<span class="mono">{{ c.name }}</span> ({{ c.family }}, {{ c.who | people }}) {{ g.duration(c.valid) }}{% if c.preferred %} · preferred {{ g.duration(c.preferred) }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.</p>

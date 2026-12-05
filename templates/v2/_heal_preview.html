@@ -22,11 +22,11 @@
     {%- if r.same %}<tr><td>{{ r.where }}</td><td colspan="2">{{ r.now | times }} <span class="muted">(unchanged)</span></td></tr>
     {%- else %}<tr><td>{{ r.where }}</td><td>{{ r.now | times }}</td><td><strong>{{ r.after | times }}</strong></td></tr>{% endif %}
     {%- endfor %}
-    <tr><td>Devices it may act on</td><td colspan="2">every device of {{ list_name }}, less any device held, in a planned window or with a golden that differs from intent</td></tr>
+    <tr><td>Devices it may act on</td><td colspan="2">every device of {{ list_name }}, less any device held, in a planned window or with a saved config that differs from intent</td></tr>
   </tbody>
 </table></div>
 {%- if p.auto %}
-<p class="muted small">Each heal runs the deploy pipeline as you, by this policy: its program and hash recorded first, the device held, verified, rolled back on failure, recorded, and its golden read again.</p>
+<p class="muted small">Each heal runs the deploy pipeline as you, by this policy: its program and hash recorded first, the device held, verified, rolled back on failure, recorded, and its saved config read again.</p>
 {%- endif %}
 {%- if p.stopped.stopped %}
 <p class="small"><strong>Nothing heals yet:</strong> {{ p.stopped.words }}. The policy is saved and takes effect once a person resumes self-healing.</p>

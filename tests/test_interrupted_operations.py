@@ -288,7 +288,7 @@ class TestNeedsAttentionSaysIt:
         assert "did not finish" in r["what"] and "person@example.invalid" in r["cause"]
         assert "verify" in r["cause"].lower() or "verif" in r["cause"].lower()
         assert r["acknowledge"] is True and r["event"]
-        assert "compare it with its golden" in r["action"]["label"]
+        assert "compare it with its saved config" in r["action"]["label"]
 
     def test_acknowledged_it_leaves_and_a_later_interruption_is_a_new_row(self, ops,
                                                                           tmp_path):

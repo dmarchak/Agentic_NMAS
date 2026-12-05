@@ -10,7 +10,7 @@ real device; it is recorded as you, with each bound device's result as evidence.
 ## The steps
 
 1. `check`: every device bound to the template is checked against its captured configuration.
-   Read: each bound device's golden at HEAD, the template and every file it imports, and each
+   Read: each bound device's saved config at HEAD, the template and every file it imports, and each
    device's committed intent. Sent: nothing. Recorded: nothing. The capture is parsed into
    intent, rendered back through the template and compared with the capture line by line.
    Each device names every line that failed: what the render misses, what it invents, the

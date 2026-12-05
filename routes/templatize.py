@@ -178,7 +178,7 @@ def _bulk_render_and_eligible(list_name: str, repo: str):
         # Its committed golden only (C683): never the backup store, which retires at 7.8.
         capture, _a = _captured_golden(host, list_name)
         if not capture:
-            raise RuntimeError("no golden is recorded for it yet to render against (its "
+            raise RuntimeError("no saved config is recorded for it yet to render against (its "
                                "page's Capture records one)")
         platform = _platform_of_host(host, list_name)       # this list's row (C495)
         from modules.nsot.platform import UnknownPlatform, is_dialect

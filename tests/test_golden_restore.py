@@ -121,7 +121,7 @@ class TestBuildTargetsNamesEveryDevice:
 
     def test_unknown_ref_fails_cleanly(self, lab, monkeypatch):
         targets, skipped = _targets(lab, monkeypatch, ref="baseline/does-not-exist")
-        assert targets == [] and "no golden configs" in skipped[0]["reason"]
+        assert targets == [] and "no saved configs" in skipped[0]["reason"]
 
 
 class TestTheInventoryIsThePopulation:
@@ -132,7 +132,7 @@ class TestTheInventoryIsThePopulation:
     def test_a_device_the_ref_predates_is_named_with_what_will_happen(self, lab, monkeypatch):
         _t, skipped = _targets(lab, monkeypatch, inventory=DEVICES + [R9])
         row = next(s for s in skipped if s["hostname"] == "R9")
-        assert row["reason"] == "not in this baseline" and row["not_at_ref"] is True
+        assert row["reason"] == "not in this fleet snapshot" and row["not_at_ref"] is True
         assert "predates" in row["detail"] and "exactly as it is" in row["detail"]
 
     def test_the_denominator_is_the_inventory_and_the_ref_is_partial(self, lab, monkeypatch):
@@ -153,7 +153,7 @@ class TestTheInventoryIsThePopulation:
         _t, skipped = _targets(lab, monkeypatch, devices=["R1", "R9"],
                                inventory=DEVICES + [R9])
         assert [s["hostname"] for s in skipped] == ["R9"]
-        assert "no golden config at" in skipped[0]["reason"]
+        assert "no saved config at" in skipped[0]["reason"]
         cov = restore.coverage("Lab", ["R1", "R9"], skipped)
         assert cov["partial"] is False and cov["denominator"] == 2
 
@@ -641,7 +641,7 @@ class TestBaselineCredentialGaps:
                 yaml.safe_dump((intents or {}).get(
                     host, {"secret_refs": ["user_admin_secret"]})),
                 encoding="utf-8")
-        commit("at the baseline")
+        commit("at the fleet snapshot")
         subprocess.run(["git", "-C", str(repo), "tag", "baseline/x"], check=True)
 
         for host, body in at_head.items():

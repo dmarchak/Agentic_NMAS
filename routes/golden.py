@@ -282,7 +282,7 @@ def _close_handed_off(approvals: dict, outcomes: list, list_name: str = "") -> d
     for host, ids in (approvals or {}).items():
         for entry_id in (ids or []):
             if host in recorded:
-                out = mark_done(entry_id, f"Recorded {host}'s running config as its golden "
+                out = mark_done(entry_id, f"Recorded {host}'s running config as its saved config "
                                           f"through the capture operation, confirmed by "
                                           f"{request_actor()}", actor=request_actor(),
                                 list_name=list_name)        # its own network's queue (C487)
@@ -313,7 +313,7 @@ def last_baseline_if_current(repo: str) -> dict:
                       newest["commit"])[1].strip()
         return {"tag": newest["tag"], "at": newest.get("created", ""), "actor": actor}
     except Exception as exc:                          # noqa: BLE001
-        log.info("capture preview: the last baseline could not be read (%s); no repeat is said",
+        log.info("capture preview: the last fleet snapshot could not be read (%s); no repeat is said",
                  exc)
         return None
 

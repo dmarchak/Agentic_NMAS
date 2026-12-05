@@ -4,7 +4,7 @@
 {% block title %}{{ device.hostname }} · {{ brand.short }}{% endblock %}
 {% block main %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('v2.devices') }}">Devices</a><span aria-hidden="true">/</span><span>{{ device.hostname }}</span></nav>
-<div class="page-head">
+<div class="page-head dev-head">
   <div class="page-title">
     <div class="title-row">
       {#- Stage 5 step 5 (C's head): the kind beside the name, the platform in words and the
@@ -19,15 +19,17 @@
        hx-get="{{ url_for('device_v2.actions_menu', name=device.hostname, back=tab) }}"
        hx-trigger="nmas:rolled_back from:body, nmas:intent from:body, nmas:goldens from:body, nmas:deploy_job from:body, nmas:device_holds from:body, nmas:in_progress from:body, nmas:inventory from:body, nmas:device_state from:body, nmas:host_keys from:body, nmas:fault_drills from:body" hx-swap="innerHTML">
     {% include "v2/_actions_menu.html" %}
-  </div>{{ info('device-page', 'actions', label='How the Actions menu works') }}
+  </div>{{ info('device-page', 'actions', label='How these actions work') }}
 </div>
 {#- A run holds the device: said here, across the page, never in the Actions menu (the
     operator, 2026-11-11); read again on a job's start or end and a hold's release. -#}
 <div id="device-held" hx-get="{{ url_for('device_v2.held_banner', name=device.hostname) }}" hx-trigger="nmas:device_holds from:body, nmas:in_progress from:body" hx-swap="innerHTML">{% include "v2/_held_banner.html" %}</div>
 <div class="tabs" role="tablist" aria-label="{{ device.hostname }} views">
+  {#- The UX fork's step 7b (board device-tabs): five tabs named for the job; a view a tab
+      holds (Logs under Activity, Neighbours and Ask under Overview) draws that tab chosen. -#}
   {% for key, label in tabs %}
     {% if key in built %}
-    <a role="tab" class="tab{% if key == tab %} on{% endif %}" aria-selected="{{ 'true' if key == tab else 'false' }}"
+    <a role="tab" class="tab{% if key == on_tab %} on{% endif %}" aria-selected="{{ 'true' if key == on_tab else 'false' }}"
        href="{{ url_for('device_v2.device', name=device.hostname, tab=key) }}"
        hx-get="{{ url_for('device_v2.' + key, name=device.hostname) }}" hx-target="#tab-body" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab=key) }}">{{ label }}</a>
     {% else %}
@@ -43,4 +45,24 @@
   {% if op_card and op_card.reopened and op_card.reopened.whose %}{% set R = op_card.reopened %}<p class="op-reopened"><span class="badge badge-info">{{ R.whose }}, started {{ clock(R.started) }}{% if R.finished %}, finished {{ clock(R.finished) }} while you were elsewhere{% endif %}</span></p>{% endif %}
   {% if op_card %}{% with c=op_card %}{% include "v2/_" ~ op_card.op ~ ".html" %}{% endwith %}{% elif tab == 'monitoring' %}{% include "v2/_monitoring.html" %}{% elif tab == 'history' %}{% include "v2/_history.html" %}{% elif tab == 'intent' and ed %}{% with c=ed %}{% include "v2/_intent_edit.html" %}{% endwith %}{% elif tab == 'intent' %}{% include "v2/_intent.html" %}{% if ifa %}{% include "v2/_interfaces.html" %}{% endif %}{% elif tab == 'neighbours' %}{% include "v2/_neighbours.html" %}{% elif tab == 'ask' %}{% with c=ask %}{% include "v2/_ask.html" %}{% endwith %}{% elif tab == 'logs' %}{% include "v2/_logs.html" %}{% elif tab == 'netbox' %}{% include "v2/_netbox.html" %}{% else %}{% include "v2/_overview.html" %}{% endif %}
 </div>
+{#- The UX fork's step 7c (board device-tabs): Ask the device as a command bar at the foot of
+    every view, so a read never leaves the page. It posts to the Ask card's own run
+    (`reads_v2.ask_run`: the allowlist, the device held while read, masked, recorded) and the
+    card, running, takes the view's place; without script the run answers the page at its
+    card. A command that needs a reason is refused there with the card's reason field. -#}
+<form class="cmd-bar" method="post" action="{{ url_for('reads_v2.ask_run', name=device.hostname) }}" hx-post="{{ url_for('reads_v2.ask_run', name=device.hostname) }}" hx-target="#tab-body" hx-swap="innerHTML" data-cmd-bar>
+  <input type="hidden" name="list" value="{{ list_name }}">
+  <label class="cmd-bar-label mono" for="cmd-bar-command" title="Tier 1 of Mercury's command policy: reads and diagnostics">{{ device.hostname }} ›</label>
+  <input id="cmd-bar-command" name="command" type="text" class="mono cmd-bar-input" placeholder="show ip route summary" autocomplete="off" spellcheck="false" required>
+  <span class="op-act"><button type="submit" class="btn" data-op="show-commands" hx-disabled-elt="this"{{ gate('reveal') }}><span class="op-idle">Run</span><span class="op-busy">Starting the read…</span></button>{{ how('show-commands', op='show-commands') }}</span>
+  {#- The Ask card itself, without running anything: its saved sets, recent reads and the
+      common commands, under Overview as its address says. -#}
+  <a class="cmd-bar-card small" href="{{ url_for('device_v2.device', name=device.hostname, tab='ask') }}" hx-get="{{ url_for('device_v2.ask', name=device.hostname) }}" hx-target="#tab-body" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab='ask') }}">Saved sets and recent reads</a>
+</form>
+{#- The UX fork's step 7d (board device-op): an operation's card (`#device-op`), asked into the
+    tab's place, is drawn over the page in this layer by the page's script (`opIntoLayer` in
+    static/js/nmas_v2.js), the tab left as it was behind it. Its routes, targets and the
+    answers without script are unchanged; the card's own Cancel or Close puts the tab back
+    and closes it, and so does Escape. -#}
+<div id="op-layer" class="op-layer" role="dialog" aria-labelledby="op-title" hidden><div class="op-layer-body"></div></div>
 {% endblock %}

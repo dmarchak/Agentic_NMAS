@@ -1,0 +1,38 @@
+{%- from "v2/_macros.html" import stamp -%}
+{#- A device's health tiles (the UX fork's step 7a, C4452; board device-header): Reachable with
+    its last 24 hours, Config against its intent, Neighbours, each from a value the background
+    holds (modules/device_health.py) and linking to where its question is answered. Drawn in
+    the Overview, so it redraws with it. A value not read says what is missing, never a zero.
+    Home's tiles' look (`home-tile`) and its strip's cells (`strip-cell`), one look for each. -#}
+<div class="dev-health" data-device-health>
+{%- for t in health %}
+  {%- set href = url_for('device_v2.device', name=device.hostname, tab='monitoring') if t.key == 'reachable' else
+                 ('#intent-vs-runs' if (checks or []) | selectattr('name', 'equalto', 'Intent') | list
+                  else url_for('device_v2.device', name=device.hostname, tab='intent')) if t.key == 'config' else
+                 url_for('device_v2.device', name=device.hostname, tab='neighbours') %}
+  <a class="home-tile{{ ' home-tile-' ~ t.level if t.level }}" href="{{ href }}"
+     {%- if t.key == 'neighbours' %} hx-get="{{ url_for('device_v2.neighbours', name=device.hostname) }}" hx-target="#tab-body" hx-push-url="{{ href }}"{% endif %} data-tile="{{ t.key }}" data-level="{{ t.level or 'ok' }}">
+    <span class="home-tile-label">{{ t.label }}</span>
+    {%- if t.state == 'unreadable' %}
+    <span class="home-tile-value">not read</span><span class="home-tile-sub">{{ t.why }}</span>
+    {%- elif t.key == 'reachable' %}
+    <span class="home-tile-value"{% if t.last_result %} title="last probe {{ t.last_result }}"{% endif %}>{% if t.state == 'unknown' %}not probed yet{% elif t.since %}{{ 'since' if t.state == 'ok' else t.text ~ ' since' }} {{ stamp(t.since) }}{% else %}{{ t.text }}{% endif %}</span>
+    {%- if t.cells %}
+    <span class="dev-health-cells" data-worst="{{ t.worst or 'none' }}" role="img" aria-label="{{ device.hostname }}'s last 24 hours, an hour a cell">{% for c in t.cells %}<i class="strip-cell strip-{{ c.state or 'none' }}" title="{{ c.ago }} h ago: {{ c.words }}"></i>{% endfor %}</span>
+    <span class="dev-health-axis"><span>24 h ago</span><span>now</span></span>
+    {%- endif %}
+    {%- if t.state == 'unknown' %}<span class="home-tile-sub">{{ t.why }}</span>{% endif %}
+    {%- elif t.key == 'config' %}
+    <span class="home-tile-value"{% if t.why %} title="{{ t.why }}"{% endif %}>{{ t.text }}</span>
+    <span class="home-tile-sub">{% if t.now %}compared now{% if t.lines %} · {{ t.lines }} line{{ 's' if t.lines != 1 }} differ{{ '' if t.lines != 1 else 's' }}{% endif %}{% if t.measured %} · the Devices list shows “{{ t.measured }}” from its last measurement until one measures it again{% endif %}{% elif t.since %}{{ stamp(t.since) }}{% if t.recorded %}; its last measurement read {{ t.recorded }}{% endif %}{% else %}from its last measurement{% endif %}</span>
+    {%- elif t.state == 'held' %}
+    <span class="home-tile-value">{{ t.up }} up{% if t.bad %} · {{ t.bad }} not up{% endif %}</span>
+    <span class="home-tile-sub">{{ t.protocols | join(', ') }}{% if t.at %} · read {{ stamp(t.at) }}{% endif %}</span>
+    {%- elif t.state == 'none' %}
+    <span class="home-tile-value">none expected</span><span class="home-tile-sub">its intent implies no adjacency{% if t.at %} · read {{ stamp(t.at) }}{% endif %}</span>
+    {%- else %}
+    <span class="home-tile-value">not read yet</span><span class="home-tile-sub">{{ t.why }}</span>
+    {%- endif %}
+  </a>
+{%- endfor %}
+</div>

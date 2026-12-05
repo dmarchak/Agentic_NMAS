@@ -1,5 +1,6 @@
 {%- from "v2/_macros.html" import icon, info, stamp -%}
 {%- from "v2/_timeline.html" import timeline_rows, timeline_page -%}
+{%- from "v2/_activity_views.html" import activity_views -%}
 {#- The device page's History (NSOT_GUI_BRIEF 3.3; board D, signed off 2026-10-03, C369): the
     History page's timeline filtered to this device, all time: the same reader
     (history_sources.timeline) and the same drawing (_timeline.html), so one can never show what
@@ -16,6 +17,7 @@
 {%- else %}
 <section class="card history" id="history" hx-get="{{ url_for('device_v2.history', name=device.hostname, kind=kinds or None, on=on or None, before=before or None) }}"
          hx-trigger="nmas:goldens from:body, nmas:heal_decisions from:body, nmas:deploy_job from:body, nmas:restarts from:body, nmas:fault_drills from:body, nmas:acknowledgements from:body, nmas:rotation from:body, nmas:device_state from:body, nmas:inventory from:body, nmas:reveals from:body" hx-swap="outerHTML">
+{{ activity_views(device, 'history') }}
 {#- C's sentence (Stage 5 step 6): what happened last, the newest record the rows below hold
     (never a count: the rows are a page of the newest 50). -#}
 {%- set newest = (h.events or [none])[0] %}
@@ -47,7 +49,7 @@
   {%- elif not h.events and not h.errors and (before or on) %}
   <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %}. <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
   {%- elif not h.events and not h.errors %}
-  <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} yet: no golden, no intent commit, no deploy.</p>
+  <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} yet: no saved config, no intent commit, no deploy.</p>
   {%- elif before or on %}
   <p class="muted small hist-count">Showing the {{ h.events | length }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %} · <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
   {%- elif (h.total or 0) > h.events | length %}

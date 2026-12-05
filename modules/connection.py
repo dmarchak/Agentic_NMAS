@@ -364,13 +364,13 @@ def vty_lines(ip: str) -> tuple:
     cached = _vty_cache.get(ip)
     if cached and now - cached[2] < _VTY_CACHE_SECONDS:
         return cached[0], cached[1]
-    lines, source = DEFAULT_VTY_LINES, "IOS default: the golden does not say"
+    lines, source = DEFAULT_VTY_LINES, "IOS default: the saved config does not say"
     try:
         text = _golden_for_ip(ip)
         if text:
             counted = _count_vty_lines(text)
             if counted:
-                lines, source = counted, "its golden config"
+                lines, source = counted, "its saved config"
     except Exception:                          # noqa: BLE001
         logger.debug("ssh: vty count unreadable for %s", ip, exc_info=True)
     _vty_cache[ip] = (lines, source, now)

@@ -74,7 +74,13 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
            "incident_handover.html": "incident.md",
            # Troubleshooting › Incidents (board T, the sidebar's Troubleshooting section;
            # provisional, operator review pending, the operator 2026-11-13).
-           "incidents.html": "incidents.md"}
+           "incidents.html": "incidents.md",
+           # The UX fork's step 5a (C4452, branch ux/redesign only): Settings › System health,
+           # board system-health (docs/boards/system-health.html, self-signed 2026-12-03).
+           "system_health.html": "system-health.md",
+           # The UX fork's step 9c (C4452, branch ux/redesign only): Incidents › Self-healing,
+           # board self-healing (docs/boards/self-healing.html, self-signed 2026-12-04).
+           "self_healing.html": "self-healing.md"}
 
 #: Components many screens share, each compared with its own boards (the operator, 2026-10-12:
 #: the one stepper, "add it to the board-fidelity records"): component -> its record.
@@ -121,7 +127,24 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_read_account_fleet.html": "read-account.md",
               # The toolbar assistant as a continuous chat (board assistant-chat, signed off
               # under the Phase 7 mode 2026-11-28; the operator's order of that day).
-              "_assistant_panel.html": "assistant-chat.md"}
+              "_assistant_panel.html": "assistant-chat.md",
+              # The UX fork's step 10a (C4452, branch ux/redesign only): Monitoring › Overview,
+              # board monitoring-overview (docs/boards/monitoring-overview.html, self-signed
+              # 2026-12-04); the page around it (monitoring.html) is still UNCHECKED.
+              "_monitoring_overview.html": "monitoring-overview.md",
+              # 10b: Monitoring › Explore's heading and tabs over the builders, and the
+              # metrics builder's sentence, board monitoring-explore (self-signed 2026-12-04).
+              "_monitoring_explore_head.html": "monitoring-explore.md",
+              # 11a: Settings' side menu beside every Settings page, board settings-menu
+              # (docs/boards/settings-menu.html, self-signed 2026-12-04).
+              "_settings_menu.html": "settings-menu.md",
+              # 12a: the Map as a canvas, everything floating over it, board map-canvas
+              # (docs/boards/map-canvas.html, self-signed 2026-12-05); topology.md keeps the
+              # regions this board does not redraw.
+              "_topology_map.html": "map-canvas.md",
+              # 12b: Activity's bars over the last 14 days, board activity-days
+              # (docs/boards/activity-days.html, self-signed 2026-12-05).
+              "_activity_days.html": "activity-days.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

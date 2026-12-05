@@ -54,6 +54,8 @@ def how_calls(text: str) -> list:
 
 #: (template, the control's label) -> why it starts no operation.
 NOT_AN_OPERATION = {
+    ("_intent.html", "Discard"): "sets the changes tray's fields back to what committed intent "
+                                 "holds, in the browser; nothing is sent or changed",
     ("_fleet.html", "Dashboard"): "chooses which dashboard to draw",
     ("_monitoring.html", "Dashboard"): "chooses which dashboard to draw",
     ("_macros.html", "Apply"): "applies a time range to the charts (range_controls)",
@@ -267,7 +269,7 @@ NOT_AN_OPERATION = {
     ("_console_server_op.html", "btn btn-small"): "Cancel or Close: reopens Settings › "
                                                   "Installation › Console servers, writing "
                                                   "nothing",
-    ("_reload.html", "Its break-glass record"): "opens Credentials, where the record is, a read",
+    ("_reload.html", "Its emergency access backup"): "opens Credentials, where the record is, a read",
     ("_template_bindings.html", "btn"): "Cancel or Close: puts the Templates table back, a read",
     ("_logs_view.html", "Copy the link"): "copies this view's address (the question it carries), "
                                           "a read",
@@ -350,7 +352,7 @@ NOT_AN_OPERATION = {
                                      "shown and draws them under it (15.14 part B)",
     ("_history.html", "Go"): "starts a device's History tab at the end of the day chosen, a "
                              "read (15.14 part B)",
-    ("_actions_menu.html", "Actions"): "opens the actions menu; each row carries its own link",
+    ("_actions_menu.html", "More"): "opens the device's More menu; each row carries its own link",
     ("_devices.html", "Actions"): "opens the Devices selection's actions menu; each row carries "
                                   "its own link (C593, board A)",
     ("_devices.html", "Clear selection"): "unticks every device in the Devices selection, "
@@ -464,13 +466,13 @@ NOT_AN_OPERATION = {
                                                      "clipboard, writing nothing"),
     # Board FC4 (PHASE8_PLAN 22.2 (c)): a layer change's plan card.
     ("_fleet_plan.html", "Cancel"): "returns to the layer, planning nothing, a read",
-    ("_fleet_plan.html", "Back to the layers"): "returns to Source of Truth › Intent, a read",
+    ("_fleet_plan.html", "Back to shared settings"): "returns to Source of Truth › Intent, a read",
     ("_fleet_plan.html", "Back to"): "returns to the planned layer on Source of Truth › Intent, "
                                      "or to Devices for a selection, a read",
-    ("_fleet_plan.html", "Add a layer…"): "opens the new layer's form (FC2's Add a layer…), "
+    ("_fleet_plan.html", "Add shared settings…"): "opens the new layer's form (FC2's Add a layer…), "
                                           "planning nothing, a read",
     ("_fleet_run.html", "Leave it paused"): "returns to the layer, sending nothing more, a read",
-    ("_fleet_run.html", "Back to the layers"): "returns to Source of Truth › Intent, a read",
+    ("_fleet_run.html", "Back to shared settings"): "returns to Source of Truth › Intent, a read",
     # Board H artboard E's second row (C2471): a halted network's two ways to read why.
     ("_heal_halt.html", "Edit 's intent…"): ("opens the halted heal's device on its Intent tab, "
                                              "where its editor is, a read"),

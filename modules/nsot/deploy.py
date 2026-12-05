@@ -367,12 +367,12 @@ class RestoreTarget:
 
         out = [("refused", "fail", r) for r in self.reasons]
         if not self.target_config.strip():
-            out.append(("golden config at this ref", "fail",
-                        f"no golden config for this device at {self.ref}"))
+            out.append(("saved config at this ref", "fail",
+                        f"no saved config for this device at {self.ref}"))
             return out + [(n, "not_reached", "no stored config to check")
                           for n in ("printable ASCII", "credential unchanged",
                                     "no secret re-added")]
-        out.append(("golden config at this ref", "pass", ""))
+        out.append(("saved config at this ref", "pass", ""))
 
         # Sendability is a property of the PROGRAM, and `merge_commands()`
         # already decides it — so this consumes that answer rather than
@@ -1949,8 +1949,8 @@ def _moved_words(result: dict) -> str:
         return f"{len(lines)} ({shown}{' …' if len(lines) > 3 else ''})" if lines else "0"
     return ("the device is not the capture this program was computed against: lines only "
             f"in the capture {few(result['only_left'])}, only on the device "
-            f"{few(result['only_right'])}. Nothing was sent. Capture the device (its "
-            "golden becomes what it runs now), then preview again")
+            f"{few(result['only_right'])}. Nothing was sent. Save its running config (its "
+            "saved config becomes what it runs now), then preview again")
 
 
 def plan_batch(artifacts: list, confirmed: dict, fresh_captures: dict) -> dict:

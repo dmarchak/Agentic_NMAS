@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
 {#- The device page's Seed intent (7.3; the device-actions canvas, board 8): the device's first
     full intent, parsed from its committed golden, committed as the person. The card in place of
     the tab, from modules/device_actions.py over THE seed preview (`seed.entry_for`); the
@@ -9,15 +9,13 @@
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
-                'not_applicable': ('n/a', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
 {%- if c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='seed', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML"{% endif %}>
-  <div class="op-hd"><h2 id="op-title">Seed {{ c.host }}'s intent from its golden</h2>
+  <div class="op-hd"><h2 id="op-title">Seed {{ c.host }}'s intent from its saved config</h2>
     <div class="op-hd-actions">{{ how('seed') }}{{ close_button('Cancel') }}</div></div>
   <div class="op-part"><h3>What</h3><div>
-    <p>Commits {{ c.host }}'s first full intent, parsed from its committed golden{% if c.golden %} (<span class="mono">{{ c.golden }}</span>){% endif %}, as you, in one commit. Nothing is sent to {{ c.host }} and its golden does not change.</p></div></div>
+    <p>Commits {{ c.host }}'s first full intent, parsed from its committed saved config{% if c.golden %} (<span class="mono">{{ c.golden }}</span>){% endif %}, as you, in one commit. Nothing is sent to {{ c.host }} and its saved config does not change.</p></div></div>
   <div class="op-part"><h3>What will be committed</h3><div>
     {%- if c.count %}
     <p><span class="mono">host_vars/{{ c.host }}.yml</span> against what is committed now: {{ c.count }} line(s) of the change, none sent.</p>
@@ -31,7 +29,7 @@
   {%- if c.parsed %}
   <div class="op-part"><h3>Reproduced</h3><div>
     {%- if c.reproduced %}
-    <p>Every line of {{ c.host }}'s golden is modelled by its template ({{ c.coverage }}%), so nothing blocks its deploy.</p>
+    <p>Every line of {{ c.host }}'s saved config is modelled by its template ({{ c.coverage }}%), so nothing blocks its deploy.</p>
     {%- else %}
     <p><strong>The template does not fully model {{ c.host }}</strong> ({{ c.fidelity }}% round-trip, {{ c.coverage }}% modelled). The seed still commits the intent, and a deploy to {{ c.host }} stays blocked until each line below is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Intent tab, in its editor</a>.</p>
     <pre class="op-diff">{% for l in c.unmodeled %}unmodelled: {{ l }}
@@ -55,24 +53,18 @@
   {%- endif %}
   <div class="op-part"><h3>What it will not do</h3><div>
     {%- for n in c.what_not %}<p>{{ n[0] | upper }}{{ n[1:] }}{{ '' if n.endswith('.') else '.' }}</p>{% endfor %}</div></div>
-  <div class="op-part"><h3>Operands</h3><div>
-    <dl class="op-ops">
+  {% call op_details(c.gates) -%}
+      <dl class="op-ops">
       {%- for o in c.operands %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value }}</dd>{% endfor %}
       <dt>Device-owned blocks</dt><dd class="mono">{{ c.device_owned | length }}</dd>
-    </dl></div></div>
-  <div class="op-part"><h3>Checks</h3><div>
-    <ul class="op-gates">
-      {%- for g in c.gates %}
-      {%- set gs = GATE.get(g.state, (g.state, 'muted')) %}
-      <li>{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>
-      {%- endfor %}
-    </ul></div></div>
+    </dl>
+  {%- endcall %}
   <div class="op-ft">
     {%- if c.may %}
-    <p class="op-note">{{ c.effect }} Bound to seed <span class="mono">{{ c.hash }}</span>: if {{ c.host }}'s golden or its parse moves before you confirm, nothing is committed.</p>
+    <p class="op-note">{{ c.effect }} Bound to seed <span class="mono">{{ c.hash }}</span>: if {{ c.host }}'s saved config or its parse moves before you confirm, nothing is committed.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="seed"
             hx-post="{{ url_for('device_v2.seed_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Seed ' ~ c.host ~ "'s intent") }}</span><span class="op-busy">Parsing the golden again and committing…</span></button>{{ how('seed', compact=True, op='seeding') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Seed ' ~ c.host ~ "'s intent") }}</span><span class="op-busy">Parsing the saved config again and committing…</span></button>{{ how('seed', compact=True, op='seeding') }}</span>
     {%- else %}
     <p class="op-note">Not available: {% for g in c.failing %}{{ g.name }}{% if g.detail %} ({{ g.detail }}){% endif %}{{ '; ' if not loop.last }}{% else %}{{ c.none or 'nothing to seed' }}{% endfor %}.{% if c.held %} This preview reads again when that operation finishes, if the tool runs it.{% endif %} Nothing is queued.</p>
     {%- endif %}
@@ -87,7 +79,7 @@
   {%- if c.seeded %}
   <div class="op-part"><h3>Still true</h3><div>
     {%- if c.reproduced %}
-    <p>{{ c.host }}'s intent reproduces its golden; its next deploy plan sends what intent and the device differ by.</p>
+    <p>{{ c.host }}'s intent reproduces its saved config; its next deploy plan sends what intent and the device differ by.</p>
     {%- else %}
     <p><strong>A deploy to {{ c.host }} stays blocked</strong> until each of these is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Intent tab, in its editor</a>:</p>
     <pre class="op-diff">{{ c.issues | join('\n') }}</pre>

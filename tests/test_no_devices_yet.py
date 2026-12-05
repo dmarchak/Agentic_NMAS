@@ -175,7 +175,7 @@ class TestBaseline:
         store["kind"](kind)
         store["add"]()
         res = A.baseline_source()
-        assert not res["marked"] and res["checked"].startswith("list net1: no baseline")
+        assert not res["marked"] and res["checked"].startswith("list net1: no fleet snapshot")
 
     def test_an_unreadable_repository_on_an_empty_network_is_no_row(self, store, kind):
         """A fresh Default has no repository: its baseline was "could not be read"."""
@@ -235,7 +235,7 @@ def _lag(**networks):
 
 #: C2560's shape on the kit at ee620634: Default, with no repository, as the netbox-lag reader
 #: stores it (`readers/netbox_lag.committed_goldens`); and one device NetBox holds less of.
-NO_GOLDENS = {"error": "the committed goldens could not be listed (fatal: not a git repository)"}
+NO_GOLDENS = {"error": "the committed saved configs could not be listed (fatal: not a git repository)"}
 BEHIND = {"in_netbox": True, "checked": 1, "lldp_error": "", "devices": {
     "r1": {"interfaces": ["GigabitEthernet0/1"], "addresses": [], "cables": [], "netbox_id": 7}}}
 

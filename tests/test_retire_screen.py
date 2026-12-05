@@ -90,7 +90,7 @@ class TestThePreview:
         said = " ".join(i["text"] for i in p["what_not"]["items"])
         for claim in ("NetBox device 9 is KEPT",
                       "running configuration is not changed",
-                      "is not withdrawn", "Advisory: its golden shows the "
+                      "is not withdrawn", "Advisory: its saved config shows the "
                       "NMAS-HEARTBEAT applet"):
             assert claim in said, claim
         html = screen["preview_html"]
@@ -99,7 +99,9 @@ class TestThePreview:
         assert ("The approval of cisco_iosxe/base.j2</strong>: stays"
                 in html[html.index("What survives"):])
         # Today's Backups left (7.8, 2026-10-15): retire no longer promises to keep them.
-        assert "backup" not in said.lower() and "backups are kept" not in html
+        # "Emergency access backup" is the break-glass record's new name, not a Backup.
+        assert ("backup" not in said.lower().replace("emergency access backup", "")
+                and "backups are kept" not in html)
 
     def test_it_says_which_basis_it_trusts_and_what_that_cannot_show(self, screen):
         _export(screen)
@@ -312,7 +314,7 @@ class TestTheShippedClient:
         p = _preview(screen)
         assert not p["what"]["targets"][0]["selectable"]
         assert "op-confirm" not in screen["preview_html"]
-        assert "Refused until the break-glass record holds r5" in screen["preview_html"]
+        assert "Refused until the emergency access backup holds r5" in screen["preview_html"]
 
     def test_the_device_page_offers_it(self):
         """v2's device page's Actions menu (today's device page's Retire… button until it

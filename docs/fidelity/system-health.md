@@ -1,0 +1,37 @@
+# Fidelity: Settings › System health, and Home's line about Mercury itself
+
+The UX fork's step 5a (C4452, branch `ux/redesign` only; docs/UX_FORK.md), as built, compared
+region by region with board system-health (docs/boards/system-health.html, artboards A to C),
+drawn and self-signed under the Phase 7 mode on the interface proposal the operator approved
+on 2026-12-03 (docs/STANDING_APPROVAL_LOG.md, "Board system-health"). Read from shots of the
+board and the pages side by side, in the same headless Firefox
+(`tests/test_board_shots.py::test_system_health`: Home at 1280; System health at 1280, with
+its first group opened by a click, dark, and at 390), in the landing walk's world
+(`_landing_world`). In that world job health raises a row for each reader that never ran, five
+failing `nmas-*` jobs and an updater not installed: all Mercury's own. So Home draws the one
+line, critical, and System health draws the items, the jobs and the readers each one group.
+There is no phone board: the page is Home's list and a table, which reflow as Home's do.
+Compared 2026-12-04.
+Templates compared: templates/v2/system_health.html, templates/v2/_attention.html
+Templates sha256: `86a1ec290ccd49282fe208e3baa31e94693e23784a67312dded7e2b4e5ad6fa3`
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Home: the line (A) | "Mercury itself: 2 issues" under the list, linked, with "· 31 sources checked" muted | the same, a warning icon before it; its count is of items, a group of alike items counting each | **same** |
+| Home: a critical item (A) | "Mercury itself: 1 issue · critical", the link and "· critical" in the danger colour | the same ("Mercury itself: 40 issues · critical" in the walk's world), an alert icon before it | **same** |
+| Home: nothing (A) | "Mercury itself: nothing needs a person" | the same, a check icon before it | **same** |
+| Home: the list (A) | the network's rows only; the sidebar's count the network's | the same (16 in the walk's world, Mercury's 40 left out): the split is made where the page is put together (`attention.about_mercury` in `assemble`) | **same** |
+| Home: a source not read (A) | not drawn | "unreadable could not be read" stays a row on Home, and the line says "· 1 not read": a source not read can hide a network problem (CLAUDE.md, "a stale or unreadable source is itself a row") | **deviation** (log: Board system-health) |
+| The sidebar (B) | Settings open, its sub-items General, Credentials, NetBox and System health, System health current | the same | **same** |
+| The heading (B) | "System health" with How this works | the same (`doc_head`, `info('system-health')`) | **same** |
+| The sentence (B) | "1 critical item needs you now: Grafana is not answering. Below it: 35 warning." and the counts muted | the same sentence and counts, Home's list's own; its summary also names the sources checked and any not read, as Home's does | **deviation** (log: Board system-health) |
+| The chips (B) | not drawn | All, Critical and Warnings, as on Home, each linking to this page | **deviation** (log: Board system-health) |
+| The items (B) | one line each, critical first: its level, what, its action, since when | the same, in Home's row layout: the level as a label, the age, the action a button or its words | **same** |
+| Alike items (B) | "34 readers have never run on this host" as one line, opening to each | the same; a click on the group opens it to each member with its own action (the opened state) | **same** |
+| Acknowledge… (B) | on an item acknowledged per event | the same form as Home's (`ack_form`); pressed, the item leaves the page and its counts (tests/test_system_health.py) | **same** |
+| What was checked (B) | a table: Source, What it found, Value from, Checked, Rows | the same, as Home drew it before; a source not read in amber | **same** |
+| Nothing wrong (C) | "Nothing about Mercury itself needs a person", then What was checked | the same | **same** |
+| Dark and phone | not drawn | the theme's tokens; at 390 the rows stack as Home's do and the table wraps | **same** |

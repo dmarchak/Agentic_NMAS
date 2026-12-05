@@ -57,6 +57,10 @@ DEFAULT_BADGE = ("the dashboard's default flag: the same template draws it as th
                  "badge by comparing uids")
 VALUE_FROM = ("which device field fills the dashboard variable (a setting, drawn on Settings); "
               "the chip draws the value it produced")
+INTENT_STATE = ("the Devices list's measured intent state, consumed in Python: "
+                "device_page.sentence and device_health.tiles draw it in words (the device's "
+                "sentence and the Config tile), so no template reads the key (the UX fork's "
+                "step 7a, C4452)")
 COVERAGE_ROW = ("a coverage row's internals for this one device: its row key, tick-box default "
                 "and the list of not-reporting cells, each cell's own words drawn instead")
 COVERAGE_FACTS = ("drawn on Monitoring › Coverage (golden, profile, sections, the reading per "
@@ -80,15 +84,16 @@ SC_PICK = ("the fragment is handed the whole pick model; these are drawn by `_sc
            "/v2/show-commands (filters, sets, limits, the matched devices)")
 RANGE_RAW = ("raw range epochs and seconds handed to the reader; drawn in words (the range's "
              "words, the answer's title, the kept-from words)")
-ASK_SHELL = ("the page shell's context (tabs, filters, the flag choosing the "
-             "include, the network's ListRef), drawn by the full page through "
-             "`_history_body.html`")
 STEPPER = ("the stepper's and the host steps' raw numbers and bookkeeping: their words (bar, "
            "tally, elapsed, each step's sha and id) are drawn; `install` and `target_gone` are "
            "drawn as the gates' details")
 GROUP_STATE = ("a settings group's state record: the raw choice is drawn as the card's `on` "
                "segment, follows and explicit by the mode preview's 'what is kept', the URL as "
                "its own field")
+#: The UX fork's step 11c: a network's card draws its choice (which links its foot offers, and
+#: Override where it inherits), so only the mode's two and the URL stay undrawn there.
+CARD_STATE = ("a settings group's state record on its card: follows and explicit are drawn by "
+              "the mode preview's 'what is kept', the URL as its own field")
 INSTALL_CARD = ("the whole card record handed to the Replace form, which reads `spec`, `name` "
                 "and the id; these are drawn by `_install_card.html` on the card's own route")
 RECORDS_CARD = ("the whole records card handed to the Replace form, which reads only the "
@@ -109,6 +114,11 @@ UNDRAWN = {
     "GET /v2/": [("attach_to headline triage ways", ATTENTION)],
     "GET /v2/attention": [("attach_to headline triage ways", ATTENTION),
                           ("next_change_at ok stale_at", BADGE_TIMERS)],
+    # Settings › System health (the UX fork's step 5a, C4452): Home's list in its system
+    # view, so the same plumbing as /v2/ and /v2/attention.
+    "GET /v2/system-health": [("attach_to headline triage ways", ATTENTION)],
+    "GET /v2/system-health/list": [("attach_to headline triage ways", ATTENTION),
+                                   ("next_change_at ok stale_at", BADGE_TIMERS)],
     "GET /v2/attention-count": [
         ("unreadable", "the number of unreadable sources: Needs attention draws each by name "
                        "('N could not be read: ...')")],
@@ -133,7 +143,8 @@ UNDRAWN = {
         ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
         ("checked not_reporting", COVERAGE_ROW), ("reporting sections", COVERAGE_FACTS),
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
-        ("age_seconds counts elapsed_s total", PENDING_UNDRAWN)],
+        ("age_seconds counts elapsed_s total", PENDING_UNDRAWN),
+        ("intent_state", INTENT_STATE)],
     "GET /v2/device/<name>/pending/progress": [
         ("age_seconds counts elapsed_s identity total", PENDING_UNDRAWN)],
     "GET /v2/device/<name>/actions": [("device_type ip username", DEVICE_ROW)],
@@ -163,7 +174,8 @@ UNDRAWN = {
         ("commit", "the intent check's compared golden sha; the same golden's sha is drawn in "
                    "Overview's Golden row"),
         ("value_at", "when the reachability reader stored its value; the probe's own time "
-                     "(`checked_at`) is drawn")],
+                     "(`checked_at`) is drawn"),
+        ("intent_state", INTENT_STATE)],
     "GET /v2/device/<name>/persist": [("ip", CARD_IP)],
     "GET /v2/device/<name>/privileged": [
         ("hostname ip list_name", "the plan echoes its inputs (the address feeds its hash); the "
@@ -216,22 +228,24 @@ UNDRAWN = {
     "GET /v2/history/commit/<sha>": [
         ("stat", "always empty: the --stat output is already inside the diff's text, which is "
                  "drawn")],
+    # The builders' pages and regions carry the builder's model alone since they are drawn
+    # under Monitoring › Explore (the UX fork's step 10b), not in History's body.
     "GET /v2/history/query/ask/logs": [
-        ("csv_path data_dir repo_dir", LISTREF), ("end seconds start", RANGE_RAW),
+        ("end seconds start", RANGE_RAW),
         ("by_label log_query", "the selector and grouping label the query is built from; the "
-                               "whole query is drawn token by token")],
+                               "whole query is drawn token by token"),
+        ("notes", "copies of the explain's device and severity notes, which the same region "
+                  "draws")],
     "GET /v2/history/query/ask/logs/region": [
-        ("ask_logs f ref tab tabs", ASK_SHELL), ("end seconds start", RANGE_RAW),
+        ("end seconds start", RANGE_RAW),
         ("by_label log_query", "the selector and grouping label the query is built from; the "
                                "whole query is drawn token by token"),
         ("notes", "copies of the explain's device and severity notes, which the same region "
                   "draws")],
     "GET /v2/history/query/ask/metrics": [
-        ("csv_path data_dir repo_dir", LISTREF),
-        ("end kept_from now_ts seconds start", RANGE_RAW),
+        ("end kept kept_from now_ts seconds start", RANGE_RAW),
         ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
     "GET /v2/history/query/ask/metrics/region": [
-        ("ask_metrics ref tab tabs", ASK_SHELL),
         ("end kept kept_from now_ts seconds start", RANGE_RAW),
         ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
     "GET /v2/history/query/metric/<key>": [
@@ -248,7 +262,13 @@ UNDRAWN = {
     "GET /v2/history/timeline": [
         ("counts", KIND_COUNTS), ("identity kind_groups people", HISTORY_SHELL),
         ("verified", EVENT_VERIFIED)],
-    "GET /v2/logs": [("from paused", LOGS_ASK)],
+    "GET /v2/logs": [("from paused", LOGS_ASK),
+                     ("ts", "each line's receive time as an epoch, which the window's order and "
+                            "the minutes are counted by; drawn as `at`, the time in words"),
+                     ("age_s", "the read's age in seconds; the read's time is drawn, its age "
+                               "on hover"),
+                     ("range", "the older-lines link's range, handed to `url_for` as an "
+                               "argument of the link the page draws")],
     "GET /v2/logs/tail": [("from paused", LOGS_ASK)],
     "GET /v2/monitoring/coverage": [
         ("covered", "a count the template computes itself, as 'fully covered'"),
@@ -274,7 +294,7 @@ UNDRAWN = {
     "GET /v2/netbox": [
         ("at_iso", "the age of the integrations reader's value: drawn on Settings › "
                    "Installation; the NetBox page's badge shows no age")],
-    "GET /v2/settings": [("choice explicit follows url", GROUP_STATE)],
+    "GET /v2/settings": [("explicit follows url", CARD_STATE)],
     "GET /v2/settings/installation": [
         ("built", "a list equal to every tab, left from when some tabs were unbuilt; nothing "
                   "reads it"),
@@ -311,9 +331,9 @@ UNDRAWN = {
         ("config loaded record_unreadable stale steps stores test test_unreadable version",
          RECORDS_CARD)],
     "GET /v2/settings/network/<list_name>": [
-        ("choice explicit follows url", GROUP_STATE)],
+        ("explicit follows url", CARD_STATE)],
     "GET /v2/settings/network/<list_name>/group/<group>": [
-        ("choice explicit follows url", GROUP_STATE)],
+        ("explicit follows url", CARD_STATE)],
     "GET /v2/settings/network/<list_name>/group/<group>/switch": [
         ("before", "the whole before-state record: the template draws `from`, and Python words "
                    "the gate from it"),
@@ -327,7 +347,7 @@ UNDRAWN = {
         ("follows from", "drawn in the card's 'what is kept' and the gate's words"),
         ("list", "an echo of the network's name, drawn from the top-level name")],
     "GET /v2/settings/network/<list_name>/mode/banner": [
-        ("cards is_default mode_words scope tab tabs", "the whole network view handed to the "
+        ("cards is_default mode_words tab tabs", "the whole network view handed to the "
                                                        "banner, which reads four fields; the "
                                                        "settings page draws the rest")],
     # P7-05 (2026-10-16): the scope bar alone, read again on `lists`.
@@ -392,7 +412,20 @@ UNDRAWN = {
 #: device page (C4388).
 #: -4 2026-11-30: Stage 5 step 6, Show commands' Test the logging path says what it sends on
 #: its own button's hover, so the check and devices routes draw `test_command` and `test_wait`.
-UNDRAWN_CEILING = 364
+#: +11 2026-12-04: the UX fork's step 5a (C4452), Settings › System health's page and fragment,
+#: Home's list in its system view, carry the plumbing /v2/ and /v2/attention carry.
+#: +2 2026-12-04: the UX fork's step 7a (C4452), the Overview's Intent state row became the
+#: Config tile, built in Python, so the page and its Overview carry `intent_state` unread.
+#: -13 2026-12-04: the UX fork's step 10b (C4452), the builders drawn under Monitoring ›
+#: Explore carry their model alone, not History's shell (its ListRef and tabs).
+#: +3 2026-12-04: the UX fork's step 10c (C4452), a provider now holds the logs-tail window, so
+#: the walk reaches its lines for the first time: each line's raw epoch, the read's age in
+#: seconds and the older-lines link's range, carried and drawn in other forms.
+#: -1 2026-12-04: the UX fork's step 11a (C4452), Settings' side menu holds the picker, so the
+#: mode banner's network view no longer carries board H's model.
+#: -3 2026-12-05: the UX fork's step 11c (C4452), a network's card draws its choice (the links
+#: its foot offers, Override where it inherits) on Settings' three card routes.
+UNDRAWN_CEILING = 363
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
@@ -532,10 +565,9 @@ EMPTY_IN_FIXTURE = {
     "v2/_breakglass_check.html c.devices": _OP + " (a break-glass file checked)",
     "v2/_breakglass_drill.html d.errors": _OP + " (a drill's receipt refused)",
     "v2/_breakglass_export.html prog.lines": _OP + " (the break-glass export's preview)",
-    "v2/_breakglass_record.html r.errors": "the break-glass record's errors: the walk's store holds no export to judge",
+    "v2/_breakglass_record.html r.errors": "the emergency access backup's errors: the walk's store holds no export to judge",
     "v2/_capture.html c.diff": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_capture.html c.failing": _FAILING,
-    "v2/_capture.html c.gates": _OP + " (Capture's preview: its read is started and not finished)",
     "v2/_coverage.html c.declined": "Coverage's declined cells: no device declines a section on the walk's lab",
     "v2/_coverage.html c.profile.sections": "Coverage's profile line: the lab's network has no committed monitoring profile",
     "v2/_credential_profiles.html op.r.skipped": _OP + " (Rotate due devices now's result)",
@@ -650,9 +682,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_intent_edit.html list": "the intent editor's diff rows (what a deploy sends, how the device departs): the walk opens the editor and types nothing, so no row is drawn",
     "v2/_logs.html g.errors": _LOKI,
     "v2/_logs.html lruns": _LOKI,
-    "v2/_logs_tail.html g.devices": _LOKI,
-    "v2/_logs_tail.html g.severities.items()": _LOKI,
-    "v2/_logs_tail.html lruns": _LOKI,
     "v2/_logs_view.html (6 literal items)": _LOKI,
     "v2/_logs_view.html g.ranges.items()": _LOKI,
     "v2/_logs_view.html g.rows": _LOKI,
@@ -716,7 +745,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_restore.html c.checks": _RESULT,
     "v2/_restore.html c.did_not": _RESULT,
     "v2/_restore.html c.failing": _FAILING,
-    "v2/_restore.html c.gates": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.notes": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.operands": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.reasons": _OP + " (Restore's preview, a moment chosen)",
@@ -728,7 +756,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_retire.html c.survives #2": _RESULT,
     "v2/_rotate.html c.did_not": _RESULT,
     "v2/_rotate.html c.failing": _FAILING,
-    "v2/_rotate.html c.gates": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.operands": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.sent": _OP + " (Rotate's preview: its preflight read is not run)",
     "v2/_rotate.html c.then": _OP + " (Rotate's preview: its preflight read is not run)",
@@ -758,9 +785,9 @@ EMPTY_IN_FIXTURE = {
     "v2/_settings_mode.html p.gates #2": _OP + " (the mode switch's preview, a gate failing)",
     "v2/_settings_mode.html result.moved": _OP + " (the mode switch's result)",
     "v2/_settings_mode.html result.what": _OP + " (the mode switch's result)",
-    "v2/_settings_scope.html s.differs": _ONE_NETWORK,
-    "v2/_settings_scope.html s.standalone": _ONE_NETWORK,
-    "v2/_settings_scope.html s.unreadable": _ONE_NETWORK,
+    "v2/_settings_pick.html s.differs": _ONE_NETWORK,
+    "v2/_settings_pick.html s.standalone": _ONE_NETWORK,
+    "v2/_settings_pick.html s.unreadable": _ONE_NETWORK,
     "v2/_startup_effect.html e.missing": "a certificate file `dir nvram:` does not list: the persist provider's r1 capture lists every one",
     "v2/_strip.html bad": "the top bar's integrations that are down or refuse, drawn once the integrations reader has probed: the walk's store holds no probe",
     "v2/_template_bindings.html b.form": _LIBRARY,
@@ -865,7 +892,11 @@ EMPTY_IN_FIXTURE = {
 #: (`ip.finished`) drew, measured.
 #: 323 with a re-subscribe's History row read in the walk (C3087, 2026-11-24): its stored reads'
 #: buttons drew, and with them the timeline's marks (`e.marks`), measured.
-EMPTY_IN_FIXTURE_CEILING = 323
+#: 320 with the operation cards' checks drawn by one macro (C4452 step 4, the fork): Capture's,
+#: Restore's and Rotate's own `for g in c.gates` loops are gone, measured.
+#: 317 with the logs-tail window held by a provider (C4452 step 10c, the fork): the tail's
+#: devices, severities and lines drew, measured.
+EMPTY_IN_FIXTURE_CEILING = 317
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

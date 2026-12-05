@@ -1594,7 +1594,7 @@ DESCRIPTIONS: dict = {
     "yang_push_script": "Path of a lab telemetry script that holds a fixed device password; "
                         "a password change that touches its device warns.",
     # ── The S3 archive ────────────────────────────────────────────────────────────────────
-    "s3_endpoint": "Address of the S3 or MinIO archive: masked golden configs, old show-command "
+    "s3_endpoint": "Address of the S3 or MinIO archive: masked saved configs, old show-command "
                    "answers and old alert history go there.",
     "s3_bucket": "Name of the archive's S3 bucket.",
     "s3_access_key": "Access key for the S3 archive.",
@@ -1694,7 +1694,7 @@ DESCRIPTIONS: dict = {
     "deploy_max_workers": "How many devices a deploy changes at once.",
     "deploy_verify_failure_limit": "Failed devices after which a deploy or restore batch stops "
                                    "trying the rest.",
-    "nsot_device_tag_retention": "Golden-config tags kept per device before the oldest are "
+    "nsot_device_tag_retention": "Saved config tags kept per device before the oldest are "
                                  "pruned.",
     "nsot_config_read_timeout": "Seconds to wait for a device's running configuration.",
     "reads_answer_cap_kib": "Largest show-command answer kept, in KiB; a longer one is cut.",

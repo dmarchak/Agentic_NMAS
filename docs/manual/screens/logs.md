@@ -1,8 +1,9 @@
 # Logs
 
 The network's syslog as it arrives: the last 15 minutes of lines from every device, newest
-first, redrawn when new lines come in. The sidebar's Logs opens it, for the network you are on
-(`/v2/logs?list=<network>`). Anything older is History › Query's **Syslog by device**, described
+first, redrawn when new lines come in. It is Monitoring's **Logs** tab, under Monitoring's
+heading and tabs; the sidebar's Logs opens it too, for the network you are on
+(`/v2/logs?list=<network>`). Anything older is Monitoring › Explore's **Syslog by device**, described
 below. Mercury's own log is in Settings › Installation › Diagnostics, and one device's recent
 lines are also its device page's Logs tab ([the device page](device-page#logs-tab)).
 
@@ -20,6 +21,11 @@ configuration text; the heartbeat lines are left out.
 
 - **The counts** come first, for the whole window whatever you filter: lines, error or worse,
   warnings, notice and below, and how many devices sent them.
+- **Each minute**: under the counts, a bar for every minute of the window, its height the
+  minute's lines, coloured by severity (error or worse on top, then warnings, then the rest),
+  whatever you filter. Hover a bar for its minute and counts; press it to show only that
+  minute's lines, with your other filters. **Every minute** (or **Clear filters**) shows the
+  whole window again.
 - **The filters**: device, severity (every severity, warning or worse, error or worse),
   mnemonic and text. **Show** applies them; **Clear filters** appears once one is set. The
   address carries them, so a link shows the same view.
@@ -27,16 +33,18 @@ configuration text; the heartbeat lines are left out.
   more match, the page says how many and asks you to filter. A line's time, device and
   mnemonic are each drawn whole on one line, never broken inside; on a phone a mnemonic
   longer than its column scrolls inside its cell.
-- **Repeated lines**: lines next to each other that are identical but for their time (the
-  same device, mnemonic, severity and words) are one row, **×N** after the words, with the
-  first and last times; open it for each line at its own time. A line that arrives repeating
-  the newest row joins it, and a row you opened stays open. Lines that differ in any word,
+- **Repeated lines**: lines in the window that are identical but for their time (the same
+  device, mnemonic, severity and words) are one row wherever they fall among other lines,
+  **×N** after the words, with the first and last times, at the newest copy's place; open it
+  for each line at its own time. A line that arrives repeating a row joins it, and a row you
+  opened stays open. (Syslog by device and a device's Logs tab fold only lines next to each
+  other.) Lines that differ in any word,
   such as a counter, stay separate rows. Every count on the page is a count of lines, never
   of rows; when any row holds a repeat, the note under the table says so.
 - **Pause** stops new lines being drawn after that second and counts the lines that arrived
   since; lines older than 15 minutes still leave the window while paused. **Resume** returns to
   the live window.
-- **Older than 15 minutes** opens History › Query's Syslog by device with the same filters.
+- **Older than 15 minutes** opens Monitoring › Explore's Syslog by device with the same filters.
   **Open these lines on Logs** there comes back here filtered to that device, and says so.
 
 When there is nothing to draw, the sentence under the title says why: **Live device logs have
@@ -49,7 +57,7 @@ last window that was read.
 
 ## Syslog by device {#syslog-by-device}
 
-History › Query's ready-made question (see [History](history)): how many lines at a severity over
+Monitoring › Explore's ready-made question (see [History](history)): how many lines at a severity over
 a time range, which devices sent the most, what each sent most often, and each device's own lines
 one click away (`/v2/history/query/syslog?list=<network>`).
 

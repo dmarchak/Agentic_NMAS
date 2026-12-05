@@ -1,0 +1,10 @@
+{#- Incidents › Self-healing's tabs (the UX fork's step 9c, board self-healing), drawn by the
+    control panel (self_healing.html) and by the Fixes page, its Fixes tab: each a link, so a
+    reload or a shared address opens that tab. `tab` names the current one, `network` the
+    page's network. -#}
+<nav class="tabs" id="self-healing-tabs" aria-label="Self-healing">
+  {%- for key, words in self_healing_tabs() %}
+  {%- set href = url_for('fixes_v2.page', list=network) if key == 'fixes' else url_for('self_healing_v2.page', tab=key, list=network) %}
+  <a class="tab{{ ' on' if key == tab }}" href="{{ href }}"{% if key == tab %} aria-current="page"{% endif %} data-tab="{{ key }}">{{ words }}</a>
+  {%- endfor %}
+</nav>

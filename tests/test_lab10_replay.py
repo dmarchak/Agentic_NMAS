@@ -117,7 +117,7 @@ class _Verified(_ReadOnce):
 def _without_description(golden: str, iface: str, words: str) -> str:
     """*golden* as the device read back after `no description` on *iface*: the one line gone."""
     line = f"interface {iface}\n description {words}\n"
-    assert golden.count(line) == 1, f"{iface}'s description is not in the golden as named"
+    assert golden.count(line) == 1, f"{iface}'s description is not in the saved config as named"
     return golden.replace(line, f"interface {iface}\n", 1)
 
 

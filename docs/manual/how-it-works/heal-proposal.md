@@ -83,7 +83,7 @@ attention. The job runs as you:
    answered, and the neighbour table read until the adjacencies form again. A reset not made
    puts the change back.
 9. `saved`: saved to startup once verified, the device released.
-10. `golden`: the device is read again against its new golden.
+10. `golden`: the device is read again against its new saved config.
 11. `symptom`: the symptom is read again.
 12. `record`: the outcome is recorded with your name and reason, and the incident closed.
     History shows each step on the device's History tab.
@@ -94,7 +94,7 @@ Type a reason, then press **Decline**. Nothing is sent. The decline is recorded 
 name and reason, and the proposal's row leaves Needs attention. The incident is not closed
 while what the fix would have changed is still on the device: it stays open, needing a person,
 with its own row on Needs attention, and the daily retry does not decide it again. It
-ends once that is read gone (the drift check reads the device at its golden, or its symptom
+ends once that is read gone (the drift check reads the device at its saved config, or its symptom
 clears), and then reads **Cancelled**.
 
 ## A security control: remove it or keep it {#keep}
@@ -126,9 +126,9 @@ While it waits, self-healing reads the device again once a grace period has pass
 last read (2 minutes on a network marked lab, 15 otherwise), and at once when a configuration
 change on it is seen. Each of these reads changes nothing on the device:
 
-- the device is back at its golden, which matches its intent: the proposal is **withdrawn**,
+- the device is back at its saved config, which matches its intent: the proposal is **withdrawn**,
   its incident closed, and the row leaves Needs attention;
-- the device departs from its golden differently from the way it did when the proposal was
+- the device departs from its saved config differently from the way it did when the proposal was
   made: the proposal is **withdrawn and made again**. Its incident is watched again from the
   device as it is now, and once its grace period settles, the decision makes a new proposal
   (if one is still needed), a new row of its own;

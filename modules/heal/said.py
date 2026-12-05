@@ -359,7 +359,7 @@ def title(device: str, units: list = (), triggers: list = (), facts: list = (), 
             kinds = [t.get("kind") for t in trig] + [f.get("kind") for f in facts]
             first = next((k for k in kinds if k in ("config_change", "drift", "departure")), "")
             what = (_FACT_TITLES["config_change"] if first == "config_change" else
-                    "differs from its golden" if first == "drift" else
+                    "differs from its saved config" if first == "drift" else
                     _FACT_TITLES["departure"] if first == "departure" else "")
     if not what:
         return ""
@@ -381,7 +381,7 @@ def outcome_words(outcome: str, *, units: list, kind: str, tier: int, device: st
     fixes = fixes_words(units)
     proc = process_of(units)
     if outcome == "cant_fix" and tier >= 3 and kind in ("physical", "unknown_cause"):
-        return (f"{host} is at its golden, which matches its intent, so no configuration fix "
+        return (f"{host} is at its saved config, which matches its intent, so no configuration fix "
                 f"on {host} can cure this ({why}): Mercury fixes nothing by itself, and a "
                 f"person decides (Tier {tier})")
     if outcome == "cant_fix" and tier >= 3:

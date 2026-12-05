@@ -8,8 +8,8 @@ This manual, and what this installation is running.
   built with, each with its version and licence.
 - **How it works**: each operation, step by step: what happens, in what order, what is read,
   sent and recorded, and why.
-- **Concepts**: the ideas several operations share: drift, how a baseline is earned,
-  merge-only and Mode B, and a credential's life.
+- **Concepts**: the ideas several operations share: drift, how a fleet snapshot is earned,
+  merge-only and removing lines, and a credential's life.
 - **Screens**: one page per sidebar item, and the device page's tabs.
 
 Below them, **About** opens this installation's own page (below).

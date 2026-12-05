@@ -8,7 +8,8 @@ no device (`modules/incidents_list.py` says what each reads).
 
 - ``GET /v2/incidents``: the list, its Open and Closed tabs (``tab``), a search (``q``) and a
   device filter (``device``), for the page's network (``list``). Every row opens the incident's
-  own page, `/v2/incident/<id>`.
+  own page, `/v2/incident/<id>`; at a desktop's width (the UX fork's step 9b) it draws that
+  case beside the list instead, ``case`` naming it, from the case's own page.
 - ``GET /v2/incidents/heal-auto``: the top bar's Self-healing chip, drawn only while some
   network's self-healing runs in Auto ("Self-healing: Auto until <local time>"), nothing in dry
   run or off (the operator, 2026-11-14: the sidebar is navigation only; status lives in the top
@@ -19,6 +20,7 @@ Each draws the viewer through `identity.viewer()` and carries the strict policy.
 """
 
 import logging
+import re
 
 from flask import Blueprint, render_template, request
 
@@ -48,8 +50,24 @@ def page():
         strip = control_strip.view(ref.name)
     with server_timing.timed("render"):
         html = render_template("v2/incidents.html", p=p, who=_who(), active_nav="incidents",
-                               strip=strip)
+                               strip=strip, case=chosen_case(request.args.get("case")))
     return _strict(html)
+
+
+#: The longest incident id `case` names: an id is ``hi-`` and 12 hex digits, an SDN incident's
+#: a little longer; the case's own page says what it is (absent, another kind, unreadable).
+CASE_MOST = 80
+
+
+def chosen_case(asked) -> str:
+    """The incident the queue draws beside it (the UX fork's step 9b): the ``case`` asked for,
+    or none when none is asked or it is no id (longer than `CASE_MOST`, or holding a slash or
+    a space): an id is only ever printable, and the pane's request is to its own page, which
+    says what it finds. Never cut: a cut id would draw another incident's case."""
+    got = (asked or "").strip()
+    if not got or len(got) > CASE_MOST or re.search(r"[\s/\\]", got) or not got.isprintable():
+        return ""
+    return got
 
 
 def _batch_rows(network: str) -> list:

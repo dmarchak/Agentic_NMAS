@@ -34,7 +34,7 @@ OUTCOME_WORDS = (
     ("not_answering", "not reachable", "warn"),
     ("refused", "cannot be saved from here", "danger"),
     ("saved_recorded", "saved and recorded", "ok"),
-    ("saved_unchanged", "saved; its golden already matched", "ok"),
+    ("saved_unchanged", "saved; its saved config already matched", "ok"),
 )
 #: What a running device is doing, as the card groups it.
 LIVE_GROUPS = (("not_persisted", "failed"), ("unread", "failed"), ("held", "failed"),
@@ -96,7 +96,7 @@ def _run_card(list_name: str, job_id: str, rows: list, committing: bool, q: str)
                           elapsed_s=r["elapsed_s"], elapsed_words=elapsed))
     final = {"name": "Commit", "state": "running" if committing else "waiting",
              "detail": "running" if committing else "not started",
-             "words": ("committing now: one commit for the batch, then the baseline decision when "
+             "words": ("committing now: one commit for the batch, then the fleet snapshot decision when "
                        "every device was saved" if committing else
                        "waits for every device's turn, then one commit for the batch")}
     return RS.card(out, label=f"Saving {len(rows)} devices", final=final, q=q,

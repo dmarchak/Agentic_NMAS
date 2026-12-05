@@ -128,13 +128,17 @@ def drawn(html: str) -> Drawn:
     return p
 
 
-def _drawn_now():
-    """``(findings, html, page)``: the findings the background holds, and /v2/ as drawn."""
+def _drawn_now(view: str = "home"):
+    """``(findings, html, page)``: the findings the background holds, and /v2/ as drawn; with
+    ``view="system"``, Mercury's own findings and Settings › System health as drawn (the UX
+    fork's step 5a, C4452: rows about Mercury itself are drawn there by the same list)."""
     import app as A
     from modules import attention_store
 
-    findings = attention_store.read()["rows"]
-    html = A.app.test_client().get("/v2/").get_data(as_text=True)
+    held = attention_store.read()
+    findings = held["mercury"] if view == "system" else held["rows"]
+    url = "/v2/system-health" if view == "system" else "/v2/"
+    html = A.app.test_client().get(url).get_data(as_text=True)
     return findings, html, drawn(html)
 
 
@@ -152,18 +156,25 @@ def rows_of_one_shape_are_one_row(findings, page):
     readers = [r for r in findings if r["id"].startswith("job_health:reader:")
                and r["what"].endswith(" has never run on this host")]
     assert len(readers) >= 20, "the world's population of never-run readers shrank"
-    top = [r for r in page.rows if r["depth"] == 0]
-    shapes = [shape_of(r["what"]) for r in top]
-    alike = sorted({s for s in shapes if shapes.count(s) > 1})
-    assert alike == [], f"rows of one shape still drawn apart: {alike}"
+    top = no_two_rows_alike(findings, page)
     assert len(top) < len(findings), (len(top), len(findings))
     group = [r for r in top if r["what"] == f"{len(readers)} readers have never run on this host"]
     assert len(group) == 1, [r["what"] for r in top]
     assert not group[0]["open"]
     inside = [r for r in page.rows if r["depth"] == 1 and r["id"] in {x["id"] for x in readers}]
     assert len(inside) == len(readers)
+
+
+def no_two_rows_alike(findings, page) -> list:
+    """No two rows drawn share their words once each subject is a mark, and every finding is
+    drawn exactly once; the top-level rows returned."""
+    top = [r for r in page.rows if r["depth"] == 0]
+    shapes = [shape_of(r["what"]) for r in top]
+    alike = sorted({s for s in shapes if shapes.count(s) > 1})
+    assert alike == [], f"rows of one shape still drawn apart: {alike}"
     ids = [r["id"] for r in page.rows if not r["id"].startswith("alike:")]
     assert sorted(ids) == sorted(r["id"] for r in findings)
+    return top
 
 
 def counts_are_the_findings(findings, page, html):
@@ -184,14 +195,16 @@ def counts_are_the_findings(findings, page, html):
     assert any(rows for _h, rows in heads), "a heading that groups says how many rows"
 
 
-def every_line_names_its_action(findings, page):
+def every_line_names_its_action(findings, page) -> int:
     """Every row's line, members' included, names its action: a row with no control of its own
-    its action's words, or, its action not known, how it clears."""
+    its action's words, or, its action not known, how it clears. The critical rows drawn are
+    every critical finding; their number returned (the world's floor is over Home and System
+    health together, the UX fork's step 5a, C4452)."""
     from modules import attention
 
     by_id = {r["id"]: r for r in findings}
     critical = [r for r in page.rows if r["id"] in by_id and by_id[r["id"]]["level"] == "danger"]
-    assert len(critical) == len([r for r in findings if r["level"] == "danger"]) >= 5
+    assert len(critical) == len([r for r in findings if r["level"] == "danger"])
     for r in page.rows:
         assert r["line"], f"{r['what']!r} names no action on its line"
         f = by_id.get(r["id"])
@@ -201,6 +214,7 @@ def every_line_names_its_action(findings, page):
         want = (act["label"] if act.get("known") is not False
                 else "Clears when " + f["clears"]["when"])
         assert r["line"] == " ".join(want.split()), (r["what"], r["line"])
+    return len(critical)
 
 
 def test_the_landing_world_drawn_and_after_an_acknowledgement(tmp_path, monkeypatch):
@@ -220,23 +234,33 @@ def test_the_landing_world_drawn_and_after_an_acknowledgement(tmp_path, monkeypa
         planted.setdefault("counts", counts)
         return real(counts or planted.get("counts"))
     monkeypatch.setattr(attention, "authorisation_source", authorisations)
-    findings, html, page = _drawn_now()
-    for check in (rows_of_one_shape_are_one_row, every_line_names_its_action):
-        check(findings, page)
-    counts_are_the_findings(findings, page, html)
+
+    def both_views():
+        """On the UX fork (C4452, step 5a) the world's never-run readers are Mercury's own,
+        drawn by the same list on Settings › System health, where their group is checked;
+        Home draws the rest. Home's findings are returned."""
+        mine, html, page = _drawn_now("system")
+        rows_of_one_shape_are_one_row(mine, page)
+        critical = every_line_names_its_action(mine, page)
+        counts_are_the_findings(mine, page, html)
+        findings, html, page = _drawn_now()
+        no_two_rows_alike(findings, page)
+        critical += every_line_names_its_action(findings, page)
+        counts_are_the_findings(findings, page, html)
+        assert critical >= 5, "the world's population of critical findings shrank"
+        return findings, page
+
+    findings, page = both_views()
     # The repeated authorisation: the one acknowledgeable item whose source the handler is
     # handed as the page was (above). The world's failed deploy (acknowledgeable since C4308)
     # is planted only into the page's source, so the handler's own read never finds it.
     gone = next(r for r in findings if r.get("acknowledge") and r.get("event")
                 and r["source"] == "authorisations")
     assert _ack(gone).status_code == 200
-    after, html, page = _drawn_now()
+    after, page = both_views()
     assert len(after) == len(findings) - 1 and gone["id"] not in {r["id"] for r in after}
     assert gone["id"] not in {r["id"] for r in page.rows}
     assert attention_store.read()["badge"]["n"] == len(after)
-    for check in (rows_of_one_shape_are_one_row, every_line_names_its_action):
-        check(after, page)
-    counts_are_the_findings(after, page, html)
 
 
 def test_a_group_of_two_is_its_row_once_one_is_acknowledged(monkeypatch):

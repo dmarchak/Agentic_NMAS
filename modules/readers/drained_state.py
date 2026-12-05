@@ -103,7 +103,7 @@ READER = reader_job.register(reader_job.Reader(
     endpoints=("Prometheus: GET /api/v1/query for ifOperStatus, the unicast rates in and out "
                "and their 3-minute peaks, for each network's devices; /api/v1/query_range for "
                "a drained device's since",
-               "this host: each network's committed goldens (one git grep), for the "
+               "this host: each network's committed saved configs (one git grep), for the "
                "management path"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the measurement's own window: a 2-minute rate of the 60 s SNMP scrape, "

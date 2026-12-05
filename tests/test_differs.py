@@ -295,7 +295,7 @@ class TestUnmodelled:
         assert by["unmodelled"]["carried"] == {"intent": 2, "golden": 1}
         assert differs.words(got["classes"]) == (
             "By rule: 3 lines: lines Mercury does not model: 2 carried verbatim in intent's "
-            "not-modelled list, 1 only in the device's golden (intent does not carry them)")
+            "not-modelled list, 1 only in the device's saved config (intent does not carry them)")
 
     def test_a_not_modelled_line_only_the_device_has_is_unmodelled_by_its_own_parse(self, lab):
         """Intent without the applet; the golden holds it: the golden's own parse names it, and
@@ -314,7 +314,7 @@ class TestUnmodelled:
                          "the device's golden: intent does not carry them"), words
         assert "in intent's not-modelled list" not in words
         assert "intent carries" not in by["unmodelled"]["why"]
-        assert "only the device's golden carries" in by["unmodelled"]["why"]
+        assert "only the device's saved config carries" in by["unmodelled"]["why"]
 
     def test_a_line_intents_list_carries_is_said_as_intents(self):
         pairs = differs.unmodelled_of({"unmodeled": [{"line": "event manager applet A",

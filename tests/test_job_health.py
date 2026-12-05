@@ -730,7 +730,7 @@ class TestAGateVerdictIsTheCauseNeverItsAdvice:
         "Map: 9 device(s) from http://192.0.2.10:5000",
         "All files converted and validated.",
         "BLOCKED: r3",
-        "Either save a golden for what is on the device, or authorise this exact divergence:",
+        "Either save a saved config for what is on the device, or authorise this exact divergence:",
         "  POST /freshness/authorise {device, fingerprint, reason} as a verified person, "
         "through the tunnel.",
         "  A curl from the NMAS host is refused (no Access assertion), and there is no screen "

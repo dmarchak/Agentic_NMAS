@@ -68,10 +68,12 @@ class TestThePage:
         from modules import csp
 
         r, html = _get(networks, "/v2/settings/installation")
-        assert r.status_code == 200 and "<h1>Settings · Installation" in html
+        # The heading names Mercury and the menu's item, the item marked in Settings' side
+        # menu (the UX fork's step 11a; it replaced the scope bar's Installation).
+        assert r.status_code == 200 and "<h1>Mercury · Connections" in html
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert re.search(r'<a class="scope-item on" href="/v2/settings/installation" '
-                         r'aria-current="page"><b>Installation</b>', html)
+        assert re.search(r'<a class="set-menu-i on" href="/v2/settings/installation\?tab='
+                         r'connections" aria-current="page">Connections</a>', html)
         assert "These settings apply to every network" in html
 
     def test_no_tab_links_to_today_s_page(self, networks):
@@ -85,7 +87,9 @@ class TestThePage:
 
     def test_a_network_s_page_links_installation_here_now(self, networks):
         _r, html = _get(networks, "/v2/settings/network/Branch")
-        assert '<a class="scope-item" href="/v2/settings/installation">' in html
+        # Settings' side menu's Mercury group (the UX fork's step 11a) opens each of its pages.
+        assert '<a class="set-menu-i" href="/v2/settings/installation?tab=connections">' \
+               'Connections</a>' in html
 
 
 class TestOffAndSave:

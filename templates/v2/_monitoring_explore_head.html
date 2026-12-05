@@ -1,0 +1,11 @@
+{#- Monitoring › Explore's heading and tabs (the UX fork's step 10b, board monitoring-explore):
+    drawn by both builders' pages, which keep their addresses, in place of History's body; the
+    builders themselves are unchanged, so History › Query's questions open the same builder. -#}
+{%- from "v2/_macros.html" import info -%}
+<div class="page-head">
+  <div class="page-title">
+    <h1>Monitoring · {{ q.list }} {{ info('monitoring', 'explore') }}</h1>
+    <p class="sub">Ask {{ q.list }}'s metrics and logs your own question; Code shows the query it forms.</p>
+  </div>
+</div>
+{%- with monitoring_tab = 'explore' %}{% include "v2/_monitoring_tabs.html" %}{% endwith %}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Settings menu board</title>
+<!-- Board for the UX fork's step 11, slice 11a (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Settings: one side menu, each
+     integration a card that says whether it works": "a side menu in two groups ("This network"
+     and "Mercury") with a page per item"). A, a network's Integrations with the menu; B,
+     Mercury › Connections with the same menu; C, the phone, the menu a picker above the page.
+     Every page keeps its address; the menu replaces the scope bar's Installation item and the
+     tab rows. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--surface-2:#F7F8F6;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:24px 32px;display:grid;grid-template-columns:220px 1fr;gap:24px}
+.art.phone{width:390px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.menu{display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.menu h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);margin:14px 0 4px}
+.menu h3:first-child{margin-top:0}
+.menu a{padding:5px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+.menu a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.pick{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--surface);display:flex;justify-content:space-between;font-size:13px}
+.main{display:flex;flex-direction:column;gap:12px}
+h1{font-size:24px;margin:0}
+.sub{color:var(--ink-2);margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.chip{border-radius:10px;padding:1px 8px;font-size:12px;border:1px solid var(--line)}.ok{color:var(--ok);background:#E7F4EC}.warn{color:var(--warn);background:#FFF4D6}.bad{color:var(--danger);background:#FDECEA}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 12px;font-size:13px}
+.callout{grid-column:1/-1;font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Settings: one side menu in two groups (the UX fork, step 11a)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board settings-menu"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. A network's Integrations</b></div>
+<div class="art">
+  <nav class="menu">
+    <h3>This network</h3>
+    <div class="pick"><span>Lab</span><span>Change ▾</span></div>
+    <a class="on">Integrations</a><a>Network</a><a>Credentials</a><a>NetBox</a>
+    <h3>Mercury</h3>
+    <a>Connections</a><a>Access and identity</a><a>Platforms and roles</a><a>Console servers</a><a>Notifications</a><a>AI</a><a>Diagnostics</a><a>System health</a>
+  </nav>
+  <div class="main">
+    <h1>Lab · Integrations</h1>
+    <p class="sub">Lab inherits from Default: 4 groups its own, the rest Default's.</p>
+    <div class="card"><span><b>Prometheus</b> · metrics</span><span class="chip ok">Connected</span></div>
+    <div class="card"><span><b>Loki</b> · logs</span><span class="chip ok">Connected</span></div>
+    <div class="card"><span><b>Grafana</b> · dashboards</span><span class="chip warn">Not set up</span></div>
+    <div class="card"><span><b>Kea</b> · DHCP</span><span class="chip bad">Failing</span></div>
+  </div>
+  <div class="callout">The menu is on every Settings page. "This network" names the network the pages are for, with Change to pick another (Default among them); "Mercury" holds the installation's pages, each today's Installation tab. Every page keeps its address; the tab rows and the scope bar's Installation item go.</div>
+</div>
+
+<div class="artlabel"><b>B. Mercury › Connections</b></div>
+<div class="art">
+  <nav class="menu">
+    <h3>This network</h3>
+    <div class="pick"><span>Lab</span><span>Change ▾</span></div>
+    <a>Integrations</a><a>Network</a><a>Credentials</a><a>NetBox</a>
+    <h3>Mercury</h3>
+    <a class="on">Connections</a><a>Access and identity</a><a>Platforms and roles</a><a>Console servers</a><a>Notifications</a><a>AI</a><a>Diagnostics</a><a>System health</a>
+  </nav>
+  <div class="main">
+    <h1>Mercury · Connections</h1>
+    <p class="sub">The installation's own connections, for every network.</p>
+    <div class="card"><span><b>Records database</b></span><span class="chip ok">Connected</span></div>
+    <div class="card"><span><b>NetBox</b></span><span class="chip ok">Connected</span></div>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. Phone</b></div>
+<div class="art phone">
+  <div class="pick"><span>Settings: Lab › Integrations</span><span>▾</span></div>
+  <h1>Lab · Integrations</h1>
+  <div class="card"><span><b>Prometheus</b></span><span class="chip ok">Connected</span></div>
+</div>
+</body>
+</html>

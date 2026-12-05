@@ -43,7 +43,7 @@ def _client():
 @pytest.fixture
 def state(monkeypatch):
     """Needs attention over two controllable REAL sources: owed host steps (warning rows)
-    and job health (a danger row for a writable updater)."""
+    and job health (danger rows: a failing network job, a writable updater)."""
     from routes import health
     monkeypatch.setattr(health, "_COMMIT", "f" * 40)
     st = {"steps": [], "jobs": []}
@@ -56,9 +56,13 @@ def state(monkeypatch):
 class TestOneCount:
     def test_the_count_is_the_pages_rows_whatever_their_level(self, state):
         state["steps"] = [STEP]
-        state["jobs"] = [{"unit": "updater", "state": "writable", "detail": "writable"}]
+        # A network job's danger row, and the updater's, which is Mercury's own and drawn on
+        # Settings › System health on the UX fork (C4452, step 5a): the count is Home's rows.
+        state["jobs"] = [{"unit": "updater", "state": "writable", "detail": "writable"},
+                         {"unit": "monitoring:edge-a", "state": "failing", "detail": "failing"}]
         count = _client().get("/v2/attention-count").get_data(as_text=True)
         page = _client().get("/v2/attention").get_data(as_text=True)
+        assert "monitoring:edge-a is failing" in page and "updater" not in page
         assert re.search(r">\s*2\s*</span>", count), count
         assert "<strong>2 items</strong>" in page
         assert "count-danger" in count            # the worst row's level
@@ -383,7 +387,8 @@ class TestInARealBrowser:
         invalidation.announce(["app_version"], "test", True)  # ... and its reader announces
         _wait(b, f"return {COUNT}.textContent.trim() === '1'")
         assert "count-warning" in b.js(f"return {COUNT}.className")
-        st["jobs"] = [{"unit": "updater", "state": "writable", "detail": "writable"}]
+        # A network job's danger row (the updater's is Mercury's own on the UX fork, C4452).
+        st["jobs"] = [{"unit": "monitoring:edge-a", "state": "failing", "detail": "failing"}]
         invalidation.announce(["job_health"], "test", True)
         _wait(b, f"return {COUNT}.textContent.trim() === '2' "
                    f"&& {COUNT}.className.indexOf('count-danger') >= 0")
@@ -495,7 +500,8 @@ class TestInARealBrowser:
     def test_the_count_equals_the_pages_own_count(self, served):
         b, st = served["b"], served["state"]
         st["steps"] = [STEP]
-        st["jobs"] = [{"unit": "updater", "state": "writable", "detail": "writable"}]
+        # A network job's danger row (the updater's is Mercury's own on the UX fork, C4452).
+        st["jobs"] = [{"unit": "monitoring:edge-a", "state": "failing", "detail": "failing"}]
         # As their readers would: the store (its worker already running, C3166) reads the
         # sources the announcement moves, and the open page fills itself from what it holds.
         invalidation.announce(["app_version", "job_health"], "test", True)

@@ -2,7 +2,16 @@
 {%- from "v2/_macros.html" import info -%}
 {% block title %}Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
-{%- if monitoring_tab == 'alerts' %}
+{%- if monitoring_tab == 'overview' %}
+<div class="page-head">
+  <div class="page-title">
+    <h1>Monitoring · {{ o.network }} {{ info('monitoring', 'overview') }}</h1>
+    <p class="sub">How {{ o.network }} is performing: availability, CPU, errors and traffic on one range.</p>
+  </div>
+</div>
+{% include "v2/_monitoring_tabs.html" %}
+{% include "v2/_monitoring_overview.html" %}
+{%- elif monitoring_tab == 'alerts' %}
 {#- Monitoring › Alerts (PHASE8_PLAN 15.9, P1's evidence pack, no AI): every firing alert with
     the evidence Mercury gathered when it began. Built ahead of its board (board owed Saturday,
     the operator's ruling of 2026-10-25; tests/signed_off_screens.py). -#}

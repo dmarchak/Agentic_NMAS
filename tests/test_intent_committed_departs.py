@@ -9,7 +9,7 @@ own session, 2026-10-01), with the one line the walk deployed at step 18 added (
 committed through the real route (`/v2/device/s1/intent/commit`):
 
 - an edit that only deletes: headed "How s1 now differs from its intent", the line drawn as
-  one s1 holds, the words say a deploy sends nothing, and Remove lines (Mode B)… is the
+  one s1 holds, the words say a deploy sends nothing, and Remove lines… is the
   primary action, opening the device page's Mode B card; no Plan a deploy…;
 - an edit that deletes and adds: "What a deploy would send now" draws only the line it sends,
   Plan a deploy… stays primary, and the deleted line is drawn apart with Remove lines
@@ -150,7 +150,7 @@ class TestAnEditThatOnlyDeletes:
             ("head", "interface GigabitEthernet0/1"), ("keep", "description spare port")]
         assert "A deploy sends nothing: it is merge-only" in words
         assert "until a deploy sends the lines beside" not in words
-        assert "Remove lines (Mode B)… takes them off" in words
+        assert "Remove lines… takes them off" in words
         assert _primary(html) == [("removal",
                                    "/v2/device/s1?tab=intent&op=deploy&focus=removal")]
         assert "Plan a deploy…" not in words
@@ -205,7 +205,7 @@ class TestAnEditThatDeletesAndAdds:
                '&amp;focus=removal"' in html or \
                'class="btn" data-op="removal" href="/v2/device/s1?tab=intent&op=deploy' \
                '&focus=removal"' in html
-        assert "and keeps the lines only s1 holds until you remove them (Mode B)." in words
+        assert "and keeps the lines only s1 holds until you remove them (Remove lines)." in words
 
 
 class TestAnEditThatOnlyAdds:

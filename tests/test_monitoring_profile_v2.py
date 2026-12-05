@@ -88,7 +88,7 @@ class TestPropose:
                 if hostvars.read_committed(prof["repo"], h) is not None] == ["r2", "r6"]
         r, html = _get(prof, "/v2/monitoring/profile/propose")
         assert r.status_code == 200
-        part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Checks</h3>")]
+        part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Details</h3>")]
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", part))
         assert "Cross-checked against the committed intent of 2 devices; 1 not read." in said
         assert 'class="prof-skipped"' in part, "each device not read is named"
@@ -100,7 +100,7 @@ class TestPropose:
     def test_with_every_device_read_nothing_is_said_skipped(self, prof):
         """The control: r2 and r6 both carry committed intent, so nothing is skipped."""
         _r, html = _get(prof, "/v2/monitoring/profile/propose")
-        part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Checks</h3>")]
+        part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Details</h3>")]
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", part))
         assert "Cross-checked against the committed intent of 2 devices." in said
         assert "not read" not in said and "prof-skipped" not in part

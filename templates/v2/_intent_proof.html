@@ -6,7 +6,7 @@
     (_intent_check.html) and by the editor's refusal when the server refused the commit
     (_intent_edit.html). *proof*: the proof. -#}
 {%- set where = {'render': 'The render against the committed render',
-                 'device': "The device diff, against the device's committed golden",
+                 'device': "The device diff, against the device's committed saved config",
                  'masked': 'The masked lines, compared by keyed hash'} -%}
 <div class="ie-proof" data-proof="{{ 'proved' if proof.ok else 'stopped' }}">
   <h3 class="ie-k">{% if proof.ok %}Formatting only: proved {{ badge('proved', 'ok') }}{% else %}Stopped: this is not formatting only {{ badge('stopped', 'danger') }}{% endif %}</h3>

@@ -660,7 +660,7 @@ class TestDecline:
         assert len(ended) == 1, ended
         (inc,) = I.read("Default")["incidents"]
         assert inc["state"] == "closed" and inc["closed_why"].startswith(
-            "nothing: nothing to heal: the drift check (drift) read edge-b at its golden"), inc
+            "nothing: nothing to heal: the drift check (drift) read edge-b at its saved config"), inc
 
     def test_only_a_verified_person_declines_with_a_reason(self, lab):
         d = proposed()
@@ -737,7 +737,7 @@ class TestWithdrawn:
         w = got["withdrawn"]
         assert w["how"] == "at_intent" and w["bound"]["departure"] == d["departure"] != ""
         assert w["read"]["state"] == "clean" and w["read"]["departure"] == ""
-        assert "read back at its golden, which matches its intent" in w["words"]
+        assert "read back at its saved config, which matches its intent" in w["words"]
         assert d["departure"] in w["words"], "the words name the state it was bound to"
         inc = _incident()
         assert inc["state"] == "closed" and inc["closed_why"].startswith("withdrawn: ")

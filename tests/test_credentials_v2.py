@@ -1,4 +1,4 @@
-"""Credentials > The break-glass record (board 7, signed off 2026-10-03): the record's state,
+"""Credentials > The emergency access backup (board 7, signed off 2026-10-03): the record's state,
 the export (A) through the ONE export route, and the browser's check that the download arrived
 intact (B), on test_breakglass_export's lab (a real key, real device credentials, the real
 route, module and record format).
@@ -52,9 +52,9 @@ class TestThePage:
         from modules import csp
         r, html = _get(page, f"/v2/credentials?list={LIST}")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert re.search(rf'class="nav-item active" href="/v2/credentials\?list={LIST}"', html)
+        assert re.search(rf'class="nav-item nav-sub active" href="/v2/credentials\?list={LIST}"', html)
         assert 'data-manual="credentials"' in html
-        assert "Lab's break-glass record" in html and "none exported" in html
+        assert "Lab's emergency access backup" in html and "none exported" in html
         assert 'id="bg-export"' not in html, "the export opens only when asked"
 
     def test_a_name_that_is_no_list_is_refused_naming_it(self, page):
@@ -110,7 +110,7 @@ class TestTheExportCard:
 
 def _record_card(html):
     m = re.search(r'<section [^>]*id="bg-record".*?</section>', html, re.S)
-    assert m, "no break-glass record card"
+    assert m, "no emergency access backup card"
     return re.sub(r"\s+", " ", m.group(0))
 
 
@@ -449,10 +449,10 @@ class TestCheckABreakglassFile:
             want = "this file is sealed for other, not lab"
         elif case == "not_a_record":
             r, html = self._check(page, b"just some bytes")
-            want = "not a break-glass record"
+            want = "not an emergency access backup"
         else:
             r, html = self._check(page, b"x" * (2 * 1024 * 1024 + 1))
-            want = "more than a break-glass record"
+            want = "more than an emergency access backup"
         assert r.status_code == 200 and want in html.lower() and "nothing was" in html.lower()
         assert 'name="file"' in html, "the form stays to try again"
         assert not self._rows(page), "nothing compared, nothing recorded"

@@ -133,7 +133,7 @@ class TestNeedsAttentionReadsThePagesNetwork:
 
     def test_default_on_the_same_page_is_defaults(self, two, monkeypatch):
         text = self._page(two["client"], monkeypatch, "/v2/attention?list=Default")
-        assert "r1 has drifted from its golden" in text
+        assert "r1 has drifted from its saved config" in text
         assert "Drift checking is switched off for Default" in text
 
 

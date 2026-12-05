@@ -31,7 +31,7 @@ that stops part way is finished by running it again:
    key kept in the record's history with who, when and why), so the next machine there is a
    first contact; KEPT, and said, while another device in any network has the address, and
    refused when whether one does cannot be read;
-4. deletes the CSV row, LAST, and only against a break-glass record that
+4. deletes the CSV row, LAST, and only against an emergency access backup that
    holds this device's CURRENT credential.
 
 **It leaves nothing a new device of the same name could inherit** (the operator's
@@ -514,7 +514,7 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
     # Oxidized's router.db row (C398) is no longer a step: Oxidized is retired (Phase 3 step 2,
     # 2026-10-08), and its store goes with it (Phase 3 section 5's host steps).
     step("row", f"delete the CSV row for {ip} -- the only stored copy of its "
-         "credential, so a break-glass record holding it is required",
+         "credential, so an emergency access backup holding it is required",
          row is None)
 
     if not nb.get("checked"):
@@ -569,10 +569,10 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
         with open(golden_path, encoding="utf-8", errors="replace") as fh:
             if "event manager applet NMAS-HEARTBEAT" in fh.read():
                 out["advisories"].append(
-                    "its golden shows the NMAS-HEARTBEAT applet: the device "
+                    "its saved config shows the NMAS-HEARTBEAT applet: the device "
                     "still carries Mercury's configuration after it leaves "
                     "management. The deploy path cannot remove it (C12); take "
-                    "it off by hand and save the golden first")
+                    "it off by hand and save the saved config first")
 
     out["ok"] = not out["refusals"]
     if mask.get("advisory"):
@@ -873,13 +873,13 @@ def _tag_facts(repo: str, hostname: str, identity: str) -> dict:
     prefix = f"golden/{safe}/"
     rc, out, err = R.git(repo, "tag", "--list", f"{prefix}*")
     if rc != 0:
-        return {"refuse": f"its golden tags could not be listed ({err or f'git exited {rc}'})"}
+        return {"refuse": f"its saved config tags could not be listed ({err or f'git exited {rc}'})"}
     tags = sorted(t for t in (out or "").split() if t)
     if not tags:
-        return {"step": f"no golden tags ({prefix}*) to archive", "done": True}
+        return {"step": f"no saved config tags ({prefix}*) to archive", "done": True}
     slug = _identity_slug(identity)
     moves = [[t, f"{ARCHIVE_PREFIX}/{safe}/{slug}/{t[len(prefix):]}"] for t in tags]
-    return {"step": (f"archive its {len(tags)} golden tag(s) {prefix}* as "
+    return {"step": (f"archive its {len(tags)} saved config tag(s) {prefix}* as "
                      f"{ARCHIVE_PREFIX}/{safe}/{slug}/<time>: each kept in git on its commit, "
                      "with its message, and pushed; never offered as a restore point, so a new "
                      f"device named {hostname} is offered none of them. The remote keeps its "
@@ -1557,7 +1557,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
              "check names them EXTRA until another device streams")
     elif tstate == "absent":
         item("generated", "its Grafana telemetry rules",
-             f"generated from committed goldens, which leave with this commit; neither the "
+             f"generated from committed saved configs, which leave with this commit; neither the "
              f"generated rules file ({tel.get('written_path')}) nor the installed one "
              f"({tel.get('installed_path')}) is here, so whether one names it is unknown: "
              "`nmas-telemetry-rules`, then its install step, removes any")
@@ -1572,8 +1572,8 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
         owner = prometheus_targets.owner_of(list_name)
         if prometheus_targets.target_dir(owner):
             item("generated", "Prometheus's scrape targets",
-                 f"generated from the inventory, and a device with no committed golden is no "
-                 f"target: retire's commit removes {hostname}'s golden, so the targets keeper "
+                 f"generated from the inventory, and a device with no committed saved config is no "
+                 f"target: retire's commit removes {hostname}'s saved config, so the targets keeper "
                  "drops it at its next run, and the result reads the target files back")
         else:
             prom = prometheus_targets.client_for(owner)
@@ -1715,7 +1715,7 @@ def breakglass_covers(payload: dict, list_name: str, row: dict) -> str:
     hits = [e for e in payload.get("devices", [])
             if e.get("hostname") == row.get("hostname")]
     if not hits:
-        return (f"the break-glass record has no entry for "
+        return (f"the emergency access backup has no entry for "
                 f"{row.get('hostname')} -- export again, including it")
     if not any((e.get("list_name") or payload.get("list_name")) == list_name
                for e in hits):
@@ -1729,7 +1729,7 @@ def breakglass_covers(payload: dict, list_name: str, row: dict) -> str:
 
 
 def breakglass_logged(list_name: str, row: dict, exports: dict = None) -> dict:
-    """Does the EXPORT LOG say a break-glass record holding this device's
+    """Does the EXPORT LOG say an emergency access backup holding this device's
     current credential was written? ``{"ok", "why", "export", "statement"}``.
 
     The Device page's basis, never the CLI's (which opens the record): the
@@ -1810,7 +1810,7 @@ def _holds_the_device(func):
 STEP_WORDS = {"netbox_mask": "NetBox's copy masked", "override": "Overrides cleared",
               "staged": "Staged credential deleted", "reservations": "Kea reservations removed",
               "leases": "Kea leases released", "ztp_subnet": "Link's ZTP subnet removed",
-              "commit": "Intent and golden removed", "tags": "Golden tags archived",
+              "commit": "Intent and saved config removed", "tags": "Saved config tags archived",
               "rolled_back": "Rollback block archived", "approvals": "Queue items withdrawn",
               "rotation_policy": "Rotation policies updated", "topology": "Topology entries removed",
               "probes": "Read-only account probe records removed",
@@ -1880,7 +1880,7 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
         if breakglass is not None:
             why = breakglass_covers(breakglass, list_name, row)
             basis = {"basis": "record", "statement": (
-                "The break-glass record was opened and holds this device's current "
+                "The emergency access backup was opened and holds this device's current "
                 "credential.")}
         elif breakglass_log:
             logged = breakglass_logged(list_name, row)
@@ -1892,7 +1892,7 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
                                    "device's current credential. " + logged["statement"])}
         else:
             return {"ok": False, "plan": p, "error": (
-                "a break-glass record holding this device's current "
+                "an emergency access backup holding this device's current "
                 "credential is required before its CSV row -- the only "
                 "stored copy -- is deleted: scripts/nmas-breakglass export")}
         if why:

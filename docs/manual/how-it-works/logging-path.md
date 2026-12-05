@@ -8,15 +8,15 @@ changes; the line is the only thing it writes.
 The heartbeat (a line every five minutes, on devices that carry its applet) proves the path all
 the time. This test proves it now, for any device, when you ask.
 
-![Test the logging path: the line is checked against Tier 1 of the command policy and a test is refused when Loki is not configured, before any device is asked; each device's logging trap level is read from its golden, and each device is held and sent one line at the most severe level they all forward, send log <level> MERCURY-LOGTEST and the run's id, through the reads engine; Loki is asked every 2 seconds, once for the whole run, until each device's line arrives or 30 seconds pass after its send; the result is recorded with the run, and History shows it.](diagrams/logging-path.svg)
+![Test the logging path: the line is checked against Tier 1 of the command policy and a test is refused when Loki is not configured, before any device is asked; each device's logging trap level is read from its saved config, and each device is held and sent one line at the most severe level they all forward, send log <level> MERCURY-LOGTEST and the run's id, through the reads engine; Loki is asked every 2 seconds, once for the whole run, until each device's line arrives or 30 seconds pass after its send; the result is recorded with the run, and History shows it.](diagrams/logging-path.svg)
 
 ## The steps
 
 1. `refuse`: the line is checked against Tier 1 of the command policy, as any command is, and
    the test is refused when Loki is not configured (Settings › Integrations): nothing could
    watch for the line. Read: nothing. Sent: nothing.
-2. `send`: first each device's `logging trap` level is read from its committed golden (IOS's
-   default, informational, when the golden sets none): a device filters its own log by that
+2. `send`: first each device's `logging trap` level is read from its committed saved config (IOS's
+   default, informational, when the saved config sets none): a device filters its own log by that
    level before anything leaves it. The line is sent at the most severe level every chosen
    device forwards, never above informational: `send log <level> MERCURY-LOGTEST <the run's
    id>` (level 5 on devices trapping at notifications). A device that forwards only levels 0
@@ -40,11 +40,11 @@ the time. This test proves it now, for any device, when you ask.
 - **Received after N s**: the path works, end to end, now.
 - **Not received within 30 s**: the device took the line (its answer came back) and Loki never
   received it. The result says the device's own filter first: the level it forwards, read
-  from its golden, against the level the line was. When the filter passed the line, the path
+  from its saved config, against the level the line was. When the filter passed the line, the path
   is broken after the device: its logging host, its source interface, the route to the
   collector, or the collector itself. Open the device's Logs tab to see what Loki last received
-  from it. When the golden could not tell (no golden, or the device runs something other than
-  its golden), ask the device `show logging | include Trap` from Ask the device.
+  from it. When the saved config could not tell (no saved config, or the device runs something other than
+  its saved config), ask the device `show logging | include Trap` from Ask the device.
 - **Not sent**: the line never left Mercury for that device (it was held by another operation,
   or did not answer). Nothing is said about its path.
 - **Unknown**: Mercury could not ask Loki, or Loki's answer was cut. The line was sent;

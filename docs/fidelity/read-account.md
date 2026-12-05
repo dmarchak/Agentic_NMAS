@@ -9,7 +9,8 @@ rollout's preview and run), not from board shots: the board is not on the mockup
 tests/test_board_shots.py has no file for it yet. A shot comparison at 1440, 1280 and 390 is the
 operator's review's.
 Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html
-Templates sha256: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`
+Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`.
+Templates sha256: `591691333dab1f1d8e503611d1a934f6eddf01dd91e8380c4fcb74136f2c39d1`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

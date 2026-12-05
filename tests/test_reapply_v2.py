@@ -35,7 +35,7 @@ def _dev(name, **over):
 PLAN = {"ok": True, "devices": [
     _dev("r1"),
     _dev("r2", authorisation_ok=False, dangerous=["no ip routing"]),
-    _dev("r3", deployable=False, blocking_reasons=["no golden at the baseline"]),
+    _dev("r3", deployable=False, blocking_reasons=["no saved config at the fleet snapshot"]),
     _dev("r4", commands=[], intent={"action": "unchanged"}),
     _dev("r5", busy="r5 is held by a deploy (ana, 20 s)"),
     _dev("r6", commands=[f"snmp-server community {PLANTED} RO"]),
@@ -61,8 +61,8 @@ def test_each_device_falls_in_one_state_the_counts_first(planned):
     assert "will be restored <strong>2</strong>" in counts                 # r1, r6
     assert "needs a stated reason" in counts and "blocked: nothing is sent <strong>2</strong>" \
         in counts                                                          # r3, r5
-    assert "already as the baseline holds it <strong>1</strong>" in counts  # r4
-    assert "left as they are <strong>1</strong>" in counts and "the baseline predates it" in html
+    assert "already as the fleet snapshot holds it <strong>1</strong>" in counts  # r4
+    assert "left as they are <strong>1</strong>" in counts and "the fleet snapshot predates it" in html
     assert "r5 is held by a deploy" in html
     assert 'href="/v2/device/r2?op=restore&amp;moment=' in html, "r2 is sent to its own Restore"
 
@@ -81,15 +81,15 @@ def test_what_is_drawn_is_masked(planned):
     assert "snmp-server community" in html and PLANTED not in html
 
 
-@pytest.mark.parametrize("tag,words", [("golden/r1/x", "golden/r1/x is not a baseline"),
-                                       ("", "No baseline was chosen")])
+@pytest.mark.parametrize("tag,words", [("golden/r1/x", "golden/r1/x is not a fleet snapshot"),
+                                       ("", "No fleet snapshot was chosen")])
 def test_a_name_that_is_no_baseline_is_said(planned, tag, words):
     """Premise corrected (Stage 5 step 6; the empty case asserted "is not a baseline", drawn
     as "nothing is not a baseline"): a wrong tag is named as no baseline, no tag says none was
     chosen, and each links the Baselines tab a re-apply starts from."""
     _r, html = _page(planned, tag)
     assert words in html and 'id="apply-confirm"' not in html
-    assert "nothing is not a baseline" not in html
+    assert "nothing is not a fleet snapshot" not in html
     assert re.search(r'<a href="/v2/history\?[^"]*tab=baselines[^"]*" data-choose-baseline>', html)
 
 

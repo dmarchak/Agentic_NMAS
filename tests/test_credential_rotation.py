@@ -616,8 +616,8 @@ class TestTheOnboardingRotationWritesNoGolden:
         result = cr.rotate("Lab", "r2", confirmed_fingerprint=_fingerprint(wired),
                            capture="hostname r2\n" + wired["golden_line"] + "\n")
         assert result["state"] == cr.ROTATED_PENDING_PERSIST
-        assert seen == [""], "the rotation wrote the device's first golden"
-        assert any(s["name"] == "golden_capture" and "no golden written" in s["detail"]
+        assert seen == [""], "the rotation wrote the device's first saved config"
+        assert any(s["name"] == "golden_capture" and "no saved config written" in s["detail"]
                    for s in result["steps"])
 
     def test_the_inventory_path_still_records_the_golden(self, wired, monkeypatch):

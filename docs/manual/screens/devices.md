@@ -16,7 +16,7 @@ redraws with the list.
 
 Each row: the device's status (Reachable or Not reachable, from the reachability reader), its address
 and platform, whether it was at its committed intent when it was last MEASURED and by
-what, and when that was. Hover the time to see when its golden last changed. Onboardings
+what, and when that was. Hover the time to see when its saved config last changed. Onboardings
 still pending are rows too, and open their own page. A pending row says where its onboarding
 has got to as its page does, from the onboarding-progress reader's last read: "reachable:
 ready to Verify", a ZTP device's stage ("ZTP: fetched its config; not reachable yet"), or
@@ -49,32 +49,32 @@ measured from customer traffic by address. What follows is how it worked while i
 
 A **Drained** badge beside a device's name (and in its page's header) is MEASURED, never set
 by hand: every interface that is up, not a loopback, not in a VRF, and not the device's
-management path (the interface its golden gives the management address) carried less than
+management path (the interface its saved config gives the management address) carried less than
 10 unicast packets a second, in and out, for 3 minutes (a floor set above the manager's own
 polling), read from the interface counters Prometheus already scrapes. Its words name each interface, its rates now and since
-when it has been quiet. It goes when traffic rises again. A device with no golden, or whose
-management address is on no interface in its golden (a loopback), is not judged, so it is
+when it has been quiet. It goes when traffic rises again. A device with no saved config, or whose
+management address is on no interface in its saved config (a loopback), is not judged, so it is
 never drawn drained. Needs attention lists a Grafana alert on drained devices only under What
 was checked instead of raising it as a row. Mercury's drained reader measures every network
 once a minute; the list and the header draw what it last measured (the badge's hover says
 when) and never ask Prometheus when the page opens. A measurement that failed keeps the last
 good one, and the list says so.
 
-A measurement is any save that read the device and compared it with its golden: a capture,
-a deploy's or restore's read after the push, and a Save All that found it unchanged (which
+A measurement is any save that read the device and compared it with its saved config: a capture,
+a deploy's or restore's read after the push, and a Save all configs that found it unchanged (which
 records its decision in a commit of its own, naming every device it read). The intent state
 is the newest measurement's, read from that commit, never by reading the device now, and it
 is drawn only while nothing that measurement was judged against has moved since. When the
 device's committed intent, the network's monitoring profile or the template library has a
 commit after it, the row says **intent changed since measured** instead, and its hover names
 what changed, when, and what the measurement had read: the recorded "differs" or "at intent"
-may no longer be true. A capture or Save All (see [Capture and Save All](capture)) brings it
+may no longer be true. A capture or Save all configs (see [Save running config and Save all configs](capture)) brings it
 up to date. The device page's Overview shows the same state, from the same reading, while
-its Intent check (which compares the golden with intent now) agrees; when the check answers
+its Intent check (which compares the saved config with intent now) agrees; when the check answers
 otherwise, the Overview's Intent state says the check's answer, compared now, and names this
-list's state as the list's until a capture or Save All measures it again.
+list's state as the list's until a capture or Save all configs measures it again.
 
-A Save All that changed some goldens before 2026-10-02 named only those devices, so an
+A Save all configs that changed some saved configs before 2026-10-02 named only those devices, so an
 unchanged device's read in it is not recoverable; its last measurement reads as the save
 before.
 
@@ -113,25 +113,26 @@ The Actions menu:
   devices confirmed. The batch runs as a job, one device at a time in that order, each
   verified and rolled back alone, and stops after repeated failures. While it runs, the
   preview says so and its controls do nothing; once it has ended, the preview says that. Merge-only: lines a device holds that its intent lacks
-  stay; Remove lines (Mode B) is on each device's page. See [Deploy](deploy).
+  stay; Remove lines is on each device's page. See [Deploy](deploy).
 - **Save (<count>)…** opens Devices › Save for the ticked devices: each saves its running
-  configuration to startup, is read back, and is recorded as golden, one commit for the batch.
+  configuration to startup, is read back, and is recorded as saved config, one commit for the batch.
   You may leave the page once it is confirmed: **In progress** lists the Save once it ends
   (amber when only some devices were saved), and opens Save on its result.
-  See [Save to startup and as golden](save).
-- **Change across the (<count>) ticked…** opens the change's form on Source of Truth › Intent
+  See [Save to startup and as saved config](save).
+- **Change across the (<count>) ticked…** opens the change's form on Configuration › Intent
   for the ticked devices. Under **Where**, the change goes to each device's own intent (the
-  default) or to a layer every ticked device takes, which may reach devices beyond them; the
-  plan names each. It is the same plan, one approval and run as a layer's change: each device's
-  program, previewed, approved once by its hash, committed once, then a canary and batches,
-  the first failure stopping the run. See [Plan a layer's change](fleet-change).
+  default) or to shared settings every ticked device takes, which may reach devices beyond
+  them; the plan names each. It is the same plan, one approval and run as a shared settings
+  change: each device's program, previewed, approved once by its hash, committed once, then a
+  canary and batches, the first failure stopping the run. See
+  [Plan a shared settings change](fleet-change).
 - **Save every device of <network> (<count>)…** opens the same Save for every device in the inventory;
-  it is Save All: it asks for a baseline, earned when every device was saved and recorded at
+  it is Save all configs: it asks for a fleet snapshot, earned when every device was saved and recorded at
   its committed intent, and the result says which, or why not.
-- **Save the devices of <network> with no golden…** opens the same Save for every device of
-  the inventory with no committed golden, decided from the network's repository; the plan
+- **Save the devices of <network> with no saved config…** opens the same Save for every device of
+  the inventory with no committed saved config, decided from the network's repository; the plan
   names each device it left out, and says so when none is left to save. See
-  [the devices with no golden](save#no-golden).
+  [the devices with no saved config](save#no-golden).
 
 The rows ticked are kept when the list redraws.
 
@@ -204,7 +205,7 @@ device again and stops, sending nothing, if it moved since the preview. The card
 run's steps and then draws each one's outcome. A run that stops can be run again from the
 start: it resumes where it stopped, proving the account it added rather than adding it twice. An adopted device's result names what finishes
 it, in order: **Seed <device>'s intent…** (the fidelity and one commit as its intent), then
-**Export the break-glass record…**. See [Adopt a device](adopt).
+**Export the emergency access backup…**. See [Adopt a device](adopt).
 
 ## A pending device's page {#pending}
 

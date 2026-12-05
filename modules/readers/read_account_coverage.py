@@ -36,16 +36,16 @@ def read(previous=None) -> dict:
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
     what="which devices hold the read-only account, at which level, by their committed intent "
-         "and golden, and what each one's newest probe record said (Credentials › Profiles)",
+         "and saved config, and what each one's newest probe record said (Credentials › Profiles)",
     endpoints=("each list's config repository: committed host_vars at HEAD, git ls-tree HEAD "
-               "golden/, and each golden blob not summarised before",
+               "golden/, and each saved config blob not summarised before",
                "the credential store's read-only account names (never a value)",
                "the read-only account probe's records (data/probes/read-account/)"),
     interval_seconds=INTERVAL_SECONDS,
-    interval_basis=("the answer moves when intent or a golden is committed, the inventory or a "
+    interval_basis=("the answer moves when intent or a saved config is committed, the inventory or a "
                     "credential changes, which wake it at once (reader_wakes); a probe record "
                     "is written by the probe outside Mercury's operations, so five minutes keeps "
-                    "a new record from waiting long; a cycle with no commit reads no golden"),
+                    "a new record from waiting long; a cycle with no commit reads no saved config"),
     read=read,
     invalidates=("read_account",),
     remedy="Read the error above: it names the network and what git answered",

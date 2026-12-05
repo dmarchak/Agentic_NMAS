@@ -179,7 +179,7 @@ def judge(row: dict, network: str, intent_doc, golden: dict, accounts: dict,
             f"({', '.join(chain)}) carries one; set one on a profile first"))
     if held and held["level"] != target:
         return dict(out, state="would_change", why=(
-            f"its golden holds {account} at level {held['level']}, and the account's level is "
+            f"its saved config holds {account} at level {held['level']}, and the account's level is "
             f"{target}: an account is added, never changed, so a deploy would refuse it "
             "(CredentialWouldChange)"))
     if held and intent and intent["level"] == target:
@@ -190,22 +190,22 @@ def judge(row: dict, network: str, intent_doc, golden: dict, accounts: dict,
                   if not update else [])
         if unsent:
             return dict(out, state="lines_pending", why=(
-                f"its committed intent holds {account}'s privilege lines, and its golden lacks "
+                f"its committed intent holds {account}'s privilege lines, and its saved config lacks "
                 f"{len(unsent)} of them ({'; '.join(unsent[:3])}"
                 f"{'; …' if len(unsent) > 3 else ''}): deploy it"))
         return dict(out, state="holds", why="")
     if held:
         return dict(out, state="device_only", why=(
-            f"its golden holds {account} at level {target}, and its committed intent "
+            f"its saved config holds {account} at level {target}, and its committed intent "
             + (f"names it at level {intent['level']}" if intent else "does not name it")))
     if intent:
         return dict(out, state="pending", why=(
             "its committed intent names it" + (f" at level {intent['level']}"
                                                if intent["level"] != target else "")
-            + ("; no golden is recorded yet" if golden is None else
-               ", and its golden does not hold it: deploy it")))
+            + ("; no saved config is recorded yet" if golden is None else
+               ", and its saved config does not hold it: deploy it")))
     return dict(out, state="not_yet", why=("" if golden is not None
-                                           else "no golden is recorded yet"))
+                                           else "no saved config is recorded yet"))
 
 
 def _unsent_lines(intent_doc, dialect: str, target: int, ping, golden_lines) -> list:
@@ -739,7 +739,7 @@ def _commit_previewed(p: dict, confirmed: str, reason: str, actor: str, *, sourc
     if p["hash"] != (confirmed or "").strip():
         return {"ok": False, "commits": [], "preview": p, "error": (
             f"the change moved since the preview you confirmed ({(confirmed or 'none')[:12]} -> "
-            f"{p['hash'][:12]}): a device's intent, its golden or the account changed. Nothing "
+            f"{p['hash'][:12]}): a device's intent, its saved config or the account changed. Nothing "
             "was written; read the new preview and confirm it")}
     if not p["taking"]:
         return {"ok": False, "commits": [], "preview": p,
@@ -1204,5 +1204,5 @@ STEPS = (
                                       "alone, after every device reached through it"),
     ("stop", "Stop", "the first device that does not deploy, verify and pass its probe is "
                      "rolled back, stops the rest, and the team is told"),
-    ("record", "Record", "each device's receipt, and its golden committed after its save"),
+    ("record", "Record", "each device's receipt, and its saved config committed after its save"),
 )
