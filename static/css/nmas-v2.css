@@ -2564,6 +2564,13 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .set-found > li { padding: 7px 0; border-bottom: 1px solid var(--line-2); }
 .set-found a { font-weight: 600; }
 .set-found-where { font-size: 13px; color: var(--ink-3); }
+/* Platforms: each select takes its column's width, never its longest option's, so the map
+   fits its card beside Settings' side menu (the fork's step 11a): at 1366 px on CI's fonts the
+   Remove button ended 11 px past the card. */
+.set-maps { table-layout: fixed; width: 100%; }
+.set-maps th:first-child { width: 22%; }
+.set-maps th:last-child { width: 132px; }
+.set-maps select, .set-maps input[type=text] { width: 100%; min-width: 0; box-sizing: border-box; }
 /* F4, Platforms and roles: a map row of controls stacks into a two-column grid on a narrow
    screen, so no select or button runs past its card. */
 @media (max-width: 720px) {
