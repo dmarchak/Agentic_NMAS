@@ -6,7 +6,8 @@
   pushed: 9b 945c284b, 9c 67270224, 10a 5b415a1e, 10b aad7cd09, 10c 78dbf4fc, 11a 2b0d03e2,
   11b 0bd68ec8, 11c 1ca8336c, 12a 842038c2, 12b 4d3f9fbf, 12c d0e3ec40, C4454's fix 68970900,
   12d and 12e 1eaed5d4, main merged forward ca34366c (CI green, #2474), step 13 296ec7be,
-  C4457 measured 7a79069e (CI green, #2476), C4455's diagnostic a2cb5fff (the branch's head). The
+  C4457 measured 7a79069e (CI green, #2476), C4455's diagnostic a2cb5fff, C4457 surveyed
+  610f444c (the branch's head). The
   worktree is `<home>/nmas-worktrees/overnight-gui`. Nothing on the branch is deployed, and main
   holds none of it.
 - **Waiting on the operator: the fork's verdict.** docs/UX_FORK_ASSESSMENT.md on the branch,
@@ -30,6 +31,11 @@
     update slot held.
   - C4457 (B): /v2/topology answers 500 ("UnknownList") for a viewer whose network no longer
     exists, where Settings answers 410. This is on main too, and its fix needs a design first.
+    The survey found the fix is in `topology_v2.page()` alone: its region already has a
+    handler. The row moves to main's register if the fork is left out.
+- **C4458 (main), read again 08:53 UTC:** a second scheduled day is missed (2026-12-05 03:47
+  UTC). The workflow file is unchanged since before the last good run, so the next measurement
+  is the workflow's enabled state on GitHub (25b20dc6).
 - **Main:** OPERATOR.md's fork-ai-chip answered ("keep the AI chip"), this commit; C4458 (the
   coverage-nightly's scheduled run missing since 2026-12-04 04:49 UTC) registered, this commit.
 - **The host, read 07:11 UTC (00:11 Denver):** Needs attention's held page for Default: 11 rows,
