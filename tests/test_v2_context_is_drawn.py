@@ -90,6 +90,10 @@ STEPPER = ("the stepper's and the host steps' raw numbers and bookkeeping: their
 GROUP_STATE = ("a settings group's state record: the raw choice is drawn as the card's `on` "
                "segment, follows and explicit by the mode preview's 'what is kept', the URL as "
                "its own field")
+#: The UX fork's step 11c: a network's card draws its choice (which links its foot offers, and
+#: Override where it inherits), so only the mode's two and the URL stay undrawn there.
+CARD_STATE = ("a settings group's state record on its card: follows and explicit are drawn by "
+              "the mode preview's 'what is kept', the URL as its own field")
 INSTALL_CARD = ("the whole card record handed to the Replace form, which reads `spec`, `name` "
                 "and the id; these are drawn by `_install_card.html` on the card's own route")
 RECORDS_CARD = ("the whole records card handed to the Replace form, which reads only the "
@@ -290,7 +294,7 @@ UNDRAWN = {
     "GET /v2/netbox": [
         ("at_iso", "the age of the integrations reader's value: drawn on Settings › "
                    "Installation; the NetBox page's badge shows no age")],
-    "GET /v2/settings": [("choice explicit follows url", GROUP_STATE)],
+    "GET /v2/settings": [("explicit follows url", CARD_STATE)],
     "GET /v2/settings/installation": [
         ("built", "a list equal to every tab, left from when some tabs were unbuilt; nothing "
                   "reads it"),
@@ -327,9 +331,9 @@ UNDRAWN = {
         ("config loaded record_unreadable stale steps stores test test_unreadable version",
          RECORDS_CARD)],
     "GET /v2/settings/network/<list_name>": [
-        ("choice explicit follows url", GROUP_STATE)],
+        ("explicit follows url", CARD_STATE)],
     "GET /v2/settings/network/<list_name>/group/<group>": [
-        ("choice explicit follows url", GROUP_STATE)],
+        ("explicit follows url", CARD_STATE)],
     "GET /v2/settings/network/<list_name>/group/<group>/switch": [
         ("before", "the whole before-state record: the template draws `from`, and Python words "
                    "the gate from it"),
@@ -419,7 +423,9 @@ UNDRAWN = {
 #: seconds and the older-lines link's range, carried and drawn in other forms.
 #: -1 2026-12-04: the UX fork's step 11a (C4452), Settings' side menu holds the picker, so the
 #: mode banner's network view no longer carries board H's model.
-UNDRAWN_CEILING = 366
+#: -3 2026-12-05: the UX fork's step 11c (C4452), a network's card draws its choice (the links
+#: its foot offers, Override where it inherits) on Settings' three card routes.
+UNDRAWN_CEILING = 363
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

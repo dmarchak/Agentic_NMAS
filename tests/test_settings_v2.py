@@ -522,7 +522,8 @@ class TestInARealBrowser:
         b.js("window.__notReloaded = 1; return 1")
         # The card's one button first: its switch opens under its line (the UX fork's 11b).
         b.click("#card-grafana .set-fold > summary")
-        b.click('#card-grafana .seg a.seg-btn[href$="to=inherit"]')
+        # Its other choices are links at its foot (11c, board settings-inherited).
+        b.click('#card-grafana .set-other a[data-to="inherit"]')
         b.wait_for("var c=document.getElementById('card-grafana');"
                    f"return c && c.querySelector('.op-confirm') && {SETTLED}", 15)
         assert L.resolve("Branch", "grafana_url")[1] == L.SET_HERE, "a choice saved nothing"

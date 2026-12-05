@@ -19,11 +19,11 @@
     <label for="f-{{ f.key }}">{{ f.label }}</label>
     <div>
       {%- if f.kind == 'switch' %}
-      <select id="f-{{ f.key }}" name="{{ f.key }}"><option value="on"{% if f.value == 'on' %} selected{% endif %}>on</option><option value="off"{% if f.value == 'off' %} selected{% endif %}>off</option></select>
+      <select id="f-{{ f.key }}" name="{{ f.key }}"{% if f.key == focus %} autofocus{% endif %}><option value="on"{% if f.value == 'on' %} selected{% endif %}>on</option><option value="off"{% if f.value == 'off' %} selected{% endif %}>off</option></select>
       {%- elif f.kind == 'json' %}
-      <textarea id="f-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2">{{ f.value }}</textarea>
+      <textarea id="f-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2"{% if f.key == focus %} autofocus{% endif %}>{{ f.value }}</textarea>
       {%- else %}
-      <input id="f-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ f.value }}" autocomplete="off">
+      <input id="f-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ f.value }}" autocomplete="off"{% if f.key == focus %} autofocus{% endif %}>
       {%- endif %}
       {{- setting_desc(f.key) }}
       {%- if f.note %}<span class="set-origin">{{ f.note }}</span>{% elif f.origin == 'inherited from Default' %}<span class="set-origin">from Default's</span>{% endif %}

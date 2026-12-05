@@ -96,10 +96,10 @@ def card(list_name: str, group: str, store: dict = None, default_keys=None) -> d
         keys = [group] + [k for k in store["not_applicable"] if k != group]
         decl = next((store["not_applicable"][k] for k in keys if k in store["not_applicable"]),
                     {})
+    # The card's choices are drawn from its `choice` (the UX fork's step 11c: the other two as
+    # links at its foot, its own as Override where the group inherits).
     return _chip(dict(st, kind=STATE_KIND[st["state"]], fields=_fields(list_name, group, store),
-                      declaration=decl, choices=[{"value": c, "words": L.CHOICE_WORDS[c],
-                                                  "on": c == st["choice"]}
-                                                 for c in L.CHOICES]))
+                      declaration=decl))
 
 
 #: A group set nowhere that runs on its built-in values (`runs_on_builtin`), as its chip says

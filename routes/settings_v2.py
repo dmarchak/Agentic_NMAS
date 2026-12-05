@@ -1286,7 +1286,9 @@ def group_preview(list_name, group):
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
         return _fragment("v2/_settings_refused.html", 409, why=str(exc), list_name=list_name,
                          group=group)
+    # The UX fork's step 11c: Override on one value opens this preview at that field.
     return _fragment("v2/_settings_switch.html", p=plan, list_name=list_name, fields=fields,
+                     focus=(request.args.get("focus") or "").strip(),
                      confirm=preview_confirm.confirm_part(request, "configure"))
 
 

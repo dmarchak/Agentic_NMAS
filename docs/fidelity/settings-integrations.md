@@ -31,4 +31,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Phone (D) | each card's name, answer and button | the same, the from words beside the name, the answer and button under it | **same** |
 
 Templates compared: templates/v2/_settings_card.html, templates/v2/settings.html
-Templates sha256: `c4d44667c2af8da7953dd556cf3a58dc2dc267491d0ac77780f47606a98225e8`
+Compared again 2026-12-05 (C4452 step 11c): an opened card's choice is no longer a row at the top of its body; its values say where they come from with Override, and its other choices are links at its foot (board settings-inherited, its own record docs/fidelity/settings-inherited.md). The line, the answer and the button are unchanged. Compared by that record's shots (Lab-3's Loki and Branch's Grafana opened). Templates sha256 before: `c4d44667c2af8da7953dd556cf3a58dc2dc267491d0ac77780f47606a98225e8`.
+Templates sha256: `05c2ae4ecffeb90e9e54142e918e7952b2a828814a04dabc1f3b64689d49db4c`

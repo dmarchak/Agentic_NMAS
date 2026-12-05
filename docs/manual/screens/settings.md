@@ -77,7 +77,7 @@ list.
 - **What AI may send** (Network tab): the network's AI data classes, each with its state (see [What AI may send](#ai-classes)).
 - **SDN controllers** (Integrations tab): the network's own controller connections, on their
   own card, never inherited from Default (see [SDN controllers](#sdn-controllers)).
-- **Each group's own choice**: inherit from Default, its own, or not applicable. Choosing another opens that switch's preview in place of the card; nothing is saved by the choice itself. A group not configured has **Configure <group>…**, which takes its values in the card; a group that is its own takes its fields in place, with **Save** and **Test** (see [Save a card](settings-switch#save) and [Test a connection](settings-switch#test)).
+- **Each group's own choice**: inherit from Default, its own, or not applicable. The card says which; a value the network takes from Default says **from Default** where it is drawn, with **Override** beside it, and the group's other choices are links at the card's foot (**Inherit from Default…**, **Set its own…**, **Not applicable…**). **Override** makes the whole group the network's own, starting from Default's values, and opens its preview at the value pressed; each link opens that switch's preview in place of the card, and nothing is saved by the choice itself. A group not configured has **Configure <group>…**, which takes its values in the card; a group that is its own takes its fields in place, with **Save** and **Test** (see [Save a card](settings-switch#save) and [Test a connection](settings-switch#test)).
 
 ## A deleted network's page {#deleted}
 

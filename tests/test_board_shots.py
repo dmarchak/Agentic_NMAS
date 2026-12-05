@@ -4809,3 +4809,52 @@ def test_settings_integrations(networks):  # noqa: F811
                          ".checkVisibility()")
     # Its fields are hidden until Fix is pressed, then shown with Close.
     assert (shut, shown) == (True, True)
+
+
+def test_settings_inherited(networks):  # noqa: F811
+    """Board settings-inherited (the UX fork's step 11c, docs/boards/settings-inherited.html):
+    Lab-3's Loki, every value Default's, opened, at 1280 and phone width (A, D); Override
+    pressed on its URL, the switch to its own previewed with that field focused (B); Branch's
+    own Grafana opened, its other choices links (C)."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    opened = "!!document.querySelector('#card-loki .set-fold')"
+
+    def open_loki(b):
+        b.js("document.querySelector('#card-loki .set-fold > summary').click()")
+
+    def override(b):
+        open_loki(b)
+        b.js("document.querySelector('#card-loki a.set-over[href*=\"focus=loki_url\"]').click()")
+        b.wait_for("var c = document.getElementById('card-loki');"
+                   "return !!c && c.className.indexOf('op-card') >= 0 &&"
+                   " !document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')", 15)
+
+    def open_grafana(b):
+        b.js("document.querySelector('#card-grafana .set-fold > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-inherited", "settings-inherited.html",
+               lambda w: "/v2/settings/network/Lab-3?tab=integrations", served,
+               settled=opened, act=open_loki)
+        _shoot("settings-inherited-override", None,
+               lambda w: "/v2/settings/network/Lab-3?tab=integrations", served,
+               widths=((1280, 1.0),), settled=opened, act=override)
+        _shoot("settings-inherited-own", None,
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served,
+               widths=((1280, 1.0),), act=open_grafana)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Lab-3?tab=integrations"))
+            override(b)
+            focused = b.js("return document.activeElement && document.activeElement.id")
+            wide = b.js("var f = document.activeElement.getBoundingClientRect(),"
+                        " p = document.activeElement.closest('.op-part > div')"
+                        ".getBoundingClientRect(); return [f.width, p.width]")
+    # Override opens the switch to its own with the value pressed ready to type, the field as
+    # wide as its part's column (under the side menu it was a few characters wide).
+    assert focused == "f-loki_url", focused
+    assert wide[0] >= 0.9 * wide[1], wide
