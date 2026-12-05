@@ -35,6 +35,19 @@ naming why.
 
 ## Timeline {#timeline}
 
+The page is named **Activity** in the sidebar and its heading. It opens on **Last 14 days**: a
+bar for each day in your time zone, today last, its height the records the timeline holds for
+that day and, red at its foot, the part that went wrong (a deploy that rolled back, a restart
+that crashed, a heal that failed or was interrupted: the same rule that draws a row's kind red
+below). The bars count every kind, device and person; the filters narrow the list, not the
+bars. Hover a bar, or tab to it, for its day and counts. A bar opens the list at the end of its
+day, keeping the filters (the same as **Jump to** that day), and stays marked while the list
+starts there; **Back to the newest** returns. Mercury counts the last 14 days in the
+background, every 5 minutes and at once when an operation records something, and the card says
+how long ago ("counted 2 min ago"); until the first count it says so and draws no bars. A
+network with more records in 14 days than one count reads (800) says "at least", and a record
+store that could not be read is named above the bars, never drawn as a shorter bar.
+
 Every record the tool keeps, across every device, newest first, for the time you choose (7 days
 by default). It also holds the records that belong to no one device: a commit to the monitoring
 profile or the templates, a Save all configs' fleet snapshot decision (earned, denied with why, or not

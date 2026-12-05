@@ -475,6 +475,28 @@ IDENTITY_KINDS = (("host-shell", "host login"), ("none", "not verified"),
 ESTABLISHED = ("access", "policy")
 
 
+#: The kinds whose failure is a mark on the row (a stopped or failed run), not its outcome.
+_MARKED_KINDS = ("rotation", "persist", "onboarding", "reload")
+
+
+def failed(e: dict) -> bool:
+    """Whether a timeline row records something that went wrong: its kind's badge is drawn red
+    on the row (_timeline.html) and its hour counts as failed on Activity's bars (the UX fork's
+    step 12b). One rule for both, so a bar's red and the rows under it never disagree."""
+    kind, outcome, marks = e.get("kind"), e.get("outcome") or "", e.get("marks") or []
+    return bool(
+        (kind == "receipt" and outcome and outcome != "deployed")
+        or (kind in _MARKED_KINDS and ("failed" in marks or "stopped" in marks))
+        or (kind == "restart" and outcome == "crash")
+        or (kind == "update" and outcome and outcome not in ("confirmed", "done", "ok"))
+        or (kind == "breakglass" and outcome == "not_intact")
+        or (kind == "netbox" and outcome in ("failed", "partial"))
+        or (kind == "grafana" and outcome == "failed")
+        or (kind == "ai_call" and outcome and outcome != "ok")
+        or (kind == "ai_read" and outcome in ("refused", "failed"))
+        or (kind == "heal" and outcome in ("rolled_back", "failed", "interrupted")))
+
+
 def identity(events) -> dict:
     """The 7.5 line for the commits in *events* (the window the filters draw): ``{commits,
     verified, policy, others: [(words, n)], unverified}``. *verified* counts sign-ins,

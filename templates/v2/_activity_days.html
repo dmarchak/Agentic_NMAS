@@ -1,0 +1,45 @@
+{%- from "v2/_macros.html" import icon, stamp, not_read_yet -%}
+{#- Activity's bars (the UX fork's step 12b; board activity-days, docs/boards/activity-days.html
+    A to D): a bar per day of the last 14 in the viewer's zone, the records the timeline holds
+    and, red at its foot, the part that went wrong (history_sources.failed, the rule that draws
+    a row's badge red). Every kind, device and person: the filters narrow the list, not the
+    bars. A bar opens the list at the end of its day (`on`, Jump to's own field), keeping the
+    filters. The counts are the activity-days reader's held value (modules/readers/
+    activity_days.py), drawn at once with its age; redrawn when it stores a new one. -#}
+{%- set keep = dict(f.keep or []) -%}
+<section class="card act-days" id="act-days" aria-labelledby="act-days-h" hx-disinherit="*"
+         hx-get="{{ url_for('v2.history_page', **keep) }}" hx-select="#act-days"
+         hx-trigger="nmas:activity_days from:body" hx-swap="outerHTML">
+  {%- set total = days.bars | sum(attribute='records') %}
+  {%- set bad = days.bars | sum(attribute='failed') %}
+  <div class="act-head"><h2 id="act-days-h">Last 14 days</h2>
+    {%- if days.bars %}<span class="muted small" data-act-total>{% if not days.complete %}at least {% endif %}{{ total }} record{{ 's' if total != 1 }}{% if bad %}, {{ bad }} went wrong{% endif %}</span>{% endif %}
+    {%- if days_at %}<span class="muted small act-age">counted {{ stamp(days_at) }}</span>{% endif %}</div>
+  {%- if days_why and not days.bars %}
+  {{ not_read_yet('The last 14 days', every='5 minutes', plural=True) }}
+  {%- elif days.error %}
+  <div class="notice notice-warn">{{ icon('warn') }}<p>The last 14 days could not be counted: {{ days.error }}.</p></div>
+  {%- else %}
+  {%- for e in days.errors %}
+  <div class="notice notice-warn">{{ icon('warn') }}<p>{{ e }}: the bars below lack it, which is not the same as nothing having happened.</p></div>
+  {%- endfor %}
+  {%- if not days.complete %}
+  <p class="muted small act-cut">More records than one count reads: each bar is at least its height.</p>
+  {%- endif %}
+  <div class="act-bars" role="list">
+    {%- for b in days.bars %}
+    {%- set hi = ((b.records / days.top) * 100) | round(1) if days.top else 0 %}
+    {%- set lo = ((b.failed / days.top) * 100) | round(1) if days.top else 0 %}
+    {%- set words = b.day ~ ': ' ~ ('nothing recorded' if not b.records else (b.records ~ ' record' ~ ('s' if b.records != 1 else '') ~ ((', ' ~ b.failed ~ ' went wrong') if b.failed else ''))) %}
+    <a class="act-bar{% if b.day == f.on %} on{% endif %}" role="listitem" data-day="{{ b.day }}" href="{{ url_for('v2.history_page', **dict(keep, on=b.day)) }}" title="{{ words }}" aria-label="{{ words }}"{% if b.day == f.on %} aria-current="date"{% endif %}>
+      <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true">
+        {%- if b.records %}<rect class="act-n" x="0" y="{{ 100 - hi }}" width="10" height="{{ hi }}"></rect>{% else %}<rect class="act-zero" x="0" y="98" width="10" height="2"></rect>{% endif %}
+        {%- if b.failed %}<rect class="act-bad" x="0" y="{{ 100 - lo }}" width="10" height="{{ lo }}"></rect>{% endif %}
+      </svg>
+      <span class="act-day">{{ 'Today' if loop.last else b.day[8:] | int }}</span>
+    </a>
+    {%- endfor %}
+  </div>
+  <p class="act-key small muted"><span class="act-sw act-sw-n"></span>records <span class="act-sw act-sw-bad"></span>went wrong (a deploy rolled back, a restart that crashed, a heal that failed…) · a bar opens the list at the end of that day</p>
+  {%- endif %}
+</section>

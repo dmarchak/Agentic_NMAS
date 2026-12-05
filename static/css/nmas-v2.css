@@ -1568,6 +1568,31 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 /* The kinds one click away (the operator's walk, 2026-10-18, B): wraps at phone width, never
    a horizontal scroll. */
 .seg.hist-quick { flex-wrap: wrap; max-width: 100%; margin: 0 0 12px; }
+/* The UX fork's step 12b (board activity-days): Activity's bars, a day each over the last 14,
+   the part that went wrong red at its foot; a bar opens the list at its day. */
+.act-days { margin: 0 0 12px; }
+.act-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.act-head h2 { margin: 0; font-size: 15px; }
+.act-age { margin-left: auto; }
+.act-bars { display: flex; align-items: stretch; gap: 6px; }
+.act-bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink-3); border-radius: 4px; padding: 2px; }
+.act-bar svg { display: block; width: 100%; height: 88px; border-bottom: 1px solid var(--line); }
+.act-bar:hover, .act-bar:focus-visible { background: var(--accent-soft); }
+.act-bar.on { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--accent); }
+.act-n { fill: var(--accent); opacity: .55; }
+.act-bad { fill: var(--danger); }
+.act-zero { fill: var(--line); }
+.act-day { font-size: 11px; text-align: center; white-space: nowrap; }
+.act-key { margin: 8px 0 0; }
+.act-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 8px; }
+.act-sw:first-child { margin-left: 0; }
+.act-sw-n { background: var(--accent); opacity: .55; }
+.act-sw-bad { background: var(--danger); }
+@media (max-width: 700px) {
+  .act-bars { gap: 3px; }
+  .act-bar svg { height: 64px; }
+  .act-bar:nth-child(even):not(:last-child) .act-day { visibility: hidden; }
+}
 .hist-head, .hist-sum { display: grid; gap: 12px; align-items: baseline; grid-template-columns: var(--cols); }
 .hist-head { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 8px 0;
   border-bottom: 1px solid var(--line); }

@@ -852,7 +852,9 @@ class TestTheShippedScripts:
         # turn on each announced step, routes/assistant_v2.turn; heard below).
         # +1 2026-12-04: fleet_charts (the UX fork's step 10a: Monitoring › Overview redraws
         # when the fleet-charts reader stores a new answer; heard above).
-        assert len(keys) == 62
+        # +1 2026-12-05: activity_days (the UX fork's step 12b: Activity's bars redraw when the
+        # activity-days reader stores a new count; heard above).
+        assert len(keys) == 63
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

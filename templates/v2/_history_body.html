@@ -2,7 +2,7 @@
 {#- History's page body (board D; its Query tab, C667), drawn by history.html and by logs.html (History › Query › Syslog by device, which the sidebar's Logs also draws). -#}
 <div class="page-head">
   <div class="page-title">
-    <h1>History {{ info('history') }}</h1>
+    <h1>Activity {{ info('history') }}</h1>
     <p class="sub">{{ ref.name }}: what happened to the network and its devices, and when.</p>
   </div>
 </div>
@@ -24,6 +24,7 @@
 <div class="tab-body">
 {%- if tab == 'timeline' %}
 <p class="tab-help">{{ info('history', 'timeline', 'About the timeline') }}</p>
+{% include "v2/_activity_days.html" %}
 {#- Board D (signed off 2026-10-03): every filter in the address, so a view is a link. -#}
 <form class="dev-filters" method="get" action="{{ url_for('v2.history_page') }}">
   <label class="hist-filter"><span class="muted small">Device</span>

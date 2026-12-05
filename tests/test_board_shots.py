@@ -4918,3 +4918,79 @@ def test_map_canvas(tmp_path, monkeypatch):
     assert top <= 60 and bottom >= height - 2, open_
     assert drawer and outlined, open_
     assert (shut, before, shown) == (False, False, True)
+
+
+def test_activity_days(tmp_path, monkeypatch):
+    """Board activity-days (the UX fork's step 12b, docs/boards/activity-days.html): Activity
+    at 1280 with its bars over the last 14 days (A), a bar pressed (B) and the phone (D). The
+    timeline is three planted rows through the timeline's own row building
+    (`history_sources._event`, `_kept`); the bars are the activity-days reader's count of
+    them, held, through its own `count`."""
+    import datetime as dt
+    import types
+
+    from modules import history_sources as HS
+    from modules.readers import activity_days as AD
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    now = time.time()
+    rows = [HS._event(now - 3600 * 2, "golden", "Saved config recorded (capture)", ["r2"],
+                      who="ana@example.invalid", outcome="ok"),
+            HS._event(now - 86400, "receipt", "Deploy · 4 lines", ["r6"],
+                      who="ana@example.invalid", outcome="rolled_back"),
+            HS._event(now - 86400 * 3, "intent", "Intent: Gi3 description", ["r4"],
+                      who="ana@example.invalid")]
+    rows += [HS._event(now - 86400 * d - 600 * i, "golden", "Saved config recorded (capture)",
+                       ["r2"], who="ana@example.invalid") for d in (4, 6, 9) for i in range(d)]
+
+    def timeline(ref, **kw):
+        before = kw.get("before")
+        events, people, counts = HS._kept({"planted": {"events": rows}},
+                                          {"since": None,
+                                           "until": before[0] if before else None},
+                                          "", "", set(), False, "", before, None)
+        return {"events": events, "errors": [], "unborn": [], "limit": 50,
+                "total": len(events), "unreached": [], "more": False, "next": "",
+                "people": people, "counts": counts, "identity": HS.identity(events)}
+    held = {"lists": {"lab": AD.count({"events": rows}, now)}}
+    monkeypatch.setattr("modules.nsot.listref.network_id", lambda name: str(name).lower())
+    real = __import__("modules.device_page", fromlist=["_cached"])._cached
+    monkeypatch.setattr("modules.device_page._cached",
+                        lambda r, n="": (held, HS.iso(now - 120), "") if r == AD.NAME
+                        else real(r, n))
+    monkeypatch.setattr(HS, "timeline", timeline)
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    ref = types.SimpleNamespace(name="Lab", repo_dir=str(tmp_path / "lab" / "config_repo"),
+                                data_dir=str(tmp_path / "lab"),
+                                csv_path=str(tmp_path / "lab" / "devices.csv"))
+    monkeypatch.setattr("modules.nsot.listref.active", lambda: ref)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda *a, **k: [{"hostname": "r2"}, {"hostname": "r4"},
+                                         {"hostname": "r6"}])
+    import app as A
+
+    yesterday = dt.date.fromtimestamp(now - 86400).isoformat()
+    with browser.Served(A.app) as served:
+        _shoot("activity-days", "activity-days.html", lambda w: "/v2/history", served)
+        _shoot("activity-days-pressed", None, lambda w: f"/v2/history?on={yesterday}", served,
+               widths=((1280, 1.0),))
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/history"))
+            got = b.js("var bars = document.querySelectorAll('.act-bar'),"
+                       " r = [...bars].map(a => a.getBoundingClientRect());"
+                       " return [bars.length, Math.min(...r.map(x => x.width)),"
+                       " r.every(x => Math.abs(x.top - r[0].top) < 1),"
+                       " document.querySelectorAll('.act-bad').length]")
+            b.js("document.querySelector('.act-bar[data-day=\"%s\"]').click()" % yesterday)
+            b.wait_for("return location.search.indexOf('on=%s') >= 0" % yesterday, 10)
+            marked = b.js("return [...document.querySelectorAll('.act-bar.on')]"
+                          ".map(a => a.dataset.day)")
+    # Fourteen bars in one row, each wide enough to press, one with a red foot; a bar pressed
+    # opens the list at its day, and that bar is the one marked.
+    assert got[0] == 14 and got[1] >= 24 and got[2] is True and got[3] == 1, got
+    assert marked == [yesterday], marked

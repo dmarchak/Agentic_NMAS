@@ -141,7 +141,10 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # 12a: the Map as a canvas, everything floating over it, board map-canvas
               # (docs/boards/map-canvas.html, self-signed 2026-12-05); topology.md keeps the
               # regions this board does not redraw.
-              "_topology_map.html": "map-canvas.md"}
+              "_topology_map.html": "map-canvas.md",
+              # 12b: Activity's bars over the last 14 days, board activity-days
+              # (docs/boards/activity-days.html, self-signed 2026-12-05).
+              "_activity_days.html": "activity-days.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

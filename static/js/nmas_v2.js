@@ -55,6 +55,8 @@
               'coverage_reporting',
               // Monitoring › Overview's charts: the fleet-charts reader stored its answers.
               'fleet_charts',
+              // Activity's bars: the activity-days reader stored its counts.
+              'activity_days',
               // A held device's operation reached its next step: a running card redraws its
               // stepper (C370).
               'device_progress',
@@ -1765,6 +1767,7 @@
   function relayRecords() { relay('records'); }
   function relayCoverageReporting() { relay('coverage_reporting'); }
   function relayFleetCharts() { relay('fleet_charts'); }
+  function relayActivityDays() { relay('activity_days'); }
   function relayAlerts() { relay('alerts'); }
   function relayDrift() { relay('drift'); }
   function relayReads() { relay('reads'); }
@@ -2073,6 +2076,7 @@
     NMAS.subscribe('records', 'v2Records', relayRecords);
     NMAS.subscribe('coverage_reporting', 'v2CoverageReporting', relayCoverageReporting);
     NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
+    NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);
     NMAS.subscribe('drift', 'v2Drift', relayDrift);
     NMAS.subscribe('reads', 'v2Reads', relayReads);

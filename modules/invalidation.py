@@ -126,6 +126,9 @@ VOCABULARY = {
     "coverage_reporting": "when each device's monitoring data last arrived, as the coverage-reporting reader last stored it (Coverage's not-reporting cells)",
     "fleet_charts": "the fleet's top CPU, interface errors and traffic over each Overview "
                     "range, as the fleet-charts reader last stored them (Monitoring › Overview)",
+    "activity_days": "how many records each network's timeline holds for each hour of the "
+                     "last 14 days, as the activity-days reader last stored them (Activity's "
+                     "bars)",
     "ci_verdict": "the running commit's CI verdict, as the ci-verdict reader last stored it",
     "scheduled_jobs": "each scheduled workflow's newest scheduled runs, as the scheduled-jobs "
                       "reader last stored them",

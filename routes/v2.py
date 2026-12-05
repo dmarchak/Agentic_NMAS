@@ -1068,6 +1068,12 @@ def _history_ctx(request) -> dict:
         members = _history_members(ref)
         ctx["devices"] = members or []
         ctx["h"] = _history_timeline(ref, f, members)
+        # The UX fork's step 12b: the bars over the last 14 days, the activity-days reader's
+        # held counts in the viewer's days (board activity-days).
+        from modules.device_page import _cached
+        from modules.readers import activity_days
+        value, ctx["days_at"], ctx["days_why"] = _cached(activity_days.NAME)
+        ctx["days"] = activity_days.days(value, ref.name, viewer_zone())
     elif tab == "query":
         from modules import history_query
         ctx["lib"] = history_query.library(ref.name)

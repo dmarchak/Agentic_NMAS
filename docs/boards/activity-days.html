@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Activity days board</title>
+<!-- Board for the UX fork's step 12, slice 12b (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Activity (was History): when
+     things happened is a shape, so draw it ... A history is read by time, so the best layout
+     is a bar per day (changes, with failures in red) that filters the list when clicked.").
+     A, Activity at 1280: the heading, a bar per day for the last 14 days in the viewer's zone
+     (records, the part that went wrong red), the count's age, then today's filters and the
+     list; B, a bar pressed: the list starts at the end of that day, the bar marked, "Back to
+     the newest"; C, the states: a count cut short ("at least"), a store that could not be
+     read, and not counted yet; D, the phone: the bars across the width, a day's label every
+     other bar. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+h2{font-size:22px;margin:0 0 2px}.sub{color:var(--ink-2);font-size:13px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.head{display:flex;align-items:baseline;gap:10px;font-size:13px;margin-bottom:8px}
+.head b{font-size:14px}.age{color:var(--ink-3);font-size:12px;margin-left:auto}
+.bars{display:flex;align-items:flex-end;gap:6px;height:92px;border-bottom:1px solid var(--line)}
+.d{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;border-radius:3px 3px 0 0;cursor:pointer}
+.d i{display:block;background:#8FB3CF}.d i.bad{background:var(--danger)}
+.d.on{outline:2px solid var(--accent);outline-offset:2px}
+.d.zero{justify-content:flex-end}.d.zero i{height:2px;background:var(--line)}
+.lbl{display:flex;gap:6px;font-size:11px;color:var(--ink-3);margin-top:4px}.lbl span{flex:1;text-align:center}
+.key{font-size:12px;color:var(--ink-2);margin-top:8px}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 8px}
+.filters{display:flex;gap:10px;align-items:end;font-size:12.5px;flex-wrap:wrap}
+.f{display:flex;flex-direction:column;gap:2px}.f span{color:var(--ink-3);font-size:11.5px}
+.sel{border:1px solid var(--line);border-radius:6px;padding:3px 8px;min-width:120px;background:#fff}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:8px}.seg span{padding:3px 10px;border-right:1px solid var(--line);font-size:12.5px}.seg span:last-child{border:0}.seg .on{background:var(--accent-soft);color:var(--accent)}
+.row{display:grid;grid-template-columns:150px 110px 110px 1fr 120px;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.k{border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line);justify-self:start}
+.k.bad{color:var(--danger);background:#FDECEA}
+.muted{color:var(--ink-3)}
+.note{font-size:12.5px;padding:6px 10px;border-radius:6px;margin-bottom:6px}
+.n-warn{background:#FFF4DD;color:#5b3d00}.n-muted{background:#EEF0F2;color:var(--ink-2)}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Activity: a bar per day over the last 14 days (the UX fork, step 12b)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board activity-days"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. Activity at 1280: the bars lead, then the filters and the list as today</b></div>
+<div class="art">
+  <h2>Activity</h2>
+  <p class="sub">Lab: what happened to the network and its devices, and when.</p>
+  <div class="card">
+    <div class="head"><b>Last 14 days</b><span class="muted">41 records, 3 went wrong</span><span class="age">counted 2 min ago</span></div>
+    <div class="bars">
+      <div class="d" title="Nov 22: 2 records"><i style="height:10px"></i></div>
+      <div class="d" title="Nov 23: 5 records"><i style="height:25px"></i></div>
+      <div class="d zero" title="Nov 24: nothing"><i></i></div>
+      <div class="d" title="Nov 25: 3 records"><i style="height:15px"></i></div>
+      <div class="d" title="Nov 26: 9 records, 1 went wrong"><i class="bad" style="height:5px"></i><i style="height:40px"></i></div>
+      <div class="d" title="Nov 27: 4 records"><i style="height:20px"></i></div>
+      <div class="d zero"><i></i></div>
+      <div class="d zero"><i></i></div>
+      <div class="d" title="Nov 30: 2 records"><i style="height:10px"></i></div>
+      <div class="d" title="Dec 1: 6 records"><i style="height:30px"></i></div>
+      <div class="d" title="Dec 2: 1 record"><i style="height:5px"></i></div>
+      <div class="d" title="Dec 3: 3 records"><i style="height:15px"></i></div>
+      <div class="d" title="Dec 4: 4 records, 2 went wrong"><i class="bad" style="height:10px"></i><i style="height:10px"></i></div>
+      <div class="d" title="Today: 2 records"><i style="height:10px"></i></div>
+    </div>
+    <div class="lbl"><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>1</span><span>2</span><span>3</span><span>4</span><span>Today</span></div>
+    <div class="key"><span class="sw" style="background:#8FB3CF"></span>records <span class="sw" style="background:var(--danger)"></span>went wrong (a deploy rolled back, a restart that crashed, a heal that failed…) · a bar opens the list at that day</div>
+  </div>
+  <div class="callout">The bars are every kind, every device and every person: the filters below narrow the list, not the bars. A bar's count is on hover and in its words for a screen reader.</div>
+  <div class="filters"><div class="f"><span>Device</span><span class="sel">Any device, and the fleet</span></div><div class="f"><span>Person</span><span class="sel">Anyone</span></div><div class="f"><span>Kind</span><span class="sel">Every kind</span></div><div class="f"><span>Since</span><span class="sel">Last 7 days</span></div><div class="f"><span>Jump to</span><span class="sel">mm/dd/yyyy</span></div><span class="btn">Show</span></div>
+  <div class="seg"><span class="on">All</span><span>Goldens</span><span>Deploys</span><span>Intent</span><span>Restarts</span></div>
+  <div class="card" style="margin-top:10px">
+    <div class="row muted"><span>When</span><span>Kind</span><span>Device</span><span>What</span><span>Who</span></div>
+    <div class="row"><span>Today 14:02</span><span class="k">golden</span><span>r2</span><span>Saved running config</span><span>Ana</span></div>
+    <div class="row"><span>Today 09:15</span><span class="k">intent</span><span>r4</span><span>Intent: Gi3 description</span><span>Ana</span></div>
+    <div class="row"><span>Dec 4 22:40</span><span class="k bad">deploy</span><span>r6</span><span>Deploy · 4 lines · rolled back</span><span>Ana</span></div>
+  </div>
+</div>
+
+<div class="artlabel"><b>B. A bar pressed (Dec 4): the list starts at the end of that day</b></div>
+<div class="art">
+  <div class="card">
+    <div class="head"><b>Last 14 days</b><span class="muted">41 records, 3 went wrong</span><span class="age">counted 2 min ago</span></div>
+    <div class="bars">
+      <div class="d"><i style="height:10px"></i></div><div class="d"><i style="height:25px"></i></div><div class="d zero"><i></i></div><div class="d"><i style="height:15px"></i></div><div class="d"><i class="bad" style="height:5px"></i><i style="height:40px"></i></div><div class="d"><i style="height:20px"></i></div><div class="d zero"><i></i></div><div class="d zero"><i></i></div><div class="d"><i style="height:10px"></i></div><div class="d"><i style="height:30px"></i></div><div class="d"><i style="height:5px"></i></div><div class="d"><i style="height:15px"></i></div>
+      <div class="d on"><i class="bad" style="height:10px"></i><i style="height:10px"></i></div><div class="d"><i style="height:10px"></i></div>
+    </div>
+    <div class="lbl"><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>1</span><span>2</span><span>3</span><span>4</span><span>Today</span></div>
+  </div>
+  <p class="muted" style="font-size:12.5px">Showing the 50 on or before 2026-12-04 · <a href="#">Back to the newest</a></p>
+  <div class="card">
+    <div class="row"><span>Dec 4 22:40</span><span class="k bad">deploy</span><span>r6</span><span>Deploy · 4 lines · rolled back</span><span>Ana</span></div>
+    <div class="row"><span>Dec 4 21:10</span><span class="k bad">heal</span><span>s2</span><span>Heal: interface shut · failed</span><span>Mercury</span></div>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. The states: cut short, a store unreadable, not counted yet</b></div>
+<div class="art">
+  <div class="card"><div class="head"><b>Last 14 days</b><span class="muted">at least 800 records, 12 went wrong</span><span class="age">counted 1 min ago</span></div>
+  <div class="note n-muted">More records than one count reads: each bar is at least its height.</div></div>
+  <div class="card"><div class="note n-warn">The deploy receipts could not be read: the bars below lack them, which is not the same as nothing having happened.</div></div>
+  <div class="card"><div class="note n-muted">Not counted yet: Mercury counts the last 14 days every 5 minutes, and the bars fill themselves when it has.</div></div>
+</div>
+
+<div class="artlabel"><b>D. The phone (390)</b></div>
+<div class="art phone">
+  <h2>Activity</h2>
+  <div class="card">
+    <div class="head"><b>Last 14 days</b><span class="age">2 min ago</span></div>
+    <div class="bars" style="gap:3px;height:70px">
+      <div class="d"><i style="height:8px"></i></div><div class="d"><i style="height:19px"></i></div><div class="d zero"><i></i></div><div class="d"><i style="height:11px"></i></div><div class="d"><i class="bad" style="height:4px"></i><i style="height:30px"></i></div><div class="d"><i style="height:15px"></i></div><div class="d zero"><i></i></div><div class="d zero"><i></i></div><div class="d"><i style="height:8px"></i></div><div class="d"><i style="height:23px"></i></div><div class="d"><i style="height:4px"></i></div><div class="d"><i style="height:11px"></i></div><div class="d"><i class="bad" style="height:8px"></i><i style="height:8px"></i></div><div class="d"><i style="height:8px"></i></div>
+    </div>
+    <div class="lbl" style="gap:3px"><span>22</span><span></span><span>24</span><span></span><span>26</span><span></span><span>28</span><span></span><span>30</span><span></span><span>2</span><span></span><span>4</span><span></span></div>
+  </div>
+</div>
+</body>
+</html>

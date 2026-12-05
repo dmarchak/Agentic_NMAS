@@ -6296,8 +6296,38 @@ def _home_first_run(client, _lab, _mp):
         mp.undo()
 
 
+def _activity_days(client, _lab, _mp):
+    """Activity's bars (the UX fork's step 12b, C4452): the activity-days reader's count held
+    for the walk's network, an hour of today with four records, one gone wrong, and a store the
+    count could not read; then Activity, which draws each bar and the store's notice. Its
+    patches are undone before the next provider."""
+    import time as _time
+
+    import pytest
+
+    from modules.nsot import listref
+
+    net = listref.active().name          # the network Activity draws (routes/v2._history_ctx)
+    hour = str(int(_time.time() // 3600 * 3600))
+    held = {"lists": {listref.network_id(net): {"hours": {hour: [4, 1]}, "complete": True,
+                             "errors": ["The deploy receipts could not be read"]}}}
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.device_page._cached",
+                   lambda reader, list_name="": (held, "2026-12-05T03:00:00Z", "")
+                   if reader == "activity-days" else (None, None, "not held in this walk"))
+        r = client.get("/v2/history")
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200, r.status_code
+        drawn = html[html.find('id="act-days"'):][:3000]
+        assert html.count('role="listitem" data-day=') == 14, drawn
+        assert "the bars below lack it" in html, drawn
+    finally:
+        mp.undo()
+
+
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
-                   _home_first_run,
+                   _home_first_run, _activity_days,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,
                    _attention_expected, _attention_explain, _attention_heal_analysis,

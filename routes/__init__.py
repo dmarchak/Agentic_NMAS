@@ -118,6 +118,13 @@ def register_blueprints(app) -> list:
         return settings_schema.describe(key)
     app.jinja_env.globals["setting_description"] = setting_description
 
+    # A timeline row that records something going wrong (history_sources.failed): its badge
+    # red on the row, its hour red on Activity's bars (the UX fork's step 12b), one rule.
+    def row_failed(kind, outcome, marks):
+        from modules import history_sources
+        return history_sources.failed({"kind": kind, "outcome": outcome, "marks": marks})
+    app.jinja_env.globals["row_failed"] = row_failed
+
     # The sidebar's destinations and their sub-items (C4452, docs/UX_FORK.md): one table,
     # modules/nav.py, which base.html draws.
     from modules import nav as _nav
