@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### fork-ai-chip
+
+- **Asked (2026-12-03, the night session, before 07:00 UTC):** the UX fork's top bar (C4452, branch
+  `ux/redesign`) folds Live, Integrations, Self-healing Auto and Update into one Status dot as the
+  proposal drew; the proposal folded AI spend in too, but CLAUDE.md's AI cost rule names "the
+  toolbar chip ... never blank", so the fork keeps the AI chip in the bar. **Options:** (a) keep
+  the chip (nothing to approve); (b) fold it into the dot, its 50% and 80% colours on the dot, a
+  CLAUDE.md change shown to you first. **Recommendation:** (a). **Open:** docs/UX_FORK.md step 2.
+
 ### grammar-paths-ratchet
 
 - **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three

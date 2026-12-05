@@ -1,4 +1,79 @@
-# Handoff: the operator's walk done, the cost diet, the AI's reads by each device's grammar (2026-11-30, 02:30 Denver)
+# Handoff: the UX fork, steps 5 to 9a (2026-12-04, 02:30 Denver)
+
+## The session of 2026-12-04 (UTC): the UX fork, read this first
+
+- **The operator's order:** "Approve all, but implement as a fork. The final product will be
+  assessed as to whether it joins main or is left out" (on the interface proposal). The work is
+  on branch `ux/redesign` only, worked in the worktree `<home>/nmas-worktrees/overnight-gui`;
+  nothing on it is deployed, and main is unchanged by it. The plan and its state:
+  docs/UX_FORK.md on that branch (13 steps).
+- **Landed on the fork, each gated and pushed:** steps 1 to 3 (78524c3a), step 4's Details
+  (762ada83), step 5a, Mercury's own health on Settings › System health (b0c96c19), steps 5b
+  to 6 (6f693312), steps 7 and 8 (584ec604), step 9a (15bd0433).
+- **Steps 7 and 8 (584ec604):** a device's page opens on its health header and five tabs, with
+  the command bar; operations open over the page; Intent is drawn by section, each value
+  editable in place for a person who may edit; the interface table's State column is an Admin
+  switch (Up or Shut, each a plan); a changes tray gathers the section edits (up to 32) and
+  builds one plan from them (intent edit, then deploy), previewed and confirmed as every plan
+  is. 8b needed no code: the header's Config tile already states the Intent check's answer
+  (STANDING_APPROVAL_LOG).
+- **Step 9a (15bd0433):** an incident's card draws its lifecycle as a progress rail under its
+  title (board incident-rail): the stages it needed, done, current, failed or still to come.
+  The stages are the lifecycle's own, not the proposal's five, so the rail and the Timeline
+  name one set.
+- **Main:** C4453's measured cause (the Cisco VPN, `cscotun0`, drops containers' bridged
+  traffic; with it off the harness passes) recorded in the register, this commit. Until buildx
+  is installed, gate with the VPN disconnected.
+- **Waiting on the operator:** fork-ai-chip (OPERATOR.md): the proposal folded the AI chip into
+  Status, and CLAUDE.md's AI cost rule keeps it in the bar; the fork keeps it until answered.
+- **Next on the fork:** 9b (the queue beside the case) and 9c (Incidents › Self-healing as one
+  control panel), surveyed in `<home>/Documents/nmas-reports/ux-fork-2026-12-03/step9-survey.md`;
+  then steps 10 to 13 (docs/UX_FORK.md). The worktree is clean at 15bd0433.
+- **The host, read 08:36 UTC (01:36 Denver), via LAN:** Needs attention's held page for
+  Default: 11 rows, all warnings, no CRITICAL row; scheduled jobs: none failing. Nothing was
+  deployed this session.
+
+# Earlier: the UX fork, steps 1 to 4 (2026-12-03, 02:30 Denver)
+
+## The session of 2026-12-03 (UTC): the UX fork
+
+- **The operator's order:** "Approve all, but implement as a fork. The final product will be
+  assessed as to whether it joins main or is left out" (on the interface proposal). The work is
+  on branch `ux/redesign` only, worked in the worktree `<home>/nmas-worktrees/overnight-gui`;
+  nothing on it is deployed, and main is unchanged by it. The plan and its state:
+  docs/UX_FORK.md on that branch (13 steps).
+- **Done on the fork:** step 1 (the sidebar's nine destinations, a destination's pages beneath
+  it), step 2 (the top bar: one Status menu, the theme under your name), step 3 (the words,
+  batches 1 to 4: Remove lines, Accept new host key, emergency access backup, saved config,
+  Save all configs, Start intent from saved config, fleet snapshot, shared settings, Save
+  running config), and step 4 part 1 (the ten operation cards' Operands and Checks under one
+  Details, open while a check fails). Stored data, commit trailers, the AI's prompts and the
+  lab tooling keep the old words by design; the words change only where a person reads them.
+  Readers and Needs attention's renames come with step 5.
+- **Nothing of the fork is pushed yet: the local gate cannot pass on the laptop tonight
+  (C4453).** Steps 1 to 3 are STAGED in the worktree as one commit (message
+  `<home>/Documents/nmas-reports/ux-fork-2026-12-03/msg13.txt`, first line "C4452 fork steps 1 to 3: the sidebar's nine
+  destinations, the Status menu, the proposal's words"); its second gate passed the suite and
+  all 418 browser tests, then refused at the container harness step: the laptop's Docker has
+  no buildx, so the harness's apptest image rebuilds on every run, and that build cannot reach
+  PyPI (containers' name lookups hang). Step 4 part 1 is UNSTAGED on top (its message `msg4.txt` beside it), tested: its
+  aimed tests and the cards' browser tests pass, and its control fails exactly the two aimed
+  tests. Step 4's next part is surveyed in `step4-part2-survey.md` beside the messages: none of
+  the 15 remaining cards fits the macro as it stands. The worktree `fork-index` holds an
+  earlier stage of the same staged set; remove it once the fork's commit lands. To resume: fix the laptop's Docker (C4453 is
+  yours: buildx and containers' DNS), gate the staged set, then `git add -A`, the aimed tests
+  (tests/test_op_details.py and the seven card test files the message names), and gate step 4.
+- **A correction to the proposal:** its "Re-key → Change credentials" misread the action (Re-key
+  keeps a device's new SSH host key; changing a credential is Rotate). The fork names it
+  "Accept new host key"; the operator's assessment can overrule it.
+- **Waiting on the operator:** fork-ai-chip (OPERATOR.md): the proposal folded the AI chip into
+  Status, and CLAUDE.md's AI cost rule keeps it in the bar; the fork keeps it until answered.
+- **Next on the fork:** step 4's later parts (the cards with Checks and no Operands, then
+  incidents' and refusals' evidence), then step 5.
+- **The host, read 08:08 UTC (01:08 Denver):** Needs attention's held page for Default: 15 rows,
+  all warnings, no CRITICAL row; scheduled jobs: none failing. Nothing was deployed this session.
+
+# Earlier: the operator's walk done, the cost diet, the AI's reads by each device's grammar (2026-11-30, 02:30 Denver)
 
 ## The session of 2026-11-29 18:19 UTC to 2026-11-30 09:30 UTC: read this first
 
