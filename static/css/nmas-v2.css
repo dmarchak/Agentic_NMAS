@@ -3026,6 +3026,50 @@ a.topo-ent:hover { background: var(--hover); }
 .topo-sheet { display: none; }
 .topo-foot { margin: 0; }
 .topo-link { font-size: 12.5px; }
+/* The UX fork's step 12a (board map-canvas): a drawn map fills the page and everything else
+   floats over it. The legend and how to move the map are ? (a popover), the drawing's settings
+   are View, the zoom and the minimap sit in the map's bottom corners, and what needs attention is
+   a drawer at the right that closes (`topo-drawer-t`, kept as the person left it). The phone
+   keeps its tabs (below). */
+.topo-helpform { flex-direction: column; align-items: flex-start; gap: 8px; width: min(440px, calc(100vw - 32px)); }
+.topo-helpform .topo-legend { border-top: 0; padding: 0; }
+.topo-helpform .topo-how, .topo-helpform p { margin: 0; }
+.topo-mini-view { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 2;
+  vector-effect: non-scaling-stroke; }
+.topo-drawer-t > summary { list-style: none; cursor: pointer; }
+.topo-drawer-t > summary::-webkit-details-marker { display: none; }
+.topo-drawer-t[open] .topo-drawer-shut, .topo-drawer-t:not([open]) .topo-drawer-open { display: none; }
+@media (min-width: 701px) {
+  .main:has(> #topo.topo-canvas) { padding: 0; gap: 0; }
+  .topo-canvas { position: relative; height: calc(100vh - 57px); min-height: 480px; overflow: hidden; }
+  .topo-canvas > .topo-float { position: absolute; z-index: 7; top: 12px; left: 12px; display: flex;
+    flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100% - 408px); }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) > .topo-float { max-width: calc(100% - 210px); }
+  .topo-canvas .topo-head, .topo-canvas .topo-tools { background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-card); box-shadow: var(--shadow); padding: 6px 10px; gap: 6px 8px; }
+  .topo-canvas .topo-head h1 { font-size: 16px; }
+  .topo-canvas .topo-find input { width: 200px; padding: 4px 8px; }
+  .topo-canvas > .topo-float > .notice, .topo-canvas > .topo-float > .topo-cov { box-shadow: var(--shadow); }
+  .topo-canvas > .topo-float > .topo-panel { max-height: 50vh; overflow: auto; box-shadow: var(--shadow); }
+  /* The map runs to the drawer's edge while it is open, so nothing on it is under the drawer. */
+  .topo-canvas > .topo-body { position: absolute; inset: 0 396px 0 0; display: block; }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) > .topo-body { right: 0; }
+  .topo-canvas .topo-pane-map, .topo-canvas .topo-mapbox, .topo-canvas .topo-scroll { height: 100%; }
+  .topo-canvas .topo-mapbox { position: relative; border: 0; border-radius: 0; }
+  /* The drawer is drawn in the strip the map leaves it (the map's box ends 396 px from the right). */
+  .topo-canvas .topo-aside { position: absolute; z-index: 6; top: 54px; right: -384px; bottom: 12px; width: 372px;
+    overflow: auto; }
+  .topo-canvas .topo-aside > .topo-panel { box-shadow: var(--shadow); }
+  .topo-canvas:has(> .topo-drawer-t:not([open])) .topo-aside { display: none; }
+  .topo-canvas > .topo-drawer-t { position: absolute; z-index: 7; top: 12px; right: 12px; }
+  .topo-canvas > .topo-drawer-t > summary { box-shadow: var(--shadow); }
+  .topo-canvas .topo-zoom { position: absolute; z-index: 5; left: 12px; bottom: 12px; background: var(--surface);
+    box-shadow: var(--shadow); }
+  .topo-canvas .topo-minimap { position: absolute; z-index: 5; bottom: 12px; right: 12px; width: 180px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow);
+    padding: 4px; }
+  .topo-canvas .topo-minimap .topo-mini { display: block; height: 110px; border: 0; }
+}
 @media (max-width: 700px) {
   /* The phone (board TopoPhone): Attention, Devices and Map as tabs, Attention first; Ports off
      by default; the selected link as a sheet at the bottom. */

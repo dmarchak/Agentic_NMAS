@@ -1,0 +1,36 @@
+# Fidelity: Map, the map fills the page (C4452, the UX fork's step 12a)
+
+The Map page as built on the fork `ux/redesign`, compared region by region with its board. Read
+from shots of the board and the page side by side, in the same headless Firefox, the page fed by
+the topology tests' stored read built from the real captures (tests/test_topology_v2.py,
+`_store`; `tests/test_board_shots.py::test_map_canvas`).
+
+Board: docs/boards/map-canvas.html (A, 1280 with the drawer open; B, the drawer closed; C, ?
+opened; D, the phone), drawn 2026-12-05 by the agent on the interface proposal the operator
+approved 2026-12-03 ("Approve all, but implement as a fork") and counted as signed off under the
+Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board map-canvas").
+Shots: the Map at 1280 (the drawer open), at 1280 with the drawer hidden, at 1280 with ? opened,
+and at 390 on the Map tab. Compared 2026-12-05. The regions this board does not redraw (the
+links, chips, icons, a link's card, the path, the what-if) stand as docs/fidelity/topology.md
+records them.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| The canvas (A) | the map from the top bar to the window's foot, no page margin | the same; measured in the browser, the map's box runs from the top bar to the window's foot | **same** |
+| The toolbar (A) | one floating bar: Map, Find, Protocols, Path…, What-if…, View, ? | two floating cards, one under the other: the name, its summary and Find, then the controls; a row of seven controls and the summary do not fit one line at 1280 beside the drawer | **deviation** (log: Board map-canvas built: the Map), the log's 1 |
+| View (A, callout) | Ports, Labels, Snap to grid, Weak points, Reset layout | the same five, in a popover under View | **same** |
+| The zoom (A) | −, 100%, + at the bottom left | the same | **same** |
+| The minimap (A) | bottom right, the part in view outlined | the same; it shows, it does not move the map | **deviation** (log: Board map-canvas built: the Map), the log's 2 |
+| The drawer (A) | Needs attention on the map at the right, its filters, the weak points, Close in its heading | the same cards as the page's column, in a drawer down the right edge; Hide is a button above it at the top right | **deviation** (log: Board map-canvas built: the Map), the log's 3 |
+| A link's card (A) | in the drawer when a link is selected | on the map, beside the link, as today | **deviation** (log: Board map-canvas built: the Map), the log's 4 |
+| The drawer closed (B) | the map the whole width, "Needs attention (2)" at the top right | the same, the count a badge | **same** |
+| ? opened (C) | the legend, the lines and the icons, the zoom's words, a link to Help | the same, with dragging and the labels' words | **same** |
+| A path (A) | hop numbers on the map | the path panel under the toolbar, the path's links glowing, as today | **deviation** (log: Board map-canvas built: the Map), the log's 5 |
+| The first fit (A) | the map fitted to the space beside the drawer | fitted to the canvas, the toolbar floating over its top | **deviation** (log: Board map-canvas built: the Map), the log's 6 |
+| Phone (D) | the tabs, the Map tab's map | the same; only the heading's word changes | **same** |
+
+Templates compared: templates/v2/topology.html, templates/v2/_topology_map.html
+Templates sha256: `7bf1d9f9338c0b582b4aee1f8e4636d5e18fc794a3fb5e4fcf78abc778840895`

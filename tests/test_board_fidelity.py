@@ -137,7 +137,11 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_monitoring_explore_head.html": "monitoring-explore.md",
               # 11a: Settings' side menu beside every Settings page, board settings-menu
               # (docs/boards/settings-menu.html, self-signed 2026-12-04).
-              "_settings_menu.html": "settings-menu.md"}
+              "_settings_menu.html": "settings-menu.md",
+              # 12a: the Map as a canvas, everything floating over it, board map-canvas
+              # (docs/boards/map-canvas.html, self-signed 2026-12-05); topology.md keeps the
+              # regions this board does not redraw.
+              "_topology_map.html": "map-canvas.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

@@ -35,14 +35,20 @@
 {#- Every instant its builders wrote into its words is drawn by the clock (C3290). -#}
 {%- filter times %}
 {%- set flow_shown = t.flow and t.flow.state != 'form' -%}
-<div id="topo" class="topo topo-tab-{{ t.s.tab }}" hx-get="{{ region }}{{ t.qs() }}" hx-trigger="nmas:topology from:body{{ ', nmas:path_trace from:body' if t.s.trace }}{{ ', nmas:sdn from:body' if t.flow }}, nmas:device_holds from:body, nmas:device_progress from:body throttle:5s, nmas:restarts from:body" hx-swap="outerHTML">
+{#- The UX fork's step 12a (board map-canvas): a map that is drawn fills the page (`topo-canvas`),
+    and everything else floats over it: the head and the toolbar (`topo-float`), the zoom and the
+    minimap in the map's corners, and what needs attention as a drawer at the right
+    (`topo-aside`, closed by `topo-drawer-t`). At phone width the tabs and the column stay. -#}
+{%- set canvas = t.state not in ('never', 'unreadable', 'not_configured', 'not_read') and not t.collapsed -%}
+<div id="topo" class="topo topo-tab-{{ t.s.tab }}{{ ' topo-canvas' if canvas }}" hx-get="{{ region }}{{ t.qs() }}" hx-trigger="nmas:topology from:body{{ ', nmas:path_trace from:body' if t.s.trace }}{{ ', nmas:sdn from:body' if t.flow }}, nmas:device_holds from:body, nmas:device_progress from:body throttle:5s, nmas:restarts from:body" hx-swap="outerHTML">
 <svg class="topo-defs" width="0" height="0" aria-hidden="true"><defs>{{ t.symbols | safe }}</defs></svg>
+<div class="topo-float">
 {%- if op.state == 'refused' %}
 <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not changed:</strong> {{ op.refused }}.</p></div>
 {%- endif %}
 
 <div class="topo-head">
-  <h1>Topology {{ info('topology') }} <span class="topo-sub">· {{ t.list }}{% if t.state == 'ok' %} · {{ t.summary.devices }} devices, {{ t.summary.links }} links{% if t.summary.outside %}, {{ t.summary.outside }} external{% endif %}{% if t.summary.switches is defined %}, {{ t.summary.switches }} switch{{ "es" if t.summary.switches != 1 }}, {{ t.summary.hosts }} host{{ "s" if t.summary.hosts != 1 }}{% endif %} · read {{ stamp(t.value_at) }}{% endif %}</span></h1>
+  <h1>Map {{ info('topology') }} <span class="topo-sub">· {{ t.list }}{% if t.state == 'ok' %} · {{ t.summary.devices }} devices, {{ t.summary.links }} links{% if t.summary.outside %}, {{ t.summary.outside }} external{% endif %}{% if t.summary.switches is defined %}, {{ t.summary.switches }} switch{{ "es" if t.summary.switches != 1 }}, {{ t.summary.hosts }} host{{ "s" if t.summary.hosts != 1 }}{% endif %} · read {{ stamp(t.value_at) }}{% endif %}</span></h1>
   {%- if t.state == 'ok' %}
   <form class="topo-find" method="get" action="{{ page }}" hx-get="{{ region }}" hx-target="#topo" hx-swap="outerHTML">
     {{- hidden_state(t, ('q', 'sel')) }}
@@ -52,6 +58,7 @@
   </form>
   {%- endif %}
 </div>
+{%- if t.state in ('never', 'unreadable', 'not_configured', 'not_read') %}</div>{% endif %}
 
 {%- if t.state == 'never' %}
 {{ not_read_yet("The topology (from the metrics store)", 'minute', t.failed) }}
@@ -93,42 +100,13 @@
     {%- endfor %}
     {%- for w in t.not_read %}<span class="btn btn-small" aria-disabled="true" title="Mercury does not read {{ w }}">{{ w }}</span>{% endfor %}
   </div>
-  <span class="topo-tools-l topo-narrow">On the map:</span>
-  {%- if t.s.ports == '' %}
-  {{ go(t, {'ports': 'off', 'tab': 'map'}, 'Ports', 'btn btn-small on topo-wide-inline', true) }}
-  {{ go(t, {'ports': 'on', 'tab': 'map'}, 'Ports: off', 'btn btn-small topo-narrow-inline', false) }}
-  {%- else %}
-  {{ go(t, {'ports': 'off' if t.s.ports == 'on' else 'on', 'tab': 'map'}, 'Ports' ~ (': off' if t.s.ports == 'off' else ''), 'btn btn-small' ~ (' on' if t.s.ports == 'on'), t.s.ports == 'on') }}
-  {%- endif %}
-  <span class="topo-tools-l topo-wide">Labels</span>
-  <div class="seg topo-wide" role="group" aria-label="Labels">
-    {%- for k, w in [('auto', 'Auto'), ('on', 'On'), ('off', 'Off')] %}{{ go(t, {'labels': k, 'tab': 'map'}, w, 'seg-btn' ~ (' on' if t.s.labels == k), t.s.labels == k) }}{% endfor %}
-  </div>
-  {{ go(t, {'labels': {'auto': 'on', 'on': 'off', 'off': 'auto'}[t.s.labels], 'tab': 'map'}, 'Labels: ' ~ t.s.labels, 'btn btn-small topo-narrow-inline') }}
-  {{ go(t, {'snap': '0' if t.s.snap == '1' else '1', 'tab': 'map'}, 'Snap to grid', 'btn btn-small topo-wide' ~ (' on' if t.s.snap == '1'), t.s.snap == '1') }}
-  {%- if t.arranged.state in ('ok', 'unreadable') %}
-  <form class="topo-wide" method="post" action="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-post="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-target="#topo" hx-swap="outerHTML">
-    <input type="hidden" name="list" value="{{ t.list }}">
-    <span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this" title="{% if t.arranged.state == 'ok' %}Withdraw every person's moves: the map is laid out by the cabling again, for everyone (recorded on History){% else %}The saved layout cannot be read: Reset sets it aside under a dated name (kept) and the map is laid out by the cabling, for everyone (recorded on History){% endif %}"{{ gate('configure') }}><span class="op-idle">Reset layout</span><span class="op-busy">Resetting…</span></button>{{ how('topology', 'arrange', compact=True, op='a layout reset') }}</span>
-  </form>
-  {%- else %}
-  <span class="btn btn-small topo-wide" aria-disabled="true" title="Nobody has moved a device on {{ t.list }}: the map is laid out by the cabling">Reset layout</span>
-  {%- endif %}
-  <span class="topo-grow"></span>
-  {%- set zi = t.zooms.index(t.s.z | int) %}
-  <div class="seg topo-wide" role="group" aria-label="Zoom">
-    {{- go(t, {'z': t.zooms[[zi - 1, 0] | max], 'tab': 'map'}, '−', 'seg-btn', none, 'Zoom out', 'out') }}
-    {{- go(t, {'z': 100, 'tab': 'map'}, t.s.z ~ '%', 'seg-btn' ~ (' on' if t.s.z == '100'), none, 'Fit the map to its box (100%)', 'fit') }}
-    {{- go(t, {'z': t.zooms[[zi + 1, t.zooms | length - 1] | min], 'tab': 'map'}, '+', 'seg-btn', none, 'Zoom in', 'in') }}
-  </div>
-  {{ go(t, {'weak': '0' if t.s.weak == '1' else '1', 'tab': 'map'}, 'Weak points', 'btn btn-small topo-wide' ~ (' on' if t.s.weak == '1'), t.s.weak == '1') }}
   {%- set tr = t.trace or {} %}
   <details class="topo-pop topo-wide" data-keep="topo-path{{ '-shown' if t.trace or path_refused or flow_shown }}"{% if ((t.s.a or t.s.b) and not t.trace and not path_refused) or (t.s.layer == 'of' and not flow_shown) %} open{% endif %}>
     <summary class="btn btn-small">Path…</summary>
     {%- if t.layer == 'of' %}{{ ft.of_form(t, t.flow) }}{% else %}{{ path_form(t, tr) }}{% endif %}
   </details>
   <details class="topo-pop topo-wide" data-keep="topo-whatif"{% if t.s.out %} open{% endif %}>
-    <summary class="btn btn-small">Take out a device (what-if)…</summary>
+    <summary class="btn btn-small" title="Take out a device: what it would cut off, on the stored map">What-if…</summary>
     <form method="get" action="{{ page }}" hx-get="{{ region }}" hx-target="#topo" hx-swap="outerHTML" class="topo-popform">
       {{- hidden_state(t, ('out', 'sel')) }}
       <label for="topo-out">Take out</label>
@@ -136,6 +114,62 @@
       <span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"><span class="op-idle">Show what it cuts off</span><span class="op-busy">Working it out…</span></button>{{ how('topology', 'what-if', compact=True, op='a what-if') }}</span>
     </form>
   </details>
+  {#- View (board map-canvas A): the drawing's own settings, used now and then, out of the
+      toolbar's first row: Ports, Labels, Snap to grid, Weak points and Reset layout. -#}
+  <details class="topo-pop topo-wide topo-view" data-keep="topo-view">
+    <summary class="btn btn-small">View</summary>
+    <div class="topo-popform topo-viewform">
+  {%- if t.s.ports == '' %}
+  {{ go(t, {'ports': 'off', 'tab': 'map'}, 'Ports', 'btn btn-small on', true) }}
+  {%- else %}
+  {{ go(t, {'ports': 'off' if t.s.ports == 'on' else 'on', 'tab': 'map'}, 'Ports' ~ (': off' if t.s.ports == 'off' else ''), 'btn btn-small' ~ (' on' if t.s.ports == 'on'), t.s.ports == 'on') }}
+  {%- endif %}
+  <span class="topo-tools-l">Labels</span>
+  <div class="seg" role="group" aria-label="Labels">
+    {%- for k, w in [('auto', 'Auto'), ('on', 'On'), ('off', 'Off')] %}{{ go(t, {'labels': k, 'tab': 'map'}, w, 'seg-btn' ~ (' on' if t.s.labels == k), t.s.labels == k) }}{% endfor %}
+  </div>
+  {{ go(t, {'snap': '0' if t.s.snap == '1' else '1', 'tab': 'map'}, 'Snap to grid', 'btn btn-small' ~ (' on' if t.s.snap == '1'), t.s.snap == '1') }}
+  {{ go(t, {'weak': '0' if t.s.weak == '1' else '1', 'tab': 'map'}, 'Weak points', 'btn btn-small' ~ (' on' if t.s.weak == '1'), t.s.weak == '1') }}
+  {%- if t.arranged.state in ('ok', 'unreadable') %}
+  <form method="post" action="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-post="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-target="#topo" hx-swap="outerHTML">
+    <input type="hidden" name="list" value="{{ t.list }}">
+    <span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this" title="{% if t.arranged.state == 'ok' %}Withdraw every person's moves: the map is laid out by the cabling again, for everyone (recorded on History){% else %}The saved layout cannot be read: Reset sets it aside under a dated name (kept) and the map is laid out by the cabling, for everyone (recorded on History){% endif %}"{{ gate('configure') }}><span class="op-idle">Reset layout</span><span class="op-busy">Resetting…</span></button>{{ how('topology', 'arrange', compact=True, op='a layout reset') }}</span>
+  </form>
+  {%- else %}
+  <span class="btn btn-small" aria-disabled="true" title="Nobody has moved a device on {{ t.list }}: the map is laid out by the cabling">Reset layout</span>
+  {%- endif %}
+    </div>
+  </details>
+  {#- ? (board map-canvas C): what each line and icon means, and how to move the map. -#}
+  <details class="topo-pop topo-help" data-keep="topo-help">
+    <summary class="btn btn-small" aria-label="What the map shows" title="What the map shows">?</summary>
+    <div class="topo-popform topo-helpform"><div class="topo-legend small" aria-label="Legend">
+  {%- for k in ('ok', 'warn', 'bad', 'unread') %}<span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-{{ k }}" x1="1" y1="5" x2="25" y2="5"></line></svg>{{ t.line_words[k] }}</span>{% endfor %}
+  <span class="topo-legsep"></span>
+  {%- for k, icon_name in [('router', 'router'), ('switch', 'switch'), ('l3switch', 'switch'), ('firewall', 'firewall'), ('server', 'server'), ('accesspoint', 'access-point'), ('controller', 'controller'), ('external', 'cloud'), ('unknown', 'unknown')] %}<span>{{ ic(icon_name) }}{% if k == 'l3switch' %}<b class="topo-l3b">L3</b>{% endif %}{{ t.classes[k] }}</span>{% endfor %}
+  {%- if t.sdn %}
+  <span class="topo-legsep"></span>
+  <span class="topo-c-sdn">{{ ic('sdn-switch') }}{{ t.classes.sdn }}; its links read from the controller</span>
+  <span>{{ ic('host') }}{{ t.classes.host }}</span>
+  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok topo-src-ctl" x1="1" y1="5" x2="25" y2="5"></line></svg>a link the controller reports</span>
+  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok" x1="1" y1="5" x2="25" y2="5"></line></svg>one LLDP reports</span>
+  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok topo-ov topo-ov-host" x1="1" y1="5" x2="25" y2="5"></line></svg>a host the controller learned</span>
+  {%- if not t.sdn.hosts_drawn %}<span class="topo-faint">{{ t.sdn.hosts }} hosts learned, more than the map draws: each is in the endpoint layer</span>{% endif %}
+  {%- endif %}
+</div>
+<p class="topo-how small"><span class="topo-wide-inline">Drag a device to move it: saved for everyone on {{ t.list }}, recorded on History. </span>Drag empty space to pan; the wheel or a pinch zooms at the pointer. <span class="topo-narrow-inline">Devices are moved on a wider screen.</span>
+  {%- if t.arranged.state == 'ok' %} <span class="topo-faint">Arranged by {{ t.arranged.by | people }}, {{ stamp(t.arranged.at) }}; a device added since is placed near its neighbours.</span>
+  {%- elif t.arranged.state == 'unreadable' %} <span class="topo-warn-t">The saved layout cannot be read ({{ t.arranged.error }}): the map is laid out by the cabling; a move is refused until Reset layout sets it aside (kept, under a dated name).</span>{% endif %}</p>
+<p class="small topo-faint">Labels (Auto) appear as you zoom in; zoomed out, the map draws icons and colours only, and Needs attention still names every link to review. On, labels always; Off, never. The minimap, bottom right, outlines the part in view.</p>
+<p class="small"><a href="{{ url_for('v2.help_page', slug='topology') }}#limits">What the map cannot see, and where its icons come from</a>, on Help.</p></div>
+  </details>
+  <span class="topo-tools-l topo-narrow">On the map:</span>
+  {%- if t.s.ports == '' %}
+  {{ go(t, {'ports': 'on', 'tab': 'map'}, 'Ports: off', 'btn btn-small topo-narrow-inline', false) }}
+  {%- else %}
+  {{ go(t, {'ports': 'off' if t.s.ports == 'on' else 'on', 'tab': 'map'}, 'Ports' ~ (': off' if t.s.ports == 'off' else ''), 'btn btn-small topo-narrow-inline' ~ (' on' if t.s.ports == 'on'), t.s.ports == 'on') }}
+  {%- endif %}
+  {{ go(t, {'labels': {'auto': 'on', 'on': 'off', 'off': 'auto'}[t.s.labels], 'tab': 'map'}, 'Labels: ' ~ t.s.labels, 'btn btn-small topo-narrow-inline') }}
 </div>
 
 {%- if path_refused %}
@@ -190,6 +224,14 @@
     question is a card above the tab's content. #}
 <section class="card topo-panel topo-of-narrow" aria-label="Path… on the flow tables">{{ ft.of_form(t, t.flow, '-n', 'topo-cardform') }}</section>
 {%- endif %}
+</div>
+{%- if canvas %}
+{#- The drawer's toggle (board map-canvas A, B): what needs attention on the map at the right,
+    closed to give the map the whole page; kept as the person left it. -#}
+<details class="topo-drawer-t topo-wide" data-keep="topo-drawer" open>
+  <summary class="btn btn-small" title="Needs attention: opens the drawer, or hides it to give the map the whole page"><span class="topo-drawer-shut">Needs attention {{ badge(c.all, 'danger' if c.bad else 'warn' if c.all else 'ok') }}</span><span class="topo-drawer-open">Hide</span></summary>
+</details>
+{%- endif %}
 <div class="topo-body">
 <section class="topo-pane topo-pane-map" aria-label="The map">
 {%- if t.collapsed %}
@@ -200,9 +242,6 @@
 {#- The map is drawn whole; the browser pans and zooms it (static/js/nmas_topology.js): drag empty
     space to pan, the wheel or a pinch zooms at the pointer, a device dragged on a wide screen is
     moved and the map saved for everyone through the form below (C661). -#}
-<p class="topo-how small"><span class="topo-wide-inline">Drag a device to move it: saved for everyone on {{ t.list }}, recorded on History. </span>Drag empty space to pan; the wheel or a pinch zooms at the pointer. <span class="topo-narrow-inline">Devices are moved on a wider screen.</span>
-  {%- if t.arranged.state == 'ok' %} <span class="topo-faint">Arranged by {{ t.arranged.by | people }}, {{ stamp(t.arranged.at) }}; a device added since is placed near its neighbours.</span>
-  {%- elif t.arranged.state == 'unreadable' %} <span class="topo-warn-t">The saved layout cannot be read ({{ t.arranged.error }}): the map is laid out by the cabling; a move is refused until Reset layout sets it aside (kept, under a dated name).</span>{% endif %}</p>
 <div class="topo-scroll" data-topo-view="{{ t.list }}">
 <svg class="topo-map topo-z{{ g.z }} topo-labels-{{ t.s.labels }}{{ ' topo-far' if g.z | int < 100 }}{{ ' topo-ports-on' if t.s.ports == 'on' else ' topo-ports-off' if t.s.ports == 'off' else ' topo-ports-auto' }}" viewBox="0 0 {{ g.width }} {{ g.height }}" data-width="{{ g.width }}" data-height="{{ g.height }}" data-z="{{ g.z }}"{% if t.s.snap == '1' %} data-snap="{{ t.grid }}"{% endif %} role="img" aria-label="{{ t.list }}: {{ t.summary.devices }} devices and {{ t.summary.links }} links; {{ c.bad }} down or a neighbour missing, {{ c.warn }} not as intended, {{ c.unread }} not read">
   {%- if t.s.snap == '1' %}<defs><pattern id="topo-grid" width="{{ t.grid }}" height="{{ t.grid }}" patternUnits="userSpaceOnUse"><circle class="topo-grid-dot" cx="0" cy="0" r="1.6"></circle></pattern></defs><rect class="topo-grid" x="0" y="0" width="{{ g.width + 400 }}" height="{{ g.height + 400 }}" fill="url(#topo-grid)"></rect><circle class="topo-snapmark" cx="0" cy="0" r="23" visibility="hidden"></circle>{% endif %}
@@ -253,6 +292,21 @@
   {%- endfor %}
 </svg>
 </div>
+{#- The zoom at the map's bottom left, the minimap at its bottom right (board map-canvas A): the
+    whole map small, with the part in view outlined (static/js/nmas_topology.js). -#}
+{%- set zi = t.zooms.index(t.s.z | int) %}
+<div class="seg topo-wide topo-zoom" role="group" aria-label="Zoom">
+  {{- go(t, {'z': t.zooms[[zi - 1, 0] | max], 'tab': 'map'}, '−', 'seg-btn', none, 'Zoom out', 'out') }}
+  {{- go(t, {'z': 100, 'tab': 'map'}, t.s.z ~ '%', 'seg-btn' ~ (' on' if t.s.z == '100'), none, 'Fit the map to its box (100%)', 'fit') }}
+  {{- go(t, {'z': t.zooms[[zi + 1, t.zooms | length - 1] | min], 'tab': 'map'}, '+', 'seg-btn', none, 'Zoom in', 'in') }}
+</div>
+<div class="topo-minimap topo-wide" aria-hidden="true">
+  <svg class="topo-mini" viewBox="0 0 {{ t.svg.width }} {{ t.svg.height }}" aria-hidden="true">
+    {%- for l in t.svg.links %}<path class="topo-line topo-{{ l.cls }}" d="{{ l.d }}"></path>{% endfor %}
+    {%- for n in t.svg.nodes %}<use class="topo-mini-n" href="#ti-{{ n.icon }}" x="{{ n.x - 20 }}" y="{{ n.y - 20 }}" width="40" height="40"></use>{% endfor %}
+    <rect class="topo-mini-view" x="0" y="0" width="{{ t.svg.width }}" height="{{ t.svg.height }}"></rect>
+  </svg>
+</div>
 {#- C1550: a move's save REPLACES a read of the region still in flight (hx-sync on #topo,
     the region's own request slot). That read was asked before the save, so its answer is
     older than the save's; let through, it replaced the region, this form with it, while the
@@ -264,20 +318,6 @@
   <input type="hidden" name="moved" value="">
   <input type="hidden" name="positions" value="">
 </form>
-<div class="topo-legend small" aria-label="Legend">
-  {%- for k in ('ok', 'warn', 'bad', 'unread') %}<span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-{{ k }}" x1="1" y1="5" x2="25" y2="5"></line></svg>{{ t.line_words[k] }}</span>{% endfor %}
-  <span class="topo-legsep"></span>
-  {%- for k, icon_name in [('router', 'router'), ('switch', 'switch'), ('l3switch', 'switch'), ('firewall', 'firewall'), ('server', 'server'), ('accesspoint', 'access-point'), ('controller', 'controller'), ('external', 'cloud'), ('unknown', 'unknown')] %}<span>{{ ic(icon_name) }}{% if k == 'l3switch' %}<b class="topo-l3b">L3</b>{% endif %}{{ t.classes[k] }}</span>{% endfor %}
-  {%- if t.sdn %}
-  <span class="topo-legsep"></span>
-  <span class="topo-c-sdn">{{ ic('sdn-switch') }}{{ t.classes.sdn }}; its links read from the controller</span>
-  <span>{{ ic('host') }}{{ t.classes.host }}</span>
-  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok topo-src-ctl" x1="1" y1="5" x2="25" y2="5"></line></svg>a link the controller reports</span>
-  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok" x1="1" y1="5" x2="25" y2="5"></line></svg>one LLDP reports</span>
-  <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok topo-ov topo-ov-host" x1="1" y1="5" x2="25" y2="5"></line></svg>a host the controller learned</span>
-  {%- if not t.sdn.hosts_drawn %}<span class="topo-faint">{{ t.sdn.hosts }} hosts learned, more than the map draws: each is in the endpoint layer</span>{% endif %}
-  {%- endif %}
-</div>
 </div>
 {%- endif %}
 </section>
@@ -393,16 +433,6 @@
   {%- endif %}
 </section>
 
-{%- if not t.collapsed %}
-<section class="card topo-panel topo-far topo-wide" aria-labelledby="topo-far-h">
-  <h2 id="topo-far-h">Zoomed out</h2>
-  <svg class="topo-mini" viewBox="0 0 {{ t.svg.width }} {{ t.svg.height }}" aria-hidden="true">
-    {%- for l in t.svg.links %}<path class="topo-line topo-{{ l.cls }}" d="{{ l.d }}"></path>{% endfor %}
-    {%- for n in t.svg.nodes %}<use class="topo-mini-n" href="#ti-{{ n.icon }}" x="{{ n.x - 20 }}" y="{{ n.y - 20 }}" width="40" height="40"></use>{% endfor %}
-  </svg>
-  <p class="small topo-faint">Labels (Auto) appear as you zoom in. At this zoom: icons and colours only, and the attention list still names every link that needs review. On, labels always; Off, never.</p>
-</section>
-{%- endif %}
 </aside>
 
 <section class="card topo-panel topo-pane topo-pane-dev{{ ' topo-dev-always' if t.collapsed }}" aria-labelledby="topo-dev-h">
@@ -441,7 +471,6 @@
 </section>
 {%- endif %}
 
-<p class="small topo-faint topo-foot">Icons: every symbol is Mercury's own (static/img/topology/, the project's licence). A device's class comes from its role and what it runs: a switch with a routing neighbourship is an L3 switch. Mercury's host is drawn where it attaches, measured: the device interface whose subnet holds this host's address. What this cannot see: a link with no LLDP (a device with LLDP off, or through a bridge that drops it), shared conduits and power, anything outside management, and protocols Mercury does not read.</p>
 {%- endif %}
 </div>
 {%- endfilter %}

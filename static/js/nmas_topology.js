@@ -98,6 +98,17 @@
     var region = box.closest('#topo');
     var fit = region && region.querySelector('[data-topo-zoom="fit"]');
     if (fit) fit.textContent = Math.round(scale * 100) + '%';
+    // The minimap's outline of the part in view (the UX fork's step 12a, board map-canvas): the
+    // view widened to the box's shape, as the map's viewBox is drawn (centred, meet).
+    var mini = region && region.querySelector('.topo-mini-view');
+    if (mini && box.clientWidth && box.clientHeight) {
+      var k = Math.min(box.clientWidth / view.w, box.clientHeight / view.h);
+      var w = box.clientWidth / k, h = box.clientHeight / k;
+      mini.setAttribute('x', Math.round(view.x - (w - view.w) / 2));
+      mini.setAttribute('y', Math.round(view.y - (h - view.h) / 2));
+      mini.setAttribute('width', Math.round(w));
+      mini.setAttribute('height', Math.round(h));
+    }
   }
 
   function toMap(svg, clientX, clientY) {

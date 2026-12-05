@@ -98,8 +98,8 @@ def _section(html, ident):
 
 def test_the_page_its_sidebar_and_header(web):
     html = web["client"].get("/v2/topology?list=Lab").get_data(as_text=True)
-    assert 'aria-current="page"' in html and "<span>Map</span>" in html  # C4452: the sidebar names it Map
-    assert re.search(r"<h1>Topology <a class=\"info-link\".*?</a> <span class=\"topo-sub\">· Lab · "
+    assert 'aria-current="page"' in html and "<span>Map</span>" in html  # C4452: the sidebar and (12a) the heading name it Map
+    assert re.search(r"<h1>Map <a class=\"info-link\".*?</a> <span class=\"topo-sub\">· Lab · "
                      r"9 devices, 12 links, 1 "
                      r"external · read <time", html)
     assert 'placeholder="Find a device, address or interface"' in html
@@ -291,7 +291,7 @@ def test_ports_labels_and_zoom(web):
 
 
 def _snap_button(html):
-    return re.search(r'<a class="btn btn-small topo-wide( on)?" href="([^"]*)"[^>]*'
+    return re.search(r'<a class="btn btn-small( on)?" href="([^"]*)"[^>]*'
                      r'aria-pressed="(true|false)"[^>]*>Snap to grid</a>', html)
 
 

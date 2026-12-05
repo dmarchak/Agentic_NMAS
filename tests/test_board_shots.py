@@ -4858,3 +4858,63 @@ def test_settings_inherited(networks):  # noqa: F811
     # wide as its part's column (under the side menu it was a few characters wide).
     assert focused == "f-loki_url", focused
     assert wide[0] >= 0.9 * wide[1], wide
+
+
+def test_map_canvas(tmp_path, monkeypatch):
+    """Board map-canvas (the UX fork's step 12a, docs/boards/map-canvas.html): the Map filling
+    the page at 1280 with its drawer (A), the drawer closed (B), ? open (C) and the phone's Map
+    tab (D), the topology reader's value built from the real captures (tests/test_topology_v2's
+    `_store` and `_value`)."""
+    from tests import browser
+    from tests.test_topology_v2 import _store, _value
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    _store(_value())
+    import app as A
+
+    drawn = "!!document.querySelector('#topo .topo-map')"
+
+    def hide(b):
+        b.js("document.querySelector('.topo-drawer-t > summary').click()")
+
+    def legend(b):
+        b.js("document.querySelector('.topo-help > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("map-canvas", "map-canvas.html", lambda w: "/v2/topology?list=Lab"
+               + ("&tab=map" if w < 480 else ""), served, settled=drawn)
+        _shoot("map-canvas-closed", None, lambda w: "/v2/topology?list=Lab", served,
+               widths=((1280, 1.0),), settled=drawn, act=hide)
+        _shoot("map-canvas-help", None, lambda w: "/v2/topology?list=Lab", served,
+               widths=((1280, 1.0),), settled=drawn, act=legend)
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/topology?list=Lab"))
+            b.wait_for(f"return {drawn}", 15)
+            box = "document.querySelector('.topo-scroll').getBoundingClientRect()"
+            open_ = b.js(f"var m = {box}, a = document.querySelector('.topo-aside')"
+                         ".getBoundingClientRect(), v = document.querySelector('.topo-mini-view');"
+                         " return [m.top, m.bottom, window.innerHeight, a.width > 0,"
+                         " +v.getAttribute('width') > 0]")
+            mini = "return +document.querySelector('.topo-mini-view').getAttribute('width')"
+            wide = b.js(mini)
+            b.js("document.querySelector('[data-topo-zoom=\"in\"]').click()")
+            b.wait_for(f"return ({mini[7:]}) < {wide} * 0.8", 5)
+            hide(b)
+            b.wait_for("return !document.querySelector('.topo-drawer-t').open", 5)
+            shut = b.js("return document.querySelector('.topo-aside').checkVisibility()")
+            before = b.js("return document.querySelector('.topo-legend').checkVisibility()")
+            legend(b)
+            shown = b.js("return document.querySelector('.topo-legend').checkVisibility()")
+    # The map's box runs from the top bar to the window's foot; the drawer is drawn and the
+    # minimap outlines the part in view (and shrinks its outline as + zooms in, or the wait above
+    # fails); Hide closes the drawer; the legend is under ?, shown
+    # when ? is pressed.
+    top, bottom, height, drawer, outlined = open_
+    assert top <= 60 and bottom >= height - 2, open_
+    assert drawer and outlined, open_
+    assert (shut, before, shown) == (False, False, True)
