@@ -1,0 +1,24 @@
+{#- The top bar's one search's answers (C4462, board top-search; `routes/v2.search`,
+    `modules/search.py`): devices, commands and pages, each a link, the first marked as
+    Enter's; drawn under the box as it is typed in, and emptied when nothing is typed. `data-q`
+    is the text these answer, so Enter never follows answers to an older text. -#}
+<div class="search-drop" id="search-results" data-q="{{ s.q }}"{% if not s.q %} hidden{% endif %}>
+  {%- if s.q %}
+  {%- if s.unreadable %}<p class="search-none">{{ s.list }}'s devices could not be read ({{ s.unreadable }}), so none is offered.</p>{% endif %}
+  {%- if s.any %}
+  <div role="listbox" aria-label="Answers for {{ s.q }}">
+  {%- set ns = namespace(first=True) %}
+  {%- for title, rows in [('Devices', s.devices), ('Commands', s.commands), ('Pages', s.pages)] if rows %}
+    <div class="search-grp" role="presentation">{{ title }}</div>
+    {%- for r in rows %}
+    <a class="search-res{{ ' on' if ns.first }}" role="option" aria-selected="{{ 'true' if ns.first else 'false' }}" href="{{ r.href }}"><span class="search-words{{ ' mono' if title == 'Devices' }}">{{ r.words }}</span><span class="search-where">{{ r.where | platform_words if title == 'Devices' else r.where }}</span></a>
+    {%- set ns.first = False %}
+    {%- endfor %}
+  {%- endfor %}
+  </div>
+  <p class="search-foot">↑ ↓ to choose · Enter to open · Esc to close</p>
+  {%- else %}
+  <p class="search-none">Nothing in {{ s.list }} matches "{{ s.q }}". Enter opens a device of that name, as the box always did.</p>
+  {%- endif %}
+  {%- endif %}
+</div>

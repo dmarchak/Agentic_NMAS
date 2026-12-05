@@ -179,4 +179,4 @@ commands differ from the fixture's; the regions are compared, not the values. Co
 | More patterns | "50 patterns are drawn; 12 more are not", with Find | the same | **same** |
 | The key | under the grid: what a row and a letter are | the same | **same** |
 | Phone | the grid scrolls sideways in its box, the devices first | the same (the table's own box, as every wide table on a phone) | **same** |
-| The pick (three steps in a row, saved sets as cards) | not on this board | today's pick card, unchanged | **later** the proposal's three steps in a row, a slice of its own (docs/UX_FORK.md row 12) |
+| The pick (three steps in a row, saved sets as cards) | not on this board | built by C4461 on board run-pick, compared in docs/fidelity/show-commands.md | **same** |

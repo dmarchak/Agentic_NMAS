@@ -1,7 +1,16 @@
 {#- Board B's devices: the count, the first names, and the fingerprint the run is checked against.
     Redrawn alone as the filters change (reads_v2.show_commands_devices), so the field being
-    typed in is never replaced (the operator's walk, 2026-10-08: typing lost the field). -#}
+    typed in is never replaced (the operator's walk, 2026-10-08: typing lost the field).
+    Board run-pick B (C4461): opened from Devices' bulk bar, the devices it sent, in place of the
+    filters, carried as the card is redrawn (`reads_v2._pick_args`): the ticked as names, every
+    row shown as Devices' own search and filters. -#}
 <div class="sc-devices" id="sc-devices">
+  {%- if p.picked %}
+  {%- for n in p.picked.names or [] %}<input type="hidden" name="device" value="{{ n }}">{% endfor %}
+  {%- if p.picked.how == 'matching' %}{% for k in ('match', 'q', 'state', 'platform') %}<input type="hidden" name="sel_{{ k }}" value="{{ p.picked[k] }}">{% endfor %}{% endif %}
+  <p class="sc-from">{% if p.picked.how == 'matching' %}Every device Devices showed{% if p.picked.q or p.picked.state or p.picked.platform %} for {% for w in [p.picked.q and '"' ~ p.picked.q ~ '"', p.picked.state and p.picked.state | replace('_', ' '), p.picked.platform and p.picked.platform | platform_words] if w %}{{ w }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}{% else %}The ticked on Devices{% endif %} · <a href="{{ url_for('reads_v2.show_commands', list=p.list) }}">Choose by filters instead</a></p>
+  {%- if p.picked.missing %}<p class="muted small sc-missing">{{ p.picked.missing | join(', ') }} {{ 'is' if p.picked.missing | length == 1 else 'are' }} not {{ 'a device' if p.picked.missing | length == 1 else 'devices' }} of {{ p.list }}; left out.</p>{% endif %}
+  {%- endif %}
   <p class="sc-count"><strong>{{ p.devices | length }} device{{ 's' if p.devices | length != 1 }}</strong> <span class="muted">of {{ p.total }}{% if p.q or p.role or p.platform or p.site %}, as filtered{% endif %}</span></p>
   <div class="sc-devs">{% for d in p.shown %}<span class="sc-dev">{{ d }}</span>{% endfor %}{% if p.devices | length > p.shown | length %}<span class="muted">and {{ p.devices | length - p.shown | length }} more</span>{% endif %}</div>
   <input type="hidden" name="fingerprint" value="{{ p.fingerprint }}">

@@ -237,6 +237,20 @@ a { color: var(--accent); }
 /* The field draws no ring of its own (it has no border): its box does, while the field is
    focused, so the place typing goes is visible (WCAG 2.2 AA, 2.4.7; the operator, 2026-11-13). */
 .jump:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* C4462 (board top-search): the one search's answers, under the box, over the page. */
+.jump { position: relative; }
+.search-drop { position: absolute; left: 0; top: calc(100% + 6px); width: max(100%, 340px); max-height: 70vh;
+  overflow-y: auto; z-index: 70; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 0; color: var(--ink); }
+.search-drop[hidden] { display: none; }
+.search-grp { padding: 6px 12px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); font-weight: 600; }
+.search-res { display: flex; justify-content: space-between; gap: 12px; padding: 5px 12px; font-size: 13.5px;
+  color: var(--ink); text-decoration: none; }
+.search-res.on, .search-res:hover { background: var(--accent-soft); }
+.search-where { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.search-none, .search-foot { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--ink-2); }
+.search-foot { border-top: 1px solid var(--line-2); margin-top: 4px; color: var(--ink-3); }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--ink-2); }
 .strip { font-size: 13px; color: var(--ink-2); }
 .strip-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -1538,9 +1552,18 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 .hist-export-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; margin: 0 0 12px; }
 .hist-export-cols > .card { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .hist-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* 7.5's identity line under the filters: the count in ink, the kinds as badges. */
-.hist-identity { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
-.hist-identity-ok { color: var(--ok); }
+/* C4459: the kinds one click away and, beside them, the Unverified chip (7.5's identity count,
+   once a line under the filters), amber while it counts any, pressed while it filters. */
+.hist-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.hist-chips .seg.hist-quick { margin: 0; }
+.chip.hist-unverified { background: var(--warn-soft); color: var(--warn); text-decoration: none;
+  border: 1px solid transparent; font-size: 13px; padding: 5px 10px; }
+.chip.hist-unverified.on { border-color: var(--warn); font-weight: 600; }
+.chip.hist-unverified .chip-n { font-weight: 600; }
+/* C4459: Activity's list heads each day it holds, in the viewer's zone. */
+.hist-day { margin: 14px 0 2px; padding: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2);
+  border-bottom: 1px solid var(--line); }
+.hist-list > .hist-day:first-of-type { margin-top: 6px; }
 /* The commit list: one line per commit (a grid row in its summary), the detail under it at
    full width. Below 640 px the line stacks: when, what, then workflow, who and baseline. */
 .hist-list { font-size: 13px; }
@@ -2440,6 +2463,14 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 /* Settings' side menu (the UX fork's step 11a, board settings-menu): beside every Settings
    page, two groups; on a phone its items wrap above the page. */
 .set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+/* C4456: beside the side menu, the page's own outline ("On this tab", 208 px and its 40 px gap)
+   left a network's settings a column of about 500 px at 1280, and the Network page 1,300 px
+   taller than main's. Board settings-menu draws the page's body with no outline; it is drawn
+   only where the window leaves the text its measure beside both. */
+@media (max-width: 1599px) {
+  .set-main .doc-page-outlined { grid-template-columns: minmax(0, 1fr); }
+  .set-main .doc-outline { display: none; }
+}
 .set-main { min-width: 0; }
 .set-menu { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .set-menu-h { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
@@ -2766,6 +2797,29 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .sc-ft { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
   padding-top: 12px; border-top: 1px solid var(--line); }
 .sc-ft p { margin: 0; }
+/* C4461 (board run-pick A; the proposal: "three choices in a row, with saved sets as cards you
+   click"): the pick's three steps side by side at a desk's width, stacked below it, each
+   numbered in its own box; a saved set is a card that fills the commands. */
+.sc-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+@media (min-width: 1100px) {
+  .sc-cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, .8fr); align-items: start; }
+}
+.sc-cols > .sc-col { display: block; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: var(--r); background: var(--surface-2); }
+.sc-col h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sc-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-size: 12px; letter-spacing: 0; }
+.sc-cols .sc-f input, .sc-cols .sc-f select { min-width: 0; max-width: 100%; }
+.sc-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.sc-set { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; font: inherit;
+  font-size: 12.5px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+.sc-set .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-set:hover, .sc-set.on { border-color: var(--accent); }
+.sc-set.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.sc-from { margin: 0 0 6px; }
+.sc-col .sc-run { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sc-ft.sc-col p { margin: 8px 0 0; }
 .sc-bar { width: 100%; max-width: 640px; height: 10px; accent-color: var(--ok); }
 .sc-cmdh { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap;
   border-top: 1px solid var(--line-2); padding-top: 12px; }
@@ -4734,6 +4788,14 @@ h1.simple-title { font-size: 22px; }
 .intent-secs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px;
   align-items: start; }
 .intent-sec-list { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+/* C4456: an intent of 41 sections drew its list 1,250 px tall beside a chosen section of 280,
+   and the tab 883 px taller than main's. The list scrolls in its own column at most a screen
+   high, held in view beside the chosen section; the chosen one is scrolled into the list's
+   view when the region draws (nmas_v2.js `showChosenSection`). */
+@media (min-width: 641px) {
+  .intent-sec-list { position: sticky; top: 12px; max-height: min(560px, calc(100vh - 96px));
+    overflow-y: auto; overscroll-behavior: contain; }
+}
 .intent-sec-link { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px;
   border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
 .intent-sec-link:hover { background: var(--hover); color: var(--ink); }

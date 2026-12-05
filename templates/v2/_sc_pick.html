@@ -1,15 +1,19 @@
 {%- from "v2/_macros.html" import icon, badge, how -%}
 {#- Board B, the pick card: devices by name, role, platform and site (the run asks exactly the
     devices shown), the commands each checked as typed, or a saved set; Run starts a job. The
-    card is redrawn by reads_v2.show_commands_pick as its filters change (no device asked). -#}
+    card is redrawn by reads_v2.show_commands_pick as its filters change (no device asked).
+    C4461 (board run-pick A, the proposal: "three choices in a row, with saved sets as cards you
+    click"): the three steps side by side at a desk's width, stacked on a phone; a saved set is
+    a card at the head of Commands, pressed to fill the rows, the card's other choices kept. -#}
 <section class="card sc-pick" id="sc-pick" aria-labelledby="sc-pick-h">
   <div class="sc-hd"><h2 id="sc-pick-h">A new read</h2></div>
   {%- if p.message %}<div class="notice notice-muted" role="status">{{ icon('check', 16) }}<p>{{ p.message }}</p></div>{% endif %}
   {%- if p.error %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ p.error }}</p></div>{% endif %}
-  <form class="sc-form" id="sc-form" method="post" action="{{ url_for('reads_v2.show_commands_run') }}"
+  <form class="sc-form sc-cols" id="sc-form" method="post" action="{{ url_for('reads_v2.show_commands_run') }}"
         hx-post="{{ url_for('reads_v2.show_commands_run') }}" hx-target="#sc-pick" hx-swap="outerHTML">
     <input type="hidden" name="list" value="{{ p.list }}">
-    <div class="sc-part"><h3>Devices</h3><div>
+    <div class="sc-part sc-col"><h3><span class="sc-n">1</span>Devices</h3><div>
+      {%- if not p.picked %}
       <div class="sc-filters">
         <label class="sc-f">Name<input type="search" name="q" value="{{ p.q }}" placeholder="r*, s1"
           hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-trigger="input changed delay:400ms, search" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"></label>
@@ -17,10 +21,22 @@
         <label class="sc-f">Platform<select name="platform" hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"><option value="">any</option>{% for x in p.platforms %}<option{% if x == p.platform %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
         <label class="sc-f">Site<select name="site" hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"><option value="">any</option>{% for x in p.sites %}<option{% if x == p.site %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
       </div>
+      {%- endif %}
       {%- include "v2/_sc_devices.html" %}
       <p class="faint small">Each device is held while it is read, {{ p.workers }} at once; one another operation holds is skipped and named.</p>
     </div></div>
-    <div class="sc-part"><h3>Commands</h3><div>
+    <div class="sc-part sc-col"><h3><span class="sc-n">2</span>Commands</h3><div>
+      {%- if p.sets_unreadable %}<p class="muted">{{ p.sets_unreadable | length }} set file{{ 's' if p.sets_unreadable | length != 1 }} could not be read: {% for f, why in p.sets_unreadable %}{{ f }} ({{ why }}){{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}
+      {%- if p.sets %}
+      {#- A saved set is a card: pressed, its commands fill the rows (reads_v2._with_set), the
+          devices chosen kept; the card whose commands the rows hold is drawn pressed. -#}
+      {%- set typed = p.rows | map(attribute='command') | map('trim') | select | list %}
+      <div class="sc-sets" role="group" aria-label="Saved sets">
+        {%- for s in p.sets %}{% set on = typed == s.commands | list %}
+        <button type="button" class="sc-set{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}" hx-get="{{ url_for('reads_v2.show_commands_pick', set=s.slug) }}" hx-include="#sc-form" hx-target="#sc-pick" hx-swap="outerHTML" title="{{ s.description or s.name }}"><strong>{{ s.name }}</strong><span class="mono faint">{{ s.commands | join('; ') }}</span></button>
+        {%- endfor %}
+      </div>
+      {%- else %}<p class="muted small">No set saved in {{ p.list }} yet.</p>{% endif %}
       {%- for row in p.rows %}{% set i = loop.index0 %}
       <div class="sc-cmd">
         <input type="text" name="command" class="mono sc-input" value="{{ row.command }}" aria-label="Command {{ loop.index }}" placeholder="show ip ospf neighbor" autocomplete="off" spellcheck="false"
@@ -32,15 +48,6 @@
       {%- with oob = False %}{% include "v2/_sc_reason.html" %}{% endwith %}
       {%- if p.rows | length < p.max_commands %}<button type="button" class="btn btn-small" hx-get="{{ url_for('reads_v2.show_commands_pick', add=1) }}" hx-include="#sc-form" hx-target="#sc-pick" hx-swap="outerHTML">Add a command</button>{% endif %}
       {%- if p.heavy %}<div class="notice notice-warn sc-heavy">{{ icon('warn', 16) }}<p>{% for h in p.heavy %}<span class="mono">{{ h.command or h.device }}</span>: {{ h.why }}. {% endfor %}</p></div>{% endif %}
-    </div></div>
-    <div class="sc-part"><h3>Or a saved set</h3><div>
-      {%- if p.sets_unreadable %}<p class="muted">{{ p.sets_unreadable | length }} set file{{ 's' if p.sets_unreadable | length != 1 }} could not be read: {% for f, why in p.sets_unreadable %}{{ f }} ({{ why }}){{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}
-      {%- if p.sets %}
-      <div class="table-wrap"><table class="table sc-table">
-        <thead><tr><th scope="col">Set</th><th scope="col">Commands</th><th scope="col"><span class="sr-only">Use</span></th></tr></thead>
-        <tbody>{% for s in p.sets %}<tr><td>{{ s.name }}{% if s.description %}<br><span class="muted small">{{ s.description }}</span>{% endif %}</td><td class="mono small">{{ s.commands | join('; ') }}</td>
-          <td><a class="btn btn-small" href="{{ url_for('reads_v2.show_commands', set=s.slug, list=p.list) }}">Use</a></td></tr>{% endfor %}</tbody></table></div>
-      {%- else %}<p class="muted">None saved in {{ p.list }} yet.</p>{% endif %}
       <details class="sc-save" data-keep="sc-save"><summary>Save these commands as a set…</summary>
         <div class="sc-save-row">
           <label class="sc-f">Name<input type="text" name="set_name" value="" placeholder="Routing health"></label>
@@ -50,9 +57,9 @@
         <p class="faint small">Committed in {{ p.list }}'s repository as you; each command checked when saved and again when run.</p>
       </details>
     </div></div>
-    <div class="sc-ft">
-      <p class="faint small">Every command must pass before any device is asked. Recorded in History as yours. What Test the logging path sends is on its button's hover.</p>
+    <div class="sc-part sc-col sc-ft"><h3><span class="sc-n">3</span>Run</h3><div>
       {%- with oob = False %}{% include "v2/_sc_run.html" %}{% endwith %}
-    </div>
+      <p class="faint small">Every command must pass before any device is asked. Recorded in Activity as yours.</p>
+    </div></div>
   </form>
 </section>

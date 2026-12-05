@@ -25,7 +25,7 @@
     one shown, `h.next`) and *page_url* the page's own address with that place, pushed so Back
     and a shared link return to it; *opened* an AI call's id drawn opened (a feature's link to
     its row). -#}
-{%- macro timeline_rows(h, here='', more_url='', page_url='', opened='') -%}
+{%- macro timeline_rows(h, here='', more_url='', page_url='', opened='', days=False) -%}
   {#- A network with no repository yet (C957): the records its repository holds are a state,
       said once with what ends it (the header's words, C945), never "could not be read". -#}
   {%- if h.unborn %}
@@ -39,7 +39,7 @@
       (the operator, 2026-11-13). A row that is also another device's says so in its line. -#}
   <div class="hist-list hist-tl{% if here %} hist-own{% endif %}">
     <div class="hist-head" aria-hidden="true"><span></span><span>When</span><span>Kind</span>{% if not here %}<span>Device</span>{% endif %}<span>What</span><span>Who</span></div>
-    {{ timeline_page(h, here, more_url, page_url, opened) }}
+    {{ timeline_page(h, here, more_url, page_url, opened, days=days) }}
   </div>
   {%- elif h.unreached %}
   <p class="muted small tl-unreached">{{ icon('warn', 14) }} Nothing to draw here, but these could not be read far enough back to say whether they hold older records: {{ h.unreached | join('; ') }}.</p>
@@ -149,8 +149,14 @@
 {#- One page of rows and the foot under them: what Load more appends in place of its own foot
     (`page_only`), and what the first page draws inside the list. Its rows are drawn by their
     runs (`history_runs`): a run of one is its row. -#}
-{%- macro timeline_page(h, here='', more_url='', page_url='', opened='', appended=False) -%}
+{%- macro timeline_page(h, here='', more_url='', page_url='', opened='', appended=False, days=False, prev_day='') -%}
+    {#- C4459: with *days* (Activity's list), a heading where the day changes, in the viewer's
+        zone (`day_heading`); *prev_day* is the day the page before this one ended on, so a
+        page Load more appends heads only a new day. -#}
+    {%- set ns = namespace(day=prev_day) %}
     {%- for run in h.events | history_runs %}
+    {%- if days %}{% set d = run[0].at | day_heading %}{% if d and d != ns.day %}
+    <h3 class="hist-day" data-day="{{ d }}">{{ d }}</h3>{% set ns.day = d %}{% endif %}{% endif %}
     {{ timeline_row(run[0], here, opened, run if run | length > 1 else none) }}
     {%- endfor %}
     {#- The foot (15.14 part B): Load more, busy on itself until its rows are drawn in its place;

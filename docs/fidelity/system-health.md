@@ -12,8 +12,9 @@ failing `nmas-*` jobs and an updater not installed: all Mercury's own. So Home d
 line, critical, and System health draws the items, the jobs and the readers each one group.
 There is no phone board: the page is Home's list and a table, which reflow as Home's do.
 Compared 2026-12-04.
-Templates compared: templates/v2/system_health.html, templates/v2/_attention.html
-Templates sha256: `86a1ec290ccd49282fe208e3baa31e94693e23784a67312dded7e2b4e5ad6fa3`
+Templates compared: templates/v2/system_health.html, templates/v2/_attention.html, templates/v2/_lp_card.html
+Compared again 2026-12-05 (C4461, board run-pick C; the proposal: "Test the logging path moves to Settings › System health"): under the items, a card "The logging path": one sentence on what it shows, and "Test the logging path on <network>'s N devices" with its (i), every device of the network, what it sends on the button's hover (off with Loki not configured, why first on the hover); pressed, the test's run page opens (board F), and a refusal is drawn in the card. Board system-health draws no such card; board run-pick C draws it (log: "Board run-pick: Run commands' pick in three steps"). `_lp_card.html` is compared here from now on. Compared by the templates' diff and the board, not by new shots. Templates sha256 before: `86a1ec290ccd49282fe208e3baa31e94693e23784a67312dded7e2b4e5ad6fa3` (system_health.html and _attention.html).
+Templates sha256: `bf230c799bf56677a6f51aa036a5ca18a967431c155b75a758d52d89eec03eca`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

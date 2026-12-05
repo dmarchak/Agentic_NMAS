@@ -1,0 +1,17 @@
+{%- from "v2/_macros.html" import icon, how -%}
+{#- Settings › System health's logging path (C4461, board run-pick C; the proposal: "Test the
+    logging path moves to Settings › System health"): board F's test, on every device of the
+    network, from `reads_page.logging_card`. It posts to the same route Run commands' button
+    did (`reads_v2.logging_path_run`), on exactly the devices drawn (their fingerprint); a
+    refusal is drawn here in place, a test started opens its run's page (board F). What it
+    sends is the button's hover, after the reason when it cannot run. -#}
+{%- set test_does = "Sends each device one send log line, MERCURY-LOGTEST and the test's id, at the level its logging trap forwards (read from its saved config; " ~ lp.test_command ~ ", informational, at most), and watches Loki for it, " ~ lp.test_wait ~ " s per device. It needs no command, and changes no configuration." %}
+<section class="card lp-card" id="lp-card" aria-labelledby="lp-card-h">
+  <div class="card-head"><h2 id="lp-card-h">The logging path</h2></div>
+  {%- if lp.error %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ lp.error }}</p></div>{% endif %}
+  <p class="muted small">Whether each device's log lines reach Loki: a test line sent from each, and which arrive, which never left, and which Mercury could not look for.</p>
+  <form method="post" action="{{ url_for('reads_v2.logging_path_run') }}" hx-post="{{ url_for('reads_v2.logging_path_run') }}" hx-target="#lp-card" hx-swap="outerHTML">
+    <input type="hidden" name="list" value="{{ lp.list }}">
+    <input type="hidden" name="fingerprint" value="{{ lp.fingerprint }}">    <span class="op-act"><button type="submit" class="btn" data-op="logging-path" hx-disabled-elt="this"{% if not lp.can_test %} disabled title="{{ lp.test_why }}. {{ test_does }}"{% else %} title="{{ test_does }}"{% endif %}{{ gate('reveal') }}><span class="op-idle">Test the logging path on {{ lp.list }}'s {{ lp.devices }} device{{ 's' if lp.devices != 1 }}</span><span class="op-busy">Starting the test…</span></button>{{ how('logging-path', compact=True, op='logging-path') }}</span>
+  </form>
+</section>

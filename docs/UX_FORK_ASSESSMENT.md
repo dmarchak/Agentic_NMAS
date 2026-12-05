@@ -146,6 +146,14 @@ with data instead.
   the device; Test the logging path moved to System health (12d).
 - **The top bar:** one search for devices, pages and commands. The bar keeps its device search.
 
+**Worked after the merge, 2026-12-05** (the operator: "work on closing out those findings"):
+Activity's four parts were built (C4459). Services keeps DHCP and SDN as the destination's
+sidebar sub-items, by decision (C4460). Run commands' pick became three steps with saved sets as
+cards. Devices' Actions opens it with the ticked devices, and Test the logging path moved to
+System health (C4461). A device's command bar is the one step 7c built, and Run commands is the
+Devices destination's sidebar sub-item, as C4460 decides for Services. The top bar's box became
+the one search (C4462). The costs above were worked as C4455, C4456 and C4457.
+
 ## Merging it
 
 - **Size:** 649 files changed, 16,055 lines added and 4,246 removed, against main at 971e3f38.

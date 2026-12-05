@@ -118,17 +118,17 @@ class TestThePick:
         its button's help"): what Test the logging path sends is its button's hover, after the
         reason when it cannot run, never a paragraph under the form; drawing it asks no device."""
         monkeypatch.setattr("modules.nsot.logging_path.loki_configured", lambda: loki)
-        _r, html = _get(sc, "/v2/show-commands?list=Lab")
-        raw = sc["client"].get("/v2/show-commands?list=Lab").get_data(as_text=True)
+        # Since C4461 the button is on Settings › System health's card (board run-pick C).
+        raw = sc["client"].get("/v2/system-health?list=Lab").get_data(as_text=True)
         button = re.search(r'<button type="submit" class="btn" data-op="logging-path"[^>]*>',
                            raw).group(0)
         title = html_mod.unescape(re.search(r'title="([^"]*)"', button).group(1))
         assert "MERCURY-LOGTEST and the test's id" in title, title
         assert "changes no configuration" in title, title
-        assert title.startswith("Sends each chosen device") if loki else \
+        assert title.startswith("Sends each device") if loki else \
             title.startswith("Loki is not configured"), title
-        foot = html[html.index('class="sc-ft"'):html.index('id="sc-run"')]
-        assert "MERCURY-LOGTEST" not in foot and "Every command must pass" in foot, foot
+        card = html_mod.unescape(raw[raw.index('id="lp-card"'):])
+        assert "MERCURY-LOGTEST" not in re.sub(r'title="[^"]*"', "", card), card[:800]
         assert sc["fleet"].sent == [], "drawing the page asks no device"
 
     def test_a_filter_narrows_the_devices_and_the_fingerprint_moves(self, sc):
@@ -556,9 +556,18 @@ def lp(sc, monkeypatch):
     return sc
 
 
+def _health_card(lab):  # noqa: F811
+    """Settings › System health's logging path card (C4461, board run-pick C)."""
+    _r, html = _get(lab, "/v2/system-health?list=Lab")
+    return html[html.index('id="lp-card"'):]
+
+
 def _test(lab, **fields):  # noqa: F811
+    """Board F's test pressed on System health's card (C4461), with the fingerprint it drew."""
     from modules.nsot import capture_job
-    data = {"list": "Lab", "command": [""], **fields, "fingerprint": _fingerprint(lab)}
+    card = _health_card(lab)
+    data = {"list": "Lab", **fields,
+            "fingerprint": re.search(r'name="fingerprint" value="([0-9a-f]+)"', card).group(1)}
     r = lab["client"].post("/v2/show-commands/logging-path", data=data,
                            headers={"HX-Request": "true"})
     target = r.headers.get("HX-Redirect", "")
@@ -587,16 +596,36 @@ class TestTheLoggingPath:
         assert lp["client"].get(rows[0]["href"]).status_code == 200
 
     def test_the_button_is_off_and_says_why_without_loki(self, sc):
-        _r, html = _get(sc, "/v2/show-commands?list=Lab")
+        html = _health_card(sc)
         assert re.search(r'<button type="submit" class="btn" data-op="logging-path"[^>]* disabled '
-                         r'title="Loki is not configured[^"]*"><span class="op-idle">Test the '
-                         r'logging path on 2 devices</span>', html), html[:200]
+                         r'title="Loki is not configured[^"]*"[^>]*><span class="op-idle">Test the '
+                         r"logging path on Lab's 2 devices</span>", html), html[:600]
+        # Pressed anyway (a stale page), nothing is sent and the card says why in place.
+        r = sc["client"].post("/v2/show-commands/logging-path", headers={"HX-Request": "true"},
+                              data={"list": "Lab", "fingerprint": re.search(
+                                  r'name="fingerprint" value="([0-9a-f]+)"', html).group(1)})
+        out = html_mod.unescape(r.get_data(as_text=True))
+        assert 'id="lp-card"' in out and "Not tested:" in out and sc["fleet"].sent == []
 
-    def test_on_with_loki_on_the_card_s_devices(self, lp):
-        _r, html = _get(lp, "/v2/show-commands?list=Lab")
+    def test_on_with_loki_on_the_network_s_devices(self, lp):
+        html = _health_card(lp)
         assert re.search(r'data-op="logging-path"[^>]*><span class="op-idle">Test the logging '
-                         r'path on 2 devices</span>', html)
+                         r"path on Lab's 2 devices</span>", html)
         assert not re.search(r'data-op="logging-path"[^>]* disabled', html)
+        # Its count is the network's inventory, every device of it.
+        from modules import reads_page
+        assert reads_page.device_names("Lab") == ["r3", "r9"]
+        # And no longer on Run commands (C4461: it needs no command).
+        _r, page = _get(lp, "/v2/show-commands?list=Lab")
+        assert 'data-op="logging-path"' not in page
+
+    def test_a_moved_inventory_refuses_naming_both_and_sends_nothing(self, lp):
+        r = lp["client"].post("/v2/show-commands/logging-path", headers={"HX-Request": "true"},
+                              data={"list": "Lab", "fingerprint": "0" * 16})
+        out = html_mod.unescape(r.get_data(as_text=True))
+        assert "Not tested: Lab's devices changed since the card was drawn" in out, out[:600]
+        assert "fingerprint 0000000000000000 then" in out and "2 device(s) now" in out
+        assert lp["fleet"].sent == [] and "HX-Redirect" not in r.headers
 
     def test_sent_watched_and_drawn_act_first(self, lp):
         from modules.nsot import logging_path as LP
@@ -963,6 +992,49 @@ class TestTypedInARealBrowser:
             "return document.querySelector('#sc-check-0').textContent")
 
 
+class TestFromDevicesBulkBar:
+    """C4461 (board run-pick B; the proposal: "the bulk bar's 'Run commands' opens it with the
+    ticked devices"): Devices' Actions opens Run commands with the ticked devices chosen, or
+    every row shown as Devices' own search and filters; the run asks exactly those."""
+
+    def test_the_ticked_are_chosen_and_the_run_asks_exactly_them(self, sc):
+        # The menu's entry, read in the template: this fixture's Devices page draws no selection
+        # bar (as tests/test_fleet_selection_v2.py reads its own entry).
+        with open(os.path.join(ROOT, "templates", "v2", "_devices.html"), encoding="utf-8") as fh:
+            bar = fh.read()
+        assert re.search(r'data-op="show-commands" formaction="\{\{ url_for\(\'reads_v2\.'
+                         r'show_commands\'\) \}\}"[^>]*><span>Run commands on the', bar), \
+            "Devices' Actions offers it"
+        _r, html = _get(sc, "/v2/show-commands?list=Lab&device=r9")
+        assert "The ticked on Devices" in html and "1 device" in html and ">r9<" in html
+        assert ">r3<" not in html and 'name="q"' not in html, "the filters give way"
+        assert '<input type="hidden" name="device" value="r9">' in html
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', html).group(1)
+        _r, target = _run(sc, ["show clock"], fingerprint=fp, device="r9")
+        assert target.startswith("/v2/show-commands/run/"), target
+        assert sc["fleet"].sent == [("r9", "show clock")]
+
+    def test_a_name_the_network_does_not_hold_is_left_out_and_said(self, sc):
+        _r, html = _get(sc, "/v2/show-commands?list=Lab&device=r9&device=zz9")
+        assert "zz9 is not a device of Lab; left out." in html and "1 device" in html
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', html).group(1)
+        _r, target = _run(sc, ["show clock"], fingerprint=fp, device=["r9", "zz9"])
+        assert sc["fleet"].sent == [("r9", "show clock")], sc["fleet"].sent
+
+    def test_every_row_shown_is_resolved_by_devices_own_rule(self, sc):
+        """Every row ticked sends Devices' search, never the names; the card carries it as
+        `sel_*` and the run resolves it again (`device_list.matching`)."""
+        _r, html = _get(sc, "/v2/show-commands?list=Lab&match=1&q=r3")
+        assert 'Every device Devices showed for "r3"' in html and "1 device" in html
+        assert '<input type="hidden" name="sel_match" value="1">' in html
+        assert '<input type="hidden" name="sel_q" value="r3">' in html
+        form = html[html.index('id="sc-form"'):html.index('id="sc-run"')]
+        assert 'name="device"' not in form, "every row shown never travels as names"
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', html).group(1)
+        _r, target = _run(sc, ["show clock"], fingerprint=fp, sel_match="1", sel_q="r3")
+        assert sc["fleet"].sent == [("r3", "show clock")], sc["fleet"].sent
+
+
 class TestSavedSets:
     def test_a_set_is_committed_and_offered(self, sc):
         r = sc["client"].post("/v2/show-commands/sets", data={
@@ -978,6 +1050,21 @@ class TestSavedSets:
         assert "Time and interfaces" in html and "show clock; show ip interface" in html
         _r, used = _get(sc, "/v2/show-commands?list=Lab&set=time-and-interfaces")
         assert 'value="show clock"' in used and 'value="show ip interface"' in used
+        # C4461 (board run-pick A): the set is a card; pressed, it fills the rows and keeps the
+        # devices chosen, and is drawn pressed.
+        card = re.search(r'<button type="button" class="sc-set" aria-pressed="false" '
+                         r'hx-get="([^"]+)"[^>]*><strong>Time and interfaces</strong>', html)
+        assert card and "set=time-and-interfaces" in card.group(1), html[:400]
+        _r, pressed = _get(sc, "/v2/show-commands/pick?list=Lab&set=time-and-interfaces"
+                               "&device=r9&command=show+version")
+        assert 'value="show clock"' in pressed and 'value="show version"' not in pressed
+        assert '<input type="hidden" name="device" value="r9">' in pressed
+        assert re.search(r'class="sc-set on" aria-pressed="true"[^>]*><strong>Time and '
+                         r'interfaces</strong>', pressed)
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', pressed).group(1)
+        sc["fleet"].sent.clear()
+        _run(sc, ["show clock", "show ip interface"], fingerprint=fp, device="r9")
+        assert sorted(sc["fleet"].sent) == [("r9", "show clock"), ("r9", "show ip interface")]
         # Ask the device offers it too, opening Show commands on that one device (board A).
         _r, ask = _get(sc, "/v2/device/r3/ask")
         assert "Time and interfaces (2)" in ask

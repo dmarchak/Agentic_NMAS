@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run pick board</title>
+<!-- Board for C4461 (the UX fork's step 12d, the parts it left unbuilt; docs/UX_FORK_ASSESSMENT.md,
+     "What was not built"), on the interface proposal the operator approved 2026-12-03 ("Approve
+     all"): "Run commands ... three choices in a row, with saved sets as cards you click, then
+     answers as a grid ... the bulk bar's 'Run commands' opens it with the ticked devices. Test the
+     logging path moves to Settings › System health." A, the pick at 1280: three steps in a row,
+     1 Devices, 2 Commands, 3 Run; the saved sets are cards at the head of Commands, a card
+     pressed filling the commands. B, opened from Devices' bulk bar with three devices ticked:
+     step 1 names them, with "Choose by filters instead"; the run asks exactly those. C, Settings
+     › System health: the logging path's card, Test the logging path on the network's devices,
+     its answer in place. D, the phone: the three steps stacked. Self-contained; example names
+     only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--warn-soft:#FFF4D6;--danger:#B42318;--danger-soft:#FDECEA;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+h1.page{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:0 0 6px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}.small{font-size:12px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px;white-space:nowrap;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+.steps{display:grid;grid-template-columns:1.1fr 1.4fr .8fr;gap:12px;align-items:start}
+.phone .steps{grid-template-columns:1fr}
+.step{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#FCFCFB}
+.step h3{font-size:13.5px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600}
+.f{display:flex;flex-direction:column;font-size:12px;color:var(--ink-2);gap:2px;margin-bottom:6px}
+.f input,.f select{font:inherit;font-size:13px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;color:var(--ink)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}
+.set{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);font-size:12.5px}
+.set.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.set b{display:block;font-size:13px}
+.cmd{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.cmd input{flex:1;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;padding:3px 6px;border:1px solid var(--line);border-radius:5px}
+.ok{color:var(--ok);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.chip{border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:12px;background:#F1F2EF}
+.notice{display:flex;gap:8px;border-radius:8px;padding:8px 10px;font-size:13px;background:var(--accent-soft)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Run pick board (C4461)</h1>The pick's three steps in a row, saved sets as cards; opened from Devices' bulk bar; the logging path on System health.</div>
+
+<div class="artlabel">A · Devices › Run commands at 1280: the three steps in a row</div>
+<div class="art">
+  <h1 class="page">Run commands</h1>
+  <p class="muted small" style="margin:0 0 12px">Lab: ask many devices the same read-only commands, and see where their answers differ. Nothing here changes a device.</p>
+  <section class="card">
+    <h2>A new read</h2>
+    <div class="steps">
+      <div class="step"><h3><span class="n">1</span>Devices</h3>
+        <label class="f">Name<input value="r*"></label>
+        <div class="row"><label class="f">Role<select><option>any</option></select></label><label class="f">Platform<select><option>any</option></select></label><label class="f">Site<select><option>any</option></select></label></div>
+        <p class="small" style="margin:4px 0"><b>6 devices</b>: r1, r2, r3, r4, r5, r6</p>
+        <p class="faint small" style="margin:0">Each device is held while it is read, 4 at once.</p>
+      </div>
+      <div class="step"><h3><span class="n">2</span>Commands</h3>
+        <div class="sets">
+          <div class="set on"><b>Routing health</b><span class="mono faint">show ip route summary; show ip ospf neighbor</span></div>
+          <div class="set"><b>Interfaces</b><span class="mono faint">show ip interface brief</span></div>
+          <div class="set"><b>Time</b><span class="mono faint">show ntp status</span></div>
+        </div>
+        <div class="callout">A saved set is a card: pressed, its commands fill the rows below (pressed, outlined). The rows stay editable; Save these commands as a set… stays under them.</div>
+        <div class="cmd"><input value="show ip route summary"><span class="ok">✓ a read</span><span class="btn">Remove</span></div>
+        <div class="cmd"><input value="show ip ospf neighbor"><span class="ok">✓ a read</span><span class="btn">Remove</span></div>
+        <div class="row"><span class="btn">Add a command</span><span class="small muted">Save these commands as a set…</span></div>
+      </div>
+      <div class="step"><h3><span class="n">3</span>Run</h3>
+        <p class="small" style="margin:0 0 8px">2 commands on 6 devices.</p>
+        <span class="btn primary">Run on 6 devices</span>
+        <p class="faint small">Every command must pass before any device is asked. Recorded in Activity as yours.</p>
+      </div>
+    </div>
+  </section>
+  <section class="card"><h2>Recent runs</h2><p class="muted small">as today</p></section>
+</div>
+
+<div class="artlabel">B · Opened from Devices' bulk bar (Actions › Run commands on the ticked…), three ticked</div>
+<div class="art">
+  <section class="card">
+    <h2>A new read</h2>
+    <div class="steps">
+      <div class="step"><h3><span class="n">1</span>Devices</h3>
+        <p class="small" style="margin:0 0 4px"><b>The 3 ticked on Devices</b></p>
+        <div class="chips"><span class="chip">r2</span><span class="chip">r5</span><span class="chip">s1</span></div>
+        <a class="small" href="#">Choose by filters instead</a>
+        <div class="callout">The run asks exactly these three (carried as names in the address, so the view is a link). A name the network no longer holds is said: "r9 is not a device of Lab; left out".</div>
+      </div>
+      <div class="step"><h3><span class="n">2</span>Commands</h3><p class="muted small">as A</p></div>
+      <div class="step"><h3><span class="n">3</span>Run</h3><span class="btn primary">Run on 3 devices</span></div>
+    </div>
+  </section>
+  <div class="callout">Devices' Actions menu gains "Run commands on the ticked…" beside Plan a deploy and Save; with every row shown ticked it carries the search and filters, as the other actions do, and step 1 says "Every device matching r*".</div>
+</div>
+
+<div class="artlabel">C · Settings › System health: the logging path</div>
+<div class="art">
+  <section class="card">
+    <h2>The logging path</h2>
+    <p class="small muted" style="margin:0 0 8px">Sends a test line from each device and watches Loki for it, 30 s: says which devices' lines arrive, which never left, and which Mercury could not look for.</p>
+    <div class="row"><span class="btn">Test the logging path on Lab's 9 devices</span><span class="faint small">ⓘ How does this work?</span></div>
+    <div class="callout">The test's answer opens as today, on its own run page (Run commands' result, board F). Moved here from Run commands' Run step: it is a check of Mercury's own logging, needing no command. Without Loki the button is off and says why.</div>
+  </section>
+</div>
+
+<div class="artlabel">D · Phone (390): the three steps stacked</div>
+<div class="art phone">
+  <section class="card">
+    <h2>A new read</h2>
+    <div class="steps">
+      <div class="step"><h3><span class="n">1</span>Devices</h3><p class="small" style="margin:0"><b>6 devices</b>: r1 … r6</p></div>
+      <div class="step"><h3><span class="n">2</span>Commands</h3><div class="sets"><div class="set on"><b>Routing health</b></div><div class="set"><b>Interfaces</b></div></div></div>
+      <div class="step"><h3><span class="n">3</span>Run</h3><span class="btn primary">Run on 6 devices</span></div>
+    </div>
+  </section>
+</div>
+<div style="height:30px"></div>
+</body>
+</html>

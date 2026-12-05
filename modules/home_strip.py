@@ -10,8 +10,10 @@ stayed under its threshold, ``ok`` when every probe answered, ``""`` when no pro
 reader was not running, or the device was not in the inventory yet): never green for an hour
 nobody measured.
 
-Built for large fleets (CLAUDE.md): past `STRIP_ROWS` devices, the rows with a red or amber
-cell lead, the rest are one line counting them, and Devices lists every one.
+Built for large fleets (CLAUDE.md): a row is drawn only for a device with a red or amber
+cell, at most `STRIP_ROWS` of them, worst first; every other device is counted in one line,
+and Devices lists every one (C4456: twelve rows of a quiet lab put Home's inbox below the
+first screen).
 """
 
 import logging
@@ -53,8 +55,9 @@ def device_cells(hours, now: float) -> tuple:
 def strip(network: str, now: float) -> dict:
     """``{"state", "why", "rows", "more", "more_bad", "total"}``: *state* "ok", or
     "unread" with *why*; *rows* each ``{"host", "address", "cells": [{"state", "words",
-    "ago"}], "worst"}``, worst first and then by name, at most `STRIP_ROWS`; *more* the rows
-    not drawn, *more_bad* how many of those had a red or amber hour."""
+    "ago"}], "worst"}``, only the devices with a red or amber hour, worst first and then by
+    name, at most `STRIP_ROWS`; *more* the devices not drawn, *more_bad* how many of those had
+    a red or amber hour (past the cap); *total* every device of the network."""
     from modules.device_page import _cached
 
     reach, _at, why = _cached("reachability")
@@ -69,7 +72,10 @@ def strip(network: str, now: float) -> dict:
         rows.append({"host": r.get("hostname") or r.get("address") or "?",
                      "address": r.get("address") or "", "cells": cells, "worst": worst})
     rows.sort(key=lambda x: (_RANK[x["worst"]], x["host"]))
-    shown, rest = rows[:STRIP_ROWS], rows[STRIP_ROWS:]
+    # C4456: only a device with a missed or down hour is a row; a device every hour of which
+    # answered (or went unprobed) is counted in the line under them, so a quiet network's
+    # strip is one line and Home's inbox comes up into the first screen.
+    bad = [x for x in rows if x["worst"] in ("down", "missed")]
+    shown = bad[:STRIP_ROWS]
     return {"state": "ok", "why": "", "rows": shown, "total": len(rows),
-            "more": len(rest),
-            "more_bad": sum(1 for x in rest if x["worst"] in ("down", "missed"))}
+            "more": len(rows) - len(shown), "more_bad": len(bad) - len(shown)}

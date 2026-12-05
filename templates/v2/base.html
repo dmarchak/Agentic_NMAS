@@ -87,9 +87,15 @@
     </details>
     {#- Board B (C537): at phone width the box is its button, and opens the screen's width under
         the bar, which leaves the bar room for the In progress chip. -#}
-    <button type="button" class="icon-btn jump-btn" aria-label="Go to a device by name" title="Go to a device by name" x-bind:aria-expanded="jumpExpanded" x-on:click="toggleJump">{{ icon('search', 18) }}</button>
+    <button type="button" class="icon-btn jump-btn" aria-label="Search devices, pages and commands" title="Search devices, pages and commands" x-bind:aria-expanded="jumpExpanded" x-on:click="toggleJump">{{ icon('search', 18) }}</button>
+    {#- C4462 (board top-search; the proposal: "one search (devices, pages and commands, opened
+        with /)"): the device box is that search. Its answers are read as it is typed in
+        (`v2.search`) and drawn under it; Enter opens the marked one, or, with none, a device
+        of the name typed, as the box always did (`jump`). -#}
     <form class="jump" x-bind:class="jumpClass" action="{{ url_for('device_v2.device', name='r') }}" method="get" data-base="{{ url_for('device_v2.device', name='r')[:-1] }}" x-on:submit.prevent="jump">
-      {{ icon('search', 15) }}<input type="text" name="name" aria-label="Go to device" placeholder="Go to device by name" autocomplete="off" x-ref="jumpbox"><kbd>/</kbd>
+      {{ icon('search', 15) }}<input type="text" name="name" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-label="Search devices, pages and commands" placeholder="Search devices, pages and commands" autocomplete="off" x-ref="jumpbox"
+        hx-get="{{ url_for('v2.search') }}" hx-trigger="input changed delay:150ms" hx-target="#search-results" hx-swap="outerHTML" hx-sync="this:replace"><kbd>/</kbd>
+      <div class="search-drop" id="search-results" hidden></div>
     </form>
     <span class="grow"></span>
     {#- C537 (boards A and B): what runs now in every network, and what finished while this

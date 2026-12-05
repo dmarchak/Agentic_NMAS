@@ -324,7 +324,7 @@ class TestTheDayIsTheViewers:
     @pytest.mark.parametrize("zone,day,start,end", LOCAL_DAYS[:3])
     def test_jump_to_pressed_lands_on_the_viewer_s_day(self, lab, stores, zone, day, start, end):
         """In a real browser (Firefox, unconfined), as a person whose kept zone is *zone*: the
-        day chosen in Jump to and Show pressed on History, then Go pressed on r3's tab. Each
+        day chosen in Jump to on History (applied at once since C4459), then Go pressed on r3's tab. Each
         lands on that day's rows, says the day with no "(UTC)", and keeps it in the field."""
         from tests import browser
         from tests.test_local_times import kept_zone
@@ -347,7 +347,13 @@ class TestTheDayIsTheViewers:
                     b.js("var f = document.querySelector(arguments[0] + ' input[name=on]');"
                          "f.scrollIntoView({block: 'center'}); f.value = arguments[1]; return 1",
                          form, day)
-                    b.click(f"{form} button[type=submit]")
+                    if form == "form.dev-filters":
+                        # C4459: Activity's filters apply at once, so the date chosen is sent
+                        # by its change, as a person's pick fires it; the tab's form has Go.
+                        b.js("document.querySelector('form.dev-filters input[name=on]')"
+                             ".dispatchEvent(new Event('change', {bubbles: true})); return 1")
+                    else:
+                        b.click(f"{form} button[type=submit]")
                     b.wait_for("return location.search.indexOf('on=' + arguments[0]) >= 0 && "
                                f"{drawn}.length > 0", 15, day)
                     whats = b.js(f"return {drawn}")

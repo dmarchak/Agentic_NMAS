@@ -40,7 +40,8 @@ Compared again 2026-12-04 (C4452 step 6, the fork only; board setup-checklist, i
 | No devices yet | setup-checklist C: "Default has no devices yet. Add your devices." the link to Add device | as drawn | **deviation** (log: Board setup-checklist), from this record's boards, which draw no link there; as setup-checklist C draws it |
 
 Templates sha256 before: `ab9eb877f3131a7c6a849407db3fb189f624af386196c6012ac0f74e43b152f2`.
-Templates sha256: `68508307ad7416b692fae4d60e71bac34038bb7915530fdc75f401cce0cb5960`
+Compared again 2026-12-05 (C4461, board run-pick B): the selection bar's Actions menu gains "Run commands on the (N) ticked…", after Change across the ticked, a GET to Run commands with the ticked rows (or, with every row shown ticked, the search and filters, as the menu's other rows send), asking nothing; its (i) opens How Run commands works. No other region moved. Compared by the template's diff, not by new shots. Templates sha256 before: `68508307ad7416b692fae4d60e71bac34038bb7915530fdc75f401cce0cb5960`.
+Templates sha256: `2138d21ac8397f8f4c22127e4eb62c95077dac04666e13536e35bd462a774b9c`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_console_kick.html` and `_in_progress_panel.html`, each

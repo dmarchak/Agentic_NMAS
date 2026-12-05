@@ -7,6 +7,16 @@ page. How a read runs: [Show commands: ask devices read-only commands](show-comm
 
 ## A new read {#new-read}
 
+The card is three steps in a row, numbered: **Devices**, **Commands** and **Run**. On a phone
+they stack, in the same order.
+
+**Opened from Devices**: on the Devices page, tick the devices and choose **Actions › Run
+commands on the (<count>) ticked…**. Step 1 then says **The ticked on Devices** and lists them; the run
+asks exactly those, and nothing is asked until you press **Run**. With every row shown ticked,
+it says **Every device Devices showed**, with the search and filters it was opened with, and
+works them out again each time the card is drawn. A device the network no longer holds is named
+as left out. **Choose by filters instead** brings back the filters.
+
 **Devices**: filter by name (a part of it, or a pattern such as `edge*`, several separated by
 commas), role, platform and site. The card names how many devices match and lists them (the
 first 30, then how many more); **Run on N devices** asks exactly those. Each device is held while it is read,
@@ -20,20 +30,16 @@ on its page. An Open vSwitch server is read by its own list (`sudo -n ovs-vsctl 
 [the command policy](show-commands#ovs)), asked only of such a server; a command typed close
 to one of them (`ovs-vsctl show`) is refused naming the listed form to type instead.
 
-**Or a saved set**: the network's saved sets, each with its commands; **Use** fills the card
-with them. **Save these commands as a set…** takes a name and an optional description, and
+**Saved sets** are cards at the head of Commands, each with its name and commands. Press a card
+to fill the commands with its commands; the devices you chose stay chosen, and the card whose
+commands are in the rows is drawn pressed. **Save these commands as a set…** takes a name and an optional description, and
 **Save the set** commits the card's commands to the network's repository under that name, as
 you; a name already taken is refused.
 
-**Run on N devices** starts the run and opens its page. It is recorded in History, as yours.
+**Run on N devices** starts the run and opens its page. It is recorded in Activity, as yours.
 
-**Test the logging path on N devices** sends each chosen device one line for its log, at the
-level every chosen device's logging trap forwards (read from its saved config, informational at
-most), and watches Loki for it, 30 seconds per device; it needs no command and changes no
-configuration; the button's hover says so. It needs a verified person, and it is off, saying
-why first on the same hover, when Loki is not configured. **In progress** lists the test too and opens its page; its finished row counts
-the lines received and not, green only when every line arrived. How it works:
-[Test the logging path](logging-path).
+**Test the logging path** is on [System health](system-health#logging-path) now: it needs no
+command.
 
 ## The result {#the-result}
 

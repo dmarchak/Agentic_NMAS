@@ -28,7 +28,8 @@ Compared again 2026-11-30 (Stage 5 step 6, the survey's Syslog line: "one banner
 `990fe157180670305f71ccb98fb56941a06e014e79aa17f50d2fa64b40db6c22`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `66aa56d1e9cc514f26c93d019494d416c7185e7efceb48f2cb615b9c71daf6eb`.
 Compared again 2026-12-05 (C4452 step 12b, the fork only): `_history_body.html`'s heading says Activity, and its Timeline tab includes Activity's bars (docs/fidelity/activity-days.md); the syslog view this record compares draws neither but the heading's word, so no region of it moves. Templates sha256 before: `7c9d4e6ae43b26336c3d96664a218092d238cb87f7a32c430ab89f405b975e77`.
-Templates sha256: `e0aa5a28217e96883a2c768653430f61e738085dbcf58572eebf609cd13b59fd`
+Compared again 2026-12-05 (C4459): `_history_body.html`'s head gains an Export button, its tab row drops Export, and its Timeline filters apply at once with the identity line as a chip; none of it is in the syslog view's regions, which did not change. Compared by the template's diff, not by new shots. Templates sha256 before: `e0aa5a28217e96883a2c768653430f61e738085dbcf58572eebf609cd13b59fd`.
+Templates sha256: `55490497f67c6e3a97db7d0f78802f2b0b2e9e5a549c9396e26d9836d3894b5f`
 (2026-11-12, the two comparisons below merged: the tail slice's stale line and local times'
 clock in the same `_logs_view.html` line pair, each kept; their own hashes were
 `e82b7456ce24c06e6e712faabf681e0424e15c73f85b7e574c283c0001349b10` (the tail slice) and

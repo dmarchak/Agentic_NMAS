@@ -25,6 +25,18 @@ leaves out the items about {{product}} itself, so it holds your network's. Home 
 A source that could not be read, a stale value and a host step a release owes stay on Home:
 each of them can hide a problem with your network.
 
+## The logging path {#logging-path}
+
+**Test the logging path on <network>'s N devices** sends each device of the network one line
+for its log, at the level its logging trap forwards (read from its saved config, informational
+at most), and watches Loki for it, 30 seconds per device. It needs no command and changes no
+configuration; the button's hover says so. It needs a verified person, and it is off, saying
+why first on the same hover, when Loki is not configured. The test's page opens when it starts.
+**In progress** lists the test too and opens its page; its finished row counts the lines
+received and not, green only when every line arrived. When the network's devices changed after
+the card was drawn, the test is refused in the card, naming both counts: press it again to test
+the devices it names now. How it works: [Test the logging path](logging-path).
+
 ## Where it comes from {#where-from}
 
 Home and this page draw the same value, which the background holds, so they never disagree.

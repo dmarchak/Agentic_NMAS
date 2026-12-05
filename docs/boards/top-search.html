@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top search board</title>
+<!-- Board for C4462 (the UX fork's top bar, the part it left unbuilt; docs/UX_FORK_ASSESSMENT.md,
+     "What was not built"), on the interface proposal the operator approved 2026-12-03 ("Approve
+     all"): the top bar holds "one search (devices, pages and commands, opened with /)". The
+     device box becomes that search, in the same place and with the same key. A, typing "r3" at
+     1280: the answers open under the box in three groups, Devices first, each a link, the first
+     marked as Enter's; B, typing "save": a command and a page; C, typing a read command, "show
+     ip route": Run commands offered with it filled in; D, nothing found: said, and Enter still
+     opens a device by the name typed, as the box did; E, the phone: the button opens the box the
+     screen's width, the answers under it. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);box-sizing:border-box;min-height:300px;position:relative}
+.art.phone{width:390px}
+.bar{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.net{font-size:13px;color:var(--ink-2)}.net b{color:var(--ink)}
+.box{position:relative;width:340px}
+.phone .box{width:auto;flex:1}
+.input{display:flex;align-items:center;gap:6px;border:1px solid var(--accent);border-radius:6px;padding:5px 8px;background:var(--surface);font-size:13.5px}
+.input .q{flex:1}
+kbd{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink-3)}
+.drop{position:absolute;left:0;right:0;top:36px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14);padding:6px 0;z-index:2}
+.grp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:6px 12px 2px}
+.res{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:13.5px;color:var(--ink);text-decoration:none}
+.res.on{background:var(--accent-soft)}
+.res .where{color:var(--ink-3);font-size:12px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.grow{flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:#1F7A4D;display:inline-block}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:8px 16px;width:520px}
+.page{padding:16px;color:var(--ink-3);font-size:13px}
+.foot{font-size:12px;color:var(--ink-3);padding:6px 12px 2px;border-top:1px solid var(--line);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Top search board (C4462)</h1>One search in the top bar for devices, pages and commands, opened with /.</div>
+
+<div class="artlabel">A · 1280, "r3" typed: Devices first, the first answer Enter's</div>
+<div class="art">
+  <div class="bar"><span class="net">Network <b>Lab</b></span>
+    <div class="box"><div class="input">⌕ <span class="q">r3</span><kbd>/</kbd></div>
+      <div class="drop" role="listbox">
+        <div class="grp">Devices</div>
+        <a class="res on" href="#"><span>r3</span><span class="where">IOS-XE</span></a>
+        <a class="res" href="#"><span>r30</span><span class="where">IOS</span></a>
+        <div class="grp">Pages</div>
+        <a class="res" href="#"><span>Run commands</span><span class="where">Devices</span></a>
+        <div class="foot">↑↓ to choose · Enter to open · Esc to close</div>
+      </div></div>
+    <span class="grow"></span><span class="dot"></span><span class="net">operator</span></div>
+  <div class="callout">Placeholder: "Search devices, pages and commands". The answers are read as you type (the network's devices as held, the sidebar's pages and Mercury's commands; no device or service is asked), at most 6 devices, 5 pages and 5 commands, each group only when it has one. Enter opens the marked answer; ↑ and ↓ move the mark.</div>
+</div>
+
+<div class="artlabel">B · "save" typed: a command and a page</div>
+<div class="art">
+  <div class="bar"><span class="net">Network <b>Lab</b></span>
+    <div class="box"><div class="input">⌕ <span class="q">save</span><kbd>/</kbd></div>
+      <div class="drop">
+        <div class="grp">Commands</div>
+        <a class="res on" href="#"><span>Save all configs…</span><span class="where">Devices</span></a>
+        <a class="res" href="#"><span>Save the devices with no saved config…</span><span class="where">Devices</span></a>
+        <div class="grp">Pages</div>
+        <a class="res" href="#"><span>Fleet snapshots</span><span class="where">Configuration</span></a>
+      </div></div>
+    <span class="grow"></span></div>
+  <div class="callout">A command opens where it is done, never does it: Save all configs… opens Save's plan, which still asks for its confirmation. A command matches its words and the words it is known by ("save", "write memory", "backup").</div>
+</div>
+
+<div class="artlabel">C · a read command typed: Run commands with it filled in</div>
+<div class="art">
+  <div class="bar"><span class="net">Network <b>Lab</b></span>
+    <div class="box"><div class="input">⌕ <span class="q mono">show ip route</span><kbd>/</kbd></div>
+      <div class="drop">
+        <div class="grp">Commands</div>
+        <a class="res on" href="#"><span>Run <span class="mono">show ip route</span> on devices…</span><span class="where">Run commands</span></a>
+      </div></div>
+    <span class="grow"></span></div>
+  <div class="callout">Offered for any text starting "show "; Run commands checks it against the command policy as it does anything typed there, and asks no device until Run is pressed.</div>
+</div>
+
+<div class="artlabel">D · nothing found</div>
+<div class="art">
+  <div class="bar"><span class="net">Network <b>Lab</b></span>
+    <div class="box"><div class="input">⌕ <span class="q">zz9</span><kbd>/</kbd></div>
+      <div class="drop"><div class="res"><span class="where">Nothing in Lab matches "zz9". Enter opens a device of that name, as the box always did.</span></div></div></div>
+    <span class="grow"></span></div>
+</div>
+
+<div class="artlabel">E · phone (390): the button opens the box the screen's width, the answers under it</div>
+<div class="art phone">
+  <div class="bar"><div class="box"><div class="input">⌕ <span class="q">r3</span></div>
+    <div class="drop"><div class="grp">Devices</div><a class="res on" href="#"><span>r3</span><span class="where">IOS-XE</span></a></div></div></div>
+</div>
+<div style="height:30px"></div>
+</body>
+</html>

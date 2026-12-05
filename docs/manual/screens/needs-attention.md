@@ -45,8 +45,12 @@ device has drifted; otherwise it has no colour. Each shows a value the backgroun
 holds, so the page never waits for it, and it updates itself when that value changes. A value
 not read yet says so ("not probed yet", "no drift check yet", "not read"), never a zero.
 
-Under the tiles, **the last 24 hours** draws each device as a row and each hour as a cell, from
-{{product}}'s own probes (every 5 seconds, ICMP and then SSH's port):
+Under the tiles, **the last 24 hours** draws a row for each device that missed a probe or
+stopped answering in that time, and each hour as a cell, from {{product}}'s own probes (every
+5 seconds, ICMP and then SSH's port). A device every hour of which answered is not a row: it is
+counted in the line under the rows, and when no device missed anything the strip is that one
+line ("every hour of each of the 12 devices answered or was not probed"), so the queue below
+starts in the first screen. A row's cells:
 
 - **green**: every probe that hour answered;
 - **amber**: a probe went unanswered, but the device never missed enough in a row to count as
@@ -57,8 +61,9 @@ Under the tiles, **the last 24 hours** draws each device as a row and each hour 
   the inventory yet). Never green.
 
 Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes"); a
-device's name opens it. The devices with a red or amber hour come first; past twelve devices
-the rest are counted ("and 888 more"), and the link opens Devices. A red hour inside a
+device's name opens it. The devices with a red hour come first, then amber; past twelve rows
+the rest are counted ("and 888 more, 3 of them with a missed or down hour"), and the link opens
+Devices, which lists every device. A red hour inside a
 planned restart stays red here: the Devices up tile says which devices are planned now. A cell
 turning amber is drawn within a minute.
 

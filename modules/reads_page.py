@@ -218,7 +218,10 @@ SHOWN_DEVICES = 30
 RUN_DEVICES_NAMED = 12
 
 
-def _inventory(list_name: str) -> list:
+def inventory(list_name: str) -> list:
+    """*list_name*'s devices as its inventory holds them (no I/O: `load_saved_devices` serves a
+    NetBox list from its cache): ``name``, ``platform``, ``role`` and ``site`` each. The pick's
+    rows, and the top bar's search's devices (C4462, `modules/search.py`)."""
     from modules.device import load_saved_devices
     from modules.nsot import listref
     from modules.nsot.platform import platform_for_device
@@ -248,20 +251,46 @@ def fingerprint(devices: list) -> str:
     return hashlib.sha256("\n".join(sorted(devices)).encode("utf-8")).hexdigest()[:16]
 
 
+def _from_devices(list_name: str, inv: list, names, selection) -> tuple:
+    """The devices Devices' bulk bar sent (C4461, board run-pick B): ``(matched, picked)``, or
+    ``(None, None)`` when it sent none and the filters choose. Ticked rows arrive as names
+    (each kept only if the network holds it, the rest named as left out); every row shown
+    ticked arrives as Devices' search and filters, resolved again here by Devices' own rule
+    (`device_list.matching`), so a selection of 900 never travels as 900 names."""
+    sel = {k: (selection or {}).get(k, "") or "" for k in ("match", "q", "state", "platform")}
+    if sel["match"] == "1":
+        from modules import device_list
+        from modules.nsot import listref
+        every = set(device_list.matching(listref.resolve(list_name), sel) or [])
+        return [d for d in inv if d["name"] in every], {"how": "matching", **sel}
+    wanted = list(dict.fromkeys(n.strip() for n in (names or []) if n and n.strip()))
+    if not wanted:
+        return None, None
+    held = {d["name"] for d in inv}
+    return ([d for d in inv if d["name"] in set(wanted)],
+            {"how": "ticked", "names": [n for n in wanted if n in held],
+             "missing": [n for n in wanted if n not in held]})
+
+
 def pick(list_name: str, *, q: str = "", role: str = "", platform: str = "", site: str = "",
-         commands=None, reason: str = "", message: str = "", error: str = "") -> dict:
+         commands=None, reason: str = "", message: str = "", error: str = "", names=None,
+         selection=None) -> dict:
     """The pick card (board B): the filters with their choices, the devices they match (the
     run asks exactly these), the commands each checked, the saved sets, and whether Run may
     be pressed (every command a read, at least one device). *reason* is C582's: the run's
-    one stated reason, for a `send log` at 0 to 3."""
+    one stated reason, for a `send log` at 0 to 3. *names* and *selection* are what Devices'
+    bulk bar sent (C4461; `_from_devices`): they choose the devices in place of the filters."""
     from modules.nsot import command_sets
-    inv = _inventory(list_name)
-    matched = [d for d in inv if _matches(d, q, role, platform, site)]
+    inv = inventory(list_name)
+    matched, picked = _from_devices(list_name, inv, names, selection)
+    if matched is None:
+        matched = [d for d in inv if _matches(d, q, role, platform, site)]
     rows = [c for c in (commands or []) if c is not None] or [""]
     checks = [check(c, max(2, len(matched)), reason) for c in rows]
     filled = [c.strip() for c in rows if c.strip()]
     sets = command_sets.committed(list_name)
     return {"list": list_name, "q": q, "role": role, "platform": platform, "site": site,
+            "picked": picked,
             "roles": sorted({d["role"] for d in inv if d["role"]}),
             "platforms": sorted({d["platform"] for d in inv if d["platform"]}),
             "sites": sorted({d["site"] for d in inv if d["site"]}),
@@ -273,9 +302,22 @@ def pick(list_name: str, *, q: str = "", role: str = "", platform: str = "", sit
             "heavy": reads.warnings(filled), "can_run": bool(matched and filled) and all(
                 k["ok"] for c, k in zip(rows, checks) if c.strip()),
             "max_commands": reads.MAX_COMMANDS, "workers": reads.max_workers(list_name),
-            **_logging_test(matched),
             "sets": sets["sets"], "sets_unreadable": sets["unreadable"],
             "message": message, "error": error}
+
+
+def device_names(list_name: str) -> list:
+    """Every device of *list_name*, in the inventory's order: what the logging path tests."""
+    return [d["name"] for d in inventory(list_name)]
+
+
+def logging_card(list_name: str, error: str = "") -> dict:
+    """Settings › System health's logging path (C4461, board run-pick C): board F's test on
+    every device of *list_name*, the fingerprint its run is checked against (the pick's, with
+    no filter), and whether it may be pressed."""
+    names = device_names(list_name)
+    return {"list": list_name, "devices": len(names), "fingerprint": fingerprint(names),
+            "error": error, **_logging_test(names)}
 
 
 def _logging_test(matched: list) -> dict:

@@ -86,24 +86,39 @@ def _pick_args(src) -> dict:
         rows.pop(int(remove))
     if src.get("add") and len(rows) < 10:
         rows.append("")
+    # The devices Devices' bulk bar sent (C4461): ticked names, or every row shown ticked as
+    # Devices' own search and filters (`sel_*`, carried by the card as it is redrawn).
     return {"q": src.get("q", ""), "role": src.get("role", ""),
             "platform": src.get("platform", ""), "site": src.get("site", ""), "commands": rows,
-            "reason": (src.get("reason") or "").strip()}
+            "reason": (src.get("reason") or "").strip(), "names": src.getlist("device"),
+            "selection": {k: src.get(f"sel_{k}", "") for k in ("match", "q", "state",
+                                                               "platform")}}
 
 
-@bp.route("/show-commands", methods=["GET"])
-def show_commands():
-    """The page: a new read (board B) and the network's recent runs."""
-    from modules import reads_page
-    from routes.v2 import _page
-    name = _list()
-    args = _pick_args(request.args)
-    set_name = request.args.get("set", "")
+def _with_set(name: str, args: dict, src) -> dict:
+    """A saved set chosen (`set`, its card pressed; C4461): its commands fill the rows."""
+    set_name = src.get("set", "")
     if set_name:
         from modules.nsot import command_sets
         s = next((x for x in command_sets.committed(name)["sets"] if x["slug"] == set_name), None)
         if s:
             args["commands"] = list(s["commands"])
+    return args
+
+
+@bp.route("/show-commands", methods=["GET"])
+def show_commands():
+    """The page: a new read (board B) and the network's recent runs. Opened from Devices' bulk
+    bar (C4461, board run-pick B) it carries the ticked rows as `device`, or every row shown
+    as Devices' `match` with its search and filters, which choose the devices here."""
+    from modules import reads_page
+    from routes.v2 import _page
+    name = _list()
+    args = _with_set(name, _pick_args(request.args), request.args)
+    if request.args.get("match") == "1":
+        args.update(q="", platform="", names=[], selection={
+            "match": "1", "q": request.args.get("q", ""), "state": request.args.get("state", ""),
+            "platform": request.args.get("platform", "")})
     return _page("v2/show_commands.html", active_nav="show_commands", list_name=name,
                  p=reads_page.pick(name, **args), runs=reads_page.recent_runs(name))
 
@@ -113,8 +128,8 @@ def show_commands_pick():
     """The pick card alone, redrawn as its filters or rows change (asks no device)."""
     from modules import reads_page
     name = _list()
-    return _strict(render_template("v2/_sc_pick.html", p=reads_page.pick(name,
-                                                                      **_pick_args(request.args))))
+    args = _with_set(name, _pick_args(request.args), request.args)
+    return _strict(render_template("v2/_sc_pick.html", p=reads_page.pick(name, **args)))
 
 
 @bp.route("/show-commands/devices", methods=["GET"])
@@ -235,19 +250,19 @@ def logging_path_run():
             r["error"] = got["refused"]
             return _strict(render_template("v2/_sc_result.html", r=r))
     else:
-        args = _pick_args(request.form)
-        p = reads_page.pick(name, **args)
+        # System health's card (C4461, board run-pick C): every device of the network, as
+        # drawn; a refusal is drawn in that card, in place.
+        lp = reads_page.logging_card(name)
         shown = (request.form.get("fingerprint") or "").strip()
-        if shown != p["fingerprint"]:
-            p = reads_page.pick(name, **args, error=(
-                f"Not tested: the devices these filters match changed since the card was drawn "
-                f"(fingerprint {shown or 'none'} then, {p['fingerprint']} now: "
-                f"{len(p['devices'])} device(s) now). Check the list below and test again."))
-            return _strict(render_template("v2/_sc_pick.html", p=p))
-        got = logging_path.start(name, p["devices"], identity.request_actor())
+        if shown != lp["fingerprint"]:
+            return _strict(render_template("v2/_lp_card.html", lp=reads_page.logging_card(
+                name, error=(f"Not tested: {name}'s devices changed since the card was drawn "
+                             f"(fingerprint {shown or 'none'} then, {lp['fingerprint']} now: "
+                             f"{lp['devices']} device(s) now). Test again to test these."))))
+        got = logging_path.start(name, reads_page.device_names(name), identity.request_actor())
         if got.get("refused"):
-            p = reads_page.pick(name, **args, error=f"Not tested: {got['refused']}")
-            return _strict(render_template("v2/_sc_pick.html", p=p))
+            return _strict(render_template("v2/_lp_card.html", lp=reads_page.logging_card(
+                name, error=f"Not tested: {got['refused']}")))
     target = url_for("reads_v2.show_commands_result", run_id=got["run"], job=got.get("job", ""),
                      list=name)
     if request.headers.get("HX-Request"):

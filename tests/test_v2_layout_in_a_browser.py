@@ -250,11 +250,13 @@ class TestEveryHelpLinkRenders:
 class TestTheFilterBarIsOneHeight:
     def test_show_is_as_tall_as_the_fields_beside_it(self, served):
         """History's filter bar (the operator, 2026-10-05: "the Show button is taller than the
-        filter fields beside it"): the button and every field stand the same height, their
-        bottoms aligned."""
+        filter fields beside it"): every control in it stands the same height, their bottoms
+        aligned. Since C4459 the bar applies at once and has no Show button; its fields and
+        Kind's menu are what stand side by side."""
         srv, b = served
         b.go(srv.url("/v2/history"))
-        b.wait_for("return document.querySelector('form.dev-filters .btn')", 10)
+        b.wait_for("return document.querySelector('form.dev-filters[data-apply-at-once] select')"
+                   " && !document.querySelector('form.dev-filters .btn')", 10)
         got = b.js(
             "var f=document.querySelector('form.dev-filters'), out=[];"
             "f.querySelectorAll('select, .hist-kinds-sum, input[type=search], input[type=date], .btn').forEach("
@@ -600,20 +602,34 @@ class TestTheStatusMenu:
            " return {dot: getComputedStyle(d.querySelector('#nmas-status .status-dot'))"
            ".backgroundColor, ok: token('ok'), accent: token('accent'), warn: token('warn'),"
            " danger: token('danger'),"
-           # C4455: what the update slot held when the dot was read, so a recurrence of the
-           # one CI failure (the dot the accent where nothing waited) says whether a late
-           # read of the update had drawn its pill after the plant.
-           " update: d.getElementById('nmas-update').innerHTML.slice(0, 120)};")
-    #: Sets what the menu draws: the live state, and whether the strip warns, Auto is drawn
-    #: and an update waits (the elements the reads draw, planted in place).
+           # What the menu's sources held when the dot was read, so a failure names it.
+           " menu: Array.from(d.querySelectorAll('#nmas-status .live, #nmas-status .strip,"
+           " #nmas-status [id$=\"-planted\"]')).map(function (e) {"
+           " return e.outerHTML.slice(0, 160); })};")
+    #: The menu's four sources, each swapped for a stand-in with its tag, class and words that no
+    #: script writes, the originals kept to be put back (C4455). The dot is CSS over what the
+    #: menu holds (`.sysstat:has(...)`), and two scripts write the real sources on their own
+    #: clocks: htmx's read of the update slot (on load, and on `nmas:app_version`) and
+    #: `drawLive` (every second). Once in CI a late update read drew Update between a plant and
+    #: its reading, and the dot read accent where nothing was planted to wait.
+    SOURCES = ("nmas-live", "nmas-strip", "nmas-heal-auto", "nmas-update")
+    DETACH = ("var d = document; window.__nmasSources = arguments[0].map(function (i) {"
+              " var o = d.getElementById(i), c = d.createElement(o.tagName);"
+              " c.className = o.className; c.innerHTML = o.innerHTML; c.id = i + '-planted';"
+              " o.replaceWith(c);"
+              " return [o, c]; }); return window.__nmasSources.length")
+    RESTORE = ("window.__nmasSources.forEach(function (p) { p[1].replaceWith(p[0]); });"
+               " return document.querySelectorAll('[id$=\"-planted\"]').length")
+    #: Sets what the menu draws, in the stand-ins: the live state, and whether the strip warns,
+    #: Auto is drawn and an update waits.
     PLANT = ("var d = document, a = arguments;"
-             " d.getElementById('nmas-live').setAttribute('data-live', a[0]);"
-             " d.getElementById('nmas-strip').innerHTML = a[1]"
+             " d.getElementById('nmas-live-planted').setAttribute('data-live', a[0]);"
+             " d.getElementById('nmas-strip-planted').innerHTML = a[1]"
              " ? '<span class=\"strip-item warn\">Integrations 1 of 2</span>'"
              " : '<span class=\"strip-item ok\">Integrations 2 of 2</span>';"
-             " d.getElementById('nmas-heal-auto').innerHTML = a[2]"
+             " d.getElementById('nmas-heal-auto-planted').innerHTML = a[2]"
              " ? '<a class=\"heal-auto-chip\" href=\"#\">Self-healing: Auto</a>' : '';"
-             " d.getElementById('nmas-update').innerHTML = a[3]"
+             " d.getElementById('nmas-update-planted').innerHTML = a[3]"
              " ? '<a class=\"update-pill\" href=\"#\">Update</a>' : ''; return 1")
 
     def test_the_dot_takes_the_worst_of_what_the_menu_draws(self, served):
@@ -622,6 +638,7 @@ class TestTheStatusMenu:
         b.go(srv.url("/v2/devices"))
         b.wait_for("return !!document.querySelector('#nmas-strip .strip-item')"
                    " && document.querySelector('#nmas-update').hasAttribute('hx-get')", 15)
+        assert b.js(self.DETACH, list(self.SOURCES)) == 4
         seen = {}
         for name, plant in {"ok": ("connected", False, False, False),
                             "accent": ("connected", False, False, True),
@@ -630,15 +647,15 @@ class TestTheStatusMenu:
                             "danger": ("failed", True, True, True)}.items():
             b.js(self.PLANT, *plant)
             seen[name] = b.js(self.DOT)
-        assert seen["ok"]["dot"] == seen["ok"]["ok"], (
-            f"the dot {seen['ok']['dot']} (ok is {seen['ok']['ok']}, the accent "
-            f"{seen['ok']['accent']}); the update slot held {seen['ok']['update']!r}")
+        assert seen["ok"]["dot"] == seen["ok"]["ok"], seen["ok"]
         assert seen["accent"]["dot"] == seen["accent"]["accent"], seen["accent"]
         assert seen["warn-strip"]["dot"] == seen["warn-strip"]["warn"], seen["warn-strip"]
         assert seen["warn-auto"]["dot"] == seen["warn-auto"]["warn"], seen["warn-auto"]
         assert seen["danger"]["dot"] == seen["danger"]["danger"], seen["danger"]
         # Pressed, the menu shows what the dot summed up: the four lines, each with its read
-        # in place, on the screen; the bar keeps the rest, in order, outside it.
+        # in place, on the screen; the bar keeps the rest, in order, outside it. Read with the
+        # last plant still in the stand-ins, so every line has something to show (a line whose
+        # slot is empty hides: the real Self-healing slot is, with Auto off).
         b.click("#nmas-status > summary")
         shown = b.wait_for(
             "var s = document.getElementById('nmas-status'); if (!s.open) return null;"
@@ -651,7 +668,7 @@ class TestTheStatusMenu:
             " return {lines: lines.map(function (l) {"
             " return l.querySelector('.status-name').textContent.trim(); }),"
             " reads: ['nmas-live', 'nmas-strip', 'nmas-heal-auto', 'nmas-update']"
-            ".map(function (i) { var e = document.getElementById(i);"
+            ".map(function (i) { var e = document.getElementById(i + '-planted');"
             " return s.contains(e) && on(e); }),"
             " outside: ids.map(function (i) { var e = document.getElementById(i);"
             " return !!e && bar.contains(e) && (i === 'nmas-status' || !s.contains(e)); }),"
@@ -661,6 +678,7 @@ class TestTheStatusMenu:
                                             "Mercury"], shown
         assert all(shown["reads"]) and all(shown["outside"]), shown
         assert shown["order"] == sorted(shown["order"]), shown
+        assert b.js(self.RESTORE) == 0
 
     def test_your_name_opens_the_theme(self, served):
         srv, b = served

@@ -1,12 +1,14 @@
 """7.5's identity line on History (board HistoryIdentity, canvas version 112; C70's final step):
 the commits in the window the filters draw, counted by their ``Actor-Verified:`` trailer, and a
-filter keeping only those not signed in through the access proxy.
+filter keeping only those not signed in through the access proxy. Since C4459 (the UX
+proposal: "an audit filter chip ('Unverified 11'), not a banner") the line is that chip.
 
 - each commit event carries its trailer's value ("" before the trailer existed);
 - the count: verified, host login, not verified (an unknown value too), before verification;
-- the page's four states: some not verified (with "Show only these"), all verified, a filter
-  narrowing the window (said), no commit at all (never "0 of 0");
-- the filter keeps the commits not verified, survives Show, and is undone by one link.
+- the chip: the commits not verified counted, the rest on its hover; none drawn where nothing
+  needs a look (every commit verified, or none shown), never "0 of 0";
+- the filter keeps the commits not verified, survives a filter changed, and the chip pressed
+  again undoes it.
 """
 
 import html as _h
@@ -66,38 +68,65 @@ def test_a_commit_event_carries_its_trailer(lab):  # noqa: F811
                     "intent: change 4": ""}, mine
 
 
-def test_the_line_counts_the_window_and_offers_the_others(lab):  # noqa: F811
+#: The Unverified chip (C4459; the proposal: "The verified-identity summary becomes an audit
+#: filter chip ('Unverified 11'), not a banner"): its pressed state, address, hover and count.
+CHIP = re.compile(r'<a class="chip hist-unverified( on)?" id="hist-identity" '
+                  r'aria-pressed="(true|false)"\s+href="([^"]*)"\s+title="([^"]*)">'
+                  r'Unverified <span class="chip-n">(\d+)</span></a>')
+
+
+def test_the_chip_counts_the_others_and_its_hover_says_the_rest(lab):  # noqa: F811
     _plant(lab["repo"])
     _r, page = _get(lab, "/v2/history")
-    text = _text(page)
-    m = re.search(r"(\d+) of (\d+) commits in this window carry a verified identity", text)
-    assert m, text[:2000]
-    assert int(m.group(1)) >= 2 and int(m.group(2)) >= 5
-    assert "1 host login" in text
-    assert "Show only these" in text
-    assert "identity=unverified" in _h.unescape(page)
+    m = CHIP.search(page)
+    assert m, _text(page)[:2000]
+    on, pressed, href, title, n = m.groups()
+    assert not on and pressed == "false" and "identity=unverified" in _h.unescape(href)
+    title = _h.unescape(title)
+    got = re.search(r"(\d+) of (\d+) commits here carry a verified identity", title)
+    assert got and int(got.group(1)) >= 2 and int(got.group(2)) >= 5, title
+    assert int(n) == int(got.group(2)) - int(got.group(1)) >= 3, (n, title)
+    assert "1 host login" in title and f"press to show only the {n} that do not" in title
+    # The chip's numbers are the store's: History's reader counts the same window the same.
+    from modules.nsot import listref
+    held = HS.timeline(listref.resolve("Lab"))["identity"]
+    assert held["unverified"] >= 3 and held["verified"] >= 2, held
+    assert (int(n), int(got.group(1)), int(got.group(2))) == (
+        held["unverified"], held["verified"], held["commits"]), held
 
 
-def test_the_filter_keeps_the_others_survives_show_and_is_undone(lab):  # noqa: F811
+def test_the_filter_keeps_the_others_survives_a_change_and_is_undone(lab):  # noqa: F811
     _plant(lab["repo"])
     _r, page = _get(lab, "/v2/history?identity=unverified")
     text = _text(page)
     assert "intent: change 2" in text and "intent: change 3" in text and "intent: change 4" in text
     assert "intent: change 0" not in text and "intent: change 1" not in text
-    assert re.search(r"\d+ commits in this window are not verified \(", text)
+    # Pressed while it filters; pressed again, every identity (the address without it).
+    m = CHIP.search(page)
+    assert m and m.group(1) == " on" and m.group(2) == "true", _text(page)[:2000]
+    assert "identity=" not in _h.unescape(m.group(3)) and int(m.group(5)) >= 3
+    assert "Showing only the commits not verified" in _h.unescape(m.group(4))
+    # The filters' form carries it, so a filter changed keeps it.
     assert '<input type="hidden" name="identity" value="unverified">' in page
-    assert "Show every identity" in text
+    # What it keeps is the store's commits not signed in, and its count is theirs.
+    from modules.nsot import listref
+    held = HS.timeline(listref.resolve("Lab"), unverified=True)
+    kept = {e["what"] for e in held["events"] if e["what"].startswith("intent: change")}
+    assert kept == {"intent: change 2", "intent: change 3", "intent: change 4"}, kept
+    assert int(m.group(5)) == held["identity"]["commits"], held["identity"]
 
 
-def test_a_narrowed_window_says_so_and_none_is_never_zero_of_zero(lab):  # noqa: F811
+def test_nothing_to_look_at_draws_no_chip_and_never_zero_of_zero(lab):  # noqa: F811
+    """Every commit shown verified, or none shown: nothing to act on, so no chip (where the
+    line said "carries a verified identity" or "no identity to count")."""
     _plant(lab["repo"])
-    _r, page = _get(lab, "/v2/history?person=p0@example.com")
-    # The person filter's person by display name (board E2a).
-    assert "The one commit shown (person: p0) carries a verified identity." in _text(page)
-    _r, page = _get(lab, "/v2/history?person=nobody")
-    text = _text(page)
-    assert "No commit shown (person: nobody), so no identity to count." in text
-    assert "0 of 0" not in text
+    from modules.nsot import listref
+    for person in ("p0@example.com", "nobody"):
+        _r, page = _get(lab, f"/v2/history?person={person}")
+        assert 'id="hist-identity"' not in page, person
+        assert "0 of 0" not in _text(page)
+        # The store agrees there is nothing to look at: no commit shown is unverified.
+        assert HS.timeline(listref.resolve("Lab"), person=person)["identity"]["unverified"] == 0
 
 
 def test_kinds_that_show_no_commit_draw_no_identity_line(lab):  # noqa: F811

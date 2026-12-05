@@ -511,6 +511,12 @@ SCRIPT_REQUESTS = {
     ("nmas_update.js", "root.fetch(this.$root.getAttribute('data-url')"): (
         "drawn: update.check, network-free"),
     ("nmas_v2.js", "root.htmx.ajax('GET', url"): "drawn: the held region's own hx-get",
+    ("nmas_v2.js", "if (form.requestSubmit) form.requestSubmit(); else form.submit();"): (
+        "drawn: an at-once filter form's own action (C4459, Activity's), sent as the Show "
+        "button it replaced sent it"),
+    ("nmas_v2.js", "if (chosen) { root.location.assign(chosen); return; }"): (
+        "drawn: the top bar's search answer's href (C4462), which `v2.search` drew and "
+        "routes/page_network wrote the network into"),
     ("nmas_v2.js", "if (target) root.location.assign(target);"): (
         "the jump box: its base path, the typed name, and its form's drawn address's query "
         "(jumpTarget's third argument)"),

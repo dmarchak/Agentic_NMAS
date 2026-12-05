@@ -24,7 +24,8 @@ Compared again 2026-11-26 (Stage 5 step 6): the repository's header (what is unc
 `c55d22fefe95d7960f2389e1681fdb2cb906764791e4c65f0f7b93d5d9028f5d`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "Save all configs" where it said "Save All"; "fleet snapshot" where it said "baseline". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `16eb0ad7c578bcf2f8652638838da5455c9b0fd255a11a0e54e5d297b1e85520`.
 Compared again 2026-12-05 (C4452 step 12b, the fork only): `_history_body.html`'s heading says Activity, and its Timeline tab (not Export) includes Activity's bars (docs/fidelity/activity-days.md); Export's regions do not move. Templates sha256 before: `01cdd4d49e06dae61db9ee74615ec2f9051de2ae5daceab0540362d0df459c8c`.
-Templates sha256: `72fca6e3e680424d6a01f00ef172b8ff021cad86f0c19db6f85ae9577cf18428`
+Compared again 2026-12-05 (C4459): Export is no longer a tab; Activity's head draws an Export button on its other tabs, and this page keeps its address (`tab=export`), drawing no button to itself and the remaining tabs with none pressed. The export's own regions did not change (log: "C4459, Activity's day headings, at-once filters, Unverified chip and Export button"). Compared by the template's diff, not by new shots. Templates sha256 before: `72fca6e3e680424d6a01f00ef172b8ff021cad86f0c19db6f85ae9577cf18428`.
+Templates sha256: `bf33ce291e1ab9e2b9c324c9cf76cd1da95f8bda1c1665377835f5a04a0f392e`
 
 Compared again 2026-11-10 (C2942): only the "Not on <network>" line's words changed (a call
 naming no network is now the installation's own, or one recorded before 2026-11-10). It is the

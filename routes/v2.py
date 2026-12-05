@@ -370,6 +370,23 @@ def clock_words(value, mode="", named=False) -> dict:
             "words": words}
 
 
+@bp.app_template_filter("day_heading")
+def day_heading(value) -> str:
+    """The day a recorded instant falls on in the viewer's zone (`viewer_zone`), as Activity's
+    list heads its days (C4459; the proposal: "Today", "Yesterday", then the date): "Today",
+    "Yesterday", else e.g. "Thu Dec 3 2026"; "" for an empty or unreadable instant."""
+    from datetime import datetime
+
+    at = instant(value)
+    if at is None:
+        return ""
+    tz = viewer_zone()
+    d = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(at).astimezone()
+    now = datetime.now(tz) if tz is not None else datetime.now().astimezone()
+    gap = (now.date() - d.date()).days
+    return "Today" if gap == 0 else "Yesterday" if gap == 1 else d.strftime("%a %b %-d %Y")
+
+
 #: An instant a builder wrote into its words (C3290): ISO, in UTC (``Z``) or at an offset, whole.
 #: A colon after it ends a sentence's words ("Attempt 1, <iso>: …"); only ":<digit>" would be
 #: more of a time.
@@ -744,13 +761,40 @@ def attention_list():
                                    show=_attention_show()))
 
 
+@bp.route("/search", methods=["GET"])
+def search():
+    """The top bar's one search (C4462, board top-search): the answers for what is typed in it
+    (`name`, the field the device box always sent), devices, commands and pages, drawn under
+    the box. Reads only what is held (`modules/search.py`): no device or service is asked."""
+    from modules import reads_page, search as S
+    from modules.nsot import listref
+    from routes.list_param import named_list
+    name = named_list(request) or listref.active().name
+    unreadable = ""
+    try:
+        devices = reads_page.inventory(name)
+    except Exception as exc:                      # noqa: BLE001
+        log.warning("search: %s's inventory could not be read: %s", name, exc)
+        devices, unreadable = [], str(exc) or type(exc).__name__
+    from flask import url_for
+    s = S.find(name, request.args.get("name", ""), devices, unreadable=unreadable)
+    for group in ("devices", "commands", "pages"):
+        s[group] = [{"words": r["words"], "where": r["where"],
+                     "href": url_for(r["endpoint"], **r["args"])} for r in s[group]]
+    return _strict(render_template("v2/_search_results.html", s=s))
+
+
 @bp.route("/system-health", methods=["GET"])
 def system_health():
     """Settings › System health (the fork's step 5, C4452): Mercury's own health, the rows
     `attention.about_mercury` keeps off Home's list, and What was checked, from the same held
-    value Home draws (`_system_view`), never computed for this request."""
+    value Home draws (`_system_view`), never computed for this request. Then the logging
+    path's test (C4461, board run-pick C), on the network's inventory as held (no I/O)."""
+    from modules import reads_page
+    from modules.nsot import listref
     return _page("v2/system_health.html", a=_system_view(_attention()), view="system",
-                 show=_attention_show(), active_nav="system_health")
+                 show=_attention_show(), active_nav="system_health",
+                 lp=reads_page.logging_card(listref.active().name))
 
 
 @bp.route("/system-health/list", methods=["GET"])

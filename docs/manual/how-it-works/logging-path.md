@@ -1,6 +1,6 @@
 # Test the logging path: does a device's log reach Mercury?
 
-From **Show commands**, on the devices the card has chosen: **Test the logging path** asks each
+From **Settings › System health**, on every device of the network: **Test the logging path** asks each
 device to write one line into its own log, then watches Loki for it. Each device's result says
 "received after N s" or "not received within 30 s". Nothing about a device's configuration
 changes; the line is the only thing it writes.

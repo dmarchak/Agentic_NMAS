@@ -225,11 +225,22 @@ again once, at the first expiry, and an Auto until turned off gives it nothing t
 at. In dry run or off nothing is
 drawn: status is shown in the top bar by exception, and the sidebar is navigation only.
 
+## Search {#search}
+
+**Search devices, pages and commands** is the box in the top bar (a button that opens it, at
+phone width). As you type, its answers open under it in three groups: **Devices** of the
+network the page you are on names (a name starting with what you typed first), **Commands**
+(such as **Save all configs…**, **Run commands…** or **Export activity…**, found by their words
+and the words they are known by, such as "write memory" or "backup"), and **Pages** (the
+sidebar's). Text starting `show ` is offered to Run commands, filled in. A command opens where
+it is done, never does it: Save all configs… opens Save's plan, which still asks you to confirm.
+↑ and ↓ choose, Enter opens the chosen answer, and Esc closes them. With nothing found, Enter
+opens a device of the name typed. The answers come from what {{product}} already holds; no
+device or service is asked. Pressing `/` anywhere outside a field puts the cursor in it.
+
 ## The rest of the top bar {#top-bar}
 
-- **Go to a device by name**: the box (a button that opens it, at phone width) takes a device's
-  name, and Enter opens its page, in the network the page you are on names. Pressing `/`
-  anywhere outside a field puts the cursor in it.
+- **Search**: the box that finds devices, pages and commands ([Search](#search), above).
 - **Status**: one dot, and the word at laptop width, for what {{product}} itself is doing; it
   opens a menu of **Live updates** (whether this page hears changes as they happen:
   Connected, or lost and reconnecting), **Integrations** (how many of the configured

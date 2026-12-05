@@ -126,6 +126,9 @@ The Actions menu:
   change: each device's program, previewed, approved once by its hash, committed once, then a
   canary and batches, the first failure stopping the run. See
   [Plan a shared settings change](fleet-change).
+- **Run commands on the (<count>) ticked…** opens Run commands with the ticked devices chosen;
+  nothing is asked until you press **Run** there. See
+  [Run commands](show-commands#new-read).
 - **Save every device of <network> (<count>)…** opens the same Save for every device in the inventory;
   it is Save all configs: it asks for a fleet snapshot, earned when every device was saved and recorded at
   its committed intent, and the result says which, or why not.

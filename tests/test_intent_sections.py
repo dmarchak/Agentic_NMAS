@@ -143,6 +143,36 @@ class TestInARealBrowser:
         text = b.js("return document.querySelector('#intent .intent-doc').textContent")
         assert "hostname: r2" in text and "interfaces:" in text
 
+    #: The section list's box, what it holds, and whether the chosen link is inside its view.
+    LIST = ("var l = document.querySelector('.intent-sec-list'), r = l.getBoundingClientRect(),"
+            " on = l.querySelector('.intent-sec-link.on'), o = on.getBoundingClientRect();"
+            " return {height: Math.round(r.height), scroll: l.scrollHeight, links:"
+            " l.querySelectorAll('.intent-sec-link').length, on: on.dataset.sec,"
+            " visible: o.top >= r.top - 1 && o.bottom <= r.bottom + 1,"
+            " last: Array.from(l.querySelectorAll('.intent-sec-link:not(.is-empty)')).pop()"
+            ".dataset.sec}")
+
+    def test_a_long_section_list_scrolls_in_its_column_and_keeps_the_chosen_in_view(
+            self, served):
+        """C4456: r2's intent has 41 sections, and the list drew all of them, 1,250 px, beside
+        a chosen section of 280: the tab 883 px taller than main's. The list is at most 560 px
+        and scrolls in its own column; a section chosen far down it draws in the list's view
+        after the region redraws (the redraw put the list back at its top)."""
+        b, srv = served["b"], served["srv"]
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+        b.go(srv.url("/v2/device/r2?tab=intent"))
+        b.wait_for("return !!document.querySelector('[data-intent-sections]') && "
+                   f"!!window.NMAS && {SETTLED}", 15)
+        at = b.js(self.LIST)
+        assert at["links"] > 20, at                     # a list long enough to need it
+        assert at["height"] <= 560 and at["scroll"] > at["height"], at
+        far = at["last"]
+        b.click(f'.intent-sec-link[data-sec="{far}"]')
+        b.wait_for("var s = document.querySelector('[data-sec-shown]');"
+                   f"return s && s.dataset.secShown === {far!r} && {SETTLED}", 10)
+        at = b.js(self.LIST)
+        assert at["on"] == far and at["visible"], at
+
 
 # --------------------------------------- slice 8c: fields and the changes tray (board E)
 

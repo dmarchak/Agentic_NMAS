@@ -11,7 +11,7 @@
 {%- set more_url = url_for('v2.history_timeline_more', before=h.next, **keep) if h.next else '' -%}
 {%- set page_url = url_for('v2.history_page', before=h.next, **keep) if h.next else '' -%}
 {%- if page_only %}
-{{ timeline_page(h, more_url=more_url, page_url=page_url, appended=True) }}
+{{ timeline_page(h, more_url=more_url, page_url=page_url, appended=True, days=True, prev_day=(f.before_at | day_heading) if f.before_at else '') }}
 {%- else %}
 <section class="card hist-timeline" id="hist-timeline"
          hx-get="{{ url_for('v2.history_timeline', before=f.before or None, call=f.call or None, **keep) }}"
@@ -33,6 +33,6 @@
       the way back to the newest. -#}
   <p class="muted small hist-count">Showing the {% if f.before_at %}{{ h.events | length }} before {{ stamp(f.before_at) }}{% elif f.on %}{{ h.events | length }} on or before {{ f.on }}{% else %}newest {{ h.events | length }}{% endif %}{% if h.total > h.events | length %} of {{ h.total }} read{% endif %}{% if h.more %} · Load more, at the foot, reads the next {{ h.limit }}{% endif %}{% if f.before or f.on %} · <a href="{{ url_for('v2.history_page', **dict(keep, on=None)) }}">Back to the newest</a>{% endif %}</p>
   {%- endif %}
-  {{ timeline_rows(h, more_url=more_url, page_url=page_url, opened=f.call) }}
+  {{ timeline_rows(h, more_url=more_url, page_url=page_url, opened=f.call, days=True) }}
 </section>
 {%- endif %}

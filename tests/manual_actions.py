@@ -59,7 +59,9 @@ NOT_AN_OPERATION = {
     ("_fleet.html", "Dashboard"): "chooses which dashboard to draw",
     ("_monitoring.html", "Dashboard"): "chooses which dashboard to draw",
     ("_macros.html", "Apply"): "applies a time range to the charts (range_controls)",
-    ("_history_body.html", "Show"): "applies the commit filters",
+    # C4459 (board history-revise): Export is a button that opens Activity's Export page.
+    ("_history_body.html", "Export"): "opens Activity's Export page, a read of the records "
+                                      "Activity draws; nothing is written",
     ("_logs_tail.html", "Show"): "applies the live tail's filters to the stored window, a read",
     ("_alert_evidence.html", "Show"): "narrows Monitoring › Alerts' cards to a rule, device or "
                                       "label, a read of the stored alerts and packs",
@@ -360,7 +362,6 @@ NOT_AN_OPERATION = {
     ("_save.html", "Back"): "returns to Devices, sending nothing",
     ("_sc_pick.html", "Remove"): "redraws the card without that command row; asks no device",
     ("_sc_pick.html", "Add a command"): "redraws the card with one more command row; asks no device",
-    ("_sc_pick.html", "Use"): "opens Show commands with the saved set's commands filled in",
     ("_sc_result.html", "Side by side"): ("draws two devices' answers side by side on the run's "
                                           "page, the pair the person chose; reads only the run's record"),
     ("_lp_result.html", "Open 's Logs"): ("opens the device's Logs tab, what Loki holds from it; a "

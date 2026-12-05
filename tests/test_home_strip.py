@@ -135,15 +135,21 @@ def held(monkeypatch):
 
 
 class TestTheStrip:
-    def test_each_device_a_row_each_hour_a_cell_ipv4_and_ipv6(self, held):
+    def test_a_device_with_a_missed_or_down_hour_is_a_row_each_hour_a_cell_ipv4_and_ipv6(
+            self, held):
+        """C4456: a row is a device with a red or amber hour; one every hour of which answered
+        is counted under the rows, not drawn (twelve quiet rows put Home's inbox below the
+        first screen)."""
         held["devices"] = {
             "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h1="ok")),
+            "192.0.2.3": _dev("192.0.2.3", "edge-c", _hours(h0="ok", h2="missed")),
             "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="ok", h5="down", h6="missed")),
             "2001:db8::9": _dev("2001:db8::9", "core-z", _hours(h0="down"), lst="Other"),
         }
         s = HS.strip(NET, NOW)
-        assert s["state"] == "ok" and s["total"] == 2 and s["more"] == 0
-        assert [r["host"] for r in s["rows"]] == ["edge-b", "edge-a"], "the worst first"
+        assert s["state"] == "ok" and s["total"] == 3 and s["more"] == 1 and s["more_bad"] == 0
+        assert [r["host"] for r in s["rows"]] == ["edge-b", "edge-c"], "the worst first"
+        assert s["rows"][1]["address"] == "192.0.2.3" and s["rows"][1]["worst"] == "missed"
         b = s["rows"][0]
         assert b["address"] == "2001:db8::2" and b["worst"] == "down"
         states = [c["state"] for c in b["cells"]]
@@ -152,16 +158,22 @@ class TestTheStrip:
         assert b["cells"][-6]["ago"] == 5 and "not answering for 27 of 720" in b["cells"][-6]["words"]
         assert b["cells"][0]["words"] == "not probed", "never green for an hour nobody probed"
 
-    def test_a_large_fleet_draws_twelve_rows_the_bad_first_and_counts_the_rest(self, held):
+    def test_a_large_fleet_draws_its_bad_rows_at_most_twelve_and_counts_the_rest(self, held):
         held["devices"] = {f"2001:db8::{i:x}": _dev(f"2001:db8::{i:x}", f"edge-{i:03d}",
                                 _hours(h0="down") if i in (500, 700) else
                                 _hours(h3="missed") if i in (10, 20, 899) else _hours(h0="ok"))
                            for i in range(900)}
         s = HS.strip(NET, NOW)
-        assert s["total"] == 900 and len(s["rows"]) == HS.STRIP_ROWS
-        assert [r["host"] for r in s["rows"][:5]] == [
+        assert s["total"] == 900 and [r["host"] for r in s["rows"]] == [
             "edge-500", "edge-700", "edge-010", "edge-020", "edge-899"]
-        assert s["more"] == 900 - HS.STRIP_ROWS and s["more_bad"] == 0
+        assert s["more"] == 895 and s["more_bad"] == 0
+        # Past the cap, the bad rows not drawn are counted as such.
+        held["devices"] = {f"2001:db8::{i:x}": _dev(f"2001:db8::{i:x}", f"edge-{i:03d}",
+                                _hours(h3="missed") if i < 20 else _hours(h0="ok"))
+                           for i in range(900)}
+        s = HS.strip(NET, NOW)
+        assert len(s["rows"]) == HS.STRIP_ROWS and s["rows"][0]["host"] == "edge-000"
+        assert s["more"] == 900 - HS.STRIP_ROWS and s["more_bad"] == 20 - HS.STRIP_ROWS
 
     def test_not_read_says_why(self, held):
         s = HS.strip(NET, NOW)
@@ -191,3 +203,24 @@ class TestOnHome:
         # The held value read once by the tiles and once by the strip, never once per device
         # (enterprise scale: no per-device work per request).
         assert held["reads"] == ["reachability", "reachability"], held["reads"]
+
+    def test_a_quiet_network_s_strip_is_one_line(self, held, monkeypatch):
+        """C4456: every hour of every device answered (or went unprobed) draws no row, the key
+        or the axis, only the line saying so and Devices, read from the held value."""
+        import app as A
+        held["devices"] = {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h1="ok"), lst="Default"),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="ok"), lst="Default")}
+        monkeypatch.setattr("time.time", lambda: NOW)
+        html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
+        # The line is the held value's: two devices read once by the tiles and once by the
+        # strip, and the strip's own answer has no row.
+        assert held["reads"] == ["reachability", "reachability"], held["reads"]
+        got = HS.strip("Default", NOW)
+        assert got["rows"] == [] and got["total"] == 2 and got["more"] == 2, got
+        strip = html[html.index('class="home-strip"'):html.index("</div>", html.index(
+            'class="home-strip"'))]
+        assert ("The last 24 hours: every hour of each of the 2 devices answered or was not "
+                "probed") in strip, strip
+        assert "<li" not in strip and "home-strip-key" not in strip and "home-strip-axis" not in strip
+        assert 'href="/v2/devices?list=Default"' in strip, strip

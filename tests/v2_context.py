@@ -6296,6 +6296,27 @@ def _home_first_run(client, _lab, _mp):
         mp.undo()
 
 
+def _run_picked_and_search(client, _lab, _mp):
+    """Run commands opened from Devices' Actions (C4461, board run-pick B): the ticked as
+    names, one the network does not hold, and every row shown as Devices' search; then the top
+    bar's search (C4462, board top-search) answering a device, a command and a page. Reads
+    only; nothing is patched."""
+    from modules import reads_page
+
+    net = "Lab"
+    first = reads_page.inventory(net)[0]["name"]
+    html = client.get(f"/v2/show-commands?list={net}&device={first}&device=zz9"
+                      ).get_data(as_text=True)
+    assert f'<input type="hidden" name="device" value="{first}">' in html, html[:400]
+    assert "zz9 is not a device of" in html, html[:400]
+    html = client.get(f"/v2/show-commands?list={net}&match=1&q={first}").get_data(as_text=True)
+    assert f'<input type="hidden" name="sel_q" value="{first}">' in html, html[:400]
+    html = client.get(f"/v2/search?list={net}&name={first[:1]}").get_data(as_text=True)
+    assert 'class="search-res on"' in html, html[:400]
+    html = client.get(f"/v2/search?list={net}&name=save").get_data(as_text=True)
+    assert "Save all configs…" in html, html[:400]
+
+
 def _activity_days(client, _lab, _mp):
     """Activity's bars (the UX fork's step 12b, C4452): the activity-days reader's count held
     for the walk's network, an hour of today with four records, one gone wrong, and a store the
@@ -6327,7 +6348,7 @@ def _activity_days(client, _lab, _mp):
 
 
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
-                   _home_first_run, _activity_days,
+                   _home_first_run, _activity_days, _run_picked_and_search,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,
                    _attention_expected, _attention_explain, _attention_heal_analysis,

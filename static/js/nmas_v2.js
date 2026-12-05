@@ -223,6 +223,46 @@
     return name ? base + encodeURIComponent(name) + (query || '') : '';
   }
 
+  /* C4462 (board top-search): the top bar's one search. Its answers (`#search-results`, drawn
+     by v2.search as the box is typed in) carry the text they answer (`data-q`): Enter follows
+     the marked one only when that is the text in the box now, else the box opens a device by
+     name as it always did. ↑ and ↓ move the mark; Esc, or a press outside, closes them. */
+  function searchAnswers(form) {
+    var drop = form && form.querySelector('#search-results');
+    return drop ? Array.prototype.slice.call(drop.querySelectorAll('.search-res')) : [];
+  }
+  function searchChosen(form, typed) {
+    var drop = form && form.querySelector('#search-results');
+    var now = String(typed || '').split(/\s+/).filter(Boolean).join(' ');
+    if (!drop || drop.hidden || drop.getAttribute('data-q') !== now) return '';
+    var on = drop.querySelector('.search-res.on') || drop.querySelector('.search-res');
+    return on ? on.getAttribute('href') : '';
+  }
+  function searchClose(form) {
+    var drop = form && form.querySelector('#search-results');
+    if (drop) { drop.hidden = true; drop.innerHTML = ''; drop.setAttribute('data-q', ''); }
+  }
+  function onSearchKey(e) {
+    var box = e.target;
+    var form = box && box.closest ? box.closest('form.jump') : null;
+    if (!form || box.name !== 'name') return;
+    if (e.key === 'Escape') { searchClose(form); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var list = searchAnswers(form);
+    if (!list.length) return;
+    e.preventDefault();
+    var at = list.findIndex(function (a) { return a.classList.contains('on'); });
+    var next = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length;
+    list.forEach(function (a, i) {
+      a.classList.toggle('on', i === next);
+      a.setAttribute('aria-selected', i === next ? 'true' : 'false');
+    });
+  }
+  function onSearchOutside(e) {
+    var form = root.document.querySelector('form.jump');
+    if (form && !form.contains(e.target)) searchClose(form);
+  }
+
   /* The query of a form's drawn address ('?list=…'), or ''. */
   function addressQuery(form) {
     var action = (form && form.getAttribute && form.getAttribute('action')) || '';
@@ -691,6 +731,47 @@
       var all = region.querySelectorAll('details[data-keep]');
       for (var i = 0; i < all.length; i++) {
         if (keys.indexOf(all[i].getAttribute('data-keep')) >= 0) all[i].open = true;
+      }
+    }
+  }
+
+  /* C4459: a filter form that applies at once (`data-apply-at-once`, Activity's; the proposal:
+     "filters that apply at once, with no Show button"). A change sends it; a tick inside one
+     of its menus (a <details>, Kind's) sends it when that menu closes, so several are chosen
+     in one go rather than a page load per tick. */
+  function sendFilters(form) {
+    if (form.requestSubmit) form.requestSubmit(); else form.submit();
+  }
+  function applyAtOnce(e) {
+    var form = e.target && e.target.form;
+    if (!form || !form.hasAttribute('data-apply-at-once')) return;
+    var menu = e.target.closest ? e.target.closest('details') : null;
+    if (menu && form.contains(menu)) { menu.setAttribute('data-changed', 'true'); return; }
+    sendFilters(form);
+  }
+  function applyOnMenuClose(e) {
+    var menu = e.target;
+    if (!menu || menu.tagName !== 'DETAILS' || menu.open) return;
+    if (menu.getAttribute('data-changed') !== 'true') return;
+    var form = menu.closest('form[data-apply-at-once]');
+    if (!form) return;
+    menu.removeAttribute('data-changed');
+    sendFilters(form);
+  }
+
+  /* C4456: an intent's section list scrolls in its own column (nmas-v2.css), so a section
+     chosen far down it would draw with the list at its top and the chosen one out of sight.
+     The list scrolls itself, never the page, to show the chosen one. */
+  function showChosenSection(scope) {
+    var lists = (scope && scope.querySelectorAll ? scope : root.document)
+      .querySelectorAll('.intent-sec-list');
+    for (var i = 0; i < lists.length; i++) {
+      var on = lists[i].querySelector('.intent-sec-link.on');
+      if (!on || lists[i].scrollHeight <= lists[i].clientHeight) continue;
+      var top = on.getBoundingClientRect().top - lists[i].getBoundingClientRect().top
+        + lists[i].scrollTop;
+      if (top < lists[i].scrollTop || top + on.offsetHeight > lists[i].scrollTop + lists[i].clientHeight) {
+        lists[i].scrollTop = Math.max(0, top - (lists[i].clientHeight - on.offsetHeight) / 2);
       }
     }
   }
@@ -2516,6 +2597,9 @@
         jump: function () {
           var form = this.$el.closest ? this.$el.closest('form') : this.$el;
           var box = form.querySelector('input[name="name"]');
+          // C4462: the search's marked answer, when its answers are for the text typed now.
+          var chosen = searchChosen(form, box && box.value);
+          if (chosen) { root.location.assign(chosen); return; }
           var target = jumpTarget(form.getAttribute('data-base'), box && box.value,
                                   addressQuery(form));
           if (target) root.location.assign(target);
@@ -3311,6 +3395,7 @@
         root.__nmasSocket.on('connect', function () { drawLive(); drawBadge(); });
       }
       drawAges();
+      showChosenSection(root.document);
       firstVisitZone();
       drawLive();
       drawBadge();
@@ -3322,8 +3407,12 @@
       root.setInterval(function () { drawLive(); catchUpInFlight(); drawBadge(); releaseHeld(); drawStale(); }, 1000);
       root.setInterval(function () { drawAges(); }, 15000);
     });
-    root.document.addEventListener('htmx:afterSettle', function (e) { drawAges(e.target); drawDeploys(e.target); catchUpMissed(e); reopenKept(); applyRemembered(root.document); applySorted(root.document); redrawPushedOver(); });
+    root.document.addEventListener('htmx:afterSettle', function (e) { drawAges(e.target); drawDeploys(e.target); catchUpMissed(e); reopenKept(); applyRemembered(root.document); applySorted(root.document); redrawPushedOver(); showChosenSection(root.document); });
     root.document.addEventListener('click', rememberToggle);
+    root.document.addEventListener('change', applyAtOnce);
+    root.document.addEventListener('toggle', applyOnMenuClose, true);
+    root.document.addEventListener('keydown', onSearchKey);
+    root.document.addEventListener('click', onSearchOutside);
     root.document.addEventListener('click', sortClicked);
     root.document.addEventListener('htmx:confirm', reasonPlansAtDeploy);
     root.document.addEventListener('input', reasonTyped);   // before: it marks the checks drawDeployOf reads
