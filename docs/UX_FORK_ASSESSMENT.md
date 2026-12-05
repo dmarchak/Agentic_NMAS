@@ -24,6 +24,10 @@ here, to be worked after the merge.
 
 The decision, and the merge itself, are the operator's.
 
+**Decided, 2026-12-05: joined main.** The operator: "Merge the fork into main". Merged forward
+as a8d41d6f (no conflict). The four costs are now worked as findings on main, and C4452 closes
+once they are.
+
 ## What was measured, and how
 
 `tests/ux_measure.py` (a measurement, not collected by the suite: run by naming it, with

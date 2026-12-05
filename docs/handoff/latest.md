@@ -1,6 +1,30 @@
-# Handoff: the UX fork, steps 9b to 13, the assessment written (2026-12-05, 02:30 Denver)
+# Handoff: the UX fork joined main and is live (2026-12-05, 19:30 UTC)
 
-## The session of 2026-12-04 18:32 UTC to 2026-12-05 09:30 UTC: read this first
+## 2026-12-05 18:53 to 19:35 UTC: read this first
+
+- **The UX fork is in main and deployed.** The operator, 2026-12-05: "Merge the fork into
+  main".
+  - Merged forward as a8d41d6f (no conflict). Its message carries the merged commits'
+    trailers, and five `Bypass:` lines for skips whose line numbers moved in the merge.
+  - CI passed (#2483), then `nmas-deploy --to a8d41d6f9 --wait` deployed it: 655f74e4 to
+    a8d41d6f, running since 19:28:48 UTC.
+  - Smoke OK: health at a8d41d6f; its five pages 200; the journal has 0 tracebacks; heal modes
+    unchanged (Default dry_run, SDN lab off).
+  - All 45 `/v2` links Home draws answer 200 on the host.
+  - The local-account preflight was not run: the config-reads hook refuses it, as before.
+- **Next, the fork's costs as findings on main:** C4456 (the taller pages), the three slices'
+  unbuilt parts (docs/UX_FORK_ASSESSMENT.md, "What was not built"), C4457 (the Map's whole page
+  for a network that no longer exists; the fix is in `topology_v2.page()`), and C4455. C4452
+  closes once they are worked. The worktree `<home>/nmas-worktrees/overnight-gui` can be
+  removed once nothing more is wanted from it.
+- **C4458 closed:** coverage-nightly's #69 started 2026-12-05 12:38 UTC (05:38 Denver) and
+  succeeded. GitHub's scheduler started it nearly nine hours late; the workflow was not
+  disabled.
+- **The laptop's stray headless Firefox (pid 31744) was closed** at the operator's request. A
+  kill was refused by snap's AppArmor profile, so it was closed through WebDriver BiDi's
+  `browser.close` on its own debugging port.
+
+## The session of 2026-12-04 18:32 UTC to 2026-12-05 09:30 UTC
 
 - **The UX fork is built and assessed.** Steps 9b to 13 landed on `ux/redesign`, each gated and
   pushed: 9b 945c284b, 9c 67270224, 10a 5b415a1e, 10b aad7cd09, 10c 78dbf4fc, 11a 2b0d03e2,
