@@ -71,6 +71,27 @@ def _get(web, query=""):
     return web["client"].get(f"/v2/dhcp/view?list=Lab{query}").get_data(as_text=True)
 
 
+def _kept(path):
+    """The DHCP reader's stored document at *path*, as (path, its bytes)."""
+    with open(path, "rb") as fh:
+        return path, fh.read()
+
+
+def _row(html, prefix):
+    """One subnet's line and its panel: a `<details>` per subnet (the UX fork's step 12c,
+    board dhcp-bars), found by its prefix."""
+    m = re.search(r'<details class="dh-subrow"[^>]*data-subnet="' + re.escape(prefix)
+                  + r'".*?</details>', html, re.S)
+    assert m, f"no line for {prefix}"
+    return m.group(0)
+
+
+def _summary(html, prefix):
+    """The subnet's one line, its panel left out."""
+    row = _row(html, prefix)
+    return row[:row.index("</summary>")]
+
+
 def test_the_sidebar_opens_it_under_source_of_truth(web):
     # Premise corrected (C4452, docs/UX_FORK.md): DHCP is the first page of Services, the
     # network services Mercury drives, drawn beneath it before SDN; it is the current item.
@@ -101,10 +122,54 @@ def test_subnets_as_kea_runs_them(web):
     assert html.count("the same as Kea's global") == 6 and "inherited" not in html
     assert "365 d · – · 182.5 d · 319.4 d" in html          # IPv4: no preferred lifetime
     assert "365 d · 365 d · 182.5 d · 319.4 d" in html
-    assert re.search(r"10\.10\.10\.0/24<br><span class=\"faint small\">Kea id 10</span>", html)
-    assert "2 of 101" in html                               # .100 to .200 inclusive
+    assert '<dd class="faint small">Kea id 10</dd>' in _row(html, "10.10.10.0/24")
+    assert "2 of 101 in use" in _summary(html, "10.10.10.0/24")  # .100 to .200 inclusive
     assert re.search(r"10\.255\.0\.0/24 <span[^>]*>ZTP</span>", html)
     assert "no pool: ZTP answers only its reservations" in html and "0 asking" in html
+
+
+def test_a_subnet_is_a_line_with_a_bar_of_its_pool_in_use(web):
+    """The UX fork's step 12c (board dhcp-bars): a subnet's line answers how full it is, a bar
+    of its pools' addresses in use (its fill the share of 100) and the same count in words;
+    red and "full" only when every pool address is leased; ZTP's subnet, no pool, no bar."""
+    value = _value()
+    _subnet(value, "10.10.20.0/24")["pools"] = ["10.10.20.100-10.10.20.100"]   # its 1 lease
+    _subnet(value, "2001:db8:10::/64")["pools"] = ["2001:db8:10::100-2001:db8:10::104"]  # 4 of 5
+    kept = _kept(_store(value))
+    html = _get(web)
+    assert _kept(kept[0]) == kept          # drawn from the held value; the page wrote nothing
+    line = _summary(html, "10.10.10.0/24")
+    assert 'class="dh-bar-fill" x="0" y="0" width="1.98"' in line, line      # 2 of 101
+    assert "dh-full" not in line and '<span class="dh-used">2 of 101 in use</span>' in line
+    full = _summary(html, "10.10.20.0/24")
+    assert 'class="dh-bar dh-full"' in full and 'class="dh-bar-fill" x="0" y="0" width="100"' in full, \
+        full
+    assert '<span class="dh-used dh-full-words">1 of 1: full</span>' in full, full
+    assert html.count("dh-full-words") == 1 and len(re.findall(r'class="dh-bar[" ]', html)) == 5
+    assert "dh-bar" not in _summary(html, "10.255.0.0/24")
+    assert "Red only when the pool is full" in html
+    nearly = _summary(html, "2001:db8:10::/64")                # 80%: not red until full
+    assert "dh-full" not in nearly and '<span class="dh-used">4 of 5 in use</span>' in nearly
+    one = _summary(html, "2001:db8:20::/64")    # 1 of 257 is 0.39%: drawn at 1%, still seen
+    assert 'class="dh-bar-fill" x="0" y="0" width="1"' in one, one
+
+
+def test_the_holder_every_subnet_shares_is_said_once(web):
+    """Board dhcp-bars: who holds the subnets, when every one shares it, is said once, by the
+    note under the list, and in no panel; when they differ, each panel says its own."""
+    value = _value()
+    for fam in ("dhcp4", "dhcp6"):
+        value["families"][fam]["held"] = {str(x["id"]): "mercury"
+                                          for x in value["families"][fam]["subnets"]}
+    kept = _kept(_store(value))
+    html = _get(web)
+    assert _kept(kept[0]) == kept          # drawn from the held value; the page wrote nothing
+    assert html.count("Every subnet is Mercury") == 1 and "<dt>Held by</dt>" not in html
+    value["families"]["dhcp4"]["held"]["20"] = "kea-file"
+    _store(value)
+    html = _get(web)
+    assert "Every subnet is Mercury" not in html and html.count("<dt>Held by</dt>") == 6
+    assert "Kea&#39;s own file" in _row(html, "10.10.20.0/24")
 
 
 def _e19(svc, result):
@@ -208,14 +273,14 @@ def test_board_c_s_columns_gateway_against_intent_dns_and_who_holds_it(web):
     value["families"]["dhcp4"]["held"] = {"10": "mercury", "20": "mercury", "255": "ztp"}
     _store(value)
     html = _get(web)
-    row10 = html.split("10.10.10.0/24<br>")[1].split("</tr>")[0]
+    row10 = _row(html, "10.10.10.0/24")
     assert '<span class="mono">10.10.10.1</span>' in row10 and "matches intent" in row10
     assert 'title="intent: s1 Vlan10"' in row10
     assert "10.255.0.10" in row10 and "Mercury" in row10
-    ztp = html.split("10.255.0.0/24 ")[1].split("</tr>")[0]
+    ztp = _row(html, "10.255.0.0/24")
     assert "none, by design (D4)" in ztp
     assert "ZTP&#39;s posture" in ztp or "ZTP's posture" in ztp
-    v6 = html.split("2001:db8:10::/64<br>")[1].split("</tr>")[0]
+    v6 = _row(html, "2001:db8:10::/64")
     assert "from the routers&#39; RAs" in v6 or "from the routers' RAs" in v6
     assert "s1 Vlan10: M set, O set" in v6 and "2001:db8:255::10" in v6
 
@@ -302,11 +367,11 @@ def test_a_relayed_ztp_subnet_mercury_holds_draws_edit_and_remove(relayed):
     """C1377: the subnet Mercury's Add wrote for ZTP behind a relay is Mercury's (Edit… and
     Remove…), still marked ZTP; the directly attached ZTP subnet is still ZTP's posture."""
     html = _get(relayed)
-    row = html.split(f"{RELAYED_ZTP} ")[1].split("</tr>")[0]
-    assert re.match(r"<span[^>]*>ZTP</span>", row), row[:200]
-    assert '<td class="small">Mercury</td>' in row, row
+    row = _row(html, RELAYED_ZTP)
+    assert re.search(re.escape(RELAYED_ZTP) + r" <span[^>]*>ZTP</span>", row), row[:300]
+    assert '<dd class="small">Mercury</dd>' in row, row
     assert f'aria-label="Edit {RELAYED_ZTP}"' in row and f'aria-label="Remove {RELAYED_ZTP}"' in row
-    direct = html.split("10.255.0.0/24 ")[1].split("</tr>")[0]
+    direct = _row(html, "10.255.0.0/24")
     assert "ZTP&#39;s posture" in direct and "Edit…" not in direct and "Remove…" not in direct
 
 
@@ -315,10 +380,10 @@ def test_a_relayed_ztp_subnet_s_leases_are_said_by_what_they_are(relayed):
     reservation), never a relayed one: a relayed ZTP subnet's leases are its reserved ones and
     the others, never "asking"; the directly attached ZTP subnet keeps its words."""
     html = _get(relayed)
-    row = html.split(f"{RELAYED_ZTP} ")[1].split("</tr>")[0]
-    assert "<td>1 reserved, 1 other</td>" in row, row
+    row = _row(html, RELAYED_ZTP)
+    assert '<span class="dh-used">1 reserved, 1 other</span>' in row, row
     assert "asking" not in row
-    assert "asking" in html.split("10.255.0.0/24 ")[1].split("</tr>")[0]
+    assert "asking" in _row(html, "10.255.0.0/24")
     lea = _get(relayed, "&tab=lea")
     group = re.search(r'data-keep="dh-dhcp4-40".*?</details>', lea, re.S).group(0)
     summary = group[:group.index("</summary>")]
@@ -333,7 +398,7 @@ def test_an_ipv6_subnet_carrying_the_mark_is_not_drawn_as_ztp(relayed):
     """IPv6's twin: ZTP is IPv4 only (C1245), so the same mark on a DHCPv6 subnet is a plain
     subnet of Mercury's."""
     html = _get(relayed)
-    row = html.split("2001:db8:40::/64<br>")[1].split("</tr>")[0]
+    row = _row(html, "2001:db8:40::/64")
     assert "ZTP" not in row and "reserved," not in row and "asking" not in row
     assert 'aria-label="Edit 2001:db8:40::/64"' in row
 

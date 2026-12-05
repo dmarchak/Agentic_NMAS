@@ -54,24 +54,31 @@ works](dhcp-subnet)). Its **For ZTP onboarding** checkbox, unticked by default, 
 subnet for devices onboarded by ZTP behind a relay: its reservations are written by Add device,
 never on this page, and it carries no gateway or DNS option, so a value in Gateway (3) or DNS
 servers (6) is refused at the preview ([how it works](dhcp-subnet#add-for-ztp)). Once Kea runs
-it, its row is marked ZTP and Held by Mercury, with **Edit…** and **Remove…**: an edit never
+it, its line is marked ZTP and Held by Mercury, with **Edit…** and **Remove…**: an edit never
 gives it a gateway or a DNS server (D4), and its removal is refused while onboarding holds a
 reservation in it, naming how many ([how it works](dhcp-subnet#edit-relayed-ztp)).
 
-One row per subnet, as Kea runs it: its prefix, Kea's id for it and how many addresses are
-reserved in it; its **Pools as set**; its **Gateway** (Kea's option 3, beside the first-hop
-address intent gives it; for IPv6, the routers intent has advertising on it); its **DNS**
-servers ("(global)" when taken from Kea's global level); its **Lease time** (valid, preferred,
-renew and rebind; "–" where Kea has none, as IPv4 has no preferred lifetime); **Leases now**;
-and **Held by**: who writes the subnet, Mercury, ZTP's posture (changed only where onboarding
-sets it), or Kea's own file (not yet moved, below). A subnet Mercury holds has **Edit…** and
-**Remove…** on its row.
+One line per subnet, as Kea runs it, answering first how full it is: its prefix, a bar of its
+pools' addresses in use, the count ("2 of 101 in use"), and, on a subnet Mercury holds,
+**Edit…** and **Remove…**. The bar is red, and the count says "full", only when every pool
+address is leased; no other threshold is drawn. A subnet with no pool has no bar and says why
+(ZTP's subnet: "no pool: ZTP answers only its reservations"); where the pools' size cannot be
+read, the count is the leases alone.
+
+A line opens to the subnet's panel: its **Pools as set**; its **Gateway** (Kea's option 3,
+beside the first-hop address intent gives it; for IPv6, the routers intent has advertising on
+it); its **DNS** servers ("(global)" when taken from Kea's global level); its **Lease time**
+(valid, preferred, renew and rebind; "–" where Kea has none, as IPv4 has no preferred
+lifetime); Kea's id for it and how many addresses are reserved in it; and **Held by**: who
+writes the subnet, Mercury, ZTP's posture (changed only where onboarding sets it), or Kea's own
+file (not yet moved, below). When every subnet has the same holder, the note under the list
+says so once ("Every subnet is Mercury's: …") and no panel repeats it.
 "The same as Kea's global" says a subnet's times equal the server's; Kea reports a subnet's
 times filled in from the global ones, so the page never claims more than that. Where Kea
 computes renew and rebind from each lease's own lifetime (`calculate-tee-times`), the cell says
 the shares, "renew at 50% · rebind at 80% of each lease", rather than two fixed times.
 
-A client class can carry its own lease time, and it beats the subnet's: the note under the table
+A client class can carry its own lease time, and it beats the subnet's: the note under the list
 names each such class, whom it serves and its lifetimes. `mercury-reserved` serves every client
 with a reservation, in every subnet: 7 days (IPv6 preferred 3.5 days), so a reserved host rides
 out a week of Kea being down. A pool address takes Kea's global lifetime, 4 hours (IPv6
@@ -83,7 +90,7 @@ lifetime at its next renewal, so a change reaches a long-held lease only when it
 host step put these in place (`scripts/host-steps/e19-dhcp-lifetimes.sh`), proving nothing else
 moved, as the subnet move below did.
 
-**Leases now** is the active leases against the size of the pools. ZTP's subnet, the one this
+The count is the active leases against the size of the pools. ZTP's subnet, the one this
 host is on, is marked ZTP: its pools are the discovery range, so its count is the devices
 asking, and beyond them it answers only the reservations onboarding writes. A subnet added for
 ZTP behind a relay is marked ZTP too, and its count says what its leases are: "1 reserved, 1

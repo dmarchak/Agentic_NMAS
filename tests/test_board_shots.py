@@ -4994,3 +4994,63 @@ def test_activity_days(tmp_path, monkeypatch):
     # opens the list at its day, and that bar is the one marked.
     assert got[0] == 14 and got[1] >= 24 and got[2] is True and got[3] == 1, got
     assert marked == [yesterday], marked
+
+
+def test_dhcp_bars(tmp_path, monkeypatch):
+    """Board dhcp-bars (the UX fork's step 12c, docs/boards/dhcp-bars.html): DHCP › Subnets as
+    a line per subnet with its bar, at 1280 (A), a line opened (B), a full pool and ZTP's no
+    pool among them (C) and the phone (D). Fed the lab's Kea answers (tests/fixtures/kea/,
+    test_dhcp_v2's `_value`), every subnet Mercury's, and IPv4 subnet 20's pool narrowed to
+    one address so its one lease fills it."""
+    from tests import browser
+    from tests import test_dhcp_v2 as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    (tmp_path / "lab").mkdir()
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.reader_job.read_cached_for",
+                        lambda name, list_name: __import__("modules.reader_job").reader_job
+                        .read_cached(name))
+    value = T._value()
+    value["intent"] = dict(T._s1_intent(), error="")
+    value["families"]["dhcp4"]["held"] = {"10": "mercury", "20": "mercury", "255": "mercury"}
+    value["families"]["dhcp6"]["held"] = {"10": "mercury", "20": "mercury", "30": "mercury"}
+    T._subnet(value, "10.10.20.0/24")["pools"] = ["10.10.20.100-10.10.20.100"]
+    T._store(value)
+    import app as A
+
+    with browser.Served(A.app) as served:
+        _shoot("dhcp-bars", "dhcp-bars.html", lambda w: "/v2/dhcp?list=Lab", served)
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url("/v2/dhcp?list=Lab"))
+            got = b.js("var s = [...document.querySelectorAll('.dh-subsum')],"
+                       " h = s.map(x => x.getBoundingClientRect().height),"
+                       " fills = [...document.querySelectorAll('.dh-bar-fill')]"
+                       ".map(r => getComputedStyle(r).fill);"
+                       " return [s.length, Math.max(...h), new Set(fills).size,"
+                       " document.querySelectorAll('.dh-full').length,"
+                       " document.body.textContent.split('Every subnet is Mercury').length - 1,"
+                       " [...document.querySelectorAll('.dh-subrow')].filter(d => d.open"
+                       " || d.querySelector('.dh-subpanel').checkVisibility()).length]")
+            b.js("document.querySelector('.dh-subrow[data-subnet=\"10.10.10.0/24\"] summary')"
+                 ".click()")
+            opened = b.js("var p = document.querySelector("
+                          "'.dh-subrow[data-subnet=\"10.10.10.0/24\"] .dh-subpanel');"
+                          " return [p.checkVisibility() && p.getBoundingClientRect().height,"
+                          " p.textContent]")
+        _shoot("dhcp-bars-opened", None, lambda w: "/v2/dhcp?list=Lab", served,
+               act=lambda b: b.js("document.querySelector('.dh-subrow"
+                                  "[data-subnet=\"10.10.10.0/24\"] summary').click();"
+                                  " return 1"))
+    # Six subnets, each one line (a summary no taller than two lines of text with its
+    # buttons); two fills only, the accent and full's red, on the one full pool; the holder
+    # said once, by the note under the list; a panel closed until its line is pressed, then its pools and times.
+    assert got[0] == 6 and got[1] < 60 and got[2] == 2 and got[3] == 1, got
+    assert got[4] == 1 and got[5] == 0, got
+    assert opened[0] > 60 and "10.10.10.100 – 10.10.10.200" in opened[1] \
+        and "365 d" in opened[1], opened

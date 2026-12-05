@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>DHCP bars board</title>
+<!-- Board for the UX fork's step 12, slice 12c (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("DHCP and SDN: each drawn for
+     what it is. Today: the DHCP Subnets table has 7 columns, with lease times written as "365 d
+     · – · 182.5 d · 319.4 d the same as Kea's global" and "Held by: not known: Kea's file is
+     not on this host" repeated on every row. ... A subnet's first question is "how full is
+     it?", and the answer is a bar. Lease times move to the subnet's own panel."). A, Subnets at
+     1280: one line per subnet, its prefix, a bar of its pool's addresses in use, the count, and
+     its actions; what every subnet shares (who holds Kea's file) said once above the list; B, a
+     subnet opened: its own panel, the pools, gateway, DNS and lease times; C, the states: a
+     pool full (red: no address left), a ZTP subnet (no pool, its reservations), a subnet with
+     no pool size (leases counted, no bar); D, the phone. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+h2{font-size:15px;margin:0}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:6px}.head .btn{margin-left:auto}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px;white-space:nowrap}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.once{font-size:12.5px;color:var(--ink-2);margin:0 0 8px}
+.sub{display:grid;grid-template-columns:18px 210px 1fr 130px 150px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.track{height:10px;border-radius:5px;background:#E9ECEF;overflow:hidden}.fill{height:100%;background:var(--accent);opacity:.6}
+.fill.full{background:var(--danger);opacity:1}
+.n{font-size:12.5px;color:var(--ink-2)}.n.bad{color:var(--danger);font-weight:600}
+.badge{border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line);margin-left:4px}
+.faint{color:var(--ink-3)}
+.panel{grid-column:2 / -1;background:#FAFBF9;border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:12.5px}
+.panel dt{color:var(--ink-3)}.panel dd{margin:0}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>DHCP › Subnets: how full each subnet is, as a bar (the UX fork, step 12c)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board dhcp-bars"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. Subnets at 1280: a line each, the bar first; what they share said once</b></div>
+<div class="art"><div class="card">
+  <div class="head"><h2>Subnets</h2><span class="btn p">Add a subnet…</span></div>
+  <p class="once">Every subnet here is Mercury's (its own files, applied with config-reload).</p>
+  <div class="sub"><span>▸</span><span class="mono">192.0.2.0/24</span><div class="track"><div class="fill" style="width:6%"></div></div><span class="n">6 of 100 in use</span><span><span class="btn">Edit…</span> <span class="btn">Remove…</span></span></div>
+  <div class="sub"><span>▸</span><span class="mono">198.51.100.0/24</span><div class="track"><div class="fill" style="width:62%"></div></div><span class="n">31 of 50 in use</span><span><span class="btn">Edit…</span> <span class="btn">Remove…</span></span></div>
+  <div class="sub"><span>▸</span><span class="mono">2001:db8:8::/64</span><div class="track"><div class="fill" style="width:1%"></div></div><span class="n">3 of 65,536 in use</span><span><span class="btn">Edit…</span> <span class="btn">Remove…</span></span></div>
+  <div class="callout">The bar is the pool's addresses in use (leases now, of the pool's size), the words beside it the same count. Red only when the pool is full: no address left to give.</div>
+</div></div>
+
+<div class="artlabel"><b>B. A subnet opened: its own panel</b></div>
+<div class="art"><div class="card">
+  <div class="sub"><span>▾</span><span class="mono">198.51.100.0/24</span><div class="track"><div class="fill" style="width:62%"></div></div><span class="n">31 of 50 in use</span><span><span class="btn">Edit…</span> <span class="btn">Remove…</span></span>
+    <dl class="panel"><dt>Pools</dt><dd class="mono">198.51.100.100 – 198.51.100.149 <span class="faint">lab clients</span></dd>
+      <dt>Gateway</dt><dd class="mono">198.51.100.1 <span class="faint">as intent sets it on r2 Gi3</span></dd>
+      <dt>DNS</dt><dd class="mono">198.51.100.53</dd>
+      <dt>Lease time</dt><dd>1 d · 12 h · Kea's own renew and rebind <span class="faint">the same as Kea's global</span></dd>
+      <dt>Kea</dt><dd>id 2 · 4 reserved</dd></dl></div>
+</div></div>
+
+<div class="artlabel"><b>C. The states</b></div>
+<div class="art"><div class="card">
+  <div class="sub"><span>▸</span><span class="mono">203.0.113.0/28</span><div class="track"><div class="fill full" style="width:100%"></div></div><span class="n bad">10 of 10: full</span><span><span class="btn">Edit…</span></span></div>
+  <div class="sub"><span>▸</span><span class="mono">192.0.2.192/27 <span class="badge">ZTP</span></span><span class="faint">no pool: ZTP answers only its reservations</span><span class="n">2 asking</span><span></span></div>
+  <div class="sub"><span>▸</span><span class="mono">192.0.2.64/26</span><span class="faint">no pool size read</span><span class="n">4 leases</span><span></span></div>
+  <p class="once">Who holds Kea's file is not known: it is not on this host. (Said once, when every subnet shares it.)</p>
+</div></div>
+
+<div class="artlabel"><b>D. The phone (390)</b></div>
+<div class="art phone"><div class="card">
+  <div class="head"><h2>Subnets</h2></div>
+  <div class="sub" style="grid-template-columns:14px 1fr;gap:4px 8px"><span>▸</span><span class="mono">198.51.100.0/24</span><span></span><div class="track"><div class="fill" style="width:62%"></div></div><span></span><span class="n">31 of 50 in use</span></div>
+  <div class="sub" style="grid-template-columns:14px 1fr;gap:4px 8px"><span>▸</span><span class="mono">203.0.113.0/28</span><span></span><div class="track"><div class="fill full" style="width:100%"></div></div><span></span><span class="n bad">10 of 10: full</span></div>
+</div></div>
+</body>
+</html>

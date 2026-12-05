@@ -3311,7 +3311,35 @@ a.topo-ent:hover { background: var(--hover); }
 .dh-refuse p { margin: 0; }
 .dh-acts { white-space: nowrap; }
 .dh-acts .btn + .btn { margin-left: 6px; }
+/* The UX fork's step 12c (board dhcp-bars): a line per subnet, its bar of the pool in use, the
+   count; red only when the pool is full. It opens to the subnet's own panel. */
+.dh-key { margin: 0; }
+.dh-subs { display: flex; flex-direction: column; border-top: 1px solid var(--line-2); }
+.dh-subrow { border-bottom: 1px solid var(--line-2); }
+.dh-subsum { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 2fr) minmax(110px, auto) auto;
+  gap: 8px 16px; align-items: center; padding: 9px 4px; cursor: pointer; list-style: none; }
+.dh-subsum::-webkit-details-marker { display: none; }
+.dh-subsum::before { content: "▸"; color: var(--ink-3); position: absolute; margin-left: -14px; }
+.dh-subrow[open] > .dh-subsum::before { content: "▾"; }
+.dh-subrow { position: relative; padding-left: 14px; }
+.dh-subsum:hover { background: var(--hover); }
+.dh-bar svg { display: block; width: 100%; height: 10px; border-radius: 3px; overflow: hidden; }
+.dh-bar-track { fill: var(--line-2); }
+.dh-bar-fill { fill: var(--accent); }
+.dh-full .dh-bar-fill { fill: var(--danger); }
+.dh-used { font-size: 13px; white-space: nowrap; }
+.dh-full-words { color: var(--danger); font-weight: 600; }
+.dh-subsum .dh-acts { justify-self: end; }
+.dh-subpanel { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 4px 12px;
+  padding: 10px 12px; background: var(--surface-2); border-radius: 6px; font-size: 13px; }
+.dh-subpanel dt { color: var(--ink-3); }
+.dh-subpanel dd { margin: 0; }
 @media (max-width: 700px) {
+  .dh-subsum { grid-template-columns: 1fr auto; }
+  .dh-subsum .dh-bar, .dh-subsum .dh-nobar { grid-column: 1 / -1; grid-row: 2; }
+  .dh-subsum .dh-acts { grid-column: 1 / -1; justify-self: start; }
+  .dh-subpanel { grid-template-columns: 1fr; gap: 2px; }
+  .dh-subpanel dd { margin-bottom: 6px; }
   .dh-find input { min-width: 0; width: 100%; }
   .dh-find select { width: 100%; }
   .dh-fields { grid-template-columns: 1fr 1fr; }
