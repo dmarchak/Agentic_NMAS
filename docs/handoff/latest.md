@@ -5,7 +5,8 @@
 - **The UX fork is built and assessed.** Steps 9b to 13 landed on `ux/redesign`, each gated and
   pushed: 9b 945c284b, 9c 67270224, 10a 5b415a1e, 10b aad7cd09, 10c 78dbf4fc, 11a 2b0d03e2,
   11b 0bd68ec8, 11c 1ca8336c, 12a 842038c2, 12b 4d3f9fbf, 12c d0e3ec40, C4454's fix 68970900,
-  12d and 12e 1eaed5d4, main merged forward ca34366c (CI green, #2474), step 13 296ec7be. The
+  12d and 12e 1eaed5d4, main merged forward ca34366c (CI green, #2474), step 13 296ec7be,
+  C4457 measured 7a79069e (CI green, #2476), C4455's diagnostic a2cb5fff (the branch's head). The
   worktree is `<home>/nmas-worktrees/overnight-gui`. Nothing on the branch is deployed, and main
   holds none of it.
 - **Waiting on the operator: the fork's verdict.** docs/UX_FORK_ASSESSMENT.md on the branch,
@@ -22,9 +23,13 @@
   - The shots and measures are in `<home>/Documents/nmas-reports/ux-fork-assessment/`.
 - **CI on the fork was red for six runs while every local gate passed (C4454):** at 1366 px
   the Platforms tab's Remove button ran past its card on CI's fonts after 11a's side menu. CI's
-  runs had not been read between slices. Fixed in 68970900, CI green (#2472). C4455 (the status
-  dot's test raced once) and C4457 (/v2/topology answers 500 on the planted lab, on main too)
-  are registered on the branch.
+  runs had not been read between slices. Fixed in 68970900, CI green (#2472). Two more rows are
+  registered on the branch.
+  - C4455 (UNKNOWN): the status dot's test raced once. With the update read delayed 1.5 s it
+    passed 3 of 3, so a slow answer is not the cause. Its failing message now names what the
+    update slot held.
+  - C4457 (B): /v2/topology answers 500 ("UnknownList") for a viewer whose network no longer
+    exists, where Settings answers 410. This is on main too, and its fix needs a design first.
 - **Main:** OPERATOR.md's fork-ai-chip answered ("keep the AI chip"), this commit; C4458 (the
   coverage-nightly's scheduled run missing since 2026-12-04 04:49 UTC) registered, this commit.
 - **The host, read 07:11 UTC (00:11 Denver):** Needs attention's held page for Default: 11 rows,
