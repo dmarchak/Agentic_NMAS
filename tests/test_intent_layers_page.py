@@ -140,3 +140,44 @@ class TestScale:
         monkeypatch.setattr("modules.nsot.hostvars.committed_at_head", alone)
         r, html = page()
         assert r.status_code == 200 and "2 devices · 1 value" in html
+
+
+def _head(repo):
+    return subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], check=True, text=True,
+                          capture_output=True).stdout.strip()
+
+
+class TestTheStack:
+    """Board configuration-stack (the UX fork's step 12e): the layers as a stack, a band per
+    rank in merge order, a rank with none said, the device last; a value's reach opens to the
+    devices that get it and those that override it, with what overrides each."""
+
+    def test_a_band_per_rank_in_merge_order_the_device_last(self, lab, page):
+        sha = _commit_layer(lab["repo"], "tag-blind-lab.yml", LAB_USER)
+        _r, html = page()
+        assert _head(lab["repo"]) == sha, "drawing the stack commits nothing"
+        bands = re.findall(r'<div class="il-band[^"]*" data-rank="([a-z]+)">', html)
+        assert bands == ["network", "site", "role", "tag", "device"], bands
+        tag = html.split('data-rank="tag">')[1].split('data-rank="device"')[0]
+        assert 'data-layer="tag-blind-lab"' in tag and "1 device · 1 value" in tag
+        for rank in ("network", "site", "role"):
+            assert f"<p class=\"il-none\">No {rank} settings.</p>" in html, rank
+        assert "No tag settings." not in html
+        device = html.split('data-rank="device">')[1].split("</div>")[0]
+        assert "Each device's own values, on its Configuration tab." in device
+        assert html.index("winning over every layer") < html.index('data-rank="device"')
+
+    def test_a_value_opens_to_who_gets_it_and_who_overrides_it(self, lab, page):
+        _commit_layer(lab["repo"], "network.yml", {"domain_name": "corp.example"})
+        _commit_layer(lab["repo"], "tag-blind-lab.yml", LAB_USER)
+        sha = _head(lab["repo"])
+        _r, html = page("&layer=network")
+        row = html.split("<td>domain_name</td>")[1].split("</tr>")[0]
+        who = re.search(r'<p class="il-who">(.*?)</p>', row, re.S).group(1)
+        assert who == ("<strong>Get it:</strong> none<br><strong>Override it:</strong> "
+                       "r2 (this device), r6 (this device)"), who
+        assert '<details class="il-reach" data-keep="il-reach-network-domain_name">' in row
+        _r, html = page("&layer=tag-blind-lab")
+        row = html.split("<td>users › lab</td>")[1].split("</tr>")[0]
+        assert re.search(r'<p class="il-who"><strong>Get it:</strong> r2</p>', row), row
+        assert _head(lab["repo"]) == sha, "a read commits nothing"

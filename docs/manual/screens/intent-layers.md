@@ -25,12 +25,16 @@ devices. A network with no shared settings renders exactly as before.
 
 ## The page {#page}
 
-The shared settings, in merge order, on the left: each with how many devices it reaches and
-how many values it sets. The chosen one, on the right: the group it follows and its devices
-(the names, or a count that opens to them past twelve), its file and the commit that last
-changed it, and a table of its values. **Devices it reaches** counts the devices whose render
-takes each value, and names each device that overrides it, by its own value ("this device") or
-later shared settings. The secret references the shared settings name are listed with what each
+The shared settings, on the left, are drawn as a stack: a band for each rank in merge order,
+Network, Site, Role and Tag, each later band winning over those above it, and Device at the
+foot, winning over every layer: each device's own values, on its Configuration tab. Each
+shared settings sits in its rank's band with how many devices it reaches and how many values it
+sets; a rank with none says so ("No site settings."). The chosen one, on the right: the group
+it follows and its devices (the names, or a count that opens to them past twelve), its file and
+the commit that last changed it, and a table of its values. **Devices it reaches** counts the
+devices whose render takes each value, and names each device that overrides it, by its own
+value ("this device") or later shared settings; it opens to the two lists, **Get it** (the
+devices whose render takes the value) and **Override it** (each with what overrides it). The secret references the shared settings name are listed with what each
 is for; a value is held per device and set on each device's Intent tab, under Secret
 references, which lists the shared settings' references beside the device's own.
 

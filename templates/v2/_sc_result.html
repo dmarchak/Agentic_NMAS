@@ -30,10 +30,34 @@
   <p class="muted sc-asking">Asking {{ r.record.devices | join(', ') }}{% if r.record.more %} and {{ r.record.more }} more{% endif %}: {{ r.record.done }} of {{ r.record.total }} read so far{% if r.record.pending %}, still reading {{ r.record.pending | join(', ') }}{% if r.record.pending_more %} and {{ r.record.pending_more }} more{% endif %}{% endif %}.</p>
   <p class="muted">The answers so far are below; the summary is final when the last device is done.</p>
   {%- endif %}
-  <div class="table-wrap"><table class="table sc-sum">
-    <thead><tr><th scope="col">Command</th><th scope="col">Answered</th><th scope="col">Distinct answers</th><th scope="col">Failed</th><th scope="col">Skipped</th></tr></thead>
-    <tbody>{% for c in r.commands %}<tr><td class="mono">{{ c.command }}</td><td>{{ c.answered }}{% if c.empty %} <span class="muted">({{ c.empty }} empty)</span>{% endif %}</td><td><strong>{{ c.distinct }}</strong>{% if c.distinct > 1 and c.distinct == c.answered %}: every device's answer is its own{% elif c.distinct > 1 %}: the largest shared by {{ c.all_groups[0].devices | length }}{% endif %}{% if c.ignore %}, with {{ c.ignore | join(', ') }} ignored{% endif %}</td>
-      <td>{{ c.failed | length }}{% if c.failed %} ({{ c.failed | map('first') | join(', ') }}){% endif %}</td><td>{{ c.skipped | length }}{% if c.skipped %} ({{ c.skipped | map('first') | join(', ') }}){% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {#- Board run-grid (the UX fork's step 12d): the answers as a grid, devices down and commands
+      across, a row per answer pattern (devices answering alike on every command share it), each
+      column headed by its command's counts. A letter names an answer within its command, A the
+      largest; neutral until a person chooses who to compare against (C577, C578), then the
+      reference's cells say so and the others are marked where they differ. A cell opens to its
+      answer. -#}
+  {%- set gr = r.grid %}
+  <div class="table-wrap sc-grid-wrap"><table class="table sc-grid">
+    <thead><tr><th scope="col">Devices</th>{% for c in r.commands %}<th scope="col"><span class="mono">{{ c.command }}</span><br><span class="small muted sc-counts">{{ c.answered }} answered{% if c.empty %} <span class="muted">({{ c.empty }} empty)</span>{% endif %} · <strong>{{ c.distinct }}</strong>{% if c.distinct > 1 and c.distinct == c.answered %}: every device's answer is its own{% elif c.distinct > 1 %}: the largest shared by {{ c.all_groups[0].devices | length }}{% else %} distinct{% endif %}{% if c.ignore %}, with {{ c.ignore | join(', ') }} ignored{% endif %}{% if c.failed %} · {{ c.failed | length }} failed{% endif %}{% if c.skipped %} · {{ c.skipped | length }} skipped{% endif %}</span></th>{% endfor %}</tr></thead>
+    <tbody>
+    {%- for row in gr.rows %}
+    <tr data-pattern="{{ loop.index }}">
+      <th scope="row" class="sc-gdevs">{{ row.devices[:12] | join(', ') }}{% if row.devices | length > 12 %} and {{ row.devices | length - 12 }} more{% endif %}{% if row.devices | length > 1 %} <span class="faint small">{{ row.devices | length }} alike</span>{% endif %}</th>
+      {%- for cl in row.cells %}
+      {%- if cl.kind == 'answer' %}
+      <td class="sc-gcell{% if cl.vs == 'differs' %} sc-gdiff{% endif %}"><details class="sc-gopen" data-keep="sc-g-{{ row.devices[0] }}-{{ loop.index0 }}"><summary>{{ badge(cl.letter, 'warn' if cl.vs == 'differs' else 'muted', title='Answer ' ~ cl.letter ~ ' of ' ~ r.commands[loop.index0].command) }} {% if cl.empty %}<span class="small muted">empty</span>{% elif cl.archived %}<span class="small muted">archived</span>{% else %}{{ cl.lines }} line{{ 's' if cl.lines != 1 }}{% endif %}{% if cl.vs == 'reference' %} <span class="small muted">same as the reference</span>{% elif cl.vs == 'differs' %} <span class="small">differs</span>{% endif %}</summary>
+        {%- if cl.archived %}<p class="muted small">The answer was moved to the archive after the network's retention.</p>{% elif cl.empty %}<p class="muted small">No output (empty answer).</p>{% else %}<pre class="ask-pre">{{ cl.answer }}</pre>{% if cl.cut %}<p class="muted small">Cut at one answer's cap: its start, never the whole.</p>{% endif %}{% endif %}</details></td>
+      {%- elif cl.kind == 'failed' %}<td class="sc-gcell">{{ badge('failed', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'skipped' %}<td class="sc-gcell">{{ badge('skipped', 'warn') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'unknown' %}<td class="sc-gcell">{{ badge('unknown', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'reading' %}<td class="sc-gcell"><span class="small muted">still reading</span></td>
+      {%- else %}<td class="sc-gcell"><span class="small muted">not read</span></td>{% endif %}
+      {%- endfor %}
+    </tr>
+    {%- else %}<tr><td colspan="{{ r.commands | length + 1 }}" class="muted">{% if r.find or r.text %}No device matches the filters below.{% else %}No device has answered yet.{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {%- if gr.more %}<p class="faint small sc-gmore">{{ gr.rows | length }} patterns are drawn; {{ gr.more }} more are not. Narrow them with Find a device or Find in the answers.</p>{% endif %}
+  <p class="faint small sc-gkey">A row is the devices whose answers match on every command. A letter names an answer within its command: the same letter, the same answer. A cell opens to its answer.</p>
   <form class="sc-tools" hx-get="{{ part }}" hx-target="#sc-result" hx-swap="outerHTML" hx-trigger="input changed delay:400ms from:input, change from:select, search">
     <label class="sc-f">Find a device<input type="search" name="find" value="{{ r.find }}" placeholder="s2"></label>
     <label class="sc-f">Find in the answers<input type="search" name="text" value="{{ r.text }}" placeholder="FULL"></label>

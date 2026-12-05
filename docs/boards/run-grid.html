@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run grid board</title>
+<!-- Board for the UX fork's step 12, slice 12d (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Run commands ... pick devices,
+     pick commands, compare answers ... The job is "ask these devices this and show me where they
+     differ". ... answers as a grid: devices down, commands across. Differences are highlighted,
+     and each cell expands."). A, a finished run at 1280: the grid leads, a row per answer
+     pattern (devices whose answers match on every command share a row), a column per command
+     headed by its counts, each cell its answer's letter and size; the grouped answers below as
+     before. B, a reference chosen (Compare against r2): the cells that differ from it marked,
+     every cell with its answer "same as the reference"; C, the states: a cell failed, skipped, still reading, an
+     empty answer; a row of many devices folded to its first names; more patterns than the grid
+     draws; D, the phone. Board C2's rule stands: nothing is a reference until a person chooses
+     one, so without a choice the letters are neutral. Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--warn-soft:#FFF4D6;--danger:#B42318;--danger-soft:#FDECEA;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 6px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}.small{font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;background:#FAFBF9}
+.badge{display:inline-block;border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line);background:#F1F2EF}
+.badge.danger{background:var(--danger-soft);color:var(--danger);border-color:var(--danger)}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+td.diff{background:var(--warn-soft)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px;white-space:nowrap}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+pre{background:#F6F7F5;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Run commands: the answers as a grid (the UX fork, step 12d)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board run-grid"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. A finished run at 1280: the grid leads</b></div>
+<div class="art"><div class="card">
+  <h2>2 commands on 5 devices <span class="badge">done</span></h2>
+  <p class="muted small">By ana, 14:02, 3.1 s.</p>
+  <table>
+    <thead><tr><th>Devices</th><th><span class="mono">show ip ospf neighbor</span><br><span class="small muted">5 answered · <b>2</b> distinct</span></th><th><span class="mono">show ip route summary</span><br><span class="small muted">4 answered · <b>2</b> distinct · 1 failed</span></th></tr></thead>
+    <tbody>
+      <tr><td>r2, r3 <span class="faint small">2 alike</span></td><td><span class="badge">A</span> 4 lines</td><td><span class="badge">A</span> 18 lines</td></tr>
+      <tr><td>r5 </td><td><span class="badge">A</span> 4 lines</td><td><span class="badge">B</span> 17 lines</td></tr>
+      <tr><td>r4</td><td><span class="badge">B</span> 3 lines</td><td><span class="badge">A</span> 18 lines</td></tr>
+      <tr><td>r6</td><td><span class="badge">A</span> 4 lines</td><td><span class="badge danger">failed</span> <span class="small muted">timed out</span></td></tr>
+    </tbody>
+  </table>
+  <p class="faint small">A row is the devices whose answers match on every command. A letter names an answer within its command: the same letter, the same answer. A cell opens to its answer.</p>
+  <div class="callout">Below the grid, as today: Find a device, Find in the answers, Compare against, Show; then each command's answers, grouped.</div>
+</div></div>
+
+<div class="artlabel"><b>B. A reference chosen (Compare against: r2), and a cell opened</b></div>
+<div class="art"><div class="card">
+  <table>
+    <thead><tr><th>Devices</th><th><span class="mono">show ip ospf neighbor</span></th><th><span class="mono">show ip route summary</span></th></tr></thead>
+    <tbody>
+      <tr><td>r2, r3 <span class="faint small">2 alike</span></td><td><span class="badge">A</span> 4 lines <span class="small muted">same as the reference</span></td><td><span class="badge">A</span> 18 lines <span class="small muted">same as the reference</span></td></tr>
+      <tr><td>r5</td><td><span class="badge">A</span> 4 lines <span class="small muted">same as the reference</span></td><td class="diff"><span class="badge warn">B</span> 17 lines <span class="small">differs</span>
+        <pre>IP routing table name is default (0x0)
+Route Source    Networks    Subnets ...</pre></td></tr>
+      <tr><td>r4</td><td class="diff"><span class="badge warn">B</span> 3 lines <span class="small">differs</span></td><td><span class="badge">A</span> 18 lines <span class="small muted">same as the reference</span></td></tr>
+      <tr><td>r6</td><td><span class="badge">A</span> 4 lines <span class="small muted">same as the reference</span></td><td><span class="badge danger">failed</span> <span class="small muted">timed out</span></td></tr>
+    </tbody>
+  </table>
+</div></div>
+
+<div class="artlabel"><b>C. The states</b></div>
+<div class="art"><div class="card">
+  <table>
+    <thead><tr><th>Devices</th><th><span class="mono">show clock</span></th><th><span class="mono">show ipv6 ospf neighbor</span></th></tr></thead>
+    <tbody>
+      <tr><td>s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12 and 28 more <span class="faint small">40 alike</span></td><td><span class="badge">A</span> 1 line</td><td><span class="badge">A</span> <span class="small muted">empty</span></td></tr>
+      <tr><td>r7</td><td><span class="badge warn">skipped</span> <span class="small muted">a deploy holds it</span></td><td><span class="badge warn">skipped</span></td></tr>
+      <tr><td>r8</td><td><span class="small muted">still reading</span></td><td><span class="small muted">still reading</span></td></tr>
+    </tbody>
+  </table>
+  <p class="faint small">50 patterns are drawn; 12 more are not. Narrow them with Find a device or Find in the answers.</p>
+</div></div>
+
+<div class="artlabel"><b>D. The phone (390): the grid scrolls sideways in its box, the devices column first</b></div>
+<div class="art phone"><div class="card" style="overflow-x:auto">
+  <table style="min-width:520px">
+    <thead><tr><th>Devices</th><th><span class="mono">show ip ospf neighbor</span></th><th><span class="mono">show ip route summary</span></th></tr></thead>
+    <tbody><tr><td>r2, r3</td><td><span class="badge">A</span> 4 lines</td><td><span class="badge">A</span> 18 lines</td></tr>
+    <tr><td>r4</td><td><span class="badge">B</span> 3 lines</td><td><span class="badge">A</span> 18 lines</td></tr></tbody>
+  </table>
+</div></div>
+</body>
+</html>

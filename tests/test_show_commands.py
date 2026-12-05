@@ -153,7 +153,10 @@ class TestARun:
         assert target.startswith("/v2/show-commands/run/")
         _r, html = _get(sc, target)
         assert "2 commands on 2 devices" in html
-        rows = re.findall(r"<tr><td class=\"mono\">(show [a-z ]+)</td><td>(\d+)</td><td><strong>(\d+)",
+        # Premise corrected (C4452 step 12d, board run-grid): the counts head each command's
+        # column of the grid, where a summary table drew a row per command.
+        rows = re.findall(r'<th scope="col"><span class="mono">(show [a-z ]+)</span><br>'
+                          r'<span class="small muted sc-counts">(\d+) answered · <strong>(\d+)',
                           html)
         assert ("show clock", "2", "1") in rows and ("show ip interface", "2", "2") in rows
         assert "2 alike" in html and sorted(sc["fleet"].sent) == sorted(
@@ -306,7 +309,10 @@ class TestARunInProgress:
             # By display name (board E2a).
             assert f"By {record['actor'].split('@')[0]}," in html and record["actor"]
             assert "Asking r3, r9: 0 of 2 read so far, still reading r3, r9." in html
-            assert '<td class="mono">show clock</td>' in html
+            # Premise corrected (step 12d): the command heads the grid's column, each device
+            # still reading in it.
+            assert '<th scope="col"><span class="mono">show clock</span>' in html
+            assert html.count('<span class="small muted">still reading</span>') == 1
             assert sc["fleet"].sent == []
             # And an id that names no run still says so, differently: no listener, no progress.
             r, absent = _get(sc, f"/v2/show-commands/run/{NO_RUN}?list=Lab")
@@ -1071,3 +1077,112 @@ class TestAReasonForLevelsZeroToThree:
         else:
             assert "answered" in body and "Why: prove the critical alert rule" in body, body[-800:]
         assert sc["fleet"].sent == [("r3", URGENT)]
+
+
+def _grid_rows(html):
+    """The grid's rows (board run-grid): ``[(devices words, [cell text, ...])]``, tags gone."""
+    body = html[html.index('<table class="table sc-grid">'):]
+    body = body[:body.index("</table>")]
+    out = []
+    for row in re.findall(r'<tr data-pattern="\d+">(.*?)</tr>', body, re.S):
+        head = re.search(r'<th scope="row" class="sc-gdevs">(.*?)</th>', row, re.S).group(1)
+        cells = re.findall(r'<td class="sc-gcell[^"]*">(.*?)</td>', row, re.S)
+        flat = [re.sub(r"\s+", " ", re.sub(r"<pre.*?</pre>|<[^>]+>", " ", c, flags=re.S)).strip()
+                for c in cells]
+        out.append((re.sub(r"<[^>]+>", "", head).strip(), flat))
+    return out
+
+
+class TestTheGrid:
+    """Board run-grid (the UX fork's step 12d): the answers as a grid, devices down and commands
+    across, a row per answer pattern, neutral until a person chooses a reference (C577)."""
+
+    def test_a_row_per_pattern_a_column_per_command_each_cell_its_answer(self, sc):
+        _r, target = _run(sc, ["show clock", "show ip interface"])
+        asked = len(sc["fleet"].sent)
+        _r, html = _get(sc, target)
+        assert len(sc["fleet"].sent) == asked, "drawing the grid asks no device"
+        heads = re.findall(r'<th scope="col"><span class="mono">([^<]+)</span>', html)
+        assert heads == ["show clock", "show ip interface"], heads
+        rows = _grid_rows(html)
+        # show clock alike (A for both); show ip interface each its own (A for r3, B for r9).
+        assert [(d, [c.split(" ")[0] for c in cells]) for d, cells in rows] == [
+            ("r3", ["A", "A"]), ("r9", ["A", "B"])], rows
+        assert all("reference" not in c and "differs" not in c for _d, cs in rows for c in cs)
+        assert "sc-gdiff" not in html and "badge-warn" not in html.split("sc-grid")[1] \
+            .split("</table>")[0], "neutral: nobody chose a reference"
+        assert "1 line" in rows[0][1][0]
+        cell = re.search(r'<details class="sc-gopen" data-keep="([^"]+)"><summary>.*?</details>',
+                         html, re.S)
+        assert "*03:20:01.123 UTC Thu Oct 8 2026" in cell.group(0), "a cell opens to its answer"
+        # Each cell keeps its own key, so a redraw leaves an opened cell open (C472).
+        keys = re.findall(r'<details class="sc-gopen" data-keep="([^"]+)"', html)
+        assert len(keys) == 4 and len(set(keys)) == 4, keys
+
+    def test_a_chosen_reference_marks_the_cells_that_differ(self, sc):
+        _r, target = _run(sc, ["show clock", "show ip interface"])
+        _r, html = _get(sc, target + "&against=r3")
+        rows = dict(_grid_rows(html))
+        assert "same as the reference" in rows["r3"][0] and "same as the reference" in rows["r3"][1]
+        assert "same as the reference" in rows["r9"][0], "r9's clock is r3's answer"
+        assert rows["r9"][1].startswith("B") and rows["r9"][1].endswith("differs"), rows
+        assert html.count('class="sc-gcell sc-gdiff"') == 1
+
+    def test_a_device_that_did_not_answer_is_its_own_state_never_a_letter(self, sc):
+        sc["fleet"].down.add("r9")
+        _r, target = _run(sc, ["show clock", "show ip interface"])
+        _r, html = _get(sc, target)
+        rows = dict(_grid_rows(html))
+        assert [c.split(" ")[0] for c in rows["r9"]] == ["failed", "failed"], rows
+        assert "r9 did not answer" in rows["r9"][0]
+        assert "1 failed" in html.split('<span class="mono">show clock</span>')[1].split("</th>")[0]
+
+    def test_the_filters_narrow_the_grid(self, sc):
+        _r, target = _run(sc, ["show clock", "show ip interface"])
+        _r, html = _get(sc, target + "&find=r9")
+        assert [d for d, _c in _grid_rows(html)] == ["r9"]
+        _r, html = _get(sc, target + "&find=nothing-here")
+        assert _grid_rows(html) == [] and "No device matches the filters below." in html
+
+
+class TestTheGridsPatterns:
+    """`reads_page.grid` alone: devices answering alike on every command share one row, the
+    largest first; past `GRID_ROWS` patterns it says how many more; a device not read yet is
+    still reading."""
+
+    @staticmethod
+    def _command(groups, failed=(), reference=None):
+        made = [{"devices": list(d), "lines": 1, "empty": False, "archived": False, "cut": False,
+                 "answer": f"answer {i}"} for i, d in enumerate(groups)]
+        return {"command": "show x", "all_groups": made, "failed": list(failed),
+                "skipped": [], "unknown": [],
+                "reference": made[reference] if reference is not None else None}
+
+    def test_alike_devices_fold_into_one_row_the_largest_first(self):
+        from modules import reads_page as RP
+        names = [f"s{i}" for i in range(40)] + ["r1", "r2"]
+        cmd = self._command([names[:40], ["r1"]], failed=[("r2", "timed out")])
+        got = RP.grid([cmd], names, [])
+        assert [(r["devices"][:2], len(r["devices"])) for r in got["rows"]] == [
+            (["s0", "s1"], 40), (["r1"], 1), (["r2"], 1)]
+        assert [r["cells"][0]["kind"] for r in got["rows"]] == ["answer", "answer", "failed"]
+        assert [r["cells"][0].get("letter") for r in got["rows"]] == ["A", "B", None]
+        assert got["patterns"] == 3 and got["more"] == 0
+
+    def test_past_the_cap_it_counts_the_patterns_not_drawn(self):
+        from modules import reads_page as RP
+        names = [f"d{i}" for i in range(RP.GRID_ROWS + 7)]
+        cmd = self._command([[n] for n in names])
+        got = RP.grid([cmd], names, [])
+        assert len(got["rows"]) == RP.GRID_ROWS and got["more"] == 7
+        assert got["commands"] == ["show x"]
+
+    def test_a_device_not_read_yet_is_still_reading_and_a_reference_marks_differences(self):
+        from modules import reads_page as RP
+        cmd = self._command([["r1", "r2"], ["r3"]], reference=0)
+        got = RP.grid([cmd], ["r1", "r2", "r3", "r4"], ["r4"])
+        by = {r["devices"][0]: r["cells"][0] for r in got["rows"]}
+        assert by["r1"]["vs"] == "reference" and by["r3"]["vs"] == "differs"
+        assert by["r4"]["kind"] == "reading"
+        assert RP.grid([cmd], ["r1", "r2", "r3"], [], text="answer 1")["rows"][0]["devices"] \
+            == ["r3"]

@@ -1052,7 +1052,6 @@ UNDECIDED = frozenset({
     "tests/test_board_shots.py::test_read_account_and_ai_classes",
     "tests/test_board_shots.py::test_save_page",
     "tests/test_board_shots.py::test_show_commands_pick",
-    "tests/test_board_shots.py::test_show_commands_run",
     "tests/test_board_shots.py::test_stepper",
     "tests/test_board_shots.py::test_tab_ask",
     "tests/test_board_shots.py::test_tab_history",

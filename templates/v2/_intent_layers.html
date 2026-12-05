@@ -29,12 +29,24 @@
 </div></div>
 {%- endif %}
 <div class="il-grid">
-  <nav class="card il-list" aria-label="Shared settings">
-    {%- for l in v.layers %}
+  <nav class="card il-list il-stack" aria-label="Shared settings">
+    {#- The UX fork's step 12e (board configuration-stack): the layers as a stack, a band per
+        rank in merge order, each later band winning over those above it, the device last. A
+        rank no shared settings hold says so, so the order is drawn, never only told. -#}
+    {%- for rank in ('network', 'site', 'role', 'tag') %}
+    {%- set here = v.layers | selectattr('rank', 'equalto', rank) | list %}
+    <div class="il-band" data-rank="{{ rank }}"><h3 class="il-rank">{{ rank | capital }}</h3>
+    {%- for l in here %}
     <a class="il-item{{ ' on' if chosen and l.key == chosen.key }}" href="{{ url_for('intent_layers_v2.page', list=list_name, layer=l.key) }}"{% if chosen and l.key == chosen.key %} aria-current="true"{% endif %} data-layer="{{ l.key }}">
-      <span><span class="muted">{{ l.rank | capital }}</span> {{ l.slug or 'default' }}</span>
+      <span>{{ l.slug or 'default' }}</span>
       <span class="muted">{{ l.devices | length }} device{{ 's' if l.devices | length != 1 }} · {{ l.count }} value{{ 's' if l.count != 1 }}</span></a>
+    {%- else %}
+    <p class="il-none">No {{ rank }} settings.</p>
     {%- endfor %}
+    </div>
+    <p class="il-then" aria-hidden="true">↓ then{% if loop.first %}, winning over the network{% endif %}{% if loop.last %}, winning over every layer{% endif %}</p>
+    {%- endfor %}
+    <div class="il-band il-dev" data-rank="device"><h3 class="il-rank">Device</h3><p class="il-none">Each device's own values, on its Configuration tab.</p></div>
     <p class="op-act il-note"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name) }}">Add shared settings…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</p>
     <p class="muted il-note">Groups come from the inventory (NetBox's sites, roles and tags), read with it. Values live in the intent repository, one file for each, committed as intent is.</p>
   </nav>
@@ -53,7 +65,8 @@
       <tbody>
       {%- for r in chosen.rows %}
       <tr><td>{{ r.path }}</td><td><code>{{ r.value }}</code></td>
-        <td>{{ r.takes | length }}{% if not r.over %} <span class="muted">(none overrides it)</span>{% else %} <span class="muted">({% for host, by in r.over %}{{ host }}: {{ by }}{% if not loop.last %}, {% endif %}{% endfor %} override{{ 's' if r.over | length == 1 }} it)</span>{% endif %}</td>
+        <td><details class="il-reach" data-keep="il-reach-{{ chosen.key }}-{{ r.path }}"><summary>{{ r.takes | length }}{% if not r.over %} <span class="muted">(none overrides it)</span>{% else %} <span class="muted">({% for host, by in r.over %}{{ host }}: {{ by }}{% if not loop.last %}, {% endif %}{% endfor %} override{{ 's' if r.over | length == 1 }} it)</span>{% endif %}</summary>
+          <p class="il-who"><strong>Get it:</strong> {{ r.takes | join(', ') if r.takes else 'none' }}{% if r.over %}<br><strong>Override it:</strong> {% for host, by in r.over %}{{ host }} ({{ by }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p></details></td>
         <td><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key, path=r.edit) }}">Edit…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</td></tr>
       {%- endfor %}
       </tbody>

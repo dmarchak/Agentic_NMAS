@@ -489,6 +489,59 @@ def _vs(group: dict, ref: dict) -> dict:
     return {"same": False, "only_ref": len(theirs - mine), "only_here": len(mine - theirs)}
 
 
+#: The answer patterns the grid draws at most (the large-fleet rule: a pattern is a row of
+#: every device answering alike, so a fleet of hundreds is a few rows; past this many, the
+#: grid says how many more and Find narrows them).
+GRID_ROWS = 50
+
+
+def _letter(i: int) -> str:
+    """A group's name within its command: A for the largest, then B, C, ... Z, then 27, 28."""
+    return chr(ord("A") + i) if i < 26 else str(i + 1)
+
+
+def grid(commands: list, names: list, pending: list, find: str = "", text: str = "") -> dict:
+    """Board run-grid (the UX fork's step 12d): the answers as a grid, a row per answer
+    pattern (the devices whose answers match on every command, by each command's groups), a
+    column per command. A cell names its group by a letter, A the largest; neutral until a
+    person chooses a reference (C577), then the reference's own cells say so and every other
+    answer says it differs. A failed, skipped or unknown device is its own state, never a
+    letter; a device not read yet is still reading. *find* keeps the devices whose name holds
+    it, *text* those with an answer holding it (the run's own filters, lower-cased *find*).
+    {"commands", "rows": [{"devices", "cells"}], "patterns", "more"}, the largest
+    pattern first."""
+    columns = []
+    for x in commands:
+        cells, ref = {}, x.get("reference")
+        for i, gr in enumerate(x.get("all_groups") or []):
+            vs = None if ref is None else ("reference" if gr is ref else "differs")
+            for host in gr["devices"]:
+                cells[host] = {"kind": "answer", "letter": _letter(i), "lines": gr["lines"],
+                               "empty": gr["empty"], "archived": gr["archived"],
+                               "cut": gr["cut"], "answer": gr["answer"], "vs": vs,
+                               "key": "answer " + _letter(i)}
+        for kind in ("failed", "skipped", "unknown"):
+            for host, why in x.get(kind) or []:
+                cells[host] = {"kind": kind, "why": why, "key": kind}
+        columns.append(cells)
+    waiting = set(pending or [])
+    rows = {}
+    for host in names or []:
+        if find and find not in host.lower():
+            continue
+        cells = [col.get(host) or {"kind": "reading" if host in waiting else "none",
+                                   "key": "reading" if host in waiting else "none"}
+                 for col in columns]
+        if text and not any(cl["kind"] == "answer" and text in (cl["answer"] or "")
+                            for cl in cells):
+            continue
+        sig = tuple(cl["key"] for cl in cells)
+        rows.setdefault(sig, {"devices": [], "cells": cells})["devices"].append(host)
+    ordered = sorted(rows.values(), key=lambda r: (-len(r["devices"]), r["devices"][0]))
+    return {"commands": [x["command"] for x in commands], "rows": ordered[:GRID_ROWS],
+            "patterns": len(ordered), "more": max(0, len(ordered) - GRID_ROWS)}
+
+
 def _logging_purpose() -> str:
     from modules.nsot import logging_path
     return logging_path.PURPOSE
@@ -509,7 +562,8 @@ def result(list_name: str, run_id: str, *, job: str = "", find: str = "", text: 
     c = {"list": list_name, "run": run_id, "job": job, "find": find, "text": text,
          "show": show if show in ("grouped", "differences", "failed") else "grouped",
          "against": against or "", "state": "unknown", "commands": [], "compare": None,
-         "differences": None, "answered_devices": [], "failed": ""}
+         "differences": None, "answered_devices": [], "failed": "",
+         "grid": None}
     if record is None:
         return c
     if record.get("state") == "failed":
@@ -583,6 +637,7 @@ def result(list_name: str, run_id: str, *, job: str = "", find: str = "", text: 
             "reference": ref, "common_offered": bool(
                 g["groups"] and len(g["groups"][0]["devices"]) >= COMMON_AT_LEAST)})
     c["answered_devices"] = sorted(answered)
+    c["grid"] = grid(c["commands"], names, pending, find_l, text_l)
     from modules.nsot import logging_path
     if record.get("purpose") == logging_path.PURPOSE and c["state"] != "refused":
         c["logging_path"] = logging_view(record, running, lost=bool(job and j is None))

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configuration stack board</title>
+<!-- Board for the UX fork's step 12, slice 12e (C4452, docs/UX_FORK.md; branch ux/redesign only),
+     on the interface proposal the operator approved 2026-12-03 ("Configuration (was Intent and
+     Templates): show how settings flow down to devices. ... Layered configuration is a
+     hierarchy, and the clearest picture of one is a stack: Network → Site → Role → Tag →
+     Device, each layer drawn with the devices it reaches. Choosing a layer shows its values.
+     Choosing a value shows which devices get it and which override it. A new person sees
+     inheritance instead of reading about it."). A, Shared settings at 1280: the stack on the
+     left, a band per rank in merge order, each layer in its band with the devices it reaches
+     and its values; a rank with none says so; the device at the foot, winning; the chosen
+     layer's values on the right as today. B, a value opened: the devices that get it and those
+     that override it, each with what overrides it. C, the phone: the stack above the values.
+     Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.grid{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+.band{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:0 0 4px}
+.band h3{margin:0 0 2px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.item{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;font-size:13px}
+.item.on{background:var(--accent-soft);color:#123E5E;font-weight:500}
+.none{font-size:12px;color:var(--ink-3);padding:2px 8px}
+.then{font-size:11px;color:var(--ink-3);margin:0 0 4px 4px}
+.band.dev{border-left-color:var(--accent)}
+.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}.small{font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px;white-space:nowrap}
+.reach{margin-top:6px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Configuration › Shared settings: the layers as a stack (the UX fork, step 12e)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board configuration-stack"), on the interface proposal the operator approved 2026-12-03.</div>
+
+<div class="artlabel"><b>A. Shared settings at 1280: the stack, a band per rank, the device last</b></div>
+<div class="art"><div class="grid">
+  <div class="card">
+    <div class="band"><h3>Network</h3><div class="item on"><span>default</span><span class="muted">9 devices · 3 values</span></div></div>
+    <p class="then">↓ then, winning over the network</p>
+    <div class="band"><h3>Site</h3><p class="none">No site settings.</p></div>
+    <p class="then">↓ then</p>
+    <div class="band"><h3>Role</h3><div class="item"><span>router</span><span class="muted">5 devices · 2 values</span></div></div>
+    <p class="then">↓ then</p>
+    <div class="band"><h3>Tag</h3><div class="item"><span>blind-lab</span><span class="muted">1 device · 1 value</span></div></div>
+    <p class="then">↓ then, winning over every layer</p>
+    <div class="band dev"><h3>Device</h3><p class="none">Each device's own values, on its Configuration tab.</p></div>
+    <p class="small faint">Add shared settings…</p>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px;margin:0 0 4px">Network default</h2>
+    <p class="muted small">Every device of Lab · 9 devices · network.yml last changed by 1a2b3c4d5e</p>
+    <table><thead><tr><th>Path</th><th>Value</th><th>Devices it reaches</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>ntp_servers</td><td><code>192.0.2.10</code></td><td>▸ 9 (none overrides it)</td><td><span class="btn">Edit…</span></td></tr>
+      <tr><td>domain_name</td><td><code>corp.example</code></td><td>▸ 7 (r2: this device, r5: role router override it)</td><td><span class="btn">Edit…</span></td></tr>
+    </tbody></table>
+  </div>
+</div></div>
+
+<div class="artlabel"><b>B. A value opened: who gets it, who overrides it</b></div>
+<div class="art"><div class="card">
+  <table><tbody>
+    <tr><td>domain_name</td><td><code>corp.example</code></td><td>▾ 7 (r2: this device, r5: role router override it)
+      <div class="reach"><b>Get it:</b> r1, r3, r4, r6, r7, r8, r9<br><b>Override it:</b> r2 (this device), r5 (role router)</div></td><td><span class="btn">Edit…</span></td></tr>
+  </tbody></table>
+</div></div>
+
+<div class="artlabel"><b>C. The phone (390): the stack above the chosen layer's values</b></div>
+<div class="art phone"><div class="card">
+  <div class="band"><h3>Network</h3><div class="item on"><span>default</span><span class="muted">9 · 3 values</span></div></div>
+  <p class="then">↓ then</p>
+  <div class="band"><h3>Site</h3><p class="none">No site settings.</p></div>
+  <p class="then">↓ then</p>
+  <div class="band dev"><h3>Device</h3><p class="none">Each device's own values.</p></div>
+</div></div>
+</body>
+</html>

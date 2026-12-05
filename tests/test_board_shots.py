@@ -5054,3 +5054,119 @@ def test_dhcp_bars(tmp_path, monkeypatch):
     assert got[4] == 1 and got[5] == 0, got
     assert opened[0] > 60 and "10.10.10.100 – 10.10.10.200" in opened[1] \
         and "365 d" in opened[1], opened
+
+
+def test_run_grid(tmp_path, monkeypatch):
+    """Board run-grid (the UX fork's step 12d, docs/boards/run-grid.html): a run's answers as
+    a grid, devices down and commands across, beside the board at 1280 (A) and at 390 (D); then
+    against r3 with r9's differing cell opened (B). A run of `show clock` and
+    `show ip interface` started through the real route on Show commands' lab (r3's and s3's
+    captures, so the clock is alike and the interfaces are not)."""
+    from tests import browser
+    from tests import test_show_commands as T
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    gen, sc = _f2_reads_lab(tmp_path, monkeypatch)
+    try:
+        _r, plain = T._run(sc, ["show clock", "show ip interface"])
+        import app as A
+        with browser.Served(A.app) as served:
+            _shoot("run-grid", "run-grid.html", lambda w: plain, served)
+            opened = ("document.querySelector('.sc-gdiff .sc-gopen > summary').click();"
+                      " return 1")
+            _shoot("run-grid-against", None, lambda w: plain + "&against=r3", served,
+                   act=lambda b: b.js(opened))
+            from tests.browser import Browser
+            with Browser() as b:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1280, "height": 1000})
+                b.go(served.url(plain + "&against=r3"))
+                got = b.js("var g = document.querySelector('.sc-grid'),"
+                           " card = document.querySelector('#sc-result').getBoundingClientRect(),"
+                           " rows = g.querySelectorAll('tbody tr'),"
+                           " cell = g.querySelector('.sc-gdiff');"
+                           " return [rows.length, g.getBoundingClientRect().right <= card.right"
+                           " + 1, getComputedStyle(cell).backgroundColor,"
+                           " getComputedStyle(g.querySelector('.sc-gcell:not(.sc-gdiff)'))"
+                           ".backgroundColor, cell.querySelector('details').open]")
+                b.js(opened)
+                shown = b.js("var p = document.querySelector('.sc-gdiff pre');"
+                             " return [p.checkVisibility(), p.textContent.length]")
+    finally:
+        next(gen, None)
+    # Two patterns (r3; r9), inside the card; the one differing cell shaded apart from the
+    # others and closed until pressed, then its answer shown.
+    assert got[0] == 2 and got[1] is True and got[2] != got[3] and got[4] is False, got
+    assert shown[0] is True and shown[1] > 100, shown
+
+
+def test_configuration_stack(monkeypatch, tmp_path):
+    """Board configuration-stack (the UX fork's step 12e, docs/boards/configuration-stack.html):
+    Configuration › Shared settings as a stack beside the board at 1280 and 390, then the
+    network's domain_name opened to who gets it and who overrides it. On the browser layout
+    test's lab (r2 and r6), given a network layer (the domain, which both devices' own
+    override, and an NTP server), site lab-a and tag blind-lab, as `layers/` files are
+    committed; no role layer, so its band says so."""
+    import subprocess
+
+    import yaml
+
+    from tests import browser
+    from tests import test_profile_apply as P
+    from tests import test_v2_layout_in_a_browser as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab = P.lab.__wrapped__(monkeypatch, tmp_path)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda path=None: [dict(L.R2), dict(L.R6)])
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [
+        dict(L.R2, _tags=["blind-lab"], _site="lab-a"), dict(L.R6, _site="lab-a")])
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+    for name, doc, why in (
+            ("network.yml", {"domain_name": "corp.example", "ntp_servers": ["192.0.2.123"]},
+             "network: the domain and the NTP server"),
+            ("site-lab-a.yml", {"snmp": {"settings": ["location lab-a"]}},
+             "site lab-a: its location"),
+            ("tag-blind-lab.yml", {"users": [{"name": "lab", "privilege": 15,
+                                              "secret_kind": "secret",
+                                              "secret_ref": "user_lab_secret"}]},
+             "tag blind-lab: the temporary lab account")):
+        os.makedirs(os.path.join(lab["repo"], "layers"), exist_ok=True)
+        with open(os.path.join(lab["repo"], "layers", name), "w", encoding="utf-8") as fh:
+            fh.write(yaml.safe_dump(doc))
+        for args in (("add", "--", f"layers/{name}"), ("commit", "-q", "-m", why)):
+            subprocess.run(["git", "-C", lab["repo"], *args], check=True, env=env,
+                           capture_output=True)
+    url = "/v2/intent?list=Lab&layer=network"
+    opened = ("var d = [...document.querySelectorAll('.il-reach')].find(x => x.dataset.keep"
+              " === 'il-reach-network-domain_name'); d.querySelector('summary').click();"
+              " return 1")
+
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("configuration-stack", "configuration-stack.html", lambda w: url, served)
+        _shoot("configuration-stack-opened", None, lambda w: url, served,
+               act=lambda b: b.js(opened))
+        from tests.browser import Browser
+        with Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(served.url(url))
+            got = b.js("var bands = [...document.querySelectorAll('.il-band')],"
+                       " tops = bands.map(x => x.getBoundingClientRect().top),"
+                       " who = document.querySelector('.il-who');"
+                       " return [bands.map(x => x.dataset.rank), tops.every((t, i) => !i ||"
+                       " t > tops[i - 1]), getComputedStyle(bands[4]).borderLeftColor !="
+                       " getComputedStyle(bands[0]).borderLeftColor, who.checkVisibility()]")
+            b.js(opened)
+            shown = b.js("var w = document.querySelector('[data-keep=\"il-reach-network-"
+                         "domain_name\"] .il-who'); return [w.checkVisibility(), w.textContent]")
+    # Five bands, one under another in merge order, the device's accented apart; a value's
+    # reach closed until pressed, then who gets it and who overrides it.
+    assert got[0] == ["network", "site", "role", "tag", "device"] and got[1] is True \
+        and got[2] is True and got[3] is False, got
+    assert shown[0] is True and "Override it:" in shown[1] and "r2 (this device)" in shown[1], \
+        shown

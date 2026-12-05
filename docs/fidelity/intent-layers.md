@@ -72,7 +72,8 @@ Templates compared: templates/v2/intent_layers.html, templates/v2/_intent_layers
 Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes through `capital` (`words.capital`), never Jinja's `capitalize`, which lowered every letter after the first (a person's reason, a network's or product's name). No region moves; every verdict is unchanged. Templates sha256 before:
 `5b3c367784d67e29a19bc8f698f5ad721b4f31fc7abb5d2964d2d98b31ee22ce`.
 Compared again 2026-12-03 (C4452 step 3 batch 3, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 3"): "shared settings" where it said "layer". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `fa45c0aa95d288e23d21876efecf64b3102ebd74a54e13801bcf91e1ea4a93a0`.
-Templates sha256: `6bbdf2448f5f1aff006bce7512ec35e412004e0b721d7ab6862dc129cda68e55`
+Compared again 2026-12-05 (C4452 step 12e, the fork only): the list of shared settings is a stack, a band per rank and the device last, and a value's reach opens to who gets it and who overrides it, compared with board configuration-stack in the section "Board configuration-stack" below. Every other region and verdict stands. Templates sha256 before: `6bbdf2448f5f1aff006bce7512ec35e412004e0b721d7ab6862dc129cda68e55`.
+Templates sha256: `e10c065d42cd746a2ec4235ce8478825bdc1df64e7e72a9cd38407da94e2c85b`
 (Before phase 2 (f3): `7540837172c158189161550fded88dd939fe891484fa6f32a118a126ddc631e1`; the form gains Add a setting, Bulk intent's own, redrawing the form with one more row and keeping what was typed, a new layer's rank and slug and the Where chosen; FC4 draws one setting, so a deviation, logged with (f3).)
 (Before phase 2 (f2): `08b91ca542f1d40056aaf29ef5d1ac94ebcd39b5e57f9b0b63ef60e8dd1ab31e`.)
 (Before phase 2 (f1): `7eb1f2639d3700cb228ed2c89bea39e669a468eca26226bb15d734e837103be3`.)
@@ -112,3 +113,28 @@ deviation. Templates sha256 before:
 `1d99af257183aea7833a3d7880d1db3323c66e95f7759d795374c78b9b0f4179`.
 
 | FC5: the run while it runs | the change, "running · step 3 of 4", counts by outcome | the one stepper: a row per device in wave order with its steps and times, the bar and counts by outcome, the batch running last | **deviation** (log: C4232: a change run and the rollout draw the one stepper) |
+
+## Board configuration-stack: the shared settings as a stack (C4452 step 12e, the fork only)
+
+Board: docs/boards/configuration-stack.html (A, Shared settings at 1280; B, a value opened; C,
+the phone), self-signed 2026-12-05 under the Phase 7 mode. Shots
+(`tests/test_board_shots.py::test_configuration_stack`): the board at 1280
+(`configuration-stack-board-1280`); the page at 1280 and 390 (`configuration-stack-page-*`) and
+with the network's domain_name opened (`configuration-stack-opened-page-*`), on the browser
+layout test's lab (r2 and r6), a network layer, site lab-a and tag blind-lab committed, and no
+role layer, so the Role band says so. The board's example values differ from the fixture's; the regions are
+compared, not the values. Compared 2026-12-05.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| The stack's place | the left column, the chosen layer's values on the right | the same (the list's column) | **same** |
+| A band per rank | Network, Site, Role, Tag, in merge order, each headed by its rank | the same | **same** |
+| A layer in its band | its name, its devices and values counted | the same; the rank is the band's heading, no longer repeated in the item | **same** |
+| A rank with none | "No site settings." | the same | **same** |
+| Between bands | "↓ then", "winning over the network" under the first, "winning over every layer" above the device | the same | **same** |
+| The device band | last, accented, "Each device's own values, on its Configuration tab." | the same | **same** |
+| Add shared settings… | under the stack | the same (the existing control and its note) | **same** |
+| The values | the chosen layer's table as today | the same | **same** |
+| A value's reach | the count and who overrides it, opening | the same words in a disclosure | **same** |
+| A value opened | Get it: the devices; Override it: each with what overrides it | the same; "none" when no device takes it | **same** |
+| Phone | the stack above the values | the same (the grid's existing phone rule) | **same** |
