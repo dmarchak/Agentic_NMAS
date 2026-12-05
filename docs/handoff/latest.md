@@ -1,6 +1,42 @@
-# Handoff: the UX fork, steps 5 to 9a (2026-12-04, 02:30 Denver)
+# Handoff: the UX fork, steps 9b to 13, the assessment written (2026-12-05, 02:30 Denver)
 
-## The session of 2026-12-04 (UTC): the UX fork, read this first
+## The session of 2026-12-04 18:32 UTC to 2026-12-05 09:30 UTC: read this first
+
+- **The UX fork is built and assessed.** Steps 9b to 13 landed on `ux/redesign`, each gated and
+  pushed: 9b 945c284b, 9c 67270224, 10a 5b415a1e, 10b aad7cd09, 10c 78dbf4fc, 11a 2b0d03e2,
+  11b 0bd68ec8, 11c 1ca8336c, 12a 842038c2, 12b 4d3f9fbf, 12c d0e3ec40, C4454's fix 68970900,
+  12d and 12e 1eaed5d4, main merged forward ca34366c (CI green, #2474), step 13 296ec7be. The
+  worktree is `<home>/nmas-worktrees/overnight-gui`. Nothing on the branch is deployed, and main
+  holds none of it.
+- **Waiting on the operator: the fork's verdict.** docs/UX_FORK_ASSESSMENT.md on the branch,
+  written for the operator, recommends joining main. The decision, and the merge, are the
+  operator's.
+  - Navigation: the sidebar goes from 17 items to 10, a device's tabs from 8 to 5, and
+    Settings' tab rows become one menu.
+  - Settings: a network's page goes from 83 controls and 5,794 px to 22 controls and 2,091 px.
+  - Safety: the route gate table is identical on both sides, and the device-operation code
+    changed in words only.
+  - Costs, measured: Home, a device's Configuration tab, Settings › Network and Connections are
+    taller (C4456), and three slices left parts unbuilt.
+  - Where it was measured: the suite's planted lab, 57 pages both sides draw.
+  - The shots and measures are in `<home>/Documents/nmas-reports/ux-fork-assessment/`.
+- **CI on the fork was red for six runs while every local gate passed (C4454):** at 1366 px
+  the Platforms tab's Remove button ran past its card on CI's fonts after 11a's side menu. CI's
+  runs had not been read between slices. Fixed in 68970900, CI green (#2472). C4455 (the status
+  dot's test raced once) and C4457 (/v2/topology answers 500 on the planted lab, on main too)
+  are registered on the branch.
+- **Main:** OPERATOR.md's fork-ai-chip answered ("keep the AI chip"), this commit; C4458 (the
+  coverage-nightly's scheduled run missing since 2026-12-04 04:49 UTC) registered, this commit.
+- **The host, read 07:11 UTC (00:11 Denver):** Needs attention's held page for Default: 11 rows,
+  all warnings, no CRITICAL row. Scheduled jobs: coverage-nightly silent past 26 hours (C4458);
+  mutation-nightly green. Nothing was deployed this session.
+- **Next:** the operator's verdict on the fork. If it joins main: merge `ux/redesign` into main
+  (never a rebase), its CI on the merged sha, a deploy by the usual bar, then C4456's costs and
+  the unbuilt parts. If it is left out: nothing to undo on main.
+
+# Earlier: the UX fork, steps 5 to 9a (2026-12-04, 02:30 Denver)
+
+## The session of 2026-12-04 (UTC): the UX fork
 
 - **The operator's order:** "Approve all, but implement as a fork. The final product will be
   assessed as to whether it joins main or is left out" (on the interface proposal). The work is

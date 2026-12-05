@@ -16,6 +16,8 @@ and the next session unblocks the item and moves the entry to Answered.
   toolbar chip ... never blank", so the fork keeps the AI chip in the bar. **Options:** (a) keep
   the chip (nothing to approve); (b) fold it into the dot, its 50% and 80% colours on the dot, a
   CLAUDE.md change shown to you first. **Recommendation:** (a). **Open:** docs/UX_FORK.md step 2.
+- **Answered 2026-12-04 18:32 UTC, the operator's words:** "keep the AI chip". (a): the chip
+  stays in the bar, as built; nothing to change. UX_FORK.md step 2 records it on the fork.
 
 ### grammar-paths-ratchet
 
