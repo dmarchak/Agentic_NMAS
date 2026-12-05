@@ -228,6 +228,15 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
 <div class="notice notice-danger" role="alert" data-read-unreadable>{{ icon('warn', 16) }}<p>What Mercury last read of {{ subject }} cannot be read: {{ why }}. {{ instead }}</p></div>
 {%- endmacro %}
 
+{#- A network that is not one (C1029, C4457): deleted (*d*, `network_admin.deletion`'s answer:
+    when, by whom and where its data is kept) or never one. Settings and the Map draw it in these
+    words; each page says after it what it can't do. -#}
+{% macro network_gone(name, d) -%}
+{%- if d %}<strong>{{ name }} was deleted</strong> {{ stamp(d.at, note='when it was deleted') }}{% if d.at %} ({{ clock(d.at, 'date-seconds') }}){% endif %}{% if d.by %} by {{ d.by | people }}{% endif %}. Its data is at <code>{{ d.folder }}</code>, kept, never erased.
+{%- if not d.recorded %} The installation's settings record names no delete of it, so who is not known: the time is its folder's.{% endif %}
+{%- else %}<strong>{{ name }} is not a network.</strong> No network has this name and none was deleted under it.{% endif %}
+{%- endmacro %}
+
 {#- Where a network's integrations are set (Stage 5 step 6): its Settings' Integrations tab, as
     a link, wherever a page says one is not set up (it said "(Settings > Integrations)" in
     plain text). -#}

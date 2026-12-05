@@ -707,11 +707,20 @@ def what_if(phys: list, nodes: dict, out: str) -> dict:
 def view(list_name: str, values) -> dict:
     """Everything the page draws for one network and question. The network is named as a
     person sees it, whichever spelling asked; a name no network answers to raises
-    `listref.UnknownList` (C1903), which the region draws as "Couldn't load", naming it."""
+    `listref.UnknownList` in `display_name` (C1903); the view draws that as its own state,
+    ``no_network``, in Settings' words for the same case, and for a deleted network when and
+    where its data is (`network_admin.deletion`; C4457: the page answered 500)."""
     from modules.nsot import listref
     from modules.readers.topology_graph import MANAGER, network_of
 
-    list_name = listref.display_name(list_name)
+    gone = None
+    try:
+        list_name = listref.display_name(list_name)
+    except listref.UnknownList:
+        from modules import network_admin
+
+        list_name = str(list_name or "").strip()
+        gone = network_admin.deletion(list_name)
     s = ask(values)
     st = stored()
     out = {"list": list_name, "s": s, "qs": lambda over=None: qs(list_name, s, over),
@@ -720,6 +729,9 @@ def view(list_name: str, values) -> dict:
            "zooms": ZOOMS, "grid": GRID, "since_text": _since_text,
            "line_words": LINE_WORDS, "group_words": GROUP_WORDS, "classes": CLASSES,
            "manager": MANAGER, "label": label, "symbols": symbols(), "icon_of": {}}
+    if gone is not None:
+        out.update(state="no_network", gone=gone)
+        return out
     if st["state"] != "ok":
         return out
     value = st["value"]

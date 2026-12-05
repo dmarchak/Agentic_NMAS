@@ -110,8 +110,13 @@ def _concurrent(network):
 
 
 def _page(network):
+    """The Map's page answers a name no network has in place, as its ``no_network`` state
+    naming the name (C4457: it raised, and the page answered 500); that answer raised here."""
     from modules import topology_page
-    return {k: v for k, v in topology_page.view(network, {}).items() if not callable(v)}
+    got = {k: v for k, v in topology_page.view(network, {}).items() if not callable(v)}
+    if got["state"] == "no_network":
+        raise Said(f"{got['list']} is not a network")
+    return got
 
 
 def _replayed(network):

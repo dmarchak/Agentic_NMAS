@@ -141,7 +141,8 @@ PAGES = ["/v2/", "/v2/devices", "/v2/netbox", "/v2/device/r2", "/v2/device/r2?ta
          "/v2/settings/installation?tab=console",
          "/v2/templates", "/v2/templates?bring=_common.j2", "/v2/monitoring/profile",
          "/v2/monitoring/profile?propose=1", "/v2/device/r2?tab=ask",
-         "/v2/device/r2?tab=ask&command=show%20ip%20route", "/v2/show-commands", "/v2/dhcp"]
+         "/v2/device/r2?tab=ask&command=show%20ip%20route", "/v2/show-commands", "/v2/dhcp",
+         "/v2/topology"]  # C4457: the Map, walked here once it drew for this world
 
 LINKS = "a.info-link, a.how-link"
 

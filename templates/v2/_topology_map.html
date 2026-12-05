@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import not_read_yet, read_unreadable, icon, badge, stamp, how, info -%}
+{%- from "v2/_macros.html" import not_read_yet, read_unreadable, icon, badge, stamp, how, info, network_gone -%}
 {%- from "v2/_setup_steps.html" import setup_step -%}
 {#- Topology's region (P.11 step 2), drawn to boards TopoDesktop and TopoPhone (mockups canvas,
     signed off 2026-10-04; compared region by region in docs/fidelity/topology.md): the header
@@ -39,7 +39,7 @@
     and everything else floats over it: the head and the toolbar (`topo-float`), the zoom and the
     minimap in the map's corners, and what needs attention as a drawer at the right
     (`topo-aside`, closed by `topo-drawer-t`). At phone width the tabs and the column stay. -#}
-{%- set canvas = t.state not in ('never', 'unreadable', 'not_configured', 'not_read') and not t.collapsed -%}
+{%- set canvas = t.state not in ('never', 'unreadable', 'not_configured', 'not_read', 'no_network') and not t.collapsed -%}
 <div id="topo" class="topo topo-tab-{{ t.s.tab }}{{ ' topo-canvas' if canvas }}" hx-get="{{ region }}{{ t.qs() }}" hx-trigger="nmas:topology from:body{{ ', nmas:path_trace from:body' if t.s.trace }}{{ ', nmas:sdn from:body' if t.flow }}, nmas:device_holds from:body, nmas:device_progress from:body throttle:5s, nmas:restarts from:body" hx-swap="outerHTML">
 <svg class="topo-defs" width="0" height="0" aria-hidden="true"><defs>{{ t.symbols | safe }}</defs></svg>
 <div class="topo-float">
@@ -58,9 +58,13 @@
   </form>
   {%- endif %}
 </div>
-{%- if t.state in ('never', 'unreadable', 'not_configured', 'not_read') %}</div>{% endif %}
+{%- if t.state in ('never', 'unreadable', 'not_configured', 'not_read', 'no_network') %}</div>{% endif %}
 
-{%- if t.state == 'never' %}
+{%- if t.state == 'no_network' %}
+<div class="notice notice-muted" role="status" id="topo-no-network">{{ icon('warn', 16) }}<div>
+  {{- network_gone(t.list, t.gone) }}
+  It has no map to draw. Choose a network in the menu (Change), or make a new one.</div></div>
+{%- elif t.state == 'never' %}
 {{ not_read_yet("The topology (from the metrics store)", 'minute', t.failed) }}
 {%- elif t.state == 'unreadable' %}
 {{ read_unreadable('the topology', t.failed, 'Nothing is drawn rather than a map that may be wrong.') }}

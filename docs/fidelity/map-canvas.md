@@ -33,4 +33,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Phone (D) | the tabs, the Map tab's map | the same; only the heading's word changes | **same** |
 
 Templates compared: templates/v2/topology.html, templates/v2/_topology_map.html
-Templates sha256: `7bf1d9f9338c0b582b4aee1f8e4636d5e18fc794a3fb5e4fcf78abc778840895`
+Compared again 2026-12-05 (C4457): a network that is not one has its own state, `no_network`: one muted notice in Settings' words in place of the map, where the page answered 500 (docs/fidelity/topology.md's line of the same date). `_topology_map.html` gained that branch and the state in its two lists of states with no canvas; nothing this board draws moved. A state the board does not draw (log: "C4457, the Map for a network that is not one"); compared by the template's diff, not by new shots. Templates sha256 before: `7bf1d9f9338c0b582b4aee1f8e4636d5e18fc794a3fb5e4fcf78abc778840895`.
+Templates sha256: `83a5e28d16c210c47e84c5d4c6efd7bf24adf4fe01c74a76f367a9035c65b10a`

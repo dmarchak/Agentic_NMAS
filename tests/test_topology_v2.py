@@ -1365,6 +1365,40 @@ def test_an_unreadable_store_draws_nothing(web):
         and "<svg class=\"topo-map" not in html
 
 
+GONE = {"name": "Gone", "folder": "lists_removed/gone-20261205T120000Z", "by": "",
+        "recorded": False, "at": "2026-12-05T12:00:00Z"}
+
+
+@pytest.mark.parametrize("path", ["/v2/topology", "/v2/topology/map"])
+@pytest.mark.parametrize("deleted,words", [
+    ({}, "<strong>Gone is not a network.</strong> No network has this name"),
+    (GONE, "<strong>Gone was deleted</strong>"),
+])
+def test_a_network_that_is_not_one_is_said_in_settings_words_never_a_500(
+        web, monkeypatch, path, deleted, words):
+    """C4457: the installation's network is one no network answers to (not registered, no
+    folder; or deleted). The page answered 500 ("UnknownList: no network answers to ...") and
+    the region "Couldn't load"; both now draw the network's state in Settings' words for the
+    same case, with where a deleted network's data is kept, and no map."""
+    monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Gone")
+    asked = []
+
+    def deletion(name):
+        asked.append(name)
+        return dict(deleted) if name == "Gone" else {}
+
+    monkeypatch.setattr("modules.network_admin.deletion", deletion)
+    r = web["client"].get(path)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200, html[:400]
+    # The page looked the name up in the deletion record, once, by the name it was given.
+    assert asked == ["Gone"], asked
+    assert words in html and "It has no map to draw." in html
+    if deleted:
+        assert "Its data is at <code>lists_removed/gone-20261205T120000Z</code>" in html
+    assert '<svg class="topo-map' not in html
+
+
 #: Every drawn link against every device it does not join, measured by the browser on what it
 #: drew: the path's points (every 2% of its length) against each device's icon, name and tags
 #: as laid out (getBBox), independent of the geometry that placed them.

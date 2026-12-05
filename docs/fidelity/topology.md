@@ -47,7 +47,8 @@ Compared again 2026-12-05 (C4452 step 12a, the fork only; board map-canvas): on 
 | Prometheus not configured | setup-checklist C: the notice, then "Connect Prometheus or Grafana" as a link | as drawn | **deviation** (log: Board setup-checklist), from this record's boards, which name the setting in plain text; as setup-checklist C draws it |
 
 Templates sha256 before: `4da1e4723eb73a9c785fd26ffbaf1def7f6534dc9de97ff8f8d9c2d15dc5efe3`.
-Templates sha256: `5255487713d2a0c59696e1fb62f520671d101d32de88233f5424fbc3f943fead`
+Compared again 2026-12-05 (C4457): a network that is not one (never one, or deleted) has its own state, `no_network`. The region draws one muted notice in Settings' words for the same case (the shared macro `network_gone`), then "It has no map to draw. Choose a network in the menu (Change), or make a new one.", and no map, where the page answered 500. `_topology_map.html` gained the notice's branch and `no_network` in its two lists of states with no canvas; nothing else changed. A state the boards do not draw (log: "C4457, the Map for a network that is not one"). Compared by the template's diff, not by new shots; no region's verdict moved. Templates sha256 before: `5255487713d2a0c59696e1fb62f520671d101d32de88233f5424fbc3f943fead`.
+Templates sha256: `e017ce085c202cdbc66beda6b5966c3a0f1a1318bc54f0fc567c6bcf60427692`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_topology_map.html`, each place that draws a person

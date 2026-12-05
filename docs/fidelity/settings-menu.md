@@ -29,4 +29,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Read again | not drawn | when a network is created or deleted, the menu reads itself again (`settings_v2.scope`, on `lists`), the same menu the page drew | **same** |
 
 Templates compared: templates/v2/_settings_menu.html, templates/v2/_settings_pick.html, templates/v2/base.html, templates/v2/settings.html, templates/v2/settings_installation.html
-Templates sha256: `c0d79c4d4bd3fc28027675f252e0f5e47b659817d5ac731afb80e07ebf09e579`
+Compared again 2026-12-05 (C4457): `settings.html`'s notice for a network that is not one (deleted, or never one) draws its sentence through the shared macro `network_gone` (templates/v2/_macros.html), which holds the same words, so the Map draws the same case in the same words. The page renders the same; compared by the template's diff and the deleted-network tests, not by new shots. Templates sha256 before: `c0d79c4d4bd3fc28027675f252e0f5e47b659817d5ac731afb80e07ebf09e579`.
+Templates sha256: `8897e1bed03a0d38f0a217547a84c51480c7f88ca7c02aecf16b3550043ba8ab`
