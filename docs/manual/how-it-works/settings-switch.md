@@ -32,7 +32,7 @@ A card whose values are set here (each of Default's cards, and a network's group
 
 ## Create a network {#create}
 
-**New network…**, at the foot of the scope bar's network menu, opens in place of the page's tabs:
+**New network…**, at the foot of the Settings menu's **Change** list, opens in place of the page:
 a name, a preview, then **Create**.
 
 1. `check`: the name is checked as the folder it derives (`lists/<name in lower case>`). Read:

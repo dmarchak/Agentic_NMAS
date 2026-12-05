@@ -134,7 +134,10 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_monitoring_overview.html": "monitoring-overview.md",
               # 10b: Monitoring › Explore's heading and tabs over the builders, and the
               # metrics builder's sentence, board monitoring-explore (self-signed 2026-12-04).
-              "_monitoring_explore_head.html": "monitoring-explore.md"}
+              "_monitoring_explore_head.html": "monitoring-explore.md",
+              # 11a: Settings' side menu beside every Settings page, board settings-menu
+              # (docs/boards/settings-menu.html, self-signed 2026-12-04).
+              "_settings_menu.html": "settings-menu.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

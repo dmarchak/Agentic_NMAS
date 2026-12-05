@@ -80,45 +80,55 @@ class TestCreate:
 
 
 def _scope(html):
-    m = re.search(r'<nav class="scope"[^>]*>.*?</nav>', html, re.S)
-    assert m, "no scope bar"
+    """Settings' side menu (the UX fork's step 11a), which holds the scope bar's picker and
+    reads again on `lists` as the bar did."""
+    m = re.search(r'<nav class="set-menu"[^>]*>.*?\n</nav>', html, re.S)
+    assert m, "no settings menu"
     return re.sub(r"\s+", " ", m.group(0))
 
 
+def _networks_offered(menu):
+    """The networks the menu's picker offers, Default among them."""
+    return re.findall(r'<a class="scope-row" href="/v2/settings/network/([^"]+)"', menu)
+
+
 class TestTheScopeBarHearsIt:
-    """P7-05: create and delete announce `lists`, and Settings' scope bar (its counts and its
-    picker are the set of networks) reads itself again on it, through `settings_v2.scope`."""
+    """P7-05: create and delete announce `lists`, and Settings' side menu (its picker is the set
+    of networks; the scope bar's, which it replaced in the UX fork's step 11a) reads itself
+    again on it, through `settings_v2.scope`."""
 
     def test_the_bar_listens_on_each_scope_naming_where_it_is(self, networks):
-        for path, at in (("/v2/settings/network/Branch", "Branch"),
-                         ("/v2/settings/network/Default", "Default"),
-                         ("/v2/settings/installation", "")):
-            head = re.search(r'<nav class="scope"[^>]*>',
+        # The installation's own page names the viewer's network, Default in this world.
+        for path, at, on in (("/v2/settings/network/Branch", "Branch", "integrations"),
+                             ("/v2/settings/network/Default", "Default", "integrations"),
+                             ("/v2/settings/installation", "Default",
+                              "installation:connections")):
+            head = re.search(r'<nav class="set-menu"[^>]*>',
                              networks["client"].get(path).get_data(as_text=True)).group(0)
             assert 'hx-trigger="nmas:lists from:body"' in head, path
-            assert f'hx-get="/v2/settings/scope?at={at}"' in head, path
+            assert f'hx-get="/v2/settings/scope?at={at}&amp;on={on}"' in head, (path, head)
             assert 'hx-disinherit="*"' in head, "its New network… link keeps its own target"
 
     def test_the_bar_alone_is_the_bar_the_page_draws(self, networks):
         from modules import csp
-        for path, at in (("/v2/settings/network/Branch", "Branch"),
-                         ("/v2/settings/network/Default", "Default"),
-                         ("/v2/settings/installation", "")):
+        for path in ("/v2/settings/network/Branch", "/v2/settings/network/Default",
+                     "/v2/settings/installation"):
             page = _scope(networks["client"].get(path).get_data(as_text=True))
-            r = networks["client"].get(f"/v2/settings/scope?at={at}")
+            again = re.search(r'hx-get="([^"]+)"', page).group(1).replace("&amp;", "&")
+            r = networks["client"].get(again)
             assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
             assert _scope(r.get_data(as_text=True)) == page, path
 
     def test_create_announces_lists_and_the_bar_read_again_counts_it(self, networks):
         from modules import invalidation as I
         before = _scope(networks["client"].get("/v2/settings/scope?at=Branch").get_data(as_text=True))
-        assert "every network (4)" in before and "Site East" not in before
+        assert len(_networks_offered(before)) == 4 and "Site East" not in before
         _r, pv = _post(networks, "/v2/settings/networks/new/preview", {"name": "Site East"})
         r, _html = _post(networks, "/v2/settings/networks/new",
                          {"name": "Site East", "fingerprint": _fp(pv)})
         assert "lists" in r.headers[I.HEADER].split(",")
         after = _scope(networks["client"].get("/v2/settings/scope?at=Branch").get_data(as_text=True))
-        assert "every network (5)" in after and "<span>Site East</span>" in after
+        assert len(_networks_offered(after)) == 5 and "<span>Site East</span>" in after
 
     def test_delete_announces_lists_and_the_bar_says_its_network_is_gone(self, networks):
         from modules import invalidation as I
@@ -127,7 +137,7 @@ class TestTheScopeBarHearsIt:
                          {"typed": "Branch", "fingerprint": _fp(pv)})
         assert {"lists", "active_list"} <= set(r.headers[I.HEADER].split(","))
         after = _scope(networks["client"].get("/v2/settings/scope?at=Branch").get_data(as_text=True))
-        assert "every network (3)" in after and "<span>Branch</span>" not in after
+        assert len(_networks_offered(after)) == 3 and "<span>Branch</span>" not in after
         assert "<b>Branch</b><small>deleted: it has left every page</small>" in after
         assert not (networks["dir"] / "lists" / "branch").exists(), "the read made no folder"
 

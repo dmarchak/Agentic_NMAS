@@ -123,7 +123,7 @@ no-change window left devices for the next run), and opens this tab on it. See
 
 The **Read-only account** card, below the profiles, holds a second account per device, for
 reads only. **The AI's device reads sign in with it only under the hardened choice**: Settings ›
-Installation › AI, the AI troubleshooting card's **AI device reads sign in as**, set to the
+AI, the AI troubleshooting card's **AI device reads sign in as**, set to the
 read-only account. By default they sign in as **Mercury's account**, exactly as Show commands
 does, through the same protections and more (a read of one of the AI's command families,
 held whole by the allowlist, its addresses and

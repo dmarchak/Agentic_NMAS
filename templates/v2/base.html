@@ -161,7 +161,12 @@
     </div>
   </header>
   <main id="main" class="main">
+    {#- Settings' side menu (the UX fork's step 11a, board settings-menu) beside every Settings
+        page: the page's own body in `#set-main`, which New network… opens in. -#}
+    {%- set _set_menu = _here[0] == 'settings' %}
+    {%- if _set_menu %}{% set settings_menu_view = settings_menu_here() %}<div class="set-layout">{% include "v2/_settings_menu.html" %}<div class="set-main" id="set-main">{% endif %}
     {% block main %}{% endblock %}
+    {%- if _set_menu %}</div></div>{% endif %}
   </main>
 </div>
 <aside class="help-panel" aria-label="Help" x-show="help" x-cloak>

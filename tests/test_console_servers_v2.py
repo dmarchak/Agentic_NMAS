@@ -84,7 +84,8 @@ class TestTheTab:
         r = client.get("/v2/settings/installation?tab=console")
         html = _text(r)
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert '<a class="tab on" href="/v2/settings/installation?tab=console"' in html
+        # Marked in Settings' side menu (the UX fork's step 11a), its tabs' home now.
+        assert '<a class="set-menu-i on" href="/v2/settings/installation?tab=console"' in html
         assert 'id="cs-op"' in html.split('id="console-servers"')[0], "cards open outside"
         assert f'hx-get="{TAB}"' in html and 'hx-trigger="nmas:console_servers from:body"' in html
         row = html.split(f'id="cs-port-{lab.ports[0]["id"]}"')[1].split("</tr>")[0]

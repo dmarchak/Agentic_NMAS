@@ -1,12 +1,25 @@
 # Settings
 
-The tool's configuration, in three scopes of one page: **Installation** (what every network shares: sign-in, the central NetBox connection, this host), **Default** (the base layer the networks that inherit take their values from) and **a network** (its own settings). The scope bar at the top moves between them; its network picker, **Choose a network**, leads with the networks that differ from Default, standalone ones first.
+The tool's configuration, in three scopes: **Mercury** (the installation: what every network shares, sign-in, the central NetBox connection, this host), **Default** (the base layer the networks that inherit take their values from) and **a network** (its own settings).
+
+## The menu {#menu}
+
+A menu beside every Settings page holds every one of them, in two groups. **This network**
+names the network the pages are for, with **Change** to pick another: Default first, then the
+networks that differ from Default, standalone ones first, then those that inherit everything,
+and **New network…**. Its pages are **Integrations**, **Network**, **Credentials** and
+**NetBox**. **Mercury** holds the installation's pages: **Connections**, **Access and
+identity**, **Platforms and roles**, **Console servers**, **Diagnostics**, **AI**,
+**Notifications** and **System health**. The page you are on is marked, and its heading names
+it ("Lab · Integrations", "Mercury · Connections"). Every page keeps its own address, so a link
+or bookmark opens it with the menu beside it. On a phone the menu's items wrap above the page.
+The menu reads again when a network is created or deleted.
 
 Every setting a Settings page draws has a one-line description under it, saying what the setting does in plain words: the same words wherever the setting appears (a card's field, a row of a table, a switch's preview).
 
 ## Find a setting {#find}
 
-Every Settings page has **Find a setting** above its scope bar. Type a few words of a setting's
+Every Settings page has **Find a setting** under its heading. Type a few words of a setting's
 name, what it does or its group, and the settings matching every word appear under the box. A
 count comes first ("heal" matches 30 settings: 27 in Settings › Lab › Self-healing; …). Then
 each setting: its name links to the section it is set in, on whichever page and tab that is,
@@ -59,7 +72,7 @@ list.
 A link, a bookmark or a tab drawn before a network was deleted leads to its page, which says
 only that: **"Branch was deleted"**, when (its time on hover) and by whom, and where its data
 is (`lists_removed/<folder>-<UTC time>`, kept, never erased). It has no mode banner, no tabs, no
-cards and no buttons; the scope bar above it leads to Installation, Default or another network.
+cards and no buttons; the menu beside it leads to Mercury's pages, Default or another network.
 A tab drawn before the delete keeps its cards on screen, but each Save, switch, preview or
 Delete there answers in place, refused, naming the network and where its data went, and nothing
 is written anywhere. Any other page whose address names the deleted network (a sidebar link,

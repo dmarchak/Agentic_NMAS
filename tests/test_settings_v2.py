@@ -77,7 +77,9 @@ class TestThePage:
         from modules import csp
 
         r, html = _get(networks, "/v2/settings")
-        assert r.status_code == 200 and "<h1>Settings · Default" in html, "opens on the active list"
+        # The heading names the network and the menu's item (the UX fork's step 11a).
+        assert r.status_code == 200 and "<h1>Default · Integrations" in html, \
+            "opens on the active list"
         r, html = _get(networks, "/v2/settings/network/Branch")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         # The page's network is the one its path names (W2's A1, routes/page_network).

@@ -1,0 +1,32 @@
+# Fidelity: Settings' side menu (C4452, the UX fork's step 11a)
+
+Settings' side menu as built on the fork `ux/redesign`, compared region by region with its
+board. Read from shots of the board and the page side by side, in the same headless Firefox,
+the page fed by the settings tests' four networks (tests/test_settings_v2.py, `networks`;
+`tests/test_board_shots.py::test_settings_menu`).
+
+Board: docs/boards/settings-menu.html (A, a network's Integrations; B, Mercury › Connections;
+C, the phone), drawn 2026-12-04 by the agent on the interface proposal the operator approved
+2026-12-03 ("Approve all, but implement as a fork") and counted as signed off under the Phase 7
+mode (docs/STANDING_APPROVAL_LOG.md, "Board settings-menu: Settings, one side menu").
+Shots: a network's Integrations at 1280 and 390; Mercury › Connections at 1280; Change pressed,
+the picker open, at 1280. Compared 2026-12-04.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Where it is | beside the page's body, on every Settings page | the same: base.html draws it beside every page the sidebar counts as Settings, a network's pages and Mercury's | **same** |
+| This network | the heading, a box with the network's name and Change ▾ | the heading, the network's name in bold and Change beside it (a button opening board H's picker); "the base layer" beside Default; a deleted network or a name that is none says so in its place | **deviation** (log: Board settings-menu: Settings, one side menu) |
+| Change pressed | not drawn | board H's picker, the scope bar's, unchanged: Default first, standalone, inheriting with their own values, inheriting everything (folded), unreadable, New network… (its form opening in the page's body); it opens inside the menu, the items below it | **same** (board H's own record, docs/fidelity/settings.md) |
+| This network's items | Integrations, Network, Credentials, NetBox, the page shown marked | the same four, each at its own address, the page shown marked and `aria-current` | **same** |
+| Mercury's items | Connections, Access and identity, Platforms and roles, Console servers, Notifications, AI, Diagnostics, System health | the same eight, in the installation's tab order (Diagnostics, AI, Notifications after Console servers), System health last | **deviation** (log: Board settings-menu: Settings, one side menu) |
+| The heading | "Lab · Integrations", "Mercury · Connections" | the same, the network's mode beside a network's ("inherits from Default") | **same** |
+| The page's body | Integrations as cards, each one line and its state (Connected, Not set up, Failing) | the network's settings as today, each group its section | **later** (step 11b, the integration cards) |
+| Phone | the menu folded to one line, "Settings: Lab › Integrations ▾" | the menu's items wrap above the page, each a chip, the page shown marked | **deviation** (log: Board settings-menu: Settings, one side menu) |
+| The sidebar | not drawn | the sidebar's Settings keeps its sub-items (General, Credentials, NetBox, System health) beneath it, as every destination draws its pages (step 1's sidebar, modules/nav.py) | **deviation** (log: Board settings-menu: Settings, one side menu) |
+| Read again | not drawn | when a network is created or deleted, the menu reads itself again (`settings_v2.scope`, on `lists`), the same menu the page drew | **same** |
+
+Templates compared: templates/v2/_settings_menu.html, templates/v2/_settings_pick.html, templates/v2/base.html, templates/v2/settings.html, templates/v2/settings_installation.html
+Templates sha256: `c0d79c4d4bd3fc28027675f252e0f5e47b659817d5ac731afb80e07ebf09e579`

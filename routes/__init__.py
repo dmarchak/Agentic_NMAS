@@ -123,6 +123,13 @@ def register_blueprints(app) -> list:
     from modules import nav as _nav
     app.jinja_env.globals["sidebar_nav"] = _nav
 
+    # Settings' side menu (the UX fork's step 11a, board settings-menu): base.html draws it
+    # beside every Settings page, from the page's own network and item.
+    def settings_menu_here():
+        from modules import settings_menu
+        return settings_menu.for_request()
+    app.jinja_env.globals["settings_menu_here"] = settings_menu_here
+
     # The toolbar's Assistant on or off (the operator, 2026-11-16: "hide it via a setting",
     # off by default; `installation_settings.assistant_on`): base.html draws its button and
     # panel only while it is on, and while it is off every assistant route refuses before it

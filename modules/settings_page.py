@@ -309,7 +309,7 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     from modules.settings_schema import load_user_settings
 
     tab = tab if tab in dict(TABS) else "integrations"
-    out = {"network": list_name, "tab": tab, "tabs": TABS, "scope": scope_bar(list_name),
+    out = {"network": list_name, "tab": tab, "tabs": TABS,
            "is_default": L.is_default(list_name), "cards": [], "error": ""}
     try:
         if out["is_default"]:

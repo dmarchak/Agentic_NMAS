@@ -11,7 +11,7 @@ on [Drift](drift).
 ## The run, step by step
 
 The same run serves the schedule and Check now, on the Drift checks card of Settings ›
-Installation › Diagnostics. A run is for ONE network, named, and the schedule runs every
+Diagnostics. A run is for ONE network, named, and the schedule runs every
 network on its own: each has its own next run (its last run plus the interval), its own on/off
 switch and its own record, whichever network the tool is showing. The card has a row per
 network, and its Check now and Turn off or Turn on act on that row's network.

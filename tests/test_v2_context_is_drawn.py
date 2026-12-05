@@ -343,7 +343,7 @@ UNDRAWN = {
         ("follows from", "drawn in the card's 'what is kept' and the gate's words"),
         ("list", "an echo of the network's name, drawn from the top-level name")],
     "GET /v2/settings/network/<list_name>/mode/banner": [
-        ("cards is_default mode_words scope tab tabs", "the whole network view handed to the "
+        ("cards is_default mode_words tab tabs", "the whole network view handed to the "
                                                        "banner, which reads four fields; the "
                                                        "settings page draws the rest")],
     # P7-05 (2026-10-16): the scope bar alone, read again on `lists`.
@@ -417,7 +417,9 @@ UNDRAWN = {
 #: +3 2026-12-04: the UX fork's step 10c (C4452), a provider now holds the logs-tail window, so
 #: the walk reaches its lines for the first time: each line's raw epoch, the read's age in
 #: seconds and the older-lines link's range, carried and drawn in other forms.
-UNDRAWN_CEILING = 367
+#: -1 2026-12-04: the UX fork's step 11a (C4452), Settings' side menu holds the picker, so the
+#: mode banner's network view no longer carries board H's model.
+UNDRAWN_CEILING = 366
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
@@ -777,9 +779,9 @@ EMPTY_IN_FIXTURE = {
     "v2/_settings_mode.html p.gates #2": _OP + " (the mode switch's preview, a gate failing)",
     "v2/_settings_mode.html result.moved": _OP + " (the mode switch's result)",
     "v2/_settings_mode.html result.what": _OP + " (the mode switch's result)",
-    "v2/_settings_scope.html s.differs": _ONE_NETWORK,
-    "v2/_settings_scope.html s.standalone": _ONE_NETWORK,
-    "v2/_settings_scope.html s.unreadable": _ONE_NETWORK,
+    "v2/_settings_pick.html s.differs": _ONE_NETWORK,
+    "v2/_settings_pick.html s.standalone": _ONE_NETWORK,
+    "v2/_settings_pick.html s.unreadable": _ONE_NETWORK,
     "v2/_startup_effect.html e.missing": "a certificate file `dir nvram:` does not list: the persist provider's r1 capture lists every one",
     "v2/_strip.html bad": "the top bar's integrations that are down or refuse, drawn once the integrations reader has probed: the walk's store holds no probe",
     "v2/_template_bindings.html b.form": _LIBRARY,

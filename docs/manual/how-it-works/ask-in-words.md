@@ -12,7 +12,7 @@ in place of yours.
 
 It makes one call to a hosted model (Anthropic's, the model named in the button's hover),
 through {{product}}'s AI gateway: allowed only once hosted AI is allowed on **Settings ›
-Installation › AI (hosted)**, capped, and recorded with who asked.
+AI**, the AI (hosted) card, capped, and recorded with who asked.
 
 The row carries the **AI** mark: hover it for the task, its pinned model and its typical cost per call.
 When hosted AI cannot answer (it is off, no key is set, or today's cap would be crossed), the

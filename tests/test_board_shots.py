@@ -4730,3 +4730,37 @@ def test_monitoring_logs(tmp_path, monkeypatch):
     # Pressing a minute shows its lines: the address names that minute.
     assert "min=" in shown, shown
     assert os.listdir(tmp_path / "lab") == []
+
+
+def test_settings_menu(networks):  # noqa: F811
+    """Board settings-menu (the UX fork's step 11a, docs/boards/settings-menu.html): a
+    network's Integrations with the menu beside it at 1280 and phone width (A, C), Mercury ›
+    Connections (B), and Change pressed, the picker open. The settings tests' four networks
+    (tests/test_settings_v2.py, `networks`)."""
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    def change(b):
+        b.js("document.querySelector('.set-menu .scope-pick > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-menu", "settings-menu.html",
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served)
+        _shoot("settings-menu-mercury", None, lambda w: "/v2/settings/installation", served,
+               widths=((1280, 1.0),))
+        _shoot("settings-menu-change", None, lambda w: "/v2/settings/network/Branch", served,
+               widths=((1280, 1.0),), act=change)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Branch?tab=integrations"))
+            b.js("Array.prototype.filter.call(document.querySelectorAll('.set-menu-i'),"
+                 " function (a) { return a.textContent === 'Connections'; })[0].click()")
+            # Waited for until the page has left Integrations (its own item is marked too).
+            landed = b.wait_for("return location.pathname.indexOf('/network/') < 0 &&"
+                                " document.querySelector('.set-menu-i.on') &&"
+                                " location.pathname + '|' +"
+                                " document.querySelector('.set-menu-i.on').textContent")
+    # Pressing a Mercury item opens its page, marked there.
+    assert landed == "/v2/settings/installation|Connections", landed

@@ -179,7 +179,7 @@ it is. A read of Grafana that failed, or whose rules came back incomplete, recor
 Rows appear when the page next loads.
 
 A row's **who** is a verified person's display name (the name set for them in Settings ›
-Installation › Access and identity, else the part of their identity before the "@"), or, for a
+Access and identity, else the part of their identity before the "@"), or, for a
 host command, the host login labelled "host login, not a verified identity". The **Person**
 filter lists the same names. Opened, a row's "By" names the person the same way, and **The
 identity as recorded** under it, closed until you open it, holds the identity the record keeps;

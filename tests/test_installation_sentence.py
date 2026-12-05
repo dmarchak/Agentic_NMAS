@@ -49,7 +49,7 @@ def test_connections_draws_the_sentence_of_its_own_cards_and_access_none(network
     m = re.search(r'<p class="doc-summary"><strong>(.*?)</strong>(?: (.*?))?</p>', html, re.S)
     assert m, "the sentence is drawn"
     assert (unescape(m.group(1)), unescape(m.group(2) or "")) == (want["lead"], want["rest"])
-    assert html.index('class="doc-summary"') < html.index('aria-label="The installation\'s '
-                                                          'settings"'), "above the tabs"
+    # Above the page's body, its tabs now the side menu's items (the UX fork's step 11a).
+    assert html.index('class="doc-summary"') < html.index('id="tab-body"'), "above the body"
     other = client.get("/v2/settings/installation?tab=access").get_data(as_text=True)
     assert 'class="doc-summary"' not in other

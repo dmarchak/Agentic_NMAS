@@ -15,7 +15,7 @@ the page only.
 
 It makes one call to a hosted model (Anthropic's, the model named in the button's hover),
 through {{product}}'s AI gateway: allowed only once hosted AI is allowed on **Settings ›
-Installation › AI (hosted)**, capped, and recorded with who asked. The row carries the **AI**
+AI**, the AI (hosted) card, capped, and recorded with who asked. The row carries the **AI**
 mark; when hosted AI cannot answer, the box and **Draft the change** are disabled, the reason
 is written under them, and **Edit** stays as usable as ever (see
 [The AI mark](installation-settings#ai-mark)).

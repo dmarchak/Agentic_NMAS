@@ -2402,6 +2402,26 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .scope-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: var(--r); text-decoration: none; color: var(--ink); }
 .scope-row:hover, .scope-row:focus-visible { background: var(--hover); }
 .scope-row small { color: var(--ink-2); font-size: 12px; }
+/* Settings' side menu (the UX fork's step 11a, board settings-menu): beside every Settings
+   page, two groups; on a phone its items wrap above the page. */
+.set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.set-main { min-width: 0; }
+.set-menu { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.set-menu-h { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.set-menu-h:first-child { margin-top: 0; }
+.set-menu-net { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px 6px; }
+.set-menu-net .scope-pick[open] { flex-basis: 100%; }
+.set-menu-net .scope-pick[open] > .scope-menu { position: static; width: auto; max-width: none; margin-top: 6px; }
+.set-menu-group { display: flex; flex-direction: column; gap: 2px; }
+.set-menu-i { display: block; padding: 6px 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.set-menu-i:hover, .set-menu-i:focus-visible { background: var(--hover); color: var(--ink); }
+.set-menu-i.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 900px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-menu { position: static; }
+  .set-menu-group { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .set-menu-i { border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; }
+}
 .banner-mode { align-items: center; flex-wrap: wrap; }
 .set-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 12px; }
 .set-card { display: flex; flex-direction: column; gap: 10px; }
