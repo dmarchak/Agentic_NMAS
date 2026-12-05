@@ -38,6 +38,21 @@ def group_id(group: str, list_name: str):
     return list_slug(list_name) if choice == L.OWN else DEFAULT_GROUP
 
 
+def fingerprint(group: str, list_name: str) -> str:
+    """A short digest of the values *list_name*'s configuration of *group* reads, each as it is
+    stored (a secret encrypted, never decrypted here): a stored answer about a configuration
+    holds for its values now only when the digests agree (the UX fork's step 11b, so a card
+    never shows a check of values since changed)."""
+    import hashlib
+    import json
+
+    from modules import list_settings as L
+    from modules.settings_scope import group_keys
+
+    values = [L.resolve(list_name, k)[0] for k in group_keys(group)]
+    return hashlib.sha256(json.dumps(values, default=str).encode()).hexdigest()[:16]
+
+
 def configured(group: str, list_name: str) -> bool:
     """Whether *list_name*'s configuration of *group* names its service at all: its URL key
     (`settings_scope.URL_KEYS`) is set. A group with no URL key counts as configured."""

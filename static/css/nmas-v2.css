@@ -2426,6 +2426,20 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .set-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 12px; }
 .set-card { display: flex; flex-direction: column; gap: 10px; }
 .set-card-done { border-color: var(--ok); }
+/* The UX fork's step 11b (board settings-integrations): an Integrations card is one line, its
+   answer and one button; the switch and fields open under it. */
+.set-fold > summary { list-style: none; cursor: pointer; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold-head h2 { flex-grow: 0; }
+.set-from { color: var(--ink-2); font-size: 13px; flex-grow: 1; }
+.set-fold-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.set-fold-open { display: none; }
+.set-fold[open] .set-fold-open { display: inline; }
+.set-fold[open] .set-fold-shut { display: none; }
+.set-why { flex-basis: 100%; color: var(--danger); font-size: 13px; }
+.set-why.muted { color: var(--ink-2); }
+.set-fold[open] > summary { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.set-fold > :not(summary) + :not(summary) { margin-top: 10px; }
 .set-choice { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .set-choice .seg-btn { cursor: pointer; }
 .set-origin { font-size: 11.5px; color: var(--ink-3); }

@@ -140,9 +140,11 @@ def _sentence(html):
 
 
 def _badges(html):
-    """Each group's card and the words of its state chip, as the page draws them."""
-    return dict(re.findall(r'id="h-(\w+)">[^<]*</h2><span class="badge badge-\w+">([^<]*)<',
-                           html))
+    """Each group's card and the words of its state chip, as the page draws them: an
+    Integrations card's line says them beside its name (`set-from`, the UX fork's step 11b),
+    its chip saying whether the integration works."""
+    return dict(re.findall(r'id="h-(\w+)">[^<]*</h2><span class="(?:badge badge-\w+|set-from)">'
+                           r'([^<]*)<', html))
 
 
 class TestTheDocument:
@@ -195,7 +197,8 @@ class TestTheDocument:
         assert settings_page.runs_on_builtin("deploy_max_workers")
         _r, html = _get(networks, "/v2/settings/network/Branch?tab=integrations")
         assert _badges(html)["kea"] == L.UNSET_EVERYWHERE
-        assert '<span class="badge badge-warn">unset everywhere</span>' in html
+        # Its warn chip is its answer on the Integrations tab (the UX fork's step 11b).
+        assert '<span class="badge badge-warn">Not set up</span>' in _card(html, "kea")
         # C4265: a standalone network's group it does not set runs on the built-in values when
         # every key has one (`list_settings.value` reads them), so its card draws them with
         # their source, never "nothing of it is read"; Kea, with nothing to run on, still says so.
@@ -517,6 +520,8 @@ class TestInARealBrowser:
         b.go(served["srv"].url("/v2/settings/network/Branch"))
         b.wait_for("return !!window.Alpine && " + SETTLED, 15)
         b.js("window.__notReloaded = 1; return 1")
+        # The card's one button first: its switch opens under its line (the UX fork's 11b).
+        b.click("#card-grafana .set-fold > summary")
         b.click('#card-grafana .seg a.seg-btn[href$="to=inherit"]')
         b.wait_for("var c=document.getElementById('card-grafana');"
                    f"return c && c.querySelector('.op-confirm') && {SETTLED}", 15)

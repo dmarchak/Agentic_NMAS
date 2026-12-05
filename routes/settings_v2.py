@@ -1265,9 +1265,10 @@ def _card(list_name: str, group: str, result: dict = None, saved: dict = None,
     except L.ListSettingsUnreadable as exc:
         return _fragment("v2/_settings_refused.html", 409, list_name=list_name, group="",
                          why=str(exc))
+    # Drawn alone, the card was in hand (Cancel, Close, a switch): its fold stays open.
     return _fragment("v2/_settings_card.html", c=c, list_name=list_name,
                      is_default=L.is_default(list_name), result=result, saved=saved,
-                     tested=tested)
+                     tested=tested, alone=True)
 
 
 @bp.route("/network/<list_name>/group/<group>/switch", methods=["GET"])

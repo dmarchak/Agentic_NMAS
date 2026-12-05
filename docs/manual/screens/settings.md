@@ -42,6 +42,18 @@ list.
 - **Its mode**, on the banner: it inherits from Default, or it is standalone and takes nothing from Default, with who made it so and when. The banner's button opens the switch's preview (see [Inherit or stand alone](settings-switch)).
 - **Self-healing**, a third tab, is the network's own heal policy and who is told about it (see [Self-healing](#self-healing)).
 - **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Saved config tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: escalate an unanswered incident after (minutes) (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **Whether each integration works** (Integrations tab): each card is one line. It shows where
+  its values come from, then one answer: **Connected**, **Failing** (the reason under the
+  line), **Not set up** (nothing to run on), **Set** (a group that only configures, Grafana
+  dashboards), **Not applicable**, or **Not checked yet**. Each card has one button: **Change**,
+  **Fix** or **Set up**. Pressing it opens the card's choice and fields under the line, and
+  **Close** folds it again. A card stays open after a Save, a Test or a switch.
+  - The answer is Mercury's last check, made every minute in the background; hover over it for
+    when. The page asks no service while it draws.
+  - A network that takes Default's values is answered by Default's check. A network with its
+    own values is checked with those values, once however many networks share them.
+  - Values set since the last check say **Not checked yet** until the next one. The card's
+    **Test** asks now.
 - **The S3 archive** is Mercury's connection to MinIO: Default's values are every network's
   unless a network sets its own. It holds each network's saved configs, masked (a community, a
   password hash or a key reads `<redacted:…>`, so a copy there restores no secret; the

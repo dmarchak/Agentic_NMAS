@@ -4764,3 +4764,48 @@ def test_settings_menu(networks):  # noqa: F811
                                 " document.querySelector('.set-menu-i.on').textContent")
     # Pressing a Mercury item opens its page, marked there.
     assert landed == "/v2/settings/installation|Connections", landed
+
+
+def test_settings_integrations(networks):  # noqa: F811
+    """Board settings-integrations (the UX fork's step 11b,
+    docs/boards/settings-integrations.html): a network's Integrations, every card one line, at
+    1280 and phone width (A, D); its failing Grafana opened by Fix (B); Default's Kea opened by
+    Set up (C). The integrations reader's value is stored from the card tests' probes
+    (tests/test_settings_integration_cards.py, `_store`)."""
+    from tests import browser
+    from tests.test_settings_integration_cards import _store
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    _store()
+
+    def fix(b):
+        b.js("document.querySelector('#card-grafana .set-fold > summary').click()")
+
+    def set_up(b):
+        b.js("document.querySelector('#card-kea .set-fold > summary').click()")
+    with browser.Served(A.app) as served:
+        _shoot("settings-integrations", "settings-integrations.html",
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served)
+        _shoot("settings-integrations-fix", None,
+               lambda w: "/v2/settings/network/Branch?tab=integrations", served,
+               widths=((1280, 1.0),), act=fix)
+        _shoot("settings-integrations-setup", None,
+               lambda w: "/v2/settings/network/Default?tab=integrations", served,
+               widths=((1280, 1.0),), act=set_up)
+        from tests.browser import Browser
+        with Browser() as b:
+            b.go(served.url("/v2/settings/network/Branch?tab=integrations"))
+            # `checkVisibility`: a closed details' content keeps its boxes under Firefox's
+            # content-visibility, so offsetParent cannot tell.
+            shut = b.js("return !document.querySelector('#card-grafana form')"
+                        ".checkVisibility()")
+            fix(b)
+            shown = b.js("return document.querySelector('#card-grafana .set-fold').open &&"
+                         " document.querySelector('#card-grafana form').checkVisibility()"
+                         " && document.querySelector('#card-grafana .set-fold-open')"
+                         ".checkVisibility()")
+    # Its fields are hidden until Fix is pressed, then shown with Close.
+    assert (shut, shown) == (True, True)
