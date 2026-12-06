@@ -1884,6 +1884,7 @@
   // Gate 1b: the incident card's saved plans redraw when one is saved, promoted or approved.
   function relaySavedPlans() { relay('saved_plans'); }
   function relayReload() { relay('reload'); }
+  function relayRestoreIntent() { relay('restore_intent'); }
   function relayDiagnosis() { relay('diagnosis'); }
   function relayPersistRead() { relay('persist_read'); }
   function relayFleetChange() { relay('fleet_change'); }
@@ -2189,6 +2190,7 @@
     NMAS.subscribe('privileged', 'v2Privileged', relayPrivileged);
     NMAS.subscribe('saved_plans', 'v2SavedPlans', relaySavedPlans);
     NMAS.subscribe('reload', 'v2Reload', relayReload);
+    NMAS.subscribe('restore_intent', 'v2RestoreIntent', relayRestoreIntent);
     NMAS.subscribe('diagnosis', 'v2Diagnosis', relayDiagnosis);
     NMAS.subscribe('persist_read', 'v2PersistRead', relayPersistRead);
     NMAS.subscribe('fleet_change', 'v2FleetChange', relayFleetChange);

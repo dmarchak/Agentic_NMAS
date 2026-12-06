@@ -281,6 +281,14 @@ STAGES = {
         "n/a: a reload cannot be undone; the preview says so and names the emergency access backup "
         "and the console as the way in if it does not come back",
         "modules.nsot.reload_op.record"),
+    # Restore intent (board restore-or-keep E and G; C4469's slice 3): the preview reads the
+    # device and judges its checks; the run reads again and compares the fingerprint, writes
+    # the rollback file, fetches the file, replaces, verifies on a new session, and rolls back
+    # inside `apply` by replacing the rollback file (read back against the configuration
+    # before), then records the receipt and, at intent, a new saved config.
+    "device_v2.restore_intent_confirm": Stages(
+        "device_v2.restore_intent_start", "fingerprint", "modules.nsot.restore_intent._verify",
+        "modules.nsot.restore_intent.apply", "modules.nsot.restore_intent._record"),
     # Adopt (board G): the preview reads the device over the supplied login and sends nothing;
     # the apply reads again and compares the fingerprint, adds the tool's account and proves it
     # on a fresh login, and removes it again (read back gone) when the proof fails.
@@ -616,6 +624,7 @@ HISTORY = {
     "onboard_v2.verify": ("onboarding", "golden"),
     "adopt_v2.confirm": ("onboarding", "golden"),
     "device_v2.reload_confirm": ("reloads", "restart_windows", "restarts"),
+    "device_v2.restore_intent_confirm": ("receipts", "golden"),
     "device_v2.reload_verify": ("reloads",),
     "v2.history_reapply_confirm": ("receipts", "golden"),
     "onboard_v2.abandon": ("onboarding",),

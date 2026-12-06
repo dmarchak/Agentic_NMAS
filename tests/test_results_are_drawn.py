@@ -304,6 +304,11 @@ PAGE_RECORD = {
     # again on the device's History (the reloads source, with its window and its restart).
     "device_v2.reload_confirm": ("templates/v2/_reload.html",
                                  ('id="device-op"', "r.steps", "r.reason"), "device_v2.history"),
+    # Restore intent (C4469, slice 3): the run's result in place of the card, its words and each
+    # step as it began; its receipt read again on the device's History.
+    "device_v2.restore_intent_confirm": ("templates/v2/_restore_intent.html",
+                                         ('id="device-op"', "r.steps", "r.words"),
+                                         "device_v2.history"),
     # Board FC5 (C2283): a layer change's run in place, each device's step, outcome and why, the
     # layer's commit; each device's receipt read again on its History.
     "intent_layers_v2.change_approve": ("templates/v2/_fleet_run.html",

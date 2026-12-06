@@ -1,0 +1,44 @@
+# Restore a device to its intent
+
+Where a device departs from its intent, its page's Overview offers **Restore intent…** under *Intent against what it runs*. It makes the device exactly its intent: its running configuration is replaced by the file its committed intent renders, so what intent lacks is removed and what it declares is set, as one decision. It is the one operation that removes lines without a choice per line (a [removal](removal) asks for each), so its preview draws every line it removes and gives, masked, and a verified person confirms the whole replace by its hash with a reason. Nothing changes until then.
+
+![Restoring a device to its intent: the preview reads it, shows what the replace removes and gives, and judges its checks; you confirm with a reason; the run holds the device, reads it again and sends nothing if it moved, writes the rollback file on the device, has the device fetch the file from Mercury, replaces its configuration on its own timer, verifies on a new session, or rolls back by replacing the rollback file, and records the receipt and a new saved config.](diagrams/restore-intent.svg)
+
+## The preview
+
+The card reads the device once, in a job, holding nothing: the running configuration, `show file systems`, `show archive`, `show ip interface brief` (its live addresses, an address it learned by DHCP among them) and a `ping` to Mercury's file responder. It renders the file from the device's committed intent by its template. Sent: nothing that changes the device. Recorded: nothing. It draws:
+
+- **What changes on the device**: every line the replace removes (`-`) and gives (`+`), masked, by the same comparison the Intent check makes, never only the first 20 the check carries; the lines the device's image prints by default are left out, named with their count, because the file does not carry them and the device prints them again after it. Up to 20 lines are drawn open; more are folded to their count. A device at its intent is said to be, and nothing is offered; one that cannot be compared with its intent fails the check **Compared with its intent**, naming why, and nothing is offered.
+- **The file**: the whole file the device is given, masked, folded to its line count, with the name it is given on the device (`mercury-intent-<fingerprint>.cfg` on the device's default file system). It is the render of the device's committed intent led by the `version` line the device's running configuration prints, as the device's own configuration files are.
+- **In order**: every step the run takes, each device command exact as it is sent.
+- **What survives**: what the replace removes stays in the device's earlier saved configs, in History, and in the rollback file, which is kept on the device while it is not back where it was.
+- **The checks**, under **Details**, each by name with what it compared: Mercury may change it (not observe-only in NetBox); The file is whole (no value masked or missing, no line a device's CLI cannot take); The management path is in the file (each management interface with the same address, IPv4 or IPv6, a `line vty` section, and the account Mercury signs in with); No account changes (no account changed or removed); Nothing protected changes (every interface and VLAN protected on the device has the same section in the file as it runs); The file can reach it (Mercury's responder address known, the device answering its `ping`, the device's addresses the responder serves to, read live; a device managed over IPv6 is refused by name, as the transfer is IPv4 only); Room on its file system (for the file and the rollback file); Its own timer (an archive, so the device rolls a replace back on its own if the session is lost; a device without one is refused until the checks that make it safe are built); No other operation holds it (checked again when the run takes the device).
+
+The confirm, **Restore <device> to its intent**, needs a verified person and a reason in the shape of one. It is bound to the preview's fingerprint: the file, what the device runs, intent's version and how the file travels (the file system, the responder's address, and whether the replace is timed). If any of them moves before the run reads the device again, nothing is sent.
+
+## The run
+
+The run is a job holding the device, drawn on the one stepper; it holds the device up to about 9 minutes where the device's own timer runs. Before its first step it reads the device again and judges it again under its hold: a fingerprint that moved, or a check that now fails, stops it with nothing sent, and the result says which.
+
+1. `file`: the rollback file. `copy running-config <fs>:mercury-before-<fingerprint>.cfg`; the device's filename prompt is answered with the name it offers and nothing else, and its answer is read until its prompt returns, for up to 60 seconds (a switch writes its flash in silence). The file is read back by `dir`. Any other prompt gets Ctrl-C, and the run stops with nothing replaced. A copy that does not return within its bound gets Ctrl-C, and since Ctrl-C need not stop a copy already writing, its file is left on the device and said, never deleted under it.
+2. `fetch`: the device fetches the file. `copy tftp://<Mercury>/mercury-intent-<fingerprint>.cfg <fs>:…`; Mercury's responder serves that file only while this run holds the device, only to the device's own addresses, and only while the file it renders at the request hashes to the one you confirmed. The byte count the copy prints must equal the file's size. Every request, served or refused, is the responder's audit row (its hash, never its text).
+3. `replace`: `configure replace <fs>:mercury-intent-<fingerprint>.cfg list force time 4`, on the device's own timer: if nothing confirms it within 4 minutes, the device puts its configuration back itself. A replace the device answers with an error is read on the same session: where the device is as it was, line for line, it refused the replace, nothing was replaced, nothing is rolled back, and a rollback timer it armed is waited out with nothing sent. Where it moved, or that read failed, the replace is verified as any other (a device prints some notes with a `%` too): at intent it is restored, the device's words kept with the result; not at intent it is rolled back.
+4. `verify`: a new session, its SSH host key compared with the one Mercury holds, reads what the device runs and compares it with its intent. At intent, `configure confirm` is sent there, but only up to 60 seconds before the timer's end; past that the device's own timer is left to put it back. Not at intent, the run rolls back: `configure replace <fs>:mercury-before-<fingerprint>.cfg list force`, the device read back against what it ran before, and the timer confirmed only once it reads back the same. A timer not read gone after a confirm is waited out under the hold, and the device is read once after it, so what the timer did is recorded.
+
+Then the run records: one receipt (action *restore intent*, the confirmed fingerprint as its hash, you, your reason with the replace line it is for, the outcome and any rollback), and, at intent, the device's new saved config. Both Mercury files are deleted from the device, each one's result said; the rollback file is kept while the device is not back where it was.
+
+## Its result
+
+- **Restored, verified at intent** (green): at intent on a new session; the receipt and the new saved config are named.
+- **Not restored** (amber): stopped before the replace, or the device refused the replace and reads as it was, so nothing in its configuration changed; the words say where and why, the device's own answer among them.
+- **Not at intent: rolled back** (amber): the replace landed, the device was not at intent, and it is back as it was.
+- **Not at intent, NOT rolled back** (red): neither at intent nor back as it was; the rollback file is kept on the device and named.
+- **Replaced, not verified** (red): an untimed replace, and no new session opened after it to verify it; the rollback file is kept. Restore runs only where the device keeps an archive, so its replace is timed and a lost session leaves the device's own timer to put it back (the result is what Mercury reads once the timer has run: rolled back, or NOT rolled back).
+
+At intent with its receipt not written or its saved config not committed, it reads **Restored, NOT recorded** (amber), naming which. Each result short of intent ends with **Read it again**, which reads the device afresh.
+
+## What it does not do
+
+- It does not offer Keep device (making intent what the device runs): that is its pair on the board, not built yet.
+- It does not run on a device without an archive, or one managed over IPv6: each is refused by name in the preview.
+- It does not save the running configuration to startup.

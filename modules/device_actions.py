@@ -351,6 +351,8 @@ JOB_STEPPERS = {
     "reload": ("modules.nsot.reload_op", "STEPS", None),
     # Adopt (board G): each step noted once it ends.
     "adopt": ("modules.nsot.adopt", "STEPPER", None),
+    # Restore intent (board restore-or-keep G): each step noted as it begins.
+    "restore_intent": ("modules.nsot.restore_intent", "STEPPER", "DETOURS", "starts"),
     "heal_run": ("a self-healing run: its own recorded steps, the act's, drawn on the one "
                  "stepper from the run's record once it ends (`run_stepper.from_record`, "
                  "`heal.run_card`); while it applies, the deploy's stages are its hold's"),
@@ -419,6 +421,58 @@ def reload_job_card(ref, host: str, job_id: str, got, may: dict = None) -> dict:
     return dict(card, state="result", r=p, chip=chip, level=level, alerts=alerts,
                 effects=(_effects(ref, host, since=window.get("from", ""))
                          if window and not verify else None))
+
+
+#: Restore intent's result (`restore_intent.RESULTS`) -> (its heading chip, its level). Only
+#: `restored` is green; a device left neither at intent nor as it was is red.
+RESTORE_INTENT_WORDS = {"restored": ("Restored, verified at intent", "ok"),
+                        "not restored": ("Not restored", "warn"),
+                        "rolled back": ("Not at intent: rolled back", "warn"),
+                        "NOT rolled back": ("Not at intent, NOT rolled back", "danger"),
+                        "unverified": ("Replaced, not verified", "danger")}
+
+
+def restore_intent_job_card(ref, host: str, job_id: str, got, may: dict = None) -> dict:
+    """The Restore intent card for its job (`capture_job.get`, or None): the preview's read
+    running, the preview with its checks and its confirm, the run with its stepper, or the
+    result (board restore-or-keep E and G)."""
+    from modules.nsot import restore_intent
+
+    card = {"op": "restore_intent", "host": host, "list": ref.name, "job": job_id}
+    if got is None:
+        return dict(card, state="unknown")
+    run = got.get("kind") == restore_intent.KIND
+    if got["state"] == "running":
+        return dict(card, state="restoring",
+                    steps=job_steps("restore_intent", ref.name, host)) \
+            if run else dict(card, state="reading")
+    if got["state"] == "failed":
+        # *run*: the run's job raised, so what was sent is the receipt's to say, never
+        # "nothing was sent".
+        return dict(card, state="failed", run=run,
+                    error=got.get("error") or "no reason was recorded")
+    p = got.get("payload") or {}
+    if not run:
+        if not p.get("ok"):
+            return dict(card, state="failed", error=(p.get("error") or "not read")
+                        .removeprefix("Not restored: ").removesuffix(" Nothing was sent.")
+                        .rstrip("."))
+        may = may or {"may": False, "statement": "nobody is identified"}
+        return dict(card, state="preview", p=p, may=may,
+                    can=bool(may.get("may")) and not p.get("failing")
+                    and not p.get("at_intent"))
+    if not p.get("result"):
+        # Refused before anything was sent (the device held, its hold unreadable, the run's
+        # own read and judge): said as the refusal it is.
+        return dict(card, state="refused", error=p.get("error") or "no reason was recorded")
+    chip, level = RESTORE_INTENT_WORDS.get(
+        p["result"], (f"Not restored: {p['result']}", "warn"))
+    if level == "ok" and not ((p.get("receipt") or {}).get("written")
+                              and (p.get("golden") or {}).get("ok")):
+        # At intent, its record not whole: never green over a partial (the slice 3 review's
+        # M2); the steps below say which part.
+        chip, level = "Restored, NOT recorded", "warn"
+    return dict(card, state="result", r=p, chip=chip, level=level)
 
 
 def _effects(ref, host: str, since: str = ""):
@@ -1093,7 +1147,7 @@ def restore_job_card(ref, host: str, job_id: str, got, moment: str = "") -> dict
 #: The cards a device's page reopens for its job (C537 (3)): each built as its own job route
 #: builds it, so the reopened card is the card.
 REOPENS = ("rotate", "deploy", "restore", "reload", "diagnose", "heal_run", "resubscribe",
-           "capture")
+           "capture", "restore_intent")
 
 
 def job_card(ref, host: str, card: str, job_id: str) -> dict:
@@ -1110,6 +1164,13 @@ def job_card(ref, host: str, card: str, job_id: str) -> dict:
         return restore_job_card(ref, host, job_id, deploy_job.state(job_id))
     if card == "reload":
         return reload_job_card(ref, host, job_id, capture_job.get(job_id))
+    if card == "restore_intent":
+        # Who may confirm is decided NOW, as its own job route decides it.
+        from flask import request
+
+        from modules.preview_confirm import confirm_part
+        return restore_intent_job_card(ref, host, job_id, capture_job.get(job_id),
+                                       may=confirm_part(request, "confirm"))
     if card == "diagnose":
         from modules.heal import diagnose_page
         return diagnose_page.job_card(ref.name, host, job_id)

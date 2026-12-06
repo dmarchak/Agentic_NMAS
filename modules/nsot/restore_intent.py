@@ -298,7 +298,9 @@ def _difference(repo: str, list_name: str, host: str, running: str, platform: st
     classes and the printed defaults left out."""
     from modules.nsot.intent_match import intent_match
 
-    got = intent_match(repo, list_name, host, running, platform)
+    # Every line, never the first 20 a check carries: the preview draws each line the replace
+    # removes and gives (CLAUDE.md, Restore's exception to merge-only).
+    got = intent_match(repo, list_name, host, running, platform, cap=None)
     left = printed_left_out(running, platform)
     return {"state": got["state"], "adds": got["adds"], "removes": got["removes"],
             "reordered": got["reordered"], "lines": got["lines"], "classes": got["classes"],
@@ -310,6 +312,27 @@ def transfer_of(fs: str, address: str, timed: bool) -> str:
     """How the file travels and lands, as the steps name it: the file system, the responder's
     address, and whether the replace is timed (the review's M3: each changes what is sent)."""
     return f"{fs}|{address}|{'timed' if timed else 'untimed'}"
+
+
+#: The device's own `version` line, as its running configuration prints it.
+_VERSION = re.compile(r"^version \S+[ \t]*$", re.M)
+
+
+def version_line(running: str) -> str:
+    """*running*'s ``version`` line, or "" where it prints none."""
+    m = _VERSION.search(running or "")
+    return m.group(0).rstrip() if m else ""
+
+
+def with_version(text: str, version: str) -> str:
+    """The file as the device is given it: the committed intent's render led by the device's
+    own ``version`` line (C4475: the switch refused the render alone, "%The input file is not
+    a valid config file", where the replace probe's files, the device's own copies, carried
+    it). The fingerprint binds the running configuration it is read from, and the serving
+    record carries it, so the preview, the run and the responder give the same bytes."""
+    if not text or not version or text.startswith("version "):
+        return text
+    return f"{version}\n{text}"
 
 
 def fingerprint(text: str, running: str, intent_base: str, transfer: str = "") -> str:
@@ -431,7 +454,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     if first_boot(repo, host):
         return _refused(host, first_boot_words(host))
     rendered = intended_config(repo, list_name, host, platform)
-    text = rendered.get("text")
+    text = with_version(rendered.get("text"), version_line(running))
     if not text:
         return _refused(host, f"{host} has no file to restore: {rendered.get('why')}")
     opened = intent_edit.open_doc(list_name, host)
@@ -453,8 +476,9 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     else:
         gates.append(_gate("mask", "The file is whole", "pass", (
             f"it renders from {host}'s committed intent"
-            + (f" (document {base[:7]})" if base else "") + " by its template, with no value "
-            "masked or missing")))
+            + (f" (document {base[:7]})" if base else "") + " by its template"
+            + (f", led by the version line {host} prints" if text.startswith("version ") else "")
+            + ", with no value masked or missing")))
     mgmt_ip = str(device.get("ip") or "")
     gates.append(_path_gate(host, text, running, mgmt_ip, str(device.get("username") or "")))
     gates.append(_accounts_gate(host, text, running))
@@ -472,6 +496,13 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     key = fingerprint(text, running, base, transfer)
     intent_file, before_file = INTENT_FILE.format(key=key), BEFORE_FILE.format(key=key)
     difference = _difference(repo, list_name, host, running, platform, text)
+    if difference["state"] not in ("match", "differs"):
+        # What the replace would change cannot be said, so it is never offered (the slice 3
+        # review's M1): a failing check, in the run's refusal too.
+        gates.append(_gate("compare", "Compared with its intent", "fail", (
+            f"what {host} runs could not be compared with its intent "
+            f"({difference.get('why') or 'no reason given'}), so what the replace changes is "
+            "not known")))
     return {"ok": True, "host": host, "list": list_name, "platform": platform,
             "gates": gates, "failing": [g for g in gates if g["state"] == "fail"],
             "at_intent": difference["state"] == "match", "difference": difference,
@@ -559,17 +590,20 @@ def _serving_path(list_name: str, host: str) -> str:
     return os.path.join(_serving_dir(), f"{_list_key(list_name)}__{_safe(host)}.json")
 
 
-def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list) -> str:
+def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list,
+                 version: str = "") -> str:
     """Write the serving record the responder's gate reads (owner-only, atomic): the list, the
-    device, the fingerprint *key*, the confirmed file's *sha256*, and the *peers* it may be
-    served to. Holds no secret: a hash and addresses. Returns its path."""
+    device, the fingerprint *key*, the confirmed file's *sha256*, the *peers* it may be served
+    to, and the device's *version* line the file is led by (`with_version`). Holds no secret:
+    a hash, addresses and a version. Returns its path."""
     from modules import config
     from modules.filestore import write_atomic
 
     path = _serving_path(list_name, host)
     config.secure_dir(os.path.dirname(path))
     write_atomic(path, json.dumps({"list": list_name, "device": host, "fingerprint": key,
-                                   "sha256": sha256, "peers": sorted(peers)}, sort_keys=True))
+                                   "sha256": sha256, "peers": sorted(peers),
+                                   "version": version or ""}, sort_keys=True))
     return path
 
 
@@ -599,7 +633,7 @@ def serving_records() -> list:
     return out
 
 
-def render_for_serving(list_name: str, host: str) -> dict:
+def render_for_serving(list_name: str, host: str, version: str = "") -> dict:
     """The file as served: ``{"text", "why"}``, rendered now by the one render
     (`intent_match.intended_config`), the platform the list's inventory gives the device.
     IN MEMORY ONLY: the responder hashes it, compares and sends it, never stores it."""
@@ -609,7 +643,7 @@ def render_for_serving(list_name: str, host: str) -> dict:
     if device is None:
         return {"text": None, "why": f"{host} is not in {list_name}'s inventory"}
     got = intended_config(_repo(list_name), list_name, host, device.get("platform") or "")
-    return {"text": got.get("text"), "why": got.get("why") or ""}
+    return {"text": with_version(got.get("text"), version), "why": got.get("why") or ""}
 
 
 # ── the replace's session: the probe's, moved here (one code path, the design's slice 2) ──────
@@ -883,7 +917,8 @@ TIMER_MINUTES = 4
 #: The run's results, each a state a person acts on (the receipt's outcome beside it).
 RESULTS = {
     "restored": "at intent, verified on a new session",
-    "not restored": "stopped before the replace: nothing in its configuration changed",
+    "not restored": "stopped before the replace, or the replace refused by the device: "
+                    "nothing in its configuration changed",
     "rolled back": "not at intent after the replace, and put back as it was",
     "NOT rolled back": "not at intent after the replace, and NOT put back as it was",
     "unverified": "replaced, and no session opened after it to verify",
@@ -927,7 +962,9 @@ def _verify(sess, list_name: str, host: str, platform: str, timed: bool,
     try:
         out["running"] = config_read.read(conn, host)
         got = intent_match(_repo(list_name), list_name, host, out["running"], platform)
-        out.update(state=got["state"], why=sess.mask(words(got)))
+        out.update(state=got["state"], why=sess.mask(
+            words(got) if got["state"] == "match"
+            else f"not at intent after the replace ({words(got)} against intent)"))
         if got["state"] == "match" and timed and deadline is not None \
                 and sess.clock() > deadline:
             out["confirmed"] = False
@@ -1004,7 +1041,10 @@ def _after_the_timer(sess, host: str, before: str, out: dict) -> dict:
         got.update(state="moved", detail=sess.mask(
             f"after the timer's end {len(eq['only_left'])} line(s) of the configuration "
             f"before missing, {len(eq['only_right'])} added"))
-        if out["result"] == "rolled back":
+        if out["result"] == "rolled back" or (out["result"] == "not restored"
+                                              and out.get("sent")):
+            # C4474's review, L2: a refusal whose pending timer moved it is never "not
+            # restored", which says nothing changed.
             out["result"] = "NOT rolled back"
             rb.update(state="partial", detail="; ".join(x for x in (rb["detail"],
                                                                     got["detail"]) if x))
@@ -1038,7 +1078,7 @@ def _tidy(sess, fs: str, names: list) -> list:
 
 
 def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
-            actor_kind: str = "person") -> None:
+            actor_kind: str = "person", reason: str = "") -> None:
     """The receipt (`receipts.rows_for`, one row) and, at intent, the new saved config
     (`save_golden`, one commit); each one's answer into *out*, a failure said, never raised."""
     from modules.nsot import receipts
@@ -1065,7 +1105,11 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
               "program_hash": out["fingerprint"], "verify": {"state": out["verify"]["state"]},
               "rolled_back": rb["performed"],
               "rollback_outcome": {"state": rb["state"], "detail": rb["detail"]},
-              "rollback_commands": rb["commands"]}
+              "rollback_commands": rb["commands"],
+              # The person's stated reason, with the line it is for (the receipt's place for
+              # testimony, masked like the program, C140).
+              **({"authorised": [{"line": out["program"][0], "reason": reason}]}
+                 if reason else {})}
     try:
         rows = receipts.rows_for({"results": [result], "golden": golden}, list_name=list_name,
                                  action=KIND, actor=actor, actor_kind=actor_kind,
@@ -1078,7 +1122,7 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
 
 
 def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
-          clock=None, sleep=None, actor_kind: str = "person") -> dict:
+          clock=None, sleep=None, actor_kind: str = "person", reason: str = "") -> dict:
     """Restore intent's run: ONE decision, confirmed by *confirmed* (`judge`'s fingerprint) as
     *actor* (the receipt's *actor_kind*: ``person`` by default, ``service`` from the lab's
     harness, scripts/nmas-restore-run). Held for the whole run (`hold_detail`, so the responder serves only this file):
@@ -1096,7 +1140,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
     refusal before anything is sent is ``{"ok": False, "error"}``; a run is ``{"ok", "result",
     "words", ...}``, *result* one of `RESULTS`, holding no configuration text."""
     from modules import config_read, redact
-    from modules.nsot import roundtrip
+    from modules.nsot import normalize, roundtrip
     from modules.heal.bounce import ROLLBACK_READ, _close, rollback_pending
     from modules.nsot import device_ops
 
@@ -1124,7 +1168,8 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
             if j["failing"]:
                 return _refused(host, "; ".join(f"{g['name']}: {g['detail']}"
                                                 for g in j["failing"]))
-            text = render_for_serving(list_name, host).get("text") or ""
+            version = version_line(reads["running"])
+            text = render_for_serving(list_name, host, version).get("text") or ""
             if _h(text)[:12] != j["bound"]["file"]:
                 return _refused(host, (f"the file rendered now ({_h(text)[:12]}) is not the "
                                        f"one judged ({j['bound']['file']})"))
@@ -1167,20 +1212,60 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                         out["replace"] = {"answer": sess.mask(answer)[-4000:],
                                           "lost": sess.mask(lost), "seconds": took,
                                           "errors": sess.errors(answer)}
+                        if out["replace"]["errors"] and not lost:
+                            # C4474: a replace the device answered with an error is read on
+                            # its own session, as the probe reads one. As it was, line for
+                            # line in order (its review's L1: equivalent is not unchanged),
+                            # it refused the replace: nothing replaced, nothing rolled back,
+                            # a pending timer waited out (its L2). Moved, or the read failed
+                            # (its H1), the replace is verified as any other (its M1: a `%`
+                            # line is not always a refusal) and rolled back if not at intent.
+                            try:
+                                now = config_read.read(conn, host)
+                                pending = rollback_pending(sess.read(conn, ROLLBACK_READ))
+                                same = (roundtrip.configs_equivalent(running, now)["equal"]
+                                        and normalize.strip_for_diff(running)
+                                        == normalize.strip_for_diff(now))
+                                out["replace"]["after"] = {"equal": same, "pending": pending}
+                            except Exception as exc:  # noqa: BLE001 (verified, then said)
+                                out["replace"]["after"] = {
+                                    "equal": False, "pending": None, "why": sess.mask(
+                                        f"the read after it failed: {type(exc).__name__}: "
+                                        f"{exc}")}
+                            after = out["replace"]["after"]
+                            if after["equal"] and after["pending"] is False:
+                                sess.timer_t0 = None
                 finally:
                     _close(conn)
-                if out["sent"]:
+                errors = "; ".join(out["replace"].get("errors") or [])
+                after = out["replace"].get("after") or {}
+                if out["sent"] and after.get("equal"):
+                    out["result"] = "not restored"
+                    out["words"] = (f"{host} refused the replace ({errors}): read on the same "
+                                    "session it is as it was, line for line, so nothing was "
+                                    "replaced and nothing was rolled back" + (
+                                        "; its rollback timer is pending, so it is waited out "
+                                        "under the hold, sending nothing"
+                                        if after.get("pending") else ""))
+                elif out["sent"]:
                     out["stage"] = "verify"
                     sess.step("verify on a new session")
                     v = _verify(sess, list_name, host, j["platform"], timed,
                                 deadline=t0 + TIMER_MINUTES * 60 - CONFIRM_MARGIN_S)
+                    if errors:
+                        # The device's own words stay with the result, whatever it is.
+                        v["why"] = "; ".join(x for x in (
+                            f"{host} answered the replace with {errors}"
+                            + (f" ({after['why']})" if after.get("why") else ""),
+                            v.get("why")) if x)
                     out["verify"] = v
                     if v["confirmed"]:
                         sess.timer_t0 = None
                     if v["state"] == "match" and (not timed or v["confirmed"]):
                         out["result"], out["ok"] = "restored", True
                         out["words"] = f"{host} is at intent, verified on a new session" + (
-                            ", the timer confirmed" if timed else "")
+                            ", the timer confirmed" if timed else "") + (
+                            f"; the replace printed {errors}" if errors else "")
                     elif not v["opened"] and not timed:
                         out["result"] = "unverified"
                         out["words"] = (f"replaced, and {v['why']}: whether {host} is at "
@@ -1271,7 +1356,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                 for name in out.get("left", []):
                     out["words"] += (f"; {fs}{name} is left on {host}: its copy may still have "
                                      "been running, so it was not deleted")
-                _record(list_name, host, device, actor, out, actor_kind)
+                _record(list_name, host, device, actor, out, actor_kind, reason)
                 # The review's H4: the configuration read is the golden's, never the answer's.
                 out["verify"].pop("running", None)
             return out
@@ -1309,7 +1394,8 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
     out["stage"] = "fetch"
     sess.step("the fetch")
     written.append(intent_file)
-    open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running, brief))
+    open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running, brief),
+                 version_line(running))
     try:
         got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs, intent_file)
     finally:
@@ -1326,3 +1412,71 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
     out["stage"] = "replace"
     sess.step("the replace")
 
+
+# ── the screen's jobs (slice 3): the preview's read and the run, each a job ─────────────────
+
+#: What Restore's jobs announce: their own card, and what the run moves (a new saved config,
+#: what the device runs).
+ANNOUNCE_KEYS = ("restore_intent", "goldens", "remote", "device_state", "drift",
+                 "rolled_back")
+ANNOUNCER = "restore_intent"
+#: The run's steps, for the one stepper (`device_actions.stepper`): (key, words, waits,
+#: names). Each is noted as it BEGINS (`ReplaceSession.step`, the session's label first).
+STEPPER = (
+    ("file", "Rollback file",
+     "the running configuration copied to the device's own file system, read back by dir",
+     ("Restore intent: the rollback file",)),
+    ("fetch", "Fetch the file",
+     "the device fetches the file from Mercury's responder, served only while it is held, "
+     "its size checked", ("Restore intent: the fetch",)),
+    ("replace", "Replace",
+     "configure replace onto the file, on the device's own timer where it keeps an archive",
+     ("Restore intent: the replace",)),
+    ("verify", "Verify",
+     "a new session, its host key compared, and what it runs compared with its intent; "
+     "confirmed there, or rolled back", ("Restore intent: verify on a new session",)),
+)
+#: Names noted that belong to a step already declared: the rollback and the timer's wait are
+#: the verify's own outcome.
+DETOURS = {"Restore intent: roll back": "verify",
+           "Restore intent: wait out the device's timer": "verify"}
+
+
+def preview_start(list_name: str, host: str, actor: str) -> str:
+    """The preview as a job (it reads the device); its card redraws on `restore_intent`."""
+    from modules.nsot import capture_job
+    from modules.outbound import mask_payload
+
+    return capture_job.start(list_name, f"reading {host} for Restore intent", actor,
+                             lambda _j: mask_payload(plan(list_name, host)),
+                             kind="restore intent preview", announce_keys=ANNOUNCE_KEYS,
+                             announcer=ANNOUNCER)
+
+
+def confirm_and_start(list_name: str, host: str, fingerprint: str, reason: str, *,
+                      actor: str, ident=None) -> dict:
+    """THE confirm: a reason in the shape of one, then the run (`apply`) as a job, as the
+    verified person. ``{"job"}`` or ``{"error", "status"}``. The run reads the device again
+    and refuses a fingerprint that moved; nothing is judged here from what the browser sent."""
+    from modules import identity
+    from modules.nsot import capture_job
+    from modules.nsot.authorisation import reason_problem
+    from modules.outbound import mask_payload
+
+    reason = " ".join((reason or "").split())
+    problem = reason_problem({"reason": reason, "line": f"restoring {host} to its intent"})
+    if problem:
+        return {"status": 400, "error": f"Not restored: {problem}. Nothing was sent."}
+    if not fingerprint:
+        return {"status": 400, "error": "Not restored: the confirm carried no preview to be "
+                                        "bound to. Nothing was sent."}
+
+    def work(_job_id):
+        with identity.carried(ident):
+            return mask_payload(apply(list_name, host, fingerprint, actor, reason=reason))
+
+    job = capture_job.start(list_name, f"restoring {host} to its intent", actor, work,
+                            kind=KIND, announce_keys=ANNOUNCE_KEYS, announcer=ANNOUNCER,
+                            device=host, card="restore_intent")
+    log.info("restore intent: %s/%s started by %s as job %s", list_name, host, actor, job)
+    return {"job": job}

@@ -142,6 +142,7 @@ VOCABULARY = {
     "saved_plans": "the saved self-heal scripts, reusable actions and line shapes waiting on an admin (Gate 1b): saved, promoted or approved",
     "privileged": "a Tier 2 command run from the Device page (Run a privileged command…): finished, its record ready to read by id",
     "reload": "a Reload's preview or run from the Device page (P.14): finished, ready to read by id",
+    "restore_intent": "a Restore intent preview or run from the Device page (board restore-or-keep): finished, ready to read by id",
     "diagnosis": "a diagnosis Diagnose… ran from the Device page (board H, H16): finished, ready to read by id",
     "read_account": "which devices hold the read-only account, by their intent, goldens and probe "
                     "records (board R; the read-account-coverage reader's value)",
@@ -220,6 +221,10 @@ ANNOUNCERS = {
              # A NetBox status step's (C4422).
              "netbox"),
     "reload": ("reload", "restarts", "device_state"),  # modules/nsot/reload_op.py: a preview's or run's end
+    # modules/nsot/restore_intent.py: a preview's or run's end (a run's new saved config, and
+    # what the device runs).
+    "restore_intent": ("restore_intent", "goldens", "remote", "device_state", "drift",
+                       "rolled_back"),
     "diagnosis": ("diagnosis",),  # modules/heal/diagnose_page.py: a diagnosis run's end (H16)
     "fleet-change": ("fleet_change",),     # modules/nsot/fleet_change.py: a plan's end
     # modules/nsot/read_account_op.py (board R's R8): a probe's end, its record written and the
@@ -628,6 +633,15 @@ DECLARED = {
                                         "run ANNOUNCES reload, restarts and device_state when "
                                         "it ends, and device_progress at each step "
                                         "(ANNOUNCERS reload, device-ops)"),
+    "device_v2.restore_intent_start": Nothing("starts the preview's read as a job; the job "
+                                              "ANNOUNCES restore_intent when it finishes "
+                                              "(ANNOUNCERS restore_intent)"),
+    "device_v2.restore_intent_confirm": Nothing("starts the restore as a job and answers at "
+                                                "once; the run ANNOUNCES restore_intent, goldens, "
+                                                "remote, device_state, drift and rolled_back "
+                                                "when it ends, and "
+                                                "device_progress at each step (ANNOUNCERS "
+                                                "restore_intent, device-ops)"),
     "templates_v2.bindings_preview": Nothing("reads the bindings and the manifest and names the "
                                             "devices a change would move; writes nothing"),
     "templates_v2.edit_check": Nothing("renders the edit in a temporary copy of the library, "

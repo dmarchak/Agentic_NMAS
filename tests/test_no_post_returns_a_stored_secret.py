@@ -127,6 +127,9 @@ def _bodies(v):
         # through the reads engine, so it is gated as a read (a person), not as not_device.
         "device_v2.reload_start": (400, ("form", {}),
                                    "no network named: refused before any job starts"),
+        # C4469's slice 3: Restore intent's preview starts a job reading the device.
+        "device_v2.restore_intent_start": (400, ("form", {}),
+                                           "no network named: refused before any job starts"),
         "device_v2.persist_read": (400, ("form", {}),
                                    "no network named: refused before any job starts"),
         # C2336's Check drift now: the one-device read is the drift run's own

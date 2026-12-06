@@ -256,9 +256,9 @@ def _restore_records() -> list:
     return restore_intent.serving_records()
 
 
-def _restore_render(list_name: str, hostname: str) -> dict:
+def _restore_render(list_name: str, hostname: str, version: str = "") -> dict:
     from modules.nsot import restore_intent
-    return restore_intent.render_for_serving(list_name, hostname)
+    return restore_intent.render_for_serving(list_name, hostname, version)
 
 
 def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_holder,
@@ -324,7 +324,7 @@ def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_
                          f"({(held or {}).get('detail') or 'no detail'}); its file is served "
                          f"only while {want['operation']!r} holds it ({want['detail']})")
         return out
-    rendered = render(list_name, name)
+    rendered = render(list_name, name, str(rec.get("version") or ""))
     text = rendered.get("text")
     if not text:
         out["reason"] = f"the file could not be rendered: {rendered.get('why') or 'no reason'}"

@@ -1,0 +1,137 @@
+{%- from "v2/_macros.html" import icon, badge, stamp, how, op_details_rows -%}
+{%- from "v2/_run_stepper.html" import run_stepper -%}
+{#- The device page's Restore intent (board restore-or-keep E and G, signed off 2026-12-06 under
+    the Phase 7 mode; docs/RESTORE_OR_KEEP_DESIGN.md item 2, slice 3): the card in place of the
+    tab. It starts its own read of the device (a POST on load) and waits for the job's
+    announcement; the preview draws what changes on the device in both directions, the file
+    (masked), every step in order with each command exact, what survives, the checks by name
+    with what each compared, and a stated reason; the confirm starts the run as a job, drawn
+    on the one stepper; then the result, green only when it is at intent, verified on a new
+    session. modules/nsot/restore_intent.py. -#}
+{%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
+{%- macro close_button(words) -%}
+<button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
+{%- endmacro -%}
+{%- macro read_again() -%}
+<p><button type="button" class="btn" data-op="restore-intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Read it again</button>{{ how('restore-intent', compact=True, op='Restore intent') }}</p>
+{%- endmacro -%}
+{%- if c.state == 'starting' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-post="{{ url_for('device_v2.restore_intent_start', name=c.host) }}" hx-trigger="load" hx-swap="outerHTML"
+         hx-vals='{{ {"list": c.list, "back": c.back} | tojson }}'>
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent</h2></div>
+  <div class="op-part"><h3>What</h3><div><p class="op-wait">Starting the read of {{ c.host }}…</p></div></div>
+</section>
+{%- elif c.state == 'reading' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-get="{{ url_for('device_v2.restore_intent_job_card', name=c.host, job=c.job, back=c.back) }}"
+         hx-trigger="nmas:restore_intent from:body" hx-swap="outerHTML">
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}{{ close_button('Cancel') }}</div></div>
+  <div class="op-part"><h3>What</h3><div><p class="op-wait">Reading {{ c.host }}'s running configuration, its file systems, its archive and its live addresses now, and rendering its intent's file. Nothing is sent until you confirm.</p></div></div>
+</section>
+{%- elif c.state == 'preview' %}
+{%- set p = c.p %}
+{%- set d = p.difference %}
+<section class="op-card{{ ' op-warn' if p.failing }}" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}{{ close_button('Cancel') }}</div></div>
+  <div class="op-part"><h3>What</h3><div>
+    <p>Replaces {{ c.host }}'s running configuration with the file its intent renders, exactly: what intent lacks is removed, what it declares is set. Holding {{ c.host }}, verified at intent on a new session, rolled back if it is not.{% if p.timed %} The replace runs on {{ c.host }}'s own timer, so a lost session leaves {{ c.host }} to put itself back.{% else %} {{ c.host }} keeps no archive, so the replace would not run on its own timer.{% endif %}</p></div></div>
+  <div class="op-part op-focus"><h3>What changes on {{ c.host }}</h3><div>
+    {%- if p.at_intent %}
+    <p class="op-focus-note">{{ c.host }} is at its intent: there is nothing to restore.{% if d.printed_left_out %} {{ d.printed_left_out }} line{{ '' if d.printed_left_out == 1 else 's' }} its image prints by default {{ 'is' if d.printed_left_out == 1 else 'are' }} left out: never a difference.{% endif %}</p>
+    {%- elif d.state != 'differs' %}
+    <p class="op-focus-note">Not known: {{ d.why or 'it could not be compared with its intent' }}.</p>
+    {%- else %}
+    <p class="op-focus-note">{{ d.removes }} line{{ '' if d.removes == 1 else 's' }} removed from {{ c.host }}, {{ d.adds }} given to it{% if d.reordered %}, {{ d.reordered }} section{{ '' if d.reordered == 1 else 's' }} in another order{% endif %}.{% if d.printed_left_out %} The {{ d.printed_left_out }} line{{ '' if d.printed_left_out == 1 else 's' }} its image prints by default {{ 'is' if d.printed_left_out == 1 else 'are' }} not in the file and printed again after it: never a difference.{% endif %}</p>
+    <details class="drift-open" data-keep="restore-intent-lines"{% if d.lines | length <= 20 %} open{% endif %}>
+      <summary>The {{ d.lines | length }} line{{ '' if d.lines | length == 1 else 's' }}, masked: - removed from {{ c.host }}, + given to it</summary>
+      <div class="drift-diff" role="group" aria-label="What the replace changes on {{ c.host }}, masked">
+        {%- for l in d.lines %}<span class="dl-{{ 'del' if l.startswith('-') else 'add' }}">{{ l }}</span>{% endfor -%}
+      </div>
+    </details>
+    {%- for k in d.classes %}{% if k.why %}<p class="small muted">{{ k.lines | length }} line{{ '' if k.lines | length == 1 else 's' }} ({{ k['class'] | replace('_', ' ') }}): {{ k.why }}</p>{% endif %}{% endfor %}
+    {%- endif %}
+  </div></div>
+  <div class="op-part"><h3>The file</h3><div>
+    <details data-keep="restore-intent-file">
+      <summary>The file {{ c.host }} is given, {{ d.file_lines }} line{{ '' if d.file_lines == 1 else 's' }}, masked: <span class="mono">{{ p.file_name }}</span>, rendered from its committed intent{% if p.platform %} for {{ p.platform }}{% endif %}</summary>
+      <pre class="mono op-file">{{ p.file }}</pre>
+    </details></div></div>
+  <div class="op-part"><h3>In order</h3><div>
+    <ol class="set-steps">{% for s in p.steps %}<li><span>{{ s }}</span></li>{% endfor %}</ol></div></div>
+  <div class="op-part"><h3>What survives</h3><div>
+    <p>What this removes stays in {{ c.host }}'s earlier saved configs, in History, and in the rollback file, kept on {{ c.host }} while it is not back where it was. The run saves a new saved config once {{ c.host }} is at its intent.</p></div></div>
+  {%- call op_details_rows(((p.gates | list) + ['pass' if c.may.may else 'fail']) | check_summary) %}
+    <ul class="op-gates">
+      {%- for g in p.gates %}
+      <li>{{ badge({'pass': 'pass', 'fail': 'fail', 'at_apply': 'at confirm'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger', 'at_apply': 'info'}.get(g.state, 'muted')) }}<span>{% if g.state == 'fail' %}<strong>{{ g.name }}</strong>{% else %}{{ g.name }}{% endif %}: {{ g.detail }}</span></li>
+      {%- endfor %}
+      <li>{{ badge('pass' if c.may.may else 'fail', 'ok' if c.may.may else 'danger') }}<span>a verified person confirms: {{ c.may.statement }}</span></li>
+    </ul>
+  {%- endcall %}
+  <form class="op-ft" method="post" action="{{ url_for('device_v2.restore_intent_confirm', name=c.host) }}"
+        hx-post="{{ url_for('device_v2.restore_intent_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
+    {%- if c.can %}
+    <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="fingerprint" value="{{ p.fingerprint }}">
+    <label class="op-reason">Why restore {{ c.host }}? (recorded with the restore)
+      <input type="text" name="reason" autocomplete="off" required maxlength="200"></label>
+    <p class="op-note">Bound to restore {{ p.fingerprint }}: the file, what {{ c.host }} runs, intent's version and how the file travels. The run reads {{ c.host }} again and sends nothing if any moved.</p>
+    <span class="op-act"><button type="submit" class="btn btn-danger op-confirm" data-op="restore-intent" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Restore {{ c.host }} to its intent</span><span class="op-busy">Starting the restore…</span></button>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
+    {%- else %}
+    <p class="op-note">Not available: {% if p.at_intent %}{{ c.host }} is at its intent{% else %}{% for g in p.failing %}{{ g.name }} ({{ g.detail }}){{ '; ' if not loop.last }}{% else %}{{ c.may.statement }}{% endfor %}{% endif %}. Nothing is sent.</p>
+    <span class="op-act"><button type="button" class="btn" data-op="restore-intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Read it again</button>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
+    {%- endif %}
+  </form>
+</section>
+{%- elif c.state == 'restoring' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-get="{{ url_for('device_v2.restore_intent_job_card', name=c.host, job=c.job, back=c.back) }}"
+         hx-trigger="nmas:restore_intent from:body, nmas:device_progress from:body" hx-swap="outerHTML">
+  <div class="op-hd"><h2 id="op-title">Restoring {{ c.host }} to its intent</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}</div></div>
+  <div class="op-part"><h3>Where it is</h3><div>
+    {{ run_stepper(c.steps | one_run(c.host, 'Restore intent progress')) }}
+    <p class="op-wait">It holds {{ c.host }} until it ends: up to about 9 minutes where {{ c.host }}'s own timer runs. This page can close; the result is kept in the restore's receipt.</p></div></div>
+</section>
+{%- elif c.state == 'result' %}
+{%- set r = c.r %}
+<section class="op-card op-{{ c.level }}" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent {{ badge(c.chip, c.level) }}</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What happened</h3><div>
+    {%- if r.words %}{% set w = r.words.rstrip('.') %}<p>{{ w[0] | upper }}{{ w[1:] }}.</p>{% endif %}
+    {#- Each step is noted as it begins, so a step drawn here began; where the run stopped is
+        the words above (the slice 3 review's L1). -#}
+    <ol class="set-steps">{% for s in r.steps %}<li><span>{{ s.step }}: began {{ stamp(s.at) }}</span></li>{% endfor %}
+      {%- set rc = r.receipt or {} %}<li>
+      {%- if rc.written %}{{ badge('done', 'ok') }} <span>receipt: written{% if rc.id %} (<span class="mono">{{ rc.id }}</span>){% endif %}</span>
+      {%- else %}{{ badge('NOT written', 'warn') }} <span>receipt: not written{% if rc.error %}: {{ rc.error }}{% endif %}</span>{% endif %}</li>
+      {%- set gd = r.golden or {} %}{% if gd %}<li>
+      {%- if gd.ok %}{{ badge('done', 'ok') }} <span>saved config: committed (<span class="mono">{{ gd.commit[:7] }}</span>)</span>
+      {%- else %}{{ badge('NOT committed', 'warn') }} <span>saved config: not committed{% if gd.error %}: {{ gd.error }}{% endif %}</span>{% endif %}</li>{% endif %}</ol>
+    {%- if r.kept %}<p class="notice notice-warn">{{ icon('warn', 16) }} The configuration before is kept on {{ c.host }} as <span class="mono">{{ r.kept }}</span>.</p>{% endif %}
+  </div></div>
+  {%- if c.level != 'ok' %}
+  <div class="op-part"><h3>What next</h3><div class="op-next">{{ read_again() }}</div></div>
+  {%- endif %}
+</section>
+{%- elif c.state == 'refused' %}
+<section class="op-card op-warn" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent {{ badge('Not restored', 'warn') }}</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>Why</h3><div><p>{{ c.error }}</p>{{ read_again() }}</div></div>
+</section>
+{%- else %}
+<section class="op-card op-warn" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} to its intent {{ badge('Not restored', 'warn') }}</h2>
+    <div class="op-hd-actions">{{ how('restore-intent') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What happened</h3><div><p>
+  {%- if c.state == 'unknown' %}This server has no record of that job: it finished more than 30 minutes ago, or the server restarted. If it was a run, its receipt says what was sent; read {{ c.host }} again to see where it stands.
+  {%- elif c.state == 'refused_list' %}Refused: the card names no network this server knows ({{ c.list or 'none given' }}). Nothing was sent.
+  {%- elif c.run %}The run stopped with an error: {{ c.error }}. Its receipt says what was sent, if it was written; read {{ c.host }} again to see where it stands.
+  {%- else %}Nothing was sent: {{ c.error }}.{% endif %}</p>
+  {%- if c.state != 'refused_list' %}{{ read_again() }}{% endif %}</div></div>
+</section>
+{%- endif %}

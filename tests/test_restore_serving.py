@@ -36,7 +36,7 @@ def _record(**over) -> dict:
     """The serving record the apply writes for r2 (built at the call, so the file collects on
     a tree without the serving record's functions)."""
     return {"list": "Lab", "device": "r2", "fingerprint": KEY, "sha256": RI.file_hash(TEXT),
-            "peers": list(PEERS), **over}
+            "peers": list(PEERS), "version": "", **over}
 
 
 def _held(operation="restore intent", detail=None):
@@ -48,8 +48,8 @@ def _held(operation="restore intent", detail=None):
 def _gate(peer=PEER, filename=NAME, *, records=None, holder=None, text=TEXT, calls=None):
     calls = [] if calls is None else calls
 
-    def render(list_name, hostname):
-        calls.append((list_name, hostname))
+    def render(list_name, hostname, version=""):
+        calls.append((list_name, hostname, version))
         return {"text": text, "why": "" if text else "no committed intent"}
 
     return r.restore_gate(peer, filename,
@@ -68,7 +68,14 @@ class TestTheGate:
         got = _gate(calls=calls)
         assert got == {"serve": True, "config": TEXT.encode("ascii"), "device": "r2",
                        "list": "Lab", "reason": "", "what": "restore_file"}
-        assert calls == [("Lab", "r2")]
+        assert calls == [("Lab", "r2", "")]
+
+    def test_the_render_is_led_by_the_record_s_version_line(self):
+        """C4475: the file is led by the device's own version line, carried by the serving
+        record, so the responder renders the bytes the person confirmed."""
+        calls = []
+        got = _gate(calls=calls, records=lambda: [_record(version="version 15.2")])
+        assert got["serve"] is True and calls == [("Lab", "r2", "version 15.2")]
 
     def test_a_data_interface_s_address_is_served_too(self):
         assert _gate(peer="198.51.100.12")["serve"] is True

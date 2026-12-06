@@ -39,8 +39,10 @@ LINE_CAP = 20
 
 
 def intent_match(repo: str, list_name: str, hostname: str, config_text: str,
-                 platform: str = "") -> dict:
-    """``{"state", "adds", "removes", "reordered", "lines", "why"}``."""
+                 platform: str = "", *, cap: int = LINE_CAP) -> dict:
+    """``{"state", "adds", "removes", "reordered", "lines", "why"}``, *lines* the first
+    *cap* differing lines, masked (every one with ``cap=None``: Restore intent's preview, which
+    draws every line its replace removes and gives)."""
     from modules.nsot import normalize
     from modules.nsot.render_artifact import build_artifact
 
@@ -71,7 +73,8 @@ def intent_match(repo: str, list_name: str, hostname: str, config_text: str,
                for c in classes]
     return {"state": "differs" if drift.get("differs") else "match",
             "adds": drift.get("adds", 0), "removes": drift.get("removes", 0),
-            "reordered": drift.get("reordered", 0), "lines": lines[:LINE_CAP], "why": "",
+            "reordered": drift.get("reordered", 0),
+            "lines": lines[:cap] if cap is not None else lines, "why": "",
             "classes": classes, "vtp_mode": mode}
 
 

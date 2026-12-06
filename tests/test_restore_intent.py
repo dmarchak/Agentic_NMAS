@@ -123,6 +123,26 @@ class TestAtIntent:
         g = _gate(_judge(lab, archive="something else"), "archive")
         assert g["state"] == "fail" and "not known" in g["detail"]
 
+    def test_the_file_is_led_by_the_device_s_own_version_line(self, lab):  # noqa: F811
+        """C4475: the switch refused the render alone as "not a valid config file"; the file
+        is led by the version line the device's running configuration prints."""
+        running = lab["captured"].replace("hostname r2\n", "version 17.6\nhostname r2\n", 1)
+        j = _judge(lab, running=running)
+        assert RI.version_line(running) == "version 17.6"
+        assert j["file"].startswith("version 17.6\n"), j["file"][:80]
+        assert j["file"].count("version 17.6") == 1
+        moved = _judge(lab, running=running.replace("version 17.6", "version 17.9"))
+        assert moved["fingerprint"] != j["fingerprint"], "the version line is bound"
+
+    def test_the_version_line_is_added_once_and_only_where_the_device_prints_one(self):
+        assert RI.with_version("hostname r2\nend\n", "version 15.2") == \
+            "version 15.2\nhostname r2\nend\n"
+        assert RI.with_version("version 15.2\nhostname r2\n", "version 15.2") == \
+            "version 15.2\nhostname r2\n"
+        assert RI.with_version("hostname r2\n", "") == "hostname r2\n"
+        assert RI.version_line("!\nversion 15.2\nhostname s1\n") == "version 15.2"
+        assert RI.version_line("hostname s1\n") == ""
+
     def test_the_file_is_masked_and_the_steps_name_its_file_system(self, lab):  # noqa: F811
         from modules.nsot.render_artifact import credential_lines
         j = _judge(lab)

@@ -77,14 +77,21 @@ class Device:
     once *clock* passes its minutes (C4469's L2), the running configuration put back to what it
     was at the replace (*timer_lands* in its place), unless *timer_reverts* is False;
     *confirm_ignored* a confirm that leaves the timer pending; *lost_until* the time sessions
-    open again after a replace."""
+    open again after a replace. *refuse_file* is a replace onto the intent file the device
+    answers with an error (C4474, the switch's answer 2026-12-06): ``"clean"`` changing nothing
+    and arming no timer, ``"clean_pending"`` changing nothing with its timer armed,
+    ``"reorder"`` swapping two top-level lines, ``"partway"`` leaving *after* and its timer
+    pending, ``"note"`` landing whole beside an informational ``%`` line;
+    *unreadable_after_refusal* the read on the replace's own session failing once."""
 
     def __init__(self, lab, clock, *, archive=True, after=None, peer=None,  # noqa: F811
                  lost_after_replace=False, short=False, refuse_pending=False,
                  dir_fails_after_replace=False, replace_takes=30.0, timer_reverts=True,
                  timer_lands=None, confirm_ignored=False, lost_until=None, brief=BRIEF_XE,
-                 quiet_copy=False, copy_hangs=False):
+                 quiet_copy=False, copy_hangs=False, refuse_file=None,
+                 unreadable_after_refusal=False):
         self.clock = clock
+        self.refuse_file, self.unreadable_after_refusal = refuse_file, unreadable_after_refusal
         # *quiet_copy*: the switch's flash write, silent past a 2 s quiet read after the
         # filename's answer (C4473, measured on s1 2026-12-06); *copy_hangs*: no prompt back.
         self.quiet_copy, self.copy_hangs = quiet_copy, copy_hangs
@@ -122,6 +129,10 @@ class Device:
         self.sent.append(cmd)
         self.log.append((n, cmd))
         if cmd == "show running-config":
+            if self.unreadable_after_refusal and self.replaced() and n == self.sessions:
+                # The read after the refusal, on the replace's own session, fails (H1).
+                self.unreadable_after_refusal = False
+                raise OSError("Socket is closed")
             return self.running
         if cmd.startswith("dir "):
             if self.dir_fails_after_replace and self.replaced():
@@ -139,6 +150,22 @@ class Device:
                 return ("%Rollback Confirmed Change is pending: configure confirm or "
                         "configure revert first\n" + PROMPT)
             was = self.running
+            if name.startswith("mercury-intent-") and self.refuse_file in (
+                    "clean", "clean_pending", "reorder"):
+                if self.refuse_file == "clean_pending" and timer:
+                    self.timer_end, self.timer_back = self.clock.now + int(timer) * 60, was
+                    self.pending = True
+                if self.refuse_file == "reorder":
+                    lines = self.running.split("\n")
+                    top = lambda x: x and not x.startswith((" ", "!"))  # noqa: E731
+                    i = next(n for n in range(len(lines) - 1)
+                             if top(lines[n]) and top(lines[n + 1]) and lines[n] != lines[n + 1]
+                             and not lines[n].startswith(("version", "Building", "Current")))
+                    lines[i], lines[i + 1] = lines[i + 1], lines[i]
+                    self.running = "\n".join(lines)
+                return (f"Rollback Confirmed Change: Backing up current running config to "
+                        f"bootflash:mercury-arch-Dec--6-22-10-29.1-UTC-0\n\n"
+                        f"%The input file is not a valid config file.\n\n{PROMPT}")
             if name.startswith("mercury-intent-"):
                 self.running = self.after
                 self.clock.now += self.replace_takes
@@ -147,6 +174,12 @@ class Device:
             if timer and not self.pending:
                 self.timer_end, self.timer_back = self.clock.now + int(timer) * 60, was
             self.pending = self.pending or bool(timer)
+            if name.startswith("mercury-intent-") and self.refuse_file == "partway":
+                return "%The input file is not a valid config file.\n" + PROMPT
+            if name.startswith("mercury-intent-") and self.refuse_file == "note":
+                return ("% Applying VLAN changes may take few minutes. Please do not "
+                        "interrupt CLI session.\nTotal number of passes: 1\nRollback Done\n"
+                        + PROMPT)
             return "Total number of passes: 1\nRollback Done\n" + PROMPT
         m = re.fullmatch(r"delete /force bootflash:(\S+)", cmd)
         if m:
@@ -506,6 +539,125 @@ class TestStopped:
         assert out["receipt"]["written"]
         assert RI.serving_records() == []
         assert not any(s.startswith("configure replace") for s in dev.sent)
+
+
+class TestTheVersionLine:
+    def test_the_file_served_is_led_by_the_device_s_version_line_and_restored(
+            self, run, lab, monkeypatch):  # noqa: F811
+        """C4475: the preview, the run's re-render and the responder give the same bytes, led
+        by the version line the device prints; the replace onto them restores it."""
+        from modules.nsot import ztp_responder
+        make, go = run
+        lead = "hostname r2\n"
+        dev = make(after=lab["captured"].replace(lead, "version 17.6\n" + lead, 1))
+        dev.running = dev.running.replace(lead, "version 17.6\n" + lead, 1)
+        served, real = [], ztp_responder.restore_gate
+
+        def gate(peer, filename, **kw):
+            got = real(peer, filename, **kw)
+            served.append(got["config"].decode("utf-8"))
+            return got
+
+        monkeypatch.setattr(ztp_responder, "restore_gate", gate)
+        out = go()
+        assert out["result"] == "restored" and out["ok"], out["words"]
+        assert len(served) == 1 and served[0].startswith("version 17.6\nservice "), \
+            served[0][:60]
+
+
+class TestRefusedByTheDevice:
+    """C4474: the switch answered the replace `%The input file is not a valid config file.`
+    and the run went on to verify, confirm and roll back a change that never landed."""
+
+    def test_a_replace_refused_with_nothing_changed_is_never_rolled_back(self, run):
+        make, go = run
+        dev = make(refuse_file="clean")
+        before = dev.running
+        out = go()
+        assert out["result"] == "not restored" and not out["ok"], out["words"]
+        assert "r2 refused the replace (%The input file is not a valid config file" in \
+            out["words"]
+        assert "nothing was replaced and nothing was rolled back" in out["words"]
+        assert [s for s in dev.sent if s.startswith("configure replace")] == [
+            _replace(out["fingerprint"])], "one replace, the refused one: no rollback sent"
+        assert "configure confirm" not in dev.sent
+        assert out["rollback"]["performed"] is False and not out.get("timer")
+        assert "verify on a new session" not in [x["step"] for x in out["steps"]]
+        assert dev.running == before and dev.files == {} and out["receipt"]["written"]
+
+    def test_a_replace_that_moved_the_device_with_an_error_is_verified_then_rolled_back(
+            self, run, lab):  # noqa: F811
+        """Its review's M1: moved, it is verified as any replace (a `%` line is not always a
+        refusal); not at intent it is rolled back, the device's own words kept."""
+        make, go = run
+        dev = make(refuse_file="partway",
+                   after=_with(lab["captured"], "ip host another-host 192.0.2.98"))
+        before = dev.running
+        out = go()
+        fp = out["fingerprint"]
+        back = f"configure replace bootflash:mercury-before-{fp}.cfg list force"
+        assert out["result"] == "rolled back", out["words"]
+        assert out["words"].startswith(
+            "r2 answered the replace with %The input file is not a valid config file.; not at "
+            "intent after the replace (-1 against intent); rolled back: equal to the "
+            "configuration before"), out["words"]
+        assert back in dev.sent and dev.sent.index("configure confirm") > dev.sent.index(back)
+        assert dev.running == before and dev.pending is False
+
+    def test_a_replace_that_lands_whole_printing_a_note_is_restored(self, run):
+        """Its review's M1: an informational `%` line beside a replace that landed whole
+        never rolls a good restore back."""
+        make, go = run
+        dev = make(refuse_file="note")
+        out = go()
+        assert out["result"] == "restored" and out["ok"], out["words"]
+        assert "; the replace printed % Applying VLAN changes may take few minutes" in \
+            out["words"]
+        assert not any(s.startswith("configure replace bootflash:mercury-before-")
+                       for s in dev.sent)
+
+    def test_a_read_that_fails_after_the_error_still_verifies_and_rolls_back(self, run, lab):  # noqa: F811,E501
+        """Its review's H1: the read after an error raising never skips the rollback."""
+        make, go = run
+        dev = make(refuse_file="partway", unreadable_after_refusal=True,
+                   after=_with(lab["captured"], "ip host another-host 192.0.2.98"))
+        before = dev.running
+        out = go()
+        assert out["result"] == "rolled back", out["words"]
+        assert "(the read after it failed: " in out["words"]
+        assert dev.running == before
+
+    def test_an_order_only_change_is_never_called_nothing_replaced(self, run):
+        """Its review's L1: equivalent is not unchanged; reordered lines are verified."""
+        make, go = run
+        dev = make(refuse_file="reorder")
+        out = go()
+        assert "nothing was replaced" not in out["words"], out["words"]
+        assert "verify on a new session" in [x["step"] for x in out["steps"]]
+
+    def test_a_refusal_with_its_timer_pending_is_waited_out_sending_nothing(self, run):
+        """Its review's L2: nothing changed, a timer pending: no rollback replace is sent, and
+        the timer is waited out under the hold."""
+        make, go = run
+        dev = make(refuse_file="clean_pending")
+        out = go()
+        assert out["result"] == "not restored", out["words"]
+        assert "its rollback timer is pending, so it is waited out under the hold" in \
+            out["words"]
+        assert [s for s in dev.sent if s.startswith("configure replace")] == [
+            _replace(out["fingerprint"])]
+        assert "configure confirm" not in dev.sent
+        assert out["timer"]["state"] == "before", out["timer"]
+
+    def test_a_refusal_its_timer_then_moved_is_never_called_not_restored(self, run, lab):  # noqa: F811,E501
+        """Its review's L2: where the pending timer leaves the device elsewhere, the result
+        never says nothing changed."""
+        make, go = run
+        make(refuse_file="clean_pending",
+             timer_lands=_with(lab["captured"], "ip host timer-landed 192.0.2.97"))
+        out = go()
+        assert out["result"] == "NOT rolled back", out["words"]
+        assert out["timer"]["state"] == "moved", out["timer"]
 
 
 class TestRolledBack:

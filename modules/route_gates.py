@@ -91,6 +91,7 @@ GATES = {
     "adopt_v2.confirm": _g(C, "adds the tool's account to a device the tool did not build and "
                               "brings it under management (board G)", "adopt"),
     "device_v2.reload_verify": _g(K, "Verify again (C2240): holds the device, signs in within the reload's verify bound and compares what it runs with its committed golden, as a job, and records its row beside the reload's; sends nothing but its reads"),
+    "device_v2.restore_intent_confirm": _g(C, "replaces the device's running configuration with the file its intent renders (configure replace, on the device's own timer), as a job holding the device, verified on a new session and rolled back by replacing the rollback file it wrote first, as the person, with their reason (board restore-or-keep E and G)", "restore_intent"),
     "device_v2.reload_confirm": _g(C,"reloads the device, its planned-restart window declared first (P.14, cutover blocker 6), which sets a Grafana silence on its alerts as the person, with their reason (B3)", "reload"),
     "dhcp_v2.exclusion_confirm": _g(C, "adds or removes a DHCP exclusion: writes the subnet's "
                                        "pools as the pieces through the subnet's write, reloads "
@@ -529,6 +530,10 @@ GATES = {
     "intent_layers_v2.change_approve": _g(A, "approves a layer change's plan by its hash, as a verified person with a summary and a reason (board FC4, fleet_change.approve_and_run_start): the plan is made again and refused if it moved, the layer committed once, then the canary deployed through THE deploy (and every batch when the person chose not to pause), the first failure stopping it"),
     "intent_layers_v2.change_go_on": _g(A, "after a layer change's canary, as a verified person: runs every batch left from the paused run's own record through THE deploy, each device's program checked again, the first failure stopping it (board FC5, fleet_change.run_start)"),
     "intent_layers_v2.change_plan": _g(N, "starts a layer change's plan as a job (board FC4, fleet_change.plan_layer): renders each device the layer reaches with the change in memory and without it, through the deploy's own plan; sends nothing and writes nothing"),
+    "device_v2.restore_intent_start": _g(N, "starts Restore intent's preview: reads the device's "
+                                            "running configuration, file systems, archive and "
+                                            "live addresses, and renders its intent's file; sends "
+                                            "nothing that changes it"),
     "device_v2.reload_start": _g(N, "starts Reload's preview: reads the device's running and "
                                     "startup configurations, image and boot variable; sends "
                                     "nothing that changes it"),

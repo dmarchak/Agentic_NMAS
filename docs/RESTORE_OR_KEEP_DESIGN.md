@@ -265,6 +265,18 @@ would send.
       preview, the backup window refused (C1681's), and the route to Mercury and a repair
       route as preview checks.
 
+      **Its live runs on the vIOS-L2 switch, 2026-12-06, at its intent** (the harness,
+      `scripts/nmas-restore-run`): the first stopped at the rollback file, the switch writing
+      its flash in silence past the copy's quiet read (C4473, fixed: read to the prompt). The
+      second fetched the file whole and sent the replace, which the switch answered
+      `%The input file is not a valid config file.` (C4475); the run carried on to verify,
+      confirm and roll back a change that never landed (C4474, fixed: a replace answered with
+      an error is read on its own session and ends Not restored where the device is as it
+      was, line for line; where it moved it is verified as any replace, its independent
+      review's H1, M1 and two LOWs fixed with it). The file is now led by the device's own `version` line (`with_version`), the one
+      shape the probe's files (the device's own copies) had and the render lacked; the next
+      live run measures it.
+
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a
       `configure confirm` that kept the rejected configuration and cancelled the device's own
@@ -300,6 +312,17 @@ would send.
       stages in `operation_stages`, the Overview's and the incident card's buttons (board A, E,
       G, I), the manual's How it works page; compared with the board before it is called
       done.
+
+      **Built 2026-12-06** (C4469): the Overview's Restore intent… where the Intent check
+      departs; the device page's operation card (`templates/v2/_restore_intent.html`, the four
+      routes `device_v2.restore_intent_*`), its preview a job (`restore_intent.preview_start`)
+      and its confirm (`confirm_and_start`, a reason in the shape of one) running `apply` as a
+      job as the verified person, the reason kept with the replace line in the receipt; the one
+      stepper from the run's declared steps (`STEPPER`, `DETOURS`); declared in `route_gates`,
+      `invalidation` (`restore_intent`) and `operation_stages`; the manual's
+      how-it-works/restore-intent.md and its diagram; compared with the board in
+      docs/fidelity/restore-or-keep.md (the card in place of the tab where the board drew a
+      modal, logged). The incident card's buttons (board I) wait for item 4, beside Keep's.
 3. **Keep device: intent from the running configuration.** Seed's parse, offered for a device
    with full intent: the capture parsed through the platform parser and merged into committed
    intent section by section, keeping what a saved configuration cannot show (`no_shutdown`,

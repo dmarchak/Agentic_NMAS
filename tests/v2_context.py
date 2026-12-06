@@ -1712,6 +1712,42 @@ def _rekey(client, _lab, mp):
     assert r.status_code == 200, r.status_code
 
 
+def _restore_intent(client, _lab, _mp):
+    """Restore intent's card (board restore-or-keep E and G, C4469's slice 3) for r3: a preview
+    with a line each way, a class and a failing check, and a run's result with its steps. The
+    jobs are real (`capture_job.start`), their payloads `judge`'s and `apply`'s shapes, planted
+    for this provider alone: the device-facing reads are tests/test_restore_intent_v2.py's."""
+    from modules.nsot import capture_job
+    from modules.nsot import restore_intent as RI
+
+    gate = {"key": "archive", "name": "Its own timer", "state": "fail",
+            "detail": "r3 has no archive"}
+    preview = {"ok": True, "host": "r3", "list": "Lab", "platform": "cisco_iosxe",
+               "gates": [gate, {"key": "busy", "name": "No other operation holds it",
+                                "state": "at_apply", "detail": "checked again"}],
+               "failing": [gate], "at_intent": False,
+               "difference": {"state": "differs", "adds": 1, "removes": 1, "reordered": 0,
+                              "lines": ["+ ip ssh time-out 60", "- ip ssh time-out 30"],
+                              "classes": [{"class": "unmodelled", "why": "intent does not "
+                                           "model it", "lines": ["- ip ssh time-out 30"]}],
+                              "why": "", "printed_left_out": 2, "file_lines": 12},
+               "file": "hostname r3\n", "file_name": "bootflash:mercury-intent-5530ad5b72ab6bc3.cfg",
+               "timed": True, "steps": RI.steps("bootflash:", "mercury-intent-5530ad5b72ab6bc3.cfg",
+                                                "mercury-before-5530ad5b72ab6bc3.cfg", "192.0.2.10",
+                                                timed=True),
+               "fingerprint": "5530ad5b72ab6bc3", "bound": {}}
+    result = {"ok": False, "host": "r3", "result": "rolled back", "words": "not at intent, put back",
+              "steps": [{"at": "2026-12-06T22:00:00Z", "step": "the rollback file"}],
+              "receipt": {"id": "r-1", "written": True}, "golden": {}}
+    for kind, payload in (("restore intent preview", preview), (RI.KIND, result)):
+        job = capture_job.start("Lab", "Restore r3", "op@example.com",
+                                lambda _j, payload=payload: payload, kind=kind, device="r3",
+                                card="restore_intent")
+        assert capture_job.wait(job, 10)
+        r = client.get(f"/v2/device/r3/restore-intent/job/{job}?list=Lab")
+        assert r.status_code == 200, r.status_code
+
+
 def _drift(client, _lab, _mp):
     """The Overview's Drift row drifted and opened (C342): the REAL drift run of the lab's
     network, r3 answering with its golden (r2's real configuration) with one description
@@ -6354,7 +6390,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_expected, _attention_explain, _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
-                   _persist_read, _unlinked, _rekey, _drift, _diagnose, _declare_drill,
+                   _persist_read, _unlinked, _rekey, _restore_intent, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,

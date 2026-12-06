@@ -34,6 +34,8 @@ DIRECT = {
     "device_v2.persist_confirm": ("view", "name"),
     "device_v2.reload_confirm": ("view", "name"),
     "device_v2.rekey_confirm": ("view", "name"),
+    # C4469's slice 3: Restore intent replaces the device's whole running configuration.
+    "device_v2.restore_intent_confirm": ("view", "name"),
     "privileged_v2.confirm": ("view", "name"),
     # C2838: a telemetry re-subscribe, and its Re-add the receiver, send configuration lines
     # to the device their address names (from its Needs attention row).

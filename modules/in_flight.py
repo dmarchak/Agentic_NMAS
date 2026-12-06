@@ -185,6 +185,8 @@ OPERATION_NAMES = {
     "telemetry collector close and re-subscribe": "Close the collector's session, then "
                                                   "re-subscribe",
     "port bounce": "Port bounce", "session clear": "BGP session clear",
+    # Restore intent's run (`restore_intent.KIND`), its device held for the whole run.
+    "restore intent": "Restore intent",
 }
 #: The cards whose row is named by the card, never by the hold's operation (`heal.run_card`).
 RUN_CARDS = ("heal_run", "resubscribe")

@@ -85,6 +85,9 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
 #: Components many screens share, each compared with its own boards (the operator, 2026-10-12:
 #: the one stepper, "add it to the board-fidelity records"): component -> its record.
 COMPONENTS = {"_run_stepper.html": "stepper.md",
+              # Restore intent's card on the device page (board restore-or-keep E and G,
+              # signed off under the Phase 7 mode 2026-12-06; C4469's slice 3).
+              "_restore_intent.html": "restore-or-keep.md",
               # C718's Decline… and Undo decline… (canvas page C603, approved 2026-10-13).
               "_decline.html": "decline.md",
               # C537's In progress chip in every v2 page's top bar (canvas v66, boards A and B,

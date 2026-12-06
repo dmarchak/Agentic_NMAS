@@ -994,6 +994,36 @@ def reload():
     ])
 
 
+def restore_intent():
+    return svg(470, (
+        "Restoring a device to its intent. The preview reads it (its running configuration, "
+        "file systems, archive and live addresses), renders its intent's file and shows what "
+        "the replace removes and gives, with its checks. You confirm with a reason. The run "
+        "holds the device, reads it again and sends nothing if it moved, writes the rollback "
+        "file on the device, has the device fetch the file from Mercury, replaces its "
+        "configuration on its own timer, reads it on a new session and confirms at intent, "
+        "or rolls back by replacing the rollback file, then records the receipt and a new "
+        "saved config."), [
+        lanes(20, 464),
+        doc("box", 14, 40, 186, 40, "The preview reads it", "the difference, the checks"),
+        num(14, 40, 1),
+        person(14, 96, 186, 30, "You confirm, with a reason"), num(14, 96, 2),
+        _down(107, 128, 148),
+        band(150, 300, "The run · a job, the device held"),
+        device(262, 172, 118, 150, "The device", "replaced", top=True),
+        *rows([
+            (174, "send", 3, "Rollback file", "running, copied on it"),
+            (210, "read", 4, "Fetch the file", "from Mercury, its size checked"),
+            (246, "send", 5, "Replace", "on its own timer"),
+            (282, "read", 6, "Verify", "a new session: at intent"),
+        ]),
+        repo(14, 330, 186, 40, "The receipt", "and a new saved config"),
+        num(14, 330, 7),
+        t(14, 400, "Not at intent: the rollback file", "sm"),
+        t(14, 413, "replaced back, read against before.", "sm"),
+    ])
+
+
 def rekey():
     return svg(470, (
         "Accepting a device's new host key. Every session compares the SSH host key the device presents with "
@@ -2689,6 +2719,7 @@ DIAGRAMS = {
     "bring-template": bring_template,
     "edit-template": edit_template,
     "reload": reload,
+    "restore-intent": restore_intent,
     "rekey": rekey,
     "set-secret-value": set_secret_value,
     "dhcp-reservation": dhcp_reservation,

@@ -473,6 +473,8 @@ def device(name):
                       {"state": "starting", "op": "reload", "host": dev.get("hostname", ""),
                        "list": ref.name, "back": tab} if op == "reload" else
                       _reload_verify_card(ref, dev, tab) if op == "reload_verify" else
+                      {"state": "starting", "op": "restore_intent", "host": dev.get("hostname", ""),
+                       "list": ref.name, "back": tab} if op == "restore_intent" else
                       _drift_check_card(ref, dev, tab) if op == "drift_check" else
                       _declare_drill_card(ref, dev, tab) if op == "declare_drill" else
                       _diagnose_card(ref, dev, tab, _diagnose_fields(request.args, hints=True))
@@ -1723,6 +1725,91 @@ def reload_confirm(name):
     return _reload_card({"state": "reloading", "host": host, "list": ref.name, "back": back,
                          "job": got["job"],
                          "steps": device_actions.job_steps("reload", ref.name, host)})
+
+
+# ---------------------------------------------------------------------------
+# Restore intent (board restore-or-keep E and G; docs/RESTORE_OR_KEEP_DESIGN.md item 2, slice
+# 3): a preview job that reads the device and judges its checks, then a confirm with a reason
+# that starts the run as a job (modules/nsot/restore_intent.py). The run holds the device up
+# to about 9 minutes after a timed replace, so it is never run in a request.
+# ---------------------------------------------------------------------------
+
+def _restore_intent_card(c: dict, code: int = 200):
+    return _strict(render_template("v2/_restore_intent.html", c=c), code)
+
+
+@bp.route("/device/<name>/restore-intent", methods=["GET"])
+def restore_intent_card(name):
+    """Restore intent…: the card, which starts its own read of the device (a POST on load)."""
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    return _restore_intent_card({"state": "starting", "host": dev.get("hostname", ""),
+                                 "list": ref.name, "back": _back(request.args)})
+
+
+@bp.route("/device/<name>/restore-intent/start", methods=["POST"])
+def restore_intent_start(name):
+    """Start the preview's read of the device as a job; the card waits for its announcement.
+    Reads only."""
+    from modules import identity
+    from modules.nsot import restore_intent
+
+    ref, dev, refusal = _named_device(name, request.form.get("list", ""),
+                                      "v2/_restore_intent.html")
+    if refusal is not None:
+        return refusal
+    host = dev.get("hostname", "")
+    job = restore_intent.preview_start(ref.name, host, identity.identify(request).actor or "")
+    return _restore_intent_card({"state": "reading", "host": host, "list": ref.name,
+                                 "job": job, "back": _back(request.form)})
+
+
+@bp.route("/device/<name>/restore-intent/job/<job>", methods=["GET"])
+def restore_intent_job_card(name, job):
+    """The card for its job: the preview, the run with its stepper, its result, or why there
+    is none. Re-read when the job announces `restore_intent` (and each step,
+    `device_progress`)."""
+    from modules import device_actions
+    from modules.nsot import capture_job
+    from modules.preview_confirm import confirm_part
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    c = device_actions.restore_intent_job_card(ref, dev.get("hostname", ""), job,
+                                               capture_job.get(job),
+                                               may=confirm_part(request, "confirm"))
+    c.update(back=_back(request.args))
+    return _restore_intent_card(_opened(c))
+
+
+@bp.route("/device/<name>/restore-intent/confirm", methods=["POST"])
+def restore_intent_confirm(name):
+    """Start the confirmed restore as a job, as the verified person, with the stated reason,
+    bound to the preview's fingerprint; the run reads the device again and refuses one that
+    moved."""
+    from modules import device_actions, identity
+    from modules.nsot import restore_intent
+
+    ref, dev, refusal = _named_device(name, request.form.get("list", ""),
+                                      "v2/_restore_intent.html")
+    if refusal is not None:
+        return refusal
+    host, back = dev.get("hostname", ""), _back(request.form)
+    got = restore_intent.confirm_and_start(
+        ref.name, host, (request.form.get("fingerprint") or "").strip(),
+        request.form.get("reason", ""), actor=identity.identify(request).actor or "",
+        ident=identity.verified_identity())
+    if "error" in got:
+        return _restore_intent_card({"state": "refused", "host": host, "list": ref.name,
+                                     "back": back, "error": got["error"]}, got["status"])
+    return _restore_intent_card({"state": "restoring", "host": host, "list": ref.name,
+                                 "back": back, "job": got["job"],
+                                 "steps": device_actions.job_steps("restore_intent", ref.name,
+                                                                   host)})
 
 
 def _reload_verify_card(ref, dev, back) -> dict:

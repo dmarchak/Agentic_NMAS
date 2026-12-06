@@ -103,7 +103,9 @@ clock's word.
 Under them, across the tab, **Intent against what it runs**: the **Intent** check (below) as a
 section of its own, its answer beside the heading (**matches**, **departs** or **not known**),
 then the check's words, the lines that differ, and, for a drifted device, what to do. It is drawn
-there once; the other checks follow under **Checks**.
+there once; the other checks follow under **Checks**. Where it departs, **Restore intent…** under
+it opens its preview in place of the tab: it makes the device exactly its intent, removing the
+lines only the device holds, once you confirm ([Restore a device to its intent](restore-intent)).
 
 What the tool knows about the device, each fact with where it came from: its last saved config,
 its committed intent, the monitoring profile it inherits, when it was last measured (its intent

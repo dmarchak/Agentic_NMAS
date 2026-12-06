@@ -379,6 +379,8 @@ class TestCaptureLabCards(_Cards):
         "reapply": ("reapply.html", "Re-apply to {{ counts.ready }} device(s)",
                     r"Re-apply to 2 device\(s\)", "data: no device in the plan can go"),
         "adopt": ("_adopt.html", "Adopt {{ f.hostname }}", r"Adopt r9", "viewer"),
+        "restore_intent": ("_restore_intent.html", "Restore {{ c.host }} to its intent",
+                           r"Restore r2 to its intent", "data: r2 keeps no archive"),
     }
 
     def _adopt(self, request, monkeypatch):
@@ -430,6 +432,33 @@ class TestCaptureLabCards(_Cards):
         job = re.search(r"/reload/job/([0-9a-f]+)", html).group(1)
         assert capture_job.wait(job, 30)
         return _text(lab["client"].get(f"/v2/device/r2/reload/job/{job}"))
+
+    def _restore_intent(self, request, monkeypatch, **reads):
+        """test_restore_intent_v2's preview: r2's real capture holding one line its intent
+        lacks, its reads the real captures test_restore_intent uses."""
+        from modules.nsot import capture_job, restore_intent
+        from tests.test_restore_intent import ARCHIVE_ON, BRIEF_XE, SERVER, _device, _reads
+        from tests.test_restore_intent_v2 import _departs
+        lab = request.getfixturevalue("lab")
+        reads = {"archive": ARCHIVE_ON, **reads}
+        monkeypatch.setattr(restore_intent, "_device", lambda list_name, host: _device(lab))
+        monkeypatch.setattr(restore_intent, "server", lambda: (SERVER, ""))
+        monkeypatch.setattr(restore_intent, "read_device", lambda device, address="": _reads(
+            lab, running=_departs(lab), brief=BRIEF_XE, **reads))
+        html = _text(lab["client"].post("/v2/device/r2/restore-intent/start",
+                                        data={"list": "Lab"}))
+        job = re.search(r"/restore-intent/job/([0-9a-f]+)", html).group(1)
+        assert capture_job.wait(job, 30)
+        return _text(lab["client"].get(f"/v2/device/r2/restore-intent/job/{job}"))
+
+    def drawn_restore_intent(self, request):
+        return self._restore_intent(request, request.getfixturevalue("monkeypatch"))
+
+    def blocked_restore_intent(self, request, monkeypatch):
+        from tests.test_restore_intent import ARCHIVE_OFF
+        html = self._restore_intent(request, monkeypatch, archive=ARCHIVE_OFF)
+        assert "Not available: Its own timer" in html, "floor: the timer's check fails"
+        return html
 
     def drawn_reload(self, request):
         return self._reload(request, request.getfixturevalue("monkeypatch"))
@@ -2981,9 +3010,10 @@ class TestThePopulation:
         row's Make this fix automatic? (C4301 to C4304, the operator, 2026-11-27), pressed
         through the section's `press`, outside this population); 106 until a fix's How it
         runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29; 107 until NetBox's
-        job card's Set status, C4422, 2026-12-01)."""
+        job card's Set status, C4422, 2026-12-01; 108 until Restore intent's Restore <device> to
+        its intent, C4469's slice 3, 2026-12-06)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 108, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 109, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """
