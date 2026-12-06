@@ -174,6 +174,18 @@ would send.
    (`ztp_responder.console_gate`, `console_kickstart.copy_line` and `verify_copy`), never a
    fleet-wide server enabled for it.
 
+   **Measured 2026-12-06 05:45 UTC, read-only** (the host's sockets and addresses through
+   `scripts/nmas-host`; each device through `scripts/nmas-capture-output`, Mercury's
+   allowlisted reads, masked): the responder listens on udp/69 on the host's lab-segment
+   interface alone (systemd's socket, bound to that device), not on the LAN the devices are
+   managed on. Both devices reach its address anyway: the vIOS-L2 switch 5 of 5 pings (its
+   `show ip route` has no entry: its default gateway carries it), the IOS-XE router 5 of 5 by
+   OSPF through a data interface, not its management one. So on this lab the device can fetch
+   from the responder's own address, and the path it fetches on is not always the management
+   path. The preview can ask the same question before a confirm (a `ping` to the responder's
+   address, on the allowlist); whether the TFTP fetch itself is answered is still the apply's
+   first measurement.
+
    **The build, in three slices** (planned 2026-12-06; board restore-or-keep E and G, signed
    off the same day):
    1. **The preview, sending nothing:** `restore_intent.preview(list, device)` renders the file
@@ -202,6 +214,23 @@ would send.
       moved here from the probe, which now imports it. Not judged yet: the route to Mercury
       in the file (it needs the server address the apply derives) and a repair route
       independent of the path (board E's fourth check); each is slice 2's.
+
+      **Slice 2's serving rule (decided 2026-12-06 from the measurement below; the agent's
+      recommended option under the Phase 7 mode, docs/STANDING_APPROVAL_LOG.md):** the
+      responder serves a Restore file only by its own gate, `ztp_responder.restore_gate`,
+      reached only by a file name of the form `mercury-intent-<fingerprint>.cfg`, and only when
+      every part holds, each read at the request: the peer is IPv4 (C1245); a serving record
+      the apply wrote (owner-only, one per held device, removed once the copy ends) names that
+      fingerprint and lists the peer among the device's interface addresses as its running
+      configuration held them at the apply's read (the IOS-XE router fetched on a data
+      interface, so its management address alone would refuse it); the device is held by
+      Restore intent with that fingerprint; and the file rendered now hashes to the hash the
+      person confirmed. The responder renders the file itself at the request, as it renders a
+      bootstrap: no file holding secrets is written on the host. Every request, served or
+      refused, is the audit row the responder already writes (its hash, never its text). The
+      file carries the network's real secrets to the device, so this is the irreversible
+      tier's: its hand check in docs/TIER_HAND_CHECK.md before it deploys, beside the apply's
+      independent review.
    2. **The apply, a device write** (its independent review before any deploy): hold; read
       running again against the bound hash; copy running to the device's file system and read
       it back (the rollback file); serve the rendered file to that device's address alone
@@ -212,6 +241,28 @@ would send.
       from that session, or roll back by replacing the kept file; record (receipt, golden by
       `save_golden`), both files deleted. The read and the copy come out of the probe into the
       module, the probe then calling them (one code path).
+
+      **Built 2026-12-06, not yet run on a device** (`restore_intent.apply`, C4469; no route
+      calls it yet): held for the whole run with the fingerprint as the hold's detail; read and
+      judged again under the hold, refused with nothing sent unless the fingerprint is the
+      confirmed one, nothing fails and each acknowledgement was given. `judge` now asks B, the
+      protected set (`_protected_gate`: `protected.for_network`'s interfaces and VLANs for the
+      device, each section the same in the file as in running with the defaults the deploy
+      plan leaves out left out here too; an unreadable set refuses; a network whose devices
+      are not NetBox's says so). Then: the rollback file (`copy_to`, read back by `dir`); the
+      serving record opened, the fetch (`copy_to` from `tftp://<responder>/`), the record
+      closed however the copy ends, the byte count the copy printed equal to the file's; the
+      replace (`replace_line`: timed by `TIMER_MINUTES`, 4, where the device keeps an
+      archive); `_verify` on a new session (`intent_match`; timed, `configure confirm` there
+      and the timer read gone); not at intent, or not confirmed, rolled back by replacing the
+      kept file, a pending timer confirmed, and read back against the running configuration
+      before; recorded (`_record`: one receipt row, action `restore intent`, the confirmed
+      fingerprint as its hash; at intent, the new saved config by `save_golden`); both files
+      deleted (`_tidy`, each one's result said, never claimed). A stop before the replace is
+      recorded too, as not sent. The probe's replace sends through the same held line
+      (`send_wait`, now the module's). Not built yet: the replace's listing compared with the
+      preview, the backup window refused (C1681's), and the route to Mercury and a repair
+      route as preview checks.
    3. **The route and the screen:** declared in `route_gates` and `invalidation`, the five
       stages in `operation_stages`, the Overview's and the incident card's buttons (board A, E,
       G, I), the manual's How it works page; compared with the board before it is called

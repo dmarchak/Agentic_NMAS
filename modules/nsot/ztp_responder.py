@@ -251,11 +251,106 @@ def console_gate(peer: str, filename: str, *, pending=_pending_ztp_devices,
     return out
 
 
+def _restore_records() -> list:
+    from modules.nsot import restore_intent
+    return restore_intent.serving_records()
+
+
+def _restore_render(list_name: str, hostname: str) -> dict:
+    from modules.nsot import restore_intent
+    return restore_intent.render_for_serving(list_name, hostname)
+
+
+def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_holder,
+                 render=_restore_render) -> dict:
+    """RESTORE INTENT's file (docs/RESTORE_OR_KEEP_DESIGN.md item 2, "Slice 2's serving rule";
+    C4469): may *peer* have *filename*, a ``mercury-intent-<fingerprint>.cfg``? ``{"serve",
+    "config", "device", "list", "reason", "what"}``, *reason* naming what was compared, with
+    both sides, when not.
+
+    Served ONLY when all hold, each read now: *peer* is IPv4 (C1245); exactly one serving record
+    (`restore_intent.open_serving`, written by the apply) names the fingerprint, and lists
+    *peer* among the device's interface addresses; that device is HELD, across processes, by
+    Restore intent with that fingerprint (`restore_intent.hold_detail`); and the file rendered
+    NOW hashes to the record's hash, the file the person confirmed. The text is rendered here,
+    at the request, never read from a file."""
+    from modules.nsot import device_ops, restore_intent
+
+    out = {"serve": False, "config": b"", "device": "", "list": "", "reason": "",
+           "what": "restore_file"}
+    m = restore_intent.SERVED_FILE.fullmatch(filename or "")
+    if not m:
+        out["reason"] = f"{filename!r} is not a Restore intent file name"
+        return out
+    key = m.group(1)
+    if ":" in str(peer):
+        out["reason"] = (f"{peer} is an IPv6 address: Restore intent's file is fetched over "
+                         "IPv4 only (C1245)")
+        return out
+    try:
+        found = records()
+    except Exception as exc:                      # noqa: BLE001
+        out["reason"] = f"the serving records could not be read: {exc}"
+        return out
+    mine = [r for r in found if isinstance(r, dict) and r.get("fingerprint") == key]
+    if len(mine) != 1:
+        unread = [r["_unread"] for r in found if isinstance(r, dict) and r.get("_unread")]
+        out["reason"] = (f"no Restore intent is serving fingerprint {key}"
+                         if not mine else f"{len(mine)} serving records name fingerprint {key}")
+        if not mine and unread:
+            out["reason"] += "; these records could not be read: " + "; ".join(unread)
+        return out
+    rec = mine[0]
+    name, list_name = _present(rec.get("device")), _present(rec.get("list"))
+    if not name or not list_name:
+        out["reason"] = f"the serving record for fingerprint {key} names no device or no list"
+        return out
+    out.update(device=name, list=list_name)
+    peers = [str(p) for p in rec.get("peers") or []]
+    if peer not in peers:
+        out["reason"] = (f"{peer} asked for {name}'s file; it is served only to {name}'s "
+                         f"addresses as its running configuration held them: "
+                         f"{', '.join(peers) or 'none'}")
+        return out
+    try:
+        held = holder(list_name, name)
+    except device_ops.HoldsUnreadable as exc:
+        out["reason"] = f"whether {name} is held could not be read: {exc}"
+        return out
+    want = {"operation": restore_intent.KIND, "detail": restore_intent.hold_detail(key)}
+    if not held or held.get("operation") != want["operation"] \
+            or held.get("detail") != want["detail"]:
+        out["reason"] = (f"{name} is held by {(held or {}).get('operation') or 'nothing'!r} "
+                         f"({(held or {}).get('detail') or 'no detail'}); its file is served "
+                         f"only while {want['operation']!r} holds it ({want['detail']})")
+        return out
+    rendered = render(list_name, name)
+    text = rendered.get("text")
+    if not text:
+        out["reason"] = f"the file could not be rendered: {rendered.get('why') or 'no reason'}"
+        return out
+    got = restore_intent.file_hash(text)
+    if got != rec.get("sha256"):
+        out["reason"] = (f"{name}'s file rendered now hashes to {got[:16]}, and the file "
+                         f"confirmed to {str(rec.get('sha256') or 'none')[:16]}: its intent "
+                         "moved since the confirm")
+        return out
+    out["config"] = text.encode("ascii")
+    out["serve"] = True
+    return out
+
+
 def decide(peer: str, filename: str, *, fragment=_fragment_entries,
-           pending=_pending_ztp_devices, artifact=_artifact, holder=_holder) -> dict:
+           pending=_pending_ztp_devices, artifact=_artifact, holder=_holder,
+           restore=restore_gate) -> dict:
     """``{"serve", "config", "device", "list", "reason"}``. Every input is
     read at call time; nothing is remembered between requests. An address with no reservation
-    the tool wrote is served only through out-of-band ZTP's gate (`console_gate`)."""
+    the tool wrote is served only through out-of-band ZTP's gate (`console_gate`). A Restore
+    intent file (`restore_intent.SERVED_FILE`) is decided by its own gate alone
+    (`restore_gate`), never by a reservation."""
+    from modules.nsot import restore_intent
+    if restore_intent.SERVED_FILE.fullmatch(filename or ""):
+        return restore(peer, filename)
     out = {"serve": False, "config": b"", "device": "", "list": "", "reason": ""}
     if ":" in str(peer):
         # docs/IPV6_PARITY.md, the standing rule: a capability that cannot serve IPv6 says so
@@ -351,9 +446,9 @@ def record(peer: str, filename: str, decision: dict, audit=None) -> dict:
     extra = {"file": filename, "via": "tftp"}
     if decision.get("serve"):
         extra["sha256"] = hashlib.sha256(decision["config"]).hexdigest()
+    what = decision.get("what") or "bootstrap_config"
     return audit(actor=f"ztp:{peer}", kind="device",
-                 what=("bootstrap_config" if decision.get("serve")
-                       else "bootstrap_config_refused"),
+                 what=(what if decision.get("serve") else f"{what}_refused"),
                  target=decision.get("device") or "?",
                  detail=(f"list={decision.get('list')}" if decision.get("serve")
                          else decision.get("reason", "")),

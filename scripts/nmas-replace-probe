@@ -83,8 +83,11 @@ from modules.heal import bounce as _B  # noqa: E402
 from modules.heal.bounce import (  # noqa: E402,F401
     POLL_S, ROLLBACK_READ, SETTLE_BOUND_S, WATCH_PAST_S, assert_no_save, device_errors,
     rollback_pending, utc)
-# The default file system's reading, one home: Restore intent's (`restore_intent.file_system`).
-from modules.nsot.restore_intent import file_system  # noqa: E402,F401
+# The replace's session and its reads, one home: Restore intent's (`restore_intent`): the
+# default file system, a `dir` listing's names, the held line read to its prompt, the copy of
+# running to a file and its delete (C4469).
+from modules.nsot.restore_intent import (  # noqa: E402,F401
+    REPLACE_READ_S, ReplaceSession, dir_names, file_system, send_wait)
 
 FILE = "mercury-replace-probe.cfg"
 #: The plant: one IPv4 and one IPv6 static host entry, documentation addresses (RFC 5737,
@@ -104,8 +107,6 @@ def plant_lines(platform: str) -> list:
 #: The legs in the order they run: the two with the device's own timer first.
 LEGS = ("confirm", "revert", "replace")
 TIMED = ("confirm", "revert")
-#: The replace's own bound: unmeasured, so generous; the measurement says how long it took.
-REPLACE_READ_S = 300
 #: The revert leg's watch past the timer's end: the bounce's watch and a replace's own bound
 #: (the device's rollback is a replace; unmeasured, so the replace's generous bound).
 REVERT_WATCH_S = WATCH_PAST_S + REPLACE_READ_S
@@ -117,9 +118,6 @@ CLOCK = time.time
 SLEEP = time.sleep
 
 _FREE = re.compile(r"\((\d+) bytes free\)")
-_DIR_ENTRY = re.compile(r"^\s*\d+\s+[-dlrwx]{4,}\s.*\s(\S+)\s*$", re.M)
-_LISTING = re.compile(r"Directory of|bytes total", re.I)
-_COPIED = re.compile(r"\bbytes copied\b", re.I)
 
 
 def _sibling(name: str):
@@ -167,13 +165,6 @@ def program(fs: str, timer: int, lines: list = PLANT) -> list:
 def bytes_free(text: str):
     m = _FREE.search(text or "")
     return int(m.group(1)) if m else None
-
-
-def dir_names(text: str):
-    """The file names a ``dir`` answer lists, or None when the answer is no listing."""
-    if not _LISTING.search(text or ""):
-        return None
-    return sorted(set(_DIR_ENTRY.findall(text)))
 
 
 def run_seconds(timer: int) -> int:
@@ -261,9 +252,9 @@ def declare_window(args, now: float) -> dict:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
-class Run(_B.Session):
-    """One run: the bounce's session (its held send, its masked reads, its record), and the
-    probe's own legs."""
+class Run(ReplaceSession):
+    """One run: Restore intent's replace session (the bounce's held send, masked reads and
+    record, with a replace's own sends), and the probe's own legs."""
 
     def __init__(self, args, device: dict, values: dict):
         super().__init__(args.list_name, device, "", args.actor, values,
@@ -282,9 +273,6 @@ class Run(_B.Session):
                          "accept_no_timer": bool(getattr(args, "accept_no_timer", False))})
 
     # ------------------------------------------------------------- sends
-    def _sent(self, lines: list) -> None:
-        self.rec["sent"].append({"at": utc(CLOCK()), "lines": [self.mask(x) for x in lines]})
-
     def send(self, conn, lines: list) -> tuple:
         """`Session.send`, its record of the lines masked: a repair resends BEFORE's own
         lines, which can hold a credential (audit records are masked at rest)."""
@@ -293,86 +281,13 @@ class Run(_B.Session):
             self.rec["sent"][-1]["lines"] = [self.mask(x) for x in self.rec["sent"][-1]["lines"]]
         return got
 
-    def send_wait(self, conn, line: str, seconds: int = REPLACE_READ_S) -> tuple:
-        """``(answer, lost, seconds taken)``: ONE line, read until the device's prompt returns
-        (a replace answers over seconds, with pauses a timed read would cut)."""
-        from modules.nsot import device_ops
-
-        assert_no_save([line])
-        with device_ops.hold(self.network, self.host, self.operation, self.actor,
-                             detail=self.detail, ip=self.device.get("ip", "")):
-            t = CLOCK()
-            self._sent([line])
-            try:
-                prompt = re.escape(conn.find_prompt().strip())
-                # C4466: on the switch's first run both timed replaces answered only a prompt
-                # in 0.1 s, the untimed one its whole listing in 21.7 s: a prompt already in
-                # the channel can end the read before the device answers. So the channel is
-                # emptied first, and the read starts after the line's own echo.
-                conn.clear_buffer()
-                got = conn.send_command(line, expect_string=prompt, read_timeout=seconds,
-                                        strip_prompt=False, strip_command=False,
-                                        cmd_verify=True) or ""
-                return got, "", round(CLOCK() - t, 1)
-            except Exception as exc:                  # noqa: BLE001 (recorded)
-                return "", f"{type(exc).__name__}: {exc}", round(CLOCK() - t, 1)
-
-    def errors(self, text: str) -> list:
-        return [self.mask(x) for x in device_errors(text)]
-
     def copy_target(self, conn) -> dict:
-        """The running configuration copied to the target file: send, read, decide (a
-        ``Destination filename`` prompt is answered with the name it offers, nothing else; any
-        other prompt, before or after, gets Ctrl-C), then the file read back by ``dir``."""
-        from modules.nsot import device_ops
-
-        line = f"copy running-config {target(self.fs)}"
-        if not line.endswith(f":{FILE}") or "startup" in line:
-            raise _B.SaveRefused(f"{line}: the probe copies only to {FILE}")
-        unexpected = re.compile(r"\?\s*$|\[confirm\]|\[yes/no\]", re.I)
-        with device_ops.hold(self.network, self.host, self.operation, self.actor,
-                             detail=self.detail, ip=self.device.get("ip", "")):
-            self._sent([line])
-            try:
-                got = conn.send_command_timing(line, strip_prompt=False, strip_command=False,
-                                               read_timeout=60, last_read=2.0,
-                                               cmd_verify=False) or ""
-                if re.search(r"Destination filename \[" + re.escape(FILE) + r"\]\?\s*$", got):
-                    self._sent(["(Enter)"])
-                    more = conn.send_command_timing("\n", strip_prompt=False,
-                                                    strip_command=False, read_timeout=60,
-                                                    last_read=2.0, cmd_verify=False) or ""
-                    got += more
-                    if unexpected.search(more):
-                        conn.write_channel("\x03")
-                        return {"answer": self.mask(got), "error": "an unexpected prompt "
-                                "after the filename's answer"}
-                elif unexpected.search(got):
-                    # A prompt not asked for is never answered: Ctrl-C, and the run stops.
-                    conn.write_channel("\x03")
-                    return {"answer": self.mask(got), "error": "an unexpected prompt"}
-                elif not _COPIED.search(got):
-                    # Neither the filename's prompt nor a copy done: nothing more is typed into
-                    # a session that may still be asking (send, read, decide).
-                    conn.write_channel("\x03")
-                    return {"answer": self.mask(got), "error": "no decisive answer to the copy "
-                            "(neither its filename prompt nor bytes copied)"}
-            except Exception as exc:                  # noqa: BLE001
-                return {"answer": "", "error": self.mask(f"{type(exc).__name__}: {exc}")}
-        errors = self.errors(got)
-        names = dir_names(self.read(conn, f"dir {self.fs}"))
-        if not errors and (names is None or FILE not in names):
-            errors = [f"{FILE} is not on {self.fs} after the copy (" + (
-                "the dir read was no listing" if names is None else "dir lists it not") + ")"]
-        return {"answer": self.mask(got), "error": "; ".join(errors)}
+        """The running configuration copied to the target file (`ReplaceSession.copy_running`)."""
+        return self.copy_running(conn, self.fs, FILE)
 
     def delete_target(self, conn) -> dict:
-        line = f"delete /force {target(self.fs)}"
-        answer, lost, _s = self.send_wait(conn, line, 60)
-        names = dir_names(self.read(conn, f"dir {self.fs}"))
-        return {"sent": line, "answer": self.mask(answer), "lost": self.mask(lost),
-                "gone": None if names is None else FILE not in names,
-                "names_after": names}
+        """The target file deleted (`ReplaceSession.delete_file`)."""
+        return self.delete_file(conn, self.fs, FILE)
 
     # ------------------------------------------------------------- reads
     def running(self, conn) -> str:
@@ -500,7 +415,7 @@ class Run(_B.Session):
             if timer:
                 self.timer_t0 = t0
                 self.timed = (planted, t0)
-            answer, lost, took = self.send_wait(conn, out["sent"])
+            answer, lost, took = send_wait(self, conn, out["sent"])
             out.update(answer=self.mask(answer)[-4000:], lost=self.mask(lost), seconds=took,
                        errors=self.errors(answer))
             if lost:

@@ -35,6 +35,9 @@ FS_XE = _cap("r1__show_file_systems.txt")
 FS_IOS = _cap("s1__show_file_systems.txt")
 ARCHIVE_OFF = _cap("r2__show_archive.txt")
 ARCHIVE_ON = _cap("s1__show_archive.txt")
+PING = _cap("r2__ping_responder.txt")
+#: Mercury's responder address, as the ping fixture names it.
+SERVER = "192.0.2.10"
 #: The inventory's row; its address and account are the capture's own (`_device`): its
 #: management interface's IPv4 address and its one account.
 DEVICE = {"hostname": "r2", "device_type": "cisco_xe", "platform": "cisco_iosxe"}
@@ -53,13 +56,15 @@ def _device(lab, **over):  # noqa: F811
 
 
 def _reads(lab, **over):  # noqa: F811
-    reads = {"running": lab["captured"], "file_systems": FS_XE, "archive": ARCHIVE_OFF}
+    reads = {"running": lab["captured"], "file_systems": FS_XE, "archive": ARCHIVE_OFF,
+             "ping": PING}
     reads.update(over)
     return reads
 
 
-def _judge(lab, device=None, **over):  # noqa: F811
-    return RI.judge("Lab", "r2", dict(device or _device(lab)), _reads(lab, **over))
+def _judge(lab, device=None, address=SERVER, address_why="", **over):  # noqa: F811
+    return RI.judge("Lab", "r2", dict(device or _device(lab)), _reads(lab, **over),
+                    address=address, address_why=address_why)
 
 
 def _gate(j, key):
@@ -87,7 +92,8 @@ class TestAtIntent:
         assert j["ok"], j
         states = {g["key"]: g["state"] for g in j["gates"]}
         assert states == {"management": "pass", "mask": "pass", "path": "pass",
-                          "accounts": "pass", "transfer": "pass", "storage": "pass",
+                          "accounts": "pass", "protected": "pass", "transfer": "pass",
+                          "storage": "pass",
                           "archive": "ack", "busy": "at_apply"}, \
             [(g["key"], g["detail"]) for g in j["gates"] if g["state"] == "fail"]
         assert j["failing"] == []
@@ -189,8 +195,29 @@ class TestTheRefusals:
         assert _gate(j, "path")["state"] == "pass", _gate(j, "path")
 
     def test_an_ipv4_device_s_transfer_passes(self, lab):  # noqa: F811
+        """It reaches Mercury's responder: the measured `ping` answer, 5 of 5."""
         g = _gate(_judge(lab), "transfer")
-        assert g["state"] == "pass" and _mgmt(lab["captured"]) in g["detail"]
+        assert g["state"] == "pass" and SERVER in g["detail"] and "5 of 5" in g["detail"]
+
+    def test_a_device_that_does_not_reach_the_responder_fails_naming_both(self, lab):  # noqa: F811
+        lost = PING.replace("!!!!!", ".....").replace(
+            "Success rate is 100 percent (5/5), round-trip min/avg/max = 12/21/52 ms",
+            "Success rate is 0 percent (0/5)")
+        g = _gate(_judge(lab, ping=lost), "transfer")
+        assert g["state"] == "fail" and SERVER in g["detail"] and "0 of 5" in g["detail"]
+        g = _gate(_judge(lab, ping="% Unrecognized host or address."), "transfer")
+        assert g["state"] == "fail" and "no success rate" in g["detail"]
+
+    def test_no_responder_address_fails_naming_why(self, lab):  # noqa: F811
+        g = _gate(_judge(lab, address="", address_why="the unit names no BindToDevice"),
+                  "transfer")
+        assert g == {"key": "transfer", "name": "The file can reach it", "state": "fail",
+                     "detail": "the unit names no BindToDevice"}
+
+    def test_the_steps_name_the_responder(self, lab):  # noqa: F811
+        j = _judge(lab)
+        assert any(s.startswith(f"copy tftp://{SERVER}/mercury-intent-{j['fingerprint']}.cfg "
+                                f"bootflash:mercury-intent-") for s in j["steps"]), j["steps"]
 
     def test_no_file_system_or_no_room_fails_naming_both(self, lab):  # noqa: F811
         g = _gate(_judge(lab, file_systems=""), "storage")
@@ -224,6 +251,80 @@ class TestTheRefusals:
         assert j["error"].startswith("Not restored:") and j["error"].endswith("Nothing was sent.")
 
 
+def _pset(monkeypatch, **got):
+    """The protected set `protected.for_network` answers, *got* over a readable one naming
+    r2's management interface, as `device_objects` derives it (its primary address)."""
+    pset = {"state": "ok", "source": "the committed NSOT export 0123456789ab",
+            "objects": {"r2": {"interfaces": {
+                "GigabitEthernet1": "it holds r2's primary IPv4 address"},
+                "vlans": {}}}, "error": ""}
+    pset.update(got)
+    seen = []
+    monkeypatch.setattr("modules.protected.for_network",
+                        lambda network: seen.append(network) or pset)
+    return seen
+
+
+class TestTheProtectedSet:
+    """B asked of a whole replace: every protected interface and VLAN has the same section in
+    the file as in running, or the restore fails naming it and why it is protected."""
+
+    def test_a_protected_interface_the_file_keeps_passes_and_b_is_asked_for_the_list(
+            self, lab, monkeypatch):  # noqa: F811
+        seen = _pset(monkeypatch)
+        g = _gate(_judge(lab), "protected")
+        assert g["state"] == "pass", g["detail"]
+        assert seen == ["Lab"]
+        assert "1 protected interface(s) and 0 VLAN(s) on r2" in g["detail"]
+        assert "the committed NSOT export 0123456789ab" in g["detail"]
+
+    def test_a_protected_interface_the_replace_would_change_fails_naming_it_and_why(
+            self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch)
+        running = lab["captured"].replace("interface GigabitEthernet1\n",
+                                          "interface GigabitEthernet1\n description kept\n", 1)
+        assert running != lab["captured"]
+        j = _judge(lab, running=running)
+        g = _gate(j, "protected")
+        assert g["state"] == "fail" and g in j["failing"]
+        assert g["detail"].startswith(
+            "interface GigabitEthernet1 (it holds r2's primary IPv4 address) differs: "
+            "1 line(s) only in running, 0 only in the file"), g["detail"]
+
+    def test_a_printed_default_in_its_section_is_no_difference(self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch)
+        running = lab["captured"].replace("interface GigabitEthernet1\n",
+                                          "interface GigabitEthernet1\n no mop enabled\n", 1)
+        assert _gate(_judge(lab, running=running), "protected")["state"] == "pass"
+
+    def test_a_protected_vlan_only_running_holds_fails_naming_where(self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch, objects={"r2": {"interfaces": {},
+                                           "vlans": {"100": "VLAN 100 is tagged mercury-protected"}}})
+        assert _gate(_judge(lab), "protected")["state"] == "pass"
+        running = lab["captured"] + "vlan 100\n name management\n"
+        g = _gate(_judge(lab, running=running), "protected")
+        assert g["state"] == "fail"
+        assert ("vlan 100 (VLAN 100 is tagged mercury-protected) is in running and not in the "
+                "file") in g["detail"]
+
+    def test_an_unreadable_set_refuses_naming_why(self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch, state="unreadable", error="NetBox could not be read now")
+        g = _gate(_judge(lab), "protected")
+        assert g["state"] == "fail"
+        assert "could not be read (NetBox could not be read now)" in g["detail"]
+
+    def test_a_device_the_set_does_not_name_fails(self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch, objects={"r1": {"interfaces": {}, "vlans": {}}})
+        g = _gate(_judge(lab), "protected")
+        assert g["state"] == "fail" and "r2 is not among the protected set's devices" in g["detail"]
+
+    def test_a_network_not_netbox_s_passes_saying_so(self, lab, monkeypatch):  # noqa: F811
+        _pset(monkeypatch, state="none", source="Lab's devices come from 'local', not NetBox")
+        g = _gate(_judge(lab), "protected")
+        assert g["state"] == "pass"
+        assert g["detail"].startswith("Lab's devices come from 'local', not NetBox")
+
+
 class TestTheBinding:
     def test_the_fingerprint_binds_the_file_the_running_read_and_intent(self):
         base = RI.fingerprint("file", "running", "blob1")
@@ -250,7 +351,7 @@ class TestThePlan:
             def send_command(self, cmd, **kw):
                 sent.append(cmd)
                 return {"show running-config": lab["captured"], "show file systems": FS_XE,
-                        "show archive": ARCHIVE_OFF}[cmd]
+                        "show archive": ARCHIVE_OFF, f"ping {SERVER}": PING}[cmd]
 
         sessions = []
 
@@ -262,13 +363,41 @@ class TestThePlan:
         monkeypatch.setattr("modules.commands._usable_prompt", lambda conn: None)
         # The list's inventory, as the lab's (its row's address and account the capture's own).
         monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [_device(lab)])
+        # The responder's address, as the ZTP pool's option 150 derives it.
+        monkeypatch.setattr("modules.nsot.features.dhcp.ztp_server", lambda: SERVER)
         j = RI.plan("Lab", "r2")
         assert j["ok"], j
         assert j["failing"] == [], j["failing"]
         assert sessions == ["r2"]
-        assert sent == ["show running-config", "show file systems", "show archive"]
+        assert sent == ["show running-config", "show file systems", "show archive",
+                        f"ping {SERVER}"]
         from modules.readonly_commands import refusal
-        assert [refusal(c) for c in sent] == ["", "", ""]
+        assert [refusal(c) for c in sent] == ["", "", "", ""]
+
+    def test_no_responder_address_sends_no_ping_and_says_why(self, lab, monkeypatch):  # noqa: F811
+        from modules.nsot.features import FeatureIntentInvalid
+        sent = []
+
+        class Conn:
+            def send_command(self, cmd, **kw):
+                sent.append(cmd)
+                return {"show running-config": lab["captured"], "show file systems": FS_XE,
+                        "show archive": ARCHIVE_OFF}[cmd]
+
+        def none():
+            raise FeatureIntentInvalid("a pool with ztp: true needs Mercury's ZTP server "
+                                       "address, and the unit names none")
+
+        monkeypatch.setattr("modules.connection.with_temp_connection",
+                            lambda dev, func: func(Conn()))
+        monkeypatch.setattr("modules.commands._usable_prompt", lambda conn: None)
+        monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [_device(lab)])
+        monkeypatch.setattr("modules.nsot.features.dhcp.ztp_server", none)
+        j = RI.plan("Lab", "r2")
+        assert sent == ["show running-config", "show file systems", "show archive"]
+        g = _gate(j, "transfer")
+        assert g["state"] == "fail" and g["detail"] == (
+            "Restore intent needs Mercury's ZTP server address, and the unit names none")
 
     def test_a_device_not_in_the_list_is_refused(self, lab):  # noqa: F811
         j = RI.plan("Lab", "nope")

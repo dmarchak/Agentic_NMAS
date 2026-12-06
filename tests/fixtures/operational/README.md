@@ -64,3 +64,8 @@ Measured beside them: the ARP entries were all back at the first read after the 
 not enabled"); the vIOS-L2 switch with one, naming its next file (`<timestamp>` as the record
 holds it). Restore intent's preview reads it for whether the replace can
 run on the device's own timer (`restore_intent.archive_state`).
+
+`r2__ping_responder.txt`: the IOS-XE router's `ping` to Mercury's ZTP responder address, read
+by `scripts/nmas-capture-output` on 2026-12-06 05:45 UTC, the one edit the responder's address
+written as a documentation address (192.0.2.10). Restore intent's preview reads it for whether
+the device reaches the responder it fetches the file from.

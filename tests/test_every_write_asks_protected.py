@@ -51,6 +51,15 @@ GUARDED = {
     # `protected.ports_refusal`) before the differences are computed.
     ("modules/sdn/openflow_config.py", "_cli_apply"): (
         "_cli_plan", ("modules/sdn/openflow_templates.py", "render")),
+    # Restore intent (C4469): a replace changes every line it differs on, so its run (`apply`,
+    # the one function of its module sending through the held line) judges again under its
+    # hold first, and `judge` asks B (`_protected_gate`: every protected interface and VLAN
+    # the same in the file as in running). The scan reads module-level callers only: the
+    # replace probe (outside the product, onto the device's own running copy) and a Mercury
+    # file's delete (`ReplaceSession.delete_file`) send through it too, neither changing a
+    # protected kind.
+    ("modules/nsot/restore_intent.py", "send_wait"): (
+        "judge", ("modules/nsot/restore_intent.py", "_protected_gate")),
 }
 
 #: Sends that can change no protected kind (no interface, VLAN, prefix, address or flow), each
@@ -82,11 +91,12 @@ CHANGES_NO_PROTECTED_KIND = {
     # running configuration to its own file, and replaces running onto that copy, so the only
     # lines a replace changes are its own two documentation-address host lines (checked after
     # each replace against the running configuration read before; anything else is named).
-    ("scripts/nmas-replace-probe", "copy_target"): "a measured probe's copy of running to its "
-                                                   "own file on flash: no configuration changes",
-    ("scripts/nmas-replace-probe", "send_wait"): "a measured probe's replace onto the device's "
-                                                 "own running copy, and the delete of that "
-                                                 "file: only its own two host lines change",
+    # C4469: its sends moved with the code into Restore intent's module. Its replace's held
+    # line (`send_wait`) is GUARDED above, Restore's run asking B first; the copy stays here.
+    ("modules/nsot/restore_intent.py", "copy_to"): "a copy to a Mercury file on the device's "
+                                                   "own file system (running's, the rollback "
+                                                   "file, or Restore's file from Mercury's "
+                                                   "responder): no configuration changes",
     # The probe's one home since board R's R8: Credentials' Probe… and its command line both run
     # it (the declaration moved with the code, its words unchanged but for where it runs).
     ("modules/read_account_probe.py", "run"): "a measured probe, a person's confirmed "

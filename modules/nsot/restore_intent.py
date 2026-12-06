@@ -96,9 +96,27 @@ def _device(list_name: str, host: str):
     return next((d for d in _devices_of(list_name) if d.get("hostname") == host), None)
 
 
-def read_device(device: dict) -> dict:
-    """ONE session: the running configuration (`config_read.read`), then each of `READS`.
-    ``{"running", "file_systems", "archive"}``. Reads only, so it takes no hold."""
+def server() -> tuple:
+    """``(address, why not)``: the address the device fetches the file from, the host's one
+    IPv4 address on the interface the ZTP responder serves udp/69 on (`features.dhcp.ztp_server`,
+    the same derivation a ZTP pool's option 150 uses; never stored)."""
+    from modules.nsot.features import FeatureIntentInvalid
+    from modules.nsot.features.dhcp import ztp_server
+
+    try:
+        return ztp_server(), ""
+    except FeatureIntentInvalid as exc:
+        return "", str(exc).replace("a pool with ztp: true needs", "Restore intent needs")
+
+
+#: `ping`'s answer, both dialects: "Success rate is 100 percent (5/5)".
+_SUCCESS = re.compile(r"Success rate is (\d+) percent \((\d+)/(\d+)\)")
+
+
+def read_device(device: dict, address: str = "") -> dict:
+    """ONE session: the running configuration (`config_read.read`), then each of `READS`, and
+    `ping <address>` when the responder's *address* is known (whether the device reaches it).
+    ``{"running", "file_systems", "archive", "ping"}``. Reads only, so it takes no hold."""
     from modules import config_read
     from modules.connection import with_temp_connection
 
@@ -106,6 +124,7 @@ def read_device(device: dict) -> dict:
         out = {"running": config_read.read(conn, device.get("hostname", ""))}
         out["file_systems"] = conn.send_command("show file systems", **_READ) or ""
         out["archive"] = conn.send_command("show archive", **_READ) or ""
+        out["ping"] = (conn.send_command(f"ping {address}", **_READ) or "") if address else ""
         return out
 
     return with_temp_connection(device, read)
@@ -179,8 +198,10 @@ def _path_gate(host: str, text: str, running: str, mgmt_ip: str, username: str) 
                  f"{shown}, `line vty`, and the account Mercury signs in with")
 
 
-def _transfer_gate(host: str, mgmt_ip: str) -> dict:
-    """The device fetches the file from Mercury by TFTP, IPv4 only (C1245)."""
+def _transfer_gate(host: str, mgmt_ip: str, address: str, address_why: str,
+                   ping: str) -> dict:
+    """The device fetches the file from Mercury's responder by TFTP, IPv4 only (C1245): the
+    responder's *address* is known, and the device's `ping` to it answered."""
     name = "The file can reach it"
     try:
         family = ipaddress.ip_address((mgmt_ip or "").split("/")[0]).version
@@ -193,9 +214,23 @@ def _transfer_gate(host: str, mgmt_ip: str) -> dict:
             f"{host} is managed over IPv6 ({mgmt_ip}), and the device fetches the file by "
             "TFTP from Mercury over IPv4 only (C1245): Restore intent cannot serve a device "
             "managed over IPv6 yet"))
+    if not address:
+        return _gate("transfer", name, "fail", address_why or (
+            "Mercury's responder address is not known, so the device has nowhere to fetch "
+            "the file from"))
+    m = _SUCCESS.search(ping or "")
+    if not m:
+        return _gate("transfer", name, "fail", (
+            f"{host}'s `ping {address}` (Mercury's responder) gave no success rate, so whether "
+            "it reaches the responder is not known"))
+    if int(m.group(2)) == 0:
+        return _gate("transfer", name, "fail", (
+            f"{host} does not reach Mercury's responder at {address}: `ping {address}` "
+            f"answered {m.group(2)} of {m.group(3)}"))
     return _gate("transfer", name, "pass", (
-        f"{host} fetches the file from Mercury by TFTP over IPv4, served to {mgmt_ip} alone "
-        "while the restore holds it"))
+        f"{host} reaches Mercury's responder at {address} ({m.group(2)} of {m.group(3)} "
+        f"pings) and fetches the file by TFTP over IPv4, served only to {host}'s own "
+        "addresses while the restore holds it"))
 
 
 def _storage_gate(host: str, reads: dict, size: int, running: str) -> dict:
@@ -283,10 +318,90 @@ def _refused(host: str, why: str) -> dict:
     return {"ok": False, "host": host, "error": f"Not restored: {why}. Nothing was sent."}
 
 
-def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool = False) -> dict:
+def _section(config: str, header_of, platform: str) -> list:
+    """The children of the top-level section *header_of* picks (a header test), each
+    canonicalised (`ifnames.canonicalise_line`), the defaults an image prints and those it
+    never prints left out (`platform_defaults.printed` and `hidden`, as the deploy plan
+    compares); ``None`` when no section is picked."""
+    from modules.nsot import ifnames, platform_defaults
+    from modules.nsot.removal import _chains
+
+    out, found = [], False
+    for line, chain in _chains(config):
+        if not chain:
+            found = found or header_of(line.strip())
+            continue
+        if not header_of(chain[0].strip()):
+            continue
+        if platform_defaults.printed(" > ".join(chain), line, platform) \
+                or platform_defaults.hidden(chain, line):
+            continue
+        out.append(ifnames.canonicalise_line(line.strip()))
+    return out if found else None
+
+
+def _protected_gate(list_name: str, host: str, running: str, text: str, platform: str) -> dict:
+    """B, the protected set (`modules/protected.py`), asked of a whole replace: every interface
+    and VLAN protected on *host* (`protected.for_network`'s objects) has the same section in
+    the file as in running, printed defaults aside, so the replace changes none of them. A set
+    that cannot be read refuses; a network whose devices are not NetBox's has no protected
+    objects (said), its management path the check above."""
+    from modules import protected
+    from modules.nsot import ifnames
+
+    name = "Nothing protected changes"
+    pset = protected.for_network(list_name)
+    if pset.get("state") == "none":
+        return _gate("protected", name, "pass", (
+            f"{pset.get('source') or 'no protected objects are derived'}; the management path "
+            "is checked above"))
+    if pset.get("state") != "ok":
+        return _gate("protected", name, "fail", (
+            f"the protected set could not be read ({pset.get('error') or 'no reason given'}), "
+            "and an unreadable set refuses every write it guards"))
+    objects = (pset.get("objects") or {}).get(host)
+    if objects is None:
+        return _gate("protected", name, "fail", (
+            f"{host} is not among the protected set's devices ({pset.get('source')}), so what "
+            "is protected on it cannot be judged"))
+    checks = [(f"interface {i}", why, lambda h, i=i: h.startswith("interface ")
+               and ifnames.same_interface(h.split(None, 1)[1], i))
+              for i, why in objects.get("interfaces", {}).items()]
+    for vid, why in objects.get("vlans", {}).items():
+        checks.append((f"vlan {vid}", why, lambda h, v=vid: h == f"vlan {v}"))
+        checks.append((f"interface Vlan{vid}", why, lambda h, v=vid: h.startswith("interface ")
+                       and ifnames.same_interface(h.split(None, 1)[1], f"Vlan{v}")))
+    problems = []
+    for header, why, pick in checks:
+        have, got = _section(running, pick, platform), _section(text, pick, platform)
+        if have == got:
+            continue
+        if have is None or got is None:
+            where = "running" if got is None else "the file"
+            problems.append(f"{header} ({why}) is in {where} and not in "
+                            f"{'the file' if got is None else 'running'}")
+            continue
+        gone = [x for x in have if x not in got]
+        added = [x for x in got if x not in have]
+        problems.append(f"{header} ({why}) differs: {len(gone)} line(s) only in running, "
+                        f"{len(added)} only in the file" + ("" if gone or added
+                                                           else ", the order changed"))
+    if problems:
+        return _gate("protected", name, "fail", "; ".join(problems) + (
+            ". No write may change a protected object (B), and a replace changes every line "
+            "it differs on"))
+    return _gate("protected", name, "pass", (
+        f"{len(objects.get('interfaces', {}))} protected interface(s) and "
+        f"{len(objects.get('vlans', {}))} VLAN(s) on {host}, each the same in the file "
+        f"({pset.get('source')})"))
+
+
+def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool = False,
+          address: str = "", address_why: str = "") -> dict:
     """The preview from *reads*: the file, the difference, the gates, the steps and the
     fingerprint; or a refusal (``{"ok": False, "error"}``) when there is no file to judge.
-    *holding*: the apply judging under its own hold. Writes nothing."""
+    *holding*: the apply judging under its own hold. *address*: Mercury's responder address
+    (`server`), or "" with *address_why*. Writes nothing."""
     from modules import redact
     from modules.inventory import management
     from modules.nsot import device_ops, intent_edit
@@ -320,7 +435,8 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     mgmt_ip = str(device.get("ip") or "")
     gates.append(_path_gate(host, text, running, mgmt_ip, str(device.get("username") or "")))
     gates.append(_accounts_gate(host, text, running))
-    gates.append(_transfer_gate(host, mgmt_ip))
+    gates.append(_protected_gate(list_name, host, running, text, platform))
+    gates.append(_transfer_gate(host, mgmt_ip, address, address_why, reads.get("ping") or ""))
     gates.append(_storage_gate(host, reads, len(text.encode("utf-8")), running))
     gates.append(_archive_gate(host, reads))
     busy = "" if holding else device_ops.busy_text(list_name, host)
@@ -335,26 +451,281 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
             "at_intent": difference["state"] == "match", "difference": difference,
             "file": redact.redact_text(text), "file_name": f"{fs}{intent_file}",
             "timed": archive_state(reads.get("archive")) == "on",
-            "steps": steps(fs, intent_file, before_file),
+            "steps": steps(fs, intent_file, before_file, address,
+                           timed=archive_state(reads.get("archive")) == "on"),
             "fingerprint": key, "bound": _bound(text, running, base)}
 
 
-def steps(fs: str, intent_file: str, before_file: str) -> list:
-    """Every step in order, each device command exact (board E's "In order")."""
+def steps(fs: str, intent_file: str, before_file: str, address: str = "", *,
+          timed: bool = False) -> list:
+    """Every step in order, each device command exact as `apply` sends it (board E's "In
+    order")."""
     return [
-        "Hold the device; read its running configuration again and compare it with this "
-        "preview's; if it moved, stop with nothing sent.",
+        "Hold the device; read its running configuration again and judge it again; if what "
+        "this preview binds moved, or a check fails, stop with nothing sent.",
         f"copy running-config {fs}{before_file}: the rollback file, read back by dir.",
-        f"copy tftp://<Mercury>/{intent_file} {fs}: the device fetches the file, served to its "
-        "address alone while it is held; its size checked.",
-        f"configure replace {fs}{intent_file} list force: what it lists as removed and added "
-        "is compared with this preview.",
+        f"copy tftp://{address or '<Mercury>'}/{intent_file} {fs}{intent_file}: the device "
+        "fetches the file, served only to its own addresses while it is held; its size "
+        "checked.",
+        replace_line(fs, intent_file, timed) + (
+            f": the device puts itself back after {TIMER_MINUTES} minutes unless confirmed."
+            if timed else ": no timer puts it back; Mercury's rollback below does."),
         "Read it again on a new session, its host key compared, and compare it with its "
-        "intent: at intent, or roll back.",
-        f"To roll back: configure replace {fs}{before_file} list force, then say what it "
+        "intent: at intent" + (" and `configure confirm` there" if timed else "")
+        + ", or roll back.",
+        f"To roll back: {replace_line(fs, before_file)}, then read back and say what it "
         "achieved.",
         "Record: the receipt, a new saved config, and both files removed from the device.",
     ]
+
+
+# ── serving the file (slice 2's serving rule, the design's "Slice 2's serving rule") ─────────
+
+#: The file name a device asks the responder for: the fingerprint the person confirmed.
+SERVED_FILE = re.compile(r"mercury-intent-([0-9a-f]{16})\.cfg")
+#: An interface's IPv4 address line (primary or secondary), under an `interface` header.
+_IPV4_LINE = re.compile(r"^ ip address (\d{1,3}(?:\.\d{1,3}){3}) \d{1,3}(?:\.\d{1,3}){3}"
+                        r"(?: secondary)?\s*$")
+
+
+def hold_detail(key: str) -> str:
+    """The hold's detail while the restore with fingerprint *key* holds the device: what the
+    responder's gate compares (one home for the words)."""
+    return f"fingerprint {key}"
+
+
+def file_hash(text: str) -> str:
+    """The whole SHA-256 of the file as served (the confirm's own hash is its first 16)."""
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
+
+
+def addresses(running: str) -> list:
+    """Every IPv4 address an interface holds in *running* (primary and secondary), sorted: the
+    addresses the device may fetch the file from (measured 2026-12-06: the IOS-XE router
+    reached the responder through a data interface, not its management one)."""
+    out, interface = set(), False
+    for raw in (running or "").splitlines():
+        if raw and not raw[0].isspace():
+            interface = raw.startswith("interface ")
+            continue
+        m = _IPV4_LINE.match(raw.rstrip())
+        if interface and m:
+            out.add(str(ipaddress.IPv4Address(m.group(1))))
+    return sorted(out, key=ipaddress.IPv4Address)
+
+
+def _serving_dir() -> str:
+    from modules import config
+    return os.path.join(config.DATA_DIR, "restore-serving")
+
+
+def _serving_path(list_name: str, host: str) -> str:
+    from modules.nsot.device_ops import _list_key, _safe
+    return os.path.join(_serving_dir(), f"{_list_key(list_name)}__{_safe(host)}.json")
+
+
+def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list) -> str:
+    """Write the serving record the responder's gate reads (owner-only, atomic): the list, the
+    device, the fingerprint *key*, the confirmed file's *sha256*, and the *peers* it may be
+    served to. Holds no secret: a hash and addresses. Returns its path."""
+    from modules import config
+    from modules.filestore import write_atomic
+
+    path = _serving_path(list_name, host)
+    config.secure_dir(os.path.dirname(path))
+    write_atomic(path, json.dumps({"list": list_name, "device": host, "fingerprint": key,
+                                   "sha256": sha256, "peers": sorted(peers)}, sort_keys=True))
+    return path
+
+
+def close_serving(list_name: str, host: str) -> None:
+    """Remove the serving record, if there is one: the file is served no more."""
+    try:
+        os.unlink(_serving_path(list_name, host))
+    except FileNotFoundError:
+        pass
+
+
+def serving_records() -> list:
+    """Every serving record, each a dict; one that cannot be read is ``{"_unread": why}``."""
+    folder = _serving_dir()
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".json"))
+    except FileNotFoundError:
+        return []
+    out = []
+    for name in names:
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                got = json.load(fh)
+            out.append(got if isinstance(got, dict) else {"_unread": f"{name} is not an object"})
+        except (OSError, ValueError) as exc:
+            out.append({"_unread": f"{name} could not be read: {exc}"})
+    return out
+
+
+def render_for_serving(list_name: str, host: str) -> dict:
+    """The file as served: ``{"text", "why"}``, rendered now by the one render
+    (`intent_match.intended_config`), the platform the list's inventory gives the device.
+    IN MEMORY ONLY: the responder hashes it, compares and sends it, never stores it."""
+    from modules.nsot.intent_match import intended_config
+
+    device = _device(list_name, host)
+    if device is None:
+        return {"text": None, "why": f"{host} is not in {list_name}'s inventory"}
+    got = intended_config(_repo(list_name), list_name, host, device.get("platform") or "")
+    return {"text": got.get("text"), "why": got.get("why") or ""}
+
+
+# ── the replace's session: the probe's, moved here (one code path, the design's slice 2) ──────
+
+#: The longest a replace's answer is waited for (the probe's measurement: 54.4 s for a timed
+#: replace on the vIOS-L2 switch, so about 5.5 times it).
+REPLACE_READ_S = 300
+#: A `dir` answer's entry line, its last word the name; a listing at all; a copy that ended.
+_DIR_ENTRY = re.compile(r"^\s*\d+\s+[-dlrwx]{4,}\s.*\s(\S+)\s*$", re.M)
+_LISTING = re.compile(r"Directory of|bytes total", re.I)
+_COPIED = re.compile(r"\bbytes copied\b", re.I)
+#: The only names Mercury writes onto a device's file system: its own, never startup's.
+MERCURY_FILE = re.compile(r"mercury-[a-z]+(?:-[a-z]+)*(?:-[0-9a-f]{16})?\.cfg")
+#: A prompt the copy may meet that is never answered: Ctrl-C, and the step stops.
+_UNEXPECTED = re.compile(r"\?\s*$|\[confirm\]|\[yes/no\]", re.I)
+
+
+def dir_names(text: str):
+    """The file names a ``dir`` answer lists, or None when the answer is no listing."""
+    if not _LISTING.search(text or ""):
+        return None
+    return sorted(set(_DIR_ENTRY.findall(text)))
+
+
+def _bounce():
+    from modules.heal import bounce
+    return bounce
+
+
+def send_wait(session, conn, line: str, seconds: int = REPLACE_READ_S) -> tuple:
+    """``(answer, lost, seconds taken)``: ONE line on *session*'s device, held, read until the
+    device's prompt returns (a replace answers over seconds, with pauses a timed read would
+    cut). Restore's run sends its replaces through it after `judge` (B asked by
+    `_protected_gate`); the probe's replace and a Mercury file's delete use it too."""
+    from modules.nsot import device_ops
+
+    _bounce().assert_no_save([line])
+    with device_ops.hold(session.network, session.host, session.operation, session.actor,
+                         detail=session.detail, ip=session.device.get("ip", "")):
+        t = session.clock()
+        session._sent([line])
+        try:
+            prompt = re.escape(conn.find_prompt().strip())
+            # C4466: on the switch's first run both timed replaces answered only a prompt
+            # in 0.1 s, the untimed one its whole listing in 21.7 s: a prompt already in
+            # the channel can end the read before the device answers. So the channel is
+            # emptied first, and the read starts after the line's own echo.
+            conn.clear_buffer()
+            got = conn.send_command(line, expect_string=prompt, read_timeout=seconds,
+                                    strip_prompt=False, strip_command=False,
+                                    cmd_verify=True) or ""
+            return got, "", round(session.clock() - t, 1)
+        except Exception as exc:                      # noqa: BLE001 (recorded)
+            return "", f"{type(exc).__name__}: {exc}", round(session.clock() - t, 1)
+
+
+#: A copy's byte count, both forms a device prints: "[OK - 4512 bytes]", "4512 bytes copied".
+_BYTES = re.compile(r"\[OK - (\d+) bytes\]|\b(\d+) bytes copied\b", re.I)
+#: What a copy may come from: running, or Mercury's responder by IPv4 (C1245) and a Mercury
+#: file's name.
+_SOURCE = re.compile(r"running-config|tftp://\d{1,3}(?:\.\d{1,3}){3}/(\S+)")
+
+
+def copied_bytes(text: str):
+    """The byte count a copy printed last, or None."""
+    found = [int(a or b) for a, b in _BYTES.findall(text or "")]
+    return found[-1] if found else None
+
+
+class ReplaceSession(_bounce().Session):
+    """The bounce's session (its held send, its masked reads, its record) with a replace's own
+    sends: a copy to a Mercury file (`copy_to`: running's, or the file from Mercury's
+    responder), a file deleted (`delete_file`); a line read to its prompt is `send_wait`. The
+    replace probe's run and Restore intent's apply both use it."""
+
+    def _sent(self, lines: list) -> None:
+        bounce = _bounce()
+        self.rec["sent"].append({"at": bounce.utc(self.clock()),
+                                 "lines": [self.mask(x) for x in lines]})
+
+    def errors(self, text: str) -> list:
+        return [self.mask(x) for x in _bounce().device_errors(text)]
+
+    def copy_running(self, conn, fs: str, name: str) -> dict:
+        """The running configuration copied to *fs* *name* (`copy_to`)."""
+        return self.copy_to(conn, "running-config", fs, name)
+
+    def copy_to(self, conn, source: str, fs: str, name: str) -> dict:
+        """*source* (running, or a Mercury file on Mercury's responder) copied to *fs* *name*:
+        send, read, decide (a ``Destination filename`` prompt is answered with the name it
+        offers, nothing else; any other prompt, before or after, gets Ctrl-C), then the file
+        read back by ``dir``. ``{"answer", "error", "bytes"}`` (*bytes* the count the copy
+        printed, or None); only a Mercury file name (`MERCURY_FILE`), never startup, and a
+        source of `_SOURCE`'s shape, each refused before anything is sent."""
+        from modules.nsot import device_ops
+
+        line = f"copy {source} {fs}{name}"
+        src = _SOURCE.fullmatch(source or "")
+        if not MERCURY_FILE.fullmatch(name or "") or "startup" in line or not src or (
+                src.group(1) is not None and not MERCURY_FILE.fullmatch(src.group(1))):
+            raise _bounce().SaveRefused(f"{line}: only a Mercury file is copied to, from "
+                                        "running or Mercury's responder")
+        with device_ops.hold(self.network, self.host, self.operation, self.actor,
+                             detail=self.detail, ip=self.device.get("ip", "")):
+            self._sent([line])
+            try:
+                got = conn.send_command_timing(line, strip_prompt=False, strip_command=False,
+                                               read_timeout=60, last_read=2.0,
+                                               cmd_verify=False) or ""
+                if re.search(r"Destination filename \[" + re.escape(name) + r"\]\?\s*$", got):
+                    self._sent(["(Enter)"])
+                    more = conn.send_command_timing("\n", strip_prompt=False,
+                                                    strip_command=False, read_timeout=60,
+                                                    last_read=2.0, cmd_verify=False) or ""
+                    got += more
+                    if _UNEXPECTED.search(more):
+                        conn.write_channel("\x03")
+                        return {"answer": self.mask(got), "error": "an unexpected prompt "
+                            "after the filename's answer", "bytes": None}
+                elif _UNEXPECTED.search(got):
+                    # A prompt not asked for is never answered: Ctrl-C, and the run stops.
+                    conn.write_channel("\x03")
+                    return {"answer": self.mask(got), "error": "an unexpected prompt",
+                            "bytes": None}
+                elif not _COPIED.search(got):
+                    # Neither the filename's prompt nor a copy done: nothing more is typed into
+                    # a session that may still be asking (send, read, decide).
+                    conn.write_channel("\x03")
+                    return {"answer": self.mask(got), "error": "no decisive answer to the copy "
+                            "(neither its filename prompt nor bytes copied)", "bytes": None}
+            except Exception as exc:                  # noqa: BLE001
+                return {"answer": "", "error": self.mask(f"{type(exc).__name__}: {exc}"),
+                        "bytes": None}
+        errors = self.errors(got)
+        names = dir_names(self.read(conn, f"dir {fs}"))
+        if not errors and (names is None or name not in names):
+            errors = [f"{name} is not on {fs} after the copy (" + (
+                "the dir read was no listing" if names is None else "dir lists it not") + ")"]
+        return {"answer": self.mask(got), "error": "; ".join(errors),
+                "bytes": copied_bytes(got)}
+
+    def delete_file(self, conn, fs: str, name: str) -> dict:
+        """``delete /force`` of a Mercury file, then ``dir``: ``{"sent", "answer", "lost",
+        "gone", "names_after"}``, *gone* None when the read was no listing."""
+        if not MERCURY_FILE.fullmatch(name or ""):
+            raise _bounce().SaveRefused(f"delete {fs}{name}: only a Mercury file is deleted")
+        line = f"delete /force {fs}{name}"
+        answer, lost, _s = send_wait(self, conn, line, 60)
+        names = dir_names(self.read(conn, f"dir {fs}"))
+        return {"sent": line, "answer": self.mask(answer), "lost": self.mask(lost),
+                "gone": None if names is None else name not in names, "names_after": names}
 
 
 def plan(list_name: str, host: str) -> dict:
@@ -362,8 +733,289 @@ def plan(list_name: str, host: str) -> dict:
     device = _device(list_name, host)
     if device is None:
         return _refused(host, f"{host} is not in {list_name}'s inventory")
+    address, why = server()
     try:
-        reads = read_device(device)
+        reads = read_device(device, address)
     except Exception as exc:                          # noqa: BLE001 (said on the card)
         return _refused(host, f"{host} could not be read: {type(exc).__name__}: {exc}")
-    return judge(list_name, host, device, reads)
+    return judge(list_name, host, device, reads, address=address, address_why=why)
+
+
+# ── the run (slice 2): the device write ────────────────────────────────────────────────────
+
+#: A timed replace's timer, in the whole minutes the device counts: about 2.5 times the replace
+#: and the new session's read after it (the router's timed replace took 54.4 s, C4466, and a
+#: session opened and running read about 20 s more: 75 s, so 187 s), rounded up.
+TIMER_MINUTES = 4
+
+#: The run's results, each a state a person acts on (the receipt's outcome beside it).
+RESULTS = {
+    "restored": "at intent, verified on a new session",
+    "not restored": "stopped before the replace: nothing in its configuration changed",
+    "rolled back": "not at intent after the replace, and put back as it was",
+    "NOT rolled back": "not at intent after the replace, and NOT put back as it was",
+    "unverified": "replaced, and no session opened after it to verify",
+}
+
+
+def replace_line(fs: str, name: str, timed: bool = False) -> str:
+    """The replace onto a Mercury file, timed by `TIMER_MINUTES` where the device keeps an
+    archive; ValueError for any other name."""
+    if not MERCURY_FILE.fullmatch(name or ""):
+        raise ValueError(f"{name!r} is not a Mercury file: only one is replaced onto")
+    return f"configure replace {fs}{name} list force" + (
+        f" time {TIMER_MINUTES}" if timed else "")
+
+
+def _verify(sess, list_name: str, host: str, platform: str, timed: bool) -> dict:
+    """On a NEW session (its host key compared, as every session's is before a credential
+    goes): the running configuration read and compared with intent (`intent_match`, the
+    deploy plan's comparison); at intent and timed, ``configure confirm`` there and the timer
+    read gone. ``{"opened", "state", "why", "running", "confirmed"}``."""
+    from modules import config_read
+    from modules.heal.bounce import ROLLBACK_READ, _close, rollback_pending
+    from modules.nsot.intent_match import intent_match, words
+
+    out = {"opened": False, "state": "", "why": "", "running": "", "confirmed": None}
+    try:
+        conn = sess.open()
+    except Exception as exc:                          # noqa: BLE001 (the result says it)
+        out["why"] = sess.mask(f"no session opened: {type(exc).__name__}: {exc}")
+        return out
+    out["opened"] = True
+    try:
+        out["running"] = config_read.read(conn, host)
+        got = intent_match(_repo(list_name), list_name, host, out["running"], platform)
+        out.update(state=got["state"], why=sess.mask(words(got)))
+        if got["state"] == "match" and timed:
+            answer, lost = sess.send(conn, ["configure confirm"])
+            pending = rollback_pending(sess.read(conn, ROLLBACK_READ))
+            out["confirmed"] = not lost and not pending and not sess.errors(answer)
+            if not out["confirmed"]:
+                out["why"] = sess.mask("`configure confirm` did not clear the timer: " + (
+                    lost or "; ".join(sess.errors(answer)) or "a rollback is still pending"))
+    except Exception as exc:                          # noqa: BLE001 (the result says it)
+        out.update(state=out["state"] or "unknown",
+                   why=sess.mask(f"the read after the replace failed: "
+                                 f"{type(exc).__name__}: {exc}"))
+    finally:
+        _close(conn)
+    return out
+
+
+def _tidy(sess, fs: str, names: list) -> list:
+    """Each Mercury file the run wrote, deleted on a session of its own; what each achieved."""
+    from modules.heal.bounce import _close
+
+    if not names:
+        return []
+    try:
+        conn = sess.open()
+    except Exception as exc:                          # noqa: BLE001 (said in the record)
+        return [{"file": n, "gone": None, "why": sess.mask(f"no session opened: {exc}")}
+                for n in names]
+    try:
+        return [{"file": n, **{k: v for k, v in sess.delete_file(conn, fs, n).items()
+                               if k in ("gone", "lost")}} for n in names]
+    finally:
+        _close(conn)
+
+
+def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> None:
+    """The receipt (`receipts.rows_for`, one row) and, at intent, the new saved config
+    (`save_golden`, one commit); each one's answer into *out*, a failure said, never raised."""
+    from modules.nsot import receipts
+    from modules.nsot.repo import GoldenItem, save_golden
+
+    golden = {}
+    if out["result"] == "restored":
+        try:
+            saved = save_golden(list_name, [GoldenItem(
+                host, out["verify"]["running"], str(device.get("ip") or ""),
+                netbox_id=device.get("_netbox_id"), device_uid=device.get("device_uid", ""))],
+                source="restore_intent", actor=actor, allow_new=False,
+                message=f"restore intent: {host} replaced by its intent "
+                        f"({out['fingerprint']})")
+            out["golden"] = {"ok": bool(saved.get("ok")), "commit": saved.get("commit", ""),
+                             "error": saved.get("error", "")}
+            if saved.get("ok") and saved.get("commit"):
+                golden = {"devices": [host], "commit": saved["commit"]}
+        except Exception as exc:                      # noqa: BLE001 (said in the result)
+            out["golden"] = {"ok": False, "commit": "", "error": f"{type(exc).__name__}: {exc}"}
+    rb = out["rollback"]
+    result = {"device": host, "outcome": "deployed" if out["result"] == "restored" else "failed",
+              "stage": out["stage"], "reason": out["words"], "commands": out["program"],
+              "program_hash": out["fingerprint"], "verify": {"state": out["verify"]["state"]},
+              "rolled_back": rb["performed"],
+              "rollback_outcome": {"state": rb["state"], "detail": rb["detail"]},
+              "rollback_commands": rb["commands"]}
+    try:
+        rows = receipts.rows_for({"results": [result], "golden": golden}, list_name=list_name,
+                                 action=KIND, actor=actor, actor_kind="person",
+                                 command_hashes={host: out["fingerprint"]})
+        got = receipts.write(list_name, rows)
+        out["receipt"] = {"id": rows[0]["id"] if rows else "", "written": bool(got.get("ok")),
+                          "error": str(got.get("error") or "")}
+    except Exception as exc:                          # noqa: BLE001 (said in the result)
+        out["receipt"] = {"id": "", "written": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def apply(list_name: str, host: str, confirmed: str, actor: str, *, acknowledged: bool = False,
+          opener=None, clock=None) -> dict:
+    """Restore intent's run: ONE decision, confirmed by *confirmed* (`judge`'s fingerprint) as
+    *actor*. Held for the whole run (`hold_detail`, so the responder serves only this file):
+    read again and judged again (B asked by `_protected_gate`), refused unless the fingerprint
+    is the confirmed one, nothing fails, and each acknowledgement was given (*acknowledged*);
+    the rollback file (running copied to the device's file system); the file fetched from
+    Mercury's responder, served only through its gate while this run holds the device, its
+    size checked; the replace (timed where the device keeps an archive); verify on a new
+    session (`_verify`), at intent or rolled back by replacing the rollback file, then read
+    back; recorded (`_record`); both files deleted (`_tidy`). A refusal before anything is sent
+    is ``{"ok": False, "error"}``; a run is ``{"ok", "result", "words", ...}``, *result* one of
+    `RESULTS`."""
+    from modules import config_read, redact
+    from modules.nsot import roundtrip
+    from modules.heal.bounce import ROLLBACK_READ, _close, rollback_pending
+    from modules.nsot import device_ops
+
+    device = _device(list_name, host)
+    if device is None:
+        return _refused(host, f"{host} is not in {list_name}'s inventory")
+    address, address_why = server()
+    try:
+        with device_ops.hold(list_name, host, KIND, actor, detail=hold_detail(confirmed),
+                             ip=str(device.get("ip") or "")):
+            try:
+                reads = read_device(device, address)
+            except Exception as exc:                  # noqa: BLE001 (refused, nothing sent)
+                return _refused(host, f"{host} could not be read again: "
+                                      f"{type(exc).__name__}: {exc}")
+            j = judge(list_name, host, device, reads, holding=True, address=address,
+                      address_why=address_why)
+            if not j.get("ok"):
+                return j
+            if j["fingerprint"] != confirmed:
+                return _refused(host, (
+                    f"what was confirmed (fingerprint {confirmed}) is not what is there now "
+                    f"({j['fingerprint']}): the file, {host}'s running configuration or its "
+                    "intent moved since the preview. Preview it again"))
+            if j["failing"]:
+                return _refused(host, "; ".join(f"{g['name']}: {g['detail']}"
+                                                for g in j["failing"]))
+            unacked = [g for g in j["gates"] if g["state"] == "ack"]
+            if unacked and not acknowledged:
+                return _refused(host, "not acknowledged: " + "; ".join(
+                    f"{g['name']}: {g['detail']}" for g in unacked))
+            text = render_for_serving(list_name, host).get("text") or ""
+            if _h(text)[:12] != j["bound"]["file"]:
+                return _refused(host, (f"the file rendered now ({_h(text)[:12]}) is not the "
+                                       f"one judged ({j['bound']['file']})"))
+            fs, timed, running = file_system(reads["file_systems"]), j["timed"], reads["running"]
+            intent_file = INTENT_FILE.format(key=confirmed)
+            before_file = BEFORE_FILE.format(key=confirmed)
+            sess = ReplaceSession(list_name, device, "", actor, redact.known_secret_values(),
+                                  operation=KIND, detail=hold_detail(confirmed),
+                                  label="Restore intent", opener=opener, clock=clock)
+            out = {"ok": False, "host": host, "list": list_name, "fingerprint": confirmed,
+                   "result": "not restored", "words": "", "stage": "", "sent": False,
+                   "timed": timed, "program": [replace_line(fs, intent_file, timed)],
+                   "fetch": {}, "replace": {}, "verify": {"state": "", "running": ""},
+                   "rollback": {"performed": False, "state": "", "detail": "",
+                                "commands": []},
+                   "files": [], "receipt": {}, "golden": {}, "steps": sess.rec["steps"]}
+            written = []
+            try:
+                conn = sess.open()
+            except Exception as exc:                  # noqa: BLE001 (refused, nothing sent)
+                return _refused(host, f"no session opened: {type(exc).__name__}: {exc}")
+            try:
+                out["stage"] = "rollback file"
+                sess.step("the rollback file")
+                written.append(before_file)
+                got = sess.copy_running(conn, fs, before_file)
+                if got["error"]:
+                    out["words"] = (f"the rollback file was not written ({got['error']}): "
+                                    "nothing was replaced")
+                else:
+                    out["stage"] = "fetch"
+                    sess.step("the fetch")
+                    written.append(intent_file)
+                    open_serving(list_name, host, confirmed, file_hash(text),
+                                 addresses(running))
+                    try:
+                        got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs,
+                                           intent_file)
+                    finally:
+                        close_serving(list_name, host)
+                    size = len(text.encode("utf-8"))
+                    out["fetch"] = {"bytes": got["bytes"], "size": size, "error": got["error"]}
+                    if got["error"] or got["bytes"] != size:
+                        out["words"] = ("the file was not fetched whole (" + (
+                            got["error"] or f"the copy printed {got['bytes']} bytes, the file "
+                                            f"is {size}") + "): nothing was replaced")
+                    else:
+                        out["stage"] = "replace"
+                        sess.step("the replace")
+                        out["sent"] = True
+                        answer, lost, took = send_wait(sess, conn, out["program"][0])
+                        out["replace"] = {"answer": sess.mask(answer)[-4000:],
+                                          "lost": sess.mask(lost), "seconds": took,
+                                          "errors": sess.errors(answer)}
+            finally:
+                _close(conn)
+            if not out["sent"]:
+                out["files"] = _tidy(sess, fs, written)
+                _record(list_name, host, device, actor, out)
+                return out
+            out["stage"] = "verify"
+            sess.step("verify on a new session")
+            v = _verify(sess, list_name, host, j["platform"], timed)
+            out["verify"] = v
+            if v["state"] == "match" and (not timed or v["confirmed"]):
+                out["result"], out["ok"] = "restored", True
+                out["words"] = f"{host} is at intent, verified on a new session" + (
+                    ", the timer confirmed" if timed else "")
+            elif not v["opened"] and not timed:
+                out["result"] = "unverified"
+                out["words"] = (f"replaced, and {v['why']}: whether {host} is at intent, or "
+                                "reachable, is not known")
+            else:
+                out["stage"] = "rollback"
+                sess.step("roll back")
+                rb = out["rollback"]
+                rb["performed"] = True
+                rb["commands"] = [replace_line(fs, before_file)]
+                why = v["why"] or f"the read after the replace is {v['state']}"
+                try:
+                    conn = sess.open()
+                except Exception as exc:              # noqa: BLE001 (the result says it)
+                    rb.update(state="not run", detail=sess.mask(
+                        f"no session opened to roll back: {type(exc).__name__}: {exc}" + (
+                            f"; the device's own timer puts it back {TIMER_MINUTES} minute(s) "
+                            "after the replace" if timed else "")))
+                else:
+                    try:
+                        answer, lost, _s = send_wait(sess, conn, rb["commands"][0])
+                        if rollback_pending(sess.read(conn, ROLLBACK_READ)):
+                            sess.send(conn, ["configure confirm"])
+                        eq = roundtrip.configs_equivalent(running, config_read.read(conn, host))
+                        rb.update(state="restored" if eq["equal"] else "partial", detail=(
+                            "equal to the configuration before" if eq["equal"] else sess.mask(
+                                f"{len(eq['only_left'])} line(s) of the configuration before "
+                                f"missing, {len(eq['only_right'])} added")
+                            + (f"; {lost}" if lost else "")))
+                    except Exception as exc:          # noqa: BLE001 (the result says it)
+                        rb.update(state="unknown", detail=sess.mask(
+                            f"the rollback's read failed: {type(exc).__name__}: {exc}"))
+                    finally:
+                        _close(conn)
+                done = rb["state"] == "restored"
+                out["result"] = "rolled back" if done else "NOT rolled back"
+                out["words"] = f"{why}; rolled back: {rb['detail']}"
+            out["files"] = _tidy(sess, fs, written)
+            _record(list_name, host, device, actor, out)
+            return out
+    except device_ops.DeviceBusy as exc:
+        return _refused(host, f"{host} could not be held: {exc}")
+    except device_ops.HoldsUnreadable as exc:
+        return _refused(host, f"{host}'s hold could not be read: {exc}")
