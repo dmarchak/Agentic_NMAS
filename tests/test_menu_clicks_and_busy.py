@@ -98,6 +98,13 @@ class TestC399:
                 for attempt in range(3):
                     release.clear()
                     b.go("about:blank")
+                    # C4254 (CI #2488, attempt 2): the page still held about:blank at the
+                    # timeout, readyState complete, no body: the navigation to the device page
+                    # never committed. With page_load "none" each `go` returns at once, so the
+                    # blank and the device page were two navigations in flight together. The
+                    # blank is committed first, so only one is ever in flight.
+                    b.wait_for("return location.href === 'about:blank' && "
+                               "document.readyState === 'complete'", browser.REQUESTS_SECONDS)
                     b.go(srv.url(f"/v2/device/r2?cold={attempt}"))
                     # The button of THIS attempt's page (C1469): with page_load "none", `go`
                     # returns before the navigation commits, and the previous attempt's page,
