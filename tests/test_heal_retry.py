@@ -315,3 +315,47 @@ class TestDaily:
         assert soon["retried"] == [], soon
         due = retry.run(NET, "daily", instance="d1", now=T0 + retry.DAY_S, decide_now=False)
         assert due["retried"] == [iid], due
+
+
+class TestTheThread:
+    """C4464: the thread `run_soon` starts outlived the test that switched Auto on and wrote
+    ``heal/incidents.json`` into the next test's store (CI #2487; C4252 before it), so the
+    suite stands it in for every test (tests/conftest.py, `_no_retry_thread_by_default`)."""
+
+    def test_switching_auto_on_in_a_test_starts_no_retry_thread(self, lab, monkeypatch):  # noqa: F811
+        import threading
+
+        started, real = [], threading.Thread.start
+
+        def start(thread):
+            started.append(thread.name)
+            return real(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", start)
+        confirm(NET, now=T0 - 60, heal_mode="auto")
+        assert not [n for n in started if n.startswith("heal-retry-")], (
+            f"switching Auto on in a test started {started}: a thread that outlives its test "
+            "writes into the next test's store")
+
+    @pytest.mark.real_retry_thread
+    def test_run_soon_runs_the_pass_on_its_own_named_thread_and_logs_a_failure(
+            self, monkeypatch, caplog):
+        import threading
+
+        ran, go = [], threading.Event()
+
+        def run(network, trigger, **kw):
+            ran.append((network, trigger, kw, threading.current_thread().name))
+            go.set()
+            raise RuntimeError("the pass failed")
+
+        monkeypatch.setattr(retry, "run", run)
+        with caplog.at_level("ERROR", logger=retry.log.name):
+            retry.run_soon(NET, "switched_on", instance="i1", by="a@example.com")
+            assert go.wait(10), "the pass never ran on its thread"
+            for thread in [t for t in threading.enumerate() if t.name == f"heal-retry-{NET}"]:
+                thread.join(10)
+                assert not thread.is_alive(), "the thread outlived its pass"
+        assert ran == [(NET, "switched_on", {"instance": "i1", "by": "a@example.com"},
+                        f"heal-retry-{NET}")], ran
+        assert "the pass failed" in caplog.text and "switched_on" in caplog.text

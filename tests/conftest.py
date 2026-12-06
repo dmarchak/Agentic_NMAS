@@ -591,6 +591,28 @@ def _a_verified_person_by_default(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_retry_thread_by_default(request, monkeypatch):
+    """No test starts the heal retry's own thread, by default (C4464).
+
+    Turning a network's self-healing to Auto starts `heal.retry.run_soon`, a daemon thread
+    that runs the retry pass after the switch answers. In a test that thread outlived the test
+    and wrote ``heal/incidents.json`` into the NEXT test's store on the same worker, so that
+    test failed at teardown for a write it never made: C4252 (CI #2208, tests/test_heal_tab_v2.py)
+    and again C4464 (CI #2487, tests/test_heal_batch.py's strip test, the next test failing).
+    Eight files each stood it in for themselves; a file that forgot leaked. So it is stood in
+    here for every test, a no-op; a test about the thread itself opts out with
+    ``@pytest.mark.real_retry_thread`` and joins what it starts. A test that patches
+    `run_soon` itself (to record the starts) replaces this stand-in as before."""
+    if request.node.get_closest_marker("real_retry_thread"):
+        yield
+        return
+    from modules.heal import retry
+
+    monkeypatch.setattr(retry, "run_soon", lambda *a, **k: None)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _a_typical_provider_token_count(monkeypatch):
     """The gateway asks the provider's token count before every call (C1898,
     `anthropic_adapter.count_tokens`); no test reaches a provider, so by default the count is
