@@ -50,6 +50,11 @@ DECLARED_DYNAMIC = {
     # each, holding the device; self-healing's bounce and the revert-timer probe
     # (scripts/nmas-revert-probe) both send through it.
     ("modules/heal/bounce.py", "send"): ("port bounce",),
+    # C4463: the configure-replace probe's one-line held send (scripts/nmas-replace-probe,
+    # `Run.send_wait`): its fixed `configure replace <its file> list force [time <n>]` and the
+    # `delete /force` of its own file, each read until the prompt returns, holding the device;
+    # its plants, confirms and repairs go through the bounce's `Session.send` above.
+    ("scripts/nmas-replace-probe", "send_wait"): ("configure replace probe",),
     # H21 (board H 19.4, N16): the BGP session clear's one held send (`privileged.run_clear`:
     # the command `send_clear` sends once, and only its measured prompt's answer), holding the
     # device; self-healing's clear, as the policy or as the approving person, sends through it.

@@ -460,6 +460,13 @@ WAITS = {
     "scripts/nmas-pregate::wait_for_no_gate": _w(
         "a running gate to end before the tests start", "the caller's every_s and bound_s",
         "caller", True),
+    "scripts/nmas-replace-probe::Run.settle": _w(
+        "a timed replace's timer end and the bounce's settle bound, then no rollback pending, "
+        "asked every POLL_S for up to WATCH_PAST_S, before a repair or the end reads the device",
+        "the bounce's measured settle bound (SETTLE_BOUND_S, the revert-timer trial of "
+        "2026-11-04 to 07) past the device's own timer, so a rollback still running is never "
+        "read as the end; the poll ends as soon as nothing is pending (C4463)",
+        "measured", True, ("SETTLE_BOUND_S", "WATCH_PAST_S", "POLL_S", "CLOCK")),
     "scripts/nmas-tier2-probe::measure": _w(
         "an ARP table, OSPF and BGP to come back after a probe's step, polled every 1 or 2 s",
         "the probe's own bounds: it measures how long each took",

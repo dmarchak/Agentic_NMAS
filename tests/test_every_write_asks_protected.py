@@ -78,6 +78,15 @@ CHANGES_NO_PROTECTED_KIND = {
                                             "device, outside the product",
     ("scripts/nmas-tier2-probe", "measure"): "a measured probe the operator runs, outside the "
                                              "product",
+    # C4463: the configure-replace probe, outside the product: it copies the device's own
+    # running configuration to its own file, and replaces running onto that copy, so the only
+    # lines a replace changes are its own two documentation-address host lines (checked after
+    # each replace against the running configuration read before; anything else is named).
+    ("scripts/nmas-replace-probe", "copy_target"): "a measured probe's copy of running to its "
+                                                   "own file on flash: no configuration changes",
+    ("scripts/nmas-replace-probe", "send_wait"): "a measured probe's replace onto the device's "
+                                                 "own running copy, and the delete of that "
+                                                 "file: only its own two host lines change",
     # The probe's one home since board R's R8: Credentials' Probe… and its command line both run
     # it (the declaration moved with the code, its words unchanged but for where it runs).
     ("modules/read_account_probe.py", "run"): "a measured probe, a person's confirmed "

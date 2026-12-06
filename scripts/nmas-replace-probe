@@ -1,0 +1,842 @@
+#!/usr/bin/env python3
+"""Measure, on a real device, what ``configure replace`` does (Restore intent's unknowns).
+
+docs/RESTORE_OR_KEEP_DESIGN.md, item 2: Restore intent is a true replace of the running
+configuration by a file on the device's own storage, and a device-facing feature starts from
+what a real device does. Still unmeasured there: ``configure replace`` accepted and its result
+on each dialect, whether the SSH host key and the management path survive it, and the timer's
+rollback. This probe measures those, changing the RUNNING configuration only and never saving
+(a reload returns the device), holding the device for the whole run, inside a planned window
+recorded before anything is sent (no restart is planned: ``restarts`` false).
+
+The target file is the device's own running configuration, copied to its default file system
+under one name (``mercury-replace-probe.cfg``) at the start and read back by ``dir`` before any
+leg, so a replace onto it should change exactly what the probe planted after the copy: two
+static host entries, RFC 5737 and RFC 3849 documentation addresses, one IPv4 and one IPv6,
+nothing a device routes by. The file transfer from Mercury onto flash is NOT measured here (it
+is the build's own measurement); every other unknown is.
+
+Three legs, each from BEFORE and back to it (the plant torn down, anything lost put back), the
+two with the device's own rollback timer FIRST, so the first replace runs with a way back that
+does not need Mercury's session:
+
+``confirm``  plant; ``configure replace <file> list force time <n>``; on that session the
+             replace proven (a rollback pending AND the running configuration at BEFORE, or the
+             leg is ``not replaced`` / ``no timer``); a NEW session (the host key Mercury keeps
+             compared before any credential, as on every connection: a session that opens is
+             the key kept and the management path working); ``configure confirm``; nothing
+             pending; read again once the timer's end and SETTLE_BOUND_S have passed: still
+             BEFORE is ``confirmed``.
+``revert``   plant; the same replace, proven the same way; no confirm; new sessions every POLL_S
+             until the timer's end and REVERT_WATCH_S more, until nothing is pending AND the
+             running configuration equals the PLANTED state (the device's rollback is itself a
+             replace and takes time): ``reverted``, with when.
+``replace``  plant; ``configure replace <file> list force``, no timer; a new session; against
+             BEFORE: equal is ``exact``. Run only once a timed leg's new session opened (the
+             path measured to survive a replace), or, on a device that refuses the timer, with
+             ``--accept-no-timer``, the decision recorded in the run (the way back is then a
+             reload or the lab's redeploy, never Mercury's session).
+
+A replace that answers an error records the leg ``refused`` (or ``refused partway`` when the
+running configuration moved), with its masked words; a device that refuses ``time`` (an
+IOS-XE device without an archive is expected to: measured, not assumed) leaves ``revert`` not
+measured. Before each leg's repair and before the end is read, the probe waits for the timer's
+end and SETTLE_BOUND_S, and for no rollback pending, so a rollback still running cannot put the
+plant back after the probe called the device restored.
+
+**Refused before anything is sent** (each naming the comparison and both operands): a device
+declared never to be probed in ``lab/never-probe.json``; a run that would overlap the
+hypervisor's nightly backup, 02:30 to 03:30 America/Denver, the hypervisor's zone, 08:30 to
+09:30 UTC under MDT and 09:30 to 10:30 under MST (the window ``nmas-tier2-probe`` refuses, read
+from it); a device not in the list; no default file system; the file already on the device; a
+rollback already pending; a planned window that cannot be recorded.
+
+Every device answer and every line sent is masked (`redact_text`) before it reaches the record
+or the screen; the record is written owner-only. The device's own archive files a timed
+replace makes are listed (``dir`` before and after), never deleted.
+
+    nmas-replace-probe                                   # dry run: the program, nothing sent
+    nmas-replace-probe --list <list> --device <device> --actor <who> --out <folder> --apply
+
+Exit 0 measured (whatever the results), 1 refused before anything was sent, 2 the device was
+NOT returned to BEFORE (named first, with what differs; nothing was saved, so a reload returns
+it), 130 interrupted by Ctrl-C (the leg's repair, the delete and the end still run, and the
+record is written).
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+from modules.heal import bounce as _B  # noqa: E402
+# The bounce's session and its reads, one home (C2458): the held send, the masked record.
+from modules.heal.bounce import (  # noqa: E402,F401
+    POLL_S, ROLLBACK_READ, SETTLE_BOUND_S, WATCH_PAST_S, assert_no_save, device_errors,
+    rollback_pending, utc)
+
+FILE = "mercury-replace-probe.cfg"
+#: The plant: one IPv4 and one IPv6 static host entry, documentation addresses (RFC 5737,
+#: RFC 3849), names no configuration refers to.
+PLANT = ["ip host mercury-replace-probe 192.0.2.1",
+         "ipv6 host mercury-replace-probe6 2001:DB8::1"]
+#: The legs in the order they run: the two with the device's own timer first.
+LEGS = ("confirm", "revert", "replace")
+TIMED = ("confirm", "revert")
+#: The replace's own bound: unmeasured, so generous; the measurement says how long it took.
+REPLACE_READ_S = 300
+#: The revert leg's watch past the timer's end: the bounce's watch and a replace's own bound
+#: (the device's rollback is a replace; unmeasured, so the replace's generous bound).
+REVERT_WATCH_S = WATCH_PAST_S + REPLACE_READ_S
+#: Slack in the planned window past what it adds up: unmeasured until this probe's first run;
+#: its record names the real times.
+WINDOW_SLACK_S = 600
+#: The seams a test replaces: the clock and the wait.
+CLOCK = time.time
+SLEEP = time.sleep
+
+_FS = re.compile(r"^\*.*?\s(\S+:)(?=\s|$)", re.M)
+_FREE = re.compile(r"\((\d+) bytes free\)")
+_DIR_ENTRY = re.compile(r"^\s*\d+\s+[-dlrwx]{4,}\s.*\s(\S+)\s*$", re.M)
+_LISTING = re.compile(r"Directory of|bytes total", re.I)
+_COPIED = re.compile(r"\bbytes copied\b", re.I)
+
+
+def _sibling(name: str):
+    """Another probe's helpers, loaded from its file (the backup window and the never-probe
+    declaration are `nmas-tier2-probe`'s, C2461)."""
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    path = os.path.join(ROOT, "scripts", name)
+    loader = SourceFileLoader(name.replace("-", "_"), path)
+    spec = importlib.util.spec_from_file_location(loader.name, path, loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+_T2 = _sibling("nmas-tier2-probe")
+_TOKEN = _T2._TOKEN
+never_probe = _T2.never_probe
+
+
+# ---------------------------------------------------------------------------- the program
+
+def target(fs: str) -> str:
+    return f"{fs}{FILE}"
+
+
+def replace_line(fs: str, timer: int = 0) -> str:
+    return f"configure replace {target(fs)} list force" + (f" time {timer}" if timer else "")
+
+
+def teardown() -> list:
+    return [f"no {line}" for line in PLANT]
+
+
+def program(fs: str, timer: int) -> list:
+    """Every line the probe may send, in order, for the dry run and the record."""
+    return ([f"copy running-config {target(fs)}"]
+            + ["configure terminal", *PLANT, "end", replace_line(fs, timer), "configure confirm"]
+            + ["configure terminal", *PLANT, "end", replace_line(fs, timer)]
+            + ["configure terminal", *PLANT, "end", replace_line(fs)]
+            + ["configure terminal", *teardown(), "end"]
+            + [f"delete /force {target(fs)}"])
+
+
+def file_system(text: str) -> str:
+    """The default file system from ``show file systems`` (the line marked ``*``), or ""."""
+    m = _FS.search(text or "")
+    return m.group(1) if m else ""
+
+
+def bytes_free(text: str):
+    m = _FREE.search(text or "")
+    return int(m.group(1)) if m else None
+
+
+def dir_names(text: str):
+    """The file names a ``dir`` answer lists, or None when the answer is no listing."""
+    if not _LISTING.search(text or ""):
+        return None
+    return sorted(set(_DIR_ENTRY.findall(text)))
+
+
+def run_seconds(timer: int) -> int:
+    """The run's planned window: each timed leg's timer and settle, the revert's watch, three
+    replaces at their bound, and slack."""
+    return (2 * (timer * 60 + SETTLE_BOUND_S) + REVERT_WATCH_S + 3 * REPLACE_READ_S
+            + WINDOW_SLACK_S)
+
+
+# ---------------------------------------------------------------------------- refusals
+
+def window_refusal(now: float, seconds: float) -> str:
+    """The run, from *now* for *seconds*, against the backup window (`nmas-tier2-probe`'s)."""
+    t = now
+    while t <= now + seconds:
+        if _T2.in_backup_window(t):
+            return (f"REFUSED: the run, {time.strftime('%H:%M', time.gmtime(now))} to "
+                    f"{time.strftime('%H:%M', time.gmtime(now + seconds))} UTC, overlaps the "
+                    f"hypervisor's nightly backup window, {_T2.backup_window_words(t)}; a "
+                    "measurement taken then measures the backup")
+        t += 60
+    return ""
+
+
+def refusal(args, now: float = None) -> str:
+    now = CLOCK() if now is None else now
+    if args.timer is None or not 1 <= args.timer <= 10:
+        return f"REFUSED: --timer {args.timer!r} is not a whole number of minutes from 1 to 10"
+    bad = sorted(set(args.leg) - set(LEGS))
+    if bad:
+        return f"REFUSED: --leg {', '.join(bad)} is not one of {', '.join(LEGS)}"
+    if not args.apply:
+        return ""
+    if not (args.list_name and args.device and args.actor and args.out):
+        return "REFUSED: --apply needs --list, --device, --actor (who is accountable) and --out"
+    if not _TOKEN.match(args.device):
+        return f"REFUSED: --device {args.device!r} is not one device name"
+    why = never_probe(args.device)
+    if why:
+        return why
+    return window_refusal(now, run_seconds(args.timer))
+
+
+# ---------------------------------------------------------------------------- the device
+
+def _session(device):
+    """The device's session through Mercury's connection layer (tests replace it)."""
+    from modules.connection import open_ssh, stored_connection_params
+    conn = open_ssh(stored_connection_params(device), owner="probe:replace")
+    conn.enable()
+    return conn
+
+
+def _device(list_name: str, host: str):
+    from modules.nsot.restore import _devices_of
+    return next((d for d in _devices_of(list_name) if d.get("hostname") == host), None)
+
+
+def _host_key(ip: str) -> str:
+    """The fingerprint Mercury keeps for *ip* (a public key's, never a secret), or why none."""
+    from modules import host_keys
+    try:
+        rec = host_keys.held(ip)
+    except Exception as exc:                          # noqa: BLE001 (recorded)
+        return f"unreadable ({type(exc).__name__})"
+    return (rec or {}).get("fingerprint") or "none kept"
+
+
+def _key_refused(exc) -> bool:
+    from modules.host_keys import HostKeyRefused
+    return isinstance(exc, HostKeyRefused)
+
+
+def declare_window(args, now: float) -> dict:
+    """The run's planned window, recorded BEFORE anything is sent: a write on the device, no
+    restart planned and no link taken down (``restarts`` false)."""
+    from modules import restarts
+    try:
+        return restarts.record_planned(
+            [args.device], now, now + run_seconds(args.timer), args.actor,
+            f"Restore intent's measurement (RESTORE_OR_KEEP_DESIGN item 2): configure replace "
+            f"on {args.device}, running only, never saved; no restart or link down expected",
+            "nmas-replace-probe", list_name=args.list_name, restarts=False, far_ends=())
+    except Exception as exc:                          # noqa: BLE001 (refused, said by the caller)
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+class Run(_B.Session):
+    """One run: the bounce's session (its held send, its masked reads, its record), and the
+    probe's own legs."""
+
+    def __init__(self, args, device: dict, values: dict):
+        super().__init__(args.list_name, device, "", args.actor, values,
+                         operation="probe", detail="configure replace",
+                         label="replace probe", opener=lambda d: _session(d),
+                         clock=lambda: CLOCK())
+        self.args, self.fs, self.timer_t0 = args, "", None
+        #: The last timed replace's planted state and its time, for a failed confirm's watch.
+        self.timed = None
+        self.rec.update({"device": args.device, "list": args.list_name, "actor": args.actor,
+                         "timer": args.timer, "file": FILE, "plant": list(PLANT), "legs": {},
+                         "accept_no_timer": bool(getattr(args, "accept_no_timer", False))})
+
+    # ------------------------------------------------------------- sends
+    def _sent(self, lines: list) -> None:
+        self.rec["sent"].append({"at": utc(CLOCK()), "lines": [self.mask(x) for x in lines]})
+
+    def send(self, conn, lines: list) -> tuple:
+        """`Session.send`, its record of the lines masked: a repair resends BEFORE's own
+        lines, which can hold a credential (audit records are masked at rest)."""
+        got = super().send(conn, lines)
+        if self.rec["sent"]:
+            self.rec["sent"][-1]["lines"] = [self.mask(x) for x in self.rec["sent"][-1]["lines"]]
+        return got
+
+    def send_wait(self, conn, line: str, seconds: int = REPLACE_READ_S) -> tuple:
+        """``(answer, lost, seconds taken)``: ONE line, read until the device's prompt returns
+        (a replace answers over seconds, with pauses a timed read would cut)."""
+        from modules.nsot import device_ops
+
+        assert_no_save([line])
+        with device_ops.hold(self.network, self.host, self.operation, self.actor,
+                             detail=self.detail, ip=self.device.get("ip", "")):
+            t = CLOCK()
+            self._sent([line])
+            try:
+                prompt = re.escape(conn.find_prompt().strip())
+                got = conn.send_command(line, expect_string=prompt, read_timeout=seconds,
+                                        strip_prompt=False, strip_command=False,
+                                        cmd_verify=False) or ""
+                return got, "", round(CLOCK() - t, 1)
+            except Exception as exc:                  # noqa: BLE001 (recorded)
+                return "", f"{type(exc).__name__}: {exc}", round(CLOCK() - t, 1)
+
+    def errors(self, text: str) -> list:
+        return [self.mask(x) for x in device_errors(text)]
+
+    def copy_target(self, conn) -> dict:
+        """The running configuration copied to the target file: send, read, decide (a
+        ``Destination filename`` prompt is answered with the name it offers, nothing else; any
+        other prompt, before or after, gets Ctrl-C), then the file read back by ``dir``."""
+        from modules.nsot import device_ops
+
+        line = f"copy running-config {target(self.fs)}"
+        if not line.endswith(f":{FILE}") or "startup" in line:
+            raise _B.SaveRefused(f"{line}: the probe copies only to {FILE}")
+        unexpected = re.compile(r"\?\s*$|\[confirm\]|\[yes/no\]", re.I)
+        with device_ops.hold(self.network, self.host, self.operation, self.actor,
+                             detail=self.detail, ip=self.device.get("ip", "")):
+            self._sent([line])
+            try:
+                got = conn.send_command_timing(line, strip_prompt=False, strip_command=False,
+                                               read_timeout=60, last_read=2.0,
+                                               cmd_verify=False) or ""
+                if re.search(r"Destination filename \[" + re.escape(FILE) + r"\]\?\s*$", got):
+                    self._sent(["(Enter)"])
+                    more = conn.send_command_timing("\n", strip_prompt=False,
+                                                    strip_command=False, read_timeout=60,
+                                                    last_read=2.0, cmd_verify=False) or ""
+                    got += more
+                    if unexpected.search(more):
+                        conn.write_channel("\x03")
+                        return {"answer": self.mask(got), "error": "an unexpected prompt "
+                                "after the filename's answer"}
+                elif unexpected.search(got):
+                    # A prompt not asked for is never answered: Ctrl-C, and the run stops.
+                    conn.write_channel("\x03")
+                    return {"answer": self.mask(got), "error": "an unexpected prompt"}
+                elif not _COPIED.search(got):
+                    # Neither the filename's prompt nor a copy done: nothing more is typed into
+                    # a session that may still be asking (send, read, decide).
+                    conn.write_channel("\x03")
+                    return {"answer": self.mask(got), "error": "no decisive answer to the copy "
+                            "(neither its filename prompt nor bytes copied)"}
+            except Exception as exc:                  # noqa: BLE001
+                return {"answer": "", "error": self.mask(f"{type(exc).__name__}: {exc}")}
+        errors = self.errors(got)
+        names = dir_names(self.read(conn, f"dir {self.fs}"))
+        if not errors and (names is None or FILE not in names):
+            errors = [f"{FILE} is not on {self.fs} after the copy (" + (
+                "the dir read was no listing" if names is None else "dir lists it not") + ")"]
+        return {"answer": self.mask(got), "error": "; ".join(errors)}
+
+    def delete_target(self, conn) -> dict:
+        line = f"delete /force {target(self.fs)}"
+        answer, lost, _s = self.send_wait(conn, line, 60)
+        names = dir_names(self.read(conn, f"dir {self.fs}"))
+        return {"sent": line, "answer": self.mask(answer), "lost": self.mask(lost),
+                "gone": None if names is None else FILE not in names,
+                "names_after": names}
+
+    # ------------------------------------------------------------- reads
+    def running(self, conn) -> str:
+        return self.read(conn, "show running-config")
+
+    def against(self, left: str, right: str) -> dict:
+        from modules.nsot import roundtrip
+        got = roundtrip.configs_equivalent(left, right)
+        return {"equal": got["equal"], "only_before": [self.mask(x) for x in got["only_left"]],
+                "only_now": [self.mask(x) for x in got["only_right"]]}
+
+    def plant(self, conn) -> tuple:
+        """``(planted running, landed lines, error)``."""
+        answer, lost = self.send(conn, ["configure terminal", *PLANT, "end"])
+        planted = self.running(conn)
+        moved = self.against(self.before, planted)
+        landed = [x for x in moved["only_now"] if "mercury-replace-probe" in x]
+        error = self.mask(lost) or "; ".join(self.errors(answer))
+        if moved["only_before"] or len(moved["only_now"]) != len(landed):
+            error = error or "the plant moved more than its own lines"
+        return planted, landed, error
+
+    def new_session(self, out: dict):
+        """A new session, or None with why in *out*: a refused host key is said as one."""
+        try:
+            conn = self.open()
+        except Exception as exc:                      # noqa: BLE001 (the measurement)
+            out.update(result="session lost", new_session=False,
+                       host_key_kept=False if _key_refused(exc) else None,
+                       detail=self.mask(f"{type(exc).__name__}: {exc}"))
+            return None
+        # Mercury compares the key the device presents with the one it keeps before any
+        # credential is sent, and refuses a different one: a session that opens IS the kept key.
+        out.update(new_session=True, host_key_kept=True,
+                   host_key_after=_host_key(self.device.get("ip", "")))
+        return conn
+
+    # ------------------------------------------------------------- waiting out the timer
+    def settle(self) -> dict:
+        """After a timed replace: wait for the timer's end and SETTLE_BOUND_S, then until no
+        rollback is pending (up to WATCH_PAST_S more), so a rollback still running is never
+        read as the end. Nothing to wait for without a timed replace."""
+        if self.timer_t0 is None:
+            return {}
+        until = self.timer_t0 + self.args.timer * 60 + SETTLE_BOUND_S
+        SLEEP(max(0.0, until - CLOCK()))
+        deadline = CLOCK() + WATCH_PAST_S
+        got = {"waited_until": utc(CLOCK()), "pending": None}
+        while True:
+            try:
+                conn = self.open()
+                try:
+                    got["pending"] = rollback_pending(self.read(conn, ROLLBACK_READ))
+                finally:
+                    _B._close(conn)
+            except Exception as exc:                  # noqa: BLE001 (recorded)
+                got["pending"], got["why"] = None, self.mask(f"{type(exc).__name__}: {exc}")
+            if got["pending"] is False or CLOCK() >= deadline:
+                break
+            SLEEP(POLL_S)
+        got["at"] = utc(CLOCK())
+        self.timer_t0 = None
+        return got
+
+    # ------------------------------------------------------------- back to BEFORE
+    def restore(self) -> dict:
+        """On a new session: a pending rollback confirmed (so nothing reverts later), the
+        plant torn down where it is, anything lost put back (a merge of BEFORE's own lines);
+        the read-back against BEFORE. A line added that is not the plant is never negated
+        here (refusing by resemblance is safe, removing by it is not): it is named for a
+        person, and the run says NOT RESTORED."""
+        from modules.nsot.deploy import merge_commands
+
+        steps = []
+        try:
+            conn = self.open()
+        except Exception as exc:                      # noqa: BLE001
+            return {"restored": False, "steps": [{"step": "open a session", "achieved":
+                    self.mask(f"not opened ({type(exc).__name__}: {exc}); nothing was sent")}]}
+        try:
+            if rollback_pending(self.read(conn, ROLLBACK_READ)):
+                answer, lost = self.send(conn, ["configure confirm"])
+                steps.append({"step": "configure confirm", "answer": self.mask(answer),
+                              "lost": self.mask(lost)})
+            now = self.running(conn)
+            if any(p.split()[-2] in now for p in PLANT):
+                answer, lost = self.send(conn, ["configure terminal", *teardown(), "end"])
+                steps.append({"step": "the plant torn down", "answer": self.mask(answer),
+                              "lost": self.mask(lost)})
+                now = self.running(conn)
+            eq = self.against(self.before, now)
+            if not eq["equal"]:
+                missing = merge_commands(self.before, now)
+                if missing:
+                    answer, lost = self.send(conn, ["configure terminal", *missing, "end"])
+                    steps.append({"step": "lost lines put back",
+                                  "sent": [self.mask(x) for x in missing],
+                                  "answer": self.mask(answer), "lost": self.mask(lost)})
+                eq = self.against(self.before, self.running(conn))
+            steps.append({"step": "read back", "achieved": "equals BEFORE" if eq["equal"] else
+                          f"differs from BEFORE ({len(eq['only_before'])} line(s) missing, "
+                          f"{len(eq['only_now'])} added)", **eq})
+            return {"restored": eq["equal"], "steps": steps}
+        except Exception as exc:                      # noqa: BLE001
+            steps.append({"step": "lost", "achieved": self.mask(f"{type(exc).__name__}: {exc}")})
+            return {"restored": False, "steps": steps}
+        finally:
+            _B._close(conn)
+
+    # ------------------------------------------------------------- the legs
+    def leg(self, name: str) -> dict:
+        timer = self.args.timer if name in TIMED else 0
+        out = {"leg": name, "sent": replace_line(self.fs, timer)}
+        self.step(f"{name}: plant")
+        conn = self.open()
+        try:
+            planted, landed, error = self.plant(conn)
+            out["landed"] = landed
+            if error or not landed:
+                out.update(result="not measured", detail=error or "the plant did not land")
+                return out
+            self.step(f"{name}: replace")
+            t0 = CLOCK()
+            if timer:
+                self.timer_t0 = t0
+                self.timed = (planted, t0)
+            answer, lost, took = self.send_wait(conn, out["sent"])
+            out.update(answer=self.mask(answer)[-4000:], lost=self.mask(lost), seconds=took,
+                       errors=self.errors(answer))
+            if lost:
+                out.update(result="session lost", detail=f"during the replace: {out['lost']}")
+                return out
+            # The replace proven on its own session: what it did to the running configuration,
+            # and (timed) whether the device holds a rollback for it.
+            now = self.running(conn)
+            pending = rollback_pending(self.read(conn, ROLLBACK_READ))
+            out["after_replace"] = {"pending": pending, **self.against(self.before, now)}
+            if out["errors"]:
+                still = self.against(planted, now)["equal"]
+                out.update(result="refused" if still else "refused partway",
+                           detail="; ".join(out["errors"]))
+                return out
+            if timer and not out["after_replace"]["equal"]:
+                out.update(result="not replaced", detail="the running configuration is not "
+                           "BEFORE after the timed replace, and the device said no error")
+                return out
+            if timer and not pending:
+                out.update(result="no timer", detail=f"the replace ran and `{ROLLBACK_READ}` "
+                           "names no rollback pending")
+                return out
+        finally:
+            _B._close(conn)
+        if name == "revert":
+            return self.watch_revert(out, planted, t0)
+        self.step(f"{name}: a new session")
+        conn = self.new_session(out)
+        if conn is None:
+            return out
+        try:
+            out["against_before"] = self.against(self.before, self.running(conn))
+            if name == "replace":
+                out["result"] = "exact" if out["against_before"]["equal"] else "different"
+                return out
+            out["pending"] = rollback_pending(self.read(conn, ROLLBACK_READ))
+            answer, lost = self.send(conn, ["configure confirm"])
+            out["confirm"] = {"answer": self.mask(answer), "lost": self.mask(lost),
+                              "errors": self.errors(answer)}
+            out["pending_after_confirm"] = rollback_pending(self.read(conn, ROLLBACK_READ))
+        finally:
+            _B._close(conn)
+        out["settle"] = self.settle()
+        try:
+            conn = self.open()
+            try:
+                out["past_timer"] = self.against(self.before, self.running(conn))
+                out["pending_past_timer"] = rollback_pending(self.read(conn, ROLLBACK_READ))
+            finally:
+                _B._close(conn)
+        except Exception as exc:                      # noqa: BLE001 (the measurement)
+            out.update(result="session lost",
+                       detail=self.mask(f"past the timer: {type(exc).__name__}: {exc}"))
+            return out
+        ok = (out["pending"] and not out["confirm"]["errors"] and not out["pending_after_confirm"]
+              and out["against_before"]["equal"] and out["past_timer"]["equal"]
+              and not out["pending_past_timer"])
+        out["result"] = "confirmed" if ok else "different"
+        return out
+
+    def watch_revert(self, out: dict, planted: str, t0: float) -> dict:
+        """New sessions every POLL_S until the timer's end and REVERT_WATCH_S more: each reads
+        the rollback timer, and once nothing is pending past the timer's end, the running
+        configuration against the PLANTED state, polled again until it equals it (the rollback
+        is itself a replace, and takes time: its timer clears as it starts). The watch's length
+        is the bounce's watch and a replace's own bound, so a rollback slower than the watch
+        but within a replace's bound is still seen before the repair runs."""
+        self.step("revert: watch")
+        out["attempts"] = []
+        expiry = t0 + self.args.timer * 60
+        end = expiry + REVERT_WATCH_S
+        while CLOCK() < end:
+            SLEEP(POLL_S)
+            at = CLOCK()
+            attempt = {"t": round(at - t0, 1)}
+            out["attempts"].append(attempt)
+            try:
+                conn = self.open()
+            except Exception as exc:                  # noqa: BLE001 (the measurement)
+                attempt.update(ok=False, why=self.mask(f"{type(exc).__name__}: {exc}"))
+                continue
+            try:
+                attempt["ok"] = True
+                attempt["pending"] = rollback_pending(self.read(conn, ROLLBACK_READ))
+                if attempt["pending"] or at < expiry:
+                    continue
+                out["against_planted"] = self.against(planted, self.running(conn))
+                attempt["at_planted"] = out["against_planted"]["equal"]
+                if attempt["at_planted"]:
+                    out["reverted_after_s"] = attempt["t"]
+                    out["result"] = "reverted"
+                    return out
+            finally:
+                _B._close(conn)
+        out["result"] = "not reverted"
+        out["detail"] = (f"{REVERT_WATCH_S} s past the timer's end, a rollback was still pending, "
+                         "no session opened, or the running configuration was not the planted "
+                         "state")
+        return out
+
+    def final_against_before(self) -> dict:
+        """The end, on a new session: the running configuration against BEFORE, a pending
+        rollback."""
+        self.step("read the end")
+        try:
+            conn = self.open()
+        except Exception as exc:                      # noqa: BLE001
+            return {"read": False, "why": self.mask(f"{type(exc).__name__}: {exc}")}
+        try:
+            eq = self.against(self.before, self.running(conn))
+            return {"read": True, "pending": rollback_pending(self.read(conn, ROLLBACK_READ)),
+                    **eq}
+        except Exception as exc:                      # noqa: BLE001
+            return {"read": False, "why": self.mask(f"{type(exc).__name__}: {exc}")}
+        finally:
+            _B._close(conn)
+
+
+def skip_reason(name: str, legs: dict, accept_no_timer: bool) -> str:
+    """Why leg *name* does not run, from the legs before it, or ""."""
+    confirm = legs.get("confirm") or {}
+    if name == "revert" and confirm and confirm.get("result") != "confirmed":
+        return f"the confirm leg read {confirm.get('result')}, so the timer is not measured to work"
+    if name != "replace":
+        return ""
+    if any((legs.get(k) or {}).get("new_session") for k in TIMED):
+        return ""
+    if accept_no_timer:
+        return ""
+    return ("no timed leg's new session opened, so the path is not measured to survive a "
+            "replace; a replace with no timer has no way back but a reload: --accept-no-timer "
+            "runs it, recorded")
+
+
+def run(args, device: dict, values: dict) -> dict:
+    """The run, holding the device for all of it. The record; ``refused`` when nothing was
+    sent."""
+    from modules.nsot import device_ops
+    from modules.nsot.platform import platform_for_device
+
+    r = Run(args, device, values)
+    rec = r.rec
+    rec.update(platform=platform_for_device(device), at=utc(CLOCK()),
+               host_key={"before": _host_key(device.get("ip", ""))})
+    with device_ops.hold(args.list_name, args.device, "probe", args.actor,
+                         detail="configure replace", ip=device.get("ip", "")):
+        conn = _session(device)
+        try:
+            r.step("read BEFORE")
+            r.fs = file_system(r.read(conn, "show file systems"))
+            if not r.fs:
+                rec["refused"] = ("REFUSED: `show file systems` named no default file system "
+                                  "(no line marked *), so the target file has nowhere named "
+                                  "to go; nothing was sent")
+                return rec
+            listing = r.read(conn, f"dir {r.fs}")
+            rec["reads"] = {"file_system": r.fs, "bytes_free": bytes_free(listing),
+                            "names_before": dir_names(listing),
+                            "archive": r.mask(r.read(conn, "show archive"))[:2000],
+                            "pending": rollback_pending(r.read(conn, ROLLBACK_READ))}
+            if rec["reads"]["pending"]:
+                rec["refused"] = ("REFUSED: a configuration rollback is already pending on "
+                                  f"{args.device} (`{ROLLBACK_READ}`), someone else's change; "
+                                  "nothing was sent")
+                return rec
+            if FILE in (rec["reads"]["names_before"] or []) or FILE in listing:
+                rec["refused"] = (f"REFUSED: {r.fs}{FILE} is already on {args.device} (an "
+                                  "earlier run's, left behind); the probe never overwrites a "
+                                  "file: delete it first. Nothing was sent")
+                return rec
+            r.before = r.running(conn)
+            rec["before_lines"] = len(r.before.splitlines())
+            window = declare_window(args, CLOCK())
+            rec["planned_window"] = window
+            if not window.get("ok"):
+                rec["refused"] = ("REFUSED: the planned window could not be recorded "
+                                  f"({r.mask(str(window.get('error')))}), so nothing was sent")
+                return rec
+            r.step("copy running to the target")
+            rec["copy"] = r.copy_target(conn)
+        finally:
+            _B._close(conn)
+        try:
+            if rec["copy"]["error"]:
+                rec["stopped"] = f"the copy to {r.fs}{FILE}: {rec['copy']['error']}"
+            else:
+                for name in [x for x in LEGS if x in args.leg]:
+                    why = skip_reason(name, rec["legs"], rec["accept_no_timer"])
+                    if why:
+                        rec["legs"][name] = {"leg": name, "result": "not measured",
+                                             "detail": why}
+                        continue
+                    if name == "replace" and not any(
+                            (rec["legs"].get(k) or {}).get("new_session") for k in TIMED):
+                        rec["replace_no_safety_net"] = {
+                            "decided_by": args.actor, "at": utc(CLOCK()),
+                            "why": "--accept-no-timer: no timed leg's session opened"}
+                    r.timed = None
+                    interrupted = False
+                    try:
+                        rec["legs"][name] = r.leg(name)
+                    except KeyboardInterrupt:
+                        # A person's Ctrl-C: the leg's repair, the delete and the end still run
+                        # and the record is written; the run stops after this leg.
+                        interrupted = True
+                        rec["legs"][name] = {"leg": name, "result": "stopped",
+                                             "detail": "interrupted (Ctrl-C)"}
+                    except Exception as exc:          # noqa: BLE001 (recorded, then restored)
+                        rec["legs"][name] = {"leg": name, "result": "stopped",
+                                             "detail": r.mask(f"{type(exc).__name__}: {exc}")}
+                    leg = rec["legs"][name]
+                    if r.timed and name == "confirm" and leg.get("result") != "confirmed":
+                        # A timed replace whose confirm did not hold: its rollback (a replace,
+                        # timed by the device) is waited for to its end, the planted state,
+                        # before the repair reads anything (or for the revert's whole watch).
+                        leg["rollback_watch"] = r.watch_revert({}, *r.timed)
+                    leg["settle_before_restore"] = r.settle()
+                    leg["restore"] = r.restore()
+                    if not leg["restore"]["restored"]:
+                        rec["stopped"] = f"leg {name} did not return to BEFORE"
+                        break
+                    if leg.get("result") == "session lost":
+                        rec["stopped"] = f"leg {name}: the session was lost"
+                        break
+                    if interrupted:
+                        rec["stopped"] = f"leg {name}: interrupted (Ctrl-C)"
+                        rec["interrupted"] = True
+                        break
+        finally:
+            r.settle()
+            r.step("delete the target")
+            try:
+                conn = r.open()
+                try:
+                    rec["delete"] = r.delete_target(conn)
+                    rec["reads"]["archive_after"] = r.mask(r.read(conn, "show archive"))[:2000]
+                finally:
+                    _B._close(conn)
+            except Exception as exc:                  # noqa: BLE001
+                rec["delete"] = {"gone": None, "lost": r.mask(f"{type(exc).__name__}: {exc}")}
+            before = set(rec["reads"].get("names_before") or [])
+            after = rec["delete"].get("names_after")
+            rec["new_files"] = None if after is None else sorted(set(after) - before)
+            rec["final"] = r.final_against_before()
+    return rec
+
+
+def restored(rec: dict) -> bool:
+    final = rec.get("final") or {}
+    return bool(final.get("read") and final.get("equal") and not final.get("pending"))
+
+
+def markdown(rec: dict) -> str:
+    lines = [f"# configure replace on {rec['device']} ({rec.get('platform')}), {rec['at']}", "",
+             f"- file system {rec['reads']['file_system']}, {rec['reads']['bytes_free']} bytes "
+             f"free; host key before {rec['host_key']['before']}",
+             f"- archive: {(rec['reads']['archive'] or '').strip().splitlines()[:1]}"]
+    for name, leg in rec["legs"].items():
+        if name not in LEGS:
+            continue
+        lines.append(f"- {name}: **{leg.get('result')}**"
+                     + (f" in {leg['seconds']} s" if leg.get("seconds") is not None else "")
+                     + (f"; a new session with the kept host key: {leg['host_key_kept']}"
+                        if "host_key_kept" in leg else "")
+                     + (f"; reverted {leg['reverted_after_s']} s after the replace"
+                        if "reverted_after_s" in leg else "")
+                     + (f" ({leg['detail']})" if leg.get("detail") else ""))
+    lines.append(f"- new files on the device: {rec.get('new_files')}; the target deleted: "
+                 f"{(rec.get('delete') or {}).get('gone')}; the end equals BEFORE: "
+                 f"{restored(rec)}")
+    return "\n".join(lines) + "\n"
+
+
+def write_record(rec: dict, out: str) -> list:
+    from modules.config import open_secure
+    os.makedirs(out, exist_ok=True)
+    stamp = rec["at"].replace("-", "").replace(":", "").split(".")[0] + "Z"
+    base = os.path.join(out, f"replace-probe-{rec['device']}-{stamp}")
+    with open_secure(base + ".json", "w") as fh:
+        fh.write(json.dumps(rec, indent=2, sort_keys=True) + "\n")
+    with open_secure(base + ".md", "w") as fh:
+        fh.write(markdown(rec))
+    return [base + ".json", base + ".md"]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--list", dest="list_name", default="")
+    ap.add_argument("--device", default="")
+    ap.add_argument("--actor", default="")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--timer", type=int, default=1, help="the rollback timer, minutes (1)")
+    ap.add_argument("--leg", action="append", default=[],
+                    help=f"one of {', '.join(LEGS)} (repeat; default all three)")
+    ap.add_argument("--accept-no-timer", action="store_true",
+                    help="run the replace leg with no rollback timer when no timed leg's new "
+                         "session opened (the decision is recorded in the run)")
+    ap.add_argument("--out", default="", help="the folder the record is written under")
+    args = ap.parse_args(argv)
+    args.leg = args.leg or list(LEGS)
+
+    why = refusal(args)
+    if why:
+        print(why)
+        return 1
+    if not args.apply:
+        print("DRY RUN: nothing connects and nothing is sent. The lines the run may send, in "
+              "order (<fs>: the device's default file system, read first; each leg ends "
+              "back at BEFORE):\n")
+        for line in program("<fs>:", args.timer):
+            print(f"  {line}")
+        print("\n--apply --list <list> --device <device> --actor <you> --out <folder> runs it.")
+        return 0
+
+    device = _device(args.list_name, args.device)
+    if device is None:
+        print(f"REFUSED: --device {args.device} is not in list {args.list_name}")
+        return 1
+    from modules.redact import known_secret_values
+    rec = run(args, device, known_secret_values())
+    if rec.get("refused"):
+        print(rec["refused"])
+        return 1
+    files = write_record(rec, args.out)
+    ok = restored(rec)
+    if not ok:
+        final = rec.get("final") or {}
+        print(f"NOT RESTORED: {args.device} differs from BEFORE at the end, or could not be "
+              "read. Nothing was saved, so a reload returns it. What differs:")
+        for line in final.get("only_before") or []:
+            print(f"  missing now: {line}")
+        for line in final.get("only_now") or []:
+            print(f"  added now:   {line}")
+        if final.get("pending"):
+            print("  a configuration rollback is pending")
+        if not final.get("read"):
+            print(f"  the end was not read: {final.get('why')}")
+    if rec.get("stopped"):
+        print(f"STOPPED: {rec['stopped']}")
+    for name, leg in rec["legs"].items():
+        if name in LEGS:
+            print(f"{name}: {leg.get('result')}" + (f" ({leg['detail']})" if leg.get("detail")
+                                                    else ""))
+    print(f"new files on the device: {rec.get('new_files')}")
+    print(f"the target deleted: {(rec.get('delete') or {}).get('gone')}")
+    for f in files:
+        print(f"written: {f}")
+    return 2 if not ok else (130 if rec.get("interrupted") else 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
