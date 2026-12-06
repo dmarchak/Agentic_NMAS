@@ -1,4 +1,43 @@
-# Handoff: the UX fork joined main and is live (2026-12-05, 19:30 UTC)
+# Handoff: Restore intent built, reviewed and hand-checked; not yet run on a device (2026-12-06, 09:30 UTC)
+
+## The session of 2026-12-05 19:35 UTC to 2026-12-06 09:30 UTC: read this first
+
+- **Restore intent (RESTORE_OR_KEEP_DESIGN item 2, C4469) is built as an operation; no route
+  calls it.**
+  - Slice 1, the preview: 7f867f2c.
+  - Slice 2, the run, the responder's own serving gate, and B asked of a whole replace:
+    05715fb8.
+  - An independent review read slice 2 as NOT SAFE as first built. Each finding was fixed in
+    4a05883e, and ten controls were shown failing. The four high findings:
+    - H1: a refused rollback was confirmed anyway;
+    - H2: the only copy of the configuration before was deleted on failure;
+    - H3: a device without an archive had no timer, so Restore is now refused there;
+    - H4: the raw configuration was in the answer.
+  - The serving gate's irreversible-tier hand check: 36 mutants and a canary, all killed, two
+    by new tests. Commit f413cb92; docs/TIER_HAND_CHECK.md, 2026-12-06.
+  - CI is green to 4a05883e (#2495). f413cb92's run (#2496) was in progress at 09:04 UTC;
+    read it first next session.
+- **Nothing is deployed after 75570d95** (the host, since 04:32 UTC). Everything after it is a
+  test, a document, or Restore code no route reaches. Deploy it with the next real change.
+- **Next, in order (C4469's owed list):**
+  1. L2: the hold ends while the device's timer may still revert. Its shape is the replace
+     probe's `settle` (wait out the timer's end and `SETTLE_BOUND_S`, then poll until nothing
+     is pending), moved into `ReplaceSession` so the probe and `apply` share it. After it, read
+     once and record what the timer did. It is a device-write change and takes its own review.
+  2. L1: a fetch from an `ip address dhcp` interface is refused though the preview passes. It
+     fails safe. The fix is the preview reading the device's live addresses.
+  3. A first live run on the switch s1, which keeps an archive, called from a harness in a
+     planned window, never s3. The router r2 has no archive, so Restore is refused there.
+  4. Slice 3: the route, its gates, the buttons on boards A, E, G and I, and the manual page,
+     compared with the board.
+- **Earlier this session, deployed in 75570d95:** C4457 (94a42de6); the fork's leftovers
+  (d3108d01, C4459 to C4462, C4455, C4456); the replace probe (C4463, d4ab4988); CI reds fixed
+  forward (C4464 9e45a183, C4254 8ec5fdfa); the probe's first runs (C4465, C4466). After it,
+  pushed: C4467 (b37f2aa8) and the probe's second runs with the board signed off (01029685).
+- **The host, read 07:44 UTC (00:44 Denver), via LAN:** Default's Needs attention has 9 rows,
+  the worst a warning, so no CRITICAL. No scheduled job is failing.
+
+# Earlier: the UX fork joined main and is live (2026-12-05, 19:30 UTC)
 
 ## 2026-12-05 18:53 to 19:35 UTC: read this first
 
