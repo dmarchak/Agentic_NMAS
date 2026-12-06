@@ -101,12 +101,16 @@ class FakeIOS:
     filename prompt; ``prompt`` is the copy's prompt instead of the filename's; ``copy_lost``
     answers the filename and writes no file; ``confirm_lies`` answers ``configure confirm`` and
     rolls back anyway, ``revert_delay`` after the timer's end; ``confirm_fails`` answers it and
-    keeps the timer; ``copy_silent`` answers the copy with nothing yet (a late prompt)."""
+    keeps the timer; ``copy_silent`` answers the copy with nothing yet (a late prompt);
+    ``stale_prompt`` leaves a prompt in each session's channel, which ends a read that neither
+    empties the channel nor waits for its line's echo (C4466: the switch's timed replaces read
+    only a prompt in 0.1 s); ``xe_dns`` answers ``ipv6 host`` as IOS XE 17.6 does, a warning,
+    the line not taken (C4465, measured on the router 2026-12-06)."""
 
     def __init__(self, clock, *, archive=True, fs=FS_XE, replace_drops="", unreachable=(),
                  quiet=False, prompt="", files=(), pending=False, revert_delay=30.0,
                  time_ignored=False, copy_lost=False, key_refused=False, confirm_lies=False,
-                 confirm_fails=False, copy_silent=False):
+                 confirm_fails=False, copy_silent=False, stale_prompt=False, xe_dns=False):
         self.clock, self.archive, self.fs_text = clock, archive, fs
         self.fs = P.file_system(fs)
         self.replace_drops, self.unreachable, self.quiet, self.prompt = \
@@ -122,6 +126,7 @@ class FakeIOS:
         self.ctrl_c, self.archives, self.replaced = 0, 0, False
         self.confirm_lies, self.confirm_fails, self.copy_silent = \
             confirm_lies, confirm_fails, copy_silent
+        self.stale_prompt, self.xe_dns = stale_prompt, xe_dns
 
     # ------------------------------------------------------------- state
     def tick(self):
@@ -243,6 +248,9 @@ class FakeIOS:
                     self.pending = None
             elif s.startswith("no ") and s[3:] in self.added:
                 self.added.remove(s[3:])
+            elif s.startswith("ipv6 host ") and self.xe_dns:
+                out.append("% Warning: This DNS CLI is no more supported, Please refer to "
+                           "config guide for more information")
             elif s.startswith(("ip host ", "ipv6 host ")):
                 self.added.append(s)
             elif s in self.dropped:
@@ -260,6 +268,10 @@ class FakeIOS:
 class Conn:
     def __init__(self, dev):
         self.device = dev
+        self.buffer = "r3#" if dev.stale_prompt else ""
+
+    def clear_buffer(self):
+        self.buffer = ""
 
     def enable(self):
         pass
@@ -270,6 +282,11 @@ class Conn:
     def send_command(self, line, **kw):
         assert kw.get("expect_string") == re.escape("r3#")
         if line.startswith("configure replace "):
+            if self.buffer and not kw.get("cmd_verify"):
+                # The stale prompt ends the read; the device runs the replace all the same.
+                self.device.replace(line)
+                stale, self.buffer = self.buffer, ""
+                return stale
             return self.device.replace(line)
         if line.startswith("delete /force "):
             return self.device.delete(line)
@@ -373,6 +390,21 @@ class TestDryRun:
         assert all(a in ipaddress.ip_network("192.0.2.0/24") or
                    a in ipaddress.ip_network("2001:db8::/32") for a in addrs)
         assert P.teardown() == [f"no {ln}" for ln in P.PLANT]
+
+    @pytest.mark.parametrize("platform,v6_line", [
+        ("cisco_ios", "ipv6 host mercury-replace-probe6 2001:DB8::1"),
+        ("cisco_iosxe", "ip host mercury-replace-probe6 2001:DB8::1"),
+    ])
+    def test_each_dialect_s_plant_takes_an_ipv6_entry_its_own_way(self, platform, v6_line):
+        """C4465: IOS XE 17.6 answers `ipv6 host` with a warning and does not take it (the
+        router's first run, 2026-12-06), so IOS-XE's IPv6 entry is an `ip host` one."""
+        import ipaddress
+        lines = P.plant_lines(platform)
+        assert v6_line in lines
+        addrs = [ipaddress.ip_address(ln.split()[-1]) for ln in lines]
+        assert sorted(a.version for a in addrs) == [4, 6]
+        assert P.teardown(lines) == [f"no {ln}" for ln in lines]
+        assert all(ln in P.program("flash0:", 1, lines) for ln in lines)
 
 
 class TestReading:
@@ -512,6 +544,19 @@ class TestADeviceWithAnArchive:
         assert "configure replace flash0:mercury-replace-probe.cfg list force" in dev.sent
         assert "configure replace flash0:mercury-replace-probe.cfg list force time 1" in dev.sent
 
+    def test_a_prompt_already_in_the_channel_never_ends_a_replace_s_read(self, lab):
+        """C4466: on the switch's first run both timed replaces answered only "s1#" in 0.1 s
+        while the untimed one answered its listing and "Rollback Done" in 21.7 s. The channel
+        is emptied before the line and the read starts after its echo, so every replace's
+        answer is the device's own."""
+        lab.make(fs=FS_IOS, stale_prompt=True)
+        rec = _run(lab)
+        assert _results(rec) == {"confirm": "confirmed", "revert": "reverted",
+                                 "replace": "exact"}, rec["legs"]
+        for name in P.LEGS:
+            assert "Rollback Done" in rec["legs"][name]["answer"], (name,
+                                                                    rec["legs"][name]["answer"])
+
     @pytest.mark.parametrize("delay", [30.0, 60.0, 150.0, 250.0])
     def test_a_rollback_that_takes_time_is_waited_for_and_the_plant_never_stays(self, lab,
                                                                                 delay):
@@ -648,6 +693,21 @@ class TestADeviceWithoutAnArchive:
         rec = _run(lab, accept_no_timer=True)
         assert rec["legs"]["replace"]["result"] == "exact"
         assert rec["replace_no_safety_net"]["decided_by"] == "op@example.invalid"
+        assert dev.running() == start and P.restored(rec)
+
+    def test_an_ios_xe_device_that_refuses_ipv6_host_is_planted_and_measured(self, lab):
+        """C4465: on the router (IOS XE 17.6, no archive) the plant's `ipv6 host` drew "% Warning:
+        This DNS CLI is no more supported" and did not land, so every leg read not measured.
+        IOS-XE's plant puts both entries in `ip host`."""
+        dev = lab.make(archive=False, xe_dns=True)
+        start = dev.running()
+        rec = _run(lab, accept_no_timer=True)
+        replace = rec["legs"]["replace"]
+        assert replace["result"] == "exact", replace
+        assert sorted(x.split()[-2] for x in replace["landed"]) == [
+            "mercury-replace-probe", "mercury-replace-probe6"]
+        assert not [s for s in dev.sent if s.startswith("ipv6 host")]
+        assert rec["plant"] == P.PLANT_IOSXE
         assert dev.running() == start and P.restored(rec)
 
     def test_a_timed_replace_ignored_with_no_error_is_not_replaced_never_reverted(self, lab):

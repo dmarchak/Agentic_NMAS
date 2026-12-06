@@ -123,10 +123,35 @@ would send.
    `flash0:mercury-arch-<timestamp>-0`, maximum 10, none saved, and flash0 holds 2,018,598,912
    of 2,142,715,904 bytes free. So a rendered file of a few kilobytes fits either device's own
    storage many times over, and the switch already carries an archive path Mercury configured.
-   Still unmeasured, each a device write in a planned window, never on the switch carrying the
-   fleet's management path: the file transfer onto flash, `configure replace` accepted and its
-   result on each dialect, whether the SSH host key and the management path survive it, and
-   the timer's rollback.
+   **Measured 2026-12-06 01:30 UTC on the vIOS-L2 switch, a device write in a planned window**
+   (`scripts/nmas-replace-probe`, C4463; running only, never saved, the device held; the
+   record, masked, in the operator's reports folder). The running configuration (274 lines) was
+   copied to `flash0:` as a file, two documentation-address host lines planted, and each leg
+   replaced the plant away onto that file and came back to BEFORE:
+   - **Untimed** (`configure replace flash0:<file> list force`): accepted; it listed exactly
+     the two lines it removed (`no ipv6 host …`, `no ip host …`), "Total number of passes: 1",
+     "Rollback Done", in 21.7 s; the running configuration equal to BEFORE.
+   - **Timed, confirmed** (`… time 1`, then `configure confirm` on a new session): the
+     rollback pending and the configuration at BEFORE after the replace; confirmed; still at
+     BEFORE once the timer and the settle bound had passed.
+   - **Timed, not confirmed:** the device rolled itself back to the planted state 157.2 s
+     after the replace, that is about 97 s after its 1-minute timer ended (the rollback is
+     itself a replace and takes time; a verify must wait for it, never read the timer's end).
+   - **The path survived:** after the timed replace and after the untimed one, a new SSH
+     session opened and the device presented the host key Mercury holds.
+   - **Each timed replace leaves an archive file** (`flash0:mercury-arch-<timestamp>-<n>`,
+     the archive's own, maximum 10, rolling); the probe lists them and deletes only its own.
+   - **Not in the record:** each timed replace's own answer and duration (it read only the
+     prompt, in 0.1 s; C4466).
+
+   The IOS-XE router's run (01:41 UTC) measured nothing: its plant's `ipv6 host` line does not
+   land on IOS XE 17.6 (C4465), so no replace was sent and it was put back at BEFORE. Its
+   archive is not enabled, so its timed legs will be refused; its untimed leg runs with
+   `--accept-no-timer`, the decision in docs/STANDING_APPROVAL_LOG.md.
+
+   Still unmeasured: the file transfer onto flash (the build's own measurement), `configure
+   replace` on IOS-XE, whether the path survives it there, and a timed replace's own answer and
+   duration (C4466).
 3. **Keep device: intent from the running configuration.** Seed's parse, offered for a device
    with full intent: the capture parsed through the platform parser and merged into committed
    intent section by section, keeping what a saved configuration cannot show (`no_shutdown`,

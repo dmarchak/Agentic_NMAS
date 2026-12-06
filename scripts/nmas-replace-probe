@@ -89,6 +89,16 @@ FILE = "mercury-replace-probe.cfg"
 #: RFC 3849), names no configuration refers to.
 PLANT = ["ip host mercury-replace-probe 192.0.2.1",
          "ipv6 host mercury-replace-probe6 2001:DB8::1"]
+#: IOS-XE's: the IPv6 entry as `ip host` (measured 2026-12-06 01:41 UTC on IOS XE 17.6.1a:
+#: `ipv6 host` answers "% Warning: This DNS CLI is no more supported" and does not land, so the
+#: run read the plant not landed and measured nothing, C4465).
+PLANT_IOSXE = ["ip host mercury-replace-probe 192.0.2.1",
+               "ip host mercury-replace-probe6 2001:DB8::1"]
+
+
+def plant_lines(platform: str) -> list:
+    """The plant for *platform* (`platform.platform_for_device`): IOS-XE's, or IOS's."""
+    return list(PLANT_IOSXE if platform == "cisco_iosxe" else PLANT)
 #: The legs in the order they run: the two with the device's own timer first.
 LEGS = ("confirm", "revert", "replace")
 TIMED = ("confirm", "revert")
@@ -139,17 +149,17 @@ def replace_line(fs: str, timer: int = 0) -> str:
     return f"configure replace {target(fs)} list force" + (f" time {timer}" if timer else "")
 
 
-def teardown() -> list:
-    return [f"no {line}" for line in PLANT]
+def teardown(lines: list = PLANT) -> list:
+    return [f"no {line}" for line in lines]
 
 
-def program(fs: str, timer: int) -> list:
+def program(fs: str, timer: int, lines: list = PLANT) -> list:
     """Every line the probe may send, in order, for the dry run and the record."""
     return ([f"copy running-config {target(fs)}"]
-            + ["configure terminal", *PLANT, "end", replace_line(fs, timer), "configure confirm"]
-            + ["configure terminal", *PLANT, "end", replace_line(fs, timer)]
-            + ["configure terminal", *PLANT, "end", replace_line(fs)]
-            + ["configure terminal", *teardown(), "end"]
+            + ["configure terminal", *lines, "end", replace_line(fs, timer), "configure confirm"]
+            + ["configure terminal", *lines, "end", replace_line(fs, timer)]
+            + ["configure terminal", *lines, "end", replace_line(fs)]
+            + ["configure terminal", *teardown(lines), "end"]
             + [f"delete /force {target(fs)}"])
 
 
@@ -268,8 +278,12 @@ class Run(_B.Session):
         self.args, self.fs, self.timer_t0 = args, "", None
         #: The last timed replace's planted state and its time, for a failed confirm's watch.
         self.timed = None
+        from modules.nsot.platform import platform_for_device
+        #: The plant this device's dialect takes (C4465).
+        self.plant_lines = plant_lines(platform_for_device(device))
         self.rec.update({"device": args.device, "list": args.list_name, "actor": args.actor,
-                         "timer": args.timer, "file": FILE, "plant": list(PLANT), "legs": {},
+                         "timer": args.timer, "file": FILE, "plant": list(self.plant_lines),
+                         "legs": {},
                          "accept_no_timer": bool(getattr(args, "accept_no_timer", False))})
 
     # ------------------------------------------------------------- sends
@@ -296,9 +310,14 @@ class Run(_B.Session):
             self._sent([line])
             try:
                 prompt = re.escape(conn.find_prompt().strip())
+                # C4466: on the switch's first run both timed replaces answered only a prompt
+                # in 0.1 s, the untimed one its whole listing in 21.7 s: a prompt already in
+                # the channel can end the read before the device answers. So the channel is
+                # emptied first, and the read starts after the line's own echo.
+                conn.clear_buffer()
                 got = conn.send_command(line, expect_string=prompt, read_timeout=seconds,
                                         strip_prompt=False, strip_command=False,
-                                        cmd_verify=False) or ""
+                                        cmd_verify=True) or ""
                 return got, "", round(CLOCK() - t, 1)
             except Exception as exc:                  # noqa: BLE001 (recorded)
                 return "", f"{type(exc).__name__}: {exc}", round(CLOCK() - t, 1)
@@ -372,7 +391,7 @@ class Run(_B.Session):
 
     def plant(self, conn) -> tuple:
         """``(planted running, landed lines, error)``."""
-        answer, lost = self.send(conn, ["configure terminal", *PLANT, "end"])
+        answer, lost = self.send(conn, ["configure terminal", *self.plant_lines, "end"])
         planted = self.running(conn)
         moved = self.against(self.before, planted)
         landed = [x for x in moved["only_now"] if "mercury-replace-probe" in x]
@@ -444,8 +463,9 @@ class Run(_B.Session):
                 steps.append({"step": "configure confirm", "answer": self.mask(answer),
                               "lost": self.mask(lost)})
             now = self.running(conn)
-            if any(p.split()[-2] in now for p in PLANT):
-                answer, lost = self.send(conn, ["configure terminal", *teardown(), "end"])
+            if any(p.split()[-2] in now for p in self.plant_lines):
+                answer, lost = self.send(conn, ["configure terminal",
+                                                *teardown(self.plant_lines), "end"])
                 steps.append({"step": "the plant torn down", "answer": self.mask(answer),
                               "lost": self.mask(lost)})
                 now = self.running(conn)
@@ -799,6 +819,7 @@ def main(argv=None) -> int:
               "back at BEFORE):\n")
         for line in program("<fs>:", args.timer):
             print(f"  {line}")
+        print(f"\nOn IOS-XE the plant is {PLANT_IOSXE} (its `ipv6 host` does not land, C4465).")
         print("\n--apply --list <list> --device <device> --actor <you> --out <folder> runs it.")
         return 0
 
