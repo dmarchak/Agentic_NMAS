@@ -49,6 +49,8 @@ b.name = 'pressed'; b.value = 'yes'; b.textContent = 'Press'; f.appendChild(b);
 var t = document.createElement('div'); t.id = 'c2217-target';
 w.appendChild(f); w.appendChild(t); document.body.appendChild(w);
 window.__c2217page = 1; window.__c2217sent = [];
+window.__c2217clicks = 0;
+document.addEventListener('click', function () { window.__c2217clicks += 1; }, true);
 document.addEventListener('htmx:configRequest', function (e) {
   if (e.detail.elt === f) { window.__c2217sent.push(e.detail.formData.get('pressed')); }
 });
@@ -100,6 +102,19 @@ def _counted(monkeypatch):
         return real(**kw)
     monkeypatch.setitem(A.app.view_functions, ROUTE, counted)
     return calls
+
+
+def _not_kept(b, kept) -> str:
+    """What the page held when a press before htmx was not kept, every field whole (C4467)."""
+    at = b.js("var b = document.getElementById('c2217-press'); if (!b) { return '(no button)'; }"
+              " var r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width"
+              " / 2, r.y + r.height / 2); return e ? e.tagName.toLowerCase() + (e.id ? '#' + "
+              "e.id : '') : null")
+    return (f"the press was not kept: same_page {kept['same_page']}, busy {kept['busy']!r}; the "
+            f"early script's steps {kept['early']!r}; the button's centre held {at!r}; htmx "
+            f"{b.js('return !!window.htmx')}, Alpine {b.js('return !!window.Alpine')}; click "
+            f"events the document saw {b.js('return window.__c2217clicks')}; url "
+            f"{kept['url']}; in flight {kept['moving']!r}")
 
 
 def _hold_htmx(monkeypatch, release):
@@ -230,11 +245,22 @@ def test_a_press_before_htmx_has_loaded_is_kept_and_sent_once_it_has(history, mo
             b.wait_for("return location.pathname.indexOf('/alerts/history') !== -1 && "
                        "!!document.getElementById('alert-history') && "
                        "document.readyState === 'interactive'", 15)
+            # C4467 (two local gates, 2026-12-06, browser3, under the gate's load): the press
+            # reached no listener at all, the early script's steps empty, though the button's
+            # centre held the button. C2234's cause in the other early-click test: a person
+            # presses what is painted, and nothing is painted before the stylesheet applies, so
+            # the press waits for it, as C2234's does, and still lands before htmx.
+            b.wait_for("return Array.prototype.some.call(document.styleSheets, "
+                       "function (s) { return (s.href || '').indexOf('nmas-v2.css') !== -1"
+                       " && s.cssRules.length > 0; })", 10)
             b.js(INSERT, attrs)
             assert b.js("return !window.htmx"), "the press must land before htmx"
             b.click("#c2217-press")
             kept = b.js(STATE)
-            assert kept["same_page"] and kept["busy"] == "true", kept
+            # C4467 (a local gate, 2026-12-06, browser3): the press was not kept, busy None, and
+            # pytest's dict printout cut off the early script's steps; the message says them
+            # whole, with what the button's centre held and which scripts had run.
+            assert kept["same_page"] and kept["busy"] == "true", _not_kept(b, kept)
             assert "submit kept: the form not processed by htmx" in kept["early"], kept
             assert calls == [], calls
             release.set()
