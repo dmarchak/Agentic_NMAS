@@ -19,7 +19,26 @@
     read it first next session.
 - **Nothing is deployed after 75570d95** (the host, since 04:32 UTC). Everything after it is a
   test, a document, or Restore code no route reaches. Deploy it with the next real change.
-- **Next, in order (C4469's owed list):**
+- **First, the operator's two requests of 2026-12-06 (09:3x UTC), in this order:**
+  1. **C4470:** "If a command is blocked by configurations such as archive, the process should
+     prompt the user letting them know and give them the option to configure it or cancel the
+     command. If approved, the configuration should be done automatically."
+     - Survey the members first. Known now: Restore's archive gate, heal's bounce 13f
+       (`bounce.archive_refusal`, which tells the person to edit `archive.path` and deploy by
+       hand), and the probe's timed legs.
+     - Build one declared table of prerequisites, each with its intent key and its check.
+     - Configure it adds the prerequisite to committed intent and deploys it through the one
+       pipeline (preview, confirm by hash, verify, rollback, record). Then the command is
+       asked again. Cancel sends nothing.
+  2. **C4471:** "The coverage profile should include recommended configurations like archive,
+     syslog, etc, and give users a 1 button click option to add them to intent and deploy."
+     - Monitoring › Profile and Coverage gain recommended sections, archive first.
+     - Each missing section gets one press that adds it to intent and deploys it to the devices
+       missing it. C4470's Configure it is the same code path for one device.
+     - The confirm by hash stays (CLAUDE.md, "Every device-changing operation").
+     - Industry need first, then a mockup signed off before the screen changes.
+  - With r2's archive added this way, Restore can run on the router too.
+- **Then, in order (C4469's owed list):**
   1. L2: the hold ends while the device's timer may still revert. Its shape is the replace
      probe's `settle` (wait out the timer's end and `SETTLE_BOUND_S`, then poll until nothing
      is pending), moved into `ReplaceSession` so the probe and `apply` share it. After it, read
