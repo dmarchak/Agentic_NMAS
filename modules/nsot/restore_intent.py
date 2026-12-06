@@ -61,7 +61,8 @@ _ARCHIVE_ON = re.compile(r"next archive file will be named", re.I)
 
 #: Each part the confirm binds, in words, for the refusal naming what moved.
 BOUND_WORDS = {"file": "the file its intent renders", "running": "what it runs",
-               "intent": "its committed intent"}
+               "intent": "its committed intent",
+               "transfer": "how the file travels (file system, responder, timer)"}
 
 
 def file_system(text: str) -> str:
@@ -263,10 +264,14 @@ def _archive_gate(host: str, reads: dict) -> dict:
             f"{host} has an archive, so the replace runs with its own timer: if the session "
             "is lost, the device rolls itself back"))
     if state == "off":
-        return _gate("archive", name, "ack", (
-            f"{host} has no archive, so no timer rolls the replace back on its own: if the "
-            "replace cut the path, the repair route is the way back. Your reason is recorded "
-            "as acknowledging it"))
+        # The independent review's H3 (2026-12-06): without the device's own timer, a file
+        # that cuts Mercury's path leaves nothing to put it back, and the checks that would
+        # make that safe are not built yet. Refused until they are (C4469).
+        return _gate("archive", name, "fail", (
+            f"{host} has no archive, so no timer rolls the replace back on its own if it cuts "
+            "Mercury's path; the checks that would make that safe (the route to Mercury in "
+            "the file, a repair route independent of the path) are not built yet, so Restore "
+            "waits for them on a device without an archive"))
     return _gate("archive", name, "fail", (
         f"`show archive` on {host} answered neither 'Archive feature not enabled' nor a next "
         "archive file, so whether it can roll back on its own timer is not known"))
@@ -296,16 +301,23 @@ def _difference(repo: str, list_name: str, host: str, running: str, platform: st
             "file_lines": len((text or "").splitlines())}
 
 
-def fingerprint(text: str, running: str, intent_base: str) -> str:
-    """What the confirm binds: the file, what the device runs, and intent's version."""
-    shown = json.dumps({"file": _h(text), "running": _h(running), "intent": intent_base or ""},
-                       sort_keys=True)
+def transfer_of(fs: str, address: str, timed: bool) -> str:
+    """How the file travels and lands, as the steps name it: the file system, the responder's
+    address, and whether the replace is timed (the review's M3: each changes what is sent)."""
+    return f"{fs}|{address}|{'timed' if timed else 'untimed'}"
+
+
+def fingerprint(text: str, running: str, intent_base: str, transfer: str = "") -> str:
+    """What the confirm binds: the file, what the device runs, intent's version, and how the
+    file travels (`transfer_of`), so every line the steps name is bound."""
+    shown = json.dumps({"file": _h(text), "running": _h(running), "intent": intent_base or "",
+                        "transfer": transfer or ""}, sort_keys=True)
     return hashlib.sha256(shown.encode("utf-8")).hexdigest()[:16]
 
 
-def _bound(text: str, running: str, intent_base: str) -> dict:
+def _bound(text: str, running: str, intent_base: str, transfer: str = "") -> dict:
     return {"file": _h(text)[:12], "running": _h(running)[:12],
-            "intent": (intent_base or "")[:12]}
+            "intent": (intent_base or "")[:12], "transfer": transfer or ""}
 
 
 def moved(bound: dict, now: dict) -> list:
@@ -406,7 +418,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     from modules.inventory import management
     from modules.nsot import device_ops, intent_edit
     from modules.nsot.intent_match import first_boot, first_boot_words, intended_config
-    from modules.nsot.render_artifact import contains_mask, refusal_words
+    from modules.nsot.render_artifact import _unsendable_lines, contains_mask, refusal_words
 
     repo = _repo(list_name)
     platform = device.get("platform") or ""
@@ -424,9 +436,15 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     gates.append(_gate("management", "Mercury may change it", "fail" if observe else "pass",
                        observe.removeprefix("REFUSED: ").removesuffix(" Nothing was sent.")
                        if observe else "it is not marked observe-only in NetBox"))
+    unsendable = _unsendable_lines(text)
     if contains_mask(text):
         gates.append(_gate("mask", "The file is whole", "fail",
                            refusal_words(text, "restore intent")))
+    elif unsendable:
+        gates.append(_gate("mask", "The file is whole", "fail", (
+            "the file holds what a device's CLI cannot take, so it is never served: "
+            + "; ".join(unsendable[:3])
+            + (f"; and {len(unsendable) - 3} more line(s)" if len(unsendable) > 3 else ""))))
     else:
         gates.append(_gate("mask", "The file is whole", "pass", (
             f"it renders from {host}'s committed intent"
@@ -442,18 +460,19 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     busy = "" if holding else device_ops.busy_text(list_name, host)
     gates.append(_gate("busy", "No other operation holds it", "fail" if busy else "at_apply",
                        busy or "checked again when the restore takes the device"))
-    key = fingerprint(text, running, base)
     fs = file_system(reads.get("file_systems")) or "<fs>:"
+    timed = archive_state(reads.get("archive")) == "on"
+    transfer = transfer_of(fs, address, timed)
+    key = fingerprint(text, running, base, transfer)
     intent_file, before_file = INTENT_FILE.format(key=key), BEFORE_FILE.format(key=key)
     difference = _difference(repo, list_name, host, running, platform, text)
     return {"ok": True, "host": host, "list": list_name, "platform": platform,
             "gates": gates, "failing": [g for g in gates if g["state"] == "fail"],
             "at_intent": difference["state"] == "match", "difference": difference,
             "file": redact.redact_text(text), "file_name": f"{fs}{intent_file}",
-            "timed": archive_state(reads.get("archive")) == "on",
-            "steps": steps(fs, intent_file, before_file, address,
-                           timed=archive_state(reads.get("archive")) == "on"),
-            "fingerprint": key, "bound": _bound(text, running, base)}
+            "timed": timed,
+            "steps": steps(fs, intent_file, before_file, address, timed=timed),
+            "fingerprint": key, "bound": _bound(text, running, base, transfer)}
 
 
 def steps(fs: str, intent_file: str, before_file: str, address: str = "", *,
@@ -694,6 +713,13 @@ class ReplaceSession(_bounce().Session):
                         conn.write_channel("\x03")
                         return {"answer": self.mask(got), "error": "an unexpected prompt "
                             "after the filename's answer", "bytes": None}
+                    if not _COPIED.search(more) and not self.errors(more):
+                        # The review's L3: neither a copy done nor a refusal, so the copy may
+                        # still be running; nothing more is typed into it (send, read, decide).
+                        conn.write_channel("\x03")
+                        return {"answer": self.mask(got), "error": "no decisive answer after "
+                                "the filename's answer (neither bytes copied nor a refusal)",
+                                "bytes": None}
                 elif _UNEXPECTED.search(got):
                     # A prompt not asked for is never answered: Ctrl-C, and the run stops.
                     conn.write_channel("\x03")
@@ -709,7 +735,12 @@ class ReplaceSession(_bounce().Session):
                 return {"answer": "", "error": self.mask(f"{type(exc).__name__}: {exc}"),
                         "bytes": None}
         errors = self.errors(got)
-        names = dir_names(self.read(conn, f"dir {fs}"))
+        try:
+            names = dir_names(self.read(conn, f"dir {fs}"))
+        except Exception as exc:                      # noqa: BLE001 (said, never raised: M1)
+            return {"answer": self.mask(got), "bytes": copied_bytes(got), "error": "; ".join(
+                errors + [self.mask(f"the dir read after the copy failed: "
+                                    f"{type(exc).__name__}: {exc}")])}
         if not errors and (names is None or name not in names):
             errors = [f"{name} is not on {fs} after the copy (" + (
                 "the dir read was no listing" if names is None else "dir lists it not") + ")"]
@@ -723,7 +754,11 @@ class ReplaceSession(_bounce().Session):
             raise _bounce().SaveRefused(f"delete {fs}{name}: only a Mercury file is deleted")
         line = f"delete /force {fs}{name}"
         answer, lost, _s = send_wait(self, conn, line, 60)
-        names = dir_names(self.read(conn, f"dir {fs}"))
+        try:
+            names = dir_names(self.read(conn, f"dir {fs}"))
+        except Exception as exc:                      # noqa: BLE001 (said, never raised: M1)
+            names = None
+            lost = lost or f"the dir read after the delete failed: {type(exc).__name__}: {exc}"
         return {"sent": line, "answer": self.mask(answer), "lost": self.mask(lost),
                 "gone": None if names is None else name not in names, "names_after": names}
 
@@ -767,11 +802,20 @@ def replace_line(fs: str, name: str, timed: bool = False) -> str:
         f" time {TIMER_MINUTES}" if timed else "")
 
 
-def _verify(sess, list_name: str, host: str, platform: str, timed: bool) -> dict:
+#: How long before a timed replace's timer ends a confirm is still sent: the confirm and the
+#: read after it, about 20 s as a new session's read was measured (C4466), 2.5 times that and
+#: rounded up. Past it the device's own timer is left to put it back (the review's M5).
+CONFIRM_MARGIN_S = 60
+
+
+def _verify(sess, list_name: str, host: str, platform: str, timed: bool,
+            deadline: float = None) -> dict:
     """On a NEW session (its host key compared, as every session's is before a credential
     goes): the running configuration read and compared with intent (`intent_match`, the
-    deploy plan's comparison); at intent and timed, ``configure confirm`` there and the timer
-    read gone. ``{"opened", "state", "why", "running", "confirmed"}``."""
+    deploy plan's comparison); at intent and timed, ``configure confirm`` there only before
+    *deadline* (the timer's end less `CONFIRM_MARGIN_S`), then the timer read gone and the
+    configuration read again, still at intent. ``{"opened", "state", "why", "running",
+    "confirmed"}``."""
     from modules import config_read
     from modules.heal.bounce import ROLLBACK_READ, _close, rollback_pending
     from modules.nsot.intent_match import intent_match, words
@@ -787,13 +831,26 @@ def _verify(sess, list_name: str, host: str, platform: str, timed: bool) -> dict
         out["running"] = config_read.read(conn, host)
         got = intent_match(_repo(list_name), list_name, host, out["running"], platform)
         out.update(state=got["state"], why=sess.mask(words(got)))
-        if got["state"] == "match" and timed:
+        if got["state"] == "match" and timed and deadline is not None \
+                and sess.clock() > deadline:
+            out["confirmed"] = False
+            out["why"] = (f"at intent, but too near the timer's end to confirm (within "
+                          f"{CONFIRM_MARGIN_S} s of its {TIMER_MINUTES} minutes): the device's "
+                          "own timer is left to put it back")
+        elif got["state"] == "match" and timed:
             answer, lost = sess.send(conn, ["configure confirm"])
             pending = rollback_pending(sess.read(conn, ROLLBACK_READ))
-            out["confirmed"] = not lost and not pending and not sess.errors(answer)
+            # Read again after the confirm: a rollback that began before it lands silently.
+            out["running"] = config_read.read(conn, host)
+            again = intent_match(_repo(list_name), list_name, host, out["running"], platform)
+            out["confirmed"] = (not lost and not pending and not sess.errors(answer)
+                                and again["state"] == "match")
             if not out["confirmed"]:
-                out["why"] = sess.mask("`configure confirm` did not clear the timer: " + (
-                    lost or "; ".join(sess.errors(answer)) or "a rollback is still pending"))
+                out["state"] = again["state"]
+                out["why"] = sess.mask("`configure confirm` did not keep it at intent: " + (
+                    lost or "; ".join(sess.errors(answer))
+                    or ("a rollback is still pending" if pending
+                        else f"the read after it is {again['state']}")))
     except Exception as exc:                          # noqa: BLE001 (the result says it)
         out.update(state=out["state"] or "unknown",
                    why=sess.mask(f"the read after the replace failed: "
@@ -814,11 +871,18 @@ def _tidy(sess, fs: str, names: list) -> list:
     except Exception as exc:                          # noqa: BLE001 (said in the record)
         return [{"file": n, "gone": None, "why": sess.mask(f"no session opened: {exc}")}
                 for n in names]
+    out = []
     try:
-        return [{"file": n, **{k: v for k, v in sess.delete_file(conn, fs, n).items()
-                               if k in ("gone", "lost")}} for n in names]
+        for n in names:
+            try:
+                got = sess.delete_file(conn, fs, n)
+                out.append({"file": n, "gone": got["gone"], "lost": got["lost"]})
+            except Exception as exc:                  # noqa: BLE001 (said, never raised: M1)
+                out.append({"file": n, "gone": None,
+                            "why": sess.mask(f"{type(exc).__name__}: {exc}")})
     finally:
         _close(conn)
+    return out
 
 
 def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> None:
@@ -860,19 +924,21 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> N
         out["receipt"] = {"id": "", "written": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
-def apply(list_name: str, host: str, confirmed: str, actor: str, *, acknowledged: bool = False,
-          opener=None, clock=None) -> dict:
+def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
+          clock=None) -> dict:
     """Restore intent's run: ONE decision, confirmed by *confirmed* (`judge`'s fingerprint) as
     *actor*. Held for the whole run (`hold_detail`, so the responder serves only this file):
     read again and judged again (B asked by `_protected_gate`), refused unless the fingerprint
-    is the confirmed one, nothing fails, and each acknowledgement was given (*acknowledged*);
-    the rollback file (running copied to the device's file system); the file fetched from
-    Mercury's responder, served only through its gate while this run holds the device, its
-    size checked; the replace (timed where the device keeps an archive); verify on a new
-    session (`_verify`), at intent or rolled back by replacing the rollback file, then read
-    back; recorded (`_record`); both files deleted (`_tidy`). A refusal before anything is sent
-    is ``{"ok": False, "error"}``; a run is ``{"ok", "result", "words", ...}``, *result* one of
-    `RESULTS`."""
+    is the confirmed one and nothing fails (a device without an archive fails: no timer puts
+    it back); the rollback file (running copied to the device's file system); the file fetched
+    from Mercury's responder, served only through its gate while this run holds the device,
+    its size checked; the replace, on the device's own timer; verify on a new session
+    (`_verify`: confirmed only before the timer's end), or rolled back by replacing the
+    rollback file and read back, the timer confirmed only once it reads back equal; recorded
+    (`_record`); the files deleted (`_tidy`), the rollback file KEPT when the device is not
+    back where it was. A stop after the first write is recorded, never called nothing sent. A
+    refusal before anything is sent is ``{"ok": False, "error"}``; a run is ``{"ok", "result",
+    "words", ...}``, *result* one of `RESULTS`, holding no configuration text."""
     from modules import config_read, redact
     from modules.nsot import roundtrip
     from modules.heal.bounce import ROLLBACK_READ, _close, rollback_pending
@@ -902,10 +968,6 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, acknowledged
             if j["failing"]:
                 return _refused(host, "; ".join(f"{g['name']}: {g['detail']}"
                                                 for g in j["failing"]))
-            unacked = [g for g in j["gates"] if g["state"] == "ack"]
-            if unacked and not acknowledged:
-                return _refused(host, "not acknowledged: " + "; ".join(
-                    f"{g['name']}: {g['detail']}" for g in unacked))
             text = render_for_serving(list_name, host).get("text") or ""
             if _h(text)[:12] != j["bound"]["file"]:
                 return _refused(host, (f"the file rendered now ({_h(text)[:12]}) is not the "
@@ -929,93 +991,132 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, acknowledged
             except Exception as exc:                  # noqa: BLE001 (refused, nothing sent)
                 return _refused(host, f"no session opened: {type(exc).__name__}: {exc}")
             try:
-                out["stage"] = "rollback file"
-                sess.step("the rollback file")
-                written.append(before_file)
-                got = sess.copy_running(conn, fs, before_file)
-                if got["error"]:
-                    out["words"] = (f"the rollback file was not written ({got['error']}): "
-                                    "nothing was replaced")
-                else:
-                    out["stage"] = "fetch"
-                    sess.step("the fetch")
-                    written.append(intent_file)
-                    open_serving(list_name, host, confirmed, file_hash(text),
-                                 addresses(running))
-                    try:
-                        got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs,
-                                           intent_file)
-                    finally:
-                        close_serving(list_name, host)
-                    size = len(text.encode("utf-8"))
-                    out["fetch"] = {"bytes": got["bytes"], "size": size, "error": got["error"]}
-                    if got["error"] or got["bytes"] != size:
-                        out["words"] = ("the file was not fetched whole (" + (
-                            got["error"] or f"the copy printed {got['bytes']} bytes, the file "
-                                            f"is {size}") + "): nothing was replaced")
-                    else:
-                        out["stage"] = "replace"
-                        sess.step("the replace")
+                try:
+                    _send_file(sess, conn, out, list_name, host, fs, address, text,
+                               before_file, intent_file, running, written)
+                    if out["stage"] == "replace":
                         out["sent"] = True
+                        t0 = sess.clock()
                         answer, lost, took = send_wait(sess, conn, out["program"][0])
                         out["replace"] = {"answer": sess.mask(answer)[-4000:],
                                           "lost": sess.mask(lost), "seconds": took,
                                           "errors": sess.errors(answer)}
+                finally:
+                    _close(conn)
+                if out["sent"]:
+                    out["stage"] = "verify"
+                    sess.step("verify on a new session")
+                    v = _verify(sess, list_name, host, j["platform"], timed,
+                                deadline=t0 + TIMER_MINUTES * 60 - CONFIRM_MARGIN_S)
+                    out["verify"] = v
+                    if v["state"] == "match" and (not timed or v["confirmed"]):
+                        out["result"], out["ok"] = "restored", True
+                        out["words"] = f"{host} is at intent, verified on a new session" + (
+                            ", the timer confirmed" if timed else "")
+                    elif not v["opened"] and not timed:
+                        out["result"] = "unverified"
+                        out["words"] = (f"replaced, and {v['why']}: whether {host} is at "
+                                        "intent, or reachable, is not known")
+                    else:
+                        out["stage"] = "rollback"
+                        sess.step("roll back")
+                        rb = out["rollback"]
+                        rb["performed"] = True
+                        rb["commands"] = [replace_line(fs, before_file)]
+                        why = v["why"] or f"the read after the replace is {v['state']}"
+                        try:
+                            conn = sess.open()
+                        except Exception as exc:      # noqa: BLE001 (the result says it)
+                            rb.update(state="not run", detail=sess.mask(
+                                f"no session opened to roll back: {type(exc).__name__}: "
+                                f"{exc}" + (f"; the device's own timer puts it back "
+                                            f"{TIMER_MINUTES} minute(s) after the replace"
+                                            if timed else "")))
+                        else:
+                            try:
+                                answer, lost, _s = send_wait(sess, conn, rb["commands"][0])
+                                now = config_read.read(conn, host)
+                                eq = roundtrip.configs_equivalent(running, now)
+                                pending = rollback_pending(sess.read(conn, ROLLBACK_READ))
+                                # The review's H1: a pending timer is confirmed only once the
+                                # device reads back as it was; otherwise the device's own
+                                # timer is left to put it back.
+                                if eq["equal"] and pending:
+                                    sess.send(conn, ["configure confirm"])
+                                rb.update(state="restored" if eq["equal"] else "partial",
+                                          detail=("equal to the configuration before"
+                                                  if eq["equal"] else sess.mask(
+                                                      f"{len(eq['only_left'])} line(s) of the "
+                                                      "configuration before missing, "
+                                                      f"{len(eq['only_right'])} added"))
+                                          + (f"; {sess.mask(lost)}" if lost else "")
+                                          + ("; the device's own timer is still pending "
+                                             "and is left to put it back"
+                                             if pending and not eq["equal"] else ""))
+                            except Exception as exc:  # noqa: BLE001 (the result says it)
+                                rb.update(state="unknown", detail=sess.mask(
+                                    f"the rollback's read failed: {type(exc).__name__}: "
+                                    f"{exc}"))
+                            finally:
+                                _close(conn)
+                        done = rb["state"] == "restored"
+                        out["result"] = "rolled back" if done else "NOT rolled back"
+                        out["words"] = f"{why}; rolled back: {rb['detail']}"
+            except Exception as exc:                  # noqa: BLE001 (recorded, never raised)
+                # A stop after a write (the review's M1, M2): said and recorded.
+                out["ok"] = False
+                if out["sent"] and out["result"] not in ("rolled back",):
+                    out["result"] = "NOT rolled back"
+                out["words"] = "; ".join(x for x in (out["words"], sess.mask(
+                    f"stopped at the {out['stage'] or 'start'}: {type(exc).__name__}: {exc}"))
+                    if x)
             finally:
-                _close(conn)
-            if not out["sent"]:
-                out["files"] = _tidy(sess, fs, written)
+                # The review's H2: the rollback file is the only copy of the configuration
+                # before; it stays on the device while the device is not back where it was.
+                keep = out["result"] in ("NOT rolled back", "unverified")
+                out["files"] = _tidy(sess, fs, [n for n in written
+                                                if not (keep and n == before_file)])
+                if keep and before_file in written:
+                    out["kept"] = f"{fs}{before_file}"
+                    out["words"] += (f"; the configuration before is kept on {host} as "
+                                     f"{fs}{before_file}")
                 _record(list_name, host, device, actor, out)
-                return out
-            out["stage"] = "verify"
-            sess.step("verify on a new session")
-            v = _verify(sess, list_name, host, j["platform"], timed)
-            out["verify"] = v
-            if v["state"] == "match" and (not timed or v["confirmed"]):
-                out["result"], out["ok"] = "restored", True
-                out["words"] = f"{host} is at intent, verified on a new session" + (
-                    ", the timer confirmed" if timed else "")
-            elif not v["opened"] and not timed:
-                out["result"] = "unverified"
-                out["words"] = (f"replaced, and {v['why']}: whether {host} is at intent, or "
-                                "reachable, is not known")
-            else:
-                out["stage"] = "rollback"
-                sess.step("roll back")
-                rb = out["rollback"]
-                rb["performed"] = True
-                rb["commands"] = [replace_line(fs, before_file)]
-                why = v["why"] or f"the read after the replace is {v['state']}"
-                try:
-                    conn = sess.open()
-                except Exception as exc:              # noqa: BLE001 (the result says it)
-                    rb.update(state="not run", detail=sess.mask(
-                        f"no session opened to roll back: {type(exc).__name__}: {exc}" + (
-                            f"; the device's own timer puts it back {TIMER_MINUTES} minute(s) "
-                            "after the replace" if timed else "")))
-                else:
-                    try:
-                        answer, lost, _s = send_wait(sess, conn, rb["commands"][0])
-                        if rollback_pending(sess.read(conn, ROLLBACK_READ)):
-                            sess.send(conn, ["configure confirm"])
-                        eq = roundtrip.configs_equivalent(running, config_read.read(conn, host))
-                        rb.update(state="restored" if eq["equal"] else "partial", detail=(
-                            "equal to the configuration before" if eq["equal"] else sess.mask(
-                                f"{len(eq['only_left'])} line(s) of the configuration before "
-                                f"missing, {len(eq['only_right'])} added")
-                            + (f"; {lost}" if lost else "")))
-                    except Exception as exc:          # noqa: BLE001 (the result says it)
-                        rb.update(state="unknown", detail=sess.mask(
-                            f"the rollback's read failed: {type(exc).__name__}: {exc}"))
-                    finally:
-                        _close(conn)
-                done = rb["state"] == "restored"
-                out["result"] = "rolled back" if done else "NOT rolled back"
-                out["words"] = f"{why}; rolled back: {rb['detail']}"
-            out["files"] = _tidy(sess, fs, written)
-            _record(list_name, host, device, actor, out)
+                # The review's H4: the configuration read is the golden's, never the answer's.
+                out["verify"].pop("running", None)
             return out
     except device_ops.DeviceBusy as exc:
         return _refused(host, f"{host} could not be held: {exc}")
     except device_ops.HoldsUnreadable as exc:
         return _refused(host, f"{host}'s hold could not be read: {exc}")
+
+
+def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, address: str,
+               text: str, before_file: str, intent_file: str, running: str,
+               written: list) -> None:
+    """The run's sends before the replace: the rollback file, then the fetch through the
+    responder's gate (the serving record open only for the copy). Leaves ``out["stage"]`` at
+    ``replace`` when both landed whole, with ``out["words"]`` naming why not otherwise."""
+    out["stage"] = "rollback file"
+    sess.step("the rollback file")
+    written.append(before_file)
+    got = sess.copy_running(conn, fs, before_file)
+    if got["error"]:
+        out["words"] = f"the rollback file was not written ({got['error']}): nothing was replaced"
+        return
+    out["stage"] = "fetch"
+    sess.step("the fetch")
+    written.append(intent_file)
+    open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running))
+    try:
+        got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs, intent_file)
+    finally:
+        close_serving(list_name, host)
+    size = len(text.encode("utf-8"))
+    out["fetch"] = {"bytes": got["bytes"], "size": size, "error": got["error"]}
+    if got["error"] or got["bytes"] != size:
+        out["words"] = ("the file was not fetched whole (" + (
+            got["error"] or f"the copy printed {got['bytes']} bytes, the file is {size}")
+            + "): nothing was replaced")
+        return
+    out["stage"] = "replace"
+    sess.step("the replace")

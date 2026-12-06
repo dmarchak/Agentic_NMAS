@@ -335,6 +335,14 @@ def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_
                          f"confirmed to {str(rec.get('sha256') or 'none')[:16]}: its intent "
                          "moved since the confirm")
         return out
+    from modules.nsot.render_artifact import _unsendable_lines
+    unsendable = _unsendable_lines(text)
+    if unsendable:
+        # The preview refuses it first (`restore_intent.judge`, "The file is whole"); refused
+        # here too, never raised, as the bytes a device's CLI cannot take.
+        out["reason"] = (f"{name}'s file holds what a device's CLI cannot take: "
+                         + "; ".join(unsendable[:3]))
+        return out
     out["config"] = text.encode("ascii")
     out["serve"] = True
     return out

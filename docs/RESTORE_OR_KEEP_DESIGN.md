@@ -245,7 +245,8 @@ would send.
       **Built 2026-12-06, not yet run on a device** (`restore_intent.apply`, C4469; no route
       calls it yet): held for the whole run with the fingerprint as the hold's detail; read and
       judged again under the hold, refused with nothing sent unless the fingerprint is the
-      confirmed one, nothing fails and each acknowledgement was given. `judge` now asks B, the
+      confirmed one and nothing fails (the review below removed the acknowledgement). `judge`
+      now asks B, the
       protected set (`_protected_gate`: `protected.for_network`'s interfaces and VLANs for the
       device, each section the same in the file as in running with the defaults the deploy
       plan leaves out left out here too; an unreadable set refuses; a network whose devices
@@ -263,6 +264,31 @@ would send.
       (`send_wait`, now the module's). Not built yet: the replace's listing compared with the
       preview, the backup window refused (C1681's), and the route to Mercury and a repair
       route as preview checks.
+
+      **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
+      same day):** H1, a timed rollback refused under the pending timer was followed by a
+      `configure confirm` that kept the rejected configuration and cancelled the device's own
+      rollback: the confirm is now sent only once the read-back equals the configuration
+      before. H2, the rollback file, the only copy of the configuration before, was deleted
+      on a failed run: it is kept and named while the device is not back where it was. H3, a
+      device without an archive had no timer and no checked repair route: Restore is refused
+      there until the route-to-Mercury and repair-route checks exist. H4, the answer carried
+      the raw running configuration: dropped once the saved config is written. M1 and M2, an
+      exception after a write (a failed `dir`, the hold refusing mid-run) escaped as "nothing
+      was sent": every stop after a write is recorded. M3, the file system, the responder and
+      the timer are bound into the fingerprint (`transfer_of`). M4, the acknowledgement's
+      reason was never recorded: there is no acknowledgement now that a device without an
+      archive is refused. M5, a confirm could race the timer: none is sent within
+      `CONFIRM_MARGIN_S` (60 s) of the timer's end, and the configuration is read again after
+      it. L3, a copy may no longer end without a byte count or a refusal. Beside them: a file
+      holding what a device's CLI cannot take (`render_artifact._unsendable_lines`) fails the
+      preview's "The file is whole" and is refused by the serving gate naming the line, where
+      the gate's ASCII encoding would have raised. Still owed from it:
+      a fetch from an address `ip address dhcp` holds is always refused although the preview
+      passes (L1, fails safe), and the hold ends while a pending timer may still revert (L2).
+      Not a finding: `golden_state.managed_addresses` maps the fleet's addresses to devices
+      for neighbour attribution; `addresses` lists one device's interface IPv4 addresses
+      (interface sections only) for the serving record.
    3. **The route and the screen:** declared in `route_gates` and `invalidation`, the five
       stages in `operation_stages`, the Overview's and the incident card's buttons (board A, E,
       G, I), the manual's How it works page; compared with the board before it is called

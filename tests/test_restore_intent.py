@@ -94,11 +94,15 @@ class TestAtIntent:
         assert states == {"management": "pass", "mask": "pass", "path": "pass",
                           "accounts": "pass", "protected": "pass", "transfer": "pass",
                           "storage": "pass",
-                          "archive": "ack", "busy": "at_apply"}, \
+                          "archive": "fail", "busy": "at_apply"}, \
             [(g["key"], g["detail"]) for g in j["gates"] if g["state"] == "fail"]
-        assert j["failing"] == []
+        # r2 has no archive: refused until the route and repair-route checks exist (the
+        # independent review's H3, 2026-12-06).
+        assert j["failing"] == [_gate(j, "archive")]
         assert j["at_intent"] and j["difference"]["state"] == "match"
-        assert "no timer rolls the replace back" in _gate(j, "archive")["detail"]
+        assert "no timer rolls the replace back on its own" in _gate(j, "archive")["detail"]
+        assert "Restore waits for them on a device without an archive" in \
+            _gate(j, "archive")["detail"]
         assert j["timed"] is False
         assert re.fullmatch(r"[0-9a-f]{16}", j["fingerprint"])
         assert j["file_name"] == f"bootflash:mercury-intent-{j['fingerprint']}.cfg"
@@ -179,6 +183,26 @@ class TestTheRefusals:
         assert g["state"] == "fail", g
         assert "interface GigabitEthernet1" in g["detail"] and ip in g["detail"]
         assert "not in the file" in g["detail"]
+
+    def test_a_file_a_cli_cannot_take_fails_naming_the_line(self, lab, monkeypatch):  # noqa: F811
+        """A character outside printable ASCII in the rendered file (an em dash in a
+        description): the line and the column named, as the deploy's render names them."""
+        from modules.nsot import intent_match
+        real = intent_match.intended_config
+        dash = chr(0x2014)
+
+        def dashed(*a, **k):
+            got = real(*a, **k)
+            return dict(got, text=got["text"].replace("hostname r2\n",
+                                                      f"hostname r2\nbanner motd x{dash}x\n", 1))
+
+        monkeypatch.setattr(intent_match, "intended_config", dashed)
+        j = _judge(lab)
+        g = _gate(j, "mask")
+        assert g["state"] == "fail" and g in j["failing"], g
+        assert g["detail"].startswith("the file holds what a device's CLI cannot take, so it is "
+                                      "never served: line ")
+        assert f"{dash!r} (U+2014) at column 14" in g["detail"]
 
     def test_the_account_mercury_signs_in_with_missing_from_the_file_fails(self, lab):  # noqa: F811
         g = _gate(_judge(lab, device=_device(lab, username="not-in-the-file")), "path")
@@ -332,6 +356,14 @@ class TestTheBinding:
         assert base != RI.fingerprint("file", "running2", "blob1")
         assert base != RI.fingerprint("file", "running", "blob2")
         assert base == RI.fingerprint("file", "running", "blob1")
+        # How the file travels is bound too (the independent review's M3): a file system, a
+        # responder or a timer that moved changes what is sent.
+        moved = [RI.transfer_of("bootflash:", "192.0.2.10", True),
+                 RI.transfer_of("flash:", "192.0.2.10", True),
+                 RI.transfer_of("bootflash:", "192.0.2.11", True),
+                 RI.transfer_of("bootflash:", "192.0.2.10", False)]
+        prints = {RI.fingerprint("file", "running", "blob1", t) for t in moved}
+        assert len(prints) == 4 and base not in prints
 
     def test_moved_names_the_part_and_both_values(self, lab):  # noqa: F811
         before = _judge(lab)["bound"]
@@ -351,7 +383,7 @@ class TestThePlan:
             def send_command(self, cmd, **kw):
                 sent.append(cmd)
                 return {"show running-config": lab["captured"], "show file systems": FS_XE,
-                        "show archive": ARCHIVE_OFF, f"ping {SERVER}": PING}[cmd]
+                        "show archive": ARCHIVE_ON, f"ping {SERVER}": PING}[cmd]
 
         sessions = []
 

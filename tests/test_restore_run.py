@@ -3,23 +3,29 @@
 
 The device is faked at the run's seams (the opener, `with_temp_connection` for the reads, and
 `commands.run_device_command`), one device every session shares: its running configuration, its
-files and its rollback timer. Its answers are INPUTS, modelled on what the replace probe
-measured (C4463, C4465, C4466): a replace answers its listing and "Rollback Done"; a timed one
-leaves a timer pending until ``configure confirm``; a copy asks its destination filename. Its
-TFTP fetch asks Mercury's responder's REAL gate (`ztp_responder.restore_gate`) from the
-device's management address, so the file reaches the device only if the run's serving record
-and hold let it.
+files, its rollback timer, and each session's number. Its answers are INPUTS, modelled on what
+the replace probe measured (C4463, C4465, C4466): a replace answers its listing and "Rollback
+Done"; a timed one leaves a timer pending until ``configure confirm``; a copy asks its
+destination filename. Its TFTP fetch asks Mercury's responder's REAL gate
+(`ztp_responder.restore_gate`) from the device's management address, so the file reaches the
+device only if the run's serving record and hold let it. The device keeps an archive unless a
+test says not (without one Restore is refused, the independent review's H3).
 
 - a departed device: the rollback file, the fetch (served by the gate, its size checked), the
-  replace, verify on a new session, recorded (a receipt, a saved config), both files deleted,
-  the serving record gone;
-- refused with nothing sent: a fingerprint not the confirmed one, an acknowledgement not given,
+  timed replace, verify and its confirm on a NEW session, recorded (a receipt, a saved config),
+  both files deleted, the serving record gone, no configuration text in the answer;
+- refused with nothing sent: a fingerprint not the confirmed one, a device without an archive,
   a failing check (B unreadable), another hold;
-- a fetch the gate refuses: nothing replaced, the rollback file deleted, recorded as not sent;
-- not at intent after the replace: rolled back by replacing the rollback file, read back;
-- timed where the device keeps an archive: the timer in the replace, confirmed on the new
-  session;
-- no session after an untimed replace: unverified, said.
+- a fetch the gate refuses, or one short of the file: nothing replaced, the rollback file
+  deleted, recorded as not sent;
+- not at intent after the replace: rolled back by replacing the rollback file, read back, the
+  timer confirmed only then;
+- a rollback the device refuses while its timer is pending: never confirmed (the review's H1),
+  the rollback file kept (H2);
+- too near the timer's end to confirm: left to the timer, rolled back (M5);
+- no session after the replace: NOT rolled back, said, the rollback file kept;
+- a stop after a write (observe-only mid-run, a failed read while tidying): recorded, never
+  "nothing was sent" (M1, M2).
 """
 
 import re
@@ -35,6 +41,7 @@ ACTOR = "operator@example.com"
 #: A line r2's intent does not hold: the departure a restore removes.
 DEPARTURE = "ip host departed-host 192.0.2.99"
 PROMPT = "r2#"
+T0 = 1_796_000_000.0
 
 
 def _with(captured: str, line: str) -> str:
@@ -44,19 +51,36 @@ def _with(captured: str, line: str) -> str:
     return f"{head}\n{line}{end}{tail}"
 
 
+class Clock:
+    def __init__(self):
+        self.now = T0
+
+    def time(self):
+        return self.now
+
+
 class Device:
     """r2, shared by every session: *running*, its files, its timer. *after* is what a replace
     onto the intent file leaves (the intent's own capture by default); *peer* the address its
-    TFTP fetch comes from."""
+    TFTP fetch comes from; *short* a fetch printing a byte under the file; *refuse_pending* a
+    replace refused while a timer is pending; *lost_after_replace* no session after the
+    replace; *dir_fails_after_replace* a ``dir`` that fails once a replace ran; *replace_takes*
+    the seconds a replace onto the intent file moves *clock* on."""
 
-    def __init__(self, lab, *, archive=False, after=None, peer=None, lost_after_replace=False,  # noqa: F811
-                 short=False):
+    def __init__(self, lab, clock, *, archive=True, after=None, peer=None,  # noqa: F811
+                 lost_after_replace=False, short=False, refuse_pending=False,
+                 dir_fails_after_replace=False, replace_takes=30.0):
+        self.clock = clock
         self.running = _with(lab["captured"], DEPARTURE)
         self.after = after if after is not None else lab["captured"]
-        self.archive, self.peer = archive, peer
-        self.lost_after_replace, self.short = lost_after_replace, short
+        self.archive, self.peer, self.short = archive, peer, short
+        self.lost_after_replace, self.refuse_pending = lost_after_replace, refuse_pending
+        self.dir_fails_after_replace, self.replace_takes = dir_fails_after_replace, replace_takes
         self.files, self.pending, self.sent, self.awaiting = {}, False, [], None
-        self.served = []
+        self.served, self.log, self.sessions = [], [], 0
+
+    def replaced(self):
+        return any(s.startswith("configure replace") for s in self.sent)
 
     def reads(self, cmd):
         return {"show file systems": FS_XE, "show archive": ARCHIVE_ON if self.archive
@@ -66,11 +90,14 @@ class Device:
                     "pending")}.get(cmd)
 
     # ---- the device's own commands
-    def command(self, cmd):
+    def command(self, n, cmd):
         self.sent.append(cmd)
+        self.log.append((n, cmd))
         if cmd == "show running-config":
             return self.running
         if cmd.startswith("dir "):
+            if self.dir_fails_after_replace and self.replaced():
+                raise OSError("Socket is closed")
             return ("Directory of bootflash:/\n\n"
                     + "".join(f"   {i + 11}  -rw-   {len(t)}  Dec 6 2026 07:00:00 +00:00  {n}\n"
                               for i, (n, t) in enumerate(self.files.items()))
@@ -80,23 +107,27 @@ class Device:
             name, timer = m.group(1), m.group(2)
             if timer and not self.archive:
                 return "%Turn config archive on before using Rollback Confirmed Change"
-            self.running = (self.after if name.startswith("mercury-intent-")
-                            else self.files[name])
-            self.pending = bool(timer)
+            if self.pending and self.refuse_pending:
+                return ("%Rollback Confirmed Change is pending: configure confirm or "
+                        "configure revert first\n" + PROMPT)
+            if name.startswith("mercury-intent-"):
+                self.running = self.after
+                self.clock.now += self.replace_takes
+            else:
+                self.running = self.files[name]
+            self.pending = self.pending or bool(timer)
             return "Total number of passes: 1\nRollback Done\n" + PROMPT
         m = re.fullmatch(r"delete /force bootflash:(\S+)", cmd)
         if m:
             self.files.pop(m.group(1), None)
             return PROMPT
-        if cmd == "configure confirm":
-            self.pending = False
-            return PROMPT
         got = self.reads(cmd)
         assert got is not None, f"the fake has no answer for {cmd!r}"
         return got
 
-    def copy(self, cmd):
+    def copy(self, n, cmd):
         self.sent.append(cmd)
+        self.log.append((n, cmd))
         m = re.fullmatch(r"copy (running-config|tftp://(\S+?)/(\S+)) bootflash:(\S+)", cmd)
         if m:
             self.awaiting = m.groups()
@@ -127,8 +158,11 @@ class Device:
 
 
 class Conn:
+    """One session on the device, numbered in the order the sessions opened."""
+
     def __init__(self, dev):
-        self.dev = dev
+        dev.sessions += 1
+        self.dev, self.n = dev, dev.sessions
 
     def find_prompt(self):
         return PROMPT
@@ -137,10 +171,10 @@ class Conn:
         return ""
 
     def send_command(self, cmd, **kw):
-        return self.dev.command(cmd)
+        return self.dev.command(self.n, cmd)
 
     def send_command_timing(self, cmd, **kw):
-        return self.dev.copy(cmd)
+        return self.dev.copy(self.n, cmd)
 
     def write_channel(self, text):
         self.dev.sent.append(repr(text))
@@ -153,11 +187,11 @@ class Conn:
 def run(lab, monkeypatch):  # noqa: F811
     """The run's world: r2 in Lab's inventory, the responder at SERVER, B's set naming none
     (a network whose devices are not NetBox's: tests/test_restore_intent.py holds B's own
-    cases), the device faked."""
-    state = {}
+    cases), the device faked, the run's clock the fake's."""
+    state = {"clock": Clock()}
 
     def make(**kw):
-        dev = Device(lab, **kw)
+        dev = Device(lab, state["clock"], **kw)
         if dev.peer is None:
             from tests.test_restore_intent import _mgmt
             dev.peer = _mgmt(lab["captured"])
@@ -165,8 +199,7 @@ def run(lab, monkeypatch):  # noqa: F811
         return dev
 
     def opener(device):
-        if state["dev"].lost_after_replace and any(
-                s.startswith("configure replace") for s in state["dev"].sent):
+        if state["dev"].lost_after_replace and state["dev"].replaced():
             raise OSError("No route to host")
         return Conn(state["dev"])
 
@@ -181,13 +214,15 @@ def run(lab, monkeypatch):  # noqa: F811
         "state": "none", "source": "Lab's devices come from 'local', not NetBox",
         "objects": {}, "error": ""})
 
-    def go(confirmed=None, **kw):
+    def go(confirmed=None):
         if confirmed is None:
             j = RI.plan("Lab", "r2")
             assert j["ok"] and not j["failing"], j
             confirmed = j["fingerprint"]
         state["dev"].sent.clear()
-        return RI.apply("Lab", "r2", confirmed, ACTOR, opener=opener, **kw)
+        state["dev"].log.clear()
+        return RI.apply("Lab", "r2", confirmed, ACTOR, opener=opener,
+                        clock=state["clock"].time)
 
     return make, go
 
@@ -198,36 +233,50 @@ def _writes(dev):
     return [s for s in dev.sent if refusal(s) or s == "\n"]
 
 
+def _replace(fp, timed=True):
+    return (f"configure replace bootflash:mercury-intent-{fp}.cfg list force"
+            + (f" time {RI.TIMER_MINUTES}" if timed else ""))
+
+
 class TestRestored:
     def test_a_departed_device_is_restored_verified_recorded_and_tidied(self, run):
         make, go = run
         dev = make()
-        out = go(acknowledged=True)
+        out = go()
         assert out["result"] == "restored" and out["ok"], out["words"]
         fp = out["fingerprint"]
         assert _writes(dev) == [
             f"copy running-config bootflash:mercury-before-{fp}.cfg", "\n",
             f"copy tftp://{SERVER}/mercury-intent-{fp}.cfg bootflash:mercury-intent-{fp}.cfg",
-            "\n",
-            f"configure replace bootflash:mercury-intent-{fp}.cfg list force",
+            "\n", _replace(fp), "configure confirm",
             f"delete /force bootflash:mercury-before-{fp}.cfg",
             f"delete /force bootflash:mercury-intent-{fp}.cfg"]
-        assert DEPARTURE not in dev.running
+        assert DEPARTURE not in dev.running and dev.pending is False
         # The responder served it: the run's record and hold let the gate say yes, the size
         # the copy printed the file's own.
         assert [s["serve"] for s in dev.served] == [True], dev.served
         assert out["fetch"]["bytes"] == out["fetch"]["size"] > 0
-        assert out["verify"]["state"] == "match"
+        assert out["verify"]["state"] == "match" and out["verify"]["confirmed"] is True
         assert dev.files == {} and [f["gone"] for f in out["files"]] == [True, True]
         assert RI.serving_records() == []
         assert out["receipt"]["written"] and out["receipt"]["id"]
         assert out["golden"]["ok"], out["golden"]
+        # The review's H4: the answer holds no configuration text.
+        assert "running" not in out["verify"] and "kept" not in out
+
+    def test_the_confirm_is_sent_on_a_new_session_after_the_replace_s(self, run):
+        make, go = run
+        dev = make()
+        out = go()
+        fp = out["fingerprint"]
+        on = {cmd: n for n, cmd in dev.log}
+        assert on["configure confirm"] > on[_replace(fp)]
 
     def test_the_receipt_names_the_confirmed_fingerprint_and_the_replace(self, run):
         from modules.nsot import receipts
         make, go = run
         make()
-        out = go(acknowledged=True)
+        out = go()
         rows = receipts.read("Lab", "r2")["rows"]
         row = next(r for r in rows if r["id"] == out["receipt"]["id"])
         assert row["action"] == "restore intent" and row["outcome"] == "deployed"
@@ -239,16 +288,18 @@ class TestRefusedWithNothingSent:
     def test_a_fingerprint_not_the_confirmed_one(self, run):
         make, go = run
         dev = make()
-        out = go("0" * 16, acknowledged=True)
+        out = go("0" * 16)
         assert not out["ok"] and "is not what is there now" in out["error"]
         assert "0000000000000000" in out["error"]
         assert _writes(dev) == []
 
-    def test_an_acknowledgement_not_given(self, run):
+    def test_a_device_without_an_archive(self, run):
         make, go = run
-        dev = make()
-        out = go()
-        assert not out["ok"] and out["error"].startswith("Not restored: not acknowledged: ")
+        dev = make(archive=False)
+        j = RI.plan("Lab", "r2")
+        out = go(j["fingerprint"])
+        assert not out["ok"] and "Its own timer: " in out["error"]
+        assert "Restore waits for them on a device without an archive" in out["error"]
         assert _writes(dev) == []
 
     def test_a_failing_check_names_it(self, run, monkeypatch):
@@ -257,15 +308,15 @@ class TestRefusedWithNothingSent:
         j = RI.plan("Lab", "r2")
         monkeypatch.setattr("modules.protected.for_network", lambda network: {
             "state": "unreadable", "error": "NetBox could not be read now"})
-        out = go(j["fingerprint"], acknowledged=True)
+        out = go(j["fingerprint"])
         assert not out["ok"] and "Nothing protected changes: " in out["error"]
         assert _writes(dev) == []
 
     def test_another_hold(self, run):
+        import threading
         from modules.nsot import device_ops
         make, go = run
         dev = make()
-        import threading
         j = RI.plan("Lab", "r2")
         held, done = threading.Event(), threading.Event()
 
@@ -279,7 +330,7 @@ class TestRefusedWithNothingSent:
         t.start()
         try:
             assert held.wait(30)
-            out = go(j["fingerprint"], acknowledged=True)
+            out = go(j["fingerprint"])
         finally:
             done.set()
             t.join(30)
@@ -291,7 +342,7 @@ class TestStopped:
     def test_a_fetch_the_responder_refuses_replaces_nothing_and_tidies(self, run):
         make, go = run
         dev = make(peer="192.0.2.200")
-        out = go(acknowledged=True)
+        out = go()
         assert out["result"] == "not restored" and not out["sent"]
         assert [s["serve"] for s in dev.served] == [False]
         assert "192.0.2.200" in dev.served[0]["reason"]
@@ -304,7 +355,7 @@ class TestStopped:
     def test_a_fetch_short_of_the_file_replaces_nothing_naming_both_sizes(self, run):
         make, go = run
         dev = make(short=True)
-        out = go(acknowledged=True)
+        out = go()
         assert [s["serve"] for s in dev.served] == [True]
         assert out["result"] == "not restored" and not out["sent"]
         size = out["fetch"]["size"]
@@ -313,44 +364,108 @@ class TestStopped:
         assert not any(s.startswith("configure replace") for s in dev.sent)
         assert dev.files == {}
 
+    def test_observe_only_mid_run_is_recorded_never_nothing_sent(self, run, monkeypatch):
+        """The review's M2: the hold, asked again at each send, refuses mid-run (NetBox marked
+        the device observe-only after the rollback file was written)."""
+        from modules.nsot import device_ops
+        make, go = run
+        dev = make()
+        j = RI.plan("Lab", "r2")
+        real, calls = device_ops.acquire, []
+
+        def acquire(*a, **k):
+            calls.append(a)
+            if any(s.startswith("copy tftp://") for s in dev.sent) or (
+                    len(calls) > 2 and dev.files):
+                raise device_ops.NotManaged("r2", "r2 is observe-only in NetBox now")
+            return real(*a, **k)
+
+        monkeypatch.setattr(device_ops, "acquire", acquire)
+        out = go(j["fingerprint"])
+        assert "error" not in out and out["result"] == "not restored" and not out["sent"]
+        assert "stopped at the fetch: NotManaged" in out["words"]
+        assert "Nothing was sent" not in out["words"]
+        assert out["receipt"]["written"]
+        assert RI.serving_records() == []
+        assert not any(s.startswith("configure replace") for s in dev.sent)
+
 
 class TestRolledBack:
-    def test_not_at_intent_after_the_replace_is_rolled_back_and_read_back(self, run, lab):  # noqa: F811
+    def test_not_at_intent_after_the_replace_is_rolled_back_read_back_then_confirmed(
+            self, run, lab):  # noqa: F811
         make, go = run
         dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"))
         before = dev.running
-        out = go(acknowledged=True)
+        out = go()
         assert out["result"] == "rolled back", out["words"]
         fp = out["fingerprint"]
-        assert f"configure replace bootflash:mercury-before-{fp}.cfg list force" in dev.sent
+        back = f"configure replace bootflash:mercury-before-{fp}.cfg list force"
+        assert back in dev.sent
+        # Confirmed only after the read-back equalled BEFORE (the review's H1).
+        assert dev.sent.index("configure confirm") > dev.sent.index(back)
         assert out["rollback"]["state"] == "restored"
         assert out["rollback"]["detail"] == "equal to the configuration before"
-        assert dev.running == before and dev.files == {}
+        assert dev.running == before and dev.files == {} and dev.pending is False
         assert out["golden"] == {}
 
-
-class TestTimed:
-    def test_an_archive_times_the_replace_and_the_new_session_confirms(self, run):
+    def test_a_rollback_refused_under_the_timer_is_never_confirmed_and_kept(
+            self, run, lab):  # noqa: F811
+        """The review's H1 and H2: the device refuses the rollback's replace while its own
+        timer is pending; Mercury confirms nothing (the timer still puts it back) and keeps
+        the rollback file."""
         make, go = run
-        dev = make(archive=True)
+        dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+                   refuse_pending=True)
         out = go()
-        assert out["result"] == "restored", out["words"]
         fp = out["fingerprint"]
-        assert (f"configure replace bootflash:mercury-intent-{fp}.cfg list force "
-                f"time {RI.TIMER_MINUTES}") in dev.sent
-        i = dev.sent.index("configure confirm")
-        assert i > dev.sent.index(next(s for s in dev.sent if s.startswith("configure replace")))
-        assert dev.pending is False and out["verify"]["confirmed"] is True
+        assert out["result"] == "NOT rolled back", out["words"]
+        assert "configure confirm" not in dev.sent and dev.pending is True
+        assert "the device's own timer is still pending and is left to put it back" in \
+            out["words"]
+        assert out["kept"] == f"bootflash:mercury-before-{fp}.cfg"
+        assert f"mercury-before-{fp}.cfg" in dev.files
+        assert f"delete /force bootflash:mercury-before-{fp}.cfg" not in dev.sent
+        assert f"kept on r2 as bootflash:mercury-before-{fp}.cfg" in out["words"]
+
+    def test_too_near_the_timer_s_end_is_left_to_the_timer_and_rolled_back(self, run):
+        """The review's M5: the verify comes past the timer's end less its margin, so no
+        confirm is sent there."""
+        make, go = run
+        dev = make(replace_takes=RI.TIMER_MINUTES * 60 - RI.CONFIRM_MARGIN_S + 5)
+        out = go()
+        fp = out["fingerprint"]
+        assert out["result"] == "rolled back", out["words"]
+        assert "too near the timer's end to confirm" in out["words"]
+        back = f"configure replace bootflash:mercury-before-{fp}.cfg list force"
+        assert dev.sent.index(back) < dev.sent.index("configure confirm")
+        assert dev.sent.count("configure confirm") == 1
 
 
-class TestUnverified:
-    def test_no_session_after_an_untimed_replace_is_said(self, run):
+class TestLost:
+    def test_no_session_after_the_replace_is_said_and_the_rollback_file_kept(self, run):
         make, go = run
         dev = make(lost_after_replace=True)
-        out = go(acknowledged=True)
-        assert out["result"] == "unverified" and not out["ok"]
+        out = go()
+        fp = out["fingerprint"]
+        assert out["result"] == "NOT rolled back" and not out["ok"]
         assert "No route to host" in out["words"]
+        assert f"the device's own timer puts it back {RI.TIMER_MINUTES} minute(s)" in \
+            out["words"]
         assert out["sent"] and out["receipt"]["written"]
-        # Nothing could delete them: said per file, never claimed gone.
+        # Nothing could delete the fetched file, said, never claimed; the rollback file kept.
+        assert [(f["file"], f["gone"]) for f in out["files"]] == [
+            (f"mercury-intent-{fp}.cfg", None)]
+        assert out["kept"] == f"bootflash:mercury-before-{fp}.cfg"
+        assert len(dev.files) == 2
+
+    def test_a_read_that_fails_while_tidying_is_said_and_the_run_recorded(self, run):
+        """The review's M1: the `dir` after each delete fails; the run still ends restored,
+        recorded, each file's deletion said as not known."""
+        make, go = run
+        dev = make(dir_fails_after_replace=True)
+        out = go()
+        assert out["result"] == "restored", out["words"]
+        assert out["receipt"]["written"] and out["golden"]["ok"]
         assert [f["gone"] for f in out["files"]] == [None, None]
-        assert dev.files != {}
+        assert all("Socket is closed" in f["lost"] for f in out["files"])
+        assert dev.files == {}

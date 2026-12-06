@@ -129,6 +129,13 @@ class TestTheGate:
                                f"and the file confirmed to {RI.file_hash(TEXT)[:16]}: its "
                                "intent moved since the confirm")
 
+    def test_a_file_a_cli_cannot_take_is_refused_naming_its_line_never_raised(self):
+        dash = chr(0x2014)
+        dashed = f"hostname r2\ninterface Loopback0\n description core {dash} west\n!\nend\n"
+        got = _gate(text=dashed, records=lambda: [_record(sha256=RI.file_hash(dashed))])
+        assert got == _refused("r2's file holds what a device's CLI cannot take: line 3: "
+                               f"{dash!r} (U+2014) at column 19")
+
     def test_a_file_that_does_not_render_is_refused(self):
         got = _gate(text=None)
         assert got == _refused("the file could not be rendered: no committed intent")

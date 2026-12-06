@@ -99,7 +99,8 @@ class FakeIOS:
     ``(from, to)`` seconds after T0 when no session opens; ``key_refused`` refuses every session
     once a replace has run, with Mercury's host-key refusal; ``quiet`` answers the copy with no
     filename prompt; ``prompt`` is the copy's prompt instead of the filename's; ``copy_lost``
-    answers the filename and writes no file; ``confirm_lies`` answers ``configure confirm`` and
+    answers the filename and says bytes copied, and writes no file; ``copy_undecided`` answers
+    the filename with neither bytes copied nor a refusal; ``confirm_lies`` answers ``configure confirm`` and
     rolls back anyway, ``revert_delay`` after the timer's end; ``confirm_fails`` answers it and
     keeps the timer; ``copy_silent`` answers the copy with nothing yet (a late prompt);
     ``stale_prompt`` leaves a prompt in each session's channel, which ends a read that neither
@@ -110,7 +111,8 @@ class FakeIOS:
     def __init__(self, clock, *, archive=True, fs=FS_XE, replace_drops="", unreachable=(),
                  quiet=False, prompt="", files=(), pending=False, revert_delay=30.0,
                  time_ignored=False, copy_lost=False, key_refused=False, confirm_lies=False,
-                 confirm_fails=False, copy_silent=False, stale_prompt=False, xe_dns=False):
+                 confirm_fails=False, copy_silent=False, stale_prompt=False, xe_dns=False,
+                 copy_undecided=False):
         self.clock, self.archive, self.fs_text = clock, archive, fs
         self.fs = P.file_system(fs)
         self.replace_drops, self.unreachable, self.quiet, self.prompt = \
@@ -126,7 +128,7 @@ class FakeIOS:
         self.ctrl_c, self.archives, self.replaced = 0, 0, False
         self.confirm_lies, self.confirm_fails, self.copy_silent = \
             confirm_lies, confirm_fails, copy_silent
-        self.stale_prompt, self.xe_dns = stale_prompt, xe_dns
+        self.stale_prompt, self.xe_dns, self.copy_undecided = stale_prompt, xe_dns, copy_undecided
 
     # ------------------------------------------------------------- state
     def tick(self):
@@ -215,9 +217,12 @@ class FakeIOS:
             if SAVE.match(s):
                 self.saves.append(s)
             if self.awaiting and s == "":
-                if self.copy_lost:
+                if self.copy_undecided:
                     self.awaiting = ""
                     return "Building configuration...\n"
+                if self.copy_lost:
+                    self.awaiting = ""
+                    return "4012 bytes copied in 0.120 secs"
                 self.files[self.awaiting] = self.state()
                 self.awaiting = ""
                 out.append("4012 bytes copied in 0.120 secs")
@@ -657,6 +662,18 @@ class TestADeviceWithAnArchive:
         assert rec["stopped"] == ("the copy to bootflash:mercury-replace-probe.cfg: "
                                   "mercury-replace-probe.cfg is not on bootflash: after the copy "
                                   "(dir lists it not)")
+        assert rec["legs"] == {}
+        assert not [s for s in dev.sent if s.startswith(("ip host", "configure replace"))]
+
+    def test_a_filename_answer_with_neither_bytes_nor_a_refusal_stops_the_copy(self, lab):
+        """C4469's review, L3: a copy whose filename answer printed neither a byte count nor a
+        refusal is never read as written; it stops with Ctrl-C before any leg."""
+        dev = lab.make(copy_undecided=True)
+        rec = _run(lab)
+        assert dev.ctrl_c == 1
+        assert rec["stopped"] == ("the copy to bootflash:mercury-replace-probe.cfg: no decisive "
+                                  "answer after the filename's answer (neither bytes copied nor "
+                                  "a refusal)")
         assert rec["legs"] == {}
         assert not [s for s in dev.sent if s.startswith(("ip host", "configure replace"))]
 
