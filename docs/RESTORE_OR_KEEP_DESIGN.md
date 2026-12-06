@@ -187,6 +187,21 @@ would send.
       file; an IPv6 config server (the copy is IPv4 only, C1245, said by name on the screen);
       the device held. Bound by `preview_confirm` to the file's hash, the running read's and
       intent's version.
+
+      **Built 2026-12-06** (`modules/nsot/restore_intent.py`, C4469; no route or screen yet):
+      `plan` reads on one session (the running configuration by `config_read.read`, `show file
+      systems`, `show archive`); `judge` draws the gates by name with what each compared: the
+      file whole (`contains_mask`, the deploy's refusal words), the management path in the
+      file (each interface `removal.management_path` reads in running, with the same address,
+      IPv4 or IPv6; a `line vty` section; the account Mercury signs in with), no account
+      changed (`deploy.assert_credentials_unchanged`) or removed, the transfer (a device managed
+      over IPv6 refused by name, C1245), room on the default file system for the file and the
+      rollback file, the archive (with one, the device's own timer; without, an
+      acknowledgement), observe-only and another hold. The difference is `intent_match`'s, its
+      classes and the printed defaults named as left out. The default file system's reading
+      moved here from the probe, which now imports it. Not judged yet: the route to Mercury
+      in the file (it needs the server address the apply derives) and a repair route
+      independent of the path (board E's fourth check); each is slice 2's.
    2. **The apply, a device write** (its independent review before any deploy): hold; read
       running again against the bound hash; copy running to the device's file system and read
       it back (the rollback file); serve the rendered file to that device's address alone

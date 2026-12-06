@@ -57,3 +57,10 @@ its records byte for byte:
 
 Measured beside them: the ARP entries were all back at the first read after the clear (2 of 2,
 3 of 3: "back after 0 s" at the probe's one-second resolution).
+
+`r2__show_archive.txt` and `s1__show_archive.txt`: `show archive`, read by
+`scripts/nmas-replace-probe` on 2026-12-06 04:34 UTC (C4463), masked, copied from its records
+(`reads.archive`) as they hold it: the IOS-XE router (17.6.1a) with no archive ("Archive feature
+not enabled"); the vIOS-L2 switch with one, naming its next file (`<timestamp>` as the record
+holds it). Restore intent's preview reads it for whether the replace can
+run on the device's own timer (`restore_intent.archive_state`).

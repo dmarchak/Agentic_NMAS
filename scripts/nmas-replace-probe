@@ -83,6 +83,8 @@ from modules.heal import bounce as _B  # noqa: E402
 from modules.heal.bounce import (  # noqa: E402,F401
     POLL_S, ROLLBACK_READ, SETTLE_BOUND_S, WATCH_PAST_S, assert_no_save, device_errors,
     rollback_pending, utc)
+# The default file system's reading, one home: Restore intent's (`restore_intent.file_system`).
+from modules.nsot.restore_intent import file_system  # noqa: E402,F401
 
 FILE = "mercury-replace-probe.cfg"
 #: The plant: one IPv4 and one IPv6 static host entry, documentation addresses (RFC 5737,
@@ -114,7 +116,6 @@ WINDOW_SLACK_S = 600
 CLOCK = time.time
 SLEEP = time.sleep
 
-_FS = re.compile(r"^\*.*?\s(\S+:)(?=\s|$)", re.M)
 _FREE = re.compile(r"\((\d+) bytes free\)")
 _DIR_ENTRY = re.compile(r"^\s*\d+\s+[-dlrwx]{4,}\s.*\s(\S+)\s*$", re.M)
 _LISTING = re.compile(r"Directory of|bytes total", re.I)
@@ -161,12 +162,6 @@ def program(fs: str, timer: int, lines: list = PLANT) -> list:
             + ["configure terminal", *lines, "end", replace_line(fs)]
             + ["configure terminal", *teardown(lines), "end"]
             + [f"delete /force {target(fs)}"])
-
-
-def file_system(text: str) -> str:
-    """The default file system from ``show file systems`` (the line marked ``*``), or ""."""
-    m = _FS.search(text or "")
-    return m.group(1) if m else ""
 
 
 def bytes_free(text: str):
