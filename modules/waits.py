@@ -245,6 +245,13 @@ WAITS = {
         "2026-11-04 to 07) past the device's own timer, so a rollback still running is never "
         "read as the end; the poll ends as soon as nothing is pending (C4463, C4469's L2)",
         "measured", True, ("SETTLE_BOUND_S", "WATCH_PAST_S", "POLL_S")),
+    "modules/nsot/restore_intent.py::ReplaceSession._read_to_prompt": _w(
+        "a copy's answer after its filename is answered: the device's prompt back, or a "
+        "prompt never answered, the channel read every COPY_POLL_S for up to COPY_READ_S",
+        "the copy's read bound before C4473 (60 s), kept: a switch writes its flash in "
+        "silence past a 2 s quiet read (Restore's first live run, 2026-12-06), its own time "
+        "unmeasured until a run records each copy's seconds; the read ends at the prompt",
+        "reasoned", True, ("COPY_READ_S", "COPY_POLL_S")),
     "modules/nsot/reload_op.py::_verify_read": _w(
         "a reloaded device's verify read to succeed, with pauses of VERIFY_PAUSES_S",
         "within VERIFY_BOUND_S, the operator's about 3 minutes (2026-11-01)",

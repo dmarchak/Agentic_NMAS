@@ -219,10 +219,10 @@ class FakeIOS:
             if self.awaiting and s == "":
                 if self.copy_undecided:
                     self.awaiting = ""
-                    return "Building configuration...\n"
+                    return "Building configuration...\nr3#"
                 if self.copy_lost:
                     self.awaiting = ""
-                    return "4012 bytes copied in 0.120 secs"
+                    return "4012 bytes copied in 0.120 secs\nr3#"
                 self.files[self.awaiting] = self.state()
                 self.awaiting = ""
                 out.append("4012 bytes copied in 0.120 secs")
@@ -274,6 +274,7 @@ class Conn:
     def __init__(self, dev):
         self.device = dev
         self.buffer = "r3#" if dev.stale_prompt else ""
+        self.chunks = []
 
     def clear_buffer(self):
         self.buffer = ""
@@ -301,8 +302,16 @@ class Conn:
         return self.device.batch(text)
 
     def write_channel(self, text):
+        if text == "\n":
+            # C4473: a copy's filename answered; its answer comes by channel reads, read
+            # until the prompt returns (or a prompt never answered), as the device prints it.
+            self.chunks.append(self.device.batch(text))
+            return
         assert text == "\x03"
         self.device.ctrl_c += 1
+
+    def read_channel(self):
+        return self.chunks.pop(0) if self.chunks else ""
 
     def disconnect(self):
         pass

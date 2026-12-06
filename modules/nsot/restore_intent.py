@@ -625,6 +625,11 @@ _COPIED = re.compile(r"\bbytes copied\b", re.I)
 MERCURY_FILE = re.compile(r"mercury-[a-z]+(?:-[a-z]+)*(?:-[0-9a-f]{16})?\.cfg")
 #: A prompt the copy may meet that is never answered: Ctrl-C, and the step stops.
 _UNEXPECTED = re.compile(r"\?\s*$|\[confirm\]|\[yes/no\]", re.I)
+#: A copy's bound once its filename is answered, until the device's prompt returns: the copy's
+#: read bound before C4473 kept; unmeasured until a run records the copy's own time (each
+#: copy's *seconds*, kept with the run). How often the channel is read meanwhile.
+COPY_READ_S = 60
+COPY_POLL_S = 0.5
 
 
 def dir_names(text: str):
@@ -751,39 +756,53 @@ class ReplaceSession(_bounce().Session):
                 src.group(1) is not None and not MERCURY_FILE.fullmatch(src.group(1))):
             raise _bounce().SaveRefused(f"{line}: only a Mercury file is copied to, from "
                                         "running or Mercury's responder")
+        seconds = None
         with device_ops.hold(self.network, self.host, self.operation, self.actor,
                              detail=self.detail, ip=self.device.get("ip", "")):
-            self._sent([line])
             try:
+                prompt = re.escape(conn.find_prompt().strip())
+                self._sent([line])
                 got = conn.send_command_timing(line, strip_prompt=False, strip_command=False,
                                                read_timeout=60, last_read=2.0,
                                                cmd_verify=False) or ""
                 if re.search(r"Destination filename \[" + re.escape(name) + r"\]\?\s*$", got):
                     self._sent(["(Enter)"])
-                    more = conn.send_command_timing("\n", strip_prompt=False,
-                                                    strip_command=False, read_timeout=60,
-                                                    last_read=2.0, cmd_verify=False) or ""
+                    # C4473: the switch writes its flash in silence after the filename's
+                    # answer (the replace probe's records and Restore's first live run,
+                    # 2026-12-06: nothing within a 2 s quiet read), so the answer is read until
+                    # the device's prompt returns, or a prompt never answered, within the
+                    # copy's bound, everything it printed kept.
+                    more, seconds, done = self._read_to_prompt(conn, prompt)
                     got += more
+                    if not done:
+                        # Past the bound: Ctrl-C, nothing more typed. Ctrl-C may not stop a
+                        # copy already writing, so the file is said to be left (`running`),
+                        # never deleted while it may still be written (the review's M1).
+                        self._ctrl_c(conn)
+                        return {"answer": self.mask(got), "seconds": seconds, "running": True,
+                                "bytes": None, "error": (
+                                    f"no answer within {COPY_READ_S} s after the filename's "
+                                    "answer: the copy may still be running")}
                     if _UNEXPECTED.search(more):
-                        conn.write_channel("\x03")
+                        self._ctrl_c(conn)
                         return {"answer": self.mask(got), "error": "an unexpected prompt "
                             "after the filename's answer", "bytes": None}
                     if not _COPIED.search(more) and not self.errors(more):
                         # The review's L3: neither a copy done nor a refusal, so the copy may
                         # still be running; nothing more is typed into it (send, read, decide).
-                        conn.write_channel("\x03")
+                        self._ctrl_c(conn)
                         return {"answer": self.mask(got), "error": "no decisive answer after "
                                 "the filename's answer (neither bytes copied nor a refusal)",
                                 "bytes": None}
                 elif _UNEXPECTED.search(got):
                     # A prompt not asked for is never answered: Ctrl-C, and the run stops.
-                    conn.write_channel("\x03")
+                    self._ctrl_c(conn)
                     return {"answer": self.mask(got), "error": "an unexpected prompt",
                             "bytes": None}
                 elif not _COPIED.search(got):
                     # Neither the filename's prompt nor a copy done: nothing more is typed into
                     # a session that may still be asking (send, read, decide).
-                    conn.write_channel("\x03")
+                    self._ctrl_c(conn)
                     return {"answer": self.mask(got), "error": "no decisive answer to the copy "
                             "(neither its filename prompt nor bytes copied)", "bytes": None}
             except Exception as exc:                  # noqa: BLE001
@@ -800,7 +819,30 @@ class ReplaceSession(_bounce().Session):
             errors = [f"{name} is not on {fs} after the copy (" + (
                 "the dir read was no listing" if names is None else "dir lists it not") + ")"]
         return {"answer": self.mask(got), "error": "; ".join(errors),
-                "bytes": copied_bytes(got)}
+                "bytes": copied_bytes(got), **({"seconds": seconds} if seconds is not None
+                                               else {})}
+
+    def _read_to_prompt(self, conn, prompt: str) -> tuple:
+        """The filename's answer sent (Enter), then the channel read until the device's prompt
+        returns or a prompt never answered, within `COPY_READ_S`: ``(text, seconds, done)``,
+        *text* all it printed, a read that hit the bound included (the review's M1)."""
+        ends = re.compile(rf"{prompt}\s*$|{_UNEXPECTED.pattern}", re.I)
+        start = self.clock()
+        conn.write_channel("\n")
+        text = ""
+        while True:
+            text += conn.read_channel() or ""
+            seconds = round(self.clock() - start, 1)
+            if ends.search(text):
+                return text, seconds, True
+            if seconds >= COPY_READ_S:
+                return text, seconds, False
+            self.sleep(COPY_POLL_S)
+
+    def _ctrl_c(self, conn) -> None:
+        """Ctrl-C into a copy that asked or answered what is never answered, recorded."""
+        self._sent(["(Ctrl-C)"])
+        conn.write_channel("\x03")
 
     def delete_file(self, conn, fs: str, name: str) -> dict:
         """``delete /force`` of a Mercury file, then ``dir``: ``{"sent", "answer", "lost",
@@ -1226,6 +1268,9 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                     out["kept"] = f"{fs}{before_file}"
                     out["words"] += (f"; the configuration before is kept on {host} as "
                                      f"{fs}{before_file}")
+                for name in out.get("left", []):
+                    out["words"] += (f"; {fs}{name} is left on {host}: its copy may still have "
+                                     "been running, so it was not deleted")
                 _record(list_name, host, device, actor, out, actor_kind)
                 # The review's H4: the configuration read is the golden's, never the answer's.
                 out["verify"].pop("running", None)
@@ -1234,6 +1279,14 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
         return _refused(host, f"{host} could not be held: {exc}")
     except device_ops.HoldsUnreadable as exc:
         return _refused(host, f"{host}'s hold could not be read: {exc}")
+
+
+def _left_if_running(out: dict, got: dict, name: str, written: list) -> None:
+    """A copy past its bound may still be writing *name* (Ctrl-C need not stop it): the file is
+    taken off the run's list to tidy and said to be left on the device (the review's M1)."""
+    if got.get("running") and name in written:
+        written.remove(name)
+        out.setdefault("left", []).append(name)
 
 
 def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, address: str,
@@ -1246,6 +1299,10 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
     sess.step("the rollback file")
     written.append(before_file)
     got = sess.copy_running(conn, fs, before_file)
+    # C4473: each copy's answer (masked by `copy_to`) is kept with the run, so a copy that
+    # failed says what the device printed.
+    out["copies"] = [{"file": before_file, **got}]
+    _left_if_running(out, got, before_file, written)
     if got["error"]:
         out["words"] = f"the rollback file was not written ({got['error']}): nothing was replaced"
         return
@@ -1257,6 +1314,8 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
         got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs, intent_file)
     finally:
         close_serving(list_name, host)
+    out["copies"].append({"file": intent_file, **got})
+    _left_if_running(out, got, intent_file, written)
     size = len(text.encode("utf-8"))
     out["fetch"] = {"bytes": got["bytes"], "size": size, "error": got["error"]}
     if got["error"] or got["bytes"] != size:
@@ -1266,3 +1325,4 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
         return
     out["stage"] = "replace"
     sess.step("the replace")
+

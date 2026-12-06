@@ -82,8 +82,12 @@ class Device:
     def __init__(self, lab, clock, *, archive=True, after=None, peer=None,  # noqa: F811
                  lost_after_replace=False, short=False, refuse_pending=False,
                  dir_fails_after_replace=False, replace_takes=30.0, timer_reverts=True,
-                 timer_lands=None, confirm_ignored=False, lost_until=None, brief=BRIEF_XE):
+                 timer_lands=None, confirm_ignored=False, lost_until=None, brief=BRIEF_XE,
+                 quiet_copy=False, copy_hangs=False):
         self.clock = clock
+        # *quiet_copy*: the switch's flash write, silent past a 2 s quiet read after the
+        # filename's answer (C4473, measured on s1 2026-12-06); *copy_hangs*: no prompt back.
+        self.quiet_copy, self.copy_hangs = quiet_copy, copy_hangs
         self.brief = brief
         self.timer_reverts, self.timer_lands = timer_reverts, timer_lands
         self.confirm_ignored, self.lost_until = confirm_ignored, lost_until
@@ -191,6 +195,8 @@ class Conn:
     def __init__(self, dev):
         dev.sessions += 1
         self.dev, self.n = dev, dev.sessions
+        #: What the device prints after the filename's answer, one piece per channel read.
+        self.chunks = []
 
     def find_prompt(self):
         return PROMPT
@@ -205,7 +211,23 @@ class Conn:
         return self.dev.copy(self.n, cmd)
 
     def write_channel(self, text):
+        if text == "\n" and self.dev.awaiting:
+            # C4473: the filename answered; what the device prints comes by channel reads.
+            if self.dev.copy_hangs:
+                # The copy starts and never returns to the prompt.
+                self.dev.sent.append(text)
+                name = self.dev.awaiting[2] or "running-config"
+                self.chunks = [f"Accessing tftp://{SERVER}/{name}...\n"]
+                return
+            answer = self.dev.copy(self.n, text)
+            # *quiet_copy*: the switch writes its flash in silence for 5 s first (a 2 s
+            # quiet read saw nothing, C4473).
+            self.chunks = [""] * (10 if self.dev.quiet_copy else 0) + [answer]
+            return
         self.dev.sent.append(repr(text))
+
+    def read_channel(self):
+        return self.chunks.pop(0) if self.chunks else ""
 
     def disconnect(self):
         pass
@@ -371,6 +393,54 @@ class TestRefusedWithNothingSent:
             t.join(30)
         assert not out["ok"] and "could not be held" in out["error"], out
         assert _writes(dev) == []
+
+
+class TestTheCopies:
+    def test_a_switch_writing_its_flash_in_silence_is_read_to_its_prompt(self, run):
+        """C4473: Restore's first live run on the switch stopped at the rollback file: after
+        the filename's answer it printed nothing within a 2 s quiet read, its flash still being
+        written. The answer is read until the prompt returns."""
+        make, go = run
+        dev = make(quiet_copy=True)
+        out = go()
+        assert out["result"] == "restored", out["words"]
+        assert all(c["error"] == "" and c["bytes"] for c in out["copies"]), out["copies"]
+        # Each copy's own time is kept, the silence counted (the bound's measurement).
+        assert [c["seconds"] for c in out["copies"]] == [RI.COPY_POLL_S * 10] * 2
+
+    def test_each_copy_s_answer_is_kept_with_the_run_masked(self, run):
+        make, go = run
+        make()
+        out = go()
+        fp = out["fingerprint"]
+        assert [c["file"] for c in out["copies"]] == [f"mercury-before-{fp}.cfg",
+                                                      f"mercury-intent-{fp}.cfg"]
+        assert all("bytes copied" in c["answer"] for c in out["copies"])
+
+    def test_no_prompt_within_the_bound_is_said_with_a_ctrl_c_and_nothing_replaced(self, run):
+        make, go = run
+        dev = make(copy_hangs=True)
+        out = go()
+        assert out["result"] == "not restored" and not out["sent"], out["words"]
+        assert f"no answer within {RI.COPY_READ_S} s after the filename's answer" in \
+            out["words"]
+        assert repr("\x03") in dev.sent
+        assert not any(s.startswith("configure replace") for s in dev.sent)
+
+    def test_a_copy_past_its_bound_keeps_what_it_printed_and_its_file_is_left(self, run):
+        """The review's M1: a copy past its bound may still be writing (Ctrl-C need not stop
+        it), so what it printed is kept and its file is never deleted under it; the run says
+        the file is left on the device."""
+        make, go = run
+        dev = make(copy_hangs=True)
+        out = go()
+        fp = out["fingerprint"]
+        before = f"mercury-before-{fp}.cfg"
+        assert "Accessing" in out["copies"][0]["answer"], out["copies"]
+        assert out["copies"][0]["seconds"] >= RI.COPY_READ_S
+        assert not any(s.startswith("delete") and before in s for s in dev.sent), dev.sent
+        assert out["files"] == [] and out["left"] == [before]
+        assert f"bootflash:{before} is left on r2" in out["words"], out["words"]
 
 
 class TestTheLiveAddresses:
