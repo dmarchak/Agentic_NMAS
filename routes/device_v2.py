@@ -1124,13 +1124,20 @@ def prerequisite_drawn(o: dict, network: str, got: dict):
     if not got["ok"]:
         return _strict(render_template("v2/_prerequisite_offer.html",
                                        o=dict(o, state="refused", error=got["refused"])))
-    card = render_template("v2/_plan_card.html", c=plans_v2.card(network, {
+    c = plans_v2.card(network, {
         "plan": got["plan"], "card": f"plan-card-prereq-{o['slot']}",
-        "params": json.dumps(got["params"], sort_keys=True, separators=(",", ":"))}))
+        "params": json.dumps(got["params"], sort_keys=True, separators=(",", ":"))})
+    # C4472: each deploy step's other blocks, from the card's own preview (never a second).
+    also = []
+    for step, drawn in zip(got["params"]["steps"], (c.get("preview") or {}).get("steps") or []):
+        if step.get("operation") == "intent-deploy":
+            more = PR.others(((drawn.get("drawn") or {}).get("program")) or "", o["key"])
+            if more:
+                also.append(f"{step['params']['device']}: {', '.join(more)}")
     return _strict(render_template("v2/_prerequisite_offer.html", o=dict(
         o, state="card", words=got["words"], deploy_only=got["deploy_only"],
         refused=got.get("refused") or [], left=got.get("left") or [], per_plan=PR.per_plan(),
-        card=Markup(card))))
+        also="; ".join(also), card=Markup(render_template("v2/_plan_card.html", c=c)))))
 
 
 @bp.route("/device/<name>/intent/changes", methods=["GET"])

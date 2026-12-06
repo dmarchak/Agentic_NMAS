@@ -76,6 +76,9 @@ class Prerequisite:
     #: Offered on Monitoring › Profile's Recommended configurations for every device lacking it
     #: (C4471), as well as where a command is refused for it.
     recommended: bool = False
+    #: Its block's first word at column 0 in a deploy's program (C4472: any other block the
+    #: deploy sends is named beside the plan).
+    block: str = ""
 
 
 def _archive_held(doc: dict) -> str:
@@ -102,7 +105,7 @@ PREREQUISITES = {
         # The block and its path line, as IOS and IOS-XE save it (`archive` at column 0, then
         # indented lines, one of them `path <url>`).
         found=re.compile(r"^archive[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+path[ \t]+\S+", re.M),
-        recommended=True),
+        recommended=True, block="archive"),
 }
 
 
@@ -117,6 +120,26 @@ def standing(golden: str, intent: dict) -> dict:
             continue
         out[key] = {"golden": None if golden is None else bool(pre.found.search(golden)),
                     "intent": bool(intent) and bool(pre.held(intent))}
+    return out
+
+
+def others(program, key: str) -> list:
+    """What a deploy's *program* (its text, or its lines as a plan's preview draws them) sends
+    besides *key*'s own block (C4472): each line at column 0 but the prerequisite's block and
+    the program's own ``exit`` and ``end``, in order, once each. A merge-only deploy of intent
+    sends everything intent holds that the device lacks, so a plan configuring one prerequisite
+    may send more; this names it. Reads nothing."""
+    pre = PREREQUISITES.get(key)
+    own = pre.block if pre else ""
+    lines = program.splitlines() if isinstance(program, str) else [str(x) for x in program or []]
+    out = []
+    for line in lines:
+        if not line.strip() or line[0].isspace():
+            continue
+        head = line.strip()
+        if head in ("exit", "end", "!") or head.split()[0] == own or head in out:
+            continue
+        out.append(head)
     return out
 
 

@@ -23,6 +23,7 @@
   {%- else %}
   <p class="small"><strong>Configure {{ o.words }} on {{ o.device }}</strong>: {{ 'deployed from the intent that holds it' if o.deploy_only else 'added to ' ~ o.device ~ '’s intent, then deployed' }}. Approve it once; nothing is sent before.</p>
   {%- endif %}
+  {%- if o.also %}<p class="small warn-text" data-prereq-also>Its deploy also sends what intent holds and the device lacks ({{ o.also }}): every line is in the plan below.</p>{% endif %}
   {%- if o.refused %}<p class="small warn-text" data-prereq-refused="{{ o.refused | length }}">Not in this plan: {{ o.refused | map(attribute='why') | join('; ') }}.</p>{% endif %}
   {%- if o.left %}<p class="small muted" data-prereq-left="{{ o.left | length }}">{{ o.left | length }} more lack{{ 's' if o.left | length == 1 }} it ({{ o.left | join(', ') }}): a plan configures {{ o.per_plan }} devices at most, so they are offered again here once this one has run.</p>{% endif %}
   {{ o.card }}

@@ -120,6 +120,11 @@ device has no archive, the refusal says so and offers **Configure it…** and **
   run; nothing is sent before.
 - **Cancel** closes the offer. Nothing is written, and the command stays refused.
 
+The deploy is the device's intent, merge-only, so it sends everything intent holds that the
+device lacks, not only the archive. When it sends more, the offer says so above the plan
+("Its deploy also sends what intent holds and the device lacks (<device>: <each block>)"), and
+every line is in the plan's preview: approve knowing what it sends.
+
 Once the archive is on the device, the refused command can run: self-healing decides again the
 next time the port flaps. An offer Mercury cannot make (no default file system in the answer,
 a read that fails, no committed intent) is said in place, naming what was compared.

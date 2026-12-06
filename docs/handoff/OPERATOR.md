@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### archive-first-approve
+
+- **Asked (2026-12-06, ~19:00 UTC):** the archive's offer (C4470, live) walked read-only on
+  r2: its plan adds `bootflash:mercury-arch` to r2's intent and deploys, and that deploy also
+  sends an `ipv6 access-list` block r2's intent holds and r2 lacks (C4472 names it). Approve
+  needs a verified person. **Options:** (a) approve it on r2 from Monitoring › Profile ›
+  Recommended configurations, sending both; (b) settle r2's ACL drift first.
+  **Recommendation:** (a): a deploy sends that ACL anyway. **Open:** OPEN_FINDINGS C4470, C4472.
+
 ### fork-ai-chip
 
 - **Asked (2026-12-03, the night session, before 07:00 UTC):** the UX fork's top bar (C4452, branch

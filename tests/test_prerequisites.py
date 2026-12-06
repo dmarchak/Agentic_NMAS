@@ -13,6 +13,7 @@ configure what a refused command needs, as THE plan a change to a device's inten
   file system, a read that fails.
 """
 import os
+import re
 
 import pytest
 
@@ -196,6 +197,45 @@ class TestTheRoute:
                                 'data-prereq-state="closed"></div>')
         assert asked == []
         assert _head(lab["repo"]) == before and lab["calls"] == [], "Cancel writes nothing"
+
+
+class TestWhatElseItsDeploySends:
+    """C4472: a deploy of intent sends everything intent holds that the device lacks, so the
+    plan configuring the archive may send more; each other top-level block is named."""
+
+    PROGRAM = ("archive\n path bootflash:mercury-arch\n exit\n"
+               "ipv6 access-list EDGE-WEB6-OUT\n"
+               " permit ipv6 2001:DB8:10::/64 host 2001:DB8::53\n exit\n")
+
+    def test_another_block_is_named_and_the_archive_is_not(self):
+        assert P.others(self.PROGRAM, "archive") == ["ipv6 access-list EDGE-WEB6-OUT"]
+
+    def test_the_archive_alone_names_nothing(self):
+        assert P.others("archive\n path flash0:mercury-arch\nexit\nend\n", "archive") == []
+
+    def test_on_the_card_beside_the_plan_from_its_own_preview(self, lab,  # noqa: F811
+                                                              monkeypatch):
+        """r2's intent gains a VRF r2's golden lacks: its deploy sends that block too, and the
+        card says so above the plan's lines."""
+        from html import unescape
+        from modules.nsot import hostvars
+        held = hostvars.read_committed
+
+        def with_vrf(repo, name):
+            doc = held(repo, name)
+            return dict(doc, vrfs=list(doc.get("vrfs") or []) + [{"name": "EDGE-TEST", "settings": [], "address_families": []}]) \
+                if name == "r2" else doc
+        monkeypatch.setattr(hostvars, "read_committed", with_vrf)
+        asked = []
+        _answering(monkeypatch, FS_XE, asked)
+        html = unescape(lab["client"].get(TestTheRoute.URL, headers={"HX-Request": "true"})
+                        .get_data(as_text=True))
+        also = re.search(r'<p class="small warn-text" data-prereq-also>(.*?)</p>', html, re.S)
+        assert also, html[:600]
+        assert also.group(1).startswith("Its deploy also sends what intent holds and the "
+                                         "device lacks (r2: ")
+        assert "archive" not in also.group(1).split("(r2: ", 1)[1]
+        assert lab["calls"] == []
 
 
 class TestTheOfferDrawn:
