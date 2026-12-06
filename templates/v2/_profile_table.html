@@ -19,7 +19,7 @@
   {%- endif %}
   <p class="muted prof-commit">What every device inherits, its own value winning where it has one. Commit <span class="mono">{{ p.commit }}</span>{% if p.committed_at %}, {{ stamp(p.committed_at) }}{% endif %}.</p>
   <div class="table-wrap"><table class="table prof-table">
-    <thead><tr><th scope="col">Section</th><th scope="col">Derived from</th><th scope="col">Applies to</th><th scope="col">On the devices</th></tr></thead>
+    <thead><tr><th scope="col">Section</th><th scope="col">Derived from</th><th scope="col">Applies to</th><th scope="col">On the devices</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {%- for r in p.rows %}{% set h = r.held %}
     <tr data-section="{{ r.section }}">
@@ -27,15 +27,20 @@
       <td class="muted small">{{ r.basis }}</td>
       <td class="muted small">{{ r.applies }}</td>
       <td>{%- if not h.measured %}<span class="muted small">not measured on Coverage</span>
-        {%- elif h.not_rendered %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ': not rendered', 'danger') }} <span class="muted small">the device's template renders none of it ({{ h.not_rendered | length }} device{{ '' if h.not_rendered | length == 1 else 's' }}). <a href="{{ url_for('templates_v2.page', list=p.list) }}">Bring in the shipped version on Templates</a></span>
-        {%- elif h.missing %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ' hold it' ~ (' · ' ~ (h.declined | length) ~ ' declined' if h.declined else ''), 'warn') }} <span class="muted small">{% if h.missing | length <= 3 %}{{ h.missing | join(', ') }} lack{{ 's' if h.missing | length == 1 else '' }} it{% else %}{{ h.missing | length }} devices lack it{% endif %}: <a href="{{ url_for('v2.coverage') }}">Coverage</a> offers it, and Apply sends it</span>
+        {%- elif h.not_rendered %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ': not rendered', 'danger') }} <span class="muted small">the device's template renders none of it ({{ h.not_rendered | length }} device{{ '' if h.not_rendered | length == 1 else 's' }}). <a href="{{ url_for('templates_v2.page', list=p.list) }}">Bring in the shipped version on Templates</a></span>{% if h.missing %} <span class="muted small">· {% if h.missing | length <= 3 %}{{ h.missing | join(', ') }} lack{{ 's' if h.missing | length == 1 else '' }} it{% else %}{{ h.missing | length }} more lack it{% endif %}</span>{% endif %}
+        {%- elif h.missing %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ' hold it' ~ (' · ' ~ (h.declined | length) ~ ' declined' if h.declined else ''), 'warn') }} <span class="muted small">{% if h.missing | length <= 3 %}{{ h.missing | join(', ') }} lack{{ 's' if h.missing | length == 1 else '' }} it{% else %}{{ h.missing | length }} devices lack it{% endif %}</span>
         {%- elif h.of %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ' hold it' ~ (' · ' ~ (h.declined | length) ~ ' declined' if h.declined else ''), 'ok') }}
         {%- else %}<span class="muted small">no device it applies to</span>{% endif %}</td>
+      {#- C4471's slice 2 (board recommended-configs-2, A): the section is in every device's
+          intent by inheritance, so a device lacking it needs only its deploy: Coverage's
+          combined deploy, opened with exactly those devices (declined and not rendered never
+          among them: `_held`). -#}
+      <td>{%- if h.measured and h.missing %}<span class="op-act"><a class="btn btn-small btn-primary" data-op="monitoring-templates" href="{{ url_for('v2.profile_apply', list=p.list, scope='templates', device=h.missing) }}" title="Opens Deploy missing templates with these devices: it previews every section each one misses; nothing is sent until you confirm">{% if h.missing | length == 1 %}Deploy to {{ h.missing[0] }}…{% else %}Deploy to the {{ h.missing | length }} missing it…{% endif %}</a>{{ how('monitoring-templates', 'combined', compact=True, op='deploying a profile section') }}</span>{% endif %}</td>
     </tr>
     {%- endfor %}
     </tbody>
   </table></div>
-  <p class="faint small">"Hold it" is Coverage's reading of each device's committed saved config. A device that lacks a section is offered on Coverage, where Apply sends it.</p>
+  <p class="faint small">"Hold it" is Coverage's reading of each device's committed saved config. Each section is in every device's intent already; Deploy to… opens Coverage's combined deploy with the devices that lack it.</p>
   {%- endif %}
   {#- C4471 (board recommended-configs, A): configurations Mercury recommends beyond the
       profile, counted from Coverage's same reading, each with one press that draws THE plan

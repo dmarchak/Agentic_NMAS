@@ -176,6 +176,15 @@ class Device:
             self.pending = self.pending or bool(timer)
             if name.startswith("mercury-intent-") and self.refuse_file == "partway":
                 return "%The input file is not a valid config file.\n" + PROMPT
+            if name.startswith("mercury-intent-") and self.refuse_file == "aborted":
+                # C4476: the switch's own answer, its passes not converging (2026-12-06).
+                self.running = was
+                return ("Rollback Confirmed Change: Backing up current running config to "
+                        "bootflash:mercury-arch-Dec--5-21-50-35.091-UTC-4\n\n!Pass 1\n!List of "
+                        "Rollback Commands:\nno boot-start-marker\nend\n\n!Pass 5\n!List of "
+                        "Rollback Commands:\nno boot-start-marker\nend\n\nThe rollback configlet "
+                        "from the last pass is listed below:\n********\nno boot-start-marker\n"
+                        "end\n********\n\n\nRollback aborted after 5 passes\n" + PROMPT)
             if name.startswith("mercury-intent-") and self.refuse_file == "note":
                 return ("% Applying VLAN changes may take few minutes. Please do not "
                         "interrupt CLI session.\nTotal number of passes: 1\nRollback Done\n"
@@ -584,6 +593,21 @@ class TestRefusedByTheDevice:
         assert out["rollback"]["performed"] is False and not out.get("timer")
         assert "verify on a new session" not in [x["step"] for x in out["steps"]]
         assert dev.running == before and dev.files == {} and out["receipt"]["written"]
+
+    def test_a_replace_aborted_after_its_passes_is_read_as_refused(self, run):
+        """C4476: "Rollback aborted after 5 passes" carries no `%`; it is the replace's
+        failure, read as the device refusing it, nothing confirmed and nothing rolled back."""
+        make, go = run
+        dev = make(refuse_file="aborted")
+        before = dev.running
+        out = go()
+        assert out["result"] == "not restored", out["words"]
+        assert out["replace"]["errors"] == ["Rollback aborted after 5 passes"]
+        assert "r2 refused the replace (Rollback aborted after 5 passes)" in out["words"]
+        assert "configure confirm" not in dev.sent
+        assert [s for s in dev.sent if s.startswith("configure replace")] == [
+            _replace(out["fingerprint"])]
+        assert dev.running == before
 
     def test_a_replace_that_moved_the_device_with_an_error_is_verified_then_rolled_back(
             self, run, lab):  # noqa: F811

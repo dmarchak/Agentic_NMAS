@@ -652,6 +652,8 @@ def render_for_serving(list_name: str, host: str, version: str = "") -> dict:
 #: replace on the vIOS-L2 switch, so about 5.5 times it).
 REPLACE_READ_S = 300
 #: A `dir` answer's entry line, its last word the name; a listing at all; a copy that ended.
+#: A replace IOS abandoned, its passes not converging (C4476); said with no `%`.
+_REPLACE_ABORTED = re.compile(r"^\s*(Rollback aborted\b.*?)\s*$", re.M | re.I)
 _DIR_ENTRY = re.compile(r"^\s*\d+\s+[-dlrwx]{4,}\s.*\s(\S+)\s*$", re.M)
 _LISTING = re.compile(r"Directory of|bytes total", re.I)
 _COPIED = re.compile(r"\bbytes copied\b", re.I)
@@ -769,7 +771,11 @@ class ReplaceSession(_bounce().Session):
                                  "lines": [self.mask(x) for x in lines]})
 
     def errors(self, text: str) -> list:
-        return [self.mask(x) for x in _bounce().device_errors(text)]
+        """The device's errors in *text*: every `device_errors` line, and a replace IOS gave up
+        on, which it says without a `%` (C4476: "Rollback aborted after 5 passes", the switch's
+        answer to a file whose passes did not converge, 2026-12-06)."""
+        return ([self.mask(x) for x in _bounce().device_errors(text)]
+                + [self.mask(m.group(1).strip()) for m in _REPLACE_ABORTED.finditer(text or "")])
 
     def copy_running(self, conn, fs: str, name: str) -> dict:
         """The running configuration copied to *fs* *name* (`copy_to`)."""

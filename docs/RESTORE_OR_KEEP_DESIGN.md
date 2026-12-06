@@ -274,8 +274,15 @@ would send.
       an error is read on its own session and ends Not restored where the device is as it
       was, line for line; where it moved it is verified as any replace, its independent
       review's H1, M1 and two LOWs fixed with it). The file is now led by the device's own `version` line (`with_version`), the one
-      shape the probe's files (the device's own copies) had and the render lacked; the next
-      live run measures it.
+      shape the probe's files (the device's own copies) had and the render lacked. The
+      third (23:18 UTC, 4ff5437a) measured it: the file was accepted and the replace ran, but
+      its passes never converged (C4477): each re-applied the boot markers the switch prints
+      and cannot remove, the named ACL's entries in the switch's numbered form, and on the
+      first pass the banners, until IOS gave up, "Rollback aborted after 5 passes", a line
+      the run did not read as a failure (C4476, fixed). **The open design question (C4477):**
+      the file must carry the device's own forms of what intent and the device agree on
+      (the Intent check normalises those forms away, so it reads the device as matching);
+      which forms, measured on the switch and the IOS-XE router, before the next run.
 
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a

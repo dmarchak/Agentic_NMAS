@@ -114,8 +114,11 @@ verified and rolled back as one. Nothing else in its intent is sent, and nothing
 is removed. It is the deploy above with scope `templates`:
 
 1. **Choose the devices.** On Coverage, tick devices (a box is drawn only where something can
-   be deployed) and press **Deploy missing templates…**. Read: nothing yet. Sent: nothing.
-   Recorded: nothing.
+   be deployed) and press **Deploy missing templates…**. Or, on Monitoring › Profile, press a
+   section's **Deploy to the <count> missing it…**: the same page opens with exactly the devices
+   that lack that section (never one that declined it, or whose template renders none of it).
+   Either way each device is sent every section it misses, not only the one you pressed for.
+   Read: nothing yet. Sent: nothing. Recorded: nothing.
 2. **The preview.** Read: each device's committed saved config, its committed intent, the
    committed profile, and Coverage's stored reading of which templates are missing and which
    are configured and not reporting. Sent: nothing; no device is contacted. Recorded:

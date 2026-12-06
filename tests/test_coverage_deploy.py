@@ -268,6 +268,39 @@ class TestThePage:
         assert "Nothing to deploy" in html_mod.unescape(part) or 'id="apply-r2"' in part
 
 
+class TestTheProfileRowsDeploy:
+    """C4471's slice 2 (board recommended-configs-2): a profile section some devices lack has
+    Deploy to the N missing it… on Monitoring › Profile, opening this page with exactly those
+    devices; its confirm deploys them."""
+
+    def _rows(self, lab, monkeypatch, report):
+        _page(lab, monkeypatch, report)          # the lab's reads, as the page's own tests set
+        return lab["client"].get("/v2/monitoring/profile/rows").get_data(as_text=True)
+
+    def test_a_section_s_press_deploys_exactly_the_devices_missing_it(
+            self, lab, monkeypatch, r6_probe_unsent, r2_snmp_down):
+        from tests.v2_confirm import confirm_body, post_confirm
+        rows = self._rows(lab, monkeypatch, r2_snmp_down)
+        row = re.search(r'<tr data-section="snmp">.*?</tr>', rows, re.S)
+        assert row, rows[:800]
+        link = re.search(r'href="(/v2/monitoring/apply\?[^"]*)"[^>]*>Deploy to ([^<]*)</a>',
+                         row.group(0))
+        assert link, row.group(0)
+        assert link.group(2) == "r6…", "r6 alone lacks the SNMP section (its real shape)"
+        held = [m.group(0) for m in re.finditer(r'<tr data-section="[a-z_]+">.*?</tr>', rows,
+                                                re.S) if "lack" not in m.group(0)]
+        assert held, "floor: a section every device holds"
+        assert not [r for r in held if "Deploy to" in r], \
+            "no press where every device holds the section: " + str(held)
+        page = lab["client"].get(html_mod.unescape(link.group(1))).get_data(as_text=True)
+        seen = {}
+        monkeypatch.setattr("modules.deploy_job.start",
+                            lambda *a, **k: seen.update(devices=list(a[1]), **k) or "job1")
+        r = post_confirm(lab["client"], "/v2/monitoring/apply/confirm", confirm_body(page))
+        assert r.status_code == 202, r.get_data(as_text=True)[:400]
+        assert seen["devices"] == ["r6"] and seen["scope"] == "templates", seen
+
+
 class TestTheConfirm:
     def test_the_confirm_hands_the_combined_scope_to_the_job(self, lab, monkeypatch):
         seen = {}

@@ -186,8 +186,13 @@ One row per committed section:
   from, for the management sources), or IP SLA's policy.
 - **Applies to**: every device, or the platforms or roles the section is scoped to.
 - **On the devices**: how many of the devices it applies to hold it, read from Coverage's
-  cells, so the two pages agree. A device that lacks it is offered on Coverage, where
-  **Deploy missing templates…** sends it. **Not rendered** means the device's template renders none of the section, so
+  cells, so the two pages agree. Where devices lack it, **Deploy to the <count> missing it…** (or
+  **Deploy to <device>…** for one) opens Coverage's **Deploy missing templates** with exactly
+  those devices: the section is in their intent already, through the profile, so only its
+  deploy is owed; the page previews every section each device misses and sends nothing until
+  you confirm (see [Deploy missing templates](monitoring-templates#combined)). A device that
+  declined the section, or whose template renders none of it, is never among them.
+  **Not rendered** means the device's template renders none of the section, so
   nothing can send it until the shipped template is brought in on Templates (see
   [Bring in a shipped template](bring-template)).
 

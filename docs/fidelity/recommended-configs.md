@@ -33,5 +33,15 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Refused (D) | Couldn't offer it: <why>, Cancel | the same | **same** |
 | Approved (E) | the plan card's result; the row counts again when the goldens move | the plan card's result state, unchanged; the table re-reads on `nmas:goldens` and `nmas:intent` | **later** (compared on the first live run) |
 
+Compared again 2026-12-06 (C4471's slice 2; board recommended-configs-2, docs/boards/recommended-configs-2.html, A to C, self-signed under the Phase 7 mode, docs/STANDING_APPROVAL_LOG.md "Board recommended-configs-2"). Read from the HTML tests/test_coverage_deploy.py (`TestTheProfileRowsDeploy`) draws through the real app on its lab (r6 lacking its SNMP section, its real shape); not from shots. Templates sha256 before: `313cbf23ffb6fe45956da755b4865927a4a23aca6c7cd8b9e16d57abc878dbcb`.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| A section's press (A) | Deploy to the N missing it…, How does this work? beside it, in a fifth column; none where every device holds it | the same; "Deploy to <device>…" for one; a link, as every way into the combined deploy is | **same** |
+| The row's words (A) | "edge8, edge9 lack it", no pointer to Coverage | the same: the row's "Coverage offers it, and Apply sends it" gives way to the press | **same** |
+| The note under the table (A) | each section in every device's intent already; a device lacking one needs only its deploy | "Each section is in every device's intent already; Deploy to… opens Coverage's combined deploy with the devices that lack it." | **same** |
+| The page it opens (B) | Coverage's combined deploy, unchanged, every section each device misses named | the same page, its devices exactly the row's missing ones | **same** |
+| Left out (C) | declined and not-rendered devices named in the row, never in the press | the same: `_held` never lists them as missing; a not-rendered row names the devices that lack it beside its badge | **same** |
+
 Templates compared: templates/v2/_profile_table.html, templates/v2/_profile.html, templates/v2/_prerequisite_offer.html
-Templates sha256: `313cbf23ffb6fe45956da755b4865927a4a23aca6c7cd8b9e16d57abc878dbcb`
+Templates sha256: `a26db77e0016212a0bccf375f3eda31b48671af2b8169240457523a3b868ab78`
