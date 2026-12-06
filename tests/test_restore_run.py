@@ -37,8 +37,8 @@ import pytest
 
 from modules.nsot import restore_intent as RI
 from tests.test_device_capture_v2 import lab  # noqa: F401 (the fixture)
-from tests.test_restore_intent import (ARCHIVE_OFF, ARCHIVE_ON, FS_XE, PING, SERVER,
-                                       _device)
+from tests.test_restore_intent import (ARCHIVE_OFF, ARCHIVE_ON, BRIEF_IOS, BRIEF_XE, FS_XE,
+                                       PING, SERVER, _device)
 
 ACTOR = "operator@example.com"
 #: A line r2's intent does not hold: the departure a restore removes.
@@ -82,8 +82,9 @@ class Device:
     def __init__(self, lab, clock, *, archive=True, after=None, peer=None,  # noqa: F811
                  lost_after_replace=False, short=False, refuse_pending=False,
                  dir_fails_after_replace=False, replace_takes=30.0, timer_reverts=True,
-                 timer_lands=None, confirm_ignored=False, lost_until=None):
+                 timer_lands=None, confirm_ignored=False, lost_until=None, brief=BRIEF_XE):
         self.clock = clock
+        self.brief = brief
         self.timer_reverts, self.timer_lands = timer_reverts, timer_lands
         self.confirm_ignored, self.lost_until = confirm_ignored, lost_until
         self.timer_end, self.timer_back = None, None
@@ -106,7 +107,7 @@ class Device:
 
     def reads(self, cmd):
         return {"show file systems": FS_XE, "show archive": ARCHIVE_ON if self.archive
-                else ARCHIVE_OFF, f"ping {SERVER}": PING,
+                else ARCHIVE_OFF, f"ping {SERVER}": PING, "show ip interface brief": self.brief,
                 "show archive config rollback timer": (
                     "Timer value: 4 min\n" if self.pending else "% No Rollback Confirmed Change "
                     "pending")}.get(cmd)
@@ -370,6 +371,19 @@ class TestRefusedWithNothingSent:
             t.join(30)
         assert not out["ok"] and "could not be held" in out["error"], out
         assert _writes(dev) == []
+
+
+class TestTheLiveAddresses:
+    def test_a_fetch_from_an_address_taken_by_dhcp_is_served(self, run):
+        """C4469's L1: the device fetches from an `ip address dhcp` interface's lease, an
+        address no configuration holds; the run's live `show ip interface brief` (the switch's
+        real capture, its management port by DHCP) names it, so the responder serves it."""
+        make, go = run
+        dev = make(peer="192.0.2.18", brief=BRIEF_IOS)
+        assert "192.0.2.18" not in dev.running
+        out = go()
+        assert [s["serve"] for s in dev.served] == [True], dev.served
+        assert out["result"] == "restored", out["words"]
 
 
 class TestStopped:

@@ -16,6 +16,7 @@ operational fixtures, `show archive` from the replace probe's records, C4463).
 - `plan` reads on one session and sends only reads.
 """
 
+import os
 import re
 
 import pytest
@@ -36,6 +37,13 @@ FS_IOS = _cap("s1__show_file_systems.txt")
 ARCHIVE_OFF = _cap("r2__show_archive.txt")
 ARCHIVE_ON = _cap("s1__show_archive.txt")
 PING = _cap("r2__ping_responder.txt")
+#: `show ip interface brief`, the router's and the switch's real captures (the switch's
+#: management port by DHCP, C4469's L1).
+_T = os.path.join(os.path.dirname(__file__), "fixtures", "transcripts")
+with open(os.path.join(_T, "r1", "show_ip_interface_brief.txt"), encoding="utf-8") as _f:
+    BRIEF_XE = _f.read()
+with open(os.path.join(_T, "s1", "show_ip_interface_brief.txt"), encoding="utf-8") as _f:
+    BRIEF_IOS = _f.read()
 #: Mercury's responder address, as the ping fixture names it.
 SERVER = "192.0.2.10"
 #: The inventory's row; its address and account are the capture's own (`_device`): its
@@ -383,7 +391,8 @@ class TestThePlan:
             def send_command(self, cmd, **kw):
                 sent.append(cmd)
                 return {"show running-config": lab["captured"], "show file systems": FS_XE,
-                        "show archive": ARCHIVE_ON, f"ping {SERVER}": PING}[cmd]
+                        "show archive": ARCHIVE_ON, "show ip interface brief": BRIEF_XE,
+                        f"ping {SERVER}": PING}[cmd]
 
         sessions = []
 
@@ -402,9 +411,28 @@ class TestThePlan:
         assert j["failing"] == [], j["failing"]
         assert sessions == ["r2"]
         assert sent == ["show running-config", "show file systems", "show archive",
-                        f"ping {SERVER}"]
+                        "show ip interface brief", f"ping {SERVER}"]
         from modules.readonly_commands import refusal
-        assert [refusal(c) for c in sent] == ["", "", "", ""]
+        assert [refusal(c) for c in sent] == ["", "", "", "", ""]
+
+    def test_the_preview_names_the_live_addresses_it_serves_a_dhcp_lease_among_them(
+            self, lab, monkeypatch):  # noqa: F811
+        """C4469's L1: the transfer check names every address the file is served to, read
+        live, so an `ip address dhcp` lease (the switch's real capture) is on the preview."""
+        class Conn:
+            def send_command(self, cmd, **kw):
+                return {"show running-config": lab["captured"], "show file systems": FS_XE,
+                        "show archive": ARCHIVE_ON, "show ip interface brief": BRIEF_IOS,
+                        f"ping {SERVER}": PING}[cmd]
+
+        monkeypatch.setattr("modules.connection.with_temp_connection",
+                            lambda dev, func: func(Conn()))
+        monkeypatch.setattr("modules.commands._usable_prompt", lambda conn: None)
+        monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [_device(lab)])
+        monkeypatch.setattr("modules.nsot.features.dhcp.ztp_server", lambda: SERVER)
+        g = _gate(RI.plan("Lab", "r2"), "transfer")
+        assert g["state"] == "pass", g
+        assert "192.0.2.18" in g["detail"] and "read live" in g["detail"], g["detail"]
 
     def test_no_responder_address_sends_no_ping_and_says_why(self, lab, monkeypatch):  # noqa: F811
         from modules.nsot.features import FeatureIntentInvalid
@@ -414,7 +442,7 @@ class TestThePlan:
             def send_command(self, cmd, **kw):
                 sent.append(cmd)
                 return {"show running-config": lab["captured"], "show file systems": FS_XE,
-                        "show archive": ARCHIVE_OFF}[cmd]
+                        "show archive": ARCHIVE_OFF, "show ip interface brief": BRIEF_XE}[cmd]
 
         def none():
             raise FeatureIntentInvalid("a pool with ztp: true needs Mercury's ZTP server "
@@ -426,7 +454,8 @@ class TestThePlan:
         monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [_device(lab)])
         monkeypatch.setattr("modules.nsot.features.dhcp.ztp_server", none)
         j = RI.plan("Lab", "r2")
-        assert sent == ["show running-config", "show file systems", "show archive"]
+        assert sent == ["show running-config", "show file systems", "show archive",
+                        "show ip interface brief"]
         g = _gate(j, "transfer")
         assert g["state"] == "fail" and g["detail"] == (
             "Restore intent needs Mercury's ZTP server address, and the unit names none")

@@ -283,9 +283,16 @@ would send.
       it. L3, a copy may no longer end without a byte count or a refusal. Beside them: a file
       holding what a device's CLI cannot take (`render_artifact._unsendable_lines`) fails the
       preview's "The file is whole" and is refused by the serving gate naming the line, where
-      the gate's ASCII encoding would have raised. Still owed from it:
-      a fetch from an address `ip address dhcp` holds is always refused although the preview
-      passes (L1, fails safe), and the hold ends while a pending timer may still revert (L2).
+      the gate's ASCII encoding would have raised. Its two LOWs, fixed 2026-12-06: L2, the
+      hold ended while a pending timer could still revert: the replace probe's settle is
+      `ReplaceSession.settle`, and a timer not read gone after a confirm is waited out under
+      the hold, the device read once after it and what the timer did recorded (its own
+      review's two MEDIUMs fixed with it: a late or erroring confirm is never read as the
+      timer gone, and the wait counts from the replace's end); L1, a fetch from an address
+      `ip address dhcp` holds was always refused although the preview passed: the reads gain
+      `show ip interface brief`, the addresses served to are running's and the live ones,
+      and the preview's "The file can reach it" names them. Restore's run holds the device up
+      to about 9 minutes after a timed replace, so slice 3's route runs it as a job.
       Not a finding: `golden_state.managed_addresses` maps the fleet's addresses to devices
       for neighbour attribution; `addresses` lists one device's interface IPv4 addresses
       (interface sections only) for the serving record.

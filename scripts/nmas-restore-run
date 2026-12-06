@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Run Restore intent on one lab device from the host, before its screen exists (C4469).
+
+docs/RESTORE_OR_KEEP_DESIGN.md, item 2: Restore intent (`modules/nsot/restore_intent.py`) is
+built and reviewed, and is called by no route yet (slice 3). Its first live run is this
+harness: lab tooling, like the replace probe, calling THE module's own preview and run, never a
+second path.
+
+Without ``--apply`` it previews: `restore_intent.plan` reads the device (reads only: running,
+``show file systems``, ``show archive``, ``show ip interface brief``, ``ping`` to Mercury's
+responder) and prints each check, the difference masked (`redact_text`), every step in order and
+the fingerprint. Nothing is written anywhere.
+
+With ``--apply --confirm <fingerprint>`` it runs `restore_intent.apply` with that fingerprint,
+as ``--actor``, after declaring the run's planned window (`restarts.record_planned`, no restart
+expected) BEFORE anything is sent. The module itself holds the device, judges again, refuses a
+fingerprint that moved, verifies, rolls back on failure and records the receipt.
+
+**Refused before anything is sent** (each naming what it compared): a device declared never to
+be probed in ``lab/never-probe.json``; a run that would overlap the hypervisor's nightly backup
+window (the replace probe's, read from it); ``--apply`` without ``--confirm``, ``--actor`` and
+``--out``; a planned window that cannot be recorded.
+
+    nmas-restore-run --list <list> --device <device>                       # preview only
+    nmas-restore-run --list <list> --device <device> --apply --confirm <fp> \\
+        --actor <who> --out <folder>
+
+Exit 0 restored, or a preview; 1 refused before anything was sent; 2 not restored (the result
+and its words printed; a run that rolled back or did not is said, never called nothing sent).
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+#: The seam a test replaces: the clock.
+CLOCK = time.time
+
+
+def _sibling(name: str):
+    """Another lab tool's helpers, loaded from its file: the replace probe's backup window,
+    never-probe declaration and inventory lookup (one home each)."""
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    path = os.path.join(ROOT, "scripts", name)
+    loader = SourceFileLoader(name.replace("-", "_"), path)
+    spec = importlib.util.spec_from_file_location(loader.name, path, loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+_P = _sibling("nmas-replace-probe")
+
+
+def run_seconds() -> int:
+    """The run's planned window: a timed replace's timer, the settle bound and the watch past
+    it (`ReplaceSession.settle`, held), the replace and the copies at their bound, and the
+    probe's slack."""
+    from modules.heal.bounce import SETTLE_BOUND_S, WATCH_PAST_S
+    from modules.nsot.restore_intent import REPLACE_READ_S, TIMER_MINUTES
+    return (TIMER_MINUTES * 60 + SETTLE_BOUND_S + WATCH_PAST_S + 4 * REPLACE_READ_S
+            + _P.WINDOW_SLACK_S)
+
+
+def refusal(args, now: float = None) -> str:
+    now = CLOCK() if now is None else now
+    if not (args.list_name and args.device):
+        return "REFUSED: --list and --device are needed"
+    if not _P._TOKEN.match(args.device):
+        return f"REFUSED: --device {args.device!r} is not one device name"
+    why = _P.never_probe(args.device)
+    if why:
+        return why
+    if not args.apply:
+        return ""
+    if not (args.confirm and args.actor and args.out):
+        return ("REFUSED: --apply needs --confirm (the preview's fingerprint), --actor (who is "
+                "accountable) and --out")
+    return _P.window_refusal(now, run_seconds())
+
+
+def declare_window(args, now: float) -> dict:
+    """The run's planned window, recorded BEFORE anything is sent: a write on the device, no
+    restart planned and no link taken down (``restarts`` false)."""
+    from modules import restarts
+    try:
+        return restarts.record_planned(
+            [args.device], now, now + run_seconds(), args.actor,
+            f"Restore intent's first live run (RESTORE_OR_KEEP_DESIGN item 2, C4469): "
+            f"configure replace on {args.device} by its rendered intent, fingerprint "
+            f"{args.confirm}; no restart or link down expected",
+            "nmas-restore-run", list_name=args.list_name, restarts=False, far_ends=())
+    except Exception as exc:                          # noqa: BLE001 (refused, said by the caller)
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def show_preview(j: dict) -> None:
+    print(f"{j['host']} ({j['platform']}) on {j['list']}: fingerprint {j['fingerprint']}, "
+          f"the file {j['file_name']}, " + ("timed" if j["timed"] else "UNTIMED") + "\n")
+    for g in j["gates"]:
+        print(f"  [{g['state']}] {g['name']}: {g['detail']}")
+    d = j["difference"]
+    print(f"\nThe difference ({d['state']}): {len(d['removes'])} line(s) removed, "
+          f"{len(d['adds'])} added, {d['reordered']} reordered, {d['printed_left_out']} "
+          f"printed default(s) left out, the file {d['file_lines']} lines (masked):")
+    for line in d["lines"]:
+        print(f"    {line}")
+    print("\nIn order:")
+    for i, s in enumerate(j["steps"], 1):
+        print(f"  {i}. {s}")
+
+
+def write_record(out: dict, folder: str, device: str) -> str:
+    from modules.config import open_secure
+    os.makedirs(folder, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(CLOCK()))
+    path = os.path.join(folder, f"restore-run-{device}-{stamp}.json")
+    with open_secure(path, "w") as fh:
+        fh.write(json.dumps(out, indent=2, sort_keys=True, default=str) + "\n")
+    return path
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--list", dest="list_name", default="")
+    ap.add_argument("--device", default="")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--confirm", default="", help="the preview's fingerprint")
+    ap.add_argument("--actor", default="")
+    ap.add_argument("--out", default="", help="the folder the record is written under")
+    args = ap.parse_args(argv)
+
+    why = refusal(args)
+    if why:
+        print(why)
+        return 1
+    from modules.nsot import restore_intent as RI
+    if not args.apply:
+        j = RI.plan(args.list_name, args.device)
+        if not j.get("ok"):
+            print(j.get("error"))
+            return 1
+        show_preview(j)
+        print(f"\nNothing was sent but reads. --apply --confirm {j['fingerprint']} --actor <who> "
+              "--out <folder> runs it" + (" (a check fails: the run refuses it)"
+                                          if j["failing"] else "") + ".")
+        return 0
+
+    window = declare_window(args, CLOCK())
+    if not window.get("ok"):
+        print(f"REFUSED: the planned window could not be recorded: {window.get('error')}")
+        return 1
+    out = RI.apply(args.list_name, args.device, args.confirm, args.actor, actor_kind="service")
+    if not out.get("ok") and "result" not in out:
+        print(out.get("error"))
+        return 1
+    path = write_record(out, args.out, args.device)
+    print(f"{out['result'].upper()}: {out['words']}")
+    print(f"receipt {out['receipt'].get('id')} written {out['receipt'].get('written')}; golden "
+          f"{out.get('golden')}; files {out.get('files')}; timer {out.get('timer', 'not waited')}")
+    print(f"written: {path}")
+    return 0 if out["result"] == "restored" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

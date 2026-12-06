@@ -49,7 +49,7 @@ KIND = "restore intent"
 INTENT_FILE = "mercury-intent-{key}.cfg"
 BEFORE_FILE = "mercury-before-{key}.cfg"
 #: The reads, each a whole command on the read-only allowlist.
-READS = ("show file systems", "show archive")
+READS = ("show file systems", "show archive", "show ip interface brief")
 _READ = dict(read_timeout=60, strip_prompt=True, strip_command=True)
 
 _FS = re.compile(r"^\*.*?\s(\S+:)(?=\s|$)", re.M)
@@ -118,7 +118,8 @@ _SUCCESS = re.compile(r"Success rate is (\d+) percent \((\d+)/(\d+)\)")
 def read_device(device: dict, address: str = "") -> dict:
     """ONE session: the running configuration (`config_read.read`), then each of `READS`, and
     `ping <address>` when the responder's *address* is known (whether the device reaches it).
-    ``{"running", "file_systems", "archive", "ping"}``. Reads only, so it takes no hold."""
+    ``{"running", "file_systems", "archive", "brief", "ping"}`` (*brief* the live interface
+    addresses, a DHCP-learned one among them, L1). Reads only, so it takes no hold."""
     from modules import config_read
     from modules.connection import with_temp_connection
 
@@ -126,6 +127,7 @@ def read_device(device: dict, address: str = "") -> dict:
         out = {"running": config_read.read(conn, device.get("hostname", ""))}
         out["file_systems"] = conn.send_command("show file systems", **_READ) or ""
         out["archive"] = conn.send_command("show archive", **_READ) or ""
+        out["brief"] = conn.send_command("show ip interface brief", **_READ) or ""
         out["ping"] = (conn.send_command(f"ping {address}", **_READ) or "") if address else ""
         return out
 
@@ -201,9 +203,10 @@ def _path_gate(host: str, text: str, running: str, mgmt_ip: str, username: str) 
 
 
 def _transfer_gate(host: str, mgmt_ip: str, address: str, address_why: str,
-                   ping: str) -> dict:
+                   ping: str, peers: list = ()) -> dict:
     """The device fetches the file from Mercury's responder by TFTP, IPv4 only (C1245): the
-    responder's *address* is known, and the device's `ping` to it answered."""
+    responder's *address* is known, and the device's `ping` to it answered; *peers* the
+    addresses it is served to (`addresses`: running's and the live ones, L1), named."""
     name = "The file can reach it"
     try:
         family = ipaddress.ip_address((mgmt_ip or "").split("/")[0]).version
@@ -232,7 +235,8 @@ def _transfer_gate(host: str, mgmt_ip: str, address: str, address_why: str,
     return _gate("transfer", name, "pass", (
         f"{host} reaches Mercury's responder at {address} ({m.group(2)} of {m.group(3)} "
         f"pings) and fetches the file by TFTP over IPv4, served only to {host}'s own "
-        "addresses while the restore holds it"))
+        "addresses" + (f" ({', '.join(peers)}, read live)" if peers else "")
+        + " while the restore holds it"))
 
 
 def _storage_gate(host: str, reads: dict, size: int, running: str) -> dict:
@@ -455,7 +459,8 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     gates.append(_path_gate(host, text, running, mgmt_ip, str(device.get("username") or "")))
     gates.append(_accounts_gate(host, text, running))
     gates.append(_protected_gate(list_name, host, running, text, platform))
-    gates.append(_transfer_gate(host, mgmt_ip, address, address_why, reads.get("ping") or ""))
+    gates.append(_transfer_gate(host, mgmt_ip, address, address_why, reads.get("ping") or "",
+                                addresses(running, reads.get("brief") or "")))
     gates.append(_storage_gate(host, reads, len(text.encode("utf-8")), running))
     gates.append(_archive_gate(host, reads))
     busy = "" if holding else device_ops.busy_text(list_name, host)
@@ -519,11 +524,21 @@ def file_hash(text: str) -> str:
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
-def addresses(running: str) -> list:
-    """Every IPv4 address an interface holds in *running* (primary and secondary), sorted: the
-    addresses the device may fetch the file from (measured 2026-12-06: the IOS-XE router
-    reached the responder through a data interface, not its management one)."""
+def addresses(running: str, brief: str = "") -> list:
+    """Every IPv4 address an interface holds in *running* (primary and secondary), and every
+    one the device's live `show ip interface brief` names (*brief*: an `ip address dhcp`
+    interface's lease is in no configuration, C4469's L1), sorted: the addresses the device
+    may fetch the file from (measured 2026-12-06: the IOS-XE router reached the responder
+    through a data interface, not its management one)."""
     out, interface = set(), False
+    for raw in (brief or "").splitlines():
+        # A row's second column: its address, or `unassigned` (and the header's `IP-Address`),
+        # which no IPv4 address parses as.
+        cols = raw.split()
+        try:
+            out.add(str(ipaddress.IPv4Address(cols[1])))
+        except (IndexError, ValueError):
+            continue
     for raw in (running or "").splitlines():
         if raw and not raw[0].isspace():
             interface = raw.startswith("interface ")
@@ -980,7 +995,8 @@ def _tidy(sess, fs: str, names: list) -> list:
     return out
 
 
-def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> None:
+def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
+            actor_kind: str = "person") -> None:
     """The receipt (`receipts.rows_for`, one row) and, at intent, the new saved config
     (`save_golden`, one commit); each one's answer into *out*, a failure said, never raised."""
     from modules.nsot import receipts
@@ -1010,7 +1026,7 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> N
               "rollback_commands": rb["commands"]}
     try:
         rows = receipts.rows_for({"results": [result], "golden": golden}, list_name=list_name,
-                                 action=KIND, actor=actor, actor_kind="person",
+                                 action=KIND, actor=actor, actor_kind=actor_kind,
                                  command_hashes={host: out["fingerprint"]})
         got = receipts.write(list_name, rows)
         out["receipt"] = {"id": rows[0]["id"] if rows else "", "written": bool(got.get("ok")),
@@ -1020,9 +1036,10 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> N
 
 
 def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
-          clock=None, sleep=None) -> dict:
+          clock=None, sleep=None, actor_kind: str = "person") -> dict:
     """Restore intent's run: ONE decision, confirmed by *confirmed* (`judge`'s fingerprint) as
-    *actor*. Held for the whole run (`hold_detail`, so the responder serves only this file):
+    *actor* (the receipt's *actor_kind*: ``person`` by default, ``service`` from the lab's
+    harness, scripts/nmas-restore-run). Held for the whole run (`hold_detail`, so the responder serves only this file):
     read again and judged again (B asked by `_protected_gate`), refused unless the fingerprint
     is the confirmed one and nothing fails (a device without an archive fails: no timer puts
     it back); the rollback file (running copied to the device's file system); the file fetched
@@ -1091,7 +1108,8 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
             try:
                 try:
                     _send_file(sess, conn, out, list_name, host, fs, address, text,
-                               before_file, intent_file, running, written)
+                               before_file, intent_file, running, written,
+                               brief=reads.get("brief") or "")
                     if out["stage"] == "replace":
                         out["sent"] = True
                         t0 = sess.clock()
@@ -1208,7 +1226,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                     out["kept"] = f"{fs}{before_file}"
                     out["words"] += (f"; the configuration before is kept on {host} as "
                                      f"{fs}{before_file}")
-                _record(list_name, host, device, actor, out)
+                _record(list_name, host, device, actor, out, actor_kind)
                 # The review's H4: the configuration read is the golden's, never the answer's.
                 out["verify"].pop("running", None)
             return out
@@ -1220,7 +1238,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
 
 def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, address: str,
                text: str, before_file: str, intent_file: str, running: str,
-               written: list) -> None:
+               written: list, brief: str = "") -> None:
     """The run's sends before the replace: the rollback file, then the fetch through the
     responder's gate (the serving record open only for the copy). Leaves ``out["stage"]`` at
     ``replace`` when both landed whole, with ``out["words"]`` naming why not otherwise."""
@@ -1234,7 +1252,7 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
     out["stage"] = "fetch"
     sess.step("the fetch")
     written.append(intent_file)
-    open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running))
+    open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running, brief))
     try:
         got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs, intent_file)
     finally:

@@ -25,6 +25,11 @@ NAME = f"mercury-intent-{KEY}.cfg"
 TEXT = "hostname r2\n!\nend\n"
 PEER = "192.0.2.12"
 PEERS = ["192.0.2.12", "198.51.100.12"]
+_TRANSCRIPTS = os.path.join(os.path.dirname(__file__), "fixtures", "transcripts")
+#: Real `show ip interface brief` captures: the switch's (its management port by DHCP) and the
+#: router's.
+BRIEF_S1 = os.path.join(_TRANSCRIPTS, "s1", "show_ip_interface_brief.txt")
+BRIEF_R1 = os.path.join(_TRANSCRIPTS, "r1", "show_ip_interface_brief.txt")
 
 
 def _record(**over) -> dict:
@@ -272,6 +277,26 @@ class TestTheAddresses:
     @pytest.mark.parametrize("line", [" ip address dhcp", " no ip address"])
     def test_an_interface_with_no_static_address_gives_none(self, line):
         assert RI.addresses(f"interface Gi1\n{line}\n") == []
+
+    def test_an_address_taken_by_dhcp_counts_from_the_live_read(self):
+        """C4469's L1: an `ip address dhcp` interface holds no address in running; the
+        device's live `show ip interface brief` (the switch's real capture: its management
+        port by DHCP) names it, and the device may fetch from it."""
+        with open(BRIEF_S1, encoding="utf-8") as fh:
+            brief = fh.read()
+        got = RI.addresses("interface GigabitEthernet0/0\n ip address dhcp\n", brief)
+        assert "192.0.2.18" in got, got
+        # Every assigned address of the capture, none of its `unassigned` rows.
+        assert got == ["10.10.10.2", "10.10.20.2", "10.255.1.21", "10.255.2.11",
+                       "192.0.2.18"]
+
+    def test_the_live_read_adds_to_running_never_replaces_it(self):
+        text = "interface Vlan10\n ip address 192.0.2.21 255.255.255.0\n"
+        with open(BRIEF_R1, encoding="utf-8") as fh:
+            brief = fh.read()                       # the router's real capture
+        assert RI.addresses(text, brief) == ["10.255.1.11", "10.255.2.10", "10.255.3.11",
+                                             "192.0.2.15", "192.0.2.21"]
+        assert RI.addresses(text, "") == ["192.0.2.21"]
 
 
 class TestTheRender:
