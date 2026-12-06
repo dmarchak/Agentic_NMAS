@@ -25,11 +25,22 @@ When committed intent already holds the configuration and the device does not, t
 deploy alone. Reads committed intent and, when the value needs one, one allowlisted read of the
 device (`show file systems`); writes nothing and sends nothing.
 
+**Across devices** (`offer_many`, C4471; the operator, 2026-12-06: "The coverage profile should
+include recommended configurations like archive, syslog, etc, and give users a 1 button click
+option to add them to intent and deploy."). The industry need: engineers keep a baseline of
+configuration every device should hold and audit for it; compliance tools (a controller's
+compliance reports, a configuration manager's policies) find the devices that lack it, then
+the remediation is a separate script or template push, outside the source of truth, so it
+drifts back out. Mercury counts a recommended entry from Coverage's same reading of the
+goldens (`standing`), and one press builds ONE plan from each lacking device's own offer: its
+intent gains it, then it is deployed, approved once by the plan's hash.
+
 Members today (the survey, 2026-12-06): Restore intent's archive check
 (`restore_intent._archive_gate`) and self-healing's guard 13f (`heal.bounce.archive_refusal`).
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -60,6 +71,11 @@ class Prerequisite:
     read: str
     #: The value from that read's answer: ``(value, why not)``.
     value: Callable
+    #: What in a device's committed golden shows the device holds it (Coverage's reading).
+    found: "re.Pattern"
+    #: Offered on Monitoring › Profile's Recommended configurations for every device lacking it
+    #: (C4471), as well as where a command is refused for it.
+    recommended: bool = False
 
 
 def _archive_held(doc: dict) -> str:
@@ -82,8 +98,26 @@ PREREQUISITES = {
         why=("the device rolls a change back on its own timer if Mercury's session is lost, "
              "which a timed replace and a port bounce rely on"),
         path=("archive", "path"), held=_archive_held, read="show file systems",
-        value=_archive_value),
+        value=_archive_value,
+        # The block and its path line, as IOS and IOS-XE save it (`archive` at column 0, then
+        # indented lines, one of them `path <url>`).
+        found=re.compile(r"^archive[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+path[ \t]+\S+", re.M),
+        recommended=True),
 }
+
+
+def standing(golden: str, intent: dict) -> dict:
+    """Each recommended prerequisite on one device: ``{key: {"golden", "intent"}}``, *golden*
+    True or False from its committed golden's text (None when it could not be read), *intent*
+    whether committed intent holds it. Coverage's one reading calls this per device
+    (`monitoring_coverage.fleet`), so Profile's counts are Coverage's. Reads nothing."""
+    out = {}
+    for key, pre in PREREQUISITES.items():
+        if not pre.recommended:
+            continue
+        out[key] = {"golden": None if golden is None else bool(pre.found.search(golden)),
+                    "intent": bool(intent) and bool(pre.held(intent))}
+    return out
 
 
 def slug(key: str, host: str) -> str:
@@ -175,3 +209,50 @@ def offer(network: str, host: str, key: str, *, answer: str = None, reader=None)
         return _refused(f"{host}: {why}")
     change = IA._change(list(pre.path[:-1]), doc, pre.path[-1], value)   # noqa: SLF001
     return dict(out, value=value, deploy_only=False, params=IA.change_plan(host, [change]))
+
+
+def per_plan() -> int:
+    """How many devices one plan configures: a plan holds at most `plan_engine.MOST_STEPS`
+    steps, and a device takes two (its intent change, then its deploy)."""
+    from modules.plan_engine import MOST_STEPS
+    return MOST_STEPS // 2
+
+
+def offer_many(network: str, hosts: list, key: str, *, reader=None) -> dict:
+    """THE plan configuring *key* on several devices at once (C4471: Monitoring › Profile's
+    Recommended configurations): each device's own `offer`, the one code path the offer where a
+    command is refused takes, run concurrently (`fanout.read_each`), their steps one CHANGE
+    plan approved once by its hash. It covers the first `per_plan()` of *hosts*; the rest are
+    *left*, offered again once it has run. ``{"ok": True, "key", "words", "why", "plan",
+    "devices", "deploy_only", "refused", "left", "params"}``, *refused* each device that could
+    not be offered with why; ``{"ok": False, "refused", "devices_refused"}`` when none could."""
+    from modules import fanout
+
+    pre = PREREQUISITES.get(key)
+    if pre is None:
+        return _refused(f"{key!r} is not a prerequisite Mercury can configure "
+                        f"({', '.join(sorted(PREREQUISITES))})")
+    hosts = list(dict.fromkeys(h for h in hosts or [] if h))
+    if not hosts:
+        return _refused(f"no device of {network} lacks {pre.words}")
+    take, left = hosts[:per_plan()], hosts[per_plan():]
+    got = fanout.read_each(lambda h: offer(network, h, key, reader=reader), take,
+                           name="prereq-offer")
+    steps, devices, deploy_only, refused = [], [], [], []
+    for host, g in zip(take, got):
+        if isinstance(g, fanout.Failed):
+            refused.append({"device": host, "why": f"{host}: {g}"})
+        elif not g["ok"]:
+            refused.append({"device": host, "why": g["refused"]})
+        else:
+            steps += g["params"]["steps"]
+            devices.append(host)
+            if g["deploy_only"]:
+                deploy_only.append(host)
+    if not steps:
+        return {"ok": False, "devices_refused": refused,
+                "refused": "no device could be offered: "
+                           + "; ".join(r["why"] for r in refused)}
+    return {"ok": True, "key": key, "words": pre.words, "why": pre.why, "plan": PLAN,
+            "devices": devices, "deploy_only": deploy_only, "refused": refused, "left": left,
+            "params": {"steps": steps}}

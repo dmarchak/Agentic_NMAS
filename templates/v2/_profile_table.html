@@ -37,4 +37,29 @@
   </table></div>
   <p class="faint small">"Hold it" is Coverage's reading of each device's committed saved config. A device that lacks a section is offered on Coverage, where Apply sends it.</p>
   {%- endif %}
+  {#- C4471 (board recommended-configs, A): configurations Mercury recommends beyond the
+      profile, counted from Coverage's same reading, each with one press that draws THE plan
+      adding it to the intent of the devices missing it and deploying it, in the slot under
+      this card (`_profile.html`), approved once. -#}
+  {%- if p.recommended %}
+  <h3 class="prof-rec-hd">Recommended configurations</h3>
+  <div class="table-wrap"><table class="table prof-table prof-rec">
+    <thead><tr><th scope="col">Configuration</th><th scope="col">Why</th><th scope="col">On the devices</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>
+    {%- for r in p.recommended %}{% set n = r.missing | length %}
+    <tr data-recommended="{{ r.key }}">
+      <th scope="row">{{ r.words | capital }}</th>
+      <td class="muted small">{{ r.why | capital }}.</td>
+      <td>{%- if not r.of %}<span class="muted small">no device's saved config could be read</span>
+        {%- elif n %}{{ badge(r.hold ~ ' of ' ~ r.of ~ ' hold it', 'warn') }} <span class="muted small">{% if n <= 3 %}{{ r.missing | join(', ') }} lack{{ 's' if n == 1 }} it{% else %}{{ n }} devices lack it{% endif %}</span>
+        {%- else %}{{ badge(r.hold ~ ' of ' ~ r.of ~ ' hold it', 'ok') }}{% endif %}
+        {%- if r.in_intent %} <span class="muted small">· {{ r.in_intent | join(', ') if r.in_intent | length <= 3 else r.in_intent | length }} hold{{ 's' if r.in_intent | length == 1 }} it in intent, deployed alone</span>{% endif %}
+        {%- if r.unknown %} <span class="muted small">· {{ r.unknown | length }} not read</span>{% endif %}</td>
+      <td>{%- if n %}<span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ url_for('v2.monitoring_recommended', key=r.key, list=p.list) }}" hx-target="#prereq-rec-{{ r.key }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Reads one answer from each device and draws the plan below; nothing changes until you approve it"><span class="op-idle">{% if n == 1 %}Add to {{ r.missing[0] }}…{% else %}Add to the {{ n }} missing it…{% endif %}</span><span class="op-busy">Reading…</span></button>{{ how('plans', 'prerequisites', compact=True, op='adding a recommended configuration') }}</span>{% endif %}</td>
+    </tr>
+    {%- endfor %}
+    </tbody>
+  </table></div>
+  <p class="faint small">Add… draws one plan below: each device's intent gains it, then it is deployed through the one deploy, approved once by its hash.</p>
+  {%- endif %}
 </section>

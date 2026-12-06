@@ -124,6 +124,15 @@ Once the archive is on the device, the refused command can run: self-healing dec
 next time the port flaps. An offer Mercury cannot make (no default file system in the answer,
 a read that fails, no committed intent) is said in place, naming what was compared.
 
+The same offer covers many devices at once from Monitoring › Profile's **Recommended
+configurations** ([Monitoring](monitoring#recommended)): **Add to the <count> missing it…** builds one
+plan from each device's own offer, read concurrently, so each device gets its own intent change
+on its own file system, then its deploy. A plan holds ten steps, so it configures five devices
+at most; the rest are named and offered again once it has run, and a device that cannot be
+offered is named and left out. Steps run in order and the first that fails stops the rest; each
+deploy rolls back its own device on failure, and what ran before stays. The plan runs as the
+diagram at the top of this page draws.
+
 ## Intent changes and their deploys, in an incident's fix
 
 An incident's fix is a plan too, approved on the incident's page. Besides Mercury's catalog

@@ -446,7 +446,8 @@ def _reporting(key, host, report, heartbeat_configured) -> dict:
     return {"state": "ok", "words": "configured", "reporting": got}
 
 
-def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None) -> dict:
+def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
+          recommended=False) -> dict:
     """Monitoring > Coverage for one list: every device, each integration it is
     CONFIGURED for from its committed golden, and what the list's monitoring
     profile would supply where it is not (the operator's design, 14.3).
@@ -539,6 +540,12 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None) -
             intent = hostvars.read_committed(ref.repo_dir, host)
         except Exception:                               # noqa: BLE001
             intent = None
+        if recommended:
+            # C4471: each recommended configuration the device holds, from this same reading
+            # (Monitoring › Profile's Recommended configurations counts these, and asks for
+            # them; Coverage's own pages do not draw them); no golden, unknown.
+            from modules.nsot.prerequisites import standing
+            row["recommended"] = standing(text if row["golden"] == "ok" else None, intent)
         if profile is not None:
             view = profile(ref, dev)
         else:

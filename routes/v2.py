@@ -2070,6 +2070,37 @@ def monitoring_profile_rows():
     return _strict(render_template("v2/_profile_table.html", **_profile_ctx()))
 
 
+@bp.route("/monitoring/profile/recommended/<key>", methods=["GET"])
+def monitoring_recommended(key):
+    """C4471 (board recommended-configs): a recommended configuration's Add to the devices
+    missing it… draws THE plan configuring it on them (`prerequisites.offer_many`: each
+    device's intent change, then its deploy, the first `per_plan()` devices Coverage finds
+    lacking it) by the plan's own card, in the slot under the profile; or the refusal in place.
+    ``close`` is Cancel. A READ: one allowlisted read per device at most, and the preview writes
+    nothing."""
+    from flask import url_for
+
+    from modules import monitoring_coverage, monitoring_profile_page as MP
+    from modules.nsot import listref, prerequisites as PR
+    from routes.device_v2 import prerequisite_drawn
+
+    name = (request.args.get("list") or "").strip() or listref.active().name
+    o = {"key": key, "network": name, "slot": "rec-" + PR.slug(key, "").rstrip("-"),
+         "across": True, "url": url_for("v2.monitoring_recommended", key=key, list=name)}
+    if request.args.get("close"):
+        return _strict(render_template("v2/_prerequisite_offer.html", o=dict(o, state="closed")))
+    if key not in PR.PREREQUISITES or not PR.PREREQUISITES[key].recommended:
+        got = {"ok": False, "refused": f"{key!r} is not a recommended configuration"}
+    elif not listref.exists(name):
+        got = {"ok": False, "refused": f"{name!r} is not a network Mercury holds"}
+    else:
+        c = monitoring_coverage.fleet(listref.resolve(name), recommended=True)
+        row = next(r for r in MP.recommended(c) if r["key"] == key)
+        got = PR.offer_many(name, row["missing"], key)
+    return prerequisite_drawn(dict(o, device=", ".join((got.get("devices") or []))),
+                              name, got)
+
+
 @bp.route("/monitoring/profile/propose", methods=["GET"])
 def profile_propose_form():
     """Propose from the connectors: the preview, `profile_propose.propose`, with whether the

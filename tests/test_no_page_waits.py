@@ -107,6 +107,10 @@ PRESSES = {
     "dhcp_v2.exclusion_preview": "Exclude a range…'s preview: Kea read live, its hash bound",
     "dhcp_v2.lease_preview": "Release a lease…'s preview: Kea read live, its hash bound",
     "device_v2.retire": "Retire…'s preview: NetBox and Kea read live, its hash bound",
+    "device_v2.prerequisite_offer": ("Configure it…'s plan (C4470): `show file systems` read "
+                                     "live for the archive's value, its hash bound"),
+    "v2.monitoring_recommended": ("Add to the N missing it…'s plan (C4471): `show file "
+                                  "systems` read live on each device, its hash bound"),
 }
 
 #: Needs attention's three routes, converted by slice 1: they read the background store. The

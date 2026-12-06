@@ -1,24 +1,35 @@
 {%- from "v2/_macros.html" import how -%}
-{#- A prerequisite configuration offered where a command is refused (C4470, board
-    prerequisite-offer; modules/nsot/prerequisites.py): A the offer (Configure it…, Cancel), B
-    THE plan's own card in its place, C the offer refused in place, and nothing once cancelled.
-    *o*: {state, key, device, network, words, why, error, card}. -#}
+{#- A prerequisite configuration offered (C4470, board prerequisite-offer; C4471, board
+    recommended-configs; modules/nsot/prerequisites.py): A the offer where a command is refused
+    (Configure it…, Cancel), B THE plan's own card in its place, C the offer refused in place,
+    and nothing once cancelled. *o*: {state, key, device, network, words, lacks, why, error,
+    card, deploy_only, url, across, refused, left}; *url* the offer's own address (a device's by
+    default), *across* a plan over several devices (Monitoring › Profile's Recommended
+    configurations), *device* then their names. -#}
 {%- set slot = 'prereq-' ~ o.slot -%}
+{%- set u = o.url or url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network) -%}
+{%- set closing = u ~ ('&' if '?' in u else '?') ~ 'close=1' -%}
 {%- if o.state == 'closed' %}
 <div id="{{ slot }}" class="prereq-offer" data-prereq-state="closed"></div>
 {%- else %}
 <div id="{{ slot }}" class="prereq-offer" data-prereq-state="{{ o.state }}">
   {%- if o.state == 'offer' %}
   <p class="small"><strong>{{ o.device }} has {{ o.lacks }}.</strong> <span class="muted">{{ o.why | capital }}.</span></p>
-  <p class="small"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Reads one answer from {{ o.device }} and draws the plan in place; nothing changes until you approve it"><span class="op-idle">Configure it…</span><span class="op-busy">Reading…</span></button>{{ how('plans', 'prerequisites', compact=True, op='configuring what a command needs') }}</span>
-    <button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the offer; nothing is written and the command stays refused">Cancel</button></p>
+  <p class="small"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ u }}" hx-target="#{{ slot }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Reads one answer from {{ o.device }} and draws the plan in place; nothing changes until you approve it"><span class="op-idle">Configure it…</span><span class="op-busy">Reading…</span></button>{{ how('plans', 'prerequisites', compact=True, op='configuring what a command needs') }}</span>
+    <button type="button" class="btn btn-small" hx-get="{{ closing }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the offer; nothing is written and the command stays refused">Cancel</button></p>
   {%- elif o.state == 'card' %}
+  {%- if o.across %}
+  <p class="small"><strong>Configure {{ o.words }} on {{ o.device }}</strong>: added to each one’s intent, then deployed{% if o.deploy_only %} ({{ o.deploy_only | join(', ') }}: deployed from the intent that holds it){% endif %}. Approve it once; nothing is sent before.</p>
+  {%- else %}
   <p class="small"><strong>Configure {{ o.words }} on {{ o.device }}</strong>: {{ 'deployed from the intent that holds it' if o.deploy_only else 'added to ' ~ o.device ~ '’s intent, then deployed' }}. Approve it once; nothing is sent before.</p>
+  {%- endif %}
+  {%- if o.refused %}<p class="small warn-text" data-prereq-refused="{{ o.refused | length }}">Not in this plan: {{ o.refused | map(attribute='why') | join('; ') }}.</p>{% endif %}
+  {%- if o.left %}<p class="small muted" data-prereq-left="{{ o.left | length }}">{{ o.left | length }} more lack{{ 's' if o.left | length == 1 }} it ({{ o.left | join(', ') }}): a plan configures {{ o.per_plan }} devices at most, so they are offered again here once this one has run.</p>{% endif %}
   {{ o.card }}
-  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the plan; nothing is written and the command stays refused">Cancel</button></p>
+  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ closing }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the plan; nothing is written{{ '' if o.across else ' and the command stays refused' }}">Cancel</button></p>
   {%- else %}
   <p class="notice notice-danger small">Couldn't offer it: {{ o.error }}.</p>
-  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML">Cancel</button></p>
+  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ closing }}" hx-target="#{{ slot }}" hx-swap="outerHTML">Cancel</button></p>
   {%- endif %}
 </div>
 {%- endif %}

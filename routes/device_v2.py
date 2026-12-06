@@ -1097,12 +1097,7 @@ def prerequisite_offer(name, key):
     offer's place; or the offer refused in place, naming what was compared. ``close`` is
     Cancel: the offer's place empty, nothing written. A READ: one allowlisted read of the
     device at most, and the preview writes nothing."""
-    import json
-
-    from markupsafe import Markup
-
     from modules.nsot import prerequisites as PR
-    from routes import plans_v2
 
     found, refusal = _device_or_404(name)
     if refusal is not None:
@@ -1112,15 +1107,29 @@ def prerequisite_offer(name, key):
     o = {"key": key, "device": host, "network": ref.name, "slot": PR.slug(key, host)}
     if request.args.get("close"):
         return _strict(render_template("v2/_prerequisite_offer.html", o=dict(o, state="closed")))
-    got = PR.offer(ref.name, host, key)
+    return prerequisite_drawn(o, ref.name, PR.offer(ref.name, host, key))
+
+
+def prerequisite_drawn(o: dict, network: str, got: dict):
+    """THE fragment for an offer's answer (`_prerequisite_offer.html`): the plan's own card
+    (`routes/plans_v2.card`) in the offer's place, or the refusal in place. One drawing for a
+    device's offer (C4470) and Monitoring › Profile's offer across devices (C4471)."""
+    import json
+
+    from markupsafe import Markup
+
+    from modules.nsot import prerequisites as PR
+    from routes import plans_v2
+
     if not got["ok"]:
         return _strict(render_template("v2/_prerequisite_offer.html",
                                        o=dict(o, state="refused", error=got["refused"])))
-    card = render_template("v2/_plan_card.html", c=plans_v2.card(ref.name, {
+    card = render_template("v2/_plan_card.html", c=plans_v2.card(network, {
         "plan": got["plan"], "card": f"plan-card-prereq-{o['slot']}",
         "params": json.dumps(got["params"], sort_keys=True, separators=(",", ":"))}))
     return _strict(render_template("v2/_prerequisite_offer.html", o=dict(
         o, state="card", words=got["words"], deploy_only=got["deploy_only"],
+        refused=got.get("refused") or [], left=got.get("left") or [], per_plan=PR.per_plan(),
         card=Markup(card))))
 
 

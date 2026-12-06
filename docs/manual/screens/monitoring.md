@@ -204,6 +204,19 @@ committed; it needs a verified person, and is drawn disabled with the reason oth
 Nothing is sent to a device: Coverage then shows what each device lacks, and Apply sends it. See
 [Apply a monitoring template](monitoring-templates#propose).
 
+### Recommended configurations {#recommended}
+
+Under the profile, the configurations Mercury recommends beyond its sections, one row each,
+today a **configuration archive** (a device keeps one so it can roll a change back on its own
+timer if Mercury's session is lost; a timed replace and a self-healing port bounce rely on it).
+**On the devices** is read from the same committed saved configs as Coverage: how many hold it
+of those read, the devices that lack it, and how many could not be read (never counted as
+lacking it). **Add to the <count> missing it…** (or **Add to <device>…**) reads one answer from each
+device and draws one plan under the card: each device's intent gains the configuration, then it
+is deployed through the one deploy, approved once with a reason by the plan's hash. **Cancel**
+closes it, sending nothing. A plan configures five devices at most; the rest are named and
+offered again once it has run. See [What a refused command needs](plans#prerequisites).
+
 ## Alerts {#alerts}
 
 Every network's firing alerts, as Grafana's alert reader last stored them, each with its

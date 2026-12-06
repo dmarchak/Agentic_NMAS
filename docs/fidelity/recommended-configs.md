@@ -1,0 +1,36 @@
+# Fidelity: Monitoring › Profile's Recommended configurations (C4471)
+
+The Recommended configurations region under Monitoring › Profile's profile card, as built on
+main, compared region by region with its board. Read from the HTML tests/test_recommended_configs.py
+draws through the real app (the profile page on the committed lab of tests/test_committed_before_p1.py,
+r2's and s1's goldens as the host holds them; the press with each device's `show file systems` its
+dialect's real capture), not from shots: no board
+shot plants Coverage's rows for this region yet. The regions this board does not redraw (the
+profile's sections table and Propose) stay unchecked under monitoring_profile.html
+(tests/test_board_fidelity.py's UNCHECKED).
+
+Board: docs/boards/recommended-configs.html (A, the row; B, the press: the plan's own card in the
+slot; C, more devices than one plan holds and one that cannot be offered; D, refused in place; E,
+approved), drawn 2026-12-06 by the agent on the operator's words of 2026-12-06 and counted as
+signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board recommended-configs").
+Compared 2026-12-06.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later**.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| The heading (A) | Recommended configurations, under the profile's table | the same, an h3 inside the profile card after its table and note | **same** |
+| The row (A) | the configuration's words, why, the count, the press | the same: "A configuration archive", its why, the badge "N of M hold it" (warn while any lack it, ok when none), the names when three or fewer lack it, else "N devices lack it", "· K not read" for goldens not read | **same** |
+| Held in intent (A) | "· edge2 holds it in intent, deployed alone" | the same: the devices lacking it whose committed intent holds it, named when three or fewer, else counted | **same** |
+| The press (A) | Add to the N missing it…, the How it works i beside it | the same; "Add to <device>…" for one; none when every device holds it; busy on itself ("Reading…") | **same** |
+| The note (A) | one plan below, approved once by its hash | the same words | **same** |
+| The plan in the slot (B) | the plan's own card under the card, its line naming the devices, those deployed from intent alone in brackets | the same: the slot sits under the profile card (outside the table an intent change redraws), the plan card's own steps, hash, reason and Approve, Cancel | **same** |
+| The hash line (B) | "each deploy rolls back its own device on failure; the first that fails stops the rest" beside the hash | the plan card's own line, unchanged; the manual (How it works, plans) says how a plan stops | **deviation** (log: Board recommended-configs: the plan card's lines unchanged) |
+| More than one plan holds (C) | "N more lack it (…): a plan configures 5 devices at most…" | the same words | **same** |
+| Not in this plan (C) | "Not in this plan: <why>" for the one device | the same line, every device not offered in it, their whys joined by "; " | **same** |
+| Refused (D) | Couldn't offer it: <why>, Cancel | the same | **same** |
+| Approved (E) | the plan card's result; the row counts again when the goldens move | the plan card's result state, unchanged; the table re-reads on `nmas:goldens` and `nmas:intent` | **later** (compared on the first live run) |
+
+Templates compared: templates/v2/_profile_table.html, templates/v2/_profile.html, templates/v2/_prerequisite_offer.html
+Templates sha256: `d61a3d690965b598384dd2e5378dfd4928ea47cb8f0a82de82babf6a48a4447e`

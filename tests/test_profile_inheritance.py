@@ -93,13 +93,13 @@ class TestTheRenderAndOnboardingTakeIt:
 class TestTheProfilePageSaysWhereItComesFrom:
     def test_an_inherited_profile_is_named_as_default_s(self, world, monkeypatch):
         from modules import monitoring_coverage, monitoring_profile_page as MP
-        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref: {"profile": {}})
+        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref, **kw: {"profile": {}})
         got = MP.sections(_Ref("Lab9"))
         assert got["committed"] and got["inherited_from"] == "Default"
 
     def test_its_own_profile_names_no_inheritance(self, world, monkeypatch):
         from modules import monitoring_coverage, monitoring_profile_page as MP
-        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref: {"profile": {}})
+        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref, **kw: {"profile": {}})
         world["/repos/Own"] = OWN_DOC
         got = MP.sections(_Ref("Own"))
         assert got["committed"] and got["inherited_from"] == ""

@@ -63,6 +63,40 @@ def _held(c: dict, section: str) -> dict:
     return out
 
 
+def recommended(c: dict) -> list:
+    """Monitoring › Profile's Recommended configurations (C4471, board recommended-configs):
+    one row per recommended prerequisite (`prerequisites.PREREQUISITES`), counted from
+    Coverage's own rows (`monitoring_coverage.fleet`'s ``recommended``): ``{"key", "words",
+    "why", "hold", "of", "missing", "in_intent", "unknown"}``, *missing* the devices whose
+    committed golden lacks it, in Coverage's order, *in_intent* those of them whose intent holds
+    it already (their deploy alone brings it), *unknown* those whose golden could not be read
+    (never counted as lacking it). Reads nothing."""
+    from modules.nsot.prerequisites import PREREQUISITES
+
+    rows = []
+    for key, pre in PREREQUISITES.items():
+        if not pre.recommended:
+            continue
+        row = {"key": key, "words": pre.words, "why": pre.why, "hold": 0, "of": 0,
+               "missing": [], "in_intent": [], "unknown": []}
+        for d in c.get("devices") or []:
+            st = (d.get("recommended") or {}).get(key)
+            if st is None:
+                continue
+            if st["golden"] is None:
+                row["unknown"].append(d["host"])
+                continue
+            row["of"] += 1
+            if st["golden"]:
+                row["hold"] += 1
+            else:
+                row["missing"].append(d["host"])
+                if st["intent"]:
+                    row["in_intent"].append(d["host"])
+        rows.append(row)
+    return rows
+
+
 def sections(ref) -> dict:
     """The committed profile's rows for the page: ``{"list", "ok", "error", "committed",
     "commit", "committed_at", "rows", "not_rendered"}``. Writes nothing."""
@@ -79,10 +113,10 @@ def sections(ref) -> dict:
     doc = got["doc"]
     if doc and got["from"] != ref.name:
         out["inherited_from"] = got["from"]
-    c = monitoring_coverage.fleet(ref)
+    c = monitoring_coverage.fleet(ref, recommended=True)
     prof = c.get("profile") or {}
     out.update(committed=bool(doc), commit=prof.get("commit", ""),
-               committed_at=prof.get("committed_at", ""))
+               committed_at=prof.get("committed_at", ""), recommended=recommended(c))
 
     def get(key, default=None):
         return list_settings.value(ref.name, key, default)

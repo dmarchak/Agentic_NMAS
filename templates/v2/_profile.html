@@ -3,5 +3,10 @@
     the confirm redraw the whole region, so the table says the new state. -#}
 <div id="profile-region" class="prof-lib">
 {% include "v2/_profile_table.html" %}
+{#- C4471: each recommended configuration's plan is drawn here, outside the table the
+    intent's change redraws, so its card and result stay while the counts update. -#}
+{%- for r in p.recommended or [] %}
+<div id="prereq-rec-{{ r.key }}" class="prereq-offer" data-prereq-state="closed"></div>
+{%- endfor %}
 <div id="prof-op" aria-live="polite">{% if op %}{% include "v2/_profile_op.html" %}{% endif %}</div>
 </div>

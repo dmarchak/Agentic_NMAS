@@ -144,7 +144,11 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_topology_map.html": "map-canvas.md",
               # 12b: Activity's bars over the last 14 days, board activity-days
               # (docs/boards/activity-days.html, self-signed 2026-12-05).
-              "_activity_days.html": "activity-days.md"}
+              "_activity_days.html": "activity-days.md",
+              # Monitoring › Profile's Recommended configurations, board recommended-configs
+              # (docs/boards/recommended-configs.html, self-signed 2026-12-06; C4471); the
+              # profile's sections table stays unchecked under monitoring_profile.html.
+              "_profile_table.html": "recommended-configs.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.
