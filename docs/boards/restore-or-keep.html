@@ -18,13 +18,14 @@
      refusals; (E) Restore intent's preview, the replace path; (F) Restore on a platform with
      no configure replace, its planned-restart window first; (G) Restore running, and its two
      ends; (H) at intent, printed defaults only; (I) the choice on an incident card.
-     Keep device (modules/nsot/keep.py, being built) is drawn from its preview's fields and
-     refusal stages. Restore intent is NOT built and its measurements are pending (the design
-     note, item 2's unknowns): every unmeasured part is marked in its caption.
+     Keep device (modules/nsot/keep.py) is drawn from its preview's fields and refusal stages.
+     Restore intent is NOT built; its device measurements were taken 2026-12-06 (the design
+     note, item 2; C4463) and E, F and G are amended to them; what stays unmeasured (the
+     transfer) is marked in its caption.
      On the product's real stylesheet, linked relatively; inline CSS only for the board's
      chrome. Example names only: edge1, edge2, edge3, s1, a person "Sam", 192.0.2.x and
-     2001:db8::. Sign-off: not yet logged; under the Phase 7 mode a self-signed board is one
-     line in docs/STANDING_APPROVAL_LOG.md ("Board restore-or-keep"). -->
+     2001:db8::. Sign-off: 2026-12-06, under the Phase 7 mode, one line in
+     docs/STANDING_APPROVAL_LOG.md ("Board restore-or-keep"). -->
 <link rel="stylesheet" href="../../static/css/nmas-v2.css">
 <style>
 /* Board chrome only, outside the product (board R5's part (1), unchanged). */
@@ -50,7 +51,7 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
 </head>
 <body class="board">
 <div class="boardhead">
-<h1>Restore or keep: one choice whenever a device departs from intent (not yet signed off)</h1>
+<h1>Restore or keep: one choice whenever a device departs from intent (signed off 2026-12-06 under the Phase 7 mode, amended to Restore's measurements)</h1>
 <div>On the device's Overview ("Intent against what it runs") and on a departure's incident card: the difference one level down, masked, both directions, the lines its image prints by default named as left out; then Restore intent… and Keep device…, drawn alike, side by side, each opening its own preview as a modal anchored to it. Restore makes the device exactly its intent; Keep makes intent what the device runs. Each ends the departure verified or refused with its reason.</div>
 </div>
 
@@ -242,7 +243,8 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
 <!-- ============================================================ E -->
 <div class="artlabel mock-cap"><p><strong>E. Restore intent's preview, where the platform has configure replace</strong></p>
 <p>Drawn as a device operation's preview (Seed's and Reload's parts, in the modal): what changes on edge1, both directions, as the replace makes it (- removed from edge1, + given to it); the exact file, masked, collapsed with its line count; every step in order, each command exact; what survives the removal and where; the checks; the reason; the hash; the confirm. Mercury reads and keeps edge1's running configuration before it replaces it (the rollback) and verifies by the same comparison that found the departure, the printed defaults left out.</p>
-<p><span class="unmeasured">Unmeasured (the design note, item 2):</span> how the file reaches flash (SCP into flash, or Mercury's TFTP); the exact replace command (<code>force</code>, the <code>list</code> output, the time it takes on a C8000v); whether a replace keeps the SSH host key and the management path; the repair route independent of that path; whether the files are removed from flash after. The steps, the command words and the two "at confirm" checks that depend on them are the design's, to be corrected by the measurement.</p></div>
+<p><strong>Measured 2026-12-06 (the design note, item 2; C4463):</strong> <code>configure replace &lt;fs&gt;:&lt;file&gt; list force</code> is accepted on both dialects and lists exactly what it removes, which the run compares with this preview; a new SSH session opened after it with the host key Mercury holds; the copy of running to the device's own file system, read back by <code>dir</code>, is the rollback file. The file system is the device's default (<code>bootflash:</code> on the C8000V, <code>flash0:</code> on vIOS-L2). A device with an archive offers a timer: the replace is timed and confirmed from a new session once verified, so the path is proven by that session; edge1, like the lab's IOS-XE router, has none ("Turn config archive on before using Rollback Confirmed Change"), so its way back is Restore's own rollback while the session stands, and the repair route if it does not, said as a check.</p>
+<p><span class="unmeasured">Unmeasured:</span> the transfer: neither lab device runs an SCP server, so the device fetches the file from Mercury by TFTP, served to its address alone while the operation holds it (the console kick-start's copy and gate, reused); its words and time are the build's first measurement.</p></div>
 <div class="art">
 <div class="board-behind" aria-hidden="true">
   <section class="card overview-intent"><div class="card-head"><h2>Intent against what it runs</h2><span class="badge badge-warn">departs</span></div>
@@ -256,16 +258,17 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
     <div class="ie-diff"><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>ip ssh time-out 30</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span>ip ssh time-out 60</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>logging host 192.0.2.50</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span>ipv6 route ::/0 2001:db8:0:1::1</div><div class="dr dr-head dr-top">interface GigabitEthernet2</div><div class="dr dr-del"><span class="dr-sign" aria-label="removed">-</span> description uplink (temporary)</div><div class="dr dr-add"><span class="dr-sign" aria-label="added">+</span> description uplink to core</div></div>
     <p class="muted small">Against its golden <span class="mono">3f2a1c0</span>: 3 lines removed, 2 changed. The 14 lines its image prints by default are not in the file and are printed again after it: never a difference.</p></div></div>
   <div class="op-part"><h3>The file</h3><div>
-    <details class="set-details" data-keep="restore-file"><summary>The file edge1 is given, 212 lines, masked: <span class="mono">flash:mercury-intent-5d0e7c21.cfg</span></summary></details></div></div>
+    <details class="set-details" data-keep="restore-file"><summary>The file edge1 is given, 212 lines, masked: <span class="mono">bootflash:mercury-intent-5d0e7c21.cfg</span></summary></details></div></div>
   <div class="op-part"><h3>In order</h3><div>
     <ol class="op-list">
       <li>Hold edge1; read its running configuration and keep it, as the rollback file and in History.</li>
       <li>Check edge1 still runs its golden <span class="mono">3f2a1c0</span>; if it moved, stop with nothing sent.</li>
-      <li>Copy the file to edge1's flash.</li>
-      <li><span class="mono">configure replace flash:mercury-intent-5d0e7c21.cfg force</span></li>
-      <li>Read edge1 again and compare it with its intent: at intent, or roll back.</li>
-      <li>To roll back: <span class="mono">configure replace flash:mercury-before-5d0e7c21.cfg force</span>, then say what it achieved.</li>
-      <li>Record: the receipt, a new golden, and both files removed from flash.</li>
+      <li><span class="mono">copy running-config bootflash:mercury-before-5d0e7c21.cfg</span>: the rollback file, on edge1, read back by <span class="mono">dir</span>.</li>
+      <li>edge1 fetches the file from Mercury, served to its address alone while edge1 is held: <span class="mono">copy tftp://&lt;Mercury&gt;/mercury-intent-5d0e7c21.cfg bootflash:</span>, its size checked.</li>
+      <li><span class="mono">configure replace bootflash:mercury-intent-5d0e7c21.cfg list force</span>: what it lists as removed and added is compared with this preview.</li>
+      <li>Read edge1 again on a new session, its host key compared, and compare it with its intent: at intent, or roll back.</li>
+      <li>To roll back: <span class="mono">configure replace bootflash:mercury-before-5d0e7c21.cfg list force</span>, then say what it achieved.</li>
+      <li>Record: the receipt, a new golden, and both files removed from bootflash.</li>
     </ol></div></div>
   <div class="op-part"><h3>What survives</h3><div>
     <p>The 3 lines this removes, and the 2 values it changes, survive in edge1's golden <span class="mono">3f2a1c0</span> and in the running configuration read before the replace, both in History. To record them in intent instead: Keep device….</p></div></div>
@@ -275,6 +278,7 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
       <li><span class="badge badge-ok">pass</span><span>The management path is in the file: GigabitEthernet1 with 192.0.2.11 and 2001:db8:0:11::11, <span class="mono">line vty 0 4</span> with SSH, Mercury's account, the route to Mercury</span></li>
       <li><span class="badge badge-ok">pass</span><span>No account changes: each account in the file is one edge1 holds, with the secret Mercury holds for it</span></li>
       <li><span class="badge badge-ok">pass</span><span>A repair route independent of this path: edge1's console, its break-glass record current</span></li>
+      <li><span class="badge badge-info">this restore</span><span>edge1 has no archive, so no timer rolls it back on its own: if the replace cut the path, the repair route above is the way back</span></li>
       <li><span class="badge badge-info">at confirm</span><span>edge1 still runs its golden <span class="mono">3f2a1c0</span>, read before the file is copied</span></li>
       <li><span class="badge badge-info">at confirm</span><span>edge1's SSH host key read before and after; a changed key is said in the result</span></li>
       <li><span class="badge badge-info">at confirm</span><span>edge1 is not held by another operation</span></li>
@@ -290,7 +294,8 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
 <!-- ============================================================ F -->
 <div class="artlabel mock-cap"><p><strong>F. Restore on a platform with no configure replace: the file to startup, then a reload, the planned-restart window first</strong></p>
 <p>Reload's preview, with Restore's diff and file: what else goes down leads (the blast radius, as Reload draws it); the window is the first step, declared before anything is sent; Reload's first gate changes for this operation alone (running differs from startup on purpose, and the preview says so); the confirm is Reload's danger button, naming the time out. The rest of Reload's gates are unchanged.</p>
-<p><span class="unmeasured">Unmeasured:</span> which platforms lack configure replace (vIOS-L2's behaviour is the design note's open measurement); the rollback (the kept startup written back and a second reload, inside the same window); s1's reload time (the bound is 2.5 times its last measured reload, as Reload's is).</p></div>
+<p><strong>Measured 2026-12-06:</strong> both of the lab's dialects have configure replace (the C8000V's IOS-XE and vIOS-L2 alike), so no lab device takes this path; s1 stands here for a platform without it. Not built until such a platform is managed and measured (C4468); the board keeps it so the choice of path is drawn.</p>
+<p><span class="unmeasured">Unmeasured:</span> the rollback (the kept startup written back and a second reload, inside the same window); the reload time (the bound is 2.5 times its last measured reload, as Reload's is).</p></div>
 <div class="art">
 <dialog class="modal modal-wide board-modal" id="rok-restore-reload" aria-labelledby="rok-restore-reload-h" open>
   <h3 class="modal-h" id="rok-restore-reload-h">Restore s1 to its intent, by a reload</h3>
@@ -334,7 +339,8 @@ body.board { margin: 0; background: #D9DCD6; font-family: 'IBM Plex Sans', syste
 <!-- ============================================================ G -->
 <div class="artlabel mock-cap"><p><strong>G. Restore runs, and its two ends: at intent, verified; or rolled back</strong></p>
 <p>While it runs, the Intent section draws the one stepper (<code>_run_stepper.html</code>'s stages, labels of 2 to 4 words) and neither action; the page redraws on each step. Verified: the row reads matches, the result names its receipt, the new golden and the run. Rolled back: the one failure said once (by the stage that failed), what the rollback achieved, and both actions back. The reload path's stages are Planned, Window declared, Writing startup, Reloading, Checking, Done.</p>
-<p><span class="unmeasured">Unmeasured:</span> each stage's time; whether a replace's verify needs a settle wait.</p></div>
+<p><strong>Measured 2026-12-06:</strong> the replace took 1.2 s on the IOS-XE router and 21.7 s on the vIOS-L2 switch (54.4 s timed, its backup included), and answers only once done, so the check reads at once with no settle wait; a timed replace left unconfirmed rolls back about 97 s past its timer's end, so a check after one waits for it, never the timer.</p>
+<p><span class="unmeasured">Unmeasured:</span> the transfer's time.</p></div>
 <div class="art">
 <p class="board-sub">G1 · Running</p>
 <section class="card overview-intent" data-intent-section>

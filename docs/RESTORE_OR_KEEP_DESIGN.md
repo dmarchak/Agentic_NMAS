@@ -141,17 +141,66 @@ would send.
      session opened and the device presented the host key Mercury holds.
    - **Each timed replace leaves an archive file** (`flash0:mercury-arch-<timestamp>-<n>`,
      the archive's own, maximum 10, rolling); the probe lists them and deletes only its own.
-   - **Not in the record:** each timed replace's own answer and duration (it read only the
-     prompt, in 0.1 s; C4466).
+   - **A timed replace takes longer** (measured again at 04:34 UTC, its answer read whole after
+     C4466): "Rollback Confirmed Change: Backing up current running config to
+     flash0:mercury-arch-…", then the same listing and "Rollback Done", in 54.4 s against the
+     untimed 21.7 s; the backup is part of it.
 
-   The IOS-XE router's run (01:41 UTC) measured nothing: its plant's `ipv6 host` line does not
-   land on IOS XE 17.6 (C4465), so no replace was sent and it was put back at BEFORE. Its
-   archive is not enabled, so its timed legs will be refused; its untimed leg runs with
-   `--accept-no-timer`, the decision in docs/STANDING_APPROVAL_LOG.md.
+   **Measured 2026-12-06 04:34 UTC on the IOS-XE router** (IOS XE 17.6.1a; its first run at
+   01:41 sent no replace, its `ipv6 host` plant not landing, C4465):
+   - **Untimed:** accepted; it listed exactly the two lines it removed (both `no ip host …`, the
+     IPv6 entry being an `ip host` line on this image), "Rollback Done", in 1.2 s; the running
+     configuration equal to BEFORE.
+   - **The path survived:** a new SSH session opened and presented the host key Mercury holds.
+   - **Timed: refused** with no archive: "%Turn config archive on before using Rollback
+     Confirmed Change", the configuration untouched. So on a device with no archive there is no
+     device-side timer: Restore's own rollback (replacing the pre-change running configuration
+     Mercury read and kept) is the way back while the session stands, and a replace that cuts
+     the path needs the independent repair route (CLAUDE.md, "A change to the path the tool
+     reaches a device on"). Whether Restore configures an archive first is the build's
+     decision, a configuration change of its own.
+   - Run under `--accept-no-timer`, the decision in docs/STANDING_APPROVAL_LOG.md.
 
-   Still unmeasured: the file transfer onto flash (the build's own measurement), `configure
-   replace` on IOS-XE, whether the path survives it there, and a timed replace's own answer and
-   duration (C4466).
+   **What the build takes from this:** `configure replace <fs>:<file> list force` on both
+   dialects, its listing parsed for what it removed and added and compared with the preview;
+   the read from the line's echo to the prompt, never a timed read (C4466); a verify that waits
+   out a timed replace's rollback, never the timer's end (157 s against a 60 s timer); the
+   device's archive files named, never deleted.
+
+   Still unmeasured: the file transfer onto flash, the build's own first measurement. Neither
+   device runs an SCP server (`ip scp server enable` is in neither golden), so the device pulls
+   the file: the console kick-start's `copy tftp://<server>/<file>` from Mercury's ZTP
+   responder, served to that one device's address while the operation holds it
+   (`ztp_responder.console_gate`, `console_kickstart.copy_line` and `verify_copy`), never a
+   fleet-wide server enabled for it.
+
+   **The build, in three slices** (planned 2026-12-06; board restore-or-keep E and G, signed
+   off the same day):
+   1. **The preview, sending nothing:** `restore_intent.preview(list, device)` renders the file
+      by `intent_match.intended_config` (the one render), reads the device's running
+      configuration live, and draws the difference by `intent_match`'s own comparison and
+      `differs.classify`'s classes, masked, the printed-defaults table's lines named as left
+      out; a removal of a line Mercury does not model, or of the device's own certificate, is
+      said by its class. Refused, naming both operands: no committed intent or no render; a
+      masked value in the file (`render_artifact.assert_no_mask`); an account the file would
+      change (`credential_lines`, as a deploy refuses); the management path missing from the
+      file; an IPv6 config server (the copy is IPv4 only, C1245, said by name on the screen);
+      the device held. Bound by `preview_confirm` to the file's hash, the running read's and
+      intent's version.
+   2. **The apply, a device write** (its independent review before any deploy): hold; read
+      running again against the bound hash; copy running to the device's file system and read
+      it back (the rollback file); serve the rendered file to that device's address alone
+      (`ztp_responder.console_gate`'s shape) and `copy tftp://` it (`console_kickstart`'s
+      copy and `verify_copy`), its size checked, the transfer the first measurement; the
+      replace (timed where the device has an archive), its listing compared with the preview;
+      verify by `intent_match` on a new session, the host key compared; confirm a timed replace
+      from that session, or roll back by replacing the kept file; record (receipt, golden by
+      `save_golden`), both files deleted. The read and the copy come out of the probe into the
+      module, the probe then calling them (one code path).
+   3. **The route and the screen:** declared in `route_gates` and `invalidation`, the five
+      stages in `operation_stages`, the Overview's and the incident card's buttons (board A, E,
+      G, I), the manual's How it works page; compared with the board before it is called
+      done.
 3. **Keep device: intent from the running configuration.** Seed's parse, offered for a device
    with full intent: the capture parsed through the platform parser and merged into committed
    intent section by section, keeping what a saved configuration cannot show (`no_shutdown`,
