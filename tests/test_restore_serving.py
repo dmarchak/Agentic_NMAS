@@ -112,6 +112,16 @@ class TestTheGate:
         got = _gate(holder=_held(operation="deploy"))
         assert got == _refused(f"r2 is held by 'deploy' (fingerprint {KEY}); {want}")
 
+    def test_records_that_cannot_be_listed_are_refused_naming_why(self):
+        """C4469's hand check: a records folder that cannot be listed refuses in its own words,
+        never as "no record"."""
+        def unlistable():
+            raise PermissionError(13, "Permission denied")
+
+        got = _gate(records=unlistable)
+        assert got == _refused("the serving records could not be read: [Errno 13] Permission "
+                               "denied", device="", list_name="")
+
     def test_a_hold_that_cannot_be_read_is_refused(self):
         from modules.nsot.device_ops import HoldsUnreadable
 
@@ -262,3 +272,20 @@ class TestTheAddresses:
     @pytest.mark.parametrize("line", [" ip address dhcp", " no ip address"])
     def test_an_interface_with_no_static_address_gives_none(self, line):
         assert RI.addresses(f"interface Gi1\n{line}\n") == []
+
+
+class TestTheRender:
+    def test_the_file_is_rendered_for_the_platform_the_inventory_gives(self, monkeypatch,
+                                                                       tmp_path):
+        """C4469's hand check: the served file is the one render, asked for the inventory's
+        platform for the device, as the preview renders it."""
+        from modules import config
+        from modules.nsot import intent_match, restore
+        asked = []
+        monkeypatch.setattr(restore, "_devices_of", lambda list_name: [
+            {"hostname": "r2", "platform": "cisco_iosxe"}])
+        monkeypatch.setattr(config, "get_list_data_dir", lambda list_name: str(tmp_path))
+        monkeypatch.setattr(intent_match, "intended_config", lambda *a: asked.append(a) or {
+            "text": "hostname r2\nend\n", "why": ""})
+        assert RI.render_for_serving("Lab", "r2") == {"text": "hostname r2\nend\n", "why": ""}
+        assert asked == [(str(tmp_path / "config_repo"), "Lab", "r2", "cisco_iosxe")]

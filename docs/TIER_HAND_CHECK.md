@@ -5974,3 +5974,62 @@ interpreter, confined (`scripts/nmas-test`), run 2026-12-02 ~07:5x UTC. Baseline
 | M5 the read loop maps configuration to the device state check | killed (14 failed) | `test_off_by_default_saying_why_and_the_loop_refuses_naming_the_class`, the policy forms' tests |
 | M6 `configuration_allowed` asks the device state class | killed (16 failed) | the same, and `test_the_card_turns_configuration_on_then_off` |
 **The result: 6 mutants with the canary; every one killed.**
+
+## 2026-12-06: Restore intent's serving gate and the run's serving (C4469), by hand
+
+**The change:** the ZTP responder serves a `mercury-intent-<fingerprint>.cfg` file, the
+device's whole rendered intent with the network's real secrets, only through
+`ztp_responder.restore_gate`. It needs an IPv4 peer listed in exactly one serving record for
+the fingerprint, the device held by Restore intent with that fingerprint, and the file
+rendered now hashing to the confirmed hash. A file a device's CLI cannot take is refused. The
+run (`restore_intent.apply`'s `_send_file`) opens the record with the file's hash and the
+device's interface addresses, and closes it however the fetch ends. The fingerprint binds how
+the file travels (`transfer_of`). **The method:** each mutant one exact replacement, its text
+found exactly once, in a `scripts/nmas-control` throwaway worktree of 4a05883e (the working
+tree untouched). Then tests/test_restore_serving.py, test_restore_run.py,
+test_restore_intent.py, test_ztp_responder_decides.py and test_ztp_responder.py ran with `-x`
+in CI's interpreter, confined (`scripts/nmas-test`). Each file was restored and compared byte
+for byte. Run 2026-12-06 08:18 to 08:25 UTC; the two survivors were run again with their new
+tests at 08:27 UTC (snapshot a2030d66). Baseline: passes.
+| mutant | result | killed by (first failing test) |
+| canary: the gate raises | killed | `test_the_audit_row_names_a_restore_file_and_its_hash` |
+| the gate takes any name | killed | `test_a_name_not_of_the_restore_form_is_refused` |
+| the name's fingerprint any length | killed | `test_a_name_not_of_the_restore_form_is_refused` |
+| an IPv6 peer allowed | killed | `test_an_ipv6_peer_is_refused_by_name` |
+| records unreadable read as none | **survived**, then killed | `test_records_that_cannot_be_listed_are_refused_naming_why` (new) |
+| two records allowed | killed | `test_two_records_naming_the_fingerprint_are_refused` |
+| the fingerprint not matched | killed | `test_no_record_for_the_fingerprint_is_refused` |
+| unreadable records not named | killed | `test_an_unreadable_record_is_named_beside_no_record` |
+| a record with no device or list | killed | `test_a_record_naming_no_device_is_refused` |
+| any peer | killed | `test_the_audit_row_names_a_restore_file_and_its_hash` |
+| an unreadable hold served | killed | `test_a_hold_that_cannot_be_read_is_refused` |
+| not held served | killed | `test_not_held_or_held_by_another_operation_or_fingerprint_is_refused` |
+| any operation's hold | killed | the same |
+| any detail on the hold | killed | the same |
+| a file that does not render served | killed | `test_a_file_that_does_not_render_is_refused` |
+| the hash not compared | killed | `test_intent_moved_since_the_confirm_is_refused_naming_both_hashes` |
+| nothing sent | killed | `test_served_when_every_part_holds` |
+| never served | killed | `test_the_audit_row_names_a_restore_file_and_its_hash` |
+| `decide` not routing a Restore name | killed | `test_a_restore_name_is_decided_by_its_gate_alone` |
+| the hold's detail a short fingerprint | killed | `test_not_held_or_held_by_another_operation_or_fingerprint_is_refused` |
+| the hash cut short | killed | `test_the_audit_row_names_a_restore_file_and_its_hash` |
+| addresses from any section | killed | `test_a_secondary_counts_and_a_global_line_does_not` |
+| no secondary addresses | killed | the same |
+| the record without peers | killed | `test_written_owner_only_read_back_and_gone_once_closed` |
+| the record without a hash | killed | the same |
+| the record never closed | killed | the same |
+| unreadable records dropped | killed | `test_an_unreadable_record_is_named` |
+| the render not asked for the inventory's platform | **survived**, then killed | `test_the_file_is_rendered_for_the_platform_the_inventory_gives` (new) |
+| the run's record with another file's hash | killed | `test_a_fetch_short_of_the_file_replaces_nothing_naming_both_sizes` |
+| the run's record with no addresses | killed | the same |
+| the run's record left open | killed | `test_a_departed_device_is_restored_verified_recorded_and_tidied` |
+| the run's hold without the fingerprint | killed | `test_a_fetch_short_of_the_file_replaces_nothing_naming_both_sizes` |
+| the gate serves what a CLI cannot take | killed | `test_a_file_a_cli_cannot_take_is_refused_naming_its_line_never_raised` |
+| that refusal with no reason | killed | the same |
+| the fingerprint without the transfer | killed | `test_the_fingerprint_binds_the_file_the_running_read_and_intent` |
+| the transfer without the timer | killed | the same |
+| the transfer without the responder | killed | the same |
+**The result: 36 mutants with the canary; 34 killed at first, the 2 survivors each given a
+test and killed.** Neither survivor could serve another file: an unlistable records folder
+still refused, as "no record" rather than its own words, and a render asked for another
+platform would hash differently and be refused. Each was still a behaviour no test held.
