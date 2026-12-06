@@ -237,6 +237,14 @@ WAITS = {
         "a reset neighbour table to verify, read every RESET_POLL_S",
         "within the plan's bound_s (the operation's measured bound, in its plan)",
         "caller", True, ("RESET_POLL_S",)),
+    "modules/nsot/restore_intent.py::ReplaceSession.settle": _w(
+        "a timed replace's timer end and the bounce's settle bound, then no rollback pending, "
+        "asked every POLL_S for up to WATCH_PAST_S, before the replace probe's repair or end, "
+        "or Restore intent's hold, reads the device or ends",
+        "the bounce's measured settle bound (SETTLE_BOUND_S, the revert-timer trial of "
+        "2026-11-04 to 07) past the device's own timer, so a rollback still running is never "
+        "read as the end; the poll ends as soon as nothing is pending (C4463, C4469's L2)",
+        "measured", True, ("SETTLE_BOUND_S", "WATCH_PAST_S", "POLL_S")),
     "modules/nsot/reload_op.py::_verify_read": _w(
         "a reloaded device's verify read to succeed, with pauses of VERIFY_PAUSES_S",
         "within VERIFY_BOUND_S, the operator's about 3 minutes (2026-11-01)",
@@ -460,13 +468,6 @@ WAITS = {
     "scripts/nmas-pregate::wait_for_no_gate": _w(
         "a running gate to end before the tests start", "the caller's every_s and bound_s",
         "caller", True),
-    "scripts/nmas-replace-probe::Run.settle": _w(
-        "a timed replace's timer end and the bounce's settle bound, then no rollback pending, "
-        "asked every POLL_S for up to WATCH_PAST_S, before a repair or the end reads the device",
-        "the bounce's measured settle bound (SETTLE_BOUND_S, the revert-timer trial of "
-        "2026-11-04 to 07) past the device's own timer, so a rollback still running is never "
-        "read as the end; the poll ends as soon as nothing is pending (C4463)",
-        "measured", True, ("SETTLE_BOUND_S", "WATCH_PAST_S", "POLL_S", "CLOCK")),
     "scripts/nmas-tier2-probe::measure": _w(
         "an ARP table, OSPF and BGP to come back after a probe's step, polled every 1 or 2 s",
         "the probe's own bounds: it measures how long each took",

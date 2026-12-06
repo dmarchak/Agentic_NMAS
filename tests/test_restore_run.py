@@ -24,6 +24,9 @@ test says not (without one Restore is refused, the independent review's H3).
   the rollback file kept (H2);
 - too near the timer's end to confirm: left to the timer, rolled back (M5);
 - no session after the replace: NOT rolled back, said, the rollback file kept;
+- the hold outlasts the device's timer (L2): a timer not read gone after a confirm waited
+  out under the hold, the device read once after it and what the timer did recorded (put
+  back, landed elsewhere, or unread); a timer read gone is never waited for;
 - a stop after a write (observe-only mid-run, a failed read while tidying): recorded, never
   "nothing was sent" (M1, M2).
 """
@@ -54,9 +57,14 @@ def _with(captured: str, line: str) -> str:
 class Clock:
     def __init__(self):
         self.now = T0
+        self.slept = []
 
     def time(self):
         return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
 
 
 class Device:
@@ -65,12 +73,20 @@ class Device:
     TFTP fetch comes from; *short* a fetch printing a byte under the file; *refuse_pending* a
     replace refused while a timer is pending; *lost_after_replace* no session after the
     replace; *dir_fails_after_replace* a ``dir`` that fails once a replace ran; *replace_takes*
-    the seconds a replace onto the intent file moves *clock* on."""
+    the seconds a replace onto the intent file moves *clock* on. A timed replace's timer FIRES
+    once *clock* passes its minutes (C4469's L2), the running configuration put back to what it
+    was at the replace (*timer_lands* in its place), unless *timer_reverts* is False;
+    *confirm_ignored* a confirm that leaves the timer pending; *lost_until* the time sessions
+    open again after a replace."""
 
     def __init__(self, lab, clock, *, archive=True, after=None, peer=None,  # noqa: F811
                  lost_after_replace=False, short=False, refuse_pending=False,
-                 dir_fails_after_replace=False, replace_takes=30.0):
+                 dir_fails_after_replace=False, replace_takes=30.0, timer_reverts=True,
+                 timer_lands=None, confirm_ignored=False, lost_until=None):
         self.clock = clock
+        self.timer_reverts, self.timer_lands = timer_reverts, timer_lands
+        self.confirm_ignored, self.lost_until = confirm_ignored, lost_until
+        self.timer_end, self.timer_back = None, None
         self.running = _with(lab["captured"], DEPARTURE)
         self.after = after if after is not None else lab["captured"]
         self.archive, self.peer, self.short = archive, peer, short
@@ -82,6 +98,12 @@ class Device:
     def replaced(self):
         return any(s.startswith("configure replace") for s in self.sent)
 
+    def tick(self):
+        """The device's own timer, at *clock*'s now."""
+        if self.pending and self.timer_reverts and self.clock.now >= self.timer_end:
+            self.running = self.timer_lands or self.timer_back
+            self.pending = False
+
     def reads(self, cmd):
         return {"show file systems": FS_XE, "show archive": ARCHIVE_ON if self.archive
                 else ARCHIVE_OFF, f"ping {SERVER}": PING,
@@ -91,6 +113,7 @@ class Device:
 
     # ---- the device's own commands
     def command(self, n, cmd):
+        self.tick()
         self.sent.append(cmd)
         self.log.append((n, cmd))
         if cmd == "show running-config":
@@ -110,11 +133,14 @@ class Device:
             if self.pending and self.refuse_pending:
                 return ("%Rollback Confirmed Change is pending: configure confirm or "
                         "configure revert first\n" + PROMPT)
+            was = self.running
             if name.startswith("mercury-intent-"):
                 self.running = self.after
                 self.clock.now += self.replace_takes
             else:
                 self.running = self.files[name]
+            if timer and not self.pending:
+                self.timer_end, self.timer_back = self.clock.now + int(timer) * 60, was
             self.pending = self.pending or bool(timer)
             return "Total number of passes: 1\nRollback Done\n" + PROMPT
         m = re.fullmatch(r"delete /force bootflash:(\S+)", cmd)
@@ -126,6 +152,7 @@ class Device:
         return got
 
     def copy(self, n, cmd):
+        self.tick()
         self.sent.append(cmd)
         self.log.append((n, cmd))
         m = re.fullmatch(r"copy (running-config|tftp://(\S+?)/(\S+)) bootflash:(\S+)", cmd)
@@ -152,7 +179,7 @@ class Device:
                     f"{SERVER} (via GigabitEthernet1): !\n[OK - {size} bytes]\n\n{size} bytes "
                     f"copied in 0.1 secs\n{PROMPT}")
         if cmd == "configure confirm":
-            self.pending = False
+            self.pending = self.pending and self.confirm_ignored
             return PROMPT
         raise AssertionError(f"the fake has no timed answer for {cmd!r}")
 
@@ -188,7 +215,7 @@ def run(lab, monkeypatch):  # noqa: F811
     """The run's world: r2 in Lab's inventory, the responder at SERVER, B's set naming none
     (a network whose devices are not NetBox's: tests/test_restore_intent.py holds B's own
     cases), the device faked, the run's clock the fake's."""
-    state = {"clock": Clock()}
+    state = {"clock": Clock(), "opened": []}
 
     def make(**kw):
         dev = Device(lab, state["clock"], **kw)
@@ -199,9 +226,15 @@ def run(lab, monkeypatch):  # noqa: F811
         return dev
 
     def opener(device):
-        if state["dev"].lost_after_replace and state["dev"].replaced():
+        from modules.nsot import device_ops
+        dev = state["dev"]
+        # Each session's time and whether the run still held r2 then (L2: the hold outlasts
+        # the device's timer).
+        state["opened"].append((dev.clock.now, device_ops.holder("Lab", "r2") is not None))
+        if dev.lost_after_replace and dev.replaced() and (
+                dev.lost_until is None or dev.clock.now < dev.lost_until):
             raise OSError("No route to host")
-        return Conn(state["dev"])
+        return Conn(dev)
 
     monkeypatch.setattr("modules.connection.with_temp_connection",
                         lambda dev, func: func(Conn(state["dev"])))
@@ -222,8 +255,9 @@ def run(lab, monkeypatch):  # noqa: F811
         state["dev"].sent.clear()
         state["dev"].log.clear()
         return RI.apply("Lab", "r2", confirmed, ACTOR, opener=opener,
-                        clock=state["clock"].time)
+                        clock=state["clock"].time, sleep=state["clock"].sleep)
 
+    go.state = state
     return make, go
 
 
@@ -411,11 +445,13 @@ class TestRolledBack:
     def test_a_rollback_refused_under_the_timer_is_never_confirmed_and_kept(
             self, run, lab):  # noqa: F811
         """The review's H1 and H2: the device refuses the rollback's replace while its own
-        timer is pending; Mercury confirms nothing (the timer still puts it back) and keeps
-        the rollback file."""
+        timer is pending; Mercury confirms nothing (the timer is left to put it back) and,
+        while the device is not back where it was (here its timer does not put it back
+        either: L2's wait reads it moved), keeps the rollback file. A timer that does put it
+        back: TestTheTimer."""
         make, go = run
         dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
-                   refuse_pending=True)
+                   refuse_pending=True, timer_reverts=False)
         out = go()
         fp = out["fingerprint"]
         assert out["result"] == "NOT rolled back", out["words"]
@@ -469,3 +505,130 @@ class TestLost:
         assert [f["gone"] for f in out["files"]] == [None, None]
         assert all("Socket is closed" in f["lost"] for f in out["files"])
         assert dev.files == {}
+
+
+class TestTheTimer:
+    """C4469's L2: the hold outlasts the device's own timer. A timed replace whose timer is not
+    read gone after a confirm is waited out under the hold (`ReplaceSession.settle`: the
+    timer's end and the bounce's settle bound, then until nothing is pending), the device
+    read ONCE on a new session, and what the timer did recorded; a timer read gone after a
+    confirm is never waited for."""
+
+    def _bound(self):
+        from modules.heal.bounce import SETTLE_BOUND_S
+        return RI.TIMER_MINUTES * 60 + SETTLE_BOUND_S
+
+    def test_a_timer_left_pending_is_waited_out_held_and_what_it_did_recorded(
+            self, run, lab):  # noqa: F811
+        make, go = run
+        dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+                   refuse_pending=True)
+        before = dev.running
+        out = go()
+        sent_at = dev.timer_end - RI.TIMER_MINUTES * 60 - dev.replace_takes
+        assert out["result"] == "rolled back", out["words"]
+        assert "the device's own timer put r2 back: equal to the configuration before" in \
+            out["words"]
+        # Never confirmed (the review's H1 still): the device's timer put it back.
+        assert "configure confirm" not in dev.sent and dev.running == before
+        assert out["timer"]["state"] == "before"
+        assert out["timer"]["settle"]["pending"] is False
+        assert out["rollback"]["state"] == "restored" and out["rollback"]["performed"]
+        # The hold outlasts the timer: a session opened past its end and the settle bound,
+        # every session while r2 was held, and the hold released only after.
+        opened = go.state["opened"]
+        assert max(t for t, _h in opened) >= sent_at + self._bound()
+        assert all(h for _t, h in opened), opened
+        from modules.nsot import device_ops
+        assert device_ops.holder("Lab", "r2") is None
+        assert any(s["step"] == "wait out the device's timer" for s in out["steps"])
+        # Back where it was: nothing kept, both files tidied.
+        assert "kept" not in out and dev.files == {}
+        # The receipt is written after the correction (the review of L2's L5).
+        from modules.nsot import receipts
+        row = next(r for r in receipts.read("Lab", "r2")["rows"]
+                   if r["id"] == out["receipt"]["id"])
+        assert row["rollback"]["performed"] and row["rollback"]["state"] == "restored"
+        assert "put back by the device's own timer" in row["rollback"]["detail"]
+
+    def test_the_wait_counts_from_the_replace_s_end(self, run, lab):  # noqa: F811
+        """The review of L2's M2: the device counts its minutes from the replace's end; a
+        replace taking longer than the settle bound is still waited out from there."""
+        from modules.heal.bounce import SETTLE_BOUND_S, utc
+        make, go = run
+        dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+                   refuse_pending=True, replace_takes=SETTLE_BOUND_S + 50)
+        out = go()
+        assert out["result"] == "rolled back", out["words"]
+        assert out["timer"]["settle"]["waited_until"] >= utc(dev.timer_end + SETTLE_BOUND_S)
+
+    def test_a_rollback_confirm_past_the_margin_is_never_read_as_the_timer_gone(
+            self, run, lab):  # noqa: F811
+        """The review of L2's M1: the rollback's confirm comes past the timer's end less its
+        margin, so the device's own revert may be running: it is waited out, never trusted."""
+        make, go = run
+        make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+             replace_takes=RI.TIMER_MINUTES * 60 - RI.CONFIRM_MARGIN_S + 5)
+        out = go()
+        assert out["result"] == "rolled back", out["words"]
+        assert go.state["clock"].slept and out["timer"]["state"] == "before"
+
+    def test_a_confirmed_timer_is_never_waited_for(self, run):
+        make, go = run
+        make()
+        out = go()
+        assert out["result"] == "restored", out["words"]
+        assert go.state["clock"].slept == [] and "timer" not in out
+
+    def test_a_rollback_confirmed_and_read_gone_is_never_waited_for(self, run, lab):  # noqa: F811
+        make, go = run
+        make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"))
+        out = go()
+        assert out["result"] == "rolled back", out["words"]
+        assert go.state["clock"].slept == [] and "timer" not in out
+
+    def test_sessions_back_after_the_timer_read_it_put_back(self, run):
+        make, go = run
+        dev = make(lost_after_replace=True, lost_until=T0 + 200)
+        before = dev.running
+        out = go()
+        assert out["result"] == "rolled back", out["words"]
+        assert "No route to host" in out["words"]
+        assert "the device's own timer put r2 back" in out["words"]
+        assert dev.running == before and dev.files == {} and "kept" not in out
+
+    def test_a_timer_that_lands_elsewhere_is_never_called_rolled_back(
+            self, run, lab):  # noqa: F811
+        make, go = run
+        dev = make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+                   confirm_ignored=True,
+                   timer_lands=_with(lab["captured"], "ip host stray-host 192.0.2.97"))
+        out = go()
+        fp = out["fingerprint"]
+        assert out["result"] == "NOT rolled back", out["words"]
+        assert out["timer"]["state"] == "moved"
+        assert "after the timer's end 1 line(s) of the configuration before missing, 1 added" \
+            in out["words"]
+        assert out["rollback"]["state"] == "partial"
+        assert out["kept"] == f"bootflash:mercury-before-{fp}.cfg"
+        assert f"mercury-before-{fp}.cfg" in dev.files
+
+    def test_a_device_unread_after_the_timer_is_said_never_guessed(self, run):
+        make, go = run
+        make(lost_after_replace=True)
+        out = go()
+        assert out["result"] == "NOT rolled back", out["words"]
+        assert out["timer"]["state"] == "unread"
+        assert out["timer"]["settle"]["pending"] is None
+        assert "after the timer's end r2 could not be read: OSError: No route to host" in \
+            out["words"]
+
+    def test_a_rollback_still_pending_after_the_watch_is_said(self, run, lab):  # noqa: F811
+        """The review of L2's L3: a wait that never reads the timer gone says so."""
+        make, go = run
+        make(after=_with(lab["captured"], "ip host another-host 192.0.2.98"),
+             refuse_pending=True, timer_reverts=False)
+        out = go()
+        assert out["timer"]["settle"]["pending"] is True
+        assert "a rollback still pending on r2 at " in out["words"]
+        assert "after the watch past its timer's end" in out["words"]

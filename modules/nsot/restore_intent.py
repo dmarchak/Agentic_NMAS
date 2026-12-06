@@ -40,6 +40,7 @@ import json
 import logging
 import os
 import re
+import time
 
 log = logging.getLogger(__name__)
 
@@ -666,8 +667,47 @@ def copied_bytes(text: str):
 class ReplaceSession(_bounce().Session):
     """The bounce's session (its held send, its masked reads, its record) with a replace's own
     sends: a copy to a Mercury file (`copy_to`: running's, or the file from Mercury's
-    responder), a file deleted (`delete_file`); a line read to its prompt is `send_wait`. The
-    replace probe's run and Restore intent's apply both use it."""
+    responder), a file deleted (`delete_file`); a line read to its prompt is `send_wait`; a
+    timed replace's timer waited out (`settle`). The replace probe's run and Restore intent's
+    apply both use it."""
+
+    def __init__(self, *args, sleep=None, timer_minutes: int = 0, **kw):
+        super().__init__(*args, **kw)
+        #: How the session waits (*sleep*, seconds), beside the bounce's *clock*.
+        self.sleep = sleep or time.sleep
+        #: The timer a timed replace sets on the device, in its minutes, and when the replace
+        #: was sent (`clock`); None while no timer may be pending.
+        self.timer_minutes, self.timer_t0 = timer_minutes, None
+
+    def settle(self) -> dict:
+        """After a timed replace: wait for the timer's end and the bounce's SETTLE_BOUND_S,
+        then until no rollback is pending (asked every POLL_S, up to WATCH_PAST_S more), so a
+        rollback still running is never read as the end. ``{}`` without a timed replace (no
+        `timer_t0`); else ``{"waited_until", "pending", "at"}`` (*pending* None when no read
+        answered, *why* then said), and the timer cleared."""
+        bounce = _bounce()
+        if self.timer_t0 is None:
+            return {}
+        until = self.timer_t0 + self.timer_minutes * 60 + bounce.SETTLE_BOUND_S
+        self.sleep(max(0.0, until - self.clock()))
+        deadline = self.clock() + bounce.WATCH_PAST_S
+        got = {"waited_until": bounce.utc(self.clock()), "pending": None}
+        while True:
+            try:
+                conn = self.open()
+                try:
+                    got["pending"] = bounce.rollback_pending(self.read(conn,
+                                                                       bounce.ROLLBACK_READ))
+                finally:
+                    bounce._close(conn)
+            except Exception as exc:                  # noqa: BLE001 (recorded)
+                got["pending"], got["why"] = None, self.mask(f"{type(exc).__name__}: {exc}")
+            if got["pending"] is False or self.clock() >= deadline:
+                break
+            self.sleep(bounce.POLL_S)
+        got["at"] = bounce.utc(self.clock())
+        self.timer_t0 = None
+        return got
 
     def _sent(self, lines: list) -> None:
         bounce = _bounce()
@@ -860,6 +900,61 @@ def _verify(sess, list_name: str, host: str, platform: str, timed: bool,
     return out
 
 
+def _after_the_timer(sess, host: str, before: str, out: dict) -> dict:
+    """C4469's L2: a timed replace whose timer may still be pending is waited out, held
+    (`ReplaceSession.settle`), then the device read ONCE on a new session against the
+    configuration before, and what the timer did recorded into *out*: a run said NOT rolled
+    back that the timer put back becomes ``rolled back``; one said rolled back that is not the
+    configuration before after the timer becomes ``NOT rolled back``. ``{"settle", "state",
+    "detail"}``, *state* ``before`` (equal to it), ``moved`` (not), or ``unread``."""
+    from modules import config_read
+    from modules.heal.bounce import _close
+    from modules.nsot import roundtrip
+
+    sess.step("wait out the device's timer")
+    got = {"settle": sess.settle(), "state": "unread", "detail": ""}
+    try:
+        conn = sess.open()
+        try:
+            now = config_read.read(conn, host)
+        finally:
+            _close(conn)
+    except Exception as exc:                          # noqa: BLE001 (the result says it)
+        got["detail"] = sess.mask(f"after the timer's end {host} could not be read: "
+                                  f"{type(exc).__name__}: {exc}")
+        out["words"] = "; ".join(x for x in (out["words"], got["detail"]) if x)
+        return got
+    eq = roundtrip.configs_equivalent(before, now)
+    rb = out["rollback"]
+    pending = got["settle"].get("pending")
+    if pending is not False:
+        # The review of L2's L3: a wait that never read the timer gone says so, never silent.
+        out["words"] = "; ".join(x for x in (out["words"], sess.mask(
+            f"a rollback still pending on {host} at {got['settle'].get('at')}, after the "
+            "watch past its timer's end" if pending else
+            f"whether a rollback is still pending on {host} is not known: "
+            + (got["settle"].get("why") or "no read answered"))) if x)
+    if eq["equal"]:
+        got.update(state="before", detail="equal to the configuration before, read on a new "
+                   "session after the timer's end")
+        if out["result"] == "NOT rolled back" and pending is False:
+            out["result"] = "rolled back"
+            rb.update(performed=True, state="restored", detail="; ".join(
+                x for x in (rb["detail"], "put back by the device's own timer: "
+                            + got["detail"]) if x))
+            out["words"] += f"; the device's own timer put {host} back: {got['detail']}"
+    else:
+        got.update(state="moved", detail=sess.mask(
+            f"after the timer's end {len(eq['only_left'])} line(s) of the configuration "
+            f"before missing, {len(eq['only_right'])} added"))
+        if out["result"] == "rolled back":
+            out["result"] = "NOT rolled back"
+            rb.update(state="partial", detail="; ".join(x for x in (rb["detail"],
+                                                                    got["detail"]) if x))
+        out["words"] = "; ".join(x for x in (out["words"], got["detail"]) if x)
+    return got
+
+
 def _tidy(sess, fs: str, names: list) -> list:
     """Each Mercury file the run wrote, deleted on a session of its own; what each achieved."""
     from modules.heal.bounce import _close
@@ -925,7 +1020,7 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict) -> N
 
 
 def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
-          clock=None) -> dict:
+          clock=None, sleep=None) -> dict:
     """Restore intent's run: ONE decision, confirmed by *confirmed* (`judge`'s fingerprint) as
     *actor*. Held for the whole run (`hold_detail`, so the responder serves only this file):
     read again and judged again (B asked by `_protected_gate`), refused unless the fingerprint
@@ -934,7 +1029,9 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
     from Mercury's responder, served only through its gate while this run holds the device,
     its size checked; the replace, on the device's own timer; verify on a new session
     (`_verify`: confirmed only before the timer's end), or rolled back by replacing the
-    rollback file and read back, the timer confirmed only once it reads back equal; recorded
+    rollback file and read back, the timer confirmed only once it reads back equal; a timer
+    not read gone after a confirm waited out under the hold and what it did read once
+    (`_after_the_timer`, *timer*); recorded
     (`_record`); the files deleted (`_tidy`), the rollback file KEPT when the device is not
     back where it was. A stop after the first write is recorded, never called nothing sent. A
     refusal before anything is sent is ``{"ok": False, "error"}``; a run is ``{"ok", "result",
@@ -977,7 +1074,8 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
             before_file = BEFORE_FILE.format(key=confirmed)
             sess = ReplaceSession(list_name, device, "", actor, redact.known_secret_values(),
                                   operation=KIND, detail=hold_detail(confirmed),
-                                  label="Restore intent", opener=opener, clock=clock)
+                                  label="Restore intent", opener=opener, clock=clock,
+                                  sleep=sleep, timer_minutes=TIMER_MINUTES)
             out = {"ok": False, "host": host, "list": list_name, "fingerprint": confirmed,
                    "result": "not restored", "words": "", "stage": "", "sent": False,
                    "timed": timed, "program": [replace_line(fs, intent_file, timed)],
@@ -997,7 +1095,15 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                     if out["stage"] == "replace":
                         out["sent"] = True
                         t0 = sess.clock()
+                        if timed:
+                            # From here the device's own timer may be pending: the hold ends
+                            # only once it is confirmed gone or waited out (L2).
+                            sess.timer_t0 = t0
                         answer, lost, took = send_wait(sess, conn, out["program"][0])
+                        if timed:
+                            # The review of L2's M2: the device may count its minutes from
+                            # the replace's end, so the wait is measured from there.
+                            sess.timer_t0 = sess.clock()
                         out["replace"] = {"answer": sess.mask(answer)[-4000:],
                                           "lost": sess.mask(lost), "seconds": took,
                                           "errors": sess.errors(answer)}
@@ -1009,6 +1115,8 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                     v = _verify(sess, list_name, host, j["platform"], timed,
                                 deadline=t0 + TIMER_MINUTES * 60 - CONFIRM_MARGIN_S)
                     out["verify"] = v
+                    if v["confirmed"]:
+                        sess.timer_t0 = None
                     if v["state"] == "match" and (not timed or v["confirmed"]):
                         out["result"], out["ok"] = "restored", True
                         out["words"] = f"{host} is at intent, verified on a new session" + (
@@ -1042,7 +1150,17 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                                 # device reads back as it was; otherwise the device's own
                                 # timer is left to put it back.
                                 if eq["equal"] and pending:
-                                    sess.send(conn, ["configure confirm"])
+                                    sent_at = sess.clock()
+                                    c_answer, c_lost = sess.send(conn, ["configure confirm"])
+                                    # The review of L2's M1: the timer is read gone only by a
+                                    # confirm sent before the timer's end less its margin,
+                                    # answered with no error and nothing lost; otherwise the
+                                    # device's own revert may be running, and it is waited out.
+                                    if (sent_at <= t0 + TIMER_MINUTES * 60 - CONFIRM_MARGIN_S
+                                            and not c_lost and not sess.errors(c_answer)
+                                            and not rollback_pending(
+                                                sess.read(conn, ROLLBACK_READ))):
+                                        sess.timer_t0 = None
                                 rb.update(state="restored" if eq["equal"] else "partial",
                                           detail=("equal to the configuration before"
                                                   if eq["equal"] else sess.mask(
@@ -1071,6 +1189,16 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                     f"stopped at the {out['stage'] or 'start'}: {type(exc).__name__}: {exc}"))
                     if x)
             finally:
+                # L2: a timer that may still be pending is waited out under the hold, and
+                # what it did read once and recorded, before anything is tidied or recorded.
+                if sess.timer_t0 is not None:
+                    try:
+                        out["timer"] = _after_the_timer(sess, host, running, out)
+                    except Exception as exc:          # noqa: BLE001 (said, never raised)
+                        out["timer"] = {"state": "unread", "detail": sess.mask(
+                            f"the wait for the timer failed: {type(exc).__name__}: {exc}")}
+                        out["words"] = "; ".join(x for x in (out["words"],
+                                                             out["timer"]["detail"]) if x)
                 # The review's H2: the rollback file is the only copy of the configuration
                 # before; it stays on the device while the device is not back where it was.
                 keep = out["result"] in ("NOT rolled back", "unverified")

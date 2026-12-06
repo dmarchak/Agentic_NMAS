@@ -260,8 +260,9 @@ class Run(ReplaceSession):
         super().__init__(args.list_name, device, "", args.actor, values,
                          operation="probe", detail="configure replace",
                          label="replace probe", opener=lambda d: _session(d),
-                         clock=lambda: CLOCK())
-        self.args, self.fs, self.timer_t0 = args, "", None
+                         clock=lambda: CLOCK(), sleep=lambda s: SLEEP(s),
+                         timer_minutes=args.timer)
+        self.args, self.fs = args, ""
         #: The last timed replace's planted state and its time, for a failed confirm's watch.
         self.timed = None
         from modules.nsot.platform import platform_for_device
@@ -325,32 +326,8 @@ class Run(ReplaceSession):
                    host_key_after=_host_key(self.device.get("ip", "")))
         return conn
 
-    # ------------------------------------------------------------- waiting out the timer
-    def settle(self) -> dict:
-        """After a timed replace: wait for the timer's end and SETTLE_BOUND_S, then until no
-        rollback is pending (up to WATCH_PAST_S more), so a rollback still running is never
-        read as the end. Nothing to wait for without a timed replace."""
-        if self.timer_t0 is None:
-            return {}
-        until = self.timer_t0 + self.args.timer * 60 + SETTLE_BOUND_S
-        SLEEP(max(0.0, until - CLOCK()))
-        deadline = CLOCK() + WATCH_PAST_S
-        got = {"waited_until": utc(CLOCK()), "pending": None}
-        while True:
-            try:
-                conn = self.open()
-                try:
-                    got["pending"] = rollback_pending(self.read(conn, ROLLBACK_READ))
-                finally:
-                    _B._close(conn)
-            except Exception as exc:                  # noqa: BLE001 (recorded)
-                got["pending"], got["why"] = None, self.mask(f"{type(exc).__name__}: {exc}")
-            if got["pending"] is False or CLOCK() >= deadline:
-                break
-            SLEEP(POLL_S)
-        got["at"] = utc(CLOCK())
-        self.timer_t0 = None
-        return got
+    # The timer waited out before a repair or the end reads the device is
+    # `ReplaceSession.settle`, one home with Restore intent's apply (C4469's L2).
 
     # ------------------------------------------------------------- back to BEFORE
     def restore(self) -> dict:
