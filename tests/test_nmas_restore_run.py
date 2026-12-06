@@ -11,6 +11,8 @@ import os
 import types
 from importlib.machinery import SourceFileLoader
 
+from tests.test_device_capture_v2 import lab  # noqa: F401 (the fixture)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "scripts", "nmas-restore-run")
 #: A Sunday afternoon in December, far from the backup window (02:30 Denver, 09:30 UTC).
@@ -86,6 +88,41 @@ class TestTheRefusals:
         from modules.heal.bounce import SETTLE_BOUND_S, WATCH_PAST_S
         from modules.nsot.restore_intent import TIMER_MINUTES
         assert H.run_seconds() > TIMER_MINUTES * 60 + SETTLE_BOUND_S + WATCH_PAST_S
+
+
+class TestThePreview:
+    def test_the_preview_prints_the_module_s_own_answer(self, lab, monkeypatch,  # noqa: F811
+                                                        capsys):
+        """The preview prints `restore_intent.plan`'s real answer (r2's real configuration and
+        committed intent, the device faked as tests/test_restore_intent.py fakes it): every
+        check, the difference's counts and masked lines, the steps, the fingerprint; a first
+        host run raised on the difference's counts (2026-12-06)."""
+        from modules.nsot import restore_intent as RI
+        from tests.test_restore_run import _with
+        from tests.test_restore_intent import (ARCHIVE_ON, BRIEF_XE, FS_XE, PING, SERVER,
+                                               _device)
+
+        class Conn:
+            def send_command(self, cmd, **kw):
+                return {"show running-config": _with(lab["captured"], "ip host gone 192.0.2.99"),
+                        "show file systems": FS_XE, "show archive": ARCHIVE_ON,
+                        "show ip interface brief": BRIEF_XE, f"ping {SERVER}": PING}[cmd]
+
+        monkeypatch.setattr("modules.connection.with_temp_connection",
+                            lambda dev, func: func(Conn()))
+        monkeypatch.setattr("modules.commands._usable_prompt", lambda conn: None)
+        monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [_device(lab)])
+        monkeypatch.setattr("modules.nsot.features.dhcp.ztp_server", lambda: SERVER)
+        j = RI.plan("Lab", "r2")
+        assert j["ok"], j
+        monkeypatch.setattr(RI, "plan", lambda ln, host: j)
+        assert H.main(["--list", "Lab", "--device", "r2"]) == 0
+        out = capsys.readouterr().out
+        assert f"fingerprint {j['fingerprint']}" in out
+        assert all(g["name"] in out for g in j["gates"])
+        assert f"{j['difference']['removes']} line(s) removed" in out
+        assert all(s in out for s in j["steps"])
+        assert f"--apply --confirm {j['fingerprint']}" in out
 
 
 class TestTheRun:

@@ -110,8 +110,10 @@ def show_preview(j: dict) -> None:
     for g in j["gates"]:
         print(f"  [{g['state']}] {g['name']}: {g['detail']}")
     d = j["difference"]
-    print(f"\nThe difference ({d['state']}): {len(d['removes'])} line(s) removed, "
-          f"{len(d['adds'])} added, {d['reordered']} reordered, {d['printed_left_out']} "
+    # `intent_match`'s counts are numbers and its lines strings, masked there (C1688): "+ " a
+    # line intent adds, "- " one the replace removes.
+    print(f"\nThe difference ({d['state']}): {d['removes']} line(s) removed, "
+          f"{d['adds']} added, {d['reordered']} reordered, {d['printed_left_out']} "
           f"printed default(s) left out, the file {d['file_lines']} lines (masked):")
     for line in d["lines"]:
         print(f"    {line}")
