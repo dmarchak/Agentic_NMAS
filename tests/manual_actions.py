@@ -99,6 +99,9 @@ NOT_AN_OPERATION = {
     # Board R: the read-only account on the devices (Credentials › Profiles).
     ("_read_account_coverage.html", "Search"): "narrows the coverage's groups to the devices "
                                                "matching the search and filters; reads only",
+    # C4470 (board prerequisite-offer): the offer's, its plan's and its refusal's Cancel.
+    ("_prerequisite_offer.html", "Cancel"): "closes the offer to configure what a refused "
+                                            "command needs: nothing is written or sent",
     ("_read_account_op.html", "Cancel"): "closes Add's or the rollout's card: nothing was "
                                          "written or sent",
     ("_read_account_op.html", "Back"): "draws Add's ticks again; the preview wrote nothing",

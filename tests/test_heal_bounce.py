@@ -383,10 +383,13 @@ class TestTheDecision:
         d = decide(Src(intents_=intents(archive=False)))[1][-1]
         assert (d["outcome"], d["tier"]) == ("cant_fix", 4)
         assert "r3 has no configuration archive in its intent" in d["words"]
+        assert d["guard"]["needs"] == "archive", \
+            "names the prerequisite its incident's card offers to configure (C4470)"
         # A dialect Mercury reads but the trial did not measure: the table refuses it.
         monkeypatch.setattr(B(), "MEASURED", {"cisco_ios": B().MEASURED["cisco_ios"]})
         d = decide(Src())[1][-1]
         assert (d["outcome"], d["tier"], d["guard"]["guard"]) == ("cant_fix", 3, "13f")
+        assert d["guard"]["needs"] == "", "no configuration cures an unmeasured platform"
         assert "the revert timer is not measured on cisco_iosxe (r3)" in d["words"]
         other = intents()
         other["r3"]["platform"] = "cisco_nxos"

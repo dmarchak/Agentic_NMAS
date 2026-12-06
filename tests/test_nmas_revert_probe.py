@@ -418,7 +418,10 @@ class TestRefusedBeforeSending:
     def test_no_archive_in_intent_is_refused_naming_the_field(self):
         why = P.intent_refusal("r3", "Lab", {"r3": {"interfaces": []}})
         assert "r3 has no configuration archive in its intent" in why
-        assert "(host_vars, `archive.path`)" in why and "committed host_vars/r3.yml" in why
+        # Premise corrected (C4470, 2026-12-06): the refusal no longer tells a person to edit
+        # host_vars by hand (Mercury offers Configure it…); it still names the field it read.
+        assert "no `archive.path`" in why and "committed host_vars/r3.yml" in why
+        assert "Configure it… adds it to r3's intent and deploys it" in why
         assert P.intent_refusal("r3", "Lab", {"r3": {"archive": {"path": "bootflash:a"}}}) == ""
         assert "no committed intent" in P.intent_refusal("r3", "Lab", {})
 

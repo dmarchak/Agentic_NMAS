@@ -495,8 +495,8 @@ def archive_refusal(device: str, network: str, intents: dict, error: str = "") -
                 "read from it")
     if not archive_path(intents[device]):
         return (f"{device} has no configuration archive in its intent, so it cannot revert a "
-                f"bounce by itself if Mercury's session is lost. Add the archive's path to "
-                f"{device}'s intent (host_vars, `archive.path`) and deploy it. (Read: committed "
+                f"bounce by itself if Mercury's session is lost. Configure it… adds it to "
+                f"{device}'s intent and deploys it, approved once (C4470). (Read: committed "
                 f"host_vars/{device}.yml in list {network}: no `archive.path`, and no `archive` "
                 "block with a `path` line among its unmodelled lines.)")
     return ""
@@ -1030,13 +1030,16 @@ def decide(network: str, incident_id: str, pick: dict, *, now: float, sources) -
         return stop(g, "guards")
     # 13f: the device's own repair route: the archive in its intent (Never without it, as 13c),
     # and the revert timer measured on its dialect (can't fix until the operator's trial).
-    for why, tier13f in ((archive_refusal(device, network, intents, ierr), 4),
-                         (measured_refusal(device, dialect)
-                          + (f" ({derr})" if derr and not dialect else ""), 3)):
+    # The archive's refusal names the prerequisite it lacks (C4470), so where it is drawn a
+    # person is offered Configure it… (`nsot.prerequisites`); the platform's has none to offer.
+    for why, tier13f, needs in ((archive_refusal(device, network, intents, ierr), 4, "archive"),
+                                (measured_refusal(device, dialect)
+                                 + (f" ({derr})" if derr and not dialect else ""), 3, "")):
         if why:
             return dict(base, outcome="cant_fix", tier=tier13f,
                         guard={"guard": "13f", "name": "a device-side repair route",
                                "words": f"Not bounced: {why}",
+                               "needs": needs,
                                "operands": {"device": device, "dialect": dialect,
                                             "archive": archive_path(hv)}},
                         words=f"guard 13f, a device-side repair route: Not bounced: {why}",

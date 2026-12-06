@@ -1209,6 +1209,20 @@ def item_of(attention, incident_id: str, decisions: list, network: str, device: 
             "row": kept}
 
 
+def _offer(network: str, device: str, decisions: list, st: dict) -> dict:
+    """C4470 (board prerequisite-offer): while the incident needs a person because its newest
+    decision's guard names a prerequisite configuration the device lacks (guard 13f's archive),
+    the offer to configure it (`prerequisites.drawn`), the card's one action; ``{}``
+    otherwise. Reads nothing."""
+    from modules.nsot import prerequisites
+
+    if not st.get("needs") or not decisions:
+        return {}
+    g = decisions[-1].get("guard")
+    needs = g.get("needs") if isinstance(g, dict) else ""
+    return prerequisites.drawn(network, device, needs) if needs and device else {}
+
+
 def _todo(st: dict, device: str, tl: dict, fixit: dict, item: dict) -> dict:
     """What to do: ``{"words", "more", "links"}``, from the page's ONE state (`status`: *st*).
     *words* say why that state holds; *more* what the incident's Needs attention item says to
@@ -1667,6 +1681,7 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
               "change_record": bool(cr.get("state") == "made" and cr.get("markdown")),
               "diagnosis": diagnosis},
         todo=_todo(st, device, tl, fixit, item),
+        offer=_offer(network, device, decisions, st),
         # The evidence's counts and members are the BLUF's (`bluf.kept_of`, C3729: one home,
         # under the bottom line), never a second section here.
         members_n=len(members))

@@ -1,0 +1,24 @@
+{%- from "v2/_macros.html" import how -%}
+{#- A prerequisite configuration offered where a command is refused (C4470, board
+    prerequisite-offer; modules/nsot/prerequisites.py): A the offer (Configure it…, Cancel), B
+    THE plan's own card in its place, C the offer refused in place, and nothing once cancelled.
+    *o*: {state, key, device, network, words, why, error, card}. -#}
+{%- set slot = 'prereq-' ~ o.slot -%}
+{%- if o.state == 'closed' %}
+<div id="{{ slot }}" class="prereq-offer" data-prereq-state="closed"></div>
+{%- else %}
+<div id="{{ slot }}" class="prereq-offer" data-prereq-state="{{ o.state }}">
+  {%- if o.state == 'offer' %}
+  <p class="small"><strong>{{ o.device }} has {{ o.lacks }}.</strong> <span class="muted">{{ o.why | capital }}.</span></p>
+  <p class="small"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Reads one answer from {{ o.device }} and draws the plan in place; nothing changes until you approve it"><span class="op-idle">Configure it…</span><span class="op-busy">Reading…</span></button>{{ how('plans', 'prerequisites', compact=True, op='configuring what a command needs') }}</span>
+    <button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the offer; nothing is written and the command stays refused">Cancel</button></p>
+  {%- elif o.state == 'card' %}
+  <p class="small"><strong>Configure {{ o.words }} on {{ o.device }}</strong>: {{ 'deployed from the intent that holds it' if o.deploy_only else 'added to ' ~ o.device ~ '’s intent, then deployed' }}. Approve it once; nothing is sent before.</p>
+  {{ o.card }}
+  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML" title="Closes the plan; nothing is written and the command stays refused">Cancel</button></p>
+  {%- else %}
+  <p class="notice notice-danger small">Couldn't offer it: {{ o.error }}.</p>
+  <p class="small"><button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.prerequisite_offer', name=o.device, key=o.key, list=o.network, close=1) }}" hx-target="#{{ slot }}" hx-swap="outerHTML">Cancel</button></p>
+  {%- endif %}
+</div>
+{%- endif %}

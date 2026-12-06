@@ -291,7 +291,12 @@ it ([Diagnose a device](diagnose)) and how its Needs attention item clears.
 A page that needs nobody (resolved, Mercury working, or a fix under way) draws no primary
 button. When the incident still needs a person and its item is no longer on Needs attention
 (it cleared there, or a person acknowledged it), the page says so and its button opens the
-device. While Needs attention is still being read, the page says that instead: an item not
+device. When self-healing refused because the device lacks a configuration the fix needs (a
+configuration archive, for a port bounce), the one action is the offer to configure it: the
+line names what is missing and why, **Configure it…** reads the one answer it needs from the
+device and draws the plan that adds it to the device's intent and deploys it, approved once
+by its hash, and **Cancel** closes the offer, sending nothing ([What a refused command
+needs](plans#prerequisites)). While Needs attention is still being read, the page says that instead: an item not
 read yet is never said to be absent.
 
 ## One state {#one-state}

@@ -161,7 +161,13 @@
     {#- The item's first device, in its own network when that is known (C493): the action of
         a can't-fix, and of an incident whose item is not on Needs attention now. -#}
     {%- set d = (r.devices or [p.device])[0] %}
+    {%- if p.offer %}
+    {#- C4470 (board prerequisite-offer, A): a can't-fix whose guard refused for a configuration
+        the device lacks: the offer to configure it, or Cancel, is its one action. -#}
+    {%- set o = p.offer %}{% include "v2/_prerequisite_offer.html" %}
+    {%- else %}
     <a class="btn btn-small btn-primary" href="{{ url_for('device_v2.device', name=d, list=(nets[d][0] if (nets.get(d) or [])|length == 1 else p.network)) }}">Open {{ d }}</a>
+    {%- endif %}
     {%- endif %}
   </div>
   {%- endif %}

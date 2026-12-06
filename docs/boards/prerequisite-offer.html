@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Prerequisite offer board</title>
+<!-- Board for C4470 (the operator, 2026-12-06: "If a command is blocked by configurations such
+     as archive, the process should prompt the user letting them know and give them the option to
+     configure it or cancel the command. If approved, the configuration should be done
+     automatically."). One fragment, drawn under any refusal that names a prerequisite
+     configuration (modules/nsot/prerequisites.py); its first place is an incident's What to do,
+     for self-healing's guard 13f. A: the refusal with Configure it… and Cancel. B: Configure it…
+     pressed: THE plan's own card in place (the intent change, then its deploy), its hash, a
+     reason and Approve, and Cancel. C: the offer refused in place, naming what was compared.
+     D: the plan's result. Every control and link the built fragment has is drawn.
+     Self-contained: no external fonts or scripts. Example names and documentation addresses
+     only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--ok:#0B6B45;--ok-soft:#E7F5EE;--warn:#8A5A00;--warn-soft:#FFF4DB;--danger:#B42318;--danger-soft:#FDECEA;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1040px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1040px;margin:0 auto;background:var(--ground);padding:24px 32px;box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:15px;margin:0}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 9px;font-size:12.5px;margin:0 2px 2px 0}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.i{display:inline-block;width:14px;height:14px;border:1px solid var(--ink-3);border-radius:50%;font-size:10px;line-height:14px;text-align:center;color:var(--ink-2);margin-right:6px}
+.faint{color:var(--ink-3)}.muted{color:var(--ink-2)}.small{font-size:13px}.mono,code,pre{font-family:var(--mono);font-size:12.5px}
+pre{background:var(--ground);border:1px solid var(--line-2);border-radius:6px;padding:8px 10px;margin:0}
+.slot{background:var(--ground);border:1px solid var(--line-2);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.notice{border-radius:6px;padding:8px 12px;font-size:13px}.notice.bad{background:var(--danger-soft)}.notice.ok{background:var(--ok-soft)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;max-width:520px}
+.field input{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>A prerequisite configuration, offered where a command is refused (C4470)</h1>
+An incident's What to do, for a port bounce self-healing refused at guard 13f. Signed off under the Phase 7 mode
+(docs/STANDING_APPROVAL_LOG.md, "Board prerequisite-offer").</div>
+
+<div class="artlabel"><strong>A. The refusal, with the offer under it</strong></div>
+<div class="art"><div class="card">
+  <h2>What to do</h2>
+  <p class="small">It needs a person: guard 13f, a device-side repair route: Not bounced: edge1 has no configuration archive in its intent, so it cannot revert a bounce by itself if Mercury's session is lost.</p>
+  <div class="slot">
+    <p class="small"><strong>edge1 has no configuration archive.</strong> <span class="muted">The device rolls a change back on its own timer if Mercury's session is lost, which a timed replace and a port bounce rely on.</span></p>
+    <p class="small"><span class="btn primary">Configure it…</span><span class="i">i</span> <span class="btn">Cancel</span></p>
+  </div>
+  <p class="small"><a href="#">Open its record on edge1's History</a> · <a href="#">Open edge1</a></p>
+  <p class="callout">Configure it… reads <code>show file systems</code> on edge1 (one allowlisted read) and draws B in the slot; nothing is written or sent. Cancel closes the slot and leaves the incident as it is. The <span class="i">i</span> opens the manual's How it works for the offer.</p>
+</div></div>
+
+<div class="artlabel"><strong>B. Configure it… pressed: THE plan's own card in the slot</strong></div>
+<div class="art"><div class="card">
+  <h2>What to do</h2>
+  <div class="slot">
+    <p class="small"><strong>Configure a configuration archive on edge1</strong>: added to edge1's intent, then deployed. Approve it once; nothing is sent before.</p>
+    <p class="small muted">1. Intent change on edge1</p>
+    <pre>archive.path: (absent) → bootflash:mercury-arch</pre>
+    <p class="small muted">2. Deploy edge1: the lines sent</p>
+    <pre>archive
+ path bootflash:mercury-arch</pre>
+    <p class="small faint">Hash 3f9a…c21 · rollback: <code>no archive</code>, read back</p>
+    <label class="field">Reason<input value="edge1 needs an archive so self-healing can bounce its ports"></label>
+    <p class="small"><span class="btn primary">Approve</span> <span class="btn">Cancel</span></p>
+  </div>
+  <p class="callout">The card is the plan engine's own (`routes/plans_v2.card`, `_plan_card.html`), as an interface action draws it: no new approval path. Cancel closes the slot, nothing written.</p>
+</div></div>
+
+<div class="artlabel"><strong>C. The offer refused in place</strong></div>
+<div class="art"><div class="card">
+  <div class="slot">
+    <p class="notice bad">Couldn't offer it: edge1: `show file systems` names no default file system (no line marked `*`), so there is nowhere to name for the archive.</p>
+    <p class="small"><span class="btn">Cancel</span></p>
+  </div>
+</div></div>
+
+<div class="artlabel"><strong>D. Approved: the plan's result in the slot</strong></div>
+<div class="art"><div class="card">
+  <div class="slot">
+    <p class="notice ok">Done: edge1's intent holds the archive (commit 1a2b3c4d), deployed and verified.</p>
+    <p class="small muted">The refused command can run now: self-healing decides again the next time the port flaps.</p>
+  </div>
+  <p class="callout">The result is the plan card's own result state, unchanged.</p>
+</div></div>
+</body>
+</html>

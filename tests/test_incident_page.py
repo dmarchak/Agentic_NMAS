@@ -1490,3 +1490,45 @@ class TestTheProgressRail:
         assert drawn == self._lifecycle(got["incident"])
         assert drawn[0] == ("Detected", "done")
         assert all(s == "todo" for _n, s in drawn[1:]), drawn
+
+
+def needs(iid: str, key: str) -> str:
+    """*iid*'s can't-fix decision given the guard self-healing's 13f records when the device
+    lacks *key* (`bounce`'s guard record: its words and ``needs``), in the decision store."""
+    p = DS.path(NET)
+    with open(p, encoding="utf-8") as fh:
+        rows = [json.loads(x) for x in fh if x.strip()]
+    for r in rows:
+        if r.get("incident") == iid and r.get("outcome") == "cant_fix":
+            r["guard"] = {"guard": "13f", "name": "a device-side repair route", "needs": key,
+                          "words": "Not bounced: edge-b has no configuration archive in its "
+                                   "intent"}
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write("".join(json.dumps(r) + "\n" for r in rows))
+    return iid
+
+
+class TestThePrerequisiteOffer:
+    """C4470 (board prerequisite-offer): a can't-fix whose guard names a configuration the
+    device lacks offers Configure it… and Cancel under What to do; any other draws none."""
+
+    def test_guard_13f_s_archive_offers_configure_it_and_cancel(self, client):
+        body = page(client, needs(cant_fix(), "archive"))
+        slot = re.search(r'<div id="prereq-archive-edge-b" class="prereq-offer" '
+                         r'data-prereq-state="offer">.*?</div>', body, re.S)
+        assert slot, "the offer is drawn under What to do"
+        html = unescape(slot.group(0))
+        assert "<strong>edge-b has no configuration archive.</strong>" in html
+        assert (f'hx-get="/v2/device/edge-b/prerequisite/archive?list={NET}"') in html
+        assert f"/v2/device/edge-b/prerequisite/archive?list={NET}&close=1" in html
+        assert ">Configure it…<" in html and ">Cancel<" in html
+        at = body.index('id="prereq-archive-edge-b"')
+        act = body.rfind('class="inc-act"', 0, at)
+        assert act > -1 and body.find("</div>", act, at) == -1, \
+            "the card's one action (board A), never folded under Details"
+        assert body.rfind('id="inc-details"', 0, at) == -1 and ">Open edge-b</a>" not in \
+            body[act:at + 2000], "in place of Open edge-b, before the card's Details"
+
+    def test_a_can_t_fix_naming_no_prerequisite_offers_none(self, client):
+        body = page(client, cant_fix())
+        assert "prereq-offer" not in body

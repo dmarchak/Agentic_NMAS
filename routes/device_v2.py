@@ -1089,6 +1089,41 @@ def interface_plan(name):
     return _form(ref, host, interface, action, value, "", plan_html=card)
 
 
+@bp.route("/device/<name>/prerequisite/<key>", methods=["GET"])
+def prerequisite_offer(name, key):
+    """C4470 (board prerequisite-offer): Configure it… under a refusal naming a prerequisite
+    configuration draws THE plan configuring it (`prerequisites.offer`: the intent change, then
+    its deploy) by the plan's own card with its preview, hash, reason and Approve, in the
+    offer's place; or the offer refused in place, naming what was compared. ``close`` is
+    Cancel: the offer's place empty, nothing written. A READ: one allowlisted read of the
+    device at most, and the preview writes nothing."""
+    import json
+
+    from markupsafe import Markup
+
+    from modules.nsot import prerequisites as PR
+    from routes import plans_v2
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    host = dev.get("hostname", "")
+    o = {"key": key, "device": host, "network": ref.name, "slot": PR.slug(key, host)}
+    if request.args.get("close"):
+        return _strict(render_template("v2/_prerequisite_offer.html", o=dict(o, state="closed")))
+    got = PR.offer(ref.name, host, key)
+    if not got["ok"]:
+        return _strict(render_template("v2/_prerequisite_offer.html",
+                                       o=dict(o, state="refused", error=got["refused"])))
+    card = render_template("v2/_plan_card.html", c=plans_v2.card(ref.name, {
+        "plan": got["plan"], "card": f"plan-card-prereq-{o['slot']}",
+        "params": json.dumps(got["params"], sort_keys=True, separators=(",", ":"))}))
+    return _strict(render_template("v2/_prerequisite_offer.html", o=dict(
+        o, state="card", words=got["words"], deploy_only=got["deploy_only"],
+        card=Markup(card))))
+
+
 @bp.route("/device/<name>/intent/changes", methods=["GET"])
 def intent_changes(name):
     """The Configuration tab's changes tray previewed (the UX fork's step 8c, board

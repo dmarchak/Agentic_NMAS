@@ -105,6 +105,25 @@ things ("2 items"), an entry's name, the device's hostname and platform, a path 
 does not know, and a list of values such as NTP servers are drawn as they are. **Edit**, above
 the sections, edits the whole document as YAML, as before. One plan holds at most 32 changes.
 
+## What a refused command needs, configured for it {#prerequisites}
+
+Some commands need a configuration the device may lack. A **configuration archive** is one:
+the device rolls a change back on its own timer if Mercury's session is lost, and a timed
+replace and a self-healing port bounce rely on that. When a command is refused because the
+device has no archive, the refusal says so and offers **Configure it…** and **Cancel**:
+
+- **Configure it…** reads `show file systems` on the device (one read; nothing is written or
+  sent) and draws the plan in place: step 1 adds `archive` with `path <file system>mercury-arch`
+  to the device's intent, on the device's default file system, as the lab's devices that keep
+  one name it; step 2 deploys it, merge-only. If intent holds the archive already and only the
+  device lacks it, the plan is the deploy alone. Approve the plan once, with a reason, and both
+  run; nothing is sent before.
+- **Cancel** closes the offer. Nothing is written, and the command stays refused.
+
+Once the archive is on the device, the refused command can run: self-healing decides again the
+next time the port flaps. An offer Mercury cannot make (no default file system in the answer,
+a read that fails, no committed intent) is said in place, naming what was compared.
+
 ## Intent changes and their deploys, in an incident's fix
 
 An incident's fix is a plan too, approved on the incident's page. Besides Mercury's catalog
