@@ -1,6 +1,87 @@
-# Handoff: Restore intent built, reviewed and hand-checked; not yet run on a device (2026-12-06, 09:30 UTC)
+# Handoff: Restore intent restored the switch; the plan fixes and a false CRITICAL fixed (2026-12-07, 09:30 UTC)
 
-## The session of 2026-12-05 19:35 UTC to 2026-12-06 09:30 UTC: read this first
+## The session of 2026-12-06 09:3x UTC to 2026-12-07 09:30 UTC: read this first
+
+- **The operator's two requests of 2026-12-06 are built and deployed:**
+  - C4470: a refused command offers Configure it… or Cancel, one approval (67e2a3a3).
+  - C4471: Monitoring › Profile's Recommended configurations, the archive first, one press to
+    add it to the devices missing it and deploy (5a66e20f); slice 2, a profile section's
+    devices missing it deploy from its row (38f0f06a). Its second shape (a section the profile
+    lacks) has no case in the lab and was decided against on board recommended-configs-2.
+  - Waiting on the operator: the first live Approve (OPERATOR.md#archive-first-approve), r2's
+    archive, which also lets Restore run on the router.
+- **Restore intent (C4469) is on the device page (4ff5437a) and was run live on s1:**
+  - Run 2 (22:10 UTC): "not a valid config file" → C4474, C4475 (the version line).
+  - Run 3 (23:18 UTC): five passes never converged → C4476 (read as refused), C4477 (the
+    device's own forms: boot markers, ACL numbering) and C4478 (what the device holds and
+    intent cannot, kept).
+  - Run 4 (01:40 UTC, 92bc4d11): markers and ACLs converged; banners failed from `^C`; the
+    device's archive holds 0x03 → the ETX change (012928e8).
+  - Run 5 (02:20 UTC): RESTORED, at intent, 0 passes, banners kept, the golden unchanged
+    (record restore-run-s1-20261207T022145Z.json on the host). C4477 closed.
+- **Keep device (C4375) is on the device page** beside Restore intent…, the operation card
+  (6decdbf8, deployed 03:38 UTC). Its preview read on the host for s1 and r2: each changed,
+  at the device once kept, a deploy sending 0 lines, 2 and 3 items kept from committed
+  intent. Its confirm is walked only by tests (it commits intent): the first live Keep is
+  the operator's to press, from either device's Overview.
+- **The incident card offers the choice (C4469 item 4, aa16e5d5, deployed 04:39 UTC):** a
+  configuration-drift incident needing a person, its device departing from intent by the
+  Overview's own Intent check, offers Restore intent… (primary) and Keep device…, each opening
+  its card on the device page, the lines masked in Details. The Overview's lines fold one
+  level down (board A): 91506213, deployed 05:07 UTC.
+- **C4481 closed (542732b4):** the attention tests keep their own acknowledgements, so
+  mutmut's clean run passes. mutation-nightly #124 (12-06 21:33 UTC) failed on it before the
+  fix; the next weekly run shows whether it holds.
+- **C2842 closed (4b303690, deployed 06:19 UTC):** every live row a person ticks, opens, types
+  or chooses in carries a key, so a refresh with a row arriving above keeps their state on its
+  record (65 elements in 34 templates; tests/test_live_rows_keyed.py holds the shape).
+- **C2330 and C4451 closed (00f48650, one commit, deployed 06:54 UTC):** every YAML read goes
+  through libyaml's safe loader (`modules/yaml_load.safe_load`, 39 calls); measured on the
+  host, Default's committed intent reads in 0.07 to 0.13 s, so no per-tree cache. A plan card
+  draws a list's change as a sequence, so a swapped or re-added ACL entry is never
+  "unchanged". The first gate refused on the new scan's disk walk (test_source_index); fixed
+  to `tracked()`.
+- **C4450 closed (b4ba2204, then its review's fix-forward 7a7a2714, both deployed 08:03
+  UTC):** a plan's new list item is shaped as the parser writes one (an IP SLA, VLAN or track
+  by its number, an address family by `afi` or `family`, with the fields its template reads),
+  so a plan adding an IP SLA or an IPv6 address family renders. Its independent review found
+  a HIGH in b4ba2204 (`static_routes.ipv6` set whole replaced a device's IPv6 route in intent
+  while the merge-only deploy kept the old one), so b4ba2204 was never deployed alone; the
+  fix-forward refuses any step into a static route, reads each list's key from
+  `intent_layers.KEY_FIELDS` and its defaults from the parser's `ITEM_DEFAULTS` (the
+  duplicated purpose the review blocked on), and fixes the LOWs. Its re-review read all seven
+  fixed and found a HIGH older than the change (a step into a list of lines appended a mapping
+  printed as a line), fixed in the same commit.
+- **C4484 closed (2ec830fc, deployed 08:33 UTC; the host runs it):** the host's one CRITICAL
+  row, "The last restore intent to s1: done, and its verify did not pass", was false: run 5
+  restored and verified, but Restore's receipt recorded its verify with no `ok` and its last
+  stage as where it stopped. New runs record both rightly; the old receipt keeps its row until
+  a later clean deploy or restore to s1, or the operator acknowledges it (reason: restored and
+  verified, the receipt recorded it wrongly, C4484).
+- **C2322 closed, overtaken:** every device tab redraws on its source's announcement (Logs
+  within about 5 s of a new line).
+- **CI reds, each a browser flake, each failed job re-run green:** #2514 (aa16e5d5, browser3,
+  Firefox out of memory, recorded on C3020); #2517 (00f48650, job c, the assistant's scroll
+  test: a person's scroll event and a redraw in the same frame, C4483).
+- **Registered:** C4479 (C), C4480 (C), C4481 (closed), C4482 (C: a new ACL by a field step
+  has no `type`; its render is refused, fails closed), C4483 (UNKNOWN), C4484 (closed);
+  C3692's second CI red (rerun green).
+- **CI:** green to 7a7a2714 (#2519); 2ec830fc's run (#2520) was in progress at 08:35 UTC, and
+  the session's last docs commit's run after it: read both first.
+- **Next:**
+  1. Read CI on the last pushed sha first; a red is fixed forward before new work.
+  2. C4483: read the person's place at `htmx:beforeSwap` (scrollTop is already theirs) in
+     `nmas_assistant.js`, and measure the test's fail rate before and after (40 runs).
+  3. C4434 (B): the grammar walk ends at the first stalled help (`cli_grammar_probe.walk`,
+     the `Unclear` branch); a stalled branch should be skipped and the line confirmed clear
+     before the walk goes on. Measure first on r3 or r4 how IOS-XE 17.6 leaves the line after
+     `show bfd neighbors interface nve ?` (never s3).
+  4. The operator's live presses are still waiting: the first Approve of Recommended
+     configurations (r2's archive), the first Keep device, and acknowledging C4484's old row.
+
+# Earlier: Restore intent built, reviewed and hand-checked; not yet run on a device (2026-12-06, 09:30 UTC)
+
+## The session of 2026-12-05 19:35 UTC to 2026-12-06 09:30 UTC
 
 - **Restore intent (RESTORE_OR_KEEP_DESIGN item 2, C4469) is built as an operation; no route
   calls it.**
