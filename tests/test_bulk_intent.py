@@ -408,7 +408,8 @@ class TestAListItemByWhatIdentifiesIt:
         assert BI.set_path(doc, ["acls", "PBR-WEB6-OUT", "entries"], v6)
         assert BI.get_path(doc, ["acls", "PBR-WEB6-OUT", "entries"]) == v6
         assert BI.set_path(doc, ["vlans", "300", "name"], "WEB")
-        assert BI.get_path(doc, ["vlans", "300"]) == {"id": 300, "name": "WEB"}
+        # A VLAN as the parser writes one: its id text, its other lines a list (C4450).
+        assert BI.get_path(doc, ["vlans", "300"]) == {"id": "300", "name": "WEB", "extra": []}
         assert BI.set_path(doc, ["acls", "PBR-WEB-OUT"], {"__absent__": True})
         assert [a["name"] for a in doc["acls"]] == ["PBR-WEB6-OUT"]
         # Never invented; never one of two.
@@ -430,3 +431,135 @@ class TestAListItemByWhatIdentifiesIt:
         assert doc["twice"] == self.DOC["twice"]
         assert BI._is_absent(BI.get_path(doc, ["routing", "ospf", "2", "settings"]))
 
+
+
+def _parsed(name):
+    with open(os.path.join(FLEET, f"{name}.cfg"), encoding="utf-8") as fh:
+        hv = get_parser(_platform(name)).parse(fh.read())
+    hv.pop("secrets", None)
+    return hv
+
+
+def _rendered(name, hv):
+    return roundtrip.render(hv, _platform(name), secret_lookup=lambda r: "x")
+
+
+class TestANewItemIsShapedAsTheParserWritesOne:
+    """C4450 (the independent review of 2026-12-02): every new list item a plan added was made
+    `{name: key}`, so a new IP SLA rendered `ip sla` with no id (the editor's check refused it,
+    while the assistant's words offer IP SLA), a new address family had no `afi` or `family`,
+    and a new VLAN's id was a number where the parser's is text. Each new item is identified
+    as the parser writes one, read here against the parser's items of captured configs."""
+
+    #: Each list `_new_item` makes, the steps naming it, and a capture whose parser output
+    #: holds items of it. OSPFv3 is in `NEW_ITEM_ID` with no capture holding a process.
+    CAPTURED = {"vlans": (["vlans"], "s1"), "tracks": (["tracks"], "s1"),
+                "ip_sla": (["ip_sla"], "r1"), "ospf": (["routing", "ospf"], "r1")}
+    UNCAPTURED = {"ospfv3"}
+
+    def test_every_numbered_list_is_read_against_a_capture_or_named_uncaptured(self):
+        assert set(self.CAPTURED) | self.UNCAPTURED == set(BI.NEW_ITEM_ID)
+
+    @pytest.mark.parametrize("list_key", sorted(CAPTURED))
+    def test_a_numbered_list_s_new_item_is_its_parsed_item_s_field_and_type(self, list_key):
+        steps, host = self.CAPTURED[list_key]
+        items = BI.get_path(_parsed(host), steps)
+        field, kind = BI.NEW_ITEM_ID[list_key]
+        assert items, f"{host} holds no {list_key}: the capture reaches no case"
+        assert all(type(i[field]) is kind for i in items), (list_key, items)
+        new = BI._new_item(steps, "7")
+        assert new[field] == kind("7") and type(new[field]) is kind
+
+    @pytest.mark.parametrize("steps,host,field", [
+        (["routing", "bgp", "address_families"], "r3", "afi"),
+        (["vrfs", "clab-mgmt", "address_families"], "r1", "family")])
+    def test_an_address_family_is_keyed_as_its_owner_s_parsed_families(self, steps, host, field):
+        items = BI.get_path(_parsed(host), steps)
+        assert [i[field] for i in items] == ["ipv4", "ipv6"]
+        assert BI._new_item(steps, "ipv6")[field] == "ipv6"
+
+    #: Each `NEW_ITEM_FIELDS` entry, the steps of a captured list of it, and the capture.
+    FIELDS_CAPTURED = {"vlans": (["vlans"], "s1"), "ip_sla": (["ip_sla"], "r1"),
+                       ("bgp", "address_families"): (["routing", "bgp", "address_families"],
+                                                     "r3"),
+                       ("vrfs", "address_families"): (["vrfs", "clab-mgmt",
+                                                       "address_families"], "r1")}
+
+    def test_every_new_item_field_entry_is_read_against_a_capture(self):
+        assert set(self.FIELDS_CAPTURED) == set(BI.NEW_ITEM_FIELDS)
+
+    @pytest.mark.parametrize("shape", sorted(FIELDS_CAPTURED, key=str))
+    def test_a_new_item_carries_each_field_every_parsed_item_carries(self, shape):
+        """The fields are the parser's for an empty block: every parsed item carries each,
+        a list where the parser's is a list, the same line where it is a line."""
+        steps, host = self.FIELDS_CAPTURED[shape]
+        items = BI.get_path(_parsed(host), steps)
+        new = BI._new_item(steps, "7" if shape in ("vlans", "ip_sla") else "ipv6")
+        assert items
+        for key, empty in BI.NEW_ITEM_FIELDS[shape].items():
+            for item in items:
+                assert type(item[key]) is type(empty), (shape, key, item)
+                if isinstance(empty, str):
+                    assert item[key] == empty, (shape, key, item)
+            assert new[key] == empty
+
+    def test_a_new_ip_sla_renders_with_its_id_ipv4_and_ipv6(self):
+        hv = _parsed("r1")
+        assert BI.set_path(hv, ["ip_sla", "98"], {"settings": [" icmp-echo 192.0.2.1"]})
+        assert BI.set_path(hv, ["ip_sla", "99", "settings"], [" icmp-echo 2001:db8::1"])
+        text = _rendered("r1", hv)
+        assert "ip sla 98\n icmp-echo 192.0.2.1\n" in text
+        assert "ip sla 99\n icmp-echo 2001:db8::1\n" in text
+
+    def test_a_new_vlan_and_track_render_by_their_number(self):
+        hv = _parsed("s1")
+        assert BI.set_path(hv, ["vlans", "300", "name"], "WEB")
+        assert BI.set_path(hv, ["tracks", "9"],
+                           {"spec": "interface GigabitEthernet0/1 line-protocol"})
+        assert BI.get_path(hv, ["vlans", "300"]) == {"id": "300", "name": "WEB", "extra": []}
+        text = _rendered("s1", hv)
+        assert "vlan 300\n name WEB\n" in text
+        assert "track 9 interface GigabitEthernet0/1 line-protocol\n" in text
+
+    def test_a_new_bgp_and_vrf_address_family_render_ipv6(self):
+        r3 = _parsed("r3")
+        afs = r3["routing"]["bgp"]["address_families"]
+        afs[:] = [a for a in afs if a["afi"] != "ipv6"]
+        assert BI.set_path(r3, ["routing", "bgp", "address_families", "ipv6", "networks"],
+                           ["network 2001:DB8::/32"])
+        assert " address-family ipv6\n" in _rendered("r3", r3)
+        assert BI.get_path(r3, ["routing", "bgp", "address_families", "ipv6"])["afi"] == "ipv6"
+        r1 = _parsed("r1")
+        vrf = BI.get_path(r1, ["vrfs", "clab-mgmt"])
+        vrf["address_families"] = [a for a in vrf["address_families"] if a["family"] != "ipv6"]
+        # A field of the new family: its closing line is the parser's, not the plan's.
+        assert BI.set_path(r1, ["vrfs", "clab-mgmt", "address_families", "ipv6", "settings"],
+                           ["route-target export 65001:6"])
+        assert (" address-family ipv6\n  route-target export 65001:6\n exit-address-family\n"
+                in _rendered("r1", r1))
+
+    def test_what_no_step_can_name_is_refused_and_nothing_is_added(self):
+        hv = _parsed("r1")
+        before = copy.deepcopy(hv)
+        # A static route is its family and its spec: no step names a new one.
+        assert not BI.set_path(hv, ["static_routes", "0.0.0.0", "spec"],
+                               "0.0.0.0 0.0.0.0 192.0.2.1")
+        assert not BI.set_path(hv, ["static_routes", "::"], {"spec": "::/0 2001:db8::1"})
+        # A numbered list's new item by a name.
+        assert not BI.set_path(hv, ["ip_sla", "PROBE", "settings"], [" icmp-echo 192.0.2.1"])
+        assert not BI.set_path(hv, ["tracks", "UPLINK"], {"spec": "ip route 0.0.0.0 0.0.0.0"})
+        assert hv == before
+        # The whole list still sets.
+        routes = [{"family": "ipv6", "spec": "::/0 2001:db8::1"}]
+        assert BI.set_path(hv, ["static_routes"], routes)
+        assert hv["static_routes"] == routes
+
+    def test_an_item_set_whole_keeps_the_field_its_step_matched(self):
+        hv = _parsed("s1")
+        assert BI.set_path(hv, ["vlans", "10"], {"name": "USERS"})
+        assert BI.get_path(hv, ["vlans", "10"]) == {"id": "10", "name": "USERS", "extra": []}
+        assert "vlan 10\n name USERS\n" in _rendered("s1", hv)
+        r1 = _parsed("r1")
+        assert BI.set_path(r1, ["ip_sla", "1"], {"settings": [" icmp-echo 2001:db8::9"]})
+        assert BI.get_path(r1, ["ip_sla", "1"]) == {"id": "1",
+                                                    "settings": [" icmp-echo 2001:db8::9"]}

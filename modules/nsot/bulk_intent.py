@@ -164,14 +164,78 @@ NEW_ITEM_LISTS = ("acls", "prefix_lists", "vlans", "users", "tracks", "vrfs", "i
 NEVER_INVENTED = ("interfaces",)
 
 
-def _new_item(parent_key: str, key) -> dict:
-    """A new item of the list *parent_key* named *key*: a VLAN or a track by its id, a
-    routing process by its number, any other by its name."""
-    if parent_key in ("vlans", "tracks") and str(key).isdigit():
-        return {"id": int(key)}
-    if parent_key in ("ospf", "ospfv3", "rip", "ripng"):
-        return {"process": str(key)}
-    return {"name": str(key)}
+#: A new item of each numbered list is identified as the parser writes one: the field its
+#: template keys on, in the type the parser stores (C4450, the independent review of
+#: 2026-12-02: every new item was made `{name: key}`, so a new IP SLA rendered `ip sla` with no
+#: id and the editor's check refused it, and a new VLAN's id was a number where the parser's
+#: is text, a difference with the device's own config on its next read). A VLAN and an IP SLA
+#: by their number as text, a track by its number, an OSPF or OSPFv3 process by its number as
+#: text; a numbered list's new item is only ever a number. tests/test_bulk_intent.py
+#: (`TestANewItemIsShapedAsTheParserWritesOne`) reads each against a captured config's items.
+NEW_ITEM_ID = {"vlans": ("id", str), "tracks": ("id", int), "ip_sla": ("id", str),
+               "ospf": ("process", str), "ospfv3": ("process", str)}
+#: The fields every parsed item of a list carries and its template reads, a new item's as the
+#: parser writes them for an empty block (C4450): a VLAN's other lines, an IP SLA's body, a BGP
+#: address family's three lists, a VRF's address family's body and its closing line (IOS-XE
+#: refuses the block without it). Keyed by the list, or by (its owner, the list) for an address
+#: family. An item set whole takes them too, under what the change gives.
+NEW_ITEM_FIELDS = {
+    "vlans": {"extra": []},
+    "ip_sla": {"settings": []},
+    ("bgp", "address_families"): {"networks": [], "neighbors": [], "settings": []},
+    ("vrfs", "address_families"): {"settings": [], "terminator": "exit-address-family"},
+}
+#: A list no path step can name a new item of: a static route is its family and its spec, so
+#: one is added by setting the whole `static_routes` list.
+NO_STEP_NAMES = ("static_routes",)
+
+
+def _new_item(steps: list, key):
+    """A new item named *key* of the list at *steps* (the path's steps up to and including
+    the list's own key), shaped as the parser writes one: a numbered list's by its number
+    (`NEW_ITEM_ID`), an address family by ``afi`` under BGP and ``family`` under a VRF, any
+    other by its name, with the fields `NEW_ITEM_FIELDS` names. None when no item of that list
+    can be named so: an interface (`NEVER_INVENTED`), a static route (`NO_STEP_NAMES`), a
+    numbered list's item by a name, or an address family of anything else."""
+    list_key = str(steps[-1]) if steps else ""
+    if list_key in NEVER_INVENTED or list_key in NO_STEP_NAMES:
+        return None
+    if list_key == "address_families":
+        owner = _owner(steps)
+        if owner is None:
+            return None
+        ident = {"afi" if owner == "bgp" else "family": str(key)}
+    elif list_key in NEW_ITEM_ID:
+        field, kind = NEW_ITEM_ID[list_key]
+        if not str(key).isdigit():
+            return None
+        ident = {field: kind(key)}
+    else:
+        ident = {"name": str(key)}
+    return dict(ident, **_fields(steps))
+
+
+def _owner(steps: list):
+    """"bgp" or "vrfs" for an address family list at *steps*; None for any other owner."""
+    if len(steps) >= 2 and steps[-2] == "bgp":
+        return "bgp"
+    if len(steps) >= 3 and steps[-3] == "vrfs":
+        return "vrfs"
+    return None
+
+
+def _fields(steps: list) -> dict:
+    """`NEW_ITEM_FIELDS`' empty fields for the list at *steps*, a fresh copy."""
+    list_key = str(steps[-1]) if steps else ""
+    shape = (_owner(steps), list_key) if list_key == "address_families" else list_key
+    return copy.deepcopy(NEW_ITEM_FIELDS.get(shape, {}))
+
+
+def _identity(item: dict, key) -> dict:
+    """The fields of *item* that answer to the step *key* (`ITEM_KEYS`'), kept when the item
+    is set whole."""
+    return {k: item[k] for k in ITEM_KEYS
+            if k in item and item[k] is not None and str(item[k]) == str(key)}
 
 
 def set_path(doc, path, value) -> bool:
@@ -179,27 +243,27 @@ def set_path(doc, path, value) -> bool:
     `NEW_ITEM_LISTS` as a list, and a named item of any list but `NEVER_INVENTED`'s (C4428):
     an interface nobody wrote is never invented. A path ending at a list item sets that item
     whole (its identifying key kept), adds it when new, or removes it for ABSENT."""
-    node, parent_key = doc, ""
-    for key in path[:-1]:
+    node = doc
+    for depth, key in enumerate(path[:-1]):
         if isinstance(node, dict):
             if key not in node:
                 node[key] = [] if key in NEW_ITEM_LISTS else {}
-            node, parent_key = node[key], key
+            node = node[key]
         elif isinstance(node, list):
             found = list_item(node, key)
             if found is None:
-                if parent_key in NEVER_INVENTED or any(
+                found = _new_item(path[:depth], key)
+                if found is None or any(
                         isinstance(x, dict) and str(x.get(k)) == str(key)
                         for x in node for k in ITEM_KEYS if k in x):
-                    return False                 # never invented, or ambiguous
-                found = _new_item(parent_key, key)
+                    return False                 # no such item can be made, or ambiguous
                 node.append(found)
-            node, parent_key = found, key
+            node = found
         else:
             return False
     leaf = path[-1]
     if isinstance(node, list):
-        return _set_item(node, parent_key, leaf, value)
+        return _set_item(node, path[:-1], leaf, value)
     if not isinstance(node, dict):
         return False
     if _is_absent(value):
@@ -209,10 +273,11 @@ def set_path(doc, path, value) -> bool:
     return True
 
 
-def _set_item(items: list, parent_key: str, key, value) -> bool:
-    """*items*' item named *key* set to *value* whole (C4428): replaced when one item answers
-    to *key*, appended when none does and the list is not `NEVER_INVENTED`'s, removed for
-    ABSENT. *value* is a mapping; its identifying field is *key*'s (added when it gives none)."""
+def _set_item(items: list, steps: list, key, value) -> bool:
+    """*items* (the list at *steps*)' item named *key* set to *value* whole (C4428): replaced
+    when one item answers to *key*, its identifying field kept; appended when none does and
+    `_new_item` can make one (C4450); removed for ABSENT. *value* is a mapping; a field it
+    gives overrides the identifying one."""
     found = list_item(items, key)
     if _is_absent(value):
         if found is not None:
@@ -220,15 +285,15 @@ def _set_item(items: list, parent_key: str, key, value) -> bool:
         return True
     if not isinstance(value, dict):
         return False
-    item = dict(_new_item(parent_key, key), **value)
     if found is not None:
-        items[items.index(found)] = item
+        items[items.index(found)] = {**_fields(steps), **_identity(found, key), **value}
         return True
-    if parent_key in NEVER_INVENTED or any(
+    new = _new_item(steps, key)
+    if new is None or any(
             isinstance(x, dict) and str(x.get(k)) == str(key)
             for x in items for k in ITEM_KEYS if k in x):
         return False
-    items.append(item)
+    items.append(dict(new, **value))
     return True
 
 
