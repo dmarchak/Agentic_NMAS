@@ -106,10 +106,11 @@ def function_hash(source, qualname: str) -> str:
 
 def failing_tests(text: str) -> list:
     """The test ids a pytest run's short summary names as FAILED or ERROR, in its order, each
-    once (the reason after " - " left off)."""
+    once (the reason after " - " left off). An id is a test file's, its node after `::`; a
+    captured log record (`ERROR    modules.x:x.py:12 ...`, its level padded) is none (C4481)."""
     out = []
     for raw in re.split(r"[\r\n]+", _ANSI.sub("", text or "")):
-        m = re.match(r"^(?:FAILED|ERROR) (.+?)(?: - .*)?$", raw.strip())
+        m = re.match(r"^(?:FAILED|ERROR) (\S+?\.py(?:::.+?)?)(?: - .*)?$", raw.strip())
         if m and m.group(1) not in out:
             out.append(m.group(1))
     return out

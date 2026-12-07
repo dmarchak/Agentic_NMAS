@@ -5302,6 +5302,43 @@ Mode B can remove a line only in a shape measured exact on that platform. That u
 - C178's real-device outcome: it is awaiting the operator's capture and C117's run, so no result exists yet.
 - Whether the first capture commit's 24 added files include the README: this was not separated, so "81 captures plus README" is taken from the directory at HEAD.
 
+### Side campaign — Restore intent's first live runs: five runs to a restore on IOS
+
+*Written 2026-12-07, the turn the fifth run restored the switch.*
+
+**1. What it was**
+
+Restore intent (RESTORE_OR_KEEP_DESIGN item 2, C4469) replaces a device's whole configuration by its rendered intent with `configure replace`, on the device's own timer. It was built, reviewed and hand-checked without touching a device [7f867f2c, 05715fb8, 4a05883e, f413cb92]. The campaign ran it on the switch s1 (vIOS-L2) from a harness in planned windows until it restored, fixing what each run showed before the next.
+
+**2. How it was done**
+
+- `scripts/nmas-restore-run` printed the preview and ran the operation, the device first at its intent, so any difference a run left was the file's, not the device's [3f642c8d].
+- Each run was read from its record and the replace's own answer, counts and names only; a run that did not restore was a register row, fixed with controls, reviewed where it changed the device-write path, gated and deployed before the next.
+
+**3. Issues encountered**
+
+- **Run 1 (21:19 UTC), C4473.** The switch writes its flash in silence after the filename's answer; a 2 s quiet read cut the copy off, so the run stopped at the rollback file with nothing replaced [C4473 row].
+- **Run 2 (22:10 UTC), C4474 and C4475.** "%The input file is not a valid config file": a file not led by the `version` line the device prints is refused whole [C4474, C4475 rows].
+- **Run 3 (23:18 UTC), C4476 to C4478.** Five passes never converged and IOS aborted the rollback, which Mercury read as a failure needing rollback (C4476). Each pass removed the boot markers the device prints and cannot remove, and swapped its unnumbered ACL entries for the file's numbered ones (C4477); the first pass removed its three banners, which intent cannot hold and the comparison never sees (C4478).
+- **Run 4 (01:40 UTC).** The markers and ACLs converged; the banners failed to apply in every pass from the printed `^C` delimiter. The switch's own archive copy, read with `more /binary`, holds the byte 0x03 for each delimiter.
+- The reviews: C4477's two found H1 (device numbers reordering evaluation), M1, H-a, M-a, M-b and L-a, L-b; C4478's a HIGH (a banner cut at a bare `!`); the delimiter change's a MEDIUM (the preview's kept names lost).
+
+**4. How they were resolved**
+
+- C4473: the copy's answer read until the prompt returns [f60e7c86].
+- C4474, C4475: the file led by the device's version line, a refused replace read as Not restored [4ff5437a]; C4476: an aborted replace read as refused [38f0f06a].
+- C4477: the file in the device's own forms, where intent and the device agree (version line, boot markers, each access list numbered as the device numbers it, in intent's order) [c9d0b4a2].
+- C4478: what the device holds and intent cannot is kept as it holds it, and the preview names it [92bc4d11].
+- The banners: each kept banner's delimiter given as 0x03, shown as `^C` [012928e8].
+- **Run 5 (02:20 UTC): RESTORED.** At intent on a new session, the timer confirmed, both files removed; "Total number of passes: 0"; the new saved config equal to the committed golden (receipt 7ddb77bab9234f25).
+
+**5. Numbers**
+
+- **Commits.** Rule: `git log -E --grep='C44(69|73|74|75|76|77|78)'` from the harness fix on: 7 (3f642c8d, f60e7c86, 4ff5437a, 38f0f06a, c9d0b4a2, 92bc4d11, 012928e8) [git].
+- **Elapsed.** Run 1 at 2026-12-06 21:19 UTC to run 5 at 2026-12-07 02:20 UTC: 5 h 1 min, five runs, 51, 68, 142 and 40 minutes apart (run 3's three findings took three deploys) [run records; deploy times].
+- **Findings.** C4473 to C4480: six fixed (C4473 to C4478), two registered C (C4479, C4480).
+- **Still open.** The IOS-XE router's run (numbered entries, remarks) waits on its archive, which waits on the operator's first Approve (C4470); Keep device… and the incident card's buttons (items 3 and 4).
+
 ## Part IV. Across the stages
 
 Collected from what the project already records, with citations in brackets. "CLAUDE.md" means its "Things to Keep in Mind" unless another section is named; "NOTES" is NSOT_WRITEUP_NOTES.md, "S7" NSOT_STAGE7_PLAN.md, "PLAN" NSOT_PLAN.md; register rows are cited by ID. *Backfilled 2026-09-29; kept current as stages close.*

@@ -1860,6 +1860,14 @@ class TestTestsThatFailInTheCopy:
                 "ERROR tests/test_b.py::test_y\nFAILED tests/test_a.py::test_x[a b]\n")
         assert M.failing_tests(text) == ["tests/test_a.py::test_x[a b]", "tests/test_b.py::test_y"]
 
+    def test_a_logged_error_line_is_never_read_as_a_test(self):
+        """C4481: night #124 set aside a captured log line as a failing test (pytest prints a
+        log record's level first, padded): only a test file's id is one."""
+        text = ("ERROR    modules.connection:connection.py:13540 Connection to 192.0.2.13 failed\n"
+                "FAILED tests/test_a.py::test_x - FileNotFoundError: x\n"
+                "ERROR tests/test_c.py - ImportError: y\n")
+        assert M.failing_tests(text) == ["tests/test_a.py::test_x", "tests/test_c.py"]
+
     def test_each_is_deselected_among_mutmuts_pytest_arguments(self):
         cfg = ("[mutmut]\nsource_paths =\n    modules/x.py\npytest_add_cli_args =\n    -p\n"
                "    no:cacheprovider\npytest_add_cli_args_test_selection =\n    tests/test_x.py\n")

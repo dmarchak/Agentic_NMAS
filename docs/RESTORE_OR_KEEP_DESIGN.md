@@ -347,6 +347,13 @@ would send.
       are, the hash taken over those bytes. Whether the banners converge is measured by the
       fifth run.
 
+      **Measured by the fifth run (2026-12-07 02:20 UTC, 012928e8, fingerprint
+      20890c1dbcc5c817, receipt 7ddb77bab9234f25): RESTORED.** At intent on a new session,
+      the timer confirmed, both files removed; the replace's answer read "Total number of
+      passes: 0" with nothing failing to apply, and the switch's new saved config equalled its
+      committed golden, its three banners in it. Restore intent works end to end on IOS; the
+      IOS-XE router's run (numbered entries and remarks) waits on its archive.
+
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a
       `configure confirm` that kept the rejected configuration and cancelled the device's own
