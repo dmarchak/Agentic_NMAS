@@ -16,6 +16,7 @@ alone decides, and the writer says so."""
 
 import logging
 import os
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ def _read_doc(path: str) -> dict:
 
     try:
         with open(path, encoding="utf-8") as fh:
-            return yaml.safe_load(fh) or {}
+            return yaml_load.safe_load(fh) or {}
     except FileNotFoundError:
         return {}
 

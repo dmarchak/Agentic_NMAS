@@ -28,6 +28,7 @@ import os
 import time
 
 from modules import reader_job
+from modules import yaml_load
 
 NAME = "coverage-reporting"
 INTERVAL_SECONDS = 60
@@ -181,12 +182,11 @@ def windows() -> dict:
     """``{device: {window, basis}}``: the heartbeat window each device's ALERT uses, from
     the rules Grafana loads, so Coverage and the alert never disagree. Unreadable is said;
     absent is an empty map (the period's own window applies)."""
-    import yaml
 
     from modules import heartbeat_windows as HW
     try:
         with open(HW.INSTALLED, encoding="utf-8") as fh:
-            doc = yaml.safe_load(fh) or {}
+            doc = yaml_load.safe_load(fh) or {}
     except FileNotFoundError:
         return {}
     got = HW._script().installed(doc)

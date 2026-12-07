@@ -24,6 +24,7 @@ import difflib
 import logging
 import os
 import re
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ def validate(hostname: str, text: str, list_name: str = "") -> dict:
 
     # 1. Parse. A mark gives line and column; without one the error is still reported.
     try:
-        parsed = yaml.safe_load(text) or {}
+        parsed = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         return refuse("yaml", getattr(exc, "problem", None) or str(exc),

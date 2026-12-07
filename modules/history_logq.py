@@ -36,6 +36,7 @@ from modules.history_ask import (REMEMBER, alternation, duration_words, literal,
                                  parse_duration, string)
 from modules.history_ask import iso as _iso, matcher as _matcher  # noqa: F401
 from modules.history_ask import utc as _utc, when as _when  # noqa: F401
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -234,7 +235,7 @@ def limits(list_name: str, client=None, now: float = None) -> dict:
         out["error"] = f"Loki's /config could not be read: {r.get('error')}"
         return out                                     # not remembered: asked again next time
     try:
-        lc = (yaml.safe_load(r["response"].text) or {}).get("limits_config") or {}
+        lc = (yaml_load.safe_load(r["response"].text) or {}).get("limits_config") or {}
     except (yaml.YAMLError, AttributeError) as exc:
         out["error"] = f"Loki's /config could not be read: {exc}"
         return out

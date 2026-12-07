@@ -40,6 +40,7 @@ vendor: the files do.
 
 import os
 import re
+from modules import yaml_load
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profiles")
 #: The OpenFlow versions a profile may name.
@@ -73,11 +74,10 @@ def names() -> list:
 
 
 def load(name: str) -> dict:
-    import yaml
     if name not in names():
         raise Refused(f"no platform profile is named {name!r}: {', '.join(names())}")
     with open(os.path.join(HERE, f"{name}.yml"), encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
+        return yaml_load.safe_load(fh) or {}
 
 
 def parse_os(text) -> tuple:

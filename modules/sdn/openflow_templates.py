@@ -63,6 +63,7 @@ import hashlib
 import logging
 import os
 import re
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ def sha256(name: str) -> str:
 
 def load(name: str) -> dict:
     import yaml
-    doc = yaml.safe_load(_text(name)) or {}
+    doc = yaml_load.safe_load(_text(name)) or {}
     doc.setdefault("lines", [])
     doc.setdefault("citations", {})
     return doc
@@ -527,7 +528,7 @@ def confirmation(network: str, name: str):
     if rc != 0:
         return None
     try:
-        doc = yaml.safe_load(text)
+        doc = yaml_load.safe_load(text)
     except yaml.YAMLError:
         return None
     return doc if isinstance(doc, dict) else None

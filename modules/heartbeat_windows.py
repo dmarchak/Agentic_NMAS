@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import time
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -100,7 +101,6 @@ def plan(H=None, installed_path: str = "") -> dict:
     """The preview: ``{"rows", "restarts", "fingerprint", "text", "uid",
     "heartbeat", "not_expected", "changes"}``. Raises Refused for what the
     script calls UNPROVEN (no Loki, a failed read, no datasource UID)."""
-    import yaml
 
     from modules.fanout import Failed, read_each
 
@@ -119,7 +119,7 @@ def plan(H=None, installed_path: str = "") -> dict:
     installed = {}
     if installed_text:
         try:
-            installed = H.installed(yaml.safe_load(installed_text) or {})
+            installed = H.installed(yaml_load.safe_load(installed_text) or {})
         except Exception as exc:                          # noqa: BLE001
             raise Refused(f"the installed rules ({installed_path}) cannot be read: {exc}") from exc
     # The datasource the rules query: the one the installed rules already
@@ -212,10 +212,9 @@ def _picked_text(fresh: dict, picked: list, H) -> str:
     INSTALLED rule as Grafana runs it now (byte for byte through the YAML), and no rule for a
     device the generator no longer measures (retired, or no longer told to heartbeat), as the
     whole-file write drops it. A device neither picked nor installed gets no rule."""
-    import yaml
 
-    new_doc = yaml.safe_load(fresh["text"]) or {}
-    old_doc = yaml.safe_load(fresh.get("installed_text") or "") or {}
+    new_doc = yaml_load.safe_load(fresh["text"]) or {}
+    old_doc = yaml_load.safe_load(fresh.get("installed_text") or "") or {}
 
     def by_device(doc):
         return {r.get("labels", {}).get("device"): r
@@ -246,11 +245,10 @@ def host_step(written_path: str, installed_path: str = "") -> str:
 def _write_deletes(text: str, written_path: str, installed_path: str, live=...) -> dict:
     """Write the delete file beside *written_path* for the rules *text* no longer generates
     (`grafana_rule_deletes`, C1419). ``{"uids", "path", "said"}``."""
-    import yaml
 
     from modules import grafana_rule_deletes as GD
 
-    got = GD.plan(yaml.safe_load(text) or {}, UID_PREFIX, installed_path, live=live)
+    got = GD.plan(yaml_load.safe_load(text) or {}, UID_PREFIX, installed_path, live=live)
     return {"uids": got["uids"], "path": GD.write(written_path, got["uids"]),
             "said": got["said"]}
 
@@ -331,7 +329,6 @@ def drop_plan(hostname: str, H=None, written_path: str = "", installed_path: str
     file is the work), ``none``, ``last`` (it is the only rule: a file with no rules alerts
     on nothing and is never written), ``absent`` (neither file is here) or ``unreadable``.
     *live* (tests) replaces the read of Grafana's own rules: a set, or None."""
-    import yaml
 
     H = H or _script()
     written_path = written_path or H.OUT
@@ -345,7 +342,7 @@ def drop_plan(hostname: str, H=None, written_path: str = "", installed_path: str
         return out
     out["source"] = source
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
         rules = H.installed(doc)
     except Exception as exc:                          # noqa: BLE001 - said as unreadable
         return dict(out, state="unreadable", error=f"{source}: {type(exc).__name__}: {exc}")

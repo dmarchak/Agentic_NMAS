@@ -42,6 +42,7 @@ import json
 import logging
 
 import yaml
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -164,7 +165,7 @@ def sections(text: str) -> dict:
     (a table's each ``{"cells": [...]}``), ``count`` and ``empty``. The top-level scalars are
     the first section, ``device``; empty sections come last."""
     try:
-        doc = yaml.safe_load(text or "")
+        doc = yaml_load.safe_load(text or "")
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f" at line {mark.line + 1}" if mark is not None else ""

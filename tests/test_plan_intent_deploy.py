@@ -471,3 +471,39 @@ class TestTheIncidentsFix:
     def test_two_changes_to_one_device_in_one_plan_are_refused(self, scoped):
         got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(RENAME), edit(V4)))
         assert not got["ok"] and "one intent change per device" in got["refused"]
+
+
+class TestAListIsDrawnAsASequence:
+    """C4451 (the independent review of 2026-12-02): the card's diff compared a list's items
+    by membership, so an ACL's two entries swapped, or an entry added again, drew as "2 lines
+    unchanged" and the person approved what read as nothing. A list is drawn as a sequence."""
+
+    ACL = ["10 permit ip 192.0.2.0 0.0.0.255 any", "20 deny ip any any"]
+
+    def test_two_entries_swapped_are_drawn_as_a_change(self):
+        lines = E._change_lines([{"path": ["acls", "MGMT", "entries"], "before": self.ACL,
+                                  "after": self.ACL[::-1]}])
+        assert lines[0] == ("@", "acls.MGMT.entries")
+        assert [s for s, _t in lines[1:]].count("-") == 1, lines
+        assert [s for s, _t in lines[1:]].count("+") == 1, lines
+        assert (" ", "1 line unchanged") in lines and (" ", "2 lines unchanged") not in lines
+
+    def test_an_entry_added_again_is_drawn_as_added(self):
+        lines = E._change_lines([{"path": ["acls", "MGMT", "entries"], "before": self.ACL,
+                                  "after": self.ACL + [self.ACL[1]]}])
+        assert lines == [("@", "acls.MGMT.entries"), ("+", self.ACL[1]),
+                         (" ", "2 lines unchanged")]
+
+    def test_an_entry_inserted_between_is_drawn_where_it_goes(self):
+        mid = "15 permit ip 198.51.100.0 0.0.0.255 any"
+        lines = E._change_lines([{"path": ["acls", "MGMT", "entries"], "before": self.ACL,
+                                  "after": [self.ACL[0], mid, self.ACL[1]]}])
+        assert lines == [("@", "acls.MGMT.entries"), ("+", mid), (" ", "2 lines unchanged")]
+
+    def test_an_ipv6_entry_replaced_is_drawn_removed_then_added(self):
+        old = ["10 permit ipv6 2001:db8::/32 any", "20 deny ipv6 any any"]
+        new = ["10 permit ipv6 2001:db8:1::/48 any", "20 deny ipv6 any any"]
+        lines = E._change_lines([{"path": ["acls", "V6", "entries"], "before": old,
+                                  "after": new}])
+        assert lines == [("@", "acls.V6.entries"), ("-", old[0]), ("+", new[0]),
+                         (" ", "1 line unchanged")]

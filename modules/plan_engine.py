@@ -59,6 +59,7 @@ import time
 from dataclasses import dataclass
 
 from modules.heal.catalog import Param, kind_of, listed, said
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -1035,7 +1036,7 @@ def changes_of(value) -> tuple:
     if isinstance(value, str):
         import yaml
         try:
-            value = yaml.safe_load(value)
+            value = yaml_load.safe_load(value)
         except yaml.YAMLError as exc:
             mark = getattr(exc, "problem_mark", None)
             return None, ("YAML that does not parse" + (
@@ -1165,7 +1166,15 @@ def _change_lines(changes: list) -> list:
     DHCP's previews draw (`op-diff`). Per change, its path (``@``); for a list, each item
     removed (``-``) and added (``+``) in order, and how many stay (`` ``); for any other value,
     the old (``-``, none when absent) and the new (``+``, none when removed). Masked by the
-    caller. Reads nothing."""
+    caller. Reads nothing.
+
+    A list is compared as a sequence (C4451): an ACL's entries swapped, or an item added
+    again, is a change its card must show, and comparing by membership drew both as "2
+    lines unchanged", an approval of what reads as nothing. A list whose order means
+    nothing then shows a reorder as a line removed and added again: more than it changes,
+    never less."""
+    from difflib import SequenceMatcher
+
     from modules.nsot import bulk_intent as B
 
     out = []
@@ -1177,9 +1186,14 @@ def _change_lines(changes: list) -> list:
             new = [] if B._is_absent(after) else list(after or [])     # noqa: SLF001
             keys_new = [_one_line(i) for i in new]
             keys_old = [_one_line(i) for i in old]
-            out += [("-", k) for k in keys_old if k not in keys_new]
-            out += [("+", k) for k in keys_new if k not in keys_old]
-            kept = sum(1 for k in keys_new if k in keys_old)
+            kept = 0
+            for op, i1, i2, j1, j2 in SequenceMatcher(None, keys_old, keys_new,
+                                                      autojunk=False).get_opcodes():
+                if op == "equal":
+                    kept += i2 - i1
+                    continue
+                out += [("-", k) for k in keys_old[i1:i2]]
+                out += [("+", k) for k in keys_new[j1:j2]]
             if kept:
                 out.append((" ", f"{kept} line{'s' if kept != 1 else ''} unchanged"))
             continue

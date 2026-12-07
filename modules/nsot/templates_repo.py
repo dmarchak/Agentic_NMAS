@@ -32,6 +32,7 @@ keeps finding.
 import logging
 import os
 import shutil
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -240,7 +241,7 @@ def load_bindings(repo: str) -> dict:
         return {k: dict(v) for k, v in DEFAULT_BINDINGS.items()}
     try:
         with open(path, encoding="utf-8") as fh:
-            data = yaml.safe_load(fh) or {}
+            data = yaml_load.safe_load(fh) or {}
         if not isinstance(data, dict):
             raise ValueError("not a mapping")
     except Exception as exc:                  # noqa: BLE001

@@ -45,6 +45,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -312,13 +313,12 @@ def builtin() -> dict:
     its file named for its key), parsed once. A file that does not parse raises: a shipped
     template is held by the tests."""
     if not _BUILTIN:
-        import yaml
 
         for name in sorted(os.listdir(BUILTIN_DIR)):
             if not name.endswith(".yml"):
                 continue
             with open(os.path.join(BUILTIN_DIR, name), encoding="utf-8") as fh:
-                t = parse(yaml.safe_load(fh))
+                t = parse(yaml_load.safe_load(fh))
             if f"{t.key}.yml" != name:
                 raise Refused("template", f"{name} holds the plan {t.key}")
             _BUILTIN[t.key] = t

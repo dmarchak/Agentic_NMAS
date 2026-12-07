@@ -13,6 +13,7 @@ import logging
 import os
 
 from modules.nsot import repo as _repo
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -273,7 +274,6 @@ def baseline_credential_gaps(repo: str, ref: str, list_name: str,
     (C79, unless its line is authorised with a stated reason). With both in
     place ``silent`` is empty, and tests assert it on real fleet configs.
     """
-    import yaml
 
     from modules.nsot.repo import git
 
@@ -304,7 +304,7 @@ def baseline_credential_gaps(repo: str, ref: str, list_name: str,
         if rc != 0 or not (text or "").strip():
             continue
         try:
-            intent = yaml.safe_load(text) or {}
+            intent = yaml_load.safe_load(text) or {}
         except Exception:                      # noqa: BLE001
             continue
         from modules.nsot.hostvars import named_refs, stored_value

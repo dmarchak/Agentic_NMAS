@@ -34,6 +34,7 @@ import threading
 import time
 
 from modules.list_settings import DEFAULT_LIST
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -264,9 +265,8 @@ def seconds(duration: str, default: float = 60.0) -> float:
 def loaded_jobs(config_yaml: str) -> dict:
     """The LOADED config's scrape jobs: ``{job: {snmp, files, static, interval}}``.
     *files* are the basenames its `file_sd_configs` read."""
-    import yaml
 
-    doc = yaml.safe_load(config_yaml or "") or {}
+    doc = yaml_load.safe_load(config_yaml or "") or {}
     default = seconds((doc.get("global") or {}).get("scrape_interval"), 60.0)
     out = {}
     for job in doc.get("scrape_configs") or []:

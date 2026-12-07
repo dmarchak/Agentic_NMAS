@@ -44,6 +44,7 @@ grow with the fleet; each carries Prometheus's own evaluation bound (`QUERY_TIME
 client's own wait, so Prometheus stops evaluating a question Mercury has stopped waiting for).
 """
 import logging
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -176,13 +177,12 @@ def timeouts(prom) -> tuple:
     """``({job: {"interval_s", "timeout_s"}}, error)`` from Prometheus's configuration as it is
     now (`status/config`): each job's own, else the global's. Thanos Query serves no
     configuration: then ``({}, why)``, and each job says its timeout is not known."""
-    import yaml
 
     r = prom._get("api/v1/status/config")                # noqa: SLF001 (the client's one GET)
     if not r.get("ok"):
         return {}, f"Prometheus's configuration could not be read ({r.get('error')})"
     try:
-        doc = yaml.safe_load(((r["response"].json() or {}).get("data") or {}).get("yaml")
+        doc = yaml_load.safe_load(((r["response"].json() or {}).get("data") or {}).get("yaml")
                              or "") or {}
     except Exception as exc:                          # noqa: BLE001 (said, never raised)
         return {}, f"Prometheus's configuration could not be read ({type(exc).__name__})"

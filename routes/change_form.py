@@ -6,6 +6,7 @@ the N ticked… replaced it (board FC phase 2 (f3), PHASE8_PLAN 22.2), unchanged
 """
 
 from flask import request
+from modules import yaml_load
 
 #: The form's rows: a new form draws this many, and Add a setting one more, up to MAX_ROWS.
 ROWS, MAX_ROWS = 1, 12
@@ -35,13 +36,12 @@ def rows_sent() -> list:
 def value_of(text: str):
     """A typed value: ``(absent)`` is the absent marker; anything else is YAML, so ``514`` is
     a number, ``true`` a boolean and ``{a: 1}`` a mapping, as the intent file holds them."""
-    import yaml
 
     from modules.nsot.bulk_intent import ABSENT
 
     if text == ABSENT_WORD:
         return dict(ABSENT)
-    return yaml.safe_load(text)
+    return yaml_load.safe_load(text)
 
 
 def steps_of(rows: list) -> tuple:

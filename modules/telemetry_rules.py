@@ -15,6 +15,7 @@ import hashlib
 import logging
 import os
 import re
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +74,6 @@ def drop_plan(hostname: str, T=None, written_path: str = "", installed_path: str
     file's only rules: the generator never writes an empty population, so neither does this),
     ``absent`` (neither file is here) or ``unreadable``. *live* (tests) replaces the read of
     Grafana's own rules: a set, or None."""
-    import yaml
 
     T = T or _script()
     written_path = written_path or T.OUT
@@ -87,7 +87,7 @@ def drop_plan(hostname: str, T=None, written_path: str = "", installed_path: str
         return out
     out["source"] = source
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
         rules = [r for g in doc.get("groups") or [] for r in g.get("rules") or []]
     except Exception as exc:                          # noqa: BLE001 - said as unreadable
         return dict(out, state="unreadable", error=f"{source}: {type(exc).__name__}: {exc}")
@@ -118,7 +118,6 @@ def drop_device(hostname: str, fingerprint: str, *, T=None, written_path: str = 
     and refused when it moved, written where the generator writes (never the installed file,
     which is root's), with the delete file beside it. ``{"ok", "error", "path", "deletes",
     "deletes_said", "host_step"}``."""
-    import yaml
 
     from modules import grafana_rule_deletes as GD
     from modules.filestore import write_atomic
@@ -134,7 +133,7 @@ def drop_device(hostname: str, fingerprint: str, *, T=None, written_path: str = 
     os.makedirs(os.path.dirname(got["written_path"]), exist_ok=True)
     write_atomic(got["written_path"], got["text"])
     # What Grafana or the installed file holds, never a rule only ever written (C1419).
-    plan = GD.plan(yaml.safe_load(got["text"]) or {}, UID_PREFIX, got["installed_path"])
+    plan = GD.plan(yaml_load.safe_load(got["text"]) or {}, UID_PREFIX, got["installed_path"])
     return {"ok": True, "error": "", "path": got["written_path"],
             "deletes": plan["uids"], "delete_path": GD.write(got["written_path"], plan["uids"]),
             "deletes_said": plan["said"], "host_step": got["host_step"]}

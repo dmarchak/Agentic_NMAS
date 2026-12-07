@@ -33,6 +33,7 @@ import time
 import yaml
 
 from modules import reader_job
+from modules import yaml_load
 
 NAME = "scheduled-jobs"
 INTERVAL_SECONDS = 1800
@@ -171,7 +172,7 @@ def scheduled_workflows(root: str = ROOT) -> list:
         name = os.path.basename(path)
         try:
             with open(path, encoding="utf-8") as fh:
-                doc = yaml.safe_load(fh) or {}
+                doc = yaml_load.safe_load(fh) or {}
         except (OSError, yaml.YAMLError) as exc:
             found.append({"file": name, "error": f"{type(exc).__name__}: {exc}"})
             continue

@@ -148,13 +148,14 @@ def to_yaml(host_vars: dict) -> str:
 #: values, about 8x faster on the repository's own YAML; every Needs attention read parsed
 #: each device's intent with the pure-Python one, half the computation), else PyYAML's own.
 def _safe_loader():
-    import yaml
-    return getattr(yaml, "CSafeLoader", None) or yaml.SafeLoader
+    """libyaml's safe loader where installed (`yaml_load.loader`)."""
+    from modules import yaml_load
+    return yaml_load.loader()
 
 
 def from_yaml(text: str) -> dict:
-    import yaml
-    return yaml.load(text, Loader=_safe_loader()) or {}  # noqa: S506 (a safe loader, always)
+    from modules import yaml_load
+    return yaml_load.safe_load(text) or {}
 
 
 # ---------------------------------------------------------------------------

@@ -62,6 +62,7 @@ pre-commit scope decides whether a commit caused it.
 import logging
 import os
 import re
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -190,7 +191,7 @@ def _check_intent(run: _Run, rel: str) -> dict:
         run.add("yaml", "fail", "the file could not be read as UTF-8 text", rel, device=device)
         return None
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         line, why = _yaml_error(exc)
         run.add("yaml", "fail", f"not YAML: {why}", rel, line, device=device)
@@ -262,7 +263,7 @@ def _check_golden(run: _Run, rel: str) -> None:
 def _parsed_or_none(text: str):
     import yaml
     try:
-        doc = yaml.safe_load(text)
+        doc = yaml_load.safe_load(text)
     except yaml.YAMLError:
         return None
     return doc if isinstance(doc, dict) else None
@@ -279,7 +280,7 @@ def _check_profile(run: _Run):
     if text is None:
         return None
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         line, why = _yaml_error(exc)
         run.add("yaml", "fail", f"not YAML: {why}", rel, line)
@@ -312,7 +313,7 @@ def _check_dhcp(run: _Run, rel: str) -> None:
         run.add("yaml", "fail", "the file could not be read as UTF-8 text", rel)
         return
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         line, why = _yaml_error(exc)
         run.add("yaml", "fail", f"not YAML: {why}", rel, line)
@@ -790,7 +791,7 @@ def _quiet_profile(repo: str):
     if text is None:
         return None
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError:
         return False
     return False if profile.problems(doc) else doc

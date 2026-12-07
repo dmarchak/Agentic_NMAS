@@ -44,6 +44,7 @@ import time
 from modules import history_ask
 from modules.history_ask import (REMEMBER, duration_words, iso, matcher, parse_duration,
                                  string, utc)
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -378,7 +379,7 @@ def limits(list_name: str, client, now: float) -> dict:
     if not err:
         import yaml
         try:
-            doc = yaml.safe_load((conf or {}).get("yaml") or "") or {}
+            doc = yaml_load.safe_load((conf or {}).get("yaml") or "") or {}
         except yaml.YAMLError:
             doc = {}
         default = parse_duration(((doc.get("global") or {}).get("scrape_interval")) or "1m")

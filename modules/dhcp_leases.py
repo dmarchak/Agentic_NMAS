@@ -33,6 +33,7 @@ import ipaddress
 import json
 import logging
 import time
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -320,7 +321,7 @@ def _committed(owner: str) -> list:
     if rc != 0:
         raise Refused(f"{RECORD} is at HEAD and could not be read: {err or rc}")
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         raise Refused(f"{RECORD} at HEAD is not YAML: {exc}") from None
     return list(doc.get("released") or [])

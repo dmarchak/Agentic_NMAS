@@ -37,6 +37,7 @@ _FILE = re.compile(r"^(network|(site|role|tag)-([a-z0-9][a-z0-9_-]*))\.yml$")
 
 
 from modules.nsot.profile import ProfileRefused
+from modules import yaml_load
 
 
 class LayersRefused(ProfileRefused):
@@ -257,7 +258,7 @@ def _committed_layers(repo: str, ref: str) -> list:
         if rc != 0:
             raise LayersRefused(f"{path} could not be read at {ref}: {err or rc}")
         try:
-            doc = yaml.safe_load(text) or {}
+            doc = yaml_load.safe_load(text) or {}
         except yaml.YAMLError as exc:
             raise LayersRefused(f"{path} is not YAML: {exc}") from exc
         rank = "network" if m.group(1) == "network" else m.group(2)

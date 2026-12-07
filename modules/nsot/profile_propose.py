@@ -38,6 +38,7 @@ import hashlib
 import json
 import logging
 import os
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -175,7 +176,7 @@ def exporter_community(path: str, auth: str) -> tuple:
     if not m:
         return "", f"{path} has no auths section"
     try:
-        auths = (yaml.safe_load("auths:\n" + m.group(1)) or {}).get("auths") or {}
+        auths = (yaml_load.safe_load("auths:\n" + m.group(1)) or {}).get("auths") or {}
     except yaml.YAMLError as exc:
         return "", f"{path}'s auths section does not parse ({type(exc).__name__})"
     entry = auths.get(auth)

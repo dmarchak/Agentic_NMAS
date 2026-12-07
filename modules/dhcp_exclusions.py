@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import time
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def read_committed(list_name: str) -> dict:
     if rc != 0:
         raise Refused(f"{RECORD} is at HEAD and could not be read: {err or rc}")
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_load.safe_load(text) or {}
     except yaml.YAMLError as exc:
         raise Refused(f"{RECORD} at HEAD is not YAML: {exc}") from None
     if not isinstance(doc.get("exclusions", []), list) or not isinstance(doc.get("pools", {}),

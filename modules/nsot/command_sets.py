@@ -12,6 +12,7 @@ skipped in silence.
 import logging
 import os
 import re
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def committed(list_name: str) -> dict:
             bad.append((rel, f"could not be read: {err.strip()[:120]}"))
             continue
         try:
-            doc = yaml.safe_load(text)
+            doc = yaml_load.safe_load(text)
         except yaml.YAMLError as exc:
             bad.append((rel, f"is not YAML: {exc}"[:160]))
             continue

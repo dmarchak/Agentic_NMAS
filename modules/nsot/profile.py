@@ -47,6 +47,7 @@ is inherited, and `strip_inherited()` drops it (one owner): Keep device calls it
 
 import copy
 import logging
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -361,7 +362,7 @@ def read_committed(repo: str):
     rc, text, err = R.git_raw(repo, "show", f"HEAD:{PROFILE_REL}")
     if rc != 0:
         raise ProfileRefused(f"{PROFILE_REL} is at HEAD and could not be read: {err or rc}")
-    doc = yaml.safe_load(text) or {}
+    doc = yaml_load.safe_load(text) or {}
     bad = problems(doc)
     if bad:
         raise ProfileRefused(f"{PROFILE_REL} at HEAD is not a profile: " + "; ".join(bad))
@@ -407,7 +408,7 @@ def read_at(repo: str, ref: str):
     rc, text, err = R.git_raw(repo, "show", f"{ref}:{PROFILE_REL}")
     if rc != 0:
         raise ProfileRefused(f"{PROFILE_REL} could not be read at {ref}: {err or rc}")
-    doc = yaml.safe_load(text) or {}
+    doc = yaml_load.safe_load(text) or {}
     bad = problems(doc)
     if bad:
         raise ProfileRefused(f"{PROFILE_REL} at {ref} is not a profile: " + "; ".join(bad))

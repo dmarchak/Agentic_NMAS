@@ -83,6 +83,7 @@ from enum import Enum
 from modules.ai import calls, gateway
 from modules.ai.needs import Need
 from modules.ai.schemas import StrictModel, register
+from modules import yaml_load
 
 log = logging.getLogger(__name__)
 
@@ -585,7 +586,7 @@ def roles_of(topo: dict = None) -> dict:
     if not (topo or {}).get("sent") or not topo.get("yaml"):
         return {}
     try:
-        devices = (yaml.safe_load(topo["yaml"]) or {}).get("devices") or {}
+        devices = (yaml_load.safe_load(topo["yaml"]) or {}).get("devices") or {}
     except yaml.YAMLError:
         return {}
     return {d["name"]: str(d["role"]) for d in devices.values()
@@ -1078,7 +1079,7 @@ def _topology_yaml(topo: dict, why: bool, source: bool, omitted: list) -> str:
 
     from modules import network_model as NM
 
-    doc = yaml.safe_load(topo["yaml"]) or {}
+    doc = yaml_load.safe_load(topo["yaml"]) or {}
     cov = doc.get("coverage") or {}
     for layer, c in list(cov.items()):
         if isinstance(c, dict):
