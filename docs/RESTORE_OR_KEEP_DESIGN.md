@@ -333,6 +333,20 @@ would send.
       section. The preview names each under What changes. Whether the switch takes its banners
       back from a file in its printed form (`^C`) is measured by the next run.
 
+      **Measured by that run (the fourth, 2026-12-07 01:40 UTC, fingerprint d1b9d4ee27b778f5,
+      receipt 871f99925bf44406; rolled back, equal to before):** the boot markers and the
+      access lists converged; only the banners repeated, IOS listing their text lines as
+      "failed to apply" in each pass. The switch's own archive copy, read with
+      `more /binary`, holds the byte 0x03 for each of its six banner delimiters and no `^C`:
+      a file gives a banner's delimiter as that byte, and `^C` is only how it is printed.
+      **The agent's decision under the Phase 7 mode:** the file gives each kept banner's
+      delimiters as 0x03 (`restore_intent.BANNER_DELIMITER`, `_delimited`); the preview, the
+      record and the file's gates read it as printed (`printed`), the render itself judged
+      strictly printable on its own, so the one byte outside printable ASCII a file can hold
+      is a kept banner's; the responder judges the printed form and serves the bytes as they
+      are, the hash taken over those bytes. Whether the banners converge is measured by the
+      fifth run.
+
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a
       `configure confirm` that kept the rejected configuration and cancelled the device's own

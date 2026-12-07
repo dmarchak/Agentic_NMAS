@@ -338,7 +338,9 @@ def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_
                          "moved since the confirm")
         return out
     from modules.nsot.render_artifact import _unsendable_lines
-    unsendable = _unsendable_lines(text)
+    # C4477: a kept banner's delimiter is IOS's own byte (`restore_intent.BANNER_DELIMITER`);
+    # the file is judged as the device prints it, as the preview judged it.
+    unsendable = _unsendable_lines(restore_intent.printed(text))
     if unsendable:
         # The preview refuses it first (`restore_intent.judge`, "The file is whole"); refused
         # here too, never raised, as the bytes a device's CLI cannot take.

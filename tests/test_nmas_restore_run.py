@@ -124,6 +124,17 @@ class TestThePreview:
         assert all(s in out for s in j["steps"])
         assert f"--apply --confirm {j['fingerprint']}" in out
 
+    def test_the_preview_names_what_the_file_keeps(self, capsys):
+        """C4478: what the file keeps as the device holds it is named, as the page's What
+        changes names it (the switch's preview after C4478 grew 27 lines and named none)."""
+        j = {"ok": True, "host": "s1", "platform": "ios", "list": "Lab", "fingerprint": "f" * 16,
+             "file_name": "flash:mercury-intent-ffff.cfg", "timed": True, "gates": [], "steps": ["read"], "difference": {
+                 "state": "pass", "removes": 0, "adds": 0, "reordered": 0,
+                 "printed_left_out": 0, "file_lines": 9, "lines": [],
+                 "kept": ["banner exec", "banner login"]}}
+        H.show_preview(j)
+        assert "Kept as s1 holds them: banner exec, banner login" in capsys.readouterr().out
+
 
 class TestTheRun:
     def _main(self, monkeypatch, tmp_path, window):

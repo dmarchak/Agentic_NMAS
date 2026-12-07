@@ -325,8 +325,9 @@ def _difference(repo: str, list_name: str, host: str, running: str, platform: st
     left = printed_left_out(running, platform)
     # C4478: what the device holds and intent cannot is out of the comparison; the file keeps
     # it from the device (`_kept`), and the preview names it, so nothing it keeps is unsaid.
+    # Names are printed (`banner exec ^C`): the file is read as printed (C4477, its review).
     kept = [redact.redact_text(h) for h in normalize.excluded_unrenderable(running)
-            if _holds(text, h)]
+            if _holds(printed(text), h)]
     return {"state": got["state"], "adds": got["adds"], "removes": got["removes"],
             "reordered": got["reordered"], "lines": got["lines"], "classes": got["classes"],
             "why": got["why"], "printed_left_out": len(left), "kept": kept,
@@ -445,6 +446,36 @@ def _kept(running: str) -> dict:
     return {"blocks": blocks, "children": children}
 
 
+#: The byte IOS writes a banner's delimiter as in its own files, and prints as `^C`: measured
+#: 2026-12-07 on the switch's own archive copy (`more /binary`: six 0x03 bytes for its three
+#: banners, no `^C`), after its fourth Restore run listed the banners in each of five passes,
+#: their text "failed to apply" from a file that gave the printed `^C` (C4477).
+BANNER_DELIMITER = "\x03"
+
+
+def printed(text: str) -> str:
+    """*text* as a device prints it: each banner delimiter shown as `^C`. What the preview
+    draws, the record keeps and the file's gates judge (the render itself is judged printable
+    on its own, so the one byte outside printable ASCII a file holds is a kept banner's)."""
+    return (text or "").replace(BANNER_DELIMITER, "^C")
+
+
+def _delimited(block: list) -> list:
+    """A kept block's lines as the file gives them: each banner's printed `^C` as IOS's own
+    delimiter byte (`BANNER_DELIMITER`); any other line as it is."""
+    from modules.nsot import normalize as n
+
+    out, in_banner = [], False
+    for line in block:
+        opens = any(line.strip().startswith(p) for p in n._BANNER_OPENERS)
+        if opens or in_banner:
+            out.append(line.replace("^C", BANNER_DELIMITER))
+            in_banner = (opens and line.count("^C") < 2) or (in_banner and "^C" not in line)
+        else:
+            out.append(line)
+    return out
+
+
 def _with_kept(lines: list, kept: dict) -> list:
     """*lines* (the file) with what the device holds and intent cannot (`_kept`), where the file
     lacks it: each run of blocks after the top-level block it followed on the device (its
@@ -453,7 +484,7 @@ def _with_kept(lines: list, kept: dict) -> list:
     there, else straight after the section's header, where the file has that section. A
     section the file does not hold takes its children with it, as intent asks."""
     out = list(lines)
-    have = {ln.rstrip() for ln in out}
+    have = {printed(ln).rstrip() for ln in out}
     for child in kept.get("children") or ():
         if child.get("line") in have:
             continue
@@ -478,7 +509,7 @@ def _with_kept(lines: list, kept: dict) -> list:
                 at += 1
         else:
             at = next((i for i, ln in enumerate(out) if ln.rstrip() == "end"), len(out))
-        out[at:at] = got
+        out[at:at] = _delimited(got)
         have.update(got)
     return out
 
@@ -797,12 +828,13 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     gates.append(_gate("management", "Mercury may change it", "fail" if observe else "pass",
                        observe.removeprefix("REFUSED: ").removesuffix(" Nothing was sent.")
                        if observe else "it is not marked observe-only in NetBox"))
-    unsendable = _unsendable_lines(text)
+    unsendable = _unsendable_lines(rendered.get("text") or "") \
+        or _unsendable_lines(printed(text))
     unclosed = [redact.redact_text(b["lines"][0]) for b in _kept(running)["blocks"]
                 if b.get("unclosed")]
-    if contains_mask(text):
+    if contains_mask(printed(text)):
         gates.append(_gate("mask", "The file is whole", "fail",
-                           refusal_words(text, "restore intent")))
+                           refusal_words(printed(text), "restore intent")))
     elif unclosed:
         # C4478's review, HIGH: a banner the file keeps must end at its delimiter, or IOS reads
         # every line after it as banner text.
@@ -848,7 +880,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     return {"ok": True, "host": host, "list": list_name, "platform": platform,
             "gates": gates, "failing": [g for g in gates if g["state"] == "fail"],
             "at_intent": difference["state"] == "match", "difference": difference,
-            "file": redact.redact_text(text), "file_name": f"{fs}{intent_file}",
+            "file": redact.redact_text(printed(text)), "file_name": f"{fs}{intent_file}",
             "timed": timed,
             "steps": steps(fs, intent_file, before_file, address, timed=timed),
             "fingerprint": key, "bound": _bound(text, running, base, transfer)}

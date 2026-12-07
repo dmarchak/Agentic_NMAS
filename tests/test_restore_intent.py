@@ -370,10 +370,36 @@ class TestAtIntent:
         assert ("ip access-list extended PBR-WEB-OUT\n permit ip 192.0.2.0 0.0.0.255 any\n"
                 "banner exec ^C\nAuthorized access only\n^C\n"
                 "banner incoming ^C\nAuthorized access only\n^C\n"
-                "banner login ^C\nLab device\n^C\n!\nline con 0\n") in got, got
+                "banner login ^C\nLab device\n^C\n!\nline con 0\n") in RI.printed(got), got
         assert got.count("banner login") == 1
         again = RI.in_device_forms(got, RI.device_forms(self.BANNERS))
         assert again == got, "a file already holding them is given them once"
+
+    def test_a_banner_s_delimiter_is_the_device_s_own_byte(self, lab):  # noqa: F811
+        """C4477, the switch's fourth run: from a file giving the printed `^C`, IOS listed the
+        banners in every pass, their text "failed to apply"; its own archive copy holds 0x03
+        for each delimiter and no `^C`. The file gives each kept banner's delimiters as that
+        byte, the preview draws them as `^C`, and the file is still whole."""
+        got = RI.in_device_forms("hostname s1\nend\n", RI.device_forms(self.BANNERS))
+        assert got.count(RI.BANNER_DELIMITER) == 6 and "^C" not in got, repr(got)
+        assert "banner exec \x03\nAuthorized access only\n\x03\n" in got, repr(got)
+        assert RI.printed(got).count("^C") == 6
+        running = lab["captured"].replace("\nend", "\nbanner motd ^C\nLab\n^C\nend", 1)
+        j = _judge(lab, running=running)
+        assert "banner motd ^C\nLab\n^C" in j["file"], "the preview draws the printed form"
+        assert _gate(j, "mask")["state"] == "pass", _gate(j, "mask")["detail"]
+        # The switch's own shape (its goldens, read masked 2026-12-07): each banner closes at
+        # the end of its last text line, never on a line of its own.
+        real = ("hostname s1\n!\nbanner exec ^C\n*****\nAuthorized access only\n*****^C\n"
+                "banner login ^C\n*****\nLab\n*****^C\n!\nline con 0\n logging synchronous\n!\nend\n")
+        got = RI.in_device_forms("hostname s1\n!\nline con 0\n logging synchronous\n!\nend\n",
+                                 RI.device_forms(real))
+        assert "\nbanner exec \x03\n*****\nAuthorized access only\n*****\x03\nbanner login \x03\n" \
+            "*****\nLab\n*****\x03\n" in got and got.count("\x03") == 4, repr(got)
+        assert RI.printed(got).count("line con 0") == 1
+        # Its review's MEDIUM: the preview still names the banner it keeps.
+        assert any(k.startswith("banner motd") for k in j["difference"]["kept"]), \
+            j["difference"]["kept"]
 
     def test_the_router_s_own_certificates_and_licence_are_kept(self, lab):  # noqa: F811
         """The router's own trustpoint, its certificate chains and its licence UDI (C397's
@@ -413,7 +439,7 @@ class TestAtIntent:
     def test_a_kept_block_whose_place_is_gone_goes_before_end(self):
         forms = RI.device_forms("hostname s1\nsnmp-server location here\n"
                                 "banner motd ^C hi ^C\nend\n")
-        got = RI.in_device_forms("hostname s1\nntp server 192.0.2.1\nend\n", forms)
+        got = RI.printed(RI.in_device_forms("hostname s1\nntp server 192.0.2.1\nend\n", forms))
         assert got == "hostname s1\nntp server 192.0.2.1\nbanner motd ^C hi ^C\nend\n", got
 
     def test_a_banner_ends_only_at_its_delimiter(self):
@@ -422,8 +448,9 @@ class TestAtIntent:
         text. Its text is kept whole and verbatim, trailing spaces too."""
         running = ("hostname s1\ncontrol-plane\n!\nbanner motd ^C\nline one   \n!\nmore text\n^C\n"
                    "!\nline con 0\n logging synchronous\nend\n")
-        got = RI.in_device_forms("hostname s1\ncontrol-plane\n!\nline con 0\n"
-                                 " logging synchronous\nend\n", RI.device_forms(running))
+        got = RI.printed(RI.in_device_forms("hostname s1\ncontrol-plane\n!\nline con 0\n"
+                                            " logging synchronous\nend\n",
+                                            RI.device_forms(running)))
         assert "banner motd ^C\nline one   \n!\nmore text\n^C\n" in got, got
         assert got.index("^C\n", got.index("more text")) < got.index("line con 0"), got
 

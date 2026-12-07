@@ -117,6 +117,10 @@ def show_preview(j: dict) -> None:
           f"printed default(s) left out, the file {d['file_lines']} lines (masked):")
     for line in d["lines"]:
         print(f"    {line}")
+    if d.get("kept"):
+        # C4478: what the file keeps as the device holds it, intent unable to hold it (masked
+        # there), as the preview's What changes names it.
+        print(f"Kept as {j['host']} holds them: {', '.join(d['kept'])}")
     print("\nIn order:")
     for i, s in enumerate(j["steps"], 1):
         print(f"  {i}. {s}")

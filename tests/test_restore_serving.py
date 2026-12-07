@@ -180,6 +180,17 @@ class TestTheGate:
         assert got == _refused("r2's file holds what a device's CLI cannot take: line 3: "
                                f"{dash!r} (U+2014) at column 19")
 
+    def test_a_banner_s_own_delimiter_byte_is_served(self):
+        """C4477: a kept banner's delimiter is IOS's own 0x03 (`RI.BANNER_DELIMITER`), served
+        as that byte; any other control byte is refused as before."""
+        etx = RI.BANNER_DELIMITER
+        banner = f"hostname r2\nbanner motd {etx}\nLab\n{etx}\nend\n"
+        got = _gate(text=banner, records=lambda: [_record(sha256=RI.file_hash(banner))])
+        assert got["serve"] is True and got["config"] == banner.encode("ascii"), got
+        bell = "hostname r2\nsnmp-server location a\x07b\nend\n"
+        got = _gate(text=bell, records=lambda: [_record(sha256=RI.file_hash(bell))])
+        assert got["serve"] is False and "line 2" in got["reason"], got
+
     def test_a_file_that_does_not_render_is_refused(self):
         got = _gate(text=None)
         assert got == _refused("the file could not be rendered: no committed intent")
