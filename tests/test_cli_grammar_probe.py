@@ -479,6 +479,33 @@ class Stalls(FakeIOS):
         return super().read_channel()
 
 
+class SlowClear(FakeIOS):
+    """A device whose help for the lines in *slow* answers at once but whose Ctrl-U after one
+    is applied only after *held_reads* reads (its erase sent then; never, for a huge number)."""
+
+    def __init__(self, slow, held_reads, **kw):
+        super().__init__(**kw)
+        self.slow, self.held_reads, self.pending, self.last = set(slow), held_reads, None, ""
+
+    def write_channel(self, text):
+        if text == "\x15" and self.last in self.slow:
+            self.log.append(("type", text))
+            self.pending = [self.held_reads, "\x08 \x08" * len(self.line)]
+            self.line, self.last = "", ""
+            return
+        self.last = text
+        super().write_channel(text)
+
+    def read_channel(self):
+        got = super().read_channel()
+        if self.pending:
+            if self.pending[0] > 0:
+                self.pending[0] -= 1
+                return got
+            got, self.pending = got + self.pending[1], None
+        return got
+
+
 class TestAHelpThatDoesNotComeBack:
     """C4434: a walk of IOS-XE 17.6 ended at `show bfd neighbors interface nve ?` (no answer
     within 30 s), so every place still queued, `show bgp ipv6 unicast neighbors …` among them,
@@ -528,13 +555,53 @@ class TestAHelpThatDoesNotComeBack:
         stall = {"show bgp ?", "show interfaces ?", "show ip ?", "show ipv6 ?"}
         dev = Stalls(stall)
         _dev, _tree, stats = _walk(dev, wait_s=0.5)
-        assert len(stats["skipped"]) == 2 and "the skips' bound" in stats["stopped"], stats
+        assert len(stats["skipped"]) == 2 and "the stalls' bound" in stats["stopped"], stats
         typed = _typed(dev)
         # The third stall stops it: nothing typed after it, not even a Ctrl-U.
         assert [t for t in typed if t in stall] == ["show bgp ?", "show interfaces ?",
                                                     "show ip ?"], typed
         assert typed[-1] == "show ip ?", typed
         assert dev.ran == []
+
+    def test_a_clear_not_applied_in_time_is_waited_out_typing_nothing_and_its_place_walked(
+            self):
+        """A router, 2026-12-07: `show ip bgp ipv6 ?` answered, its Ctrl-U not applied within
+        30 s, and the walk stopped there (its kept read: the prompt and the line, nothing
+        after). The Ctrl-U is already with the device: the walk waits once more, typing
+        nothing, and the place's help, read already, is walked."""
+        dev = SlowClear({"show ip ?"}, held_reads=70)
+        _dev, tree, stats = _walk(dev, wait_s=0.5)
+        assert stats["stopped"] == "", stats["stopped"]
+        assert [s["line"] for s in stats["slow_clears"]] == ["show ip ?"]
+        assert set(tree["keywords"]["ip"]["node"]["keywords"]) == {"route", "dhcp"}
+        typed = _typed(dev)
+        at = typed.index("show ip ?")
+        assert typed[at + 1] == "\x15" and typed[at + 2] != "\x15", "no second Ctrl-U"
+        assert dev.ran == []
+        lines = _probe().summary_lines(
+            {"stats": stats, "platform": "cisco_ios", "signed_in_as": "mercury"}, HOST, "a")
+        assert any("waited out: show ip ?" in ln for ln in lines), lines
+
+    def test_slow_clears_count_toward_the_stalls_bound(self, monkeypatch):
+        monkeypatch.setattr(_probe(), "MOST_STALLS", 1)
+        dev = SlowClear({"show bgp ?", "show interfaces ?"}, held_reads=70)
+        _dev, _tree, stats = _walk(dev, wait_s=0.5)
+        assert len(stats["slow_clears"]) == 1 and "the stalls' bound" in stats["stopped"], stats
+
+    def test_a_clear_never_applied_stops_the_walk_typing_nothing_more(self):
+        dev = SlowClear({"show ip ?"}, held_reads=10 ** 9)
+        _dev, _tree, stats = _walk(dev, wait_s=0.5)
+        assert "its Ctrl-U was not applied" in stats["stopped"], stats["stopped"]
+        assert _typed(dev)[-2:] == ["show ip ?", "\x15"]
+        assert dev.ran == []
+
+    def test_what_is_kept_at_a_stall_names_no_device(self):
+        """A grammar is kept by platform and names no device: the prompt in what the device
+        sent at a stall is kept as `<device>`."""
+        dev = SlowClear({"show ip ?"}, held_reads=10 ** 9)
+        _dev, _tree, stats = _walk(dev, wait_s=0.5)
+        assert HOST not in stats["stopped_read"], stats["stopped_read"]
+        assert stats["stopped_read"].startswith("<device>#show ip"), stats["stopped_read"]
 
     def test_a_devices_refusal_is_kept_as_its_error(self):
         refusal = _fix("operational", "r3__show_foobar.txt")   # a capture

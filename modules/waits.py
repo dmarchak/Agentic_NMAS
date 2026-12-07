@@ -93,9 +93,10 @@ WAITS = {
         "help measured on the first captures (a router and a switch, 2026-11-29) took 5.9 s",
         "measured", True, ("POLL_S",)),
     "modules/cli_grammar_probe.py::recover": _w(
-        "after a help that did not come back and its Ctrl-U, the line confirmed empty at a "
-        "prompt and the device quiet for QUIET_S with it so, read every POLL_S; then the "
-        "place is skipped, or past the bound the walk stops with nothing more typed (C4434)",
+        "after a help that did not come back and its Ctrl-U, or a Ctrl-U not applied within "
+        "its wait, the line confirmed empty at a prompt and the device quiet for QUIET_S with "
+        "it so, read every POLL_S; then the place is skipped (or, after a slow clear, walked), "
+        "or past the bound the walk stops with nothing more typed (C4434)",
         "the help's own wait (`read_account_probe.RAW_WAIT`, 30 s), then QUIET_S (2 s), "
         "reasoned from a late help arriving in pieces with the prompt alone on the screen "
         "between them; the stalls themselves are unmeasured, each skip kept in the record",

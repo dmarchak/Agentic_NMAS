@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### grammar-replace
+
+- **Asked (2026-12-07 ~20:5x UTC, 13:5x Denver):** C4434's fix is deployed (c3b8d329). A new
+  walk of r3 reached `show bgp ipv6 unicast neighbors <address> advertised-routes`,
+  `received-routes` and `routes`. The walked file (on the host, `mercury-runs/grammar-…/`) must
+  replace the tracked `modules/ai/cli_grammars/cisco_iosxe__17.6.json`. The hook refuses
+  `cp` onto a tracked file, and 4 MB cannot go through the Write tool. **Options:** (a) you
+  allow `git rm` of the old file then a copy of the new one, for grammar files only; (b) you
+  copy it yourself. **Recommendation:** (a), the newly allowed reads listed in its commit.
+
 ### archive-first-approve
 
 - **Asked (2026-12-06, ~19:00 UTC):** the archive's offer (C4470, live) walked read-only on
