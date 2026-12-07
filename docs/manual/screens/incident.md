@@ -281,6 +281,7 @@ as the page's one primary button. The page never sends you back to Needs attenti
 | A fix waits for a person (a proposal) | **Review the fix…** opens the proposal's card under the button, with Approve and Decline ([A self-healing proposal](heal-proposal)) |
 | A lost telemetry stream, nothing tried yet | **Re-subscribe <device>'s telemetry (<subscriptions>)…** opens its card under the button ([Re-subscribe a lost telemetry stream](telemetry-resubscribe)). Run from here, it is recorded as this incident's attempt. Once it has failed here it is never the button again |
 | A can't-fix, or a fix whose verify failed | **Open <device>**, or **Open <device> (likely cause)** when another device's change is the likeliest cause (a hypothesis, said as one, under What's wrong) |
+| A configuration drift (a change made outside Mercury, or the drift check) whose device departs from its intent | **Restore intent…**, with **Keep device…** beside it: each opens its preview on the device's page ([Restore intent](restore-intent), [Keep a device as it runs](keep-device)), and nothing changes until you confirm it there. The lines that differ, masked, are the first part of the card's Details. Where the device matches its intent, or cannot be compared with it, the button is **Open <device>** |
 | A dry-run record | its question, **Right** or **Wrong…**: two answers, neither the primary |
 | A run holds the device | **Open the run**: the action returns when the run ends |
 

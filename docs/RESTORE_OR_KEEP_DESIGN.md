@@ -436,13 +436,23 @@ would send.
    version merged into and the bound parts, committing through `keep.commit` as the verified
    person with a one-line reason. Nothing is sent to the device, and the preview reads only
    the committed golden and intent, so it answers in the request. The incident card's buttons
-   (board I) wait for item 4's incident card.
+   are item 4's.
 4. **The screen.** On the device's Overview ("Intent against what it runs") and on a departure's
    incident card: the diff (masked, one level down, both directions, the defaults table's lines
    named as left out), then the two actions side by side, "Restore intent" and "Keep device",
    each opening its preview; a board drawn first (CLAUDE.md, "No new screen or tab without a
    mockup"), and the manual's pages for both operations. A device whose difference is only table
    lines reads "at intent" and offers neither.
+
+   **The incident card, built 2026-12-07 (C4469; board restore-or-keep I):** a configuration-
+   drift incident (a configuration change or the drift check) that needs a person, whose device
+   departs from its intent by the device page's own Intent check (`device_page.intent_check`,
+   read once per build of the held page, `incident_page._departure`), offers Restore intent…
+   as the card's one primary and Keep device… beside it, each a link to the device page's own
+   card (`op=restore_intent`, `op=keep_device`: one code path, two entry points), and draws the
+   departure's lines, masked, as the Details' first part. A device at its intent, or one that
+   cannot be compared, keeps Open <device>. Not built: the Overview's lines one level down
+   (board A), which still draws them inline.
 
 ## Order
 

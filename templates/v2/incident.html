@@ -76,6 +76,16 @@
     Mercury has done, Seen before and The record (`page_parts`) are the page's own sections
     after the story (Stage 5 step 4, slice 3; C). Nothing is removed. -#}
 {%- set page_notes %}
+{#- Board restore-or-keep I: the departure's lines, the card's Details' first part, masked,
+    both directions, as the device's Overview draws them (`device_page.intent_check`). -#}
+{%- if p.departure %}
+{%- set dd = p.departure %}
+<div class="inc-departure small" data-departure-lines>
+  <p><strong>Intent against what {{ dd.device }} runs</strong>{% if dd.commit %} (its saved config <span class="mono">{{ dd.commit }}</span>){% endif %}: {{ dd.text }}</p>
+  {%- if dd.on_device %}<p class="check-lines"><span class="muted">on the device, not in intent:</span>{% for l in dd.on_device %} <code>{{ l }}</code>{% endfor %}</p>{% endif %}
+  {%- if dd.in_intent %}<p class="check-lines"><span class="muted">in intent, not on the device:</span>{% for l in dd.in_intent %} <code>{{ l }}</code>{% endfor %}</p>{% endif %}
+</div>
+{%- endif %}
 {#- What Mercury cannot score yet, under the card's Details (the operator, 2026-11-27, Stage 5
     step 7: "Move the 'Not scored yet…' paragraph under Details"): the story's `needs`. -#}
 {%- if p.story is defined and p.story and p.story.needs %}
@@ -165,6 +175,15 @@
     {#- C4470 (board prerequisite-offer, A): a can't-fix whose guard refused for a configuration
         the device lacks: the offer to configure it, or Cancel, is its one action. -#}
     {%- set o = p.offer %}{% include "v2/_prerequisite_offer.html" %}
+    {%- elif p.departure %}
+    {#- Board restore-or-keep I (RESTORE_OR_KEEP_DESIGN item 4): a configuration-drift incident
+        whose device departs from its intent offers the Overview's two actions, each opening
+        its preview on the device page (one code path, two entry points; the board's modal is
+        the device page's operation card, logged). Restore intent… is the page's one primary;
+        Keep device… beside it. -#}
+    {%- set dd = p.departure %}
+    <span class="drift-row" data-departure="{{ dd.device }}"><a class="btn btn-small btn-primary" data-op="restore-intent" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='restore_intent') }}">Restore intent…</a>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
+    <span class="drift-row"><a class="btn btn-small" data-op="keep-device" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='keep_device') }}">Keep device…</a>{{ how('keep-device', compact=True, op='Keep device') }}</span>
     {%- else %}
     <a class="btn btn-small btn-primary" href="{{ url_for('device_v2.device', name=d, list=(nets[d][0] if (nets.get(d) or [])|length == 1 else p.network)) }}">Open {{ d }}</a>
     {%- endif %}

@@ -1223,6 +1223,41 @@ def _offer(network: str, device: str, decisions: list, st: dict) -> dict:
     return prerequisites.drawn(network, device, needs) if needs and device else {}
 
 
+#: The trigger kinds whose incident is a configuration departure (incidents_board's "Config
+#: drift"): its card offers Restore intent… and Keep device… where the device departs from its
+#: intent (board restore-or-keep I; RESTORE_OR_KEEP_DESIGN item 4).
+DEPARTURE_KINDS = ("config_change", "drift")
+
+
+def _departure(network: str, device: str, incident: dict, st: dict) -> dict:
+    """Board restore-or-keep I: while a configuration-drift incident needs a person and its
+    device departs from its intent, the card's choice, ``{"device", "list", "text",
+    "on_device", "in_intent", "commit"}`` from the device page's own Intent check
+    (`device_page.intent_check`, masked there), read once per build of this held page; ``{}``
+    when the incident is another kind, needs nobody, or the device matches its intent or
+    cannot be compared (its Open <device> then, whose page says why)."""
+    kinds = {t.get("kind") for t in (incident or {}).get("triggers") or []}
+    if not device or not st.get("needs") or not kinds & set(DEPARTURE_KINDS):
+        return {}
+    try:
+        from modules import device_page
+        from modules.device import load_saved_devices
+        from modules.nsot import listref
+        ref = listref.resolve(network)
+        dev = next((d for d in load_saved_devices(ref.csv_path)
+                    if d.get("hostname") == device), None)
+        check = device_page.intent_check(ref, dev) if dev else {}
+    except Exception as exc:                     # noqa: BLE001 (the device's page says why)
+        log.warning("incident page: %s's Intent check on %s could not be read: %s", device,
+                    network, type(exc).__name__)
+        return {}
+    if check.get("state") != "warn":
+        return {}
+    return {"device": device, "list": network, "text": check.get("text") or "",
+            "on_device": check.get("on_device") or [], "in_intent": check.get("in_intent") or [],
+            "commit": check.get("commit") or ""}
+
+
 def _todo(st: dict, device: str, tl: dict, fixit: dict, item: dict) -> dict:
     """What to do: ``{"words", "more", "links"}``, from the page's ONE state (`status`: *st*).
     *words* say why that state holds; *more* what the incident's Needs attention item says to
@@ -1682,6 +1717,7 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
               "diagnosis": diagnosis},
         todo=_todo(st, device, tl, fixit, item),
         offer=_offer(network, device, decisions, st),
+        departure=_departure(network, device, inc, st),
         # The evidence's counts and members are the BLUF's (`bluf.kept_of`, C3729: one home,
         # under the bottom line), never a second section here.
         members_n=len(members))

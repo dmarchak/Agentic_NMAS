@@ -226,7 +226,7 @@ Compared again 2026-11-29 (C4366, the operator's ruling of 2026-11-29: "Any port
 `c4572cb55f74da8d6e649ae002510e01c9ef24043ae0ee9095fa0c538a241cd1`.
 Compared again 2026-12-04 (C4452 step 9a, the fork only; board incident-rail, docs/boards/incident-rail.html, signed off under the Phase 7 mode: docs/STANDING_APPROVAL_LOG.md, "Board incident-rail"). Shot from this tree in Firefox (tests/test_board_shots.py's `test_incident`: `incident-healed`, `incident-failed`, `incident-open` at 1920, 1280 and 390) and read beside the board: the progress rail under the title, before the action, the stages the incident's lifecycle drew (`incident_story.lifecycle`) with those it did not need left out: **same** as board A. A rolled-back heal's Applying, Verifying and Healed drawn failed in the danger colour, the line into each grey: **same** as board B. At 390 the five stages fit one row: **same** as board C. Deviations from the board: the stages are the lifecycle's eight, not the proposal's five (Detected, Diagnosed, Fixing, Verified, Closed), since the page's Timeline already names these and the rail says the same; an incident Mercury is still reading draws Detected alone done, no stage now, as its Timeline does; both logged with the board. Templates sha256 before: `7ae31627b674b27500d40c5428ddd30bd767f2de2b9b64d4967e8606572f3b9b`.
 Compared again 2026-12-06 (C4470, board prerequisite-offer, docs/boards/prerequisite-offer.html, signed off under the Phase 7 mode: docs/STANDING_APPROVAL_LOG.md, "Board prerequisite-offer"). A can't-fix whose guard refused for a configuration the device lacks (self-healing's 13f, the archive) draws the offer as the card's one action, in place of Open <device>: "<device> has no configuration archive." with why, Configure it… (its How it works beside it) and Cancel: **same** as board A. Configure it… draws THE plan's own card in the offer's place (`routes/plans_v2.card`, `_plan_card.html`: the intent change and its deploy's lines, the hash, a reason, Approve) under "Configure a configuration archive on <device>: added to <device>'s intent, then deployed. Approve it once; nothing is sent before.": **same** as board B. A refused offer says "Couldn't offer it: <why>." with Cancel: **same** as board C. Board D (approved: the plan card's own result) is the plan card's result state, unchanged and not drawn by these tests: **not compared** here; it is compared on the first live run. Deviation from the board: A draws Open <device> as a link beside History's; built, the offer takes Open <device>'s place as the card's one action and the device's links stay under What Mercury has done (logged with the board). Compared by the templates' diff and the HTML tests/test_incident_page.py (`TestThePrerequisiteOffer`) and tests/test_prerequisites.py (`TestTheRoute`) draw, not new shots: no shot plants a guard naming a prerequisite. Templates sha256 before: `1afe97c024de52f98371f37a31a2cbd2f0114004cbd2375685f6bc29948f2eef`.
-Templates sha256: `65e73d22e78bbf72cfbf6972e0d3084d0f8d75b8209c604bf76b73b32139668e`
+Templates sha256: `9ae21b02969462fdc8034d894855ae649525d9bf744cfbf9a8de5329c8666688`
 Templates sha256 before the saved plans card said a right's holders unset (2026-11-15, Gate 1b's review, item 7; the row "Rights not set" below): `770515ac382839dde54d1ae789920a7578375acf87fe6fb9d221961273361976`
 Templates sha256 before C3725's session moved from a press to the proposal's record (2026-11-15, the operator; the session row below): `90974cd13f0f0f2aece5e005c3cc5e3c2c21726aa22192e6535bce1ca4953909`
 Templates sha256 before the verify-speed gate's page fixes (2026-11-14, C3725, C3727, C3728, C3729, below): `b8969275f9560c0d423e154d881391989736eb6548a35bb27ab4020fa5542a6c`
@@ -422,3 +422,17 @@ says Manual only before and after the press (its line now drawn whole by
 does" and "Save of a match on any port" above say so; compared by the templates' diff and the
 HTML tests/test_fix_choice.py draws, not new shots. Templates sha256 before:
 `849a9ae6bb17c3fe370aa0b87fa8e97768bdb5c15dbbd5a73a66c4af95a92809`.
+
+Compared again 2026-12-07 (C4469, RESTORE_OR_KEEP_DESIGN item 4, board restore-or-keep I): a
+configuration-drift incident (its trigger a configuration change or the drift check) that needs a
+person, whose device departs from its intent by the device page's own Intent check, draws the
+board's choice as the card's action: Restore intent… and Keep device…, side by side, each opening
+its preview on the device's page (the Overview's `op=restore_intent` and `op=keep_device`, one
+code path), and the departure's lines (on the device, not in intent; in intent, not on the
+device; masked) as the Details' first part. Restore intent… is the card's one primary and Keep
+device… beside it, where the board drew the two alike, and their previews open on the device
+page, where the board drew the Overview's modal: **deviation** (log: Board restore-or-keep I: the
+incident card's choice). A device at its intent, or one that cannot be compared, keeps Open
+<device>. Compared by the template's diff and the HTML tests/test_incident_restore_or_keep.py
+draws, not new shots. Templates sha256 before:
+`65e73d22e78bbf72cfbf6972e0d3084d0f8d75b8209c604bf76b73b32139668e`.
