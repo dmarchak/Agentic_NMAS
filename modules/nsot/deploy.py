@@ -809,6 +809,35 @@ def vlan_ids(line: str):
     return vlan_list(words[1])
 
 
+def vlans_in_configuration(config) -> bool:
+    """Does *config* (a configuration's text or lines) keep its VLANs as configuration: VTP
+    transparent or off, read by `differs.vtp_mode` (its capture header, else its ``vtp mode``
+    line). Under VTP server or client a switch keeps them in vlan.dat and prints none, and a
+    ``no vlan N`` reaches every switch in the VTP domain; a configuration naming no mode
+    (a router, or a switch printing none) cannot say, and is answered no."""
+    from modules.nsot.differs import vtp_mode
+    return vtp_mode(config) in ("transparent", "off")
+
+
+def held_vlans(pre_config: str):
+    """The VLANs *pre_config* shows the device held: its global ``vlan`` lines (bare, a list
+    or a stanza's header) and `DEFAULT_VLANS`; or None when its configuration cannot say
+    (`vlans_in_configuration`; C4488: a VTP server prints no VLAN, so every pushed VLAN looked
+    new and a rollback removed the switch's management VLAN domain-wide)."""
+    held = set(DEFAULT_VLANS)
+    for line, chain in _section_chains(pre_config or ""):
+        if not chain:
+            held |= vlan_ids(line) or set()
+    return held if vlans_in_configuration(pre_config or "") else None
+
+
+def vlan_kept(line: str, held) -> bool:
+    """Is *line* a global VLAN line a rollback never removes: one naming a VLAN the device
+    held, or any where what it held is unknown (*held* None, `held_vlans`)."""
+    ids = vlan_ids(line)
+    return ids is not None and (held is None or bool(ids & held))
+
+
 def _command_keys(leaf) -> tuple:
     """``(precise, broad)`` keys identifying *which setting* a line sets.
 
@@ -1180,6 +1209,10 @@ def created_containers(pushed: list, pre_config: str) -> set:
     for line, chain in _section_chains(pre_config):
         present.add((tuple(ifnames.canonicalise_line(c) for c in chain),
                      ifnames.canonicalise_line(line)))
+    # A VLAN stanza naming a VLAN the device held, though its header is not printed alike (a
+    # held `vlan 2-4`), or any where what it held is unknown (VTP server or client), was not
+    # created by the push (C4486, C4488): its lines are undone one by one, the VLAN kept.
+    vlans = held_vlans(pre_config)
     created = set()
     for entry in program_structure(pushed):
         if entry["leaf"]:
@@ -1187,7 +1220,8 @@ def created_containers(pushed: list, pre_config: str) -> set:
         key = (tuple(ifnames.canonicalise_line(c) for c in entry["chain"]),
                ifnames.canonicalise_line(entry["line"]))
         if key not in present and not (not entry["chain"]
-                                       and line_range_held(entry["line"], pre_config)):
+                                       and (line_range_held(entry["line"], pre_config)
+                                            or vlan_kept(entry["line"], vlans))):
             created.add(key)
     return created
 
@@ -1303,16 +1337,11 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
     else:
         landed_containers = {(chain, line) for chain, line in created
                              if landed_key(chain, line) in landed_keys}
-    # Every VLAN the device held before the push: its global `vlan` lines (bare, a list or a
-    # stanza's header) and the defaults it holds unprinted (C4486). A pushed VLAN stanza
-    # naming one was not created by the push, though its header is not printed alike (a
-    # held `vlan 2-4`): its lines are undone one by one, and the VLAN is never removed.
-    held_vlans = set(DEFAULT_VLANS)
-    for held_line, held_chain in _section_chains(pre_config or ""):
-        if not held_chain:
-            held_vlans |= vlan_ids(held_line) or set()
-    created = {(chain, line) for chain, line in landed_containers
-               if chain or not (vlan_ids(line) or set()) & held_vlans}
+    created = landed_containers
+    # The VLANs the device held, or None where its configuration cannot say (`held_vlans`):
+    # a held VLAN's stanza is already not a creation (`created_containers`), and a held or
+    # unknowable VLAN's bare line is never negated below (C4486, C4488).
+    vlans = held_vlans(pre_config)
     under_created = {chain + (line,) for chain, line in created}
 
     def _is_implied(chain) -> bool:
@@ -1353,17 +1382,28 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
                 pending.append((chain, f"{' ' * indent}no {line.strip()}"))
             continue                      # pre-existing ancestry is context
 
+        if vlans is None and vlan_ids(chain[0] if chain else canonical) is not None:
+            # Where the configuration cannot say what VLANs were held (C4488: a VTP server
+            # prints no VLAN), a VLAN's line and its stanza's lines are never undone:
+            # `no vlan 99-100` would delete the management VLAN domain-wide, and `no name`
+            # or `no remote-span` would reset what the VLAN held before, which no capture
+            # shows. Nor can a capture show whether they landed, so this comes before that
+            # check: each is left, said as unsure.
+            if unsure is not None:
+                unsure.append({"chain": list(chain), "line": line.strip(),
+                               "held": "VLANs this switch keeps outside its "
+                                       "configuration (VTP)"})
+            continue
+
         if (tuple(entry["chain"]), line) not in applied_ids:
             continue                      # rejected: never applied, not undone
 
-        pushed_vlans = vlan_ids(canonical) if not chain else None
-        if pushed_vlans is not None and pushed_vlans & held_vlans:
+        if not chain and vlan_kept(canonical, vlans):
             # A VLAN the device held, alone, in a list, as a stanza or by default, is never
             # removed by a rollback (C4486's review): `no vlan 3` after a push of `vlan 3`
-            # beside a held `vlan 2-4,10` would delete it with its ports. The held lines
-            # are untouched by the push; a pushed list naming new VLANs beside held ones
-            # leaves the new ones, said as unsure.
-            if not pushed_vlans <= held_vlans and unsure is not None:
+            # beside a held `vlan 2-4,10` would delete it with its ports. The held lines are
+            # untouched by the push; VLANs it may have added are left, said as unsure.
+            if unsure is not None and not vlan_ids(canonical) <= vlans:
                 unsure.append({"chain": [], "line": line.strip(),
                                "held": "VLANs the device held before the push"})
             continue
@@ -1614,11 +1654,28 @@ def assert_rollback_provenance(rollback: list, pushed: list,
                 for h, c in _overlapping_stanzas(entry["line"], pre_config):
                     restored_stanzas[h.rstrip()] = {x.rstrip() for x in c}
 
+    # And with *pre_config*, a VLAN the device held, or any where its configuration cannot say
+    # (C4488's review: a pushed `vlan 99-100` made `no vlan 99-100` read as its inverse on a
+    # VTP server): never removed, and an unknowable VLAN's stanza never changed.
+    vlans = held_vlans(pre_config) if pre_config is not None else set()
+
     orphans = []
     for entry in program_structure(rollback):
         chain = tuple(ifnames.canonicalise_line(c) for c in entry["chain"])
         canonical = ifnames.canonicalise_line(entry["line"])
         raw_chain = tuple(c.rstrip() for c in entry["chain"])
+
+        if pre_config is not None and entry["leaf"]:
+            negated = canonical.strip()[3:].strip() if canonical.strip().startswith("no ") \
+                else None
+            if not chain and negated is not None and vlan_kept(negated, vlans):
+                orphans.append((entry["line"], "removes a VLAN the device held, or one its "
+                                "configuration cannot show (VTP)"))
+                continue
+            if chain and vlans is None and vlan_ids(chain[0]) is not None:
+                orphans.append((entry["line"], "changes a VLAN this switch keeps outside "
+                                "its configuration (VTP)"))
+                continue
 
         if not entry["leaf"] and entry["line"].rstrip() in restored_stanzas \
                 and (chain, canonical) not in pushed_ancestry:

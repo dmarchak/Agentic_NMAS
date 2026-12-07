@@ -34,6 +34,9 @@ from modules.nsot.deploy import (assert_rollback_provenance, created_containers,
 #: The device has a hostname and nothing else. **Every container in the
 #: intended config is therefore new**, which is the whole point.
 BARE = "hostname r6\nend\n"
+#: BARE where VLANs are configuration (VTP transparent), so its absent VLANs are absent
+#: (C4488: a configuration naming no VTP mode cannot say which VLANs a device holds).
+BARE_VLANS_LOCAL = "hostname r6\nvtp mode transparent\nend\n"
 
 
 def _dupes(commands):
@@ -121,8 +124,13 @@ class TestNoProgramHasAdjacentDuplicates:
         `TestMergeCommands` situation again, one layer up.
         """
         for label, body in self.CASES:
-            commands = merge_commands("hostname r6\n" + body + "end\n", BARE)
-            created = created_containers(commands, BARE)
+            # A VLAN is a container the device lacks only where its configuration keeps its
+            # VLANs (C4488): one naming no VTP mode, as BARE, cannot say the device lacked it,
+            # since a VTP server prints none, so a VLAN's case is judged against BARE in VTP
+            # transparent mode, where an absent `vlan` line is an absent VLAN.
+            base = BARE_VLANS_LOCAL if body.startswith("vlan ") else BARE
+            commands = merge_commands("hostname r6\n" + body + "end\n", base)
+            created = created_containers(commands, base)
             assert created, f"{label} introduced no new container"
             assert len(commands) >= 3, f"{label} produced a trivial program"
 

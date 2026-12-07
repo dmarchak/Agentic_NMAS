@@ -1417,6 +1417,92 @@ class TestABareVlanIsAnInstance:
             "vlan internal allocation policy"
 
 
+class TestAVtpServersVlansAreNeverRemoved:
+    """C4488: a switch under VTP server or client keeps its VLANs in vlan.dat and prints none,
+    so every pushed VLAN looked new to the rollback: a completed push of s3's intent's
+    `vlan 99-100` whose verify failed was undone by `no vlan 99-100`, deleting VLAN 99, whose
+    SVI carries s3's management address, on every switch in the VTP domain. Where the
+    configuration cannot say what VLANs were held, a rollback removes none."""
+
+    S3 = open(os.path.join(os.path.dirname(__file__), "fixtures", "configs", "fleet",
+                           "s3.cfg"), encoding="utf-8").read()
+
+    def _local(self, mode):
+        """s3's capture as a switch keeping its VLANs as configuration would print it: its
+        capture header and its own `vtp mode` line."""
+        return (self.S3.replace("VTP Operating Mode                : Server",
+                                f"VTP Operating Mode                : {mode.capitalize()}")
+                .replace("hostname s3\n", f"hostname s3\nvtp mode {mode}\n"))
+
+    def test_the_fixture_is_a_vtp_server_whose_management_svi_is_vlan_99(self):
+        assert "\nvtp mode" not in self.S3 and "\nvlan " not in self.S3
+        assert "VTP Operating Mode                : Server" in self.S3
+        assert "interface Vlan99\n" in self.S3
+
+    def test_its_vlan_list_is_never_negated_and_is_said_as_unsure(self):
+        unsure = []
+        assert deploy.rollback_commands(["vlan 99-100"], self.S3, unsure=unsure) == []
+        assert unsure == [{"chain": [], "line": "vlan 99-100",
+                           "held": "VLANs this switch keeps outside its configuration (VTP)"}]
+
+    def test_its_vlan_stanza_is_left_whole_and_said_as_unsure(self):
+        """The review of C4488: `no name MGMT` would reset the management VLAN's name to
+        VLAN0099 and `no remote-span` turn an RSPAN VLAN into a normal one, domain-wide,
+        though no capture shows what the VLAN held before."""
+        unsure = []
+        pushed = ["vlan 99", " name MGMT", " remote-span", "exit"]
+        assert deploy.rollback_commands(pushed, self.S3, unsure=unsure) == []
+        assert [(u["chain"], u["line"]) for u in unsure] == [
+            (["vlan 99"], "name MGMT"), (["vlan 99"], "remote-span")]
+
+    def test_nothing_read_as_landed_is_still_said_as_unsure(self):
+        """A VTP server's VLAN never reads as landed (C1648), so the landed check is not
+        what keeps it: it is still named."""
+        unsure = []
+        assert deploy.rollback_commands(["vlan 99-100"], self.S3, landed=[],
+                                        unsure=unsure) == []
+        assert [u["line"] for u in unsure] == ["vlan 99-100"]
+
+    @pytest.mark.parametrize("rollback, pushed", [
+        (["no vlan 99"], ["vlan 99", " name MGMT", "exit"]),
+        (["no vlan 99-100"], ["vlan 99-100"]),
+        (["vlan 99", " no name MGMT", "exit"], ["vlan 99", " name MGMT", "exit"]),
+    ])
+    def test_the_provenance_guard_refuses_changing_a_vlan_it_cannot_see(self, rollback,
+                                                                      pushed):
+        """Whoever produced it: a pushed `vlan 99-100` made `no vlan 99-100` its inverse."""
+        with pytest.raises(deploy.RollbackNotInverse, match="VTP"):
+            deploy.assert_rollback_provenance(rollback, pushed, self.S3)
+
+    def test_the_provenance_guard_refuses_removing_a_held_vlan(self):
+        running = self._local("transparent").replace("hostname s3\n",
+                                                     "hostname s3\nvlan 2-4,10\n")
+        with pytest.raises(deploy.RollbackNotInverse, match="held"):
+            deploy.assert_rollback_provenance(["no vlan 3"], ["vlan 3"], running)
+
+    @pytest.mark.parametrize("mode", ["transparent", "off"])
+    def test_where_vlans_are_configuration_a_new_one_is_still_removed(self, mode):
+        running = self._local(mode)
+        assert deploy.held_vlans(running) == set(deploy.DEFAULT_VLANS)
+        pushed = ["vlan 99-100"]
+        assert deploy.rollback_commands(pushed, running) == ["no vlan 99-100"]
+        deploy.assert_rollback_provenance(["no vlan 99-100"], pushed, running)
+        stanza = ["vlan 50", " name NEW", "exit"]
+        assert deploy.rollback_commands(stanza, running) == ["no vlan 50"]
+        deploy.assert_rollback_provenance(["no vlan 50"], stanza, running)
+        assert deploy.held_vlans(self.S3) is None
+
+    @pytest.mark.parametrize("line", ["vtp mode transparent mst", "vtp mode client"])
+    def test_a_mode_not_read_as_local_keeps_every_vlan(self, line):
+        """VTPv3's `vtp mode transparent mst` is not read as local: unknowable, so kept. The
+        capture header is taken away, so the line alone is read."""
+        running = (self.S3.replace("! VTP: VTP Operating Mode                : Server\n", "")
+                   .replace("hostname s3\n", f"hostname s3\n{line}\n"))
+        assert "VTP Operating Mode" not in running
+        assert deploy.held_vlans(running) is None
+        assert deploy.rollback_commands(["vlan 99-100"], running) == []
+
+
 class TestAHeaderCannotReachASettingKey:
     """Made unrepresentable, not documented for a fourth time.
 

@@ -686,9 +686,6 @@ def _still_used(what: str, uses: list) -> str:
 
 #: A VLAN's stanza header (`global.vlan`, C1691).
 VLAN_STANZA = re.compile(r"vlan (\d+)")
-#: Where a VLAN is configuration of this switch alone: under VTP server or client mode a
-#: `no vlan N` is sent to every switch in the VTP domain.
-VTP_LOCAL = re.compile(r"vtp mode (transparent|off)")
 
 
 def _vlan_numbers(words: list) -> set:
@@ -753,7 +750,9 @@ def _vlan_refusal(vid: int, running: list, mgmt_ifaces: set, removed_first=froze
     domain; its ``interface VlanN`` is the path the tool reaches the device on; or anything
     still uses it (`_vlan_uses`), since a port in a removed VLAN, and a trunk carrying it to
     the next switch, stop forwarding it, and they are changed first."""
-    if not any(not chain and VTP_LOCAL.fullmatch(line.strip()) for line, chain in running):
+    from modules.nsot.deploy import vlans_in_configuration   # the one reader of where VLANs are kept
+
+    if not vlans_in_configuration([line for line, chain in running if not chain]):
         return (f"VLAN {vid} is not this switch's alone: its configuration has no `vtp mode "
                 "transparent` or `vtp mode off`, and under VTP a removal reaches every switch "
                 "in the domain")
