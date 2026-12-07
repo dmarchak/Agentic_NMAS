@@ -306,11 +306,15 @@ def _type_key(name: str) -> str:
 
 def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes: int = NODES,
          wall_s: float = WALL_S, values: dict = None, wait_s: float = None,
-         clock=time.monotonic, sleep=time.sleep, stop_if=None) -> tuple:
+         clock=time.monotonic, sleep=time.sleep, stop_if=None, reopen=None) -> tuple:
     """``(tree, stats)``: the device's help, breadth first from ``show ?`` (the module's
     docstring). *interfaces* are the golden's (the samples for an interface's place), *roots*
     word tuples or ``"all"``, *values* the known secret values masked in every answer; *stop_if*
-    ``() -> why or ""``, asked before each help."""
+    ``() -> why or ""``, asked before each help. *reopen* ``() -> a new session``, signed in as
+    the first was: a session the device closes during a place (a router, 2026-12-07, at
+    `show interfaces etherchannel module ?`) skips that place and the walk goes on in a new
+    one, counted among the stalls; with no *reopen*, or none opening, the walk stops there and
+    keeps what it walked."""
     from modules.ai import cli_grammar as G
     from modules.read_account_probe import RAW_WAIT
     from modules.redact import redact_text
@@ -323,7 +327,7 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
     tree = {}
     queue = collections.deque([("place", (), tree)])
     stats = {"helps": 0, "seconds": [], "not_asked": {}, "stopped": "", "skipped": [],
-             "slow_clears": []}
+             "slow_clears": [], "lost_sessions": []}
     started = clock()
     last_prompt = ""
 
@@ -338,8 +342,9 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
         return text[-400:]
 
     def past_bound(exc):
-        # The stalls' bound (`MOST_STALLS`): skipped helps and slow clears together.
-        if len(stats["skipped"]) + len(stats["slow_clears"]) >= MOST_STALLS:
+        # The stalls' bound (`MOST_STALLS`): skipped helps, slow clears and lost sessions.
+        if len(stats["skipped"]) + len(stats["slow_clears"]) \
+                + len(stats["lost_sessions"]) >= MOST_STALLS:
             raise Unclear(f"{exc}; {MOST_STALLS} stalls already, the stalls' bound",
                           read=exc.read) from exc
 
@@ -411,6 +416,35 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
                 recover(conn, line, "", slow.read, prompts, wait_s=wait_s, clock=clock,
                         sleep=sleep, send=False)
                 stats["slow_clears"].append({"line": line, "read": kept(slow.read)})
+        except (OSError, EOFError) as lost:
+            # The device closed the session (a router, 2026-12-07: `Connection reset by peer`
+            # 30 s into a help). Nothing typed reaches a closed session; a new one starts at
+            # its prompt with an empty line, so the place is skipped and the walk goes on.
+            why = f"the device closed the session at `{line}` ({type(lost).__name__}: {lost})"
+            try:
+                past_bound(Unclear(why))
+                if reopen is None:
+                    raise Unclear(why)
+                try:
+                    conn = reopen()
+                except Exception as exc:                 # noqa: BLE001 (the record says it)
+                    first = redact_text((str(exc).splitlines() or [""])[0], values or {})[:200]
+                    raise Unclear(f"{why}; a new session did not open: {type(exc).__name__}"
+                                  + (f": {first}" if first else "")) from exc
+            except Unclear as exc:
+                stats["stopped"] = f"stopped: {exc}"
+                stats["stopped_read"] = ""
+                for _k, _p, rest in [(kind, path, node)] + list(queue):
+                    if _k == "place":
+                        rest.update(walked=False, why=stats["stopped"])
+                break
+            stats["lost_sessions"].append({"line": line})
+            skipped = f"skipped: {why}; the walk went on in a new session"
+            if kind == "number":
+                node["number_error"] = skipped
+            else:
+                node.update(walked=False, why=skipped)
+            continue
         except Unclear as exc:
             stats["stopped"] = f"stopped: {exc}"
             # C4390: the last of what the device had sent, masked, so the reply shape the walk
@@ -591,6 +625,7 @@ def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, opener=None, 
             first = next((ln for ln in str(exc).splitlines() if ln.strip()), "")
             return dict(doc, error=f"could not sign in: {type(exc).__name__}: "
                                    f"{redact_text(first, values)[:200]}")
+        session = {"conn": conn}                        # the one open, whichever it is now
         try:
             if privileged:
                 conn.enable()
@@ -599,12 +634,22 @@ def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, opener=None, 
             image = G.image_of(text)
             base = getattr(conn, "base_prompt", "") or ""
             prompts = tuple(dict.fromkeys((base + "#", base + ">")))
+
+            def reopen():
+                # A session the device closed (`walk`): the old one closed with nothing typed,
+                # a new one signed in as the first, still holding the device.
+                _abandon(session["conn"])
+                session["conn"] = (opener or _open)(params, not privileged)
+                if privileged:
+                    session["conn"].enable()
+                return session["conn"]
+
             tree, stats = walk(conn, prompts, interfaces=p["interfaces"], roots=p["roots"],
                                depth=p["bounds"]["depth"], nodes=p["bounds"]["nodes"],
                                wall_s=p["bounds"]["wall_s"], values=values, wait_s=wait_s,
-                               clock=clock, sleep=sleep, stop_if=stop_if)
+                               clock=clock, sleep=sleep, stop_if=stop_if, reopen=reopen)
         finally:
-            _abandon(conn)
+            _abandon(session["conn"])
     train = G.train_of(image) or p.get("golden_train") or ""
     line = next((ln.strip() for ln in text.splitlines() if image and image in ln), "")
     return dict(doc, image=image, train=train, image_line=line,
@@ -649,6 +694,9 @@ def summary_lines(doc: dict, host: str, actor: str) -> list:
     for slow in s.get("slow_clears") or ():
         out.append(f"  waited out: {slow['line']} (its Ctrl-U was not applied within the wait; "
                    "the line was confirmed empty after a further wait, and the place walked)")
+    for lost in s.get("lost_sessions") or ():
+        out.append(f"  skipped: {lost['line']} (the device closed the session during it; the "
+                   "walk went on in a new session)")
     for why, n in sorted(s["not_asked"].items()):
         out.append(f"  not asked: {n} ({why})")
     if doc.get("golden_train") and doc.get("train") and doc["golden_train"] != doc["train"]:

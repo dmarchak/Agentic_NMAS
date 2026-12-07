@@ -506,6 +506,86 @@ class SlowClear(FakeIOS):
         return got
 
 
+class Drops(FakeIOS):
+    """A device that closes the session when a line in *drop* is typed: that line is taken,
+    then every read or write raises `OSError`, as paramiko's closed channel does."""
+
+    def __init__(self, drop, **kw):
+        super().__init__(**kw)
+        self.drop, self.closed = set(drop), False
+
+    def write_channel(self, text):
+        if self.closed:
+            raise OSError("Socket is closed")
+        if text in self.drop:
+            self.log.append(("type", text))
+            self.line, self.closed = text, True
+            return
+        super().write_channel(text)
+
+    def read_channel(self):
+        if self.closed:
+            raise OSError("Socket is closed")
+        return super().read_channel()
+
+
+class TestASessionTheDeviceCloses:
+    """A router, 2026-12-07: 30 s into `show interfaces etherchannel module ?` it reset the
+    session (`Connection reset by peer`); the probe's Ctrl-U met a closed socket, and the run
+    ended in a traceback with nothing written. A closed session now skips its place and the
+    walk goes on in a new one; with none, it stops there keeping what it walked."""
+
+    def _reopen(self, dev, sessions, fail=None):
+        def reopen():
+            if fail:
+                raise fail
+            sessions.append(FakeIOS(log=dev.log))
+            return sessions[-1]
+        return reopen
+
+    def test_its_place_is_skipped_and_the_walk_goes_on_in_a_new_session(self):
+        dev, sessions = Drops({"show ip ?"}), []
+        _dev, tree, stats = _walk(dev, wait_s=0.5, reopen=self._reopen(dev, sessions))
+        assert stats["stopped"] == "", stats["stopped"]
+        assert stats["lost_sessions"] == [{"line": "show ip ?"}] and len(sessions) == 1
+        ip = tree["keywords"]["ip"]["node"]
+        assert ip["walked"] is False and "the device closed the session" in ip["why"], ip
+        assert tree["keywords"]["ipv6"]["node"]["keywords"]["route"]["node"]["walked"]
+        assert _typed(sessions[0])[0].startswith("show "), "the new session starts a place"
+        assert dev.ran == [] and sessions[0].ran == []
+        lines = _probe().summary_lines(
+            {"stats": stats, "platform": "cisco_ios", "signed_in_as": "mercury"}, HOST, "a")
+        assert any("skipped: show ip ? (the device closed the session" in ln
+                   for ln in lines), lines
+
+    def test_with_no_new_session_it_stops_there_keeping_what_it_walked(self):
+        dev = Drops({"show ip ?"})
+        _dev, tree, stats = _walk(dev, wait_s=0.5)
+        assert stats["stopped"].startswith(
+            "stopped: the device closed the session at `show ip ?` (OSError: Socket is closed)")
+        assert tree["keywords"]["interfaces"]["node"]["walked"], "what was walked is kept"
+        assert tree["keywords"]["ip"]["node"]["walked"] is False
+
+    def test_a_new_session_that_does_not_open_stops_the_walk_naming_why(self):
+        dev = Drops({"show ip ?"})
+        _dev, _tree, stats = _walk(dev, wait_s=0.5, reopen=self._reopen(
+            dev, [], fail=ConnectionRefusedError("refused")))
+        assert stats["stopped"].endswith(
+            "a new session did not open: ConnectionRefusedError: refused"), stats["stopped"]
+
+    def test_lost_sessions_count_toward_the_stalls_bound(self, monkeypatch):
+        monkeypatch.setattr(_probe(), "MOST_STALLS", 1)
+        dev, sessions = Drops({"show ip ?"}), []
+
+        def reopen():
+            sessions.append(Drops({"show ipv6 ?"}, log=dev.log))
+            return sessions[-1]
+
+        _dev, _tree, stats = _walk(dev, wait_s=0.5, reopen=reopen)
+        assert len(stats["lost_sessions"]) == 1 and "the stalls' bound" in stats["stopped"]
+        assert len(sessions) == 1, "no session opened past the bound"
+
+
 class TestAHelpThatDoesNotComeBack:
     """C4434: a walk of IOS-XE 17.6 ended at `show bfd neighbors interface nve ?` (no answer
     within 30 s), so every place still queued, `show bgp ipv6 unicast neighbors …` among them,
@@ -710,6 +790,30 @@ class TestTheRun:
         assert "\n" not in typed and "exit\n" not in typed, "the close typed nothing"
         assert dev.ran == []
         assert doc["complete"] and doc["stats"]["stopped"] == ""
+
+    def test_a_closed_session_is_reopened_as_the_first_and_each_closed_typing_nothing(
+            self, held):
+        P = _probe()
+        version = _fix("operational", "r3__show_version_include_cisco_spaced_pipe_count.txt")
+        first = Drops({"show ip ?"}, log=held, version=version)
+        sessions = [first, FakeIOS(log=held, version=version)]
+        opened = []
+
+        def opener(params, plain):
+            held.append(("open", f"{params['username']} plain={plain}"))
+            opened.append(params)
+            return sessions[len(opened) - 1]
+
+        p = P.plan(NET, HOST, DEV, _scope())
+        doc = P.run(p, DEV, "op@example.com", {}, 32 * 1024, opener=opener, clock=Clock(),
+                    sleep=lambda s: None)
+        assert doc["stats"]["lost_sessions"] == [{"line": "show ip ?"}], doc["stats"]
+        assert opened == [opened[0], opened[0]], "signed in as the first"
+        kinds = [k for k, _v in held]
+        assert kinds.count("open") == 2 and kinds.count("enable") == 2
+        assert kinds.count("disconnect") == 2 and kinds[-1] == "release"
+        for dev in sessions:
+            assert "\n" not in _typed(dev) and dev.ran == [], "a close typed nothing"
 
     def test_the_grammar_is_keyed_by_platform_and_train_and_names_no_device(self, held):
         p, doc, _dev = self._run(held)
