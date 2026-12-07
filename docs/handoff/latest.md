@@ -64,14 +64,24 @@
   Firefox out of memory, recorded on C3020); #2517 (00f48650, job c, the assistant's scroll
   test: a person's scroll event and a redraw in the same frame, C4483).
 - **Registered:** C4479 (C), C4480 (C), C4481 (closed), C4482 (C: a new ACL by a field step
-  has no `type`; its render is refused, fails closed), C4483 (UNKNOWN), C4484 (closed);
+  has no `type`; its render is refused, fails closed), C4483 (UNKNOWN, then C once measured), C4484 (closed);
   C3692's second CI red (rerun green).
 - **CI:** green to 7a7a2714 (#2519); 2ec830fc's run (#2520) was in progress at 08:35 UTC, and
   the session's last docs commit's run after it: read both first.
 - **Next:**
   1. Read CI on the last pushed sha first; a red is fixed forward before new work.
-  2. C4483: read the person's place at `htmx:beforeSwap` (scrollTop is already theirs) in
-     `nmas_assistant.js`, and measure the test's fail rate before and after (40 runs).
+  2. C4483 is now C, recorded and not worked: 0 failures in 40 runs on the laptop (08:43 to
+     08:49 UTC) against its one CI red. If CI reds on it again, work it then.
+     - Run it outside the namespace, in CI's interpreter, under the test lock (9 s a run):
+       `env NMAS_DATA_DIR=<an empty scratch folder>
+       ~/.local/share/nmas-py312/bin/python -m pytest -q -p no:cacheprovider <the test>`.
+       Through `scripts/nmas-test`, Firefox cannot start and the test skips.
+     - The design read from the code: the race needs a second redraw of the same step landing
+     between the test's `scrollTop = 0` and its scroll event, since the test pauses before
+     the next step. Do not set `stick` from `nearBottom` at `htmx:beforeSwap`, because a
+     panel made shorter while at the foot would then stop following. Keep the scrollTop that
+     `toFoot` set, and at `beforeSwap` in the conversation clear `stick` only when the
+     scrollTop is more than `NEAR_PX` above it, which means the person moved up.
   3. C4434 (B): the grammar walk ends at the first stalled help (`cli_grammar_probe.walk`,
      the `Unclear` branch); a stalled branch should be skipped and the line confirmed clear
      before the walk goes on. Measure first on r3 or r4 how IOS-XE 17.6 leaves the line after
