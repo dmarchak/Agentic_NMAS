@@ -66,8 +66,8 @@
 - **Registered:** C4479 (C), C4480 (C), C4481 (closed), C4482 (C: a new ACL by a field step
   has no `type`; its render is refused, fails closed), C4483 (UNKNOWN, then C once measured), C4484 (closed);
   C3692's second CI red (rerun green).
-- **CI:** green to 7a7a2714 (#2519); 2ec830fc's run (#2520) was in progress at 08:35 UTC, and
-  the session's last docs commit's run after it: read both first.
+- **CI:** green to 020512f6 (#2522, 09:07 UTC), through 2ec830fc (#2520), the sha the host
+  runs. Only this handoff's own CI correction follows it; read its run first.
 - **Next:**
   1. Read CI on the last pushed sha first; a red is fixed forward before new work.
   2. C4483 is now C, recorded and not worked: 0 failures in 40 runs on the laptop (08:43 to
