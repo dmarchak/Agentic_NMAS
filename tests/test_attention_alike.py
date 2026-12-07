@@ -37,6 +37,16 @@ import pytest
 
 from tests.test_large_fleets import LIMIT, NAMES
 
+@pytest.fixture(autouse=True)
+def _own_acknowledgements(tmp_path, monkeypatch):
+    """Each test its own acknowledgements store (C4481): the suite's data folder is one per
+    process (tests/conftest.py), so an acknowledgement a test here records stood in a second
+    session in the same process (mutmut's stats pass, then its clean run) and its item was gone
+    before the test acknowledged it."""
+    monkeypatch.setattr("modules.acknowledgements._path",
+                        lambda: str(tmp_path / "acknowledgements.jsonl"))
+
+
 #: A token that names a subject (a device "r6", a unit "nmas-netbox-backup", a reader
 #: "reader:adjacencies"), for the independent shape below.
 SUBJECTS = re.compile(r"\S*[\d:\-]\S*")
