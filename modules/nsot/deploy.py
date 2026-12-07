@@ -784,6 +784,31 @@ class Leaf(NamedTuple):
     chain: tuple
 
 
+#: The VLANs a switch holds without printing them, and which IOS refuses to delete.
+DEFAULT_VLANS = frozenset({1, 1002, 1003, 1004, 1005})
+
+
+def vlan_list(word: str):
+    """The VLAN numbers a list ``2-4,10`` names, or None when *word* is not one. The one
+    reader of a VLAN list (a global ``vlan`` line here, a port's lines in `removal`)."""
+    if not re.fullmatch(r"\d+(-\d+)?(,\d+(-\d+)?)*", word or ""):
+        return None
+    out = set()
+    for part in word.split(","):
+        lo, _, hi = part.partition("-")
+        out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def vlan_ids(line: str):
+    """The VLAN numbers a global ``vlan 10``, ``vlan 2-4,10`` line names, or None for any
+    other line (``vlan internal allocation ...``, ``vlan configuration ...``)."""
+    words = line.strip().split()
+    if len(words) != 2 or words[0] != "vlan":
+        return None
+    return vlan_list(words[1])
+
+
 def _command_keys(leaf) -> tuple:
     """``(precise, broad)`` keys identifying *which setting* a line sets.
 
@@ -822,6 +847,13 @@ def _command_keys(leaf) -> tuple:
         # removed", and a rollback could re-send the sibling. A `no` line
         # pairs with a positive one by PREFIX, `_negation_pair()`.
         return " ".join(words), words[0]
+    if not leaf.chain and vlan_ids(leaf.line) is not None:
+        # A VLAN (or a list of them) with no line under it is an INSTANCE, not the setting
+        # `vlan` at a value (C4486): keyed as `vlan`, every bare VLAN was one setting, so one
+        # in intent hid another on the device from Mode B, a new one previewed as replacing a
+        # held one, and its rollback re-sent the held one instead of removing it. A rollback
+        # reads VLANs by number (`rollback_commands`), never by this key alone.
+        return " ".join(words), " ".join(words)
     precise = words[0] if len(words) == 1 else " ".join(words[:-1])
     return precise, words[0]
 
@@ -1271,7 +1303,16 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
     else:
         landed_containers = {(chain, line) for chain, line in created
                              if landed_key(chain, line) in landed_keys}
-    created = landed_containers
+    # Every VLAN the device held before the push: its global `vlan` lines (bare, a list or a
+    # stanza's header) and the defaults it holds unprinted (C4486). A pushed VLAN stanza
+    # naming one was not created by the push, though its header is not printed alike (a
+    # held `vlan 2-4`): its lines are undone one by one, and the VLAN is never removed.
+    held_vlans = set(DEFAULT_VLANS)
+    for held_line, held_chain in _section_chains(pre_config or ""):
+        if not held_chain:
+            held_vlans |= vlan_ids(held_line) or set()
+    created = {(chain, line) for chain, line in landed_containers
+               if chain or not (vlan_ids(line) or set()) & held_vlans}
     under_created = {chain + (line,) for chain, line in created}
 
     def _is_implied(chain) -> bool:
@@ -1314,6 +1355,18 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
 
         if (tuple(entry["chain"]), line) not in applied_ids:
             continue                      # rejected: never applied, not undone
+
+        pushed_vlans = vlan_ids(canonical) if not chain else None
+        if pushed_vlans is not None and pushed_vlans & held_vlans:
+            # A VLAN the device held, alone, in a list, as a stanza or by default, is never
+            # removed by a rollback (C4486's review): `no vlan 3` after a push of `vlan 3`
+            # beside a held `vlan 2-4,10` would delete it with its ports. The held lines
+            # are untouched by the push; a pushed list naming new VLANs beside held ones
+            # leaves the new ones, said as unsure.
+            if not pushed_vlans <= held_vlans and unsure is not None:
+                unsure.append({"chain": [], "line": line.strip(),
+                               "held": "VLANs the device held before the push"})
+            continue
 
         previous, matched = _previous(chain, canonical)
         if matched and previous != canonical:

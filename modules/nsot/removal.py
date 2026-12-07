@@ -692,13 +692,12 @@ VTP_LOCAL = re.compile(r"vtp mode (transparent|off)")
 
 
 def _vlan_numbers(words: list) -> set:
-    """The VLAN numbers in *words* (``10,20,30-32`` and single numbers)."""
+    """The VLAN numbers in *words* (``10,20,30-32`` and single numbers; `deploy.vlan_list`)."""
+    from modules.nsot.deploy import vlan_list
+
     out = set()
     for word in words:
-        for part in word.split(","):
-            lo, _, hi = part.partition("-")
-            if lo.isdigit() and (not hi or hi.isdigit()):
-                out.update(range(int(lo), int(hi or lo) + 1))
+        out |= vlan_list(word) or set()
     return out
 
 

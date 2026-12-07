@@ -441,12 +441,10 @@ class TestAVlan:
 
     def test_an_unnamed_vlan_is_a_line_with_its_own_shape(self, monkeypatch):
         """s2's `vlan 10 ` has no name under it (and the device's trailing space): it is a
-        leaf, covered by `global.vlan-unnamed`, and judged by its uses like any VLAN. The
-        target names its VLAN 10, since a bare `vlan 10` in it is read as the same setting
-        as any bare VLAN (C4486)."""
+        leaf, covered by `global.vlan-unnamed`, and judged by its uses like any VLAN. It is
+        offered beside the bare `vlan 10` intent holds, its own instance (C4486)."""
         running = S2_SPARE.replace("vlan 40\n name SPARE\n", "vlan 40 \n")
-        target = S2.replace("vlan 10 \n", "vlan 10\n name TEN\n")
-        unit = next(c for c in RM.candidates(target, running) if c["line"].strip() == "vlan 40")
+        unit = next(c for c in RM.candidates(S2, running) if c["line"].strip() == "vlan 40")
         assert unit["kind"] == "leaf"
         assert RM.shape_for([], unit["line"], "leaf").key == "global.vlan-unnamed"
         _measure(monkeypatch, dialect="cisco_ios", keys=["global.vlan-unnamed"])
@@ -587,7 +585,10 @@ class TestTheCommittedRecord:
             "ospf.network",
             # C2416 (H22, Lab 10's I5 revised), the IOS switch (and the IOS-XE router), 2026-11-08,
             # the agent's run under the Phase 7 mode: interface dampening.
-            "interface.dampening"}
+            "interface.dampening",
+            # C1691, the IOS switch under VTP transparent, 2026-12-07, the agent's run under
+            # the Phase 7 mode: a VLAN, named and unnamed.
+            "global.vlan", "global.vlan-unnamed"}
         for dialect in ("cisco_ios", "cisco_iosxe"):
             for key in ("interface.ospf-authentication", "interface.ospf-message-digest-key",
                         "ospf.network", "interface.dampening"):

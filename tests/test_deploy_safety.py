@@ -4,6 +4,8 @@ Nothing here opens a socket: transport selection is asserted as a *decision*,
 before any connection is attempted.
 """
 
+import os
+
 import pytest
 import modules.pipeline as _P  # the run's pre-change reader (C331)
 
@@ -1332,6 +1334,87 @@ class TestDiffCategoriesDistinguishReplaceFromResidue:
         assert result["add"] == [" ip mtu 1400"]
         assert result["replace"] == []
         assert result["residue"] == [" ip address 10.0.0.1 255.255.255.255"]
+
+
+class TestABareVlanIsAnInstance:
+    """C4486: a VLAN with no line under it (`vlan 10 `, as s2's capture prints it) is an
+    instance, not the setting `vlan` at a value. Keyed as `vlan`, every bare VLAN was one
+    setting: one in intent hid another on the device from Mode B, a new one previewed as
+    replacing a held one, and its rollback re-sent the held one instead of removing it."""
+
+    S2 = open(os.path.join(os.path.dirname(__file__), "fixtures", "configs", "fleet",
+                           "s2.cfg"), encoding="utf-8").read()
+
+    def _with(self, vlan_line):
+        return self.S2.replace("vlan 30\n name IPV6\n", f"vlan 30\n name IPV6\n{vlan_line}\n")
+
+    def test_the_fixture_holds_a_bare_vlan(self):
+        assert "\nvlan 10 \n" in self.S2
+
+    def test_a_bare_vlan_beside_another_is_residue(self):
+        from modules.nsot.deploy import classify_diff
+        result = classify_diff(self.S2, self._with("vlan 40 "))
+        assert result["residue"] == ["vlan 40"] and result["shares_key"] == []
+
+    def test_a_new_bare_vlan_is_an_add_not_a_replace(self):
+        from modules.nsot.deploy import classify_diff
+        result = classify_diff(self._with("vlan 50"), self.S2)
+        assert result["add"] == ["vlan 50"] and result["replace"] == []
+
+    def test_its_rollback_removes_it(self):
+        assert deploy.rollback_commands(["vlan 50"], self.S2) == ["no vlan 50"]
+
+    def test_a_held_bare_vlan_pushed_again_is_not_undone(self):
+        assert deploy.rollback_commands(["vlan 10"], self.S2) == []
+
+    def _held(self, line):
+        return self.S2.replace("vlan 10 \n", f"{line}\n")
+
+    def test_a_vlan_held_in_a_list_is_never_removed_by_a_rollback(self):
+        """The review's scenario A: a held `vlan 2-4,10`, intent's bare `vlan 3` pushed."""
+        unsure = []
+        assert deploy.rollback_commands(["vlan 3"], self._held("vlan 2-4,10"),
+                                        unsure=unsure) == []
+        assert unsure == []
+
+    def test_a_pushed_list_naming_a_held_vlan_is_never_removed(self):
+        """Scenario B: a pushed `vlan 2-4` beside a held `vlan 3`; the new 2 and 4 are left
+        and said as unsure, never `no vlan 2-4`."""
+        unsure = []
+        assert deploy.rollback_commands(["vlan 2-4"], self._held("vlan 3"), unsure=unsure) == []
+        assert unsure == [{"chain": [], "line": "vlan 2-4",
+                           "held": "VLANs the device held before the push"}]
+
+    @pytest.mark.parametrize("vid", ["1", "1002", "1005"])
+    def test_a_default_vlan_is_never_removed(self, vid):
+        assert deploy.rollback_commands([f"vlan {vid}"], self.S2) == []
+
+    def test_a_held_vlans_stanza_pushed_is_undone_line_by_line(self):
+        """A VLAN held in a list and pushed as a stanza was not created by the push: its name
+        is undone, and the VLAN stays."""
+        assert deploy.rollback_commands(["vlan 3", " name X", "exit"],
+                                        self._held("vlan 2-4,10")) == \
+            ["vlan 3", " no name X", "exit"]
+        assert deploy.rollback_commands(["vlan 20", " name NEW", "exit"], self.S2) == \
+            ["vlan 20", " name USERS", "exit"]
+
+    def test_a_new_vlans_stanza_is_removed_whole(self):
+        assert deploy.rollback_commands(["vlan 50", " name X", "exit"], self.S2) == \
+            ["no vlan 50"]
+
+    def test_vlan_ids_reads_lists_and_ranges_only(self):
+        assert deploy.vlan_ids("vlan 2-4,10") == {2, 3, 4, 10}
+        assert deploy.vlan_ids("vlan 10 ") == {10}
+        for other in ("vlan internal allocation policy ascending", "vlan 10 20", "vlan 1-",
+                      "vlan configuration 10", "no vlan 10"):
+            assert deploy.vlan_ids(other) is None, other
+
+    def test_only_a_global_vlan_number_is_an_instance(self):
+        from modules.nsot.deploy import Leaf, _command_keys
+        assert _command_keys(Leaf("vlan 40", ())) == ("vlan 40", "vlan 40")
+        assert _command_keys(Leaf(" vlan 40", ("interface Gi0/1.40",)))[0] == "vlan"
+        assert _command_keys(Leaf("vlan internal allocation policy ascending", ()))[0] == \
+            "vlan internal allocation policy"
 
 
 class TestAHeaderCannotReachASettingKey:
