@@ -58,6 +58,24 @@ class TestTheIntentRow:
         html = _page(lab, monkeypatch)
         assert "on the device, not in intent:" in html and "<code>cdp run</code>" in html
 
+    def test_the_lines_are_one_level_down_closed_and_counted(self, lab, monkeypatch):  # noqa: F811
+        """Board restore-or-keep A: the departure's lines are folded under "The N lines, both
+        directions, masked", closed by default and held open across a redraw (`data-keep`),
+        N the check's own lines on both sides."""
+        import re
+
+        from modules import device_page
+        _give_r6(lab, "cdp run\n")
+        html = _page(lab, monkeypatch)
+        row = device_page.intent_check(_ref(), _dev("r6"))
+        assert row["state"] == "warn" and row["on_device"] == ["cdp run"], row
+        fold = re.search(r'<details class="drift-open" data-keep="intent-lines"([^>]*)>(.*?)'
+                         r'</details>', html, re.S)
+        assert fold and " open" not in fold.group(1), html[:600]
+        assert "<summary>The 1 line, both directions, masked</summary>" in fold.group(2)
+        assert "on the device, not in intent:" in fold.group(2)
+        assert "<code>cdp run</code>" in fold.group(2)
+
     def test_no_golden_is_unknown_never_ok(self, lab):  # noqa: F811
         from modules import device_page
         row = device_page.intent_check(_ref(), _dev("r9"))

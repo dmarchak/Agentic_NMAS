@@ -451,8 +451,9 @@ would send.
    as the card's one primary and Keep device… beside it, each a link to the device page's own
    card (`op=restore_intent`, `op=keep_device`: one code path, two entry points), and draws the
    departure's lines, masked, as the Details' first part. A device at its intent, or one that
-   cannot be compared, keeps Open <device>. Not built: the Overview's lines one level down
-   (board A), which still draws them inline.
+   cannot be compared, keeps Open <device>. The Overview's lines are folded one level down
+   (board A) under "The N lines, both directions, masked", closed until opened, held open
+   across a redraw, each side in the Intent check's own words.
 
 ## Order
 

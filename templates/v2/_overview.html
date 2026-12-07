@@ -4,8 +4,16 @@
       <li class="check check-{{ STATE_KIND.get(c.state, 'muted') }}{{ ' check-unreadable' if c.unreadable }}">
         <span class="check-ico">{% if c.state == 'ok' %}{{ icon('check', 16) }}{% elif c.state in ('warn', 'danger') %}{{ icon('warn', 16) }}{% elif c.unreadable %}{{ icon('warn', 16) }}{% else %}{{ icon('dot', 16) }}{% endif %}</span>
         <span class="check-body"><strong>{{ c.name }}</strong>: {% if c.unreadable %}<span class="check-unread">unreadable</span> {% endif %}{{ c.text }}
+          {#- Board restore-or-keep A (RESTORE_OR_KEEP_DESIGN item 4): the lines one level down,
+              closed by default and held open across a redraw (`data-keep`), both directions,
+              masked; the row's text above says the counts. -#}
+          {%- if c.on_device or c.in_intent %}
+          {%- set n_lines = (c.on_device or []) | length + (c.in_intent or []) | length %}
+          <details class="drift-open" data-keep="intent-lines" data-intent-lines><summary>The {{ n_lines }} line{{ '' if n_lines == 1 else 's' }}, both directions, masked</summary>
           {%- if c.on_device %}<span class="check-lines"><span class="muted">on the device, not in intent:</span>{% for l in c.on_device %} <code>{{ l }}</code>{% endfor %}</span>{% endif %}
           {%- if c.in_intent %}<span class="check-lines"><span class="muted">in intent, not on the device:</span>{% for l in c.in_intent %} <code>{{ l }}</code>{% endfor %}</span>{% endif %}
+          </details>
+          {%- endif %}
           {#- C342 (board C342Drift): a drifted row opens, in place, onto the lines the drift run
               kept (masked), the device's own log about the change, and the three choices.
               Asked once when opened (`device_v2.drift`, a read); kept open across a redraw. -#}

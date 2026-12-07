@@ -102,7 +102,9 @@ clock's word.
 
 Under them, across the tab, **Intent against what it runs**: the **Intent** check (below) as a
 section of its own, its answer beside the heading (**matches**, **departs** or **not known**),
-then the check's words, the lines that differ, and, for a drifted device, what to do. It is drawn
+then the check's words (which say the counts), the lines that differ folded one level down under
+**The N lines, both directions, masked** (it stays open across a redraw once you open it), and,
+for a drifted device, what to do. It is drawn
 there once; the other checks follow under **Checks**. Where it departs, **Restore intent…** under
 it opens its preview in place of the tab: it makes the device exactly its intent, removing the
 lines only the device holds, once you confirm ([Restore a device to its intent](restore-intent)).
