@@ -292,6 +292,24 @@ def printed_left_out(running: str, platform: str) -> list:
             if platform_defaults.printed(" > ".join(chain), line, platform)]
 
 
+def _holds(text: str, name: str) -> bool:
+    """Whether the file *text* holds what `normalize.excluded_unrenderable` names as *name*: a
+    block's header line, or ``<section>: <line>`` as that line inside that section."""
+    lines = (text or "").split("\n")
+    section, _sep, child = name.partition(": ")
+    if child and section.startswith(("interface ", "router bgp ")):
+        at = next((i for i, ln in enumerate(lines) if ln.rstrip() == section), None)
+        if at is None:
+            return False
+        for ln in lines[at + 1:]:
+            if not ln[:1].isspace():
+                return False
+            if ln.strip() == child:
+                return True
+        return False
+    return any(ln.strip() == name for ln in lines)
+
+
 def _difference(repo: str, list_name: str, host: str, running: str, platform: str,
                 text: str) -> dict:
     """What the replace changes, as the deploy plan compares (`intent_match`), masked, with its
@@ -301,10 +319,17 @@ def _difference(repo: str, list_name: str, host: str, running: str, platform: st
     # Every line, never the first 20 a check carries: the preview draws each line the replace
     # removes and gives (CLAUDE.md, Restore's exception to merge-only).
     got = intent_match(repo, list_name, host, running, platform, cap=None)
+    from modules import redact
+    from modules.nsot import normalize
+
     left = printed_left_out(running, platform)
+    # C4478: what the device holds and intent cannot is out of the comparison; the file keeps
+    # it from the device (`_kept`), and the preview names it, so nothing it keeps is unsaid.
+    kept = [redact.redact_text(h) for h in normalize.excluded_unrenderable(running)
+            if _holds(text, h)]
     return {"state": got["state"], "adds": got["adds"], "removes": got["removes"],
             "reordered": got["reordered"], "lines": got["lines"], "classes": got["classes"],
-            "why": got["why"], "printed_left_out": len(left),
+            "why": got["why"], "printed_left_out": len(left), "kept": kept,
             "file_lines": len((text or "").splitlines())}
 
 
@@ -362,6 +387,102 @@ def _style(printed: list):
     return got
 
 
+def _kept(running: str) -> dict:
+    """What *running* holds that intent cannot (C4478): the lines `normalize.strip_for_roundtrip`
+    takes from both sides of every comparison, so the Intent check never sees them, and a
+    replace whose file lacks them removes them (the switch's third run: `no banner login`,
+    `no banner incoming`, `no banner exec`) or never converges on what the device re-makes.
+    ``blocks``: each run of top-level blocks (a banner with its body, a certificate chain, the
+    device's own trustpoint, its licence UDI), with the top-level line it follows (``after``,
+    "" for none); ``children``: each line inside a section (AutoInstall's client-id, IOS-XE's
+    own BGP logging), with its section's header (``in``). The device's printed form, verbatim."""
+    from modules.nsot import normalize as n
+
+    lines = (running or "").replace("\r\n", "\n").split("\n")
+    blocks, children = [], []
+    serial = n._device_serial(running or "")
+    after, run, in_banner, in_block, section, interface = "", None, False, False, "", ""
+    prev = ""
+    for line in lines:
+        stripped = line.strip()
+        if in_banner:
+            # Verbatim, trailing spaces kept (the review's LOW); it ends only at its delimiter:
+            # a bare `!` is banner text (the review's HIGH: ended there, the file's banner had
+            # no `^C` and would have swallowed every line after it on the device).
+            run["lines"].append(line)
+            if "^C" in line:
+                in_banner = False
+            continue
+        if in_block:
+            if line.startswith((" ", "\t")) or stripped == "quit":
+                # A certificate's `quit` is printed indented by a tab, which the file's gate
+                # refuses as nothing a device's CLI takes (`_unsendable_lines`); its indent is
+                # only whitespace to IOS, so a space stands for it. A banner's text is never
+                # changed: one holding a tab is refused, never altered.
+                run["lines"].append(line.rstrip().replace("\t", " "))
+                continue
+            in_block = False
+        opens_banner = any(stripped.startswith(p) for p in n._BANNER_OPENERS)
+        if opens_banner or n._opens_device_owned(stripped, line):
+            if run is None:
+                run = {"after": after, "lines": []}
+                blocks.append(run)
+            run["lines"].append(line if opens_banner else line.rstrip())
+            in_banner = opens_banner and line.count("^C") < 2
+            in_block = not opens_banner
+            continue
+        if not line[:1].isspace():
+            if stripped and stripped != "!":
+                after, run = line.rstrip(), None
+            section, prev = line.rstrip(), line.rstrip()
+            interface = stripped[len("interface "):] if stripped.startswith("interface ") else ""
+        elif n._autoinstall_client_id(line, interface, serial) or n._bgp_own(line, section):
+            children.append({"in": section, "after": prev, "line": line.rstrip()})
+        elif stripped:
+            prev = line.rstrip()
+    if in_banner:
+        run["unclosed"] = True              # its `^C` never came: never served (`judge`)
+    return {"blocks": blocks, "children": children}
+
+
+def _with_kept(lines: list, kept: dict) -> list:
+    """*lines* (the file) with what the device holds and intent cannot (`_kept`), where the file
+    lacks it: each run of blocks after the top-level block it followed on the device (its
+    indented body passed), or before ``end`` where the file has no such line; each child line
+    after the line it followed in its section on the device where the file holds that line
+    there, else straight after the section's header, where the file has that section. A
+    section the file does not hold takes its children with it, as intent asks."""
+    out = list(lines)
+    have = {ln.rstrip() for ln in out}
+    for child in kept.get("children") or ():
+        if child.get("line") in have:
+            continue
+        at = next((i for i, ln in enumerate(out) if ln.rstrip() == child.get("in")), None)
+        if at is None:
+            continue
+        end = at + 1
+        while end < len(out) and out[end][:1].isspace():
+            end += 1
+        follows = next((i for i in range(at + 1, end)
+                        if out[i].rstrip() == child.get("after")), at)
+        out.insert(follows + 1, child["line"])
+    for block in kept.get("blocks") or ():
+        got = [ln for ln in block.get("lines") or ()]
+        if not got or got[0] in have:
+            continue
+        at = next((i for i, ln in enumerate(out)
+                   if block.get("after") and ln.rstrip() == block["after"]), None)
+        if at is not None:
+            at += 1
+            while at < len(out) and out[at][:1].isspace():
+                at += 1
+        else:
+            at = next((i for i, ln in enumerate(out) if ln.rstrip() == "end"), len(out))
+        out[at:at] = got
+        have.update(got)
+    return out
+
+
 def device_forms(running: str) -> dict:
     """What the file carries from *running* so the replace converges (C4477): its ``version``
     line (C4475), the markers it prints (`DEVICE_MARKERS`), each access list's lines as it
@@ -388,7 +509,7 @@ def device_forms(running: str) -> dict:
             numbering[fam] = style
     return {"version": version_line(running),
             "markers": [m for m in DEVICE_MARKERS if m in top],
-            "entries": entries, "numbering": numbering}
+            "entries": entries, "numbering": numbering, "kept": _kept(running)}
 
 
 def _in_intent_order(found: list) -> list:
@@ -496,6 +617,7 @@ def in_device_forms(text: str, forms) -> str:
                       next((i for i, ln in enumerate(lines) if ln.startswith("version ")), -1))
         lines[at + 1:at + 1] = [m]
         top.add(m)
+    lines = _with_kept(lines, forms.get("kept") or {})
     held = forms.get("entries") or {}
     numbering = forms.get("numbering") or {}
     out, i = [], 0
@@ -676,9 +798,18 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
                        observe.removeprefix("REFUSED: ").removesuffix(" Nothing was sent.")
                        if observe else "it is not marked observe-only in NetBox"))
     unsendable = _unsendable_lines(text)
+    unclosed = [redact.redact_text(b["lines"][0]) for b in _kept(running)["blocks"]
+                if b.get("unclosed")]
     if contains_mask(text):
         gates.append(_gate("mask", "The file is whole", "fail",
                            refusal_words(text, "restore intent")))
+    elif unclosed:
+        # C4478's review, HIGH: a banner the file keeps must end at its delimiter, or IOS reads
+        # every line after it as banner text.
+        gates.append(_gate("mask", "The file is whole", "fail", (
+            f"{host}'s {unclosed[0]} never closes in its running configuration (no `^C` after "
+            "it), so the file would carry a banner that swallows every line after it: it is "
+            "never served")))
     elif unsendable:
         gates.append(_gate("mask", "The file is whole", "fail", (
             "the file holds what a device's CLI cannot take, so it is never served: "
@@ -807,7 +938,9 @@ def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list,
     device, the fingerprint *key*, the confirmed file's *sha256*, the *peers* it may be served
     to, and the device's *forms* the file carries (`device_forms`; its version line kept
     under ``version`` too, the record's shape before C4477). Holds no secret: a hash,
-    addresses, a version, two fixed markers and access-list entries. Returns its path."""
+    addresses, a version, two fixed markers, access-list entries, and what the device holds
+    and intent cannot (`_kept`: banner text, public certificate bodies, its licence line and
+    serial). Returns its path."""
     from modules import config
     from modules.filestore import write_atomic
 

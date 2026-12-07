@@ -352,6 +352,119 @@ class TestAtIntent:
         assert "\r" not in got
         assert got == RI.in_device_forms(self.SWITCH_INTENT, RI.device_forms(self.SWITCH_RUNNING))
 
+    #: The switch's banners as it prints them (C4478: pass 1 of its third run removed all
+    #: three), between the lines it printed before and after them.
+    BANNERS = ("hostname s1\n!\nboot-start-marker\nboot-end-marker\n!\n"
+               "ip access-list extended PBR-WEB-OUT\n permit ip 192.0.2.0 0.0.0.255 any\n!\n"
+               "banner exec ^C\nAuthorized access only\n^C\n"
+               "banner incoming ^C\nAuthorized access only\n^C\n"
+               "banner login ^C\nLab device\n^C\n!\nline con 0\n logging synchronous\n!\nend\n")
+
+    def test_what_intent_cannot_hold_is_kept_as_the_device_holds_it(self):
+        """C4478: the replace removed the switch's banners, which the Intent check never sees;
+        the file keeps them, verbatim, after the block they followed on the device."""
+        intent = ("hostname s1\n!\nip access-list extended PBR-WEB-OUT\n"
+                  " 10 permit ip 192.0.2.0 0.0.0.255 any\n!\nline con 0\n logging synchronous\n"
+                  "!\nend\n")
+        got = RI.in_device_forms(intent, RI.device_forms(self.BANNERS))
+        assert ("ip access-list extended PBR-WEB-OUT\n permit ip 192.0.2.0 0.0.0.255 any\n"
+                "banner exec ^C\nAuthorized access only\n^C\n"
+                "banner incoming ^C\nAuthorized access only\n^C\n"
+                "banner login ^C\nLab device\n^C\n!\nline con 0\n") in got, got
+        assert got.count("banner login") == 1
+        again = RI.in_device_forms(got, RI.device_forms(self.BANNERS))
+        assert again == got, "a file already holding them is given them once"
+
+    def test_the_router_s_own_certificates_and_licence_are_kept(self, lab):  # noqa: F811
+        """The router's own trustpoint, its certificate chains and its licence UDI (C397's
+        device-owned blocks) are in the file as the router holds them, the trustpoint before
+        its chain; the preview names each."""
+        from modules.nsot import normalize
+        names = normalize.excluded_unrenderable(lab["captured"])
+        assert len(names) >= 3, f"floor: the router's capture holds its own blocks: {names}"
+        j = _judge(lab)
+        for name in names:
+            assert name in j["file"], name
+        tp = [n for n in names if n.startswith("crypto pki trustpoint")]
+        if tp:
+            chain = tp[0].replace("trustpoint", "certificate chain")
+            assert j["file"].index(tp[0]) < j["file"].index(chain)
+        assert j["difference"]["kept"] == names
+        assert j["difference"]["state"] == "match", "keeping them changes no difference"
+        # A certificate's `quit` is printed indented by a tab; the file is still whole.
+        assert "\tquit" in lab["captured"], "floor: the router prints a tab before quit"
+        assert "\t" not in j["file"] and _gate(j, "mask")["state"] == "pass", \
+            _gate(j, "mask")["detail"]
+
+    def test_a_child_is_kept_inside_its_section_and_goes_with_it(self):
+        """IOS-XE's own BGP logging is kept under `router bgp`; where intent holds no
+        `router bgp`, it is not added on its own."""
+        running = ("hostname r2\nrouter bgp 65001\n bgp log-neighbor-changes\n"
+                   " neighbor 192.0.2.2 remote-as 65002\n!\nend\n")
+        forms = RI.device_forms(running)
+        assert forms["kept"]["children"] == [{"in": "router bgp 65001",
+                                              "after": "router bgp 65001",
+                                              "line": " bgp log-neighbor-changes"}]
+        got = RI.in_device_forms("hostname r2\nrouter bgp 65001\n"
+                                 " neighbor 192.0.2.2 remote-as 65002\nend\n", forms)
+        assert "router bgp 65001\n bgp log-neighbor-changes\n neighbor" in got, got
+        assert "bgp log-neighbor-changes" not in RI.in_device_forms("hostname r2\nend\n", forms)
+
+    def test_a_kept_block_whose_place_is_gone_goes_before_end(self):
+        forms = RI.device_forms("hostname s1\nsnmp-server location here\n"
+                                "banner motd ^C hi ^C\nend\n")
+        got = RI.in_device_forms("hostname s1\nntp server 192.0.2.1\nend\n", forms)
+        assert got == "hostname s1\nntp server 192.0.2.1\nbanner motd ^C hi ^C\nend\n", got
+
+    def test_a_banner_ends_only_at_its_delimiter(self):
+        """C4478's review, HIGH: a banner whose text holds a bare `!` line was cut there, and
+        the file's banner had no `^C`, so the device would read every line after it as banner
+        text. Its text is kept whole and verbatim, trailing spaces too."""
+        running = ("hostname s1\ncontrol-plane\n!\nbanner motd ^C\nline one   \n!\nmore text\n^C\n"
+                   "!\nline con 0\n logging synchronous\nend\n")
+        got = RI.in_device_forms("hostname s1\ncontrol-plane\n!\nline con 0\n"
+                                 " logging synchronous\nend\n", RI.device_forms(running))
+        assert "banner motd ^C\nline one   \n!\nmore text\n^C\n" in got, got
+        assert got.index("^C\n", got.index("more text")) < got.index("line con 0"), got
+
+    def test_a_banner_never_closed_is_never_served(self, lab):  # noqa: F811
+        """A banner its running configuration never closes fails The file is whole."""
+        running = lab["captured"].replace("\nend", "\nbanner motd ^C\nno delimiter follows\nend", 1)
+        assert running != lab["captured"], "floor: the capture ends with `end`"
+        g = _gate(_judge(lab, running=running), "mask")
+        assert g["state"] == "fail" and "never closes" in g["detail"], g
+
+    def test_a_child_goes_after_the_line_it_followed(self):
+        """The review's LOW: IOS-XE's own BGP logging goes back after the line it followed
+        (`bgp router-id`), not first under the header."""
+        running = ("hostname r2\nrouter bgp 65001\n bgp router-id 192.0.2.1\n"
+                   " bgp log-neighbor-changes\n neighbor 192.0.2.2 remote-as 65002\nend\n")
+        got = RI.in_device_forms("hostname r2\nrouter bgp 65001\n bgp router-id 192.0.2.1\n"
+                                 " neighbor 192.0.2.2 remote-as 65002\nend\n",
+                                 RI.device_forms(running))
+        assert (" bgp router-id 192.0.2.1\n bgp log-neighbor-changes\n neighbor") in got, got
+
+    def test_the_preview_names_only_what_the_file_holds(self):
+        """The review's LOW: a section intent does not hold takes its kept child with it, so
+        the preview does not name it as kept."""
+        text = "hostname r2\ninterface Gi1\n ip address dhcp\nbanner motd ^C hi ^C\nend\n"
+        assert RI._holds(text, "banner motd ^C hi ^C")
+        assert not RI._holds(text, "router bgp 65001: bgp log-neighbor-changes")
+        assert not RI._holds(text, "interface Gi1: ip dhcp client client-id ascii x")
+        assert RI._holds(text.replace(" ip address dhcp\n", " ip address dhcp\n"
+                                      " ip dhcp client client-id ascii x\n"),
+                         "interface Gi1: ip dhcp client client-id ascii x")
+
+    def test_a_section_intent_drops_is_not_named_as_kept(self, lab):  # noqa: F811
+        running = lab["captured"].replace(
+            "\nend", "\nrouter bgp 64999\n bgp log-neighbor-changes\nend", 1)
+        name = "router bgp 64999: bgp log-neighbor-changes"
+        from modules.nsot import normalize
+        assert name in normalize.excluded_unrenderable(running), "floor: the check names it"
+        j = _judge(lab, running=running)
+        assert name not in j["difference"]["kept"], j["difference"]["kept"]
+        assert "bgp log-neighbor-changes" not in j["file"]
+
     def test_the_forms_hold_no_more_than_their_four_parts(self):
         got = RI.device_forms(self.SWITCH_RUNNING)
         assert got == {"version": "version 15.2",
@@ -359,7 +472,8 @@ class TestAtIntent:
                        "entries": {"ip access-list extended PBR-WEB-OUT": [
                            " permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8",
                            " permit ip 192.0.2.128 0.0.0.127 host 198.51.100.8"]},
-                       "numbering": {"ip": "unnumbered"}}
+                       "numbering": {"ip": "unnumbered"},
+                       "kept": {"blocks": [], "children": []}}
         assert RI.device_forms(" x\nipv6 access-list V\n sequence 10 permit ipv6 any any\n"
                                "ip access-list standard S\n 10 permit 192.0.2.1\n"
                                )["numbering"] == {"ipv6": "sequence", "ip": "numbered"}

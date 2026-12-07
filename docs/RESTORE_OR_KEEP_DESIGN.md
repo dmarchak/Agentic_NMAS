@@ -323,6 +323,16 @@ would send.
       numbers its entries, including how it prints a remark; and whether one pass converges
       on a standard list it prints hosts first.
 
+      **C4478 (the agent's decision under the Phase 7 mode):** the same run's first pass
+      removed the switch's three banners while the preview read it at intent. What the device
+      holds and intent cannot hold is out of every comparison (`normalize.strip_for_roundtrip`):
+      its banners, its own certificates, self-signed trustpoint and licence line, AutoInstall's
+      client-id and IOS-XE's own BGP logging. The file keeps each as the device holds it
+      (`_kept`, `_with_kept`): a run of blocks after the block it followed on the device,
+      else before `end`; a child line under its section's header, where the file has that
+      section. The preview names each under What changes. Whether the switch takes its banners
+      back from a file in its printed form (`^C`) is measured by the next run.
+
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a
       `configure confirm` that kept the rejected configuration and cancelled the device's own

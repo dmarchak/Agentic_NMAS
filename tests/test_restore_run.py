@@ -595,6 +595,26 @@ class TestTheVersionLine:
         assert out["result"] == "restored" and out["ok"], out["words"]
         assert len(served) == 1 and served[0].count(marked) == 1, served[0][:200]
 
+    def test_the_file_served_keeps_what_intent_cannot_hold(self, run, lab, monkeypatch):  # noqa: F811
+        """C4478: the router's own trustpoint, certificate chains and licence UDI are in the
+        file served, as it holds them, so the replace removes none of them."""
+        from modules.nsot import normalize, ztp_responder
+        make, go = run
+        names = normalize.excluded_unrenderable(lab["captured"])
+        assert len(names) >= 3, f"floor: the router's own blocks: {names}"
+        make()
+        served, real = [], ztp_responder.restore_gate
+
+        def gate(peer, filename, **kw):
+            got = real(peer, filename, **kw)
+            served.append(got["config"].decode("utf-8"))
+            return got
+
+        monkeypatch.setattr(ztp_responder, "restore_gate", gate)
+        out = go()
+        assert out["result"] == "restored" and out["ok"], out["words"]
+        assert len(served) == 1 and all(n in served[0] for n in names), names
+
 
 class TestRefusedByTheDevice:
     """C4474: the switch answered the replace `%The input file is not a valid config file.`

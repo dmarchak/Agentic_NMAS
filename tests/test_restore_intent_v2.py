@@ -141,6 +141,20 @@ class TestTheCard:
         assert fp and 'name="reason"' in card and "Restore r2 to its intent</span>" in card
         assert f"Bound to restore {fp.group(1)}" in card
 
+    def test_the_preview_names_what_the_file_keeps_from_the_device(self, lab, reads):  # noqa: F811
+        """C4478: what r2 holds and intent cannot (its own trustpoint, certificate chains and
+        licence line) is kept in the file and named under What changes."""
+        import html as html_mod
+
+        from modules.nsot import normalize
+        names = normalize.excluded_unrenderable(lab["captured"])
+        assert len(names) >= 3, f"floor: r2's own blocks: {names}"
+        card = _preview(lab)
+        kept = re.search(r'<p class="small muted" data-restore="kept">(.*?)</p>', card, re.S)
+        assert kept and "Kept as r2 holds them, since intent cannot hold them" in kept.group(1)
+        for name in names:
+            assert html_mod.escape(name) in kept.group(1), name
+
     def test_every_line_the_replace_removes_is_drawn_past_the_check_s_twenty(
             self, lab, reads):  # noqa: F811
         """The slice 3 review's H1: the Intent check carries its first 20 lines; Restore's

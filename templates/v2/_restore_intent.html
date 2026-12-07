@@ -53,6 +53,9 @@
     </details>
     {%- for k in d.classes %}{% if k.why %}<p class="small muted">{{ k.lines | length }} line{{ '' if k.lines | length == 1 else 's' }} ({{ k['class'] | replace('_', ' ') }}): {{ k.why }}</p>{% endif %}{% endfor %}
     {%- endif %}
+    {%- if d.kept %}
+    <p class="small muted" data-restore="kept">Kept as {{ c.host }} holds {{ 'it' if d.kept | length == 1 else 'them' }}, since intent cannot hold {{ 'it' if d.kept | length == 1 else 'them' }}: <span class="mono">{{ d.kept | join(', ') }}</span>.</p>
+    {%- endif %}
   </div></div>
   <div class="op-part"><h3>The file</h3><div>
     <details data-keep="restore-intent-file">

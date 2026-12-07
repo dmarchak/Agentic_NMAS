@@ -13,7 +13,7 @@ run and its two ends; H, at intent; I, the incident card), signed off 2026-12-06
 7 mode and amended to Restore's measurements the same day (docs/STANDING_APPROVAL_LOG.md, "Board
 restore-or-keep"). Compared 2026-12-06.
 Templates compared: templates/v2/_restore_intent.html
-Templates sha256: `782744684946140fcaee593e4082756e673998cdc99565879f8e670bd5738896`
+Templates sha256: `c849584d61ec3d0651298776373f77559cc8a7d5415adec2c98f62578bf5a905`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later**.
@@ -38,3 +38,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | No configure replace (F) | the file to startup and a reload, its window first | not built: no managed platform lacks configure replace (C4468) | **later** (C4468, a platform without configure replace) |
 | At intent (H) | at intent, printed defaults only: neither action | the Overview offers nothing where the check matches; a preview read at intent says "is at its intent: there is nothing to restore" and offers no confirm | **same** |
 | The incident card (I) | the choice on a departure's incident card | not built | **later** (item 4, the incident card's buttons) |
+
+Compared again 2026-12-07 (C4478): under What changes, one quiet line names what the file keeps as the device holds it, because intent cannot hold it ("Kept as <device> holds them, since intent cannot hold them: <each block's header>"), drawn wherever the device holds any. The board's E draws no such line, since its file was only intent's render. Compared by the template's diff and the HTML tests/test_restore_intent_v2.py draws, not by new shots: **deviation** (log: Board restore-or-keep: what the file keeps from the device named). Every other verdict stands. Templates sha256 before: `782744684946140fcaee593e4082756e673998cdc99565879f8e670bd5738896`.
