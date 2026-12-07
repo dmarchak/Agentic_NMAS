@@ -228,6 +228,21 @@ class TestTheChangeShapes:
         assert P.skip_reason(ex, "", False, "hostname x\n") == \
             "not measured: this device has no `ipv6 unicast-routing`"
 
+    def test_a_vlan_is_measured_only_where_vlans_are_configuration(self):
+        """C1691: a VLAN is a configuration line only under VTP transparent; elsewhere it is
+        not measured, and its scratch VLAN is one no port uses, removed by the removal."""
+        for key, vid in (("global.vlan", 998), ("global.vlan-unnamed", 997)):
+            ex = P.plan_for(key)[0]
+            assert P.skip_reason(ex, "", False, "hostname x\nvtp mode transparent\n") == ""
+            assert P.skip_reason(ex, "", False, "hostname x\n") == \
+                "not measured: this device has no `vtp mode transparent`"
+            assert ex["unit"] == {"chain": [], "line": f"vlan {vid}"} and ex["teardown"] == []
+            # A real VLAN with the scratch's number is never changed (the review of C1691).
+            assert P.skip_reason(ex, "", False, f"vtp mode transparent\nvlan {vid} \n") == (
+                f"not measured here: this device already has its scratch `vlan {vid}`, and "
+                "the probe never changes a real one")
+            assert P.skip_reason(ex, "", False, f"vtp mode transparent\nvlan {vid}0\n") == ""
+
     def test_options_displayed_in_another_order_are_found_as_displayed(self):
         config = R2 + ("router ospf 9199\n router-id 192.0.2.199\n"
                        " max-metric router-lsa external-lsa include-stub summary-lsa\n")

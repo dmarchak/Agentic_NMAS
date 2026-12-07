@@ -284,6 +284,19 @@ EXEMPLARS = {
         "unit": {"chain": ["telemetry ietf subscription 9199"],
                  "line": " receiver ip address 192.0.2.15 57000 protocol grpc-tcp"},
         "teardown": ["no telemetry ietf subscription 9199"]}],
+    # A VLAN no port uses (C1691), on a switch holding its VLANs in its configuration (VTP
+    # transparent): elsewhere a VLAN is not a configuration line, so not measured there.
+    "global.vlan": [{
+        "needs": "vtp mode transparent", "taken": r"^vlan 998\s*$",
+        "setup": ["vlan 998", " name NMASPROBE"],
+        "unit": {"chain": [], "line": "vlan 998"},
+        "teardown": []}],
+    # The same with no name: the device keeps it as one line, not a stanza.
+    "global.vlan-unnamed": [{
+        "needs": "vtp mode transparent", "taken": r"^vlan 997\s*$",
+        "setup": ["vlan 997"],
+        "unit": {"chain": [], "line": "vlan 997"},
+        "teardown": []}],
     # Routes to Null0 for documentation prefixes: nothing is sent anywhere. Refused on a
     # device that redistributes static routes, where the scratch would be advertised.
     "global.ip-route": [
@@ -444,6 +457,9 @@ def skip_reason(ex: dict, bgp: str, allow_live_bgp: bool, config: str = "",
     if absent and _has(config, absent):
         return (f"not measured here: this device has `{absent}`, and IOS allows only one, so "
                 "no scratch process can be made (its live exemplar measures it)")
+    if ex.get("taken") and re.search(ex["taken"], config or "", re.M):
+        return ("not measured here: this device already has its scratch "
+                f"`{ex['unit']['line'].strip()}`, and the probe never changes a real one")
     if ex.get("not_with") and re.search(ex["not_with"], config or "", re.M):
         return ("not measured: this device redistributes static routes, so the scratch route "
                 "would be advertised")
@@ -515,7 +531,7 @@ def plan_for(key: str, bgp: str = LIVE_BGP) -> list:
                     "program": negation_program([unit]),
                     "teardown": _fill(ex["teardown"], bgp), "needs": ex.get("needs", ""),
                     "absent": ex.get("absent", ""), "not_with": ex.get("not_with", ""),
-                    "live": ex.get("live") or False})
+                    "taken": ex.get("taken", ""), "live": ex.get("live") or False})
     return out
 
 

@@ -344,6 +344,161 @@ class TestOnlyWhatWasMeasured:
 
 
 
+#: s2 as captured (VTP transparent, VLANs 10, 20 and 30, each with ports or an SVI, its trunk
+#: allowed 10,20,30) plus a VLAN 40 nothing uses (C1691).
+S2 = _cfg("s2")
+TRUNK = " switchport trunk allowed vlan 10,20,30\n"
+S2_SPARE = S2.replace("vlan 30\n name IPV6\n", "vlan 30\n name IPV6\nvlan 40\n name SPARE\n")
+
+
+class TestAVlan:
+    """C1691: intent's `remove_vlan` reaches a switch as Mode B's removal of the VLAN's stanza.
+    A VLAN is removed only where it is the switch's alone (VTP transparent or off) and nothing
+    uses it, a trunk carrying it to the next switch included; the one whose SVI carries the
+    management address is never removed."""
+
+    def _out(self, running, vid, mgmt_ip="10.255.1.22"):
+        return program(running, [_unit([], f"vlan {vid}")], mgmt_ip=mgmt_ip, dialect="cisco_ios")
+
+    def test_the_fixture_holds_the_spare_vlan_and_its_trunk(self):
+        assert S2_SPARE.count("\nvlan ") == S2.count("\nvlan ") + 1
+        assert S2.count(TRUNK) == 1 and "vtp mode transparent\n" in S2
+
+    def test_a_vlan_nothing_uses_is_removed(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        out = self._out(S2_SPARE, 40)
+        assert out["refused"] == [], out["refused"]
+        assert out["commands"] == ["no vlan 40"]
+
+    @pytest.mark.parametrize("allowed", [
+        "10,20,30,40", "10-40", "all", "except 30", "remove 30"])
+    def test_a_trunk_allowed_to_carry_it_is_a_use(self, monkeypatch, allowed):
+        """A trunk carries the VLAN to the next switch, whose ports or management may be in it."""
+        _measure(monkeypatch, dialect="cisco_ios")
+        line = f"switchport trunk allowed vlan {allowed}"
+        why = self._out(S2_SPARE.replace(TRUNK, f" {line}\n"), 40)["refused"][0]["reason"]
+        assert why == (f"VLAN 40 is still used by: interface GigabitEthernet0/3: {line}. "
+                       "Remove or change those first")
+
+    def test_a_vlan_added_to_a_trunk_later_is_a_use(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace(TRUNK, TRUNK + " switchport trunk allowed vlan add 40\n")
+        why = self._out(running, 40)["refused"][0]["reason"]
+        assert "interface GigabitEthernet0/3: switchport trunk allowed vlan add 40" in why
+
+    def test_a_trunk_with_no_allowed_list_carries_every_vlan(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        why = self._out(S2_SPARE.replace(TRUNK, ""), 40)["refused"][0]["reason"]
+        assert why == ("VLAN 40 is still used by: interface GigabitEthernet0/3: switchport "
+                       "mode trunk, carrying every VLAN. Remove or change those first")
+
+    @pytest.mark.parametrize("line", [
+        " switchport trunk native vlan 40",
+        " switchport private-vlan host-association 40 41",
+        " switchport private-vlan mapping 30 40,41",
+        " switchport vlan mapping 40 50"])
+    def test_every_port_line_naming_it_is_a_use(self, monkeypatch, line):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace(" switchport access vlan 10\n",
+                                   f" switchport access vlan 10\n{line}\n")
+        why = self._out(running, 40)["refused"][0]["reason"]
+        assert why == (f"VLAN 40 is still used by: interface GigabitEthernet1/0:{line}. "
+                       "Remove or change those first")
+
+    @pytest.mark.parametrize("extra,use", [
+        ("monitor session 1 destination remote vlan 40\n",
+         "monitor session 1 destination remote vlan 40"),
+        ("vlan 50\n private-vlan association 40,41\n",
+         "vlan 50: private-vlan association 40,41")])
+    def test_an_rspan_session_or_a_primary_vlan_is_a_use(self, monkeypatch, extra, use):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace("lldp run\n", extra + "lldp run\n")
+        why = self._out(running, 40)["refused"][0]["reason"]
+        assert why == f"VLAN 40 is still used by: {use}. Remove or change those first"
+
+    def test_a_port_naming_another_vlan_is_not_a_use(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace(" switchport access vlan 10\n",
+                                   " switchport access vlan 10\n switchport voice vlan 400\n")
+        assert self._out(running, 40)["commands"] == ["no vlan 40"]
+
+    def test_a_use_removed_first_is_not_a_use(self):
+        running = S2_SPARE.replace("lldp run\n", "interface Vlan40\n no ip address\nlldp run\n")
+        chains = RM._chains(running)
+        assert RM._vlan_uses(40, chains) == ["interface Vlan40"]
+        assert RM._vlan_uses(40, chains, frozenset({("interface Vlan40",)})) == []
+
+    def test_under_vtp_server_mode_it_is_refused(self, monkeypatch):
+        """A `no vlan N` under VTP server mode reaches every switch in the domain."""
+        _measure(monkeypatch, dialect="cisco_ios")
+        why = self._out(S2_SPARE.replace("vtp mode transparent\n", "vtp mode server\n"),
+                        40)["refused"][0]["reason"]
+        assert why == ("VLAN 40 is not this switch's alone: its configuration has no `vtp mode "
+                       "transparent` or `vtp mode off`, and under VTP a removal reaches every "
+                       "switch in the domain")
+        off = S2_SPARE.replace("vtp mode transparent\n", "vtp mode off\n")
+        assert self._out(off, 40)["commands"] == ["no vlan 40"]
+
+    def test_an_unnamed_vlan_is_a_line_with_its_own_shape(self, monkeypatch):
+        """s2's `vlan 10 ` has no name under it (and the device's trailing space): it is a
+        leaf, covered by `global.vlan-unnamed`, and judged by its uses like any VLAN. The
+        target names its VLAN 10, since a bare `vlan 10` in it is read as the same setting
+        as any bare VLAN (C4486)."""
+        running = S2_SPARE.replace("vlan 40\n name SPARE\n", "vlan 40 \n")
+        target = S2.replace("vlan 10 \n", "vlan 10\n name TEN\n")
+        unit = next(c for c in RM.candidates(target, running) if c["line"].strip() == "vlan 40")
+        assert unit["kind"] == "leaf"
+        assert RM.shape_for([], unit["line"], "leaf").key == "global.vlan-unnamed"
+        _measure(monkeypatch, dialect="cisco_ios", keys=["global.vlan-unnamed"])
+        assert self._out(running, 40)["commands"] == ["no vlan 40"]
+        why = self._out(S2, 10)["refused"][0]["reason"]
+        assert why.startswith("VLAN 10 is still used by: interface GigabitEthernet0/3: "
+                              "switchport trunk allowed vlan 10,20,30; interface "
+                              "GigabitEthernet1/0: switchport access vlan 10; interface Vlan10"), why
+
+    def test_a_vlan_in_use_is_refused_naming_its_access_port_and_its_svi(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        out = self._out(S2, 30)
+        assert out["commands"] == []
+        why = out["refused"][0]["reason"]
+        assert why.startswith("VLAN 30 is still used by: ")
+        assert "interface GigabitEthernet1/1: switchport access vlan 30" in why
+        assert "interface Vlan30" in why and why.endswith("Remove or change those first")
+
+    def test_a_voice_port_is_a_use(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace(" switchport access vlan 10\n",
+                                   " switchport access vlan 10\n switchport voice vlan 40\n")
+        why = self._out(running, 40)["refused"][0]["reason"]
+        assert why == ("VLAN 40 is still used by: interface GigabitEthernet1/0: switchport "
+                       "voice vlan 40. Remove or change those first")
+
+    def test_more_than_three_uses_are_counted(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios")
+        running = S2_SPARE.replace(" switchport access vlan 10\n", " switchport access vlan 40\n") \
+            .replace(" switchport access vlan 30\n", " switchport access vlan 40\n") \
+            .replace(TRUNK, " switchport trunk allowed vlan 40\n") \
+            .replace("lldp run\n", "interface Vlan40\n no ip address\nlldp run\n")
+        why = self._out(running, 40)["refused"][0]["reason"]
+        assert why.endswith(" (and 1 more). Remove or change those first"), why
+
+    @pytest.mark.parametrize("mgmt_ip", ["10.10.10.3", "2001:db8:10::3"])
+    def test_the_vlan_whose_svi_carries_the_management_address_is_refused(self, monkeypatch,
+                                                                          mgmt_ip):
+        _measure(monkeypatch, dialect="cisco_ios")
+        out = self._out(S2, 10, mgmt_ip=mgmt_ip)
+        assert out["commands"] == []
+        assert out["refused"][0]["reason"] == (
+            "the management path: interface Vlan10 carries the address the tool reaches this "
+            "device on, and removing VLAN 10 takes it down")
+
+    def test_unmeasured_on_the_platform_it_is_refused(self, monkeypatch):
+        _measure(monkeypatch, dialect="cisco_ios", keys=["global.ip-route"])
+        out = self._out(S2_SPARE, 40)
+        assert out["commands"] == []
+        assert "has not been measured" in out["refused"][0]["reason"]
+
+
 S4 = _cfg("s4")
 
 

@@ -211,6 +211,13 @@ SHAPES = (
     # run of the operation measures it again (the removal's read-back, exactly that line).
     Shape("telemetry.receiver", "telemetry ietf subscription", "leaf",
           r"^receiver ip address \S+ \d+( protocol \S+)?( .+)?$"),
+    # A VLAN (C1691): intent's `remove_vlan` reaches a device only as Mode B's removal of its
+    # stanza, so `no vlan N` is measured where a switch holds its VLANs in its configuration
+    # (VTP transparent); a VLAN whose `interface VlanN` carries the management address is
+    # refused as the management path (`_refusal`). A VLAN with no line under it (no name) is
+    # read as a single line, not a stanza, so it is its own shape, measured on its own.
+    Shape("global.vlan", "global", "stanza", r"^vlan \d+$"),
+    Shape("global.vlan-unnamed", "global", "leaf", r"^vlan \d+$"),
 )
 
 #: What a measurement found, in words.
@@ -652,6 +659,11 @@ def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = No
         for pattern, why in MANAGEMENT_GLOBAL:
             if pattern.search(text):
                 return "the management path: " + why
+        vlan = VLAN_STANZA.fullmatch(text)
+        if vlan:
+            why = _vlan_refusal(int(vlan.group(1)), running, mgmt_ifaces, removed_first)
+            if why:
+                return why
     if top in mgmt_ifaces or text in mgmt_ifaces:
         return (f"the management path: {top if chain else text} is the interface the tool "
                 "reaches this device on, and a rollback would travel over it")
@@ -661,10 +673,98 @@ def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = No
     if name:
         uses = _references(name, unit, running, removed_first)
         if uses:
-            return (f"{name} is still used by: " + "; ".join(uses[:3])
-                    + (f" (and {len(uses) - 3} more)" if len(uses) > 3 else "")
-                    + ". Remove or change those first")
+            return _still_used(name, uses)
     return ""
+
+
+def _still_used(what: str, uses: list) -> str:
+    """The refusal naming up to three of *what*'s remaining uses."""
+    return (f"{what} is still used by: " + "; ".join(uses[:3])
+            + (f" (and {len(uses) - 3} more)" if len(uses) > 3 else "")
+            + ". Remove or change those first")
+
+
+#: A VLAN's stanza header (`global.vlan`, C1691).
+VLAN_STANZA = re.compile(r"vlan (\d+)")
+#: Where a VLAN is configuration of this switch alone: under VTP server or client mode a
+#: `no vlan N` is sent to every switch in the VTP domain.
+VTP_LOCAL = re.compile(r"vtp mode (transparent|off)")
+
+
+def _vlan_numbers(words: list) -> set:
+    """The VLAN numbers in *words* (``10,20,30-32`` and single numbers)."""
+    out = set()
+    for word in words:
+        for part in word.split(","):
+            lo, _, hi = part.partition("-")
+            if lo.isdigit() and (not hi or hi.isdigit()):
+                out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def _vlan_uses(vid: int, running: list, removed_first=frozenset()) -> list:
+    """What on this switch still uses VLAN *vid*, as ``header: line`` (C1691). Every interface
+    line starting ``switchport`` that names *vid* after its first word holding ``vlan``
+    (access, voice, native, private VLAN and mapping lines); a trunk allowed to carry it, by
+    an explicit list naming it, by ``all``, ``except`` or ``remove`` (not read), or by no
+    list at all (a trunk carries every VLAN); its ``interface VlanN``; a primary VLAN's
+    ``private-vlan association``; an RSPAN session's ``remote vlan``. A use this program
+    removes first is not a use. Refusing by resemblance is safe."""
+    svi = re.compile(rf"interface [Vv]lan{vid}")
+    trunks, allowed, uses = {}, {}, []
+    for line, chain in running:
+        text = line.strip()
+        path = chain + (line,)
+        if any(path[:len(r)] == r for r in removed_first):
+            continue
+        words = text.split()
+        if not chain:
+            if svi.fullmatch(text):
+                uses.append(text)
+            elif text.startswith("monitor session ") and vid in _vlan_numbers(
+                    words[words.index("vlan") + 1:] if "vlan" in words else []):
+                uses.append(text)
+            continue
+        head = chain[0]
+        if head.startswith("vlan ") and text.startswith("private-vlan association ") \
+                and vid in _vlan_numbers(words[2:]):
+            uses.append(f"{head}: {text}")
+        if not head.startswith("interface ") or not text.startswith("switchport"):
+            continue
+        if re.match(r"switchport mode (trunk|dynamic)", text):
+            trunks.setdefault(head, text)
+        if text.startswith("switchport trunk allowed vlan "):
+            rest = words[4:]
+            if rest and rest[0] in ("all", "except", "remove") or vid in _vlan_numbers(rest):
+                uses.append(f"{head}: {text}")
+            allowed[head] = True
+            continue
+        at = next((i for i, w in enumerate(words) if "vlan" in w), None)
+        if at is not None and vid in _vlan_numbers(words[at + 1:]):
+            uses.append(f"{head}: {text}")
+    for head, mode in trunks.items():
+        if head not in allowed:
+            uses.append(f"{head}: {mode}, carrying every VLAN")
+    return uses
+
+
+def _vlan_refusal(vid: int, running: list, mgmt_ifaces: set, removed_first=frozenset()) -> str:
+    """Why VLAN *vid* is not removed, or ``""`` (C1691): the switch shares its VLANs by VTP
+    (no ``vtp mode transparent`` or ``off``), so the removal would reach every switch in the
+    domain; its ``interface VlanN`` is the path the tool reaches the device on; or anything
+    still uses it (`_vlan_uses`), since a port in a removed VLAN, and a trunk carrying it to
+    the next switch, stop forwarding it, and they are changed first."""
+    if not any(not chain and VTP_LOCAL.fullmatch(line.strip()) for line, chain in running):
+        return (f"VLAN {vid} is not this switch's alone: its configuration has no `vtp mode "
+                "transparent` or `vtp mode off`, and under VTP a removal reaches every switch "
+                "in the domain")
+    svi = re.compile(rf"interface [Vv]lan{vid}")
+    for header in mgmt_ifaces:
+        if svi.fullmatch(header):
+            return (f"the management path: {header} carries the address the tool reaches "
+                    f"this device on, and removing VLAN {vid} takes it down")
+    uses = _vlan_uses(vid, running, removed_first)
+    return _still_used(f"VLAN {vid}", uses) if uses else ""
 
 
 def _defined_name(text: str) -> str:
