@@ -23,6 +23,11 @@
 <div class="ie-diff {{ cls }}">{% for r in list %}<div class="dr dr-{{ r.kind }}{{ ' dr-top' if not loop.first and (r.kind == 'head' or (r.section and r.text == r.section)) }}">{% if r.kind == 'del' %}<span class="dr-sign" aria-label="removed">-</span>{% elif r.kind == 'add' %}<span class="dr-sign" aria-label="added">+</span>{% endif %}{{ r.text }}</div>{% endfor %}</div>
 {%- endmacro %}
 {%- set d = p.diffs or {} %}
+{#- Keep device's card draws these two diffs too (board restore-or-keep B): set *keeping*
+    before the include, and the edit is named Keep's, its own checks and the acknowledgement
+    form (the editor's) are left to the card. -#}
+{%- set keeping = keeping is defined and keeping %}
+{%- set editor = 'Keep' if keeping else 'your edit' %}
 {%- macro golden_words() -%}
 {%- if d.golden %}its saved config <span class="mono">{{ d.golden.sha[:7] }}</span> (captured {{ stamp(d.golden.timestamp) }}){% else %}its saved config{% endif %}
 {%- endmacro %}
@@ -32,11 +37,11 @@
       place of the diffs (it changes nothing a deploy would send when it passes). -#}
   {%- with proof=p.proof %}{% include "v2/_intent_proof.html" %}{% endwith %}
   {%- elif d.same %}
-  <div><h3 class="ie-k">What your edit changes in {{ host }}, and what a deploy would send {{ badge('the same', 'ok') }}</h3>
+  <div><h3 class="ie-k">What {{ editor }} changes in {{ host }}, and what a deploy would send {{ badge('the same', 'ok') }}</h3>
     {{ rows(d.edit_rows) }}
     <p class="small">A deploy would send exactly this change: {{ d.sent }} line{{ '' if d.sent == 1 else 's' }}, merge-only{% if d.replaces %}; each line it changes is one setting, so the new value replaces the old{% endif %}. {{ host }} matches its intent now ({{ golden_words() }}), so nothing else is pending.</p></div>
   {%- else %}
-  <div><h3 class="ie-k">What your edit changes in {{ host }}'s intent</h3>
+  <div><h3 class="ie-k">What {{ editor }} changes in {{ host }}'s intent</h3>
     {%- if d.edit_changes %}{{ rows(d.edit_rows) }}
     {%- elif p.intent_note %}<p class="muted">{{ p.intent_note }}</p>
     {%- elif p.document_changed %}<p class="muted">The document changed and its render did not: the edit changes nothing {{ host }} would be sent.</p>
@@ -62,6 +67,7 @@
     {%- elif p.rendered is defined and p.rendered %}<p class="muted">Nothing: {{ host }} already holds what this document renders.</p>
     {%- else %}<p class="muted">{{ p.message or 'Not rendered.' }}</p>{% endif %}</div>
   {%- endif %}
+  {%- if not keeping %}
   <div><h3 class="ie-k">Checks</h3>
     <ul class="op-gates">
       <li>{{ badge('pass', 'ok') }}<span>The document parses, and names {{ host }}; every interface key is one intent reads; no secret value in the text; every character a device accepts</span></li>
@@ -72,7 +78,8 @@
       <li>{{ badge('at commit', 'info') }}<span>{{ host }}'s intent is still the version you opened: if it moved, nothing is written</span></li>
       {%- if p.canonical is defined and not p.canonical and not p.proof %}<li>{{ badge('at commit', 'info') }}<span>Committed in Mercury's own formatting: the data you typed is kept, its comments and layout are not</span></li>{% endif %}
     </ul></div>
-  {%- if p.unmodelled %}
+  {%- endif %}
+  {%- if p.unmodelled and not keeping %}
   {%- set pending = p.unmodelled | rejectattr('acknowledged') | list %}
   <div class="ie-unmodelled"><h3 class="ie-k">Lines intent does not model {{ badge(pending | length ~ ' not acknowledged', 'warn') if pending else badge('all acknowledged', 'ok') }}</h3>
     <p class="muted small">A template cannot render these, so a deploy and a template's approval wait until each is acknowledged: a person saying the device keeps it as it is. Ticked lines are written into this document's <span class="mono">unmodeled_ack</span> and committed with your reason.</p>

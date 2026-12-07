@@ -309,6 +309,11 @@ PAGE_RECORD = {
     "device_v2.restore_intent_confirm": ("templates/v2/_restore_intent.html",
                                          ('id="device-op"', "r.steps", "r.words"),
                                          "device_v2.history"),
+    # Keep device (C4375): the commit in place of the card, or the refusal in Keep's words
+    # with the checks; the commit read again on the device's History.
+    "device_v2.keep_confirm": ("templates/v2/_keep_device.html",
+                               ('id="device-op"', 'data-keep="kept-commit"', "c.error"),
+                               "device_v2.history"),
     # Board FC5 (C2283): a layer change's run in place, each device's step, outcome and why, the
     # layer's commit; each device's receipt read again on its History.
     "intent_layers_v2.change_approve": ("templates/v2/_fleet_run.html",

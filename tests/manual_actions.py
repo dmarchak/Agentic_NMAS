@@ -273,6 +273,7 @@ NOT_AN_OPERATION = {
     ("_reload.html", "btn"): "Cancel or Close: puts back the tab the card replaced, a read",
     ("_restore_intent.html", "btn"): "Cancel or Close: puts back the tab the card replaced, "
                                      "a read",
+    ("_keep_device.html", "btn"): "Cancel or Close: puts back the tab the card replaced, a read",
     ("_console_server_op.html", "btn btn-small"): "Cancel or Close: reopens Settings › "
                                                   "Installation › Console servers, writing "
                                                   "nothing",

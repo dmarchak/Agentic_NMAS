@@ -47,6 +47,8 @@ DIRECT = {
     # Records what the device holds, or what Mercury will send it (its golden and intent).
     "device_v2.capture_confirm": ("view", "name"),
     "device_v2.seed_confirm": ("view", "name"),
+    # C4375: Keep device commits intent from what the device runs.
+    "device_v2.keep_confirm": ("view", "name"),
     "device_v2.revert_confirm": ("view", "name"),
     "device_v2.retry_confirm": ("view", "name"),
     "intent_v2.commit": ("view", "name"),

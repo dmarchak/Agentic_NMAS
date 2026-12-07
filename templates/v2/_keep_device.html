@@ -1,0 +1,99 @@
+{%- from "v2/_macros.html" import icon, badge, stamp, how, op_details_rows -%}
+{#- The device page's Keep device (board restore-or-keep B, C and D, signed off 2026-12-06
+    under the Phase 7 mode; docs/RESTORE_OR_KEEP_DESIGN.md item 3, its screen): the card in
+    place of the tab, as Restore intent's is (the board drew a modal; the same deviation as
+    Restore's, logged). The preview is `keep.preview`: the Intent editor's two diffs
+    (`_intent_check.html`, *keeping* set), what was kept from committed intent, the checks by
+    stage (`keep.checks`), the whole kept document masked, and a confirm bound to its hash
+    with a one-line reason; the confirm commits intent as the verified person and sends
+    nothing to the device. modules/nsot/keep.py. -#}
+{%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
+{%- macro close_button(words) -%}
+<button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
+{%- endmacro -%}
+{%- macro read_again() -%}
+<p><button type="button" class="btn" data-op="keep-device" hx-get="{{ url_for('device_v2.keep_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML"><span class="op-idle">Read it again</span><span class="op-busy">Reading…</span></button>{{ how('keep-device', compact=True, op='Keep device') }}</p>
+{%- endmacro -%}
+{%- macro checks_list(rows, extra=none) -%}
+{%- set GM = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
+              'not_reached': ('not reached', 'muted')} %}
+{%- call op_details_rows(((rows | list) + (['pass' if extra.may else 'fail'] if extra else [])) | check_summary) %}
+<ul class="op-gates">
+  {%- for g in rows %}{% set gs = GM.get(g.state, (g.state, 'muted')) %}
+  <li data-keep-check="{{ g.stage }}">{{ badge(gs[0], gs[1]) }}<span>{% if g.state == 'fail' %}<strong>{{ g.words }}</strong>{% else %}{{ g.words }}{% endif %}</span></li>
+  {%- endfor %}
+  {%- if extra %}<li>{{ badge('pass' if extra.may else 'fail', 'ok' if extra.may else 'danger') }}<span>a verified person confirms: {{ extra.statement }}</span></li>{% endif %}
+</ul>
+{%- endcall %}
+{%- endmacro -%}
+{%- if c.state == 'preview' and c.p.changed %}
+{%- set p = c.p %}
+<section class="op-card{{ ' op-warn' if not p.at_device }}" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs</h2>
+    <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Cancel') }}</div></div>
+  <div class="op-part"><h3>What</h3><div>
+    <p>Commits {{ c.host }}'s intent from its saved config <span class="mono">{{ p.golden }}</span>, merged into the intent committed now (document <span class="mono">{{ (p.base or '')[:7] }}</span>), as you, in one commit. Nothing is sent to {{ c.host }}.</p>
+    {%- if not p.at_device %}<p class="notice notice-warn" data-keep="not-at-device">{{ icon('warn', 16) }} <span><strong>{{ c.host }} will not read at intent after this.</strong> {{ p.message }}</span></p>{% endif %}</div></div>
+  <div class="op-part op-focus"><h3>What changes in its intent</h3><div>
+    {%- with p=p, host=c.host, text=p.yaml, keeping=True %}{% include "v2/_intent_check.html" %}{% endwith %}
+    {%- if p.at_device %}<p class="small" data-keep="at-device">Nothing is sent to the device: {{ c.host }} already holds what this intent renders, so it reads at intent once this is committed.</p>{% endif %}
+  </div></div>
+  <div class="op-part"><h3>Kept from committed intent</h3><div>
+    {%- if p.kept %}
+    <p class="muted small">What a saved configuration cannot show, and what the parser does not model, kept as committed:</p>
+    <ul class="small" data-keep="kept">{% for k in p.kept %}<li>{{ k }}</li>{% endfor %}</ul>
+    {%- else %}<p class="muted small">Nothing: every value in it is {{ c.host }}'s saved config's.</p>{% endif %}
+    <p class="muted small">What {{ c.host }} inherits from its network's layers and profile stays inherited, never written into its own intent.</p></div></div>
+  {{ checks_list(c.checks, c.may) }}
+  <div class="op-part"><h3>The kept document</h3><div>
+    <details data-keep="keep-document">
+      <summary>The whole kept document, <span class="mono">host_vars/{{ c.host }}.yml</span>, {{ (p.yaml or '').strip().split('\n') | length }} lines, masked</summary>
+      <pre class="mono op-file">{{ p.yaml }}</pre>
+    </details></div></div>
+  <form class="op-ft" method="post" action="{{ url_for('device_v2.keep_confirm', name=c.host) }}"
+        hx-post="{{ url_for('device_v2.keep_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML" autocomplete="off">
+    <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="hash" value="{{ p.hash }}"><input type="hidden" name="base" value="{{ p.base }}"><input type="hidden" name="bound" value='{{ p.bound | tojson }}'>
+    <label class="op-reason">Why, in one line (the commit's subject)
+      <input type="text" name="summary" maxlength="200" required value="kept as it runs (its saved config {{ p.golden }})"></label>
+    <p class="op-note">Bound to keep {{ p.hash[:16] }}: if {{ c.host }}'s saved config, its parse, its intent or what a deploy would send moves before you confirm, nothing is committed.</p>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="keep-device" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{% if p.at_device %}Keep {{ c.host }} as it runs{% else %}Keep {{ c.host }} as it runs; a deploy would still send {{ p.deploy_sends }} line{{ '' if p.deploy_sends == 1 else 's' }}{% endif %}</span><span class="op-busy">Merging again and committing…</span></button>{{ how('keep-device', compact=True, op='Keep device') }}</span>
+  </form>
+</section>
+{%- elif c.state == 'preview' %}
+{#- Board C2: nothing to keep, keep.py's message word for word, Close only. -#}
+<section class="op-card" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('unchanged', 'muted') }}</h2>
+    <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What</h3><div><p data-keep="nothing">{{ c.p.message }}</p>
+    <p class="muted small">If Intent against what it runs still says {{ c.host }} departs, the difference is held outside its own intent (a section its network's profile gives it): Keep never writes an inherited line into a device's own intent.</p></div></div>
+</section>
+{%- elif c.state == 'kept' %}
+{#- Board C1: committed; the Intent section redraws on its own announcement (`intent`). -#}
+{%- set g = c.got %}
+<section class="op-card op-ok" id="device-op" aria-labelledby="op-title" role="status">
+  <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('kept' if g.commit else 'unchanged', 'ok' if g.commit else 'muted') }}</h2>
+    <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What happened</h3><div>
+    {%- if g.commit %}
+    <p data-keep="kept-commit">Kept: commit <span class="mono">{{ g.commit[:7] }}</span>, {{ c.host }}'s intent taken as it runs, as you. Nothing was sent to {{ c.host }}. <a href="{{ url_for('device_v2.device', name=c.host, tab='history') }}">See it in History</a></p>
+    {%- else %}<p>{{ g.message or 'Nothing to commit: the document is what is already committed.' }}</p>{% endif %}
+  </div></div>
+</section>
+{%- elif c.state == 'refused' %}
+{#- Board D2 and D3: the stage that refused, in keep.py's own words; the checks say which
+    stage it was and that the later ones were not reached. -#}
+<section class="op-card op-warn" id="device-op" aria-labelledby="op-title" role="alert">
+  <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('Not kept', 'warn') }}</h2>
+    <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>Why</h3><div><p data-keep="refused">{{ c.error }}</p>{{ read_again() }}</div></div>
+  {{ checks_list(c.checks) }}
+</section>
+{%- else %}
+<section class="op-card op-warn" id="device-op" aria-labelledby="op-title" role="alert">
+  <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('Not kept', 'warn') }}</h2>
+    <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What happened</h3><div><p>
+  {%- if c.state == 'refused_list' %}Refused: the card names no network this server knows ({{ c.list or 'none given' }}). Nothing was written.
+  {%- else %}Nothing was written: {{ c.error }}.{% endif %}</p></div></div>
+</section>
+{%- endif %}

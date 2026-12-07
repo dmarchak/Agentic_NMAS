@@ -430,6 +430,9 @@ STAGES = {
     # The v2 device page's Revert and Retry (7.3, board 11): intent_ops' applies, the list carried.
     "device_v2.revert_confirm": Stages(
         "device_v2.revert", "hash", NO_DEVICE, FORWARD, "modules.nsot.intent_ops.revert_apply"),
+    # Keep device (board restore-or-keep B to D): intent from the saved config, one commit.
+    "device_v2.keep_confirm": Stages(
+        "device_v2.keep_card", "hash", NO_DEVICE, FORWARD, "modules.nsot.keep.commit"),
     "device_v2.retire_confirm": Stages(
         "device_v2.retire", "hash",
         "n/a: retirement changes no device; the NetBox mask and its record's Decommissioning "
@@ -647,6 +650,7 @@ HISTORY = {
     "intent_v2.words_commit": ("intent", "ai_calls"),
     "intent_v2.secrets_set": ("secret_values",),
     "device_v2.revert_confirm": ("intent",),
+    "device_v2.keep_confirm": ("intent",),
     "device_v2.retry_confirm": ("retries",),
     "device_v2.seed_confirm": ("intent",),
     "device_v2.retire_confirm": ("n/a: a retired device has no History tab; its address shows its retired record, read from the retire commit (C185)"),

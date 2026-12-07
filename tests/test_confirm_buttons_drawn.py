@@ -569,6 +569,38 @@ class TestSeedLabCards(_Cards):
         return html
 
 
+# ── Keep device, on test_keep_device's world (r2 and s1 as the host holds them) ──
+
+class TestKeepCards(_Cards):
+    from tests import test_committed_before_p1 as _cb
+    host = hosted(_cb.host)
+
+    CASES = {
+        "keep_device": ("_keep_device.html",
+                        "{% if p.at_device %}Keep {{ c.host }} as it runs{% else %}Keep "
+                        "{{ c.host }} as it runs; a deploy would still send {{ p.deploy_sends }} "
+                        "line{{ '' if p.deploy_sends == 1 else 's' }}{% endif %}",
+                        r"Keep r2 as it runs; a deploy would still send 2 lines", "viewer"),
+    }
+
+    def _keep(self, request, monkeypatch):
+        """test_keep_device_v2's card: r2's real saved config kept into its committed intent,
+        a deploy still sending its profile's two lines; its own empty credential store."""
+        tmp = request.getfixturevalue("tmp_path")
+        monkeypatch.setattr("modules.credentials._FILE", str(tmp / "credential_profiles.json"))
+        return _text(request.getfixturevalue("host")["client"].get(
+            "/v2/device/r2/keep?back=overview"))
+
+    def drawn_keep_device(self, request):
+        return self._keep(request, request.getfixturevalue("monkeypatch"))
+
+    def blocked_keep_device(self, request, monkeypatch):
+        as_service(monkeypatch)
+        html = self._keep(request, monkeypatch)
+        assert 'data-keep="keep-document"' in html, "floor: the preview is drawn"
+        return html
+
+
 # ── Retire, on test_retire_screen's world (r5 in the list 'Lab') ────────────
 
 class TestRetireCards(_Cards):
@@ -3011,9 +3043,10 @@ class TestThePopulation:
         through the section's `press`, outside this population); 106 until a fix's How it
         runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29; 107 until NetBox's
         job card's Set status, C4422, 2026-12-01; 108 until Restore intent's Restore <device> to
-        its intent, C4469's slice 3, 2026-12-06)."""
+        its intent, C4469's slice 3, 2026-12-06; 109 until Keep device's Keep <device> as it
+        runs, C4375, 2026-12-07)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 109, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 110, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

@@ -406,6 +406,8 @@ DECLARED = {
     # templatize's seed, revert and retry) left the same day (P7-24): the device_v2 entries.
     "v2.profile_propose_commit": ("intent", "remote"),
     "device_v2.revert_confirm": ("intent", "remote", "rolled_back"),
+    # Keep device's confirm: one intent commit (Source: keep); nothing reaches the device.
+    "device_v2.keep_confirm": ("intent", "remote"),
     "device_v2.retry_confirm": ("rolled_back",),
     "device_v2.seed_confirm": ("intent", "remote"),
     # Retirement leaves nothing the name keeps (C1332 to C1342): its tags, template override,

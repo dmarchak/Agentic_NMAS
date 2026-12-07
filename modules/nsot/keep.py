@@ -395,6 +395,69 @@ BOUND_WORDS = {"document": "the kept document", "golden": "its saved config",
                "deploy": "what a deploy would send", "edit": "what the edit changes"}
 
 
+#: The checks a keep passes, in `plan`'s order, each a refusal's ``stage`` (the validator's,
+#: which has none, read from ``refused_by``), then those made at the confirm (`commit`); the
+#: card draws each passed, failed or not reached (board restore-or-keep B and D). ``{host}``
+#: is the device's name.
+CHECKS = (
+    ("device", "{host} is in its network's inventory"),
+    ("intent", "{host} has full intent, not only onboarding's bootstrap: Seed is not the path"),
+    ("parse", "Its saved config parses through its platform's parser"),
+    ("format", "Its committed intent round-trips through Mercury's formatting, so no comment "
+               "or layout is lost"),
+    ("profile", "What {host} inherits from its network's layers and profile is read, and stays "
+                "inherited"),
+    ("reference", "Each reference intent names where a line holds a secret is one a line can "
+                  "carry"),
+    ("secrets", "Each secret its saved config holds is the value Mercury holds for the "
+                "reference intent names in its place, compared in memory; none is shown"),
+    ("clear", "No secret value in clear in the kept intent"),
+    ("validator", "The kept document passes the Intent editor's check: it parses, names {host}, "
+                  "and every interface key is one intent reads"),
+)
+#: The checks `commit` makes besides `plan`'s, each where it makes it: the version and the
+#: hold before the plan runs again, the hash after it.
+BEFORE_PLAN = (
+    ("base", "{host}'s intent is still the version this preview merged into: if it moved, "
+             "nothing is written"),
+    ("busy", "{host} is held while it commits; another operation on it refuses this by name"),
+)
+AFTER_PLAN = (
+    ("moved", "What Keep commits is what this preview binds: if its saved config, the merge or "
+              "what a deploy would send moved, nothing is written"),
+)
+#: Keep's steps, as its confirm takes them (its How it works page names each): the checks
+#: before the plan runs again, the plan's own, the hash, then the one commit.
+STEPS = tuple(s for s, _w in BEFORE_PLAN + CHECKS + AFTER_PLAN) + ("commit",)
+#: A refusal's stage drawn as another's check: the confirm's bound parts are the hash's, and a
+#: device no longer managed is the hold's refusal.
+_DRAWN_AS = {"bound": "moved", "management": "busy"}
+
+
+def checks(answer: dict, hostname: str, at_confirm: bool = False) -> list:
+    """``[{"stage", "state", "words"}]`` for *answer*, a preview's (`preview`) or, with
+    *at_confirm*, a confirm's (`commit`), in the order its code makes them: each passed
+    ``pass``, the refusing one ``fail``, those after it ``not_reached``; on a preview, the
+    confirm's own ``at_apply`` (or ``not_reached`` when the preview was refused): the states
+    every operation card's checks draw (`op_details`). The
+    validator's refusal names no stage (``refused_by``); one this list does not name is
+    drawn failing its first check."""
+    stage = "" if answer.get("ok") else (answer.get("stage") or (
+        "validator" if answer.get("refused_by") == "validator" else "device"))
+    stage = _DRAWN_AS.get(stage, stage)
+    order = list(BEFORE_PLAN + CHECKS + AFTER_PLAN) if at_confirm else list(CHECKS)
+    names = [s for s, _w in order]
+    at = names.index(stage) if stage in names else (len(names) if not stage else 0)
+    out = [{"stage": s, "words": w.format(host=hostname),
+            "state": "pass" if i < at else "fail" if i == at else "not_reached"}
+           for i, (s, w) in enumerate(order)]
+    if not at_confirm:
+        out += [{"stage": s, "words": w.format(host=hostname),
+                 "state": "at_apply" if not stage else "not_reached"}
+                for s, w in BEFORE_PLAN + AFTER_PLAN]
+    return out
+
+
 def _bound(text: str, golden_commit: str, base: str, rows, edit) -> dict:
     """The parts the hash binds, each short (a commit or blob by its first 12 characters, the
     rest by a digest of what is drawn, which holds references and masked lines only): what the

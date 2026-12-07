@@ -426,6 +426,17 @@ would send.
    stores secret values, the irreversible tier (CLAUDE.md, "Mutation is a weekly measurement"):
    its proof is the hand check in docs/TIER_HAND_CHECK.md before it deploys. Keep a device
    whose secrets match first, and refuse, naming the ref, where a value differs.
+
+   **Its screen, built 2026-12-07 (C4375; board restore-or-keep A to D):** Keep device… beside
+   Restore intent… on the Overview where the Intent check departs, opening the device page's
+   operation card (`device_v2.keep_card`, `_keep_device.html`): `keep.preview` drawn through
+   the Intent editor's own two diffs (`_intent_check.html`), what was kept, the checks by stage
+   (`keep.checks`, the plan's nine and the confirm's three, in the order the code makes them),
+   the kept document masked, and a confirm (`device_v2.keep_confirm`) bound to the hash, the
+   version merged into and the bound parts, committing through `keep.commit` as the verified
+   person with a one-line reason. Nothing is sent to the device, and the preview reads only
+   the committed golden and intent, so it answers in the request. The incident card's buttons
+   (board I) wait for item 4's incident card.
 4. **The screen.** On the device's Overview ("Intent against what it runs") and on a departure's
    incident card: the diff (masked, one level down, both directions, the defaults table's lines
    named as left out), then the two actions side by side, "Restore intent" and "Keep device",

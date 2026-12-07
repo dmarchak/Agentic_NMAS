@@ -88,6 +88,9 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # Restore intent's card on the device page (board restore-or-keep E and G,
               # signed off under the Phase 7 mode 2026-12-06; C4469's slice 3).
               "_restore_intent.html": "restore-or-keep.md",
+              # Keep device's card beside it (board restore-or-keep B to D, the same sign-off;
+              # RESTORE_OR_KEEP_DESIGN item 3's screen, C4375).
+              "_keep_device.html": "restore-or-keep.md",
               # C718's Decline… and Undo decline… (canvas page C603, approved 2026-10-13).
               "_decline.html": "decline.md",
               # C537's In progress chip in every v2 page's top bar (canvas v66, boards A and B,

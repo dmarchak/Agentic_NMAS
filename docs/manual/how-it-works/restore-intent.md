@@ -39,6 +39,6 @@ At intent with its receipt not written or its saved config not committed, it rea
 
 ## What it does not do
 
-- It does not offer Keep device (making intent what the device runs): that is its pair on the board, not built yet.
+- It does not make intent what the device runs: that is [Keep device…](keep-device), beside it.
 - It does not run on a device without an archive, or one managed over IPv6: each is refused by name in the preview.
 - It does not save the running configuration to startup.

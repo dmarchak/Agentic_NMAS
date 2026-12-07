@@ -475,6 +475,7 @@ def device(name):
                       _reload_verify_card(ref, dev, tab) if op == "reload_verify" else
                       {"state": "starting", "op": "restore_intent", "host": dev.get("hostname", ""),
                        "list": ref.name, "back": tab} if op == "restore_intent" else
+                      _keep_ctx(ref, dev, tab) if op == "keep_device" else
                       _drift_check_card(ref, dev, tab) if op == "drift_check" else
                       _declare_drill_card(ref, dev, tab) if op == "declare_drill" else
                       _diagnose_card(ref, dev, tab, _diagnose_fields(request.args, hints=True))
@@ -1810,6 +1811,74 @@ def restore_intent_confirm(name):
                                  "back": back, "job": got["job"],
                                  "steps": device_actions.job_steps("restore_intent", ref.name,
                                                                    host)})
+
+
+# ---------------------------------------------------------------------------
+# Keep device (board restore-or-keep A to D; docs/RESTORE_OR_KEEP_DESIGN.md item 3, its screen):
+# the device's committed intent taken from its saved config (modules/nsot/keep.py). Its
+# preview reads the committed golden and intent, never the device, so it answers in the
+# request; the confirm commits intent as the verified person, holding the device, and sends
+# nothing to it.
+# ---------------------------------------------------------------------------
+
+def _keep_card(c: dict, code: int = 200):
+    return _strict(render_template("v2/_keep_device.html", c=c), code)
+
+
+def _keep_ctx(ref, dev, back) -> dict:
+    """Keep device's preview card: `keep.preview`, its checks and who may confirm it."""
+    from modules.nsot import keep
+    from modules.preview_confirm import confirm_part
+
+    host = dev.get("hostname", "")
+    p = keep.preview(ref.name, host)
+    # Its status and which check refused are drawn as the card's state and its checks
+    # (`keep.checks`), so the card carries neither again.
+    return {"op": "keep_device", "state": "preview" if p.get("ok") else "refused",
+            "host": host, "list": ref.name, "back": back,
+            "p": {k: v for k, v in p.items() if k not in ("status", "refused_by")},
+            "checks": keep.checks(p, host), "error": p.get("error", ""),
+            "may": confirm_part(request, "approve")}
+
+
+@bp.route("/device/<name>/keep", methods=["GET"])
+def keep_card(name):
+    """Keep device…: the preview (`keep.preview`), its checks, and a confirm bound to its hash;
+    or why there is nothing to keep, or the stage that refused it. A READ: writes nothing."""
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    return _keep_card(_keep_ctx(ref, dev, _back(request.args)))
+
+
+@bp.route("/device/<name>/keep/confirm", methods=["POST"])
+def keep_confirm(name):
+    """Commit the keep the person confirmed, bound to the preview's hash and the version of
+    intent it merged into, as the verified person, with their one-line reason (the commit's
+    subject). Nothing is sent to the device."""
+    import json
+
+    from modules import identity
+    from modules.nsot import keep
+
+    ref, dev, refusal = _named_device(name, request.form.get("list", ""),
+                                      "v2/_keep_device.html")
+    if refusal is not None:
+        return refusal
+    host, back = dev.get("hostname", ""), _back(request.form)
+    try:
+        bound = json.loads(request.form.get("bound") or "null")
+    except ValueError:
+        bound = request.form.get("bound")
+    got = keep.commit(ref.name, host, request.form.get("hash", ""),
+                      request.form.get("base", ""), identity.identify(request).actor or "",
+                      summary=(request.form.get("summary") or "").strip(), bound=bound)
+    c = {"host": host, "list": ref.name, "back": back, "got": got,
+         "checks": keep.checks(got, host, at_confirm=True), "error": got.get("error", "")}
+    if not got.get("ok"):
+        return _keep_card(dict(c, state="refused", confirm=True), got.get("status") or 409)
+    return _keep_card(dict(c, state="kept"))
 
 
 def _reload_verify_card(ref, dev, back) -> dict:

@@ -1748,6 +1748,25 @@ def _restore_intent(client, _lab, _mp):
         assert r.status_code == 200, r.status_code
 
 
+def _keep_device(client, _lab, mp):
+    """Keep device's card (board restore-or-keep B, C4375) for r3, with what was kept from
+    committed intent. The walk's r3 is refused by Keep's own checks (its seeded syslog block
+    has no heartbeat, its saved config is r2's), and making it keepable would commit r3's
+    intent, which later providers read; so `keep.preview`'s answer is planted here in its
+    shape (tests/test_keep_device_v2.py draws each region from the real preview)."""
+    from modules.nsot import keep
+    mp.setattr(keep, "preview", lambda ln, h: {
+        "status": 200, "ok": True, "changed": True, "host": h, "list": ln,
+        "golden": "0123456789ab", "base": "fedcba987654",
+        "yaml": f"hostname: {h}\n", "diffs": {}, "at_device": True, "deploy_sends": 0,
+        "message": "", "hash": "a1b2c3d4e5f60718", "bound": {"golden": "0123456789ab"},
+        "kept": ["the VTY's access-class", "the banner's delimiter"]})
+    r = client.get("/v2/device/r3/keep?back=overview&list=Lab")
+    assert r.status_code == 200, r.status_code
+    html = r.get_data(as_text=True)
+    assert 'data-keep="kept"' in html, re.findall(r'data-keep="refused">([^<]*)', html)
+
+
 def _drift(client, _lab, _mp):
     """The Overview's Drift row drifted and opened (C342): the REAL drift run of the lab's
     network, r3 answering with its golden (r2's real configuration) with one description
@@ -6390,7 +6409,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_expected, _attention_explain, _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
-                   _persist_read, _unlinked, _rekey, _restore_intent, _drift, _diagnose, _declare_drill,
+                   _persist_read, _unlinked, _rekey, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,

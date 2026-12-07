@@ -1024,6 +1024,32 @@ def restore_intent():
     ])
 
 
+def keep_device():
+    return svg(440, (
+        "Keeping a device as it runs. The preview parses its saved config through its "
+        "platform's parser and merges it into its committed intent, keeping what a saved "
+        "configuration cannot show and what the parser does not model, and leaving what it "
+        "inherits inherited; each secret is compared in memory with the value Mercury holds. "
+        "It shows the Intent editor's two diffs and its checks. You confirm with a reason; the "
+        "device is held, the merge is made again, and nothing is written if anything moved. "
+        "One commit records it as you. Nothing is sent to the device."), [
+        lanes(20, 434),
+        repo(14, 40, 186, 40, "Its saved config", "parsed by its platform's parser"),
+        num(14, 40, 1),
+        _down(107, 82, 102),
+        doc("intent", 14, 104, 186, 40, "Merged into intent", "kept: what it cannot show"),
+        num(14, 104, 2),
+        doc("box", 14, 156, 186, 40, "Both diffs, the checks", "secrets compared in memory"),
+        person(14, 210, 186, 30, "You confirm, with a reason"), num(14, 210, 3),
+        _down(107, 242, 262),
+        repo(14, 264, 186, 40, "One commit", "host_vars/<device>, as you"), num(14, 264, 4),
+        t(14, 326, "Moved since the preview: nothing", "sm"), num(14, 316, 5),
+        t(14, 339, "is written; the part that moved is named.", "sm"),
+        device(240, 60, 140, 44, "The device", "not contacted", off=True),
+        nosend(310, 200, ("nothing is sent", "intent follows it")),
+    ])
+
+
 def rekey():
     return svg(470, (
         "Accepting a device's new host key. Every session compares the SSH host key the device presents with "
@@ -2720,6 +2746,7 @@ DIAGRAMS = {
     "edit-template": edit_template,
     "reload": reload,
     "restore-intent": restore_intent,
+    "keep-device": keep_device,
     "rekey": rekey,
     "set-secret-value": set_secret_value,
     "dhcp-reservation": dhcp_reservation,

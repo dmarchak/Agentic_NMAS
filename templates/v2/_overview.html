@@ -41,13 +41,14 @@
   <section class="card overview-intent" id="intent-vs-runs" data-intent-section>
     <div class="card-head"><h2>Intent against what it runs</h2>{{ badge({'ok': 'matches', 'warn': 'departs', 'danger': 'departs'}.get(ic.state, 'not known'), STATE_KIND.get(ic.state, 'muted')) }}</div>
     <ul class="checks">{{ check_row(ic) }}</ul>
-    {#- Board restore-or-keep A: where it departs, the action under the lines, busy on itself
-        until its preview arrives (Keep device…, its pair on the board, is item 3's screen,
-        not built yet). -#}
+    {#- Board restore-or-keep A: where it departs, the two actions under the lines, side by
+        side, each busy on itself until its preview arrives. -#}
     {%- if ic.state in ('warn', 'danger') %}
     <div class="drift-choices overview-restore">
       <div class="drift-choice"><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="restore-intent" href="{{ url_for('device_v2.device', name=device.hostname, tab='overview', op='restore_intent') }}" hx-get="{{ url_for('device_v2.restore_intent_card', name=device.hostname, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Restore intent…</span><span class="op-busy">Opening…</span></a>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
         <span class="muted small">makes {{ device.hostname }} exactly its intent, removing the lines only it holds. Nothing changes until you confirm its preview.</span></span></div>
+      <div class="drift-choice"><span class="drift-act"><span class="drift-row"><a class="btn btn-small" data-op="keep-device" href="{{ url_for('device_v2.device', name=device.hostname, tab='overview', op='keep_device') }}" hx-get="{{ url_for('device_v2.keep_card', name=device.hostname, back='overview') }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Keep device…</span><span class="op-busy">Opening…</span></a>{{ how('keep-device', compact=True, op='Keep device') }}</span>
+        <span class="muted small">makes {{ device.hostname }}'s intent what it runs now, from its saved config. Nothing is sent to {{ device.hostname }}; nothing is written until you confirm its preview.</span></span></div>
     </div>
     {%- endif %}
   </section>

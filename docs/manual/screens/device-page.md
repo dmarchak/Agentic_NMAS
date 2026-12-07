@@ -106,6 +106,9 @@ then the check's words, the lines that differ, and, for a drifted device, what t
 there once; the other checks follow under **Checks**. Where it departs, **Restore intent…** under
 it opens its preview in place of the tab: it makes the device exactly its intent, removing the
 lines only the device holds, once you confirm ([Restore a device to its intent](restore-intent)).
+Beside it, **Keep device…** does the opposite: it makes the device's intent what it runs, from
+its saved config, in one commit once you confirm, sending nothing to the device ([Keep a device
+as it runs](keep-device)).
 
 What the tool knows about the device, each fact with where it came from: its last saved config,
 its committed intent, the monitoring profile it inherits, when it was last measured (its intent
