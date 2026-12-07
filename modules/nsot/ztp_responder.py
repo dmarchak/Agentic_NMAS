@@ -256,9 +256,9 @@ def _restore_records() -> list:
     return restore_intent.serving_records()
 
 
-def _restore_render(list_name: str, hostname: str, version: str = "") -> dict:
+def _restore_render(list_name: str, hostname: str, forms=None) -> dict:
     from modules.nsot import restore_intent
-    return restore_intent.render_for_serving(list_name, hostname, version)
+    return restore_intent.render_for_serving(list_name, hostname, forms)
 
 
 def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_holder,
@@ -324,7 +324,9 @@ def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_
                          f"({(held or {}).get('detail') or 'no detail'}); its file is served "
                          f"only while {want['operation']!r} holds it ({want['detail']})")
         return out
-    rendered = render(list_name, name, str(rec.get("version") or ""))
+    # C4477: the device's forms the confirm bound; a record written before them carries its
+    # version line alone (`restore_intent.as_forms`).
+    rendered = render(list_name, name, rec.get("forms") or str(rec.get("version") or ""))
     text = rendered.get("text")
     if not text:
         out["reason"] = f"the file could not be rendered: {rendered.get('why') or 'no reason'}"

@@ -276,13 +276,52 @@ would send.
       review's H1, M1 and two LOWs fixed with it). The file is now led by the device's own `version` line (`with_version`), the one
       shape the probe's files (the device's own copies) had and the render lacked. The
       third (23:18 UTC, 4ff5437a) measured it: the file was accepted and the replace ran, but
-      its passes never converged (C4477): each re-applied the boot markers the switch prints
-      and cannot remove, the named ACL's entries in the switch's numbered form, and on the
-      first pass the banners, until IOS gave up, "Rollback aborted after 5 passes", a line
-      the run did not read as a failure (C4476, fixed). **The open design question (C4477):**
-      the file must carry the device's own forms of what intent and the device agree on
-      (the Intent check normalises those forms away, so it reads the device as matching);
-      which forms, measured on the switch and the IOS-XE router, before the next run.
+      its passes never converged (C4477): each removed the boot markers the switch prints
+      and cannot remove (the file had none), and swapped the named ACL's two entries as the
+      switch prints them, unnumbered, for the file's numbered `10` and `20`, which the switch
+      prints unnumbered again; the first pass also removed the banners intent does not hold,
+      and they stayed removed. IOS gave up, "Rollback aborted after 5 passes", a line the run
+      did not read as a failure (C4476, fixed). **C4477's decision (the agent's, under the
+      Phase 7 mode):** the file carries the device's own forms of what intent and the device
+      agree on, the forms the Intent check normalises away (`device_forms`,
+      `in_device_forms`):
+      - its version line;
+      - the markers it prints (`DEVICE_MARKERS`), beside their pair or after the `hostname`
+        line where the render has none;
+      - each access list's entries in the order intent asks: by intent's own numbers where
+        it numbers every rule (each remark moving with the rule after it), else as rendered.
+        Each list is numbered as the device numbers that list's rules, or that address
+        family's where it lacks the list:
+        - unnumbered where it prints them so (the switch), lists it lacks included;
+        - where it numbers them, every rule and remark numbered and rising (`_numbered`).
+          The anchors are intent's numbers where it gives them, else the device's for the
+          entries it holds; the entries between are numbered inside the gaps; where the
+          anchors fall, leave no room or pass IOS's largest number, the list is numbered
+          10, 20, … in its style (`sequence N` or `N`);
+        - as rendered where it holds no list of that family.
+
+        A line under the header that is no entry (`statistics per-entry`) is never
+        numbered.
+
+      An entry is the same entry by the deploy's rule (`deploy.acl_entry_form`). Nothing
+      intent asks for is added, dropped or reordered, so the difference the preview draws is
+      unchanged.
+
+      The fingerprint binds the running configuration the forms are read from. The serving
+      record carries the forms beside its `version` (the shape before them), so the preview,
+      the run and the responder give the same bytes.
+
+      Its independent review found that the device's own numbers, taken alone, could put a
+      deny ahead of the vty's permit, or repeat a number (H1, fixed by numbering in intent's
+      order), and that a list the switch lacks kept intent's numbers (M1, fixed by the
+      family's form). A second review of the fix found intent's own numbers dropped, so a
+      list numbered against its text order changed evaluation (H-a), remarks colliding with
+      renumbered entries (M-a), a line that is no entry numbered (M-b), numbers past IOS's
+      range (L-a), and a held list given its family's style (L-b): each fixed, with its
+      control. The next run on the switch measures whether the replace converges. Two
+      things are unmeasured until the IOS-XE router's run: numbering on a device that
+      numbers its entries, including how it prints a remark; and whether one pass converges
+      on a standard list it prints hosts first.
 
       **Its independent review, 2026-12-06 (NOT SAFE as first built; each finding fixed the
       same day):** H1, a timed rollback refused under the pending timer was followed by a

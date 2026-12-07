@@ -324,6 +324,217 @@ def version_line(running: str) -> str:
     return m.group(0).rstrip() if m else ""
 
 
+#: Lines a device prints that no render gives and that the device cannot remove: a replace
+#: whose file lacks them removes them every pass and never converges (C4477, the switch's
+#: third live run: `no boot-start-marker`, `no boot-end-marker` in each of five passes).
+DEVICE_MARKERS = ("boot-start-marker", "boot-end-marker")
+
+
+#: An access-list entry's number as a device prints it: IPv6's `sequence 10 `, IPv4's `10 `.
+_ENTRY_NUMBER = re.compile(r"^(sequence\s+)?(\d+)\s+")
+#: A line under an access list's header that is an entry, numbered or not: a rule or a remark
+#: (the second review's M-b: `statistics per-entry` is the list's, never numbered).
+_ENTRY = re.compile(r"^(?:sequence\s+)?(?:\d+\s+)?(?:permit|deny|evaluate|dynamic|remark)\b")
+#: The largest entry number IOS takes.
+_MAX_ENTRY = 2147483647
+
+
+def _family(header: str) -> str:
+    """An access list's address family, by its header."""
+    return "ipv6" if header.lstrip().startswith("ipv6 ") else "ip"
+
+
+def _style(printed: list):
+    """How a list's printed rules are numbered: ``sequence`` (`sequence 10 permit`),
+    ``numbered`` (`10 permit`), ``unnumbered``, or None where it prints no rule. A remark's
+    form, and a line that is no entry, say nothing of the rules'."""
+    got = None
+    for e in printed:
+        s = e.strip()
+        if not _ENTRY.match(s):
+            continue
+        m = _ENTRY_NUMBER.match(s)
+        if s[m.end():].startswith("remark") if m else s.startswith("remark"):
+            continue
+        style = ("sequence" if m.group(1) else "numbered") if m else "unnumbered"
+        if got in (None, "unnumbered"):
+            got = style
+    return got
+
+
+def device_forms(running: str) -> dict:
+    """What the file carries from *running* so the replace converges (C4477): its ``version``
+    line (C4475), the markers it prints (`DEVICE_MARKERS`), each access list's lines as it
+    prints them, by the list's header line, and how it numbers each address family's rules
+    (`_style`), which a list it does not hold yet takes (the first review's M1). Holds no
+    secret: a version, two fixed words, access-list lines and three words. The serving
+    record carries it, so the responder gives the same bytes."""
+    from modules.nsot.deploy import _ACL_HEADER
+
+    lines = (running or "").replace("\r\n", "\n").split("\n")
+    top = {ln.rstrip() for ln in lines if ln and not ln[0].isspace()}
+    entries, header = {}, None
+    for ln in lines:
+        if ln and not ln[0].isspace():
+            header = ln.rstrip() if _ACL_HEADER.match(ln) else None
+            if header:
+                entries.setdefault(header, [])
+        elif header and ln.strip():
+            entries[header].append(ln.rstrip())
+    numbering = {}
+    for header, held in entries.items():
+        style, fam = _style(held), _family(header)
+        if style and numbering.get(fam) in (None, "unnumbered"):
+            numbering[fam] = style
+    return {"version": version_line(running),
+            "markers": [m for m in DEVICE_MARKERS if m in top],
+            "entries": entries, "numbering": numbering}
+
+
+def _in_intent_order(found: list) -> list:
+    """*found* (each ``(kind, indent, text, device line, intent's number)``) in the order intent
+    asks the device to evaluate it: by intent's own numbers where it numbers every rule, each
+    unique, each remark and other line moving with the rule after it (the second review's
+    H-a: a list printed with its numbers falling, a standard list's hashed hosts, is asked in
+    number order); else as rendered."""
+    rules = [f for f in found if f[0] == "rule"]
+    nums = [f[4] for f in rules]
+    if not rules or None in nums or len(set(nums)) != len(nums):
+        return list(found)
+    groups, group = [], []
+    for f in found:
+        group.append(f)
+        if f[0] == "rule":
+            groups.append(group)
+            group = []
+    ordered = sorted(groups, key=lambda g: g[-1][4])
+    return [f for g in ordered for f in g] + group
+
+
+def _numbered(found: list, style: str) -> list:
+    """Each line of one list (``(kind, indent, text, device line, intent's number)``, in
+    intent's order) as the device is given it, on a device that numbers its entries: every
+    rule and remark numbered, rising, so the device evaluates them in intent's order and no
+    number repeats (the first review's H1, the second's M-a); a line that is no entry as it
+    is. The anchors are intent's own numbers where it numbers every rule, else the device's
+    numbers for the entries it holds; the entries between are numbered inside the gaps; where
+    the anchors fall, leave no room or pass `_MAX_ENTRY`, the list is numbered 10, 20, ..."""
+    prefix = "sequence " if style == "sequence" else ""
+    seq = [i for i, f in enumerate(found) if f[0] in ("rule", "remark")]
+    rules = [found[i] for i in seq if found[i][0] == "rule"]
+    anchors = {}
+    if rules and all(f[4] is not None for f in rules):
+        anchors = {i: found[i][4] for i in seq if found[i][0] == "rule"}
+    else:
+        for i in seq:
+            dev = found[i][3]
+            m = _ENTRY_NUMBER.match(dev.strip()) if dev else None
+            if m:
+                anchors[i] = int(m.group(2))
+    numbers, last, pending = {}, 0, []
+    for i in seq + [None]:
+        if i is not None and i not in anchors:
+            pending.append(i)
+            continue
+        upto = anchors[i] if i is not None else last + 10 * (len(pending) + 1)
+        step = (upto - last) // (len(pending) + 1)
+        if step < 1:
+            break
+        for k, j in enumerate(pending, 1):
+            numbers[j] = last + step * k
+        if i is not None:
+            numbers[i] = last = anchors[i]
+        pending = []
+    if len(numbers) != len(seq) or any(n > _MAX_ENTRY for n in numbers.values()):
+        numbers = {i: 10 * (k + 1) for k, i in enumerate(seq)}
+    out = []
+    for i, (_kind, indent, text, dev, _n) in enumerate(found):
+        if i not in numbers:
+            out.append(indent + text)
+        else:
+            line = f"{indent}{prefix}{numbers[i]} {text}"
+            out.append(dev if dev is not None and dev.strip() == line.strip() else line)
+    return out
+
+
+def as_forms(forms) -> dict:
+    """*forms* as `device_forms` gives them; a bare string is a version line, the shape a
+    serving record written before C4477 carries (expand, then contract)."""
+    if isinstance(forms, dict):
+        return forms
+    return {"version": forms} if isinstance(forms, str) and forms else {}
+
+
+def in_device_forms(text: str, forms) -> str:
+    """The file as the device is given it, in its own forms where intent and it agree (C4477):
+    led by its version line (`with_version`); each marker it prints beside its partner, or
+    after the ``hostname`` line (or the version line), where the render has none; and each
+    access list's entries in the order intent asks (`_in_intent_order`), numbered as the
+    device numbers that list's rules, or its family's where it lacks the list (`_style`):
+    unnumbered where it prints them so (the switch, C4426), every entry numbered and rising
+    where it numbers them (`_numbered`), as rendered where it holds no list of that family. An
+    entry the device holds, under the same header, takes its printed line where it is the
+    same entry by the deploy's rule (`deploy.acl_entry_form`) and that line keeps the order;
+    a line that is no entry (`_ENTRY`) is never numbered. Nothing intent asks for is added,
+    dropped or reordered: the difference the preview draws is the same; only forms change."""
+    from modules.nsot.deploy import _ACL_HEADER, acl_entry_form
+
+    forms = as_forms(forms)
+    text = with_version(text, str(forms.get("version") or ""))
+    if not text:
+        return text
+    lines = text.replace("\r\n", "\n").split("\n")
+    top = {ln.rstrip() for ln in lines if ln and not ln[0].isspace()}
+    start, end = DEVICE_MARKERS
+    for m in [m for m in forms.get("markers") or () if m in DEVICE_MARKERS and m not in top]:
+        pair = end if m == start else start
+        if pair in top:                                      # the review's L1: beside its pair
+            at = next(i for i, ln in enumerate(lines) if ln.rstrip() == pair)
+            at -= 1 if m == start else 0
+        else:
+            at = next((i for i, ln in enumerate(lines) if ln.startswith("hostname ")),
+                      next((i for i, ln in enumerate(lines) if ln.startswith("version ")), -1))
+        lines[at + 1:at + 1] = [m]
+        top.add(m)
+    held = forms.get("entries") or {}
+    numbering = forms.get("numbering") or {}
+    out, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        out.append(ln)
+        i += 1
+        if not (ln and not ln[0].isspace() and _ACL_HEADER.match(ln)):
+            continue
+        header = ln.rstrip()
+        # A list the device holds keeps its own style; one it lacks takes the family's (the
+        # second review's L-b).
+        style = _style(held.get(header) or ()) or numbering.get(_family(header))
+        unused, found, start = list(held.get(header) or ()), [], i
+        while i < len(lines) and lines[i][:1].isspace() and lines[i].strip():
+            body = lines[i]
+            i += 1
+            indent, s = body[:len(body) - len(body.lstrip())], body.strip()
+            if not _ENTRY.match(s):
+                found.append(("other", indent, s, None, None))
+                continue
+            want = acl_entry_form([header], body)
+            same = next((e for e in unused if acl_entry_form([header], e) == want), None)
+            if same is not None:
+                unused.remove(same)
+            m = _ENTRY_NUMBER.match(s)
+            text = s[m.end():] if m else s
+            found.append(("remark" if text.startswith("remark") else "rule", indent, text,
+                          same, int(m.group(2)) if m else None))
+        if style in ("numbered", "sequence"):
+            out.extend(_numbered(_in_intent_order(found), style))
+        elif style == "unnumbered":
+            out.extend(dev if dev is not None else indent + text
+                       for _k, indent, text, dev, _n in _in_intent_order(found))
+        else:
+            out.extend(lines[start:i])
+    return "\n".join(out)
+
+
 def with_version(text: str, version: str) -> str:
     """The file as the device is given it: the committed intent's render led by the device's
     own ``version`` line (C4475: the switch refused the render alone, "%The input file is not
@@ -454,7 +665,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
     if first_boot(repo, host):
         return _refused(host, first_boot_words(host))
     rendered = intended_config(repo, list_name, host, platform)
-    text = with_version(rendered.get("text"), version_line(running))
+    text = in_device_forms(rendered.get("text"), device_forms(running))
     if not text:
         return _refused(host, f"{host} has no file to restore: {rendered.get('why')}")
     opened = intent_edit.open_doc(list_name, host)
@@ -591,11 +802,12 @@ def _serving_path(list_name: str, host: str) -> str:
 
 
 def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list,
-                 version: str = "") -> str:
+                 forms=None) -> str:
     """Write the serving record the responder's gate reads (owner-only, atomic): the list, the
     device, the fingerprint *key*, the confirmed file's *sha256*, the *peers* it may be served
-    to, and the device's *version* line the file is led by (`with_version`). Holds no secret:
-    a hash, addresses and a version. Returns its path."""
+    to, and the device's *forms* the file carries (`device_forms`; its version line kept
+    under ``version`` too, the record's shape before C4477). Holds no secret: a hash,
+    addresses, a version, two fixed markers and access-list entries. Returns its path."""
     from modules import config
     from modules.filestore import write_atomic
 
@@ -603,7 +815,8 @@ def open_serving(list_name: str, host: str, key: str, sha256: str, peers: list,
     config.secure_dir(os.path.dirname(path))
     write_atomic(path, json.dumps({"list": list_name, "device": host, "fingerprint": key,
                                    "sha256": sha256, "peers": sorted(peers),
-                                   "version": version or ""}, sort_keys=True))
+                                   "version": str(as_forms(forms).get("version") or ""),
+                                   "forms": as_forms(forms)}, sort_keys=True))
     return path
 
 
@@ -633,17 +846,17 @@ def serving_records() -> list:
     return out
 
 
-def render_for_serving(list_name: str, host: str, version: str = "") -> dict:
+def render_for_serving(list_name: str, host: str, forms=None) -> dict:
     """The file as served: ``{"text", "why"}``, rendered now by the one render
-    (`intent_match.intended_config`), the platform the list's inventory gives the device.
-    IN MEMORY ONLY: the responder hashes it, compares and sends it, never stores it."""
+    (`intent_match.intended_config`), the platform the list's inventory gives the device, in
+    the device's *forms* the record carries (`in_device_forms`). IN MEMORY ONLY: the responder hashes it, compares and sends it, never stores it."""
     from modules.nsot.intent_match import intended_config
 
     device = _device(list_name, host)
     if device is None:
         return {"text": None, "why": f"{host} is not in {list_name}'s inventory"}
     got = intended_config(_repo(list_name), list_name, host, device.get("platform") or "")
-    return {"text": with_version(got.get("text"), version), "why": got.get("why") or ""}
+    return {"text": in_device_forms(got.get("text"), forms), "why": got.get("why") or ""}
 
 
 # ── the replace's session: the probe's, moved here (one code path, the design's slice 2) ──────
@@ -1174,8 +1387,8 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
             if j["failing"]:
                 return _refused(host, "; ".join(f"{g['name']}: {g['detail']}"
                                                 for g in j["failing"]))
-            version = version_line(reads["running"])
-            text = render_for_serving(list_name, host, version).get("text") or ""
+            text = render_for_serving(list_name, host,
+                                      device_forms(reads["running"])).get("text") or ""
             if _h(text)[:12] != j["bound"]["file"]:
                 return _refused(host, (f"the file rendered now ({_h(text)[:12]}) is not the "
                                        f"one judged ({j['bound']['file']})"))
@@ -1401,7 +1614,7 @@ def _send_file(sess, conn, out: dict, list_name: str, host: str, fs: str, addres
     sess.step("the fetch")
     written.append(intent_file)
     open_serving(list_name, host, out["fingerprint"], file_hash(text), addresses(running, brief),
-                 version_line(running))
+                 device_forms(running))
     try:
         got = sess.copy_to(conn, f"tftp://{address}/{intent_file}", fs, intent_file)
     finally:

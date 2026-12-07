@@ -573,6 +573,28 @@ class TestTheVersionLine:
         assert len(served) == 1 and served[0].startswith("version 17.6\nservice "), \
             served[0][:60]
 
+    def test_the_file_served_carries_the_device_s_markers_and_restores(
+            self, run, lab, monkeypatch):  # noqa: F811
+        """C4477: the run's re-render and the responder give the plan's file in the device's
+        forms (its markers here), the bytes the confirm bound; the replace onto it restores."""
+        from modules.nsot import ztp_responder
+        make, go = run
+        marked = "hostname r2\nboot-start-marker\nboot-end-marker\n"
+        assert "\nboot-start-marker\nboot-end-marker\n" in lab["captured"], \
+            "floor: the router's capture prints its markers"
+        dev = make()
+        served, real = [], ztp_responder.restore_gate
+
+        def gate(peer, filename, **kw):
+            got = real(peer, filename, **kw)
+            served.append(got["config"].decode("utf-8"))
+            return got
+
+        monkeypatch.setattr(ztp_responder, "restore_gate", gate)
+        out = go()
+        assert out["result"] == "restored" and out["ok"], out["words"]
+        assert len(served) == 1 and served[0].count(marked) == 1, served[0][:200]
+
 
 class TestRefusedByTheDevice:
     """C4474: the switch answered the replace `%The input file is not a valid config file.`

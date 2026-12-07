@@ -134,6 +134,24 @@ class TestAtIntent:
         moved = _judge(lab, running=running.replace("version 17.6", "version 17.9"))
         assert moved["fingerprint"] != j["fingerprint"], "the version line is bound"
 
+    def test_the_file_carries_the_device_s_markers_after_its_hostname(self, lab):  # noqa: F811
+        """C4477: the switch printed `no boot-start-marker` and `no boot-end-marker` in each of
+        five passes, the file lacking lines the device cannot remove; the plan's file carries
+        them, and the difference the preview draws is the same."""
+        assert "\nboot-start-marker\nboot-end-marker\n" in lab["captured"], \
+            "floor: the router's capture prints its markers"
+        plain = _judge(lab, running=lab["captured"].replace(
+            "\nboot-start-marker\nboot-end-marker\n", "\n", 1))
+        j = _judge(lab)
+        at = j["file"].split("\n")
+        i = at.index("hostname r2")
+        assert at[i + 1:i + 3] == ["boot-start-marker", "boot-end-marker"], at[i:i + 4]
+        assert j["file"].count("boot-start-marker") == 1
+        assert "boot-start-marker" not in plain["file"], "only where the device prints them"
+        same = ("state", "adds", "removes", "lines")
+        assert {k: j["difference"][k] for k in same} == \
+            {k: plain["difference"][k] for k in same}
+
     def test_the_version_line_is_added_once_and_only_where_the_device_prints_one(self):
         assert RI.with_version("hostname r2\nend\n", "version 15.2") == \
             "version 15.2\nhostname r2\nend\n"
@@ -142,6 +160,212 @@ class TestAtIntent:
         assert RI.with_version("hostname r2\n", "") == "hostname r2\n"
         assert RI.version_line("!\nversion 15.2\nhostname s1\n") == "version 15.2"
         assert RI.version_line("hostname s1\n") == ""
+
+    #: The switch's access list as it printed it (C4477's third live run, its addresses
+    #: replaced by documentation ones), and the entries intent renders for it, numbered.
+    SWITCH_RUNNING = ("version 15.2\nhostname s1\n!\nboot-start-marker\nboot-end-marker\n!\n"
+                      "ip access-list extended PBR-WEB-OUT\n"
+                      " permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8\n"
+                      " permit ip 192.0.2.128 0.0.0.127 host 198.51.100.8\n!\nend\n")
+    SWITCH_INTENT = ("hostname s1\n!\nip access-list extended PBR-WEB-OUT\n"
+                     " 10 permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8\n"
+                     " 20 permit ip 192.0.2.128 0.0.0.127 host 198.51.100.8\n"
+                     " 30 permit ip 203.0.113.0 0.0.0.255 host 198.51.100.8\n!\nend\n")
+
+    def test_an_access_list_s_entries_take_the_switch_s_printed_form(self):
+        """C4477: the switch printed its entries unnumbered, the file gave them numbered, and
+        each of five passes removed and re-added them. Entries the device holds take its
+        form; one it does not is unnumbered, as it prints every entry of that list."""
+        got = RI.in_device_forms(self.SWITCH_INTENT, RI.device_forms(self.SWITCH_RUNNING))
+        assert got == ("version 15.2\nhostname s1\nboot-start-marker\nboot-end-marker\n!\n"
+                       "ip access-list extended PBR-WEB-OUT\n"
+                       " permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8\n"
+                       " permit ip 192.0.2.128 0.0.0.127 host 198.51.100.8\n"
+                       " permit ip 203.0.113.0 0.0.0.255 host 198.51.100.8\n!\nend\n"), got
+
+    @staticmethod
+    def _evaluated(text):
+        """Each access list's entries in the order the device evaluates them, by the property,
+        not by the code under test: where every entry is numbered, by number (no number
+        twice); where every rule is numbered and a remark is not, each remark with the rule
+        after it; else in the file's order. A line that is no entry is the list's, not one."""
+        lists, header = {}, None
+        for ln in text.split("\n"):
+            if ln and not ln[0].isspace():
+                header = ln if " access-list " in f" {ln}" else None
+                if header:
+                    lists[header] = []
+            elif header and ln.strip() and RI._ENTRY.match(ln.strip()):
+                m = RI._ENTRY_NUMBER.match(ln.strip())
+                body = ln.strip()[m.end():] if m else ln.strip()
+                lists[header].append((int(m.group(2)) if m else None, body.startswith("remark"),
+                                      body))
+        out = {}
+        for h, got in lists.items():
+            nums = [n for n, _r, _e in got if n is not None]
+            assert len(nums) == len(set(nums)), f"a number repeats in {h}: {got}"
+            assert all(0 < n <= 2147483647 for n in nums), f"out of range in {h}: {got}"
+            if got and all(n is not None for n, _r, _e in got):
+                got = sorted(got, key=lambda x: x[0])
+            elif got and all(n is not None for n, r, _e in got if not r):
+                groups, group = [], []
+                for g in got:
+                    group.append(g)
+                    if not g[1]:
+                        groups.append(group)
+                        group = []
+                got = [g for grp in sorted(groups, key=lambda x: x[-1][0]) for g in grp] + group
+            out[h] = [e for _n, _r, e in got]
+        return out
+
+    #: (the device's list, intent's list) pairs on numbering devices. The first review's H1
+    #: cases (a reordered list, a repeated number, an entry before the first the device
+    #: holds); the second review's (intent's own numbers falling, H-a; remarks held and new,
+    #: M-a; a line that is no entry, M-b; a number past IOS's range, L-a); and the ordinary
+    #: ones (the same list, one entry between two the device holds, a new list).
+    NUMBERED_CASES = (
+        ("ip access-list extended VTY\n 10 deny ip any any\n"
+         " 20 permit ip host 192.0.2.5 any\n",
+         "ip access-list extended VTY\n 10 permit ip host 192.0.2.5 any\n"
+         " 20 deny ip any any\n"),
+        ("ip access-list extended A\n 20 permit ip host 192.0.2.1 any\n 10 deny ip any any\n",
+         "ip access-list extended A\n 10 permit ip host 192.0.2.1 any\n"
+         " 20 permit ip host 192.0.2.2 any\n"),
+        ("ipv6 access-list V6\n sequence 10 permit ipv6 2001:db8::/48 any\n",
+         "ipv6 access-list V6\n deny ipv6 2001:db8:0:1::/64 any\n"
+         " permit ipv6 2001:db8::/48 any\n"),
+        ("ip access-list extended B\n 10 permit ip host 192.0.2.1 any\n"
+         " 20 permit ip host 192.0.2.3 any\n",
+         "ip access-list extended B\n permit ip host 192.0.2.1 any\n"
+         " permit ip host 192.0.2.2 any\n permit ip host 192.0.2.3 any\n"),
+        ("ip access-list extended B\n 10 permit ip host 192.0.2.1 any\n",
+         "ip access-list extended B\n permit ip host 192.0.2.1 any\n"
+         "ip access-list extended NEW\n permit ip host 192.0.2.9 any\n"
+         " deny ip any any\n"),
+        ("ip access-list standard S\n 10 deny 192.0.2.1\n 20 permit any\n",
+         "ip access-list standard S\n 20 permit any\n 10 deny 192.0.2.1\n"),
+        ("ip access-list extended R\n 10 remark x\n 20 permit ip any any\n",
+         "ip access-list extended R\n permit tcp any any eq 22\n remark x\n"
+         " permit ip any any\n"),
+        ("ip access-list extended R\n 10 remark x\n 20 permit ip any any\n",
+         "ip access-list extended R\n permit ip any any\n remark x\n"),
+        ("ip access-list extended R\n 10 permit tcp any any eq 22\n 20 permit ip any any\n",
+         "ip access-list extended R\n permit tcp any any eq 22\n remark web\n"
+         " permit ip any any\n"),
+        ("ip access-list extended T\n 10 permit ip any any\n",
+         "ip access-list extended T\n statistics per-entry\n permit tcp any any eq 22\n"
+         " 10 dynamic d permit ip any any\n"),
+        ("ip access-list extended H\n 2147483640 permit ip host 192.0.2.1 any\n",
+         "ip access-list extended H\n permit ip host 192.0.2.1 any\n deny ip any any\n"),
+    )
+
+    def test_a_numbering_device_evaluates_every_list_in_intent_s_order(self):
+        """The first review's H1 and the second's H-a, M-a, M-b and L-a: on a device that
+        numbers its entries, every entry is numbered, rising in the order intent asks
+        (intent's own numbers where it numbers every rule), no number twice or out of range;
+        a line that is no entry is never numbered."""
+        for running, intent in self.NUMBERED_CASES:
+            got = RI.in_device_forms(f"hostname r2\n{intent}end\n",
+                                     RI.device_forms(f"hostname r2\n{running}end\n"))
+            assert self._evaluated(got) == self._evaluated(f"{intent}"), (running, got)
+            for ln in got.split("\n"):
+                if ln[:1].isspace() and RI._ENTRY.match(ln.strip()):
+                    assert RI._ENTRY_NUMBER.match(ln.strip()), f"unnumbered: {ln!r} in {got}"
+                elif ln[:1].isspace():
+                    assert ln.strip() == "statistics per-entry", f"numbered: {ln!r} in {got}"
+
+    def test_intent_s_falling_numbers_reorder_the_switch_s_list(self):
+        """The second review's H-a on the switch: intent numbering a list against its text
+        order (a standard list's hosts printed first) is sent unnumbered in number order."""
+        running = "hostname s1\nip access-list standard S\n permit any\nend\n"
+        intent = "hostname s1\nip access-list standard S\n 20 permit any\n 10 deny 192.0.2.1\nend\n"
+        got = RI.in_device_forms(intent, RI.device_forms(running))
+        assert "ip access-list standard S\n deny 192.0.2.1\n permit any\n" in got, got
+
+    def test_a_held_list_keeps_its_own_style(self):
+        """The second review's L-b: a list the device prints unnumbered stays so beside a
+        numbered one of its family; a list it lacks takes the family's numbered form."""
+        running = ("hostname r2\nip access-list standard S\n permit 192.0.2.1\n"
+                   "ip access-list extended E\n 10 permit ip any any\nend\n")
+        intent = ("hostname r2\nip access-list standard S\n permit 192.0.2.1\n deny any\n"
+                  "ip access-list extended N\n permit ip any any\nend\n")
+        got = RI.in_device_forms(intent, RI.device_forms(running))
+        assert "ip access-list standard S\n permit 192.0.2.1\n deny any\n" in got, got
+        assert "ip access-list extended N\n 10 permit ip any any\n" in got, got
+
+    def test_numbers_the_device_holds_are_kept_while_they_rise(self):
+        """No churn where none is needed: an entry the device holds keeps its line, and one
+        between two it holds is numbered inside the gap, in the device's style."""
+        running = ("hostname r2\nipv6 access-list V6\n sequence 10 permit ipv6 2001:db8::/48 any\n"
+                   " sequence 20 permit ipv6 2001:db8:2::/48 any\nend\n")
+        intent = ("hostname r2\nipv6 access-list V6\n permit ipv6 2001:db8::/48 any\n"
+                  " permit ipv6 2001:db8:1::/48 any\n permit ipv6 2001:db8:2::/48 any\n"
+                  " deny ipv6 any any\nend\n")
+        got = RI.in_device_forms(intent, RI.device_forms(running))
+        assert got == ("hostname r2\nipv6 access-list V6\n"
+                       " sequence 10 permit ipv6 2001:db8::/48 any\n"
+                       " sequence 15 permit ipv6 2001:db8:1::/48 any\n"
+                       " sequence 20 permit ipv6 2001:db8:2::/48 any\n"
+                       " sequence 30 deny ipv6 any any\nend\n"), got
+        swapped = ("hostname r2\nipv6 access-list V6\n permit ipv6 2001:db8:2::/48 any\n"
+                   " permit ipv6 2001:db8::/48 any\nend\n")
+        assert RI.in_device_forms(swapped, RI.device_forms(running)) == (
+            "hostname r2\nipv6 access-list V6\n"
+            " sequence 10 permit ipv6 2001:db8:2::/48 any\n"
+            " sequence 20 permit ipv6 2001:db8::/48 any\nend\n"), "fallen numbers: renumbered"
+
+    def test_a_list_the_switch_lacks_is_unnumbered_too(self):
+        """The review's M1: a list intent adds, which the switch does not hold, takes the
+        family's form the switch prints, or its numbered entries never converge."""
+        intent = self.SWITCH_INTENT.replace("PBR-WEB-OUT", "NEW-LIST")
+        got = RI.in_device_forms(intent, RI.device_forms(self.SWITCH_RUNNING))
+        assert "ip access-list extended NEW-LIST\n permit ip 192.0.2.0" in got, got
+        assert not [ln for ln in got.split("\n") if RI._ENTRY_NUMBER.match(ln.strip())], got
+
+    def test_nothing_intent_asks_for_is_added_dropped_or_reordered(self):
+        """Only forms move: each list the device evaluates in intent's order, by the deploy's
+        own entry rule, and the top-level lines are intent's plus the device's own."""
+        forms = RI.device_forms(self.SWITCH_RUNNING)
+        got = RI.in_device_forms(self.SWITCH_INTENT, forms)
+        assert self._evaluated(got) == self._evaluated(self.SWITCH_INTENT)
+        top = [ln for ln in got.split("\n") if ln and not ln[0].isspace()]
+        extra = ["version 15.2", "boot-start-marker", "boot-end-marker"]
+        assert sorted(top) == sorted([ln for ln in self.SWITCH_INTENT.split("\n")
+                                      if ln and not ln[0].isspace()] + extra)
+        # A family the device holds no list of is never touched.
+        v6 = "ipv6 access-list X\n sequence 10 permit ipv6 any any\n"
+        assert v6 in RI.in_device_forms(self.SWITCH_INTENT + v6, forms)
+
+    def test_a_marker_goes_beside_its_pair(self):
+        """The review's L1: a render holding one marker gets the other beside it, in order."""
+        forms = RI.device_forms(self.SWITCH_RUNNING)
+        got = RI.in_device_forms("hostname s1\n!\nboot-start-marker\n!\nend\n", forms)
+        assert "boot-start-marker\nboot-end-marker\n" in got, got
+        got = RI.in_device_forms("hostname s1\n!\nboot-end-marker\n!\nend\n", forms)
+        assert "boot-start-marker\nboot-end-marker\n" in got, got
+        assert got.count("boot-start-marker") == 1
+
+    def test_a_crlf_render_comes_out_in_one_line_ending(self):
+        """The review's L3: no file mixes line endings."""
+        got = RI.in_device_forms(self.SWITCH_INTENT.replace("\n", "\r\n"),
+                                 RI.device_forms(self.SWITCH_RUNNING))
+        assert "\r" not in got
+        assert got == RI.in_device_forms(self.SWITCH_INTENT, RI.device_forms(self.SWITCH_RUNNING))
+
+    def test_the_forms_hold_no_more_than_their_four_parts(self):
+        got = RI.device_forms(self.SWITCH_RUNNING)
+        assert got == {"version": "version 15.2",
+                       "markers": ["boot-start-marker", "boot-end-marker"],
+                       "entries": {"ip access-list extended PBR-WEB-OUT": [
+                           " permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8",
+                           " permit ip 192.0.2.128 0.0.0.127 host 198.51.100.8"]},
+                       "numbering": {"ip": "unnumbered"}}
+        assert RI.device_forms(" x\nipv6 access-list V\n sequence 10 permit ipv6 any any\n"
+                               "ip access-list standard S\n 10 permit 192.0.2.1\n"
+                               )["numbering"] == {"ipv6": "sequence", "ip": "numbered"}
+        assert RI.as_forms("version 15.2") == {"version": "version 15.2"}
+        assert RI.as_forms("") == {} and RI.as_forms(None) == {}
+        assert RI.in_device_forms("hostname s1\n", None) == "hostname s1\n"
 
     def test_the_file_is_masked_and_the_steps_name_its_file_system(self, lab):  # noqa: F811
         from modules.nsot.render_artifact import credential_lines

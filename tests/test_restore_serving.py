@@ -36,7 +36,7 @@ def _record(**over) -> dict:
     """The serving record the apply writes for r2 (built at the call, so the file collects on
     a tree without the serving record's functions)."""
     return {"list": "Lab", "device": "r2", "fingerprint": KEY, "sha256": RI.file_hash(TEXT),
-            "peers": list(PEERS), "version": "", **over}
+            "peers": list(PEERS), "version": "", "forms": {}, **over}
 
 
 def _held(operation="restore intent", detail=None):
@@ -76,6 +76,28 @@ class TestTheGate:
         calls = []
         got = _gate(calls=calls, records=lambda: [_record(version="version 15.2")])
         assert got["serve"] is True and calls == [("Lab", "r2", "version 15.2")]
+
+    def test_the_render_takes_the_record_s_device_forms(self):
+        """C4477: the record carries the device's forms the confirm bound (its version line,
+        markers and access-list entries), and the responder renders in them."""
+        forms = {"version": "version 15.2", "markers": ["boot-start-marker"],
+                 "entries": {"ip access-list standard A": [" permit 192.0.2.1"]}}
+        calls = []
+        got = _gate(calls=calls, records=lambda: [_record(version="version 15.2",
+                                                          forms=forms)])
+        assert got["serve"] is True and calls == [("Lab", "r2", forms)]
+
+    def test_the_record_written_carries_the_forms_and_its_version(self, tmp_path,
+                                                                    monkeypatch):
+        """Expand, then contract: the record keeps ``version`` beside ``forms``."""
+        import json
+        monkeypatch.setattr(RI, "_serving_dir", lambda: str(tmp_path))
+        forms = RI.device_forms("version 15.2\nhostname s1\nboot-end-marker\nend\n")
+        path = RI.open_serving("Lab", "s1", KEY, "0" * 64, ["192.0.2.9"], forms)
+        with open(path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+        assert rec["version"] == "version 15.2" and rec["forms"] == forms
+        assert RI.as_forms(rec["forms"]) == forms
 
     def test_a_data_interface_s_address_is_served_too(self):
         assert _gate(peer="198.51.100.12")["serve"] is True
