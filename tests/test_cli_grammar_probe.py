@@ -442,6 +442,100 @@ class TestTheWalk:
         assert "Pl4nted-Value-7" not in stats["stopped_read"], stats["stopped_read"]
         assert len(stats["stopped_read"]) <= 400
 
+
+class Stalls(FakeIOS):
+    """A device whose help for the lines in *stall* does not come back: ``?`` is taken and
+    nothing more is sent until the next Ctrl-U. Then, by *mode*: ``erase`` the line erased
+    alone; ``late`` the help and the redrawn line first, in pieces with the prompt alone on the
+    screen between them, then the erase (the device takes its input in order); ``mute``
+    nothing at all."""
+
+    def __init__(self, stall, mode="erase", **kw):
+        super().__init__(**kw)
+        self.stall, self.mode, self.held, self.chunks = set(stall), mode, None, []
+
+    def write_channel(self, text):
+        if text in self.stall:
+            self.log.append(("type", text))
+            self.line, self.held = text[:-1], text
+            self.out += text[:-1]
+            return
+        if text == "\x15" and self.held:
+            key, self.held = self.held, None
+            self.log.append(("type", text))
+            if self.mode == "mute":
+                return
+            if self.mode == "late":
+                self.chunks += ["?\r\n" + self.helps.get(key, LEAF) + "\r\n\r\n" + PROMPT,
+                                self.line]
+            self.chunks.append("\x08 \x08" * len(self.line))
+            self.line = ""
+            return
+        super().write_channel(text)
+
+    def read_channel(self):
+        if self.chunks:
+            return self.chunks.pop(0)
+        return super().read_channel()
+
+
+class TestAHelpThatDoesNotComeBack:
+    """C4434: a walk of IOS-XE 17.6 ended at `show bfd neighbors interface nve ?` (no answer
+    within 30 s), so every place still queued, `show bgp ipv6 unicast neighbors …` among them,
+    went unwalked and the AI's reads past `neighbors` were refused. A help that does not come
+    back now skips its place once the line is confirmed empty; the rest is walked."""
+
+    def test_its_place_is_skipped_and_the_rest_is_walked(self):
+        dev = Stalls({"show ip ?"})
+        _dev, tree, stats = _walk(dev, wait_s=0.5)
+        assert stats["stopped"] == "", stats["stopped"]
+        ip = tree["keywords"]["ip"]["node"]
+        assert ip["walked"] is False and ip["why"].startswith("skipped:"), ip
+        assert [s["line"] for s in stats["skipped"]] == ["show ip ?"]
+        # The places queued after it are walked: IPv6 beside IPv4's skipped place.
+        assert tree["keywords"]["ipv6"]["node"]["keywords"]["route"]["node"]["walked"]
+        assert tree["keywords"]["vlan"]["node"]["keywords"]["id"]["node"]["walked"]
+        typed = _typed(dev)
+        at = typed.index("show ip ?")
+        assert typed[at + 1] == "\x15" and typed[at + 2].startswith("show ")
+        assert dev.ran == [], "never Enter"
+        lines = _probe().summary_lines(
+            {"stats": stats, "platform": "cisco_ios", "signed_in_as": "mercury"}, HOST, "a")
+        assert any("skipped: show ip ?" in ln for ln in lines), lines
+
+    def test_a_late_help_in_pieces_is_waited_out_before_the_line_is_taken_as_clear(self):
+        dev = Stalls({"show ip ?"}, mode="late")
+        dev.write_channel("show ip ?")
+        got = _probe().recover(dev, "show ip ?", PROMPT, dev.read_channel(), (PROMPT,),
+                               wait_s=30.0, clock=Clock(), sleep=lambda s: None)
+        assert got.endswith("\x08 \x08" * len("show ip ")), (
+            "taken as clear while the prompt stood alone between the late help's pieces")
+        _dev, tree, stats = _walk(Stalls({"show ip ?"}, mode="late"), wait_s=0.5)
+        assert stats["stopped"] == ""
+        assert set(tree["keywords"]["ipv6"]["node"]["keywords"]) == {"route"}
+
+    def test_a_line_not_confirmed_empty_after_it_stops_the_walk_with_nothing_more_typed(self):
+        dev = Stalls({"show ip ?"}, mode="mute")
+        _dev, tree, stats = _walk(dev, wait_s=0.5)
+        assert _typed(dev)[-2:] == ["show ip ?", "\x15"], "nothing typed after the Ctrl-U"
+        assert "did not come back" in stats["stopped"], stats["stopped"]
+        assert tree["keywords"]["ip"]["node"]["walked"] is False
+        assert "show ip" in stats["stopped_read"]
+        assert dev.ran == []
+
+    def test_past_the_skips_bound_the_walk_stops(self, monkeypatch):
+        monkeypatch.setattr(_probe(), "MOST_STALLS", 2)
+        stall = {"show bgp ?", "show interfaces ?", "show ip ?", "show ipv6 ?"}
+        dev = Stalls(stall)
+        _dev, _tree, stats = _walk(dev, wait_s=0.5)
+        assert len(stats["skipped"]) == 2 and "the skips' bound" in stats["stopped"], stats
+        typed = _typed(dev)
+        # The third stall stops it: nothing typed after it, not even a Ctrl-U.
+        assert [t for t in typed if t in stall] == ["show bgp ?", "show interfaces ?",
+                                                    "show ip ?"], typed
+        assert typed[-1] == "show ip ?", typed
+        assert dev.ran == []
+
     def test_a_devices_refusal_is_kept_as_its_error(self):
         refusal = _fix("operational", "r3__show_foobar.txt")   # a capture
         helps = dict(HELPS, **{"show vlan ?": refusal})

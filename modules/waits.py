@@ -92,6 +92,14 @@ WAITS = {
         "within `read_account_probe.RAW_WAIT` (30 s), the raw step's bound reused; the longest "
         "help measured on the first captures (a router and a switch, 2026-11-29) took 5.9 s",
         "measured", True, ("POLL_S",)),
+    "modules/cli_grammar_probe.py::recover": _w(
+        "after a help that did not come back and its Ctrl-U, the line confirmed empty at a "
+        "prompt and the device quiet for QUIET_S with it so, read every POLL_S; then the "
+        "place is skipped, or past the bound the walk stops with nothing more typed (C4434)",
+        "the help's own wait (`read_account_probe.RAW_WAIT`, 30 s), then QUIET_S (2 s), "
+        "reasoned from a late help arriving in pieces with the prompt alone on the screen "
+        "between them; the stalls themselves are unmeasured, each skip kept in the record",
+        "reasoned", True, ("POLL_S", "QUIET_S")),
     # ── The heal and its operations ──────────────────────────────────────────────────────
     "modules/heal/act.py::read_symptom": _w(
         "a heal's symptom gone from its reader's store, re-read every POLL_SECONDS until gone "

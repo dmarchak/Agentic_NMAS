@@ -10,8 +10,12 @@ answers ``?`` with its help and redraws the line. ``?`` is refused by the read-o
 (`readonly_commands.refusal`) because it leaves a partial command at the prompt, so each help is
 read to the redrawn line and the line is cleared at once, Ctrl-U, and the probe CONFIRMS the
 line is empty (`screen_line`: the redraw and the device's erase applied as a terminal would)
-before typing the next. A line it cannot confirm empty stops the walk there: nothing more is
-typed, and the session is closed with nothing typed (`read_account_probe._abandon`: Netmiko's
+before typing the next. A help that does not come back within its wait is skipped (C4434: the
+walks of 2026-11-29 each ended at one such place, a different one each time, and every place
+queued after it went unwalked): Ctrl-U, the line confirmed empty at the prompt with the device
+quiet for `QUIET_S` (`recover`), its place said as skipped, at most `MOST_STALLS` times. A line
+it cannot confirm empty stops the walk there: nothing more is typed, and the session is closed
+with nothing typed (`read_account_probe._abandon`: Netmiko's
 own close types Enter and ``exit``, which would send the line). Every word after ``show`` is one
 the device itself offered at that place, an interface the device's committed golden holds, or a
 sample value of a typed slot (`SAMPLES`: RFC 5737 and RFC 3849's documentation addresses, a
@@ -77,6 +81,13 @@ TOP_PLACES = 2
 #: What a typed slot is filled with to ask what follows it (documentation values only).
 SAMPLES = {"ipv4": "192.0.2.1", "ipv6": "2001:db8::1", "prefix4": "192.0.2.0/24",
            "prefix6": "2001:db8::/32", "mac": "0000.5e00.5301", "word": "x"}
+#: The most places a walk skips because their help did not come back (`recover`, C4434),
+#: each costing up to two waits; past it the walk stops. Unmeasured: the record keeps each
+#: skip (three walks of 2026-11-29 each stopped at its first, a different place each time).
+MOST_STALLS = 10
+#: How long the line must stay empty at the prompt, nothing more arriving, before a recovered
+#: line is taken as clear (`recover`).
+QUIET_S = 2.0
 CTRL_U = "\x15"
 POLL_S = 0.05
 _CSI = re.compile(r"\x1b\[([0-9;]*)([A-Za-z])")
@@ -193,6 +204,41 @@ def clear_line(conn, line: str, prompt: str, *, wait_s: float, clock, sleep) -> 
                       read=exc.read) from exc
 
 
+def recover(conn, line: str, prompt: str, read: str, prompts, *, wait_s: float, clock,
+            sleep) -> str:
+    """After a help that did not come back (`ask_help`'s `Unclear`, C4434): Ctrl-U, then the
+    line confirmed empty at a prompt of *prompts*, the device quiet for `QUIET_S` with it so.
+    The device takes its input in order, so the Ctrl-U is applied after the help however late
+    it comes; a late help can arrive in pieces with the prompt alone on the screen between
+    them, hence the quiet. *prompt* is where the stalled line was typed and *read* what the
+    device had sent since. What was read, or `Unclear` when the line is not confirmed empty
+    within *wait_s* and the quiet after it; nothing else is typed either way."""
+    def empty(text):
+        before, after = screen_line(text)
+        return not after.strip() and any(before.rstrip() == p.rstrip() for p in prompts)
+
+    conn.write_channel(CTRL_U)
+    text = prompt + (read or "")
+    deadline = clock() + wait_s + QUIET_S        # the answer's wait, then the quiet
+    quiet_since = None
+    while True:
+        got = conn.read_channel() or ""
+        now = clock()
+        if got:
+            text += got
+            quiet_since = None
+        if empty(text):
+            quiet_since = now if quiet_since is None else quiet_since
+            if now - quiet_since >= QUIET_S:
+                return text
+        else:
+            quiet_since = None
+        if now >= deadline:
+            raise Unclear(f"after `{line}`: no answer within {wait_s:g} s: its help did not come "
+                          "back and the line was not confirmed empty", read=text)
+        sleep(POLL_S)
+
+
 # ---------------------------------------------------------------------------- the walk
 
 def default_roots() -> tuple:
@@ -266,8 +312,9 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
         by_type.setdefault(_type_key(name), name)
     tree = {}
     queue = collections.deque([("place", (), tree)])
-    stats = {"helps": 0, "seconds": [], "not_asked": {}, "stopped": ""}
+    stats = {"helps": 0, "seconds": [], "not_asked": {}, "stopped": "", "skipped": []}
     started = clock()
+    last_prompt = ""
 
     def along(path):
         if len(path) < TOP_PLACES or roots == "all":
@@ -307,9 +354,30 @@ def walk(conn, prompts, *, interfaces=(), roots=None, depth: int = DEPTH, nodes:
         line = "show " + " ".join(path + ("?",))
         t0 = clock()
         try:
-            text, prompt = ask_help(conn, line, prompts, wait_s=wait_s, clock=clock,
-                                    sleep=sleep)
+            try:
+                text, prompt = ask_help(conn, line, prompts, wait_s=wait_s, clock=clock,
+                                        sleep=sleep)
+            except Unclear as stalled:
+                # C4434: a help that did not come back skips its place, once the line is
+                # confirmed empty; with no prompt seen yet, or past the skips' bound, it stops.
+                if not last_prompt:
+                    raise
+                if len(stats["skipped"]) >= MOST_STALLS:
+                    raise Unclear(f"{stalled}; {MOST_STALLS} places skipped already, the skips' "
+                                  "bound", read=stalled.read) from stalled
+                recover(conn, line, last_prompt, stalled.read, prompts, wait_s=wait_s,
+                        clock=clock, sleep=sleep)
+                why = f"skipped: {stalled}; the line was confirmed empty after it"
+                stats["skipped"].append({
+                    "line": line,
+                    "read": redact_text(stalled.read or "", values or {})[-400:]})
+                if kind == "number":
+                    node["number_error"] = why
+                else:
+                    node.update(walked=False, why=why)
+                continue
             stats["helps"] += 1
+            last_prompt = prompt
             clear_line(conn, line, prompt, wait_s=wait_s, clock=clock, sleep=sleep)
         except Unclear as exc:
             stats["stopped"] = f"stopped: {exc}"
@@ -404,7 +472,8 @@ def plan(network: str, host: str, dev: dict, scope: dict, *, signs_in: str = "me
     rule = ("show version, once; then only lines beginning `show ` and ending ` ?`, each typed "
             "without Enter, each word one the device offered at its place, a saved config "
             "interface or a sample; each help read to the redrawn line, then Ctrl-U and the "
-            "line confirmed empty before the next; never Enter after one")
+            "line confirmed empty before the next (a help that does not come back: Ctrl-U, "
+            "the line confirmed empty, its place skipped); never Enter after one")
     program = ["show version", "show ?", "show <the words the device offers> ? (each place "
                "the walk reaches), then Ctrl-U"]
     bounds = {"depth": depth, "nodes": nodes, "wall_s": wall_s}
@@ -542,6 +611,9 @@ def summary_lines(doc: dict, host: str, actor: str) -> list:
            f"{doc.get('train') or 'none'}), signed in as {doc['signed_in_as']}, run by {actor}:",
            f"  {s['helps']} helps in {s['seconds']:g} s (median {h['median']:g} s, largest "
            f"{h['largest']:g} s); " + (s["stopped"] or "the walk finished")]
+    for skip in s.get("skipped") or ():
+        out.append(f"  skipped: {skip['line']} (its help did not come back; the line was "
+                   "confirmed empty after it)")
     for why, n in sorted(s["not_asked"].items()):
         out.append(f"  not asked: {n} ({why})")
     if doc.get("golden_train") and doc.get("train") and doc["golden_train"] != doc["train"]:
