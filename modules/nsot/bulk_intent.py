@@ -49,6 +49,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 
 log = logging.getLogger(__name__)
 
@@ -164,71 +165,93 @@ NEW_ITEM_LISTS = ("acls", "prefix_lists", "vlans", "users", "tracks", "vrfs", "i
 NEVER_INVENTED = ("interfaces",)
 
 
-#: A new item of each numbered list is identified as the parser writes one: the field its
-#: template keys on, in the type the parser stores (C4450, the independent review of
-#: 2026-12-02: every new item was made `{name: key}`, so a new IP SLA rendered `ip sla` with no
-#: id and the editor's check refused it, and a new VLAN's id was a number where the parser's
-#: is text, a difference with the device's own config on its next read). A VLAN and an IP SLA
-#: by their number as text, a track by its number, an OSPF or OSPFv3 process by its number as
-#: text; a numbered list's new item is only ever a number. tests/test_bulk_intent.py
+#: A plan's new list item is identified as the parser writes one (C4450, the independent review
+#: of 2026-12-02: every new item was made `{name: key}`, so a new IP SLA rendered `ip sla` with
+#: no id and the editor's check refused it, and a new VLAN's id was a number where the
+#: parser's is text). A top-level list keyed by its fields (`intent_layers.KEY_FIELDS`, the one
+#: table of them) by those fields: keyed by `id`, it is numbered, its new item only a number;
+#: keyed by fields that include `name`, by its name (an access list's `type` comes from the
+#: change); keyed by others (a static route: its family and spec; an SNMP host: its address),
+#: no path step names an item of it, new or held, and the whole list is set instead. A routing
+#: process by its number; an address family by `afi` under BGP and `family` under a VRF; an
+#: item of any other list by its name. A number in the type the parser stores: text, but a
+#: track's (`_h_track`).
+NUMBER_TYPE = {"tracks": int}
+ROUTING_PROCESSES = ("ospf", "ospfv3")
+#: The fields each item carries that its block's handler writes, empty, beyond the parser's
+#: own defaults (`BaseParser.ITEM_DEFAULTS`), as the template reads them: an IP SLA's body, a
+#: VRF's settings and families, a BGP address family's three lists, a VRF's address family's
+#: body and its closing line (IOS-XE refuses the block without it). Keyed by the list, or by
+#: (its owner, the list) for an address family. tests/test_bulk_intent.py
 #: (`TestANewItemIsShapedAsTheParserWritesOne`) reads each against a captured config's items.
-NEW_ITEM_ID = {"vlans": ("id", str), "tracks": ("id", int), "ip_sla": ("id", str),
-               "ospf": ("process", str), "ospfv3": ("process", str)}
-#: The fields every parsed item of a list carries and its template reads, a new item's as the
-#: parser writes them for an empty block (C4450): a VLAN's other lines, an IP SLA's body, a BGP
-#: address family's three lists, a VRF's address family's body and its closing line (IOS-XE
-#: refuses the block without it). Keyed by the list, or by (its owner, the list) for an address
-#: family. An item set whole takes them too, under what the change gives.
 NEW_ITEM_FIELDS = {
-    "vlans": {"extra": []},
     "ip_sla": {"settings": []},
+    "vrfs": {"address_families": [], "settings": []},
     ("bgp", "address_families"): {"networks": [], "neighbors": [], "settings": []},
     ("vrfs", "address_families"): {"settings": [], "terminator": "exit-address-family"},
 }
-#: A list no path step can name a new item of: a static route is its family and its spec, so
-#: one is added by setting the whole `static_routes` list.
-NO_STEP_NAMES = ("static_routes",)
 
 
-def _new_item(steps: list, key):
-    """A new item named *key* of the list at *steps* (the path's steps up to and including
-    the list's own key), shaped as the parser writes one: a numbered list's by its number
-    (`NEW_ITEM_ID`), an address family by ``afi`` under BGP and ``family`` under a VRF, any
-    other by its name, with the fields `NEW_ITEM_FIELDS` names. None when no item of that list
-    can be named so: an interface (`NEVER_INVENTED`), a static route (`NO_STEP_NAMES`), a
-    numbered list's item by a name, or an address family of anything else."""
-    list_key = str(steps[-1]) if steps else ""
-    if list_key in NEVER_INVENTED or list_key in NO_STEP_NAMES:
-        return None
-    if list_key == "address_families":
-        owner = _owner(steps)
-        if owner is None:
-            return None
-        ident = {"afi" if owner == "bgp" else "family": str(key)}
-    elif list_key in NEW_ITEM_ID:
-        field, kind = NEW_ITEM_ID[list_key]
-        if not str(key).isdigit():
-            return None
-        ident = {field: kind(key)}
-    else:
-        ident = {"name": str(key)}
-    return dict(ident, **_fields(steps))
+def _key_of(steps: list):
+    """How an item of the list at *steps* (the path's steps up to and including the list's
+    own key) is named by a step: ``(field, type)``; ``("", None)`` for a list no step names an
+    item of; None for an address family list with no known owner."""
+    from modules.nsot.intent_layers import KEY_FIELDS
+    steps = [str(s) for s in steps]
+    dotted = ".".join(steps)
+    if dotted in KEY_FIELDS:
+        fields = KEY_FIELDS[dotted]
+        if fields == ("id",):
+            return "id", NUMBER_TYPE.get(dotted, str)
+        return ("name", str) if "name" in fields else ("", None)
+    if steps[-1:] == ["address_families"]:
+        return _owner(steps) and ({"bgp": "afi", "vrfs": "family"}[_owner(steps)], str)
+    if steps[:1] == ["routing"] and len(steps) == 2 and steps[1] in ROUTING_PROCESSES:
+        return "process", str
+    return "name", str
 
 
 def _owner(steps: list):
-    """"bgp" or "vrfs" for an address family list at *steps*; None for any other owner."""
-    if len(steps) >= 2 and steps[-2] == "bgp":
+    """"bgp" for BGP's address families (``routing.bgp.address_families``), "vrfs" for a
+    VRF's (``vrfs.<name>.address_families``); None for any other."""
+    steps = [str(s) for s in steps]
+    if steps == ["routing", "bgp", "address_families"]:
         return "bgp"
-    if len(steps) >= 3 and steps[-3] == "vrfs":
+    if len(steps) == 3 and steps[0] == "vrfs" and steps[2] == "address_families":
         return "vrfs"
     return None
 
 
+def _number(key):
+    """*key* as a number's text, leading zeros dropped; None when it is not ASCII digits."""
+    return str(int(key)) if re.fullmatch(r"[0-9]+", str(key)) else None
+
+
+def _new_item(steps: list, key):
+    """A new item named *key* of the list at *steps*, shaped as the parser writes one
+    (`_key_of`), with its empty fields (`_fields`). None when no item of that list can be named
+    so: an interface (`NEVER_INVENTED`), a list no step names an item of, a numbered list's item
+    by anything but a number, or an address family of anything but BGP or a VRF."""
+    shape = _key_of(steps)
+    if str(steps[-1]) in NEVER_INVENTED or not shape or not shape[0]:
+        return None
+    field, kind = shape
+    if field in ("id", "process"):
+        key = _number(key)
+        if key is None:
+            return None
+    return dict(_fields(steps), **{field: kind(key)})
+
+
 def _fields(steps: list) -> dict:
-    """`NEW_ITEM_FIELDS`' empty fields for the list at *steps*, a fresh copy."""
-    list_key = str(steps[-1]) if steps else ""
-    shape = (_owner(steps), list_key) if list_key == "address_families" else list_key
-    return copy.deepcopy(NEW_ITEM_FIELDS.get(shape, {}))
+    """The empty fields an item of the list at *steps* carries (`BaseParser.ITEM_DEFAULTS`
+    and `NEW_ITEM_FIELDS`), a fresh copy."""
+    from modules.nsot.parsers.base import BaseParser
+    steps = [str(s) for s in steps]
+    owner = _owner(steps)
+    shape = (owner, steps[-1]) if owner else ".".join(steps)
+    defaults = BaseParser.ITEM_DEFAULTS.get(".".join(steps), {})
+    return copy.deepcopy(dict(defaults, **NEW_ITEM_FIELDS.get(shape, {})))
 
 
 def _identity(item: dict, key) -> dict:
@@ -238,34 +261,65 @@ def _identity(item: dict, key) -> dict:
             if k in item and item[k] is not None and str(item[k]) == str(key)}
 
 
+def _clashes(items: list, key, new: dict) -> bool:
+    """Whether an item of *items* already answers to the step *key* or to *new*'s identifying
+    value (a number written ``010`` is VLAN 10): adding *new* would make a second, or pick one
+    of two."""
+    wants = {str(key)} | {str(v) for k, v in new.items() if k in ITEM_KEYS and v not in ("", None)}
+    return any(isinstance(x, dict) and str(x.get(k)) in wants
+               for x in items for k in ITEM_KEYS if k in x)
+
+
+def _renames(ident: dict, value: dict) -> bool:
+    """Whether *value* gives an identifying field of *ident* another value: a step naming one
+    item whose change names another is refused, never a second item of that name."""
+    return any(k in value and str(value[k]) != str(v) for k, v in ident.items())
+
+
 def set_path(doc, path, value) -> bool:
     """Set (or, for ABSENT, delete) *path*. Creates missing DICT levels, an absent list of
     `NEW_ITEM_LISTS` as a list, and a named item of any list but `NEVER_INVENTED`'s (C4428):
     an interface nobody wrote is never invented. A path ending at a list item sets that item
-    whole (its identifying key kept), adds it when new, or removes it for ABSENT."""
+    whole (its identifying key kept), adds it when new, or removes it for ABSENT. A refusal
+    leaves *doc* as it was: what the walk made is taken back."""
+    made = []
+
+    def refuse():
+        for container, part in reversed(made):
+            if isinstance(container, dict):
+                container.pop(part, None)
+            else:
+                del container[next(i for i, x in enumerate(container) if x is part)]
+        return False
+
     node = doc
     for depth, key in enumerate(path[:-1]):
         if isinstance(node, dict):
             if key not in node:
                 node[key] = [] if key in NEW_ITEM_LISTS else {}
+                made.append((node, key))
             node = node[key]
         elif isinstance(node, list):
+            if not _names_items(node, path[:depth]):
+                return refuse()                  # no step names an item of this list
             found = list_item(node, key)
             if found is None:
+                if _is_absent(value):            # removing a field of no item: nothing to do
+                    refuse()
+                    return True
                 found = _new_item(path[:depth], key)
-                if found is None or any(
-                        isinstance(x, dict) and str(x.get(k)) == str(key)
-                        for x in node for k in ITEM_KEYS if k in x):
-                    return False                 # no such item can be made, or ambiguous
+                if found is None or _clashes(node, key, found):
+                    return refuse()              # no such item can be made, or ambiguous
                 node.append(found)
+                made.append((node, found))
             node = found
         else:
-            return False
+            return refuse()
     leaf = path[-1]
     if isinstance(node, list):
-        return _set_item(node, path[:-1], leaf, value)
+        return _set_item(node, path[:-1], leaf, value) or refuse()
     if not isinstance(node, dict):
-        return False
+        return refuse()
     if _is_absent(value):
         node.pop(leaf, None)
     else:
@@ -276,8 +330,12 @@ def set_path(doc, path, value) -> bool:
 def _set_item(items: list, steps: list, key, value) -> bool:
     """*items* (the list at *steps*)' item named *key* set to *value* whole (C4428): replaced
     when one item answers to *key*, its identifying field kept; appended when none does and
-    `_new_item` can make one (C4450); removed for ABSENT. *value* is a mapping; a field it
-    gives overrides the identifying one."""
+    `_new_item` can make one (C4450); removed for ABSENT. *value* is a mapping, its empty fields
+    filled and its identifying field the step's, in the parser's type; one giving that field
+    another value is refused (`_renames`), and so is any step into a list no step names an item
+    of (`_names_items`)."""
+    if not _names_items(items, steps):
+        return False
     found = list_item(items, key)
     if _is_absent(value):
         if found is not None:
@@ -286,15 +344,36 @@ def _set_item(items: list, steps: list, key, value) -> bool:
     if not isinstance(value, dict):
         return False
     if found is not None:
-        items[items.index(found)] = {**_fields(steps), **_identity(found, key), **value}
+        ident = _identity(found, key)
+        if _renames(ident, value):
+            return False
+        items[items.index(found)] = {**_fields(steps), **value, **ident}
         return True
     new = _new_item(steps, key)
-    if new is None or any(
-            isinstance(x, dict) and str(x.get(k)) == str(key)
-            for x in items for k in ITEM_KEYS if k in x):
+    if new is None or _clashes(items, key, new):
         return False
-    items.append(dict(new, **value))
+    field = _key_of(steps)[0]
+    if _renames({field: new[field]}, value):
+        return False
+    items.append({**new, **value, field: new[field]})
     return True
+
+
+def _names_items(items: list, steps: list) -> bool:
+    """Whether a path step may name an item of *items* (the list at *steps*): a list of
+    mappings, and one known to hold items (a list intent keys, an address family list, a
+    routing process list) when it holds none yet; never a list of lines, whose step would make
+    a mapping the template prints as a line (C4450's review), nor a list keyed by fields no step
+    gives (`_key_of`)."""
+    if _key_of(steps) == ("", None) or any(not isinstance(x, dict) for x in items):
+        return False
+    if items:
+        return True
+    from modules.nsot.intent_layers import KEY_FIELDS
+    names = [str(s) for s in steps]
+    return (names[-1] in NEW_ITEM_LISTS or names[-1] in NEVER_INVENTED
+            or ".".join(names) in KEY_FIELDS or _owner(names) is not None
+            or (names[:1] == ["routing"] and len(names) == 2))
 
 
 def _norm(value):

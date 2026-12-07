@@ -234,6 +234,12 @@ class BaseParser:
         "multilink": [], "diagnostic": [], "memory": [],
         "redundancy": None, "call_home": None,
     }
+    #: The fields every item of a top-level list carries when its block gives none; a plan's
+    #: new item of the list carries them too (`bulk_intent._new_item`, C4450).
+    ITEM_DEFAULTS = {
+        "vlans": {"name": "", "extra": []},
+        "users": {"secret_ref": "", "secret_kind": ""},
+    }
 
     #: The same, per interface.
     INTERFACE_DEFAULTS = {
@@ -340,12 +346,10 @@ class BaseParser:
     def _apply_schema_defaults(self, out: dict) -> dict:
         for key, default in self.SCHEMA_DEFAULTS.items():
             out.setdefault(key, default.copy() if hasattr(default, "copy") else default)
-        for vlan in out["vlans"]:
-            vlan.setdefault("name", "")
-            vlan.setdefault("extra", [])
-        for user in out["users"]:
-            user.setdefault("secret_ref", "")
-            user.setdefault("secret_kind", "")
+        for key, fields in self.ITEM_DEFAULTS.items():
+            for item in out[key]:
+                for field, default in fields.items():
+                    item.setdefault(field, default.copy() if hasattr(default, "copy") else default)
         for entry in out["unmodeled"]:
             entry.setdefault("children", [])
         for iface in out["interfaces"]:

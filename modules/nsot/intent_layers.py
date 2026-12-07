@@ -69,21 +69,25 @@ def _field(*names):
     return key
 
 
-#: Every list a layer may carry, by its dotted path, and the key that names an entry.
-KEYS = {
-    "users": _field("name"),
-    "snmp.communities": _field("ref"),
-    "snmp.hosts": _field("address"),
-    "snmp.settings": _setting_key,
-    "vlans": _field("id"),
-    "static_routes": _field("family", "spec"),
-    "prefix_lists": _field("name"),
-    "acls": _field("type", "name"),
-    "ip_sla": _field("id"),
-    "telemetry": _field("subscription"),
-    "tracks": _field("id"),
-    "lines": _field("spec"),
+#: The fields that name an entry of each list keyed by its fields, by its dotted path; a plan's
+#: new list item is identified by the same fields (`bulk_intent._new_item`, C4450).
+KEY_FIELDS = {
+    "users": ("name",),
+    "snmp.communities": ("ref",),
+    "snmp.hosts": ("address",),
+    "vlans": ("id",),
+    "static_routes": ("family", "spec"),
+    "prefix_lists": ("name",),
+    "acls": ("type", "name"),
+    "ip_sla": ("id",),
+    "telemetry": ("subscription",),
+    "tracks": ("id",),
+    "lines": ("spec",),
 }
+
+#: Every list a layer may carry, by its dotted path, and the key that names an entry.
+KEYS = dict({path: _field(*names) for path, names in KEY_FIELDS.items()},
+            **{"snmp.settings": _setting_key})
 
 
 def _empty(v) -> bool:
