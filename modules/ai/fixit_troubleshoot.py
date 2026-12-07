@@ -2369,7 +2369,9 @@ def troubleshoot(network: str, found: dict, incident, *, actor: str, actor_verif
             from modules import op_progress
             job = op_progress.current()
             got = gateway.ask(feature_, prompt, schema, parts, trigger=trigger,
-                              spend_cap=own_cap, stop_if=lambda: TJ.was_stopped(job), **kw)
+                              spend_cap=own_cap, stop_if=lambda: (
+                                  "its job was stopped past its bound"
+                                  if TJ.was_stopped(job) else ""), **kw)
             memo["spent"][got.get("call_id") or f"call {memo['calls']}"] = float(
                 got.get("cost_usd") or 0.0)
             lap(f"call {memo['calls']} ({prompt[0]}.v{prompt[1]}, its send)")

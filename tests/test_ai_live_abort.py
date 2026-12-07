@@ -107,3 +107,34 @@ def test_the_abort_comes_before_the_running_cost_passes_the_remaining(world, mon
     rate = profiles.prices_for(MODEL, 120)["output"] / 1_000_000
     prompt = profiles.cost_usd(MODEL, 120, 0)
     assert prompt + seen["last"] * rate <= CAP - spent, (seen, got["detail"])
+
+
+@pytest.mark.parametrize("why, said", [
+    ("the person pressed Stop", "the person pressed Stop, so the stream was closed"),
+    (True, "its caller stopped it, so the stream was closed")])
+def test_a_stream_its_caller_stops_is_closed_in_the_callers_words(world, monkeypatch, why,  # noqa: F811
+                                                                 said):
+    """C4324: a call its caller stops is closed and recorded with the cause the caller names
+    (a person's Stop is never a watchdog's bound); a caller naming none is said as such, never
+    given a cause. ``""`` is no stop: the first checks go on."""
+    send, seen = _stream()
+    monkeypatch.setattr(A, "send", send)
+    world.settings["ai_cap_usd_per_day"] = None
+    _spent(monkeypatch, 0.0)
+    asked = []
+
+    def stop_if():
+        asked.append(1)
+        return why if len(asked) > 1 else ""
+    with pressed_by(ACTOR):
+        got = gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
+                          actor=ACTOR, trigger=triggers.person(ACTOR), thinking="off",
+                          today="2026-10-25", stop_if=stop_if)
+    assert got["ok"] is False and 0 < seen["last"] < STREAM_TOKENS, (got, seen)
+    assert len(asked) == 2, "an empty answer is no stop; the next check stops it"
+    assert said in got["detail"], got["detail"]
+    assert "past its bound" not in got["detail"], got["detail"]
+    (row,) = [r for r in calls.read()["rows"] if got["call_id"] in (r.get("id"),
+                                                                    r.get("call_id"))]
+    assert row["verdict"] == "job_stopped" and row.get("partial") is True, row
+    assert said in str(row), row

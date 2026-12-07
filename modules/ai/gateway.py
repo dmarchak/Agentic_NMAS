@@ -661,7 +661,8 @@ def ask(feature: str, prompt: tuple, schema_model, parts: dict, *, actor: str,
     A thinking call stopped at its measured bound (``max_tokens``) is asked once more the same
     way, its max_tokens what the remaining can pay (at most the model's maximum); a retry that
     stops at max_tokens set by a cap is ``budget_ran_out``, naming the cap. *stop_if*
-    (``stop_if() -> bool``) closes a stream whose caller's job was stopped."""
+    (``stop_if() -> why or ""``) closes a stream its caller stopped, recorded in the caller's
+    words (``True``: "its caller stopped it")."""
     # Laps (the speed pass, 2026-11-17; measurement only): the gates, the request's build and
     # the provider's count (``prepare_s``, of which ``count_s``), then the send (``send_s``).
     import time as _time
@@ -1158,8 +1159,8 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
     answer checked and recorded; the reservation settled once the row is recorded, whatever
     the outcome. *spend_cap* is the caller's own cap (`ask`). A call with thinking on is sized
     by its measured bound instead (`output_bound`, its hold its whole max_tokens; *size_mode*
-    "remaining" on its one retry, `ask`). *stop_if* (``stop_if() -> bool``) closes the stream
-    when the caller's job was stopped."""
+    "remaining" on its one retry, `ask`). *stop_if* (``stop_if() -> why or ""``) closes the
+    stream when its caller stopped it, said in the caller's words."""
     import time as _time
 
     from modules.ai import reservations
@@ -1371,11 +1372,15 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
                 and now_ - state["at"] < LIVE_EVERY_S:
             return ""
         state["at"] = now_
-        if stop_if is not None and stop_if():
-            # Its job was stopped past its bound (the review, 2026-11-16): the stream is closed
-            # at once, recorded partial.
+        why = stop_if() if stop_if is not None else ""
+        if why:
+            # Its caller stopped it (the review, 2026-11-16): the stream is closed at once,
+            # recorded partial, in the caller's words (C4324: a person's Stop is never a
+            # watchdog's); a caller that names none is said as such, never given a cause.
             state["abort_kind"] = "job_stopped"
-            return "its job was stopped past its bound, so the stream was closed"
+            said = why.strip() if isinstance(why, str) and why.strip() else \
+                "its caller stopped it"
+            return f"{said}, so the stream was closed"
         paid = prompt_cost(lv)
         running = paid + out_n * rate
         # The hold re-priced from what the stream reported (a cached pass holds what it costs).

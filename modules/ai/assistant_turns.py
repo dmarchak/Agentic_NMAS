@@ -99,7 +99,8 @@ def work(actor: str, turn: str, question: str, screen: str, place: dict, model: 
         if time.time() - last["alive"] >= assistant_threads.ALIVE_EVERY_S:
             last["alive"] = time.time()
             assistant_threads.alive(actor, turn)
-        return assistant_threads.stop_asked(actor, turn)
+        # The cause the gateway records for a call it closes (C4324).
+        return "the person pressed Stop" if assistant_threads.stop_asked(actor, turn) else ""
 
     # The conversation so far, for a follow-up's references (C4430), read before this
     # exchange is kept.

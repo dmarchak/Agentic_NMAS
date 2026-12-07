@@ -354,6 +354,25 @@ class TestRefusedAtThePress:
         assert (got["worst"], got["total"], got["spent"]) == (least, least, 0.0)
         assert 'name="drawn_cap" value="1.000000"' in sec
 
+    def test_its_stop_is_handed_to_the_gateway_in_the_watchdogs_words(self, ai, monkeypatch):
+        """C4324: the gateway records a call it closes in its caller's words; the
+        investigation's stop is its watchdog's, said as such, and no stop is ``""``."""
+        iid = stopped(ai)
+        handed = []
+
+        def ask(*a, stop_if=None, **k):
+            handed.append(stop_if)
+            return REAL_ASK(*a, stop_if=stop_if, **k)
+        monkeypatch.setattr(gateway, "ask", ask)
+        state = {"stopped": False}
+        monkeypatch.setattr("modules.troubleshoot_job.was_stopped",
+                            lambda job: state["stopped"])
+        press(ai, iid)
+        assert handed and callable(handed[0]), "the gateway was handed the job's stop"
+        assert handed[0]() == "", "a job running is no stop"
+        state["stopped"] = True
+        assert handed[0]() == "its job was stopped past its bound", handed[0]()
+
     def test_a_stopped_investigations_calls_count_toward_the_incident_cap(self, ai,
                                                                            monkeypatch):
         """What an investigation spent is this incident's though it kept no proposal (the

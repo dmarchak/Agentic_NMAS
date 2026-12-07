@@ -6033,3 +6033,26 @@ tests at 08:27 UTC (snapshot a2030d66). Baseline: passes.
 test and killed.** Neither survivor could serve another file: an unlistable records folder
 still refused, as "no record" rather than its own words, and a render asked for another
 platform would hash differently and be refused. Each was still a behaviour no test held.
+
+## 2026-12-07: a stopped call recorded in its caller's words (C4324), by hand
+
+**The change:** the gateway's live check (`_capped_send`'s `progress`) takes its caller's
+reason from `stop_if` (``stop_if() -> why or ""``), records the closed stream as
+"<why>, so the stream was closed", and says "its caller stopped it" when a caller names
+none. A person's Stop in the assistant is no longer recorded as a watchdog's bound. The
+assistant's `stop_if` names "the person pressed Stop"; the investigation's names "its job was
+stopped past its bound". The kind stays `job_stopped`, the stored shape unchanged. Nothing
+more leaves the host, no cap or hold moves, and no mask is touched. **The method:** each mutant
+one exact replacement, counted to occur once (`c4324_hand.sh`), in a `scripts/nmas-control`
+throwaway worktree (the working tree untouched). Then tests/test_ai_live_abort.py,
+test_assistant_chat.py, test_fixit_troubleshoot.py, test_ai_gateway.py and
+test_ai_gateway_ask.py in CI's interpreter, run 2026-12-07 ~20:2x UTC. Baseline: 173 passed.
+| mutant | result | killed by |
+| C0 canary: the stop branch raises | killed (2 failed) | `test_a_stream_its_caller_stops_is_closed_in_the_callers_words` |
+| M1 the stop ignored | killed (2 failed) | the same |
+| M2 the caller's words ignored | killed (1 failed) | the same, the person's case |
+| M3 the old watchdog words for every stop | killed (2 failed) | the same |
+| M4 the stop's kind not set | killed (2 failed) | the same |
+| M5 the assistant hands a bool | killed (1 failed) | `test_a_stop_before_the_next_call_makes_no_call_or_read_and_is_kept_stopped` |
+| M6 the investigation hands a bool | killed (1 failed) | `test_its_stop_is_handed_to_the_gateway_in_the_watchdogs_words` |
+**The result: 6 mutants with the canary; every one killed.**

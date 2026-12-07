@@ -174,6 +174,8 @@ class TestStop:
         assert len(lab["sent"]) == 1, "no call after Stop"
         assert lab["ran"] == [], "no read after Stop"
         assert callable(handed[0]), "the gateway was handed the stop, to close its stream"
+        # C4324: the cause the gateway records for a call it closes is the person's Stop.
+        assert handed[0]() == "the person pressed Stop", handed[0]()
         assert "Stopped by you." in body and "never asked" not in body, body[:800]
         (row,) = assistant_threads.read(TEST_PERSON)["rows"]
         assert row["got"]["state"] == "stopped" and len(row["got"]["calls"]) == 1, row

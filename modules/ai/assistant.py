@@ -1231,7 +1231,8 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
 
     The chat's job (`assistant_turns`) passes *progress* (``progress(words)``, each step as a
     person reads it: the model asked, the reads it asked for running, the model asked again) and
-    *stop_if* (``stop_if() -> bool``, the person's Stop): the gateway closes a stream as soon as
+    *stop_if* (``stop_if() -> why or ""``, the person's Stop, its words the cause the gateway
+    records for a call it closes): the gateway closes a stream as soon as
     it reads a stop (its own *stop_if*), and no call is made after one, so no further read runs
     either; the result is then ``stopped`` with the calls made and their cost. *model* is the
     person's choice of model (`profiles.CHOOSABLE`), every call of the answer made on it; None,
