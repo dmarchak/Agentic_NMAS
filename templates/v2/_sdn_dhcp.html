@@ -64,7 +64,7 @@
       <label><input type="radio" name="scope" value="all" checked> Every edge switch{% if s.edge_switches %} ({{ s.edge_switches | join(', ') }}){% endif %}</label>
       <label><input type="radio" name="scope" value="chosen"> Chosen switches:</label>
       {%- for sw in s.edge_switches %}
-      <label class="dhcp-switch"><input type="checkbox" name="switch" value="{{ sw }}"> {{ sw }}</label>
+      <label class="dhcp-switch" data-key="sw-{{ sw }}"><input type="checkbox" name="switch" value="{{ sw }}"> {{ sw }}</label>
       {%- else %}<span class="hint">No edge switch is known: {{ s.error or 'the export names no end host' }}.</span>{% endfor %}
       <span class="hint">An edge switch is one with an end host (a NetBox device tagged mercury-end-host) cabled to it. The switches on the way to the server are steered whichever you choose.</span>
     </fieldset>
@@ -96,7 +96,7 @@
     <thead><tr><th scope="col">Switch</th><th scope="col">{{ 'Removes' if remove else 'Flow' }}</th><th scope="col">Priority</th><th scope="col">REST</th></tr></thead>
     <tbody>
     {%- for r in s.rows %}
-    <tr><td data-l="Switch">{{ r.switch }}</td><td data-l="Flow"><strong>{{ r.role_words }}</strong>{% if r.do == 'remove' and not remove %} (replaced){% endif %}<div class="small mono">{{ r.words }}</div></td><td data-l="Priority">{{ r.priority }}</td><td data-l="REST"><details data-keep="dhcp-body-{{ r.switch }}-{{ loop.index }}"><summary class="small mono">{{ r.method }} {{ r.path }}</summary><pre class="small mono">{{ r.body }}</pre></details></td></tr>
+    <tr data-key="dh-{{ r.switch }}-{{ loop.index }}"><td data-l="Switch">{{ r.switch }}</td><td data-l="Flow"><strong>{{ r.role_words }}</strong>{% if r.do == 'remove' and not remove %} (replaced){% endif %}<div class="small mono">{{ r.words }}</div></td><td data-l="Priority">{{ r.priority }}</td><td data-l="REST"><details data-keep="dhcp-body-{{ r.switch }}-{{ loop.index }}"><summary class="small mono">{{ r.method }} {{ r.path }}</summary><pre class="small mono">{{ r.body }}</pre></details></td></tr>
     {%- endfor %}
     </tbody>
   </table></div>

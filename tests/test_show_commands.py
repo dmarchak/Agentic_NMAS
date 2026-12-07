@@ -1171,9 +1171,9 @@ def _grid_rows(html):
     body = html[html.index('<table class="table sc-grid">'):]
     body = body[:body.index("</table>")]
     out = []
-    for row in re.findall(r'<tr data-pattern="\d+">(.*?)</tr>', body, re.S):
+    for row in re.findall(r'<tr data-pattern="\d+" data-key="pat-[^"]+">(.*?)</tr>', body, re.S):
         head = re.search(r'<th scope="row" class="sc-gdevs">(.*?)</th>', row, re.S).group(1)
-        cells = re.findall(r'<td class="sc-gcell[^"]*">(.*?)</td>', row, re.S)
+        cells = re.findall(r'<td data-key="cl-\d+" class="sc-gcell[^"]*">(.*?)</td>', row, re.S)
         flat = [re.sub(r"\s+", " ", re.sub(r"<pre.*?</pre>|<[^>]+>", " ", c, flags=re.S)).strip()
                 for c in cells]
         out.append((re.sub(r"<[^>]+>", "", head).strip(), flat))

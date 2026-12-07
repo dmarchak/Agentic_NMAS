@@ -20,7 +20,7 @@
     <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
     <div class="op-part"><h3>What is wrong</h3><div role="radiogroup" aria-label="Runbook">
       {%- for ch in c.choices %}
-      <label class="op-choice"><input type="radio" name="runbook" value="{{ ch.value }}"{{ ' checked' if ch.value == c.runbook }}> <strong>{{ ch.label }}</strong> {{ ch.rest }}</label>
+      <label class="op-choice" data-key="rb-{{ ch.value }}"><input type="radio" name="runbook" value="{{ ch.value }}"{{ ' checked' if ch.value == c.runbook }}> <strong>{{ ch.label }}</strong> {{ ch.rest }}</label>
       {%- endfor %}
     </div></div>
     <div class="op-part"><h3>{{ 'Which adjacency' if c.runbook == 'adjacency_down' else 'Which device or address' }}</h3><div>

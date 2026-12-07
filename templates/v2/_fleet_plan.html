@@ -19,7 +19,7 @@
     <fieldset class="fc-where"><legend class="sr">Where the change goes</legend>
       <label><input type="radio" name="target" value="devices"{% if not f.target or f.target == 'devices' %} checked{% endif %}> Each device's own intent <span class="muted small">(one commit of each ticked device's file)</span></label>
       {%- for l in f.shared %}
-      <label><input type="radio" name="target" value="layer:{{ l.key }}"{% if f.target == 'layer:' ~ l.key %} checked{% endif %}> {{ l.label | capital }} <span class="muted small">(reaches {{ l.count }} device{{ 's' if l.count != 1 }}{% if l.beyond %}, {{ l.beyond }} beyond the ticked: the plan names them{% endif %})</span></label>
+      <label data-key="ly-{{ l.key }}"><input type="radio" name="target" value="layer:{{ l.key }}"{% if f.target == 'layer:' ~ l.key %} checked{% endif %}> {{ l.label | capital }} <span class="muted small">(reaches {{ l.count }} device{{ 's' if l.count != 1 }}{% if l.beyond %}, {{ l.beyond }} beyond the ticked: the plan names them{% endif %})</span></label>
       {%- endfor %}
     </fieldset>
     {%- if not f.shared %}
@@ -42,7 +42,7 @@
   <div class="op-part"><h3>The change</h3><div>
     <p class="small">Each setting is a path into {% if f.selection %}each device's intent, or the shared settings chosen,{% else %}the shared settings{% endif %} (dots between keys, as <span class="mono">users</span> or <span class="mono">snmp.settings</span>), the value it holds now and the value it becomes, written as in an intent file; type <span class="mono">{{ f.absent }}</span> for a setting not there.</p>
     {%- for r in f.rows %}
-    <fieldset class="bi-row">
+    <fieldset class="bi-row" data-key="bi-{{ loop.index }}">
       <legend class="sr">Setting {{ loop.index }}</legend>
       <div><label for="fc-path-{{ loop.index }}">Path</label>
       <input id="fc-path-{{ loop.index }}" name="path" type="text" class="mono" value="{{ r.path }}" placeholder="users" autocomplete="off"></div>

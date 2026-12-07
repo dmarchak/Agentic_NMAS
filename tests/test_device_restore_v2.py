@@ -130,7 +130,8 @@ class TestTheChooser:
         subject = git(history["repo"], "tag", "-l", "--format=%(subject)",
                       history["middle"])[1].strip()
         assert subject, "the moment's tag carries a message"
-        items = re.findall(r"<li>(.*?)</li>", card[card.index("op-moments"):], re.S)
+        items = re.findall(r'<li data-key="mo-[^"]+">(.*?)</li>', card[card.index("op-moments"):],
+                           re.S)
         row = next(i for i in items if f'value="{history["middle"]}"' in i)
         drawn = re.escape(html_mod.escape(subject))
         assert re.search(r'<span class="op-moment-msg"[^>]*>· ' + drawn + "</span>", row), row

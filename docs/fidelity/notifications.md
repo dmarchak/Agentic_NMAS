@@ -19,7 +19,7 @@ Replace… and Test send to…) is held through that redraw (`data-holds-live`);
 attributes, nothing drawn moves, no deviation. Compared by the templates' diff and
 tests/test_notify_v2.py's browser case, not by new shots. Templates sha256 before:
 `502c6c326404db0370a92164d4d58014fb773d4b83bd52179389e59f5e86ba11`.
-Templates sha256: `3545d50537df25e7aab94c846908bc9522ffd4d1fbc090d698b8ebbd3434b5f9`
+Templates sha256: `fd4e6eff7f7d3323b4985ff7083e152276834e7bdaae44a52658167c7096db16`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_notify_relay.html`, who set the relay's password is now
@@ -62,3 +62,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Told about | "Default (from its Self-healing tab)" | each network that chose the team, linked to its Self-healing tab | **same** |
 | The delivery log | the link | the same, to History filtered to notifications | **same** |
 | The bottom note | the builder's note, and the product's two sentences | the product's sentences, with the code's 15 minutes | **same** |
+
+Compared again 2026-12-07 (C2842): `_notify.html`, `_notify_relay.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `3545d50537df25e7aab94c846908bc9522ffd4d1fbc090d698b8ebbd3434b5f9`.

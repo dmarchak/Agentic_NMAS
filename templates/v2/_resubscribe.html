@@ -84,9 +84,9 @@
   {%- endif %}
   {%- for x in c.removed or [] %}
   {%- set rid = cid ~ '-readd-' ~ x.sub %}
-  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>{{ c.host }}'s receiver for {{ x.sub }} is removed.</strong> A re-subscribe removed it and it has not been added back, so subscription {{ x.sub }} sends nothing until it is. Re-add the receiver adds intent's receiver line back, holding {{ c.host }}, then checks the stream as a re-subscribe does.</p></div>
+  <div class="notice notice-danger" role="alert" data-key="{{ rid }}-notice">{{ icon('warn', 16) }}<p><strong>{{ c.host }}'s receiver for {{ x.sub }} is removed.</strong> A re-subscribe removed it and it has not been added back, so subscription {{ x.sub }} sends nothing until it is. Re-add the receiver adds intent's receiver line back, holding {{ c.host }}, then checks the stream as a re-subscribe does.</p></div>
   {%- if x.hash and c.held %}
-  <p class="small" data-held="{{ c.host }}">Re-add the receiver is not offered while {{ c.host }} is held: {% if c.held.unread %}{{ c.held.words }}{% else %}{{ c.held.name }} running since {{ clock(c.held.since) }}, by {{ c.held.by | people }}{% endif %}. <a href="{{ run_href(c.host, c.list, page=c.held.page or none) }}">Open the run</a></p>
+  <p class="small" data-held="{{ c.host }}" data-key="{{ rid }}-held">Re-add the receiver is not offered while {{ c.host }} is held: {% if c.held.unread %}{{ c.held.words }}{% else %}{{ c.held.name }} running since {{ clock(c.held.since) }}, by {{ c.held.by | people }}{% endif %}. <a href="{{ run_href(c.host, c.list, page=c.held.page or none) }}">Open the run</a></p>
   {%- elif x.hash %}
   {#- The one confirm pattern: the button carries the hash its route binds the confirm to
       (the re-add's own, its whole program). -#}
@@ -94,7 +94,7 @@
     {%- if x.fixit %}<input type="hidden" name="fixit" value="{{ x.fixit.incident }}"><input type="hidden" name="proposal" value="{{ x.fixit.proposal }}">
     {%- if x.fixit.repeat and x.fixit.repeat.kind == 'repeat' %}<label class="heal-field" for="{{ rid }}-different">This repeats attempt {{ x.fixit.repeat.attempt }}, which failed: what is different now (required, at least three words)<input id="{{ rid }}-different" name="different" type="text" autocomplete="off"></label>{% endif %}{% endif %}
     <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="telemetry-resubscribe" hx-post="{{ url_for('resubscribe_v2.readd', name=c.host, list=c.list) }}" hx-vals='{"hash": "{{ x.hash }}"}' hx-include="#{{ rid }}" hx-target="#{{ cid }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Adds subscription {{ x.sub }}'s receiver back from {{ c.host }}'s committed intent, bound to {{ x.hash }}; nothing is removed or saved"{{ gate('confirm') }}><span class="op-idle">Re-add the receiver for {{ x.sub }}</span><span class="op-busy">Starting…</span></button>{{ how('telemetry-resubscribe', 're-add-the-receiver', compact=True, op='Re-add the receiver') }}</span></div>
-  {%- else %}<p class="small">Re-add the receiver is not offered: {{ x.refused }}</p>{% endif %}
+  {%- else %}<p class="small" data-key="{{ rid }}-refused">Re-add the receiver is not offered: {{ x.refused }}</p>{% endif %}
   {%- endfor %}
   {%- if not c.choices %}
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Re-subscribe is not offered:</strong> {{ p.refusals | join('; ') }}</p></div>
@@ -119,7 +119,7 @@
       button are always the ticked subscriptions', in the order listed. -#}
   <fieldset class="resub-subs" hx-get="{{ url_for('resubscribe_v2.preview', name=c.host, list=c.list) }}" hx-trigger="change" hx-include="#{{ cid }}-form" hx-target="#{{ cid }}" hx-swap="outerHTML"><legend class="small">Subscriptions</legend>
     {%- for ch in c.choices %}
-    <label class="small"><input type="checkbox" name="sub" value="{{ ch.sub }}"{% if ch.sub in c.ticked %} checked{% endif %}> Subscription {{ ch.sub }}: <span class="mono">{{ ch.line }}</span>{% if ch.shares %} <span class="muted">(not in this alert; it sends to the same receiver as {{ ch.shares | join(', ') }})</span>{% endif %}</label><input type="hidden" name="hash::{{ ch.sub }}" value="{{ ch.hash }}">
+    <label class="small" data-key="sub-{{ ch.sub }}"><input type="checkbox" name="sub" value="{{ ch.sub }}"{% if ch.sub in c.ticked %} checked{% endif %}> Subscription {{ ch.sub }}: <span class="mono">{{ ch.line }}</span>{% if ch.shares %} <span class="muted">(not in this alert; it sends to the same receiver as {{ ch.shares | join(', ') }})</span>{% endif %}</label><input type="hidden" name="hash::{{ ch.sub }}" value="{{ ch.hash }}">
     {%- endfor %}
   </fieldset>
   <input type="hidden" name="subs" value="{{ c.subs | join(',') }}"><input type="hidden" name="picked" value="1"><input type="hidden" name="previewed" value="{{ names | replace(' ', '') }}">

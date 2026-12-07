@@ -45,7 +45,7 @@
     <p>{{ c.none or 'Nothing to send: the device already holds every line its committed intent declares.' }}</p>
     {%- endif %}
     {%- for d in c.dangerous %}
-    <label class="op-reason"><code>{{ d.line }}</code> is a dangerous line. Why (your stated reason, recorded with the change and in the hash):
+    <label class="op-reason" data-key="dz-{{ d.index }}"><code>{{ d.line }}</code> is a dangerous line. Why (your stated reason, recorded with the change and in the hash):
       <input type="text" name="dz::{{ d.index }}" value="{{ d.reason }}" placeholder="the link is being retired"{% if c.may or c.reasons_only %} data-sent-by-deploy{% endif %}></label>
     {%- endfor %}
     <p class="op-note" id="deploy-auth-note"{% if not c.authorisation_error %} hidden{% endif %}>{{ c.authorisation_error }}</p>
@@ -66,7 +66,7 @@
     <p class="op-wait">Declared by you, with a reason</p>
     <ul class="op-gates op-declared">
       {%- for d in dx.declared %}
-      <li>{{ badge('declared', 'info') }}<span>{{ d.words }}: {{ d.requires }}. Reason: “{{ d.reason }}” · in the hash and the record ·
+      <li data-key="decl-{{ loop.index0 }}-{{ d.words }}">{{ badge('declared', 'info') }}<span>{{ d.words }}: {{ d.requires }}. Reason: “{{ d.reason }}” · in the hash and the record ·
         <label class="op-undeclare"><input type="checkbox" name="undecl" value="{{ loop.index0 }}"> Remove</label></span>
         <input type="hidden" name="decl" value="{{ d.raw }}"></li>
       {%- endfor %}
@@ -122,7 +122,7 @@
     <p class="op-wait" data-concept="merge-only">On {{ c.host }} and not in its committed intent. Merge-only leaves each as it is, unless you tick it for removal (Remove lines) with your reason.</p>
     <ul class="op-list op-residue">
       {%- for r in c.residue %}
-      <li>
+      <li data-key="rm-{{ r.id }}">
         {%- if r.why_not %}
         <input type="checkbox" disabled id="rm-{{ r.id }}" title="Cannot be removed: {{ r.why_not }}">
         <label for="rm-{{ r.id }}"><code>{{ r.text }}</code></label> <span class="muted">Cannot be removed here: {{ r.why_not }}. It stays.</span>

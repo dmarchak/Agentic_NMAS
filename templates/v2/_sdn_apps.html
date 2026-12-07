@@ -77,14 +77,14 @@
 {%- if not a.registered %}
 <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ a.name }} has no registered version{% if g.registered_error %}: {{ g.registered_error }}{% endif %}.</p></div>
 {%- else %}
-<div class="apps-cols">
+<div class="apps-cols" data-key="apps-cols-{{ c.name }}">
 <section class="card apps-card" aria-label="Versions">
   <div class="sdn-ctl-hd"><h3>Versions ({{ a.versions | length }})</h3>{{ how('controller-app-deploy', 'versions') }}</div>
   <div class="table-wrap"><table class="table apps-versions">
     <thead><tr><th scope="col"><span class="sr-only">Choose</span></th><th scope="col">Version</th><th scope="col">State</th><th scope="col">Pinned</th><th scope="col">On {{ c.name }}</th></tr></thead>
     <tbody>
     {%- for v in a.versions %}
-    <tr{% if v.version == a.pick %} class="apps-picked"{% endif %}>
+    <tr data-key="v-{{ v.version }}"{% if v.version == a.pick %} class="apps-picked"{% endif %}>
       <td><input type="radio" name="v" value="{{ v.version }}" aria-label="Choose {{ v.version }}"{% if v.version == a.pick %} checked{% endif %}{% if not v.deployable %} disabled{% else %} hx-get="{{ url_for('sdn_v2.region', tab='apps', list=g.network, app=a.name, v=v.version, controller=c.name) }}" hx-target="#sdn" hx-swap="outerHTML" hx-trigger="change"{% endif %}></td>
       <td data-l="Version">{{ v.version }}</td>
       <td data-l="State">{% if v.state == 'published' %}{{ badge('Published', 'ok') }}<div class="small muted">by {{ (v.reviewer or 'unknown') | people }}{% if v.reviewed_at %}, {{ stamp(v.reviewed_at) }}{% endif %}{% if v.self_review %} (self-review: {{ g.network }}'s policy){% endif %}</div>{% elif v.state == 'draft' %}{{ badge('Draft', 'warn') }}<div class="small muted">{% if not v.test %}its tests have not been run at this hash{% elif v.test.ok %}its tests passed at this hash {{ stamp(v.test.at) }} ({{ v.test.passed }} passed){% else %}its last test run failed ({{ v.test.failed }} failed, {{ v.test.errors }} errors){% endif %} · not reviewed; deploys only in the container harness until it is published</div>

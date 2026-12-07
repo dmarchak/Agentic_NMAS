@@ -38,7 +38,7 @@ once (docs/STANDING_APPROVAL_LOG.md, "Records name people by display name on eve
 Compared again 2026-11-24 (C3087, its card half): a read under a step that the read engine kept draws "its answer" after its line, opening the stored, masked answer on its run page, where the card that draws the stepper names its network (the heal run card, the re-subscribe card); words added at a line's end, nothing moves; compared by the template's diff and the v2 walk, not by new shots; logged once (docs/STANDING_APPROVAL_LOG.md, "C3087: a run card's reads open their answers"). Templates sha256 before: `e4e04c2df3b444a4174877e218dec7655d2e8d4d966f04dcedebbf99564c4c2c`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `d67ab837c92d14ebdc0ed79469426d0b9a387650a634f37ac92948d0a94103d2`.
 Compared again 2026-12-05 (C4452 step 12d, the fork only): the summary table is the answers grid, compared with board run-grid in the section "Board run-grid" below; the table's counts head the grid's columns, and each cell keeps its own key, so a redraw leaves an opened cell open (C472). Every other region and verdict stands. Templates sha256 before: `ea4231dbf62988888ebc0e24d20501d86ee099e324f3a4ecfb21b44c918eb294`.
-Templates sha256: `7cf14d8477419b41575804c11823a6483eff9ef8d9f3f10c8c4bd22af52b665e`
+Templates sha256: `95b6399ff0d404a092a84a453c1166726e20a13c367649200c5c65fc0ce3c864`
 
 **Hashed again 2026-11-13 for the one stepper's stages** (C3454, docs/fidelity/stepper.md): a
 stage draws its whole sentence one level down where its line was cut. This page draws the
@@ -180,3 +180,5 @@ commands differ from the fixture's; the regions are compared, not the values. Co
 | The key | under the grid: what a row and a letter are | the same | **same** |
 | Phone | the grid scrolls sideways in its box, the devices first | the same (the table's own box, as every wide table on a phone) | **same** |
 | The pick (three steps in a row, saved sets as cards) | not on this board | built by C4461 on board run-pick, compared in docs/fidelity/show-commands.md | **same** |
+
+Compared again 2026-12-07 (C2842): `_sc_result.html`, `_run_stepper.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `7cf14d8477419b41575804c11823a6483eff9ef8d9f3f10c8c4bd22af52b665e`.

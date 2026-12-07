@@ -375,7 +375,7 @@
   <details class="topo-grp" data-keep="topo-att-weak" open>
     <summary>{{ t.group_words.weak }} ({{ c.weak }}{% if c.accepted %}, {{ c.accepted }} accepted{% endif %})</summary>
     {%- for w in at.groups.weak %}
-    <div class="topo-ent topo-weak">
+    <div class="topo-ent topo-weak" data-key="weak-{{ w.kind }}-{{ w.device or w.title }}">
       {%- if w.kind == 'accepted' %}<span class="mono">{{ w.device if w.was == 'spof' else w.title }} {{ badge('accepted', 'neutral') }}</span><span class="topo-what">Accepted: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}). {{ w.words }}</span>
       <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.key }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span></form>
       {%- elif w.kind in ('spof', 'bridge') %}<span class="mono">{% if w.kind == 'spof' %}{{ w.device }} {{ badge('SPOF', 'warn') }}{% else %}{{ w.title }} {{ badge('only link', 'warn') }}{% endif %}</span><span class="topo-what">{{ w.words }}{% if w.changed %} Accepted on {{ stamp(w.changed.at) }} when it cut off {{ w.changed.holds | join(', ') }}; it now cuts off {{ w.holds | join(', ') }}, so it warns again.{% endif %}</span>
@@ -445,12 +445,12 @@
   {%- for grp in t.list_groups %}
   {#- A controller's hosts come as one group per switch (C1991, the large-fleet rule): the
       first carries the heading for them all, and each is closed until opened. -#}
-  {%- if grp.head %}<h3 class="topo-bandh">{{ grp.head }}</h3>{% endif %}
+  {%- if grp.head %}<h3 class="topo-bandh" data-key="topo-head-{{ grp.head }}">{{ grp.head }}</h3>{% endif %}
   {%- if grp.switch %}<details class="topo-hostsw" data-keep="topo-hostsw-{{ grp.switch }}"><summary class="small">{{ grp.switch }} · {{ grp.devices | length }} host{{ 's' if grp.devices | length != 1 }}</summary>
   {%- else %}
-  <h3 class="topo-bandh">{{ grp.words }} ({{ grp.devices | length }})</h3>
+  <h3 class="topo-bandh" data-key="topo-words-{{ grp.words }}">{{ grp.words }} ({{ grp.devices | length }})</h3>
   {%- endif %}
-  <ul class="small topo-list">{% for d in grp.devices %}<li>{{ ic(t.icon_of.get(d.name, 'unknown')) }} {% if grp.switch %}<span class="mono">{{ d.label }}</span> <span class="muted">{{ d.port }} · MAC {{ d.mac }} · {{ d.addresses }} address{{ 'es' if d.addresses != 1 }}</span>{% else %}{% if d.managed %}<a href="{{ url_for('device_v2.device', name=d.name, list=t.list) }}">{{ d.label }}</a>{% else %}{{ d.label }}{% if d.outside %} <span class="muted">(outside management)</span>{% endif %}{% endif %}:
+  <ul class="small topo-list" data-key="topo-list-{{ grp.switch or grp.words }}">{% for d in grp.devices %}<li>{{ ic(t.icon_of.get(d.name, 'unknown')) }} {% if grp.switch %}<span class="mono">{{ d.label }}</span> <span class="muted">{{ d.port }} · MAC {{ d.mac }} · {{ d.addresses }} address{{ 'es' if d.addresses != 1 }}</span>{% else %}{% if d.managed %}<a href="{{ url_for('device_v2.device', name=d.name, list=t.list) }}">{{ d.label }}</a>{% else %}{{ d.label }}{% if d.outside %} <span class="muted">(outside management)</span>{% endif %}{% endif %}:
     {% for l in d.links %}<span class="topo-li-{{ l.state }}">{{ l.port or '?' }} to {{ l.to }} {{ l.state }}{% if l.kind in ('one_silent', 'far_not_polled') %} (one end){% endif %}{% if t.sdn %} · {{ l.source }}{% endif %}</span>{{ ', ' if not loop.last }}{% else %}<span class="muted">no LLDP link</span>{% endfor %}{% endif %}</li>{% endfor %}</ul>
   {%- if grp.switch %}</details>{% endif %}
   {%- endfor %}

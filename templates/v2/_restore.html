@@ -30,7 +30,7 @@
     {%- if c.moments %}
     <ul class="op-list op-moments">
       {%- for m in c.moments %}
-      <li>
+      <li data-key="mo-{{ m.ref }}">
         <input type="radio" name="chosen" value="{{ m.ref }}" id="mo-{{ loop.index }}"{% if m.ref == c.chosen %} checked{% endif %}{% if m.why_not %} disabled title="Cannot be chosen: {{ m.why_not }}"{% endif %}>
         <label for="mo-{{ loop.index }}"><strong>{{ m.words | times }}</strong> <span class="mono muted">{{ m.ref }}</span>{% if m.claim %} <span class="muted" title="{{ m.claim_detail }}">({{ m.claim }})</span>{% endif %}
           {#- C868: the message its tag records (what made it and through what, e.g. "golden r2
@@ -95,7 +95,7 @@
     <p>{{ c.none or ('Nothing to send: ' ~ c.host ~ ' already matches this moment.') }}</p>
     {%- endif %}
     {%- for d in c.reasons %}
-    <label class="op-reason"><code>{{ d.line }}</code> {{ d.why }}. Why (your stated reason, recorded with the change and in the hash):
+    <label class="op-reason" data-key="rz-{{ d.index }}"><code>{{ d.line }}</code> {{ d.why }}. Why (your stated reason, recorded with the change and in the hash):
       <input type="text" name="dz::{{ d.index }}" value="{{ d.reason }}" placeholder="the account is needed again for the carrier's access"></label>
     {%- endfor %}
     {%- if c.authorisation_error %}<p class="op-note">{{ c.authorisation_error }}</p>{% endif %}

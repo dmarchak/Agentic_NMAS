@@ -36,7 +36,7 @@
     {%- set fid = 'f-relay-' ~ f.key %}
     {%- if f.key == 'notify_smtp_from' %}
     <span class="set-label">Password</span>
-    <div>{%- if replacing %}
+    <div data-key="relay-password">{%- if replacing %}
       <span class="ntf-inline" data-holds-live="1"><label class="sr-only" for="f-relay-password">The relay's new password</label><input id="f-relay-password" type="password" name="password" form="relay-password" autocomplete="new-password" placeholder="type the new password">
       <span class="op-act"><button type="submit" class="btn btn-small btn-primary" form="relay-password" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Store it</span><span class="op-busy">Storing…</span></button>{{ how('settings', 'notifications', compact=True, op="replacing the relay's password") }}</span>
       <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('settings_v2.install_card', name='relay') }}" hx-target="#card-relay" hx-swap="outerHTML">Cancel</a></span>
@@ -48,10 +48,10 @@
     {%- endif %}
     {%- if f.kind == 'choice' %}
     <label for="{{ fid }}">{{ f.label }}</label>
-    <div><select id="{{ fid }}" name="{{ f.key }}">{% for ch in f.choices %}<option value="{{ ch }}"{% if ch == f.value %} selected{% endif %}>{{ rl.tls_words.get(ch, ch) }}</option>{% endfor %}</select>{{ setting_desc(f.key) }}{% if f.note %} <span class="set-origin">{{ f.note }}</span>{% endif %}</div>
+    <div data-key="relay-{{ f.key }}"><select id="{{ fid }}" name="{{ f.key }}">{% for ch in f.choices %}<option value="{{ ch }}"{% if ch == f.value %} selected{% endif %}>{{ rl.tls_words.get(ch, ch) }}</option>{% endfor %}</select>{{ setting_desc(f.key) }}{% if f.note %} <span class="set-origin">{{ f.note }}</span>{% endif %}</div>
     {%- else %}
     <label for="{{ fid }}">{{ f.label }}</label>
-    <div><input id="{{ fid }}" name="{{ f.key }}"{% if f.kind in ('relay_host', 'port', 'url') %} class="mono"{% endif %} type="{{ 'number' if f.kind == 'port' else 'text' }}" value="{{ f.value if f.value is not none else '' }}" autocomplete="off" title="{{ f.kind_words }}">{{ setting_desc(f.key) }}{% if f.note %}<span class="set-origin">{{ f.note }}</span>{% endif %}</div>
+    <div data-key="relay-{{ f.key }}"><input id="{{ fid }}" name="{{ f.key }}"{% if f.kind in ('relay_host', 'port', 'url') %} class="mono"{% endif %} type="{{ 'number' if f.kind == 'port' else 'text' }}" value="{{ f.value if f.value is not none else '' }}" autocomplete="off" title="{{ f.kind_words }}">{{ setting_desc(f.key) }}{% if f.note %}<span class="set-origin">{{ f.note }}</span>{% endif %}</div>
     {%- endif %}
     {%- endfor %}
     <div class="set-foot">

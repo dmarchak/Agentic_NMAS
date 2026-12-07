@@ -60,7 +60,7 @@
   <p class="muted small" data-kind-none>Nothing of the kind &ldquo;{{ e.kind }}&rdquo; is firing{% if e.q %} that matches &ldquo;{{ e.q }}&rdquo;{% endif %}. <a href="{{ url_for('v2.monitoring_alerts', q=e.q or none) }}">Every kind</a></p>
   {%- endif %}
   {%- for g in e.groups %}
-  <section class="card pack-group">
+  <section class="card pack-group" data-key="pg-{{ g.family }}">
     <div class="card-head"><h2>{{ g.family }}</h2>{{ badge(g.count ~ ' firing', 'danger') }}</div>
     {%- if g.count > g.cards|length %}<p class="muted small">The first {{ g.cards|length }} of {{ g.count }} are drawn: filter above to find the rest.</p>{% endif %}
     {%- for k in g.cards %}

@@ -78,14 +78,15 @@ def _origins(device):
 
 def _state_cell(html: str, device: str) -> str:
     """*device*'s State cell, as text a person reads (tags dropped, spaces folded)."""
-    row = re.search(rf'<tr class="of-row" data-switch="{device}">(.*?)</tr>', html, re.S).group(1)
+    row = re.search(rf'<tr class="of-row" data-switch="{device}" data-key="sw-{device}">(.*?)</tr>',
+                    html, re.S).group(1)
     cell = re.search(r'<td data-l="State">(.*?)</td>', row, re.S).group(1)
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", cell)).split())
 
 
 def _groups(html: str) -> dict:
     out = {}
-    for m in re.finditer(r'<tbody class="of-group" data-state="([a-z_]+)">(.*?)</tbody>', html,
+    for m in re.finditer(r'<tbody class="of-group" data-state="([a-z_]+)" data-key="grp-\1">(.*?)</tbody>', html,
                          re.S):
         out[m.group(1)] = re.findall(r'data-switch="([^"]+)"', m.group(2))
     return out
@@ -178,7 +179,8 @@ class TestTheVerifyView:
         assert "controller : 192.0.2.9:6653 → 192.0.2.1:6653" in cell
         assert "version" not in cell, "a value that did not change is not listed"
         commit = X.last_commit(LIST)["commit"]
-        row = re.search(r'data-switch="arista-sw1">(.*?)</tr>', html, re.S).group(1)
+        row = re.search(r'data-switch="arista-sw1" data-key="sw-arista-sw1">(.*?)</tr>', html,
+                        re.S).group(1)
         assert f"/v2/history?commit={'a' * 40}" in row and ">fffffff</span>" in row
         assert f"/v2/history?commit={commit}" in row and f">{tab['sha'][:7]}</span>" in row
         assert "The switch was not read" in cell

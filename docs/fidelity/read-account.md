@@ -10,7 +10,7 @@ tests/test_board_shots.py has no file for it yet. A shot comparison at 1440, 128
 operator's review's.
 Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`.
-Templates sha256: `591691333dab1f1d8e503611d1a934f6eddf01dd91e8380c4fcb74136f2c39d1`
+Templates sha256: `14c027babb8abec77995dd8d50e88ef34070ce59318ebae1c653cd72f0564b79`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -51,3 +51,5 @@ Every other region is unchanged. Templates sha256 before:
 `d3c622656118f7a4e6a24c5f96c65e0caa82b84fa3c77da0441451f7cd261f19`.
 
 | R5: the rollout while it runs | each wave's devices and state in place | the one stepper: a row per device in wave order with its steps and times, a waiting device's wave, the wave running last | **deviation** (log: C4232: a change run and the rollout draw the one stepper) |
+
+Compared again 2026-12-07 (C2842): `_read_account_op.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `591691333dab1f1d8e503611d1a934f6eddf01dd91e8380c4fcb74136f2c39d1`.

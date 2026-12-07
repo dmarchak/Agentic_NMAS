@@ -24,10 +24,10 @@
     <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
     <div class="op-part"><h3>Command</h3><div class="op-radios">
       {%- for k in p.commands %}
-      <label><input type="radio" name="key" value="{{ k.key }}"{% if k.key == (c.key or 'clear-counters') %} checked{% endif %}> <span><span class="mono">{{ k.label }}</span>{% if k.arg %} <span class="muted">· one interface</span>{% endif %}</span></label>
+      <label data-key="pk-{{ k.key }}"><input type="radio" name="key" value="{{ k.key }}"{% if k.key == (c.key or 'clear-counters') %} checked{% endif %}> <span><span class="mono">{{ k.label }}</span>{% if k.arg %} <span class="muted">· one interface</span>{% endif %}</span></label>
       {%- endfor %}
       {%- for k, why in p.not_measured.items() %}
-      <label class="op-off"><input type="radio" name="key" value="{{ k }}" disabled> <span><span class="mono">clear ip bgp &lt;peer&gt; soft</span> <span class="muted">· {{ why }}</span></span></label>
+      <label class="op-off" data-key="pn-{{ k }}"><input type="radio" name="key" value="{{ k }}" disabled> <span><span class="mono">clear ip bgp &lt;peer&gt; soft</span> <span class="muted">· {{ why }}</span></span></label>
       {%- endfor %}
     </div></div>
     <div class="op-part"><h3>On</h3><div>

@@ -73,7 +73,7 @@ Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes t
 `5b3c367784d67e29a19bc8f698f5ad721b4f31fc7abb5d2964d2d98b31ee22ce`.
 Compared again 2026-12-03 (C4452 step 3 batch 3, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 3"): "shared settings" where it said "layer". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `fa45c0aa95d288e23d21876efecf64b3102ebd74a54e13801bcf91e1ea4a93a0`.
 Compared again 2026-12-05 (C4452 step 12e, the fork only): the list of shared settings is a stack, a band per rank and the device last, and a value's reach opens to who gets it and who overrides it, compared with board configuration-stack in the section "Board configuration-stack" below. Every other region and verdict stands. Templates sha256 before: `6bbdf2448f5f1aff006bce7512ec35e412004e0b721d7ab6862dc129cda68e55`.
-Templates sha256: `e10c065d42cd746a2ec4235ce8478825bdc1df64e7e72a9cd38407da94e2c85b`
+Templates sha256: `4494214d294034bd82f43ad405bed5c7765f41c8b782d5937493109d859aeeb2`
 (Before phase 2 (f3): `7540837172c158189161550fded88dd939fe891484fa6f32a118a126ddc631e1`; the form gains Add a setting, Bulk intent's own, redrawing the form with one more row and keeping what was typed, a new layer's rank and slug and the Where chosen; FC4 draws one setting, so a deviation, logged with (f3).)
 (Before phase 2 (f2): `08b91ca542f1d40056aaf29ef5d1ac94ebcd39b5e57f9b0b63ef60e8dd1ab31e`.)
 (Before phase 2 (f1): `7eb1f2639d3700cb228ed2c89bea39e669a468eca26226bb15d734e837103be3`.)
@@ -138,3 +138,5 @@ compared, not the values. Compared 2026-12-05.
 | A value's reach | the count and who overrides it, opening | the same words in a disclosure | **same** |
 | A value opened | Get it: the devices; Override it: each with what overrides it | the same; "none" when no device takes it | **same** |
 | Phone | the stack above the values | the same (the grid's existing phone rule) | **same** |
+
+Compared again 2026-12-07 (C2842): `_intent_layers.html`, `_fleet_plan.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `e10c065d42cd746a2ec4235ce8478825bdc1df64e7e72a9cd38407da94e2c85b`.

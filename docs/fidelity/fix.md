@@ -61,7 +61,7 @@ deviation from board fix-bpdu-guard, logged: "A fix's How it runs offers every m
 in"). No other region moves. Compared by the template's diff and tests/test_fix_mode_lower.py
 and tests/test_confirm_buttons_drawn.py, not by new shots. Templates sha256 before:
 `6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`.
-Templates sha256: `ba290b77ed4f0d110e9b2f39bc7dce2d946e2d62872b0ef76dc7bf773563eb88`
+Templates sha256: `08e5307bbe374c2ae34e7b0a2467deb85975d155095813c3b1c2d5020984a263`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with
@@ -101,3 +101,5 @@ row's Delete… (`?delete=1`).
 | Region | Board | Built | Verdict |
 |---|---|---|---|
 | Delete… (C3859) | board fix-bpdu-guard's How it runs fold held Delete… | a visible secondary button under the fold, the same confirm | **deviation** (log: C3859 Delete… visible on the fix page and on each Fixes row) |
+
+Compared again 2026-12-07 (C2842): `_fix_run.html`, `_fix_form.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `ba290b77ed4f0d110e9b2f39bc7dce2d946e2d62872b0ef76dc7bf773563eb88`.

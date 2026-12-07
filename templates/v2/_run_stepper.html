@@ -44,7 +44,7 @@
   {%- if x.steps %}
   <ol class="run-steps" aria-label="{{ x.name }}'s steps">
     {%- for s in x.steps %}
-    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}"{% if s.title or s.note %} title="{{ (s.title or s.note) | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s }} s{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
+    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.title or s.note %} title="{{ (s.title or s.note) | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s }} s{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
     {%- endfor %}
   </ol>
   {%- else %}
@@ -77,7 +77,7 @@
 {%- macro _stages(r, list_name=none) %}
 <ol class="run-stages" aria-label="{{ r.label }}: stage {{ r.stage_at }} of {{ r.stage_of }}">
   {%- for g in r.stages %}
-  <li class="run-stage run-stage-{{ g.state }}" data-stage="{{ g.key }}"{% if g.lead_key %} data-lead="{{ g.lead_key }}"{% endif %}{% if g.state == 'running' %} aria-current="step"{% endif %}>
+  <li class="run-stage run-stage-{{ g.state }}" data-stage="{{ g.key }}"{% if g.lead_key %} data-lead="{{ g.lead_key }}"{% endif %}{% if g.state == 'running' %} aria-current="step"{% endif %} data-key="stage-{{ g.key }}">
     <details class="run-stage-box" data-keep="{{ r.key }}-stage-{{ g.key }}">
       <summary><span class="run-mark run-mark-{{ g.state }}" aria-hidden="true"></span><span class="run-stage-name">{{ g.name }}<span class="sr-only"> ({{ g.state_words }})</span></span>
         <span class="run-stage-said"{% if g.state == 'failed' %} role="alert"{% endif %}>{{ g.sentence }}{% if g.wait %} · <span class="run-left" data-run-wait-began="{{ g.wait.began }}" data-run-wait-s="{{ g.wait.length_s }}"{% if g.wait.bound %} data-run-wait-bound="1"{% endif %}>{{ g.wait.words }}</span>{% endif %}</span>
@@ -87,7 +87,7 @@
       {%- if g.long %}<p class="run-stage-long">{{ g.long }}</p>{% endif %}
       <ol class="run-stage-list" aria-label="{{ g.name }}'s steps">
         {%- for s in g.steps %}
-        <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}"{% if s.long %} title="{{ s.long }}"{% endif %}><strong>{{ s.words }}</strong> ({{ s.state_words }}){% if s.at %} <span class="run-at">{{ clock(s.at) }}</span>{% endif %}{% if s.said and s.state != 'running' %}: {{ s.said }}{% elif s.note %}: {{ s.note }}{% endif %}
+        <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.long %} title="{{ s.long }}"{% endif %}><strong>{{ s.words }}</strong> ({{ s.state_words }}){% if s.at %} <span class="run-at">{{ clock(s.at) }}</span>{% endif %}{% if s.said and s.state != 'running' %}: {{ s.said }}{% elif s.note %}: {{ s.note }}{% endif %}
           {%- if s.lines and s.state == 'running' %}{{ _lines(s.lines, s.more, r.key ~ '-' ~ s.key, list_name) }}{% endif %}
           {%- for x in s.read %}
           <details class="run-checks" data-keep="{{ r.key }}-checks-{{ s.key }}-{{ loop.index }}"><summary>What it read{% if x.of %} ({{ x.of }}){% endif %}</summary>{{ _lines(x.checks, x.more, r.key ~ '-took-' ~ s.key ~ '-' ~ loop.index, list_name) }}</details>

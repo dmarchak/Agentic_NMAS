@@ -278,7 +278,8 @@ def test_the_kinds_are_counted_over_everything_firing_and_each_filters(pack_lab)
     for href, kind, n, _w in chips:
         page = unescape(c.get(unescape(href)).get_data(as_text=True))
         assert page.count('class="card pack-group"') == 1, kind
-        group = re.search(r'<section class="card pack-group">.*?</section>', page, re.S).group(0)
+        group = re.search(rf'<section class="card pack-group" data-key="pg-{re.escape(kind)}">'
+                          r'.*?</section>', page, re.S).group(0)
         assert f"<h2>{kind}</h2>" in group and f">{n} firing<" in group
         nav = re.search(r'<nav class="alert-kinds".*?</nav>', page, re.S).group(0)
         on = re.findall(r'<a class="kind-chip on" href="[^"]+" data-kind="([^"]+)" '
@@ -293,7 +294,8 @@ def test_the_kinds_are_counted_over_everything_firing_and_each_filters(pack_lab)
     page = unescape(c.get("/v2/monitoring/alerts?kind=IP+SLA+probe+failing&q=d60")
                     .get_data(as_text=True))
     assert 'name="kind" value="IP SLA probe failing"' in page
-    group = re.search(r'<section class="card pack-group">.*?</section>', page, re.S).group(0)
+    group = re.search(r'<section class="card pack-group" data-key="pg-IP SLA probe failing">'
+                      r'.*?</section>', page, re.S).group(0)
     assert "<h2>IP SLA probe failing</h2>" in group and ">10 firing<" in group
     assert "10 of 900 firing match “d60” of the kind “IP SLA probe failing”" in page
     page = unescape(c.get("/v2/monitoring/alerts?kind=Nothing+like+it").get_data(as_text=True))

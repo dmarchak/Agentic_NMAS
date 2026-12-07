@@ -32,7 +32,7 @@ Compared again 2026-11-26 (Stage 5 step 6): a reason drawn right after a bold se
 Compared again 2026-11-26 (C4285): with a Grafana reader never read and nothing listed, the summary's count says "Firing not known", never "0 firing" (C4269's rule at the top). Every verdict unchanged. Templates sha256 before:
 `9afe08c4b5559f8eba76554e64e8e83d5715aec853ed03eb5d9c154278273adf`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `e9f8ec78c6e4d7a34e3e976b7975f2defdb83bb6cef1207a980189f48437588b`.
-Templates sha256: `0bd38602ee55e5b32cb9788e970440cb40c3ed81f8734453728b3150da3bdaa3`
+Templates sha256: `1099484cde222aa08518422d7a14e137bbfdf3fd0c5375f523d8fc80b6159fb7`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_evidence_pack.html`, each time an evidence piece names (a window's ends, a peak, a gap's end, the first and last failure, a sighting, a flow's install, a log line) is `_macros.clock`'s: the viewer's own time, drawn by the server in their kept zone, the zone named once on the screen, the UTC instant on hover, in the same element and position; where `stamp` was given clock words (which the page's script turned into an age) it now reads as the clock time those words named. Compared by the template's diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `5137eb26bb5dd2f6501375f094cc7c54812ed4027903d325d767c376645eccc8`.
 
@@ -470,3 +470,5 @@ changes".
 | The answer's notes (C2271) | no such note | only when lines of the pack were withheld from the request as instruction-like: the chip **withheld** and "N line(s) of the pack read as instructions to the model, so it was (they were) withheld from the request: read it (them) in the pack below. …", where each was on hover; compared by the template and tests/test_ai_injection.py's `test_the_card_says_a_line_was_withheld` (the real route), not shot (the walk's packs hold none) | **deviation** (log: P1 Alerts: lines withheld as instructions said under the answer) |
 
 Templates sha256 before: `dd0da45972844f5bfbc6a40515e7313b01d139c36a8cb220c52f1c24f7b1272a`.
+
+Compared again 2026-12-07 (C2842): `_alert_evidence.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `0bd38602ee55e5b32cb9788e970440cb40c3ed81f8734453728b3150da3bdaa3`.

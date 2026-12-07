@@ -60,9 +60,9 @@
   <p class="muted">Each is done on the host by a person, before the update runs. Where the tool can check a step it says what it found; tick the others once they are done.</p>
   <ul class="plain-list" id="update-host-steps">
     {%- for s in f.host_steps %}
-    {%- if s.check_state == 'done' %}<li data-host-step-state="done">{{ icon('check', 14) }} {{ s.step }} <span class="muted">· checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
-    {%- elif s.check_state == 'not_done' %}<li data-host-step-state="not_done">{{ icon('warn', 14) }} {{ s.step }} <span class="muted">· not done yet, checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
-    {%- else %}<li><label><input type="checkbox" name="host_step" value="{{ s.sha }}" data-host-step="{{ s.sha }}"{% if s.sha in (host_steps_ticked or ()) %} checked{% endif %}> Done: {{ s.step }} <span class="muted mono">({{ s.sha[:10] }})</span></label>{% if s.check_state == 'unknown' %} <span class="muted">· the check could not answer: {{ s.check_detail }}</span>{% endif %}</li>
+    {%- if s.check_state == 'done' %}<li data-host-step-state="done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('check', 14) }} {{ s.step }} <span class="muted">· checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
+    {%- elif s.check_state == 'not_done' %}<li data-host-step-state="not_done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('warn', 14) }} {{ s.step }} <span class="muted">· not done yet, checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
+    {%- else %}<li data-key="hs-{{ s.sha }}-{{ loop.index0 }}"><label><input type="checkbox" name="host_step" value="{{ s.sha }}" data-host-step="{{ s.sha }}"{% if s.sha in (host_steps_ticked or ()) %} checked{% endif %}> Done: {{ s.step }} <span class="muted mono">({{ s.sha[:10] }})</span></label>{% if s.check_state == 'unknown' %} <span class="muted">· the check could not answer: {{ s.check_detail }}</span>{% endif %}</li>
     {%- endif %}
     {%- endfor %}
   </ul>
@@ -166,7 +166,7 @@
   <div id="update-owed">
   <h3 class="sub-head">Still to do on the host</h3>
   <ul class="plain-list" id="update-owed-steps">
-    {%- for s in owed.steps %}<li data-step-id="{{ s.id }}">{{ s.step }} <span class="muted">· {% if s.check_state == 'not_checkable' %}nothing can check it: say when it is done{% else %}checked: {{ s.check_detail }}{% endif %} <span class="mono">({% for x in s.shas or [s.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span>
+    {%- for s in owed.steps %}<li data-step-id="{{ s.id }}" data-key="ow-{{ s.id }}">{{ s.step }} <span class="muted">· {% if s.check_state == 'not_checkable' %}nothing can check it: say when it is done{% else %}checked: {{ s.check_detail }}{% endif %} <span class="mono">({% for x in s.shas or [s.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span>
       {%- if s.check_state == 'not_checkable' %}
       {#- The one confirm pattern (C850): htmx posts the step, busy on itself; the answer is this
           panel drawn again, the step moved under "Host steps said done", or the refusal below.

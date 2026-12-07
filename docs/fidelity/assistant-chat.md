@@ -35,7 +35,7 @@ Compared again 2026-11-29 (the two above, merged: build/ai-cost onto main e2c7e6
 Compared again 2026-12-01 (C4411): the plan card the chat draws shows an intent change as a diff under its step (docs/fidelity/plan.md's line of the same date); the chat's own regions do not move. Every verdict unchanged. Templates sha256 before:
 `e8d62c72533b834bc69870a0eef6e7c11500eb76f0bd01b5ac61a468c36f86ef`.
 Compared again 2026-12-01 (C4415, the operator's order of that day: "Don't limit what the assistant can do"): the question box's `maxlength` is 200,000 characters (`assistant.MAX_QUESTION`; it was 600), so a pasted configuration or log fits. An attribute only: nothing drawn moves, every verdict stands. Compared by the template's diff and tests/test_assistant_unbounded.py, not by shots. Templates sha256 before: `a1a34564991e3da15985435d37a2853f354cb3b8d018040204757550cbf9bad9`.
-Templates sha256: `0d0a2898f224a1d9db6f87e1a09179847edb28982c37dcb425bfa18b2ae1d3c6`
+Templates sha256: `601e3926c9e22d008970f7542addf19438a77347b50712c5a52fc5f8a38115b0`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step, named).
@@ -71,3 +71,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The second plan (J) | its own card: title, its confidence "(Opus 5.5)", "The plan is bound to <hash> · the same steps as the plan above.", Approve | its own full card, the same parts and the reason and Ask another model… as every chat card has; the hash line keeps its "if any step's own preview moves…" after "the same steps as the plan above" | **deviation** (log: Board assistant-chat H, I and J built: their deviations) |
 | The first plan, above (J) | drawn shortened, faded, "Approve…" and "Ask another model…" on one line | drawn whole and unchanged, as it was before the second was asked (the browser test compares its HTML before and after) | **deviation** (log: Board assistant-chat H, I and J built: their deviations) |
 | A change Mercury does without AI (board interface-actions D) | "Mercury does this without AI:" with the action, the device and the interface, the form filled from the words, Preview the plan with its (i); no meta line, no Was this right? | the same | **same** |
+
+Compared again 2026-12-07 (C2842): `_assistant_answer.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `0d0a2898f224a1d9db6f87e1a09179847edb28982c37dcb425bfa18b2ae1d3c6`.

@@ -171,7 +171,7 @@
     <ol class="pq-chain" aria-label="Operations, applied in order">
       {%- for r in q.op_rows %}
       {%- if not loop.first %}<li class="pq-arr" aria-hidden="true">→</li>{% endif %}
-      <li><span class="pq-n">{{ r.i }}</span>
+      <li data-key="op-{{ r.i }}"><span class="pq-n">{{ r.i }}</span>
         <select name="ok{{ r.i }}" form="lq-form" aria-label="Operation {{ r.i }}" hx-get="{{ region }}" hx-target="#lq" hx-swap="outerHTML" hx-include="#lq-form" hx-vals='{"ask": "", "hl": "op{{ r.i }}"}' hx-indicator="this" hx-disabled-elt="this">
           {%- for k in r.kinds %}<option value="{{ k }}"{% if k == r.kind %} selected{% endif %}>{{ q.range_ops.get(k) or q.changes_ops.get(k) or q.unit_ops.get(k) or (q.aggs.get(k)) or ('only values ' ~ q.compare[k][0]) }}</option>{% endfor %}
         </select>

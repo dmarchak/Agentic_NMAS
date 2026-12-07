@@ -21,7 +21,7 @@ Compared again 2026-11-27 (Stage 5 step 6, the survey's Switches line, "merge th
 Compared again 2026-11-27, the same day: the controller's link corrected to Settings › Integrations (the network's SDN card), where the Controllers tab itself says a controller is added, in place of SDN › Controllers; its words "connected to", as the Controllers tab's. Templates sha256 before:
 `00197ca7868cc26c5435d2b0c0ac9ebcfdba41d90edf605e00269822fb549306`.
 Compared again 2026-11-30 (Stage 5 step 6, the same layout pattern as SDN's other tabs): the switches, grouped, and the OpenFlow templates are drawn with a rule above each and no box (the stylesheet's `#sdn > .card.of-switches, #sdn > .card.of-templates`); an operation's card keeps its box; the templates are unchanged, so their hash is too. Every region's content and order unchanged; artboard A's card frames are the deviation logged ("SDN › Switches as sections").
-Templates sha256: `838b5ea57d02794eca9fe4da3b35cd1b9a21f6d2f85a053c45706f2d77a150e3`
+Templates sha256: `68373fdf06c58d72d10958a8e78c7654352fb1ddb30d9bdc0f33772bd781d159`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_sdn_switches.html` and `_sdn_of_template.html`, each
@@ -120,3 +120,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The preview card | "Configure OpenFlow on 2 switches", the export's short hash, each switch's program, Verify, Undo, Hash, Configure 2 switches, Cancel, How does this work? | the same parts; each program in its template's own forms, each value it changes (before → after), the values it was built from with where each came from, its release, defaults, what is left out, its own hash; Not sent with why; Verify's 12 s; the undo folded | **deviation** (log: Board lab9-sdn A built, 5) |
 | The result card | "Configured 1 of 2" partial, Switch, Sent, Verify, Outcome; "one commit, two receipts"; Open the record, Back to Switches | the same controls; the table Switch, Sent (or "already as intended, nothing sent"), Before → after, Verify (checks passed, how long, when), Outcome, and under each switch what it was built from; "one record per switch" and that nothing was saved; a rollback's words beside its outcome | **deviation** (log: Board lab9-sdn A built, 6) |
 | The callouts | yellow dashed notes | not page text | **same** |
+
+Compared again 2026-12-07 (C2842): `_sdn_switches.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `838b5ea57d02794eca9fe4da3b35cd1b9a21f6d2f85a053c45706f2d77a150e3`.

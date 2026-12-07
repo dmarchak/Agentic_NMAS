@@ -30,11 +30,11 @@
     <p class="ra-tick"><label><input type="checkbox" name="pause_after_canary" value="1"{% if roll.options.pause_after_canary %} checked{% endif %}> Pause after the canary for my Continue <span class="small muted">(off: the canary and every wave run by themselves, the first failure rolled back and the run stopped, the team told)</span></label></p>
     {%- if roll.devices %}
     <details class="rot-group" data-keep="ra-roll-devices"{% if roll.devices | length <= 12 %} open{% endif %}><summary>{{ badge(roll.devices | length ~ ' to deploy', 'info') }} <span class="small">its intent names the account, its saved config does not hold it</span></summary>
-      <p class="ra-ticks">{% for d in roll.devices %}<label class="ra-tick"><input type="checkbox" name="device" value="{{ d }}" checked> <span class="mono">{{ d }}</span></label>{% endfor %}</p>
+      <p class="ra-ticks">{% for d in roll.devices %}<label class="ra-tick" data-key="rad-{{ d }}"><input type="checkbox" name="device" value="{{ d }}" checked> <span class="mono">{{ d }}</span></label>{% endfor %}</p>
     </details>
     <details class="rot-group" data-keep="ra-roll-named" data-ra-named-form{% if roll.named %} open{% endif %}><summary>{{ badge(roll.named | length ~ ' named as the management path', 'warn' if roll.named else 'muted') }} <span class="small">devices that carry Mercury's management path, named by you; each goes last, alone, after every device reached through it</span></summary>
       <p class="small">Mercury measures this from the Topology read. When that read cannot be used, the rollout is not offered until it can, or until you name the devices here.</p>
-      <p class="ra-ticks">{% for d in roll.devices %}<label class="ra-tick"><input type="checkbox" name="management" value="{{ d }}"{% if d in roll.named %} checked{% endif %}> <span class="mono">{{ d }}</span></label>{% endfor %}</p>
+      <p class="ra-ticks">{% for d in roll.devices %}<label class="ra-tick" data-key="ram-{{ d }}"><input type="checkbox" name="management" value="{{ d }}"{% if d in roll.named %} checked{% endif %}> <span class="mono">{{ d }}</span></label>{% endfor %}</p>
     </details>
     {%- else %}
     <p class="muted small" data-ra-nothing>No device of {{ roll.network }} is waiting: none has the account in its intent without it on the device (the coverage above, as last read).</p>
@@ -69,7 +69,7 @@
       <div class="table-wrap"><table class="table ra-table"><thead><tr><th scope="col"><span class="sr-only">Tick</span></th><th scope="col">Device</th><th scope="col">Platform</th><th scope="col">Now</th></tr></thead><tbody>
       {%- for d in n.devices %}
       {%- set ticked = d.addable and (op.tick == 'not-yet' or op.tick == 'network:' ~ n.name or op.tick == 'platform:' ~ d.platform) %}
-      <tr data-ra-pick="{{ n.name }}/{{ d.device }}"><td><input type="checkbox" name="device" value="{{ n.name }}/{{ d.device }}" aria-label="Tick {{ d.device }}"{% if ticked %} checked{% endif %}{% if not d.addable %} disabled{% endif %}></td><th scope="row" class="mono">{{ d.device }}</th><td>{{ d.platform }}</td><td>{{ badge(d.words, d.kind) }}{% if d.other_form %} {{ badge(d.other_form ~ ' line' ~ ('' if d.other_form == 1 else 's') ~ ' in another form', 'warn') }}{% endif %}</td></tr>
+      <tr data-ra-pick="{{ n.name }}/{{ d.device }}" data-key="rap-{{ n.name }}/{{ d.device }}"><td><input type="checkbox" name="device" value="{{ n.name }}/{{ d.device }}" aria-label="Tick {{ d.device }}"{% if ticked %} checked{% endif %}{% if not d.addable %} disabled{% endif %}></td><th scope="row" class="mono">{{ d.device }}</th><td>{{ d.platform }}</td><td>{{ badge(d.words, d.kind) }}{% if d.other_form %} {{ badge(d.other_form ~ ' line' ~ ('' if d.other_form == 1 else 's') ~ ' in another form', 'warn') }}{% endif %}</td></tr>
       {%- endfor %}
       </tbody></table></div>
     </details>
@@ -211,7 +211,7 @@
     {%- set progs = {} %}{% for d in p.devices %}{% set _ = progs.update({d.device: d}) %}{% endfor %}
     {%- for b in p.batches %}
     {%- set mgmt = loop.index0 in p.confirm_at %}
-    <div class="ra-wave{{ ' ra-hold' if mgmt }}" data-ra-wave="{{ loop.index0 }}"><strong>{% if loop.first and not mgmt %}Canary{% elif mgmt %}Last, alone{% else %}Wave {{ loop.index }}{% endif %}</strong> · {{ b | join(', ') }}
+    <div class="ra-wave{{ ' ra-hold' if mgmt }}" data-ra-wave="{{ loop.index0 }}" data-key="wave-{{ b | join(',') }}"><strong>{% if loop.first and not mgmt %}Canary{% elif mgmt %}Last, alone{% else %}Wave {{ loop.index }}{% endif %}</strong> · {{ b | join(', ') }}
       {%- if mgmt and not p.carries[b[0]] %} {{ badge("named by you as carrying Mercury's management path", 'warn') }}<p class="small">You named {{ b[0] }}. It goes last, alone, after every device reached through it; the run reaches it by itself.</p>
       {%- elif mgmt %} {{ badge("carries Mercury's management path to " ~ p.carries[b[0]] | length ~ " device" ~ ('' if p.carries[b[0]] | length == 1 else 's'), 'warn', title=p.carries[b[0]] | join(', ')) }}<p class="small">Mercury reaches {{ p.carries[b[0]] | join(', ') }} through {{ b[0] }}. It goes last, alone, after every device reached through it; the run reaches it by itself.</p>{% endif %}
       {%- for d in b %}

@@ -34,7 +34,7 @@ Templates compared: templates/v2/_ask.html, templates/v2/_ask_check.html, templa
 Compared again 2026-11-26 (Stage 5 step 6): the command box's label says "A read or diagnostic command" with the policy's tier on its hover, and its help line opens "Reads and diagnostics only", the tier on hover, where both led with "Tier 1" (the operator's rule for tiers, item 27). Every verdict unchanged. Templates sha256 before:
 `6ba9db4cb7cd06790999d7a1b1d720596c531ebfe4edc92b14328ca50bb500a1`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `4ce9070932590665b3163fcce441b0418c9351da66265aeec927529d09bc384b`.
-Templates sha256: `e787b62122a4328439045f630a19f310d681b28def98fb454c0688da091dada2`
+Templates sha256: `9fac83fe82e327d342dbae16a1d4c9c941fd531c2bf3a5a8232d663fc5bb0a48`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_ask.html` and `_privileged.html`, each place that draws
@@ -86,3 +86,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | T2-B, the preview | Read now (the counter lines), What it affects, Rollback, Reason, the binding sentence, Cancel and "Clear Gi2's counters on r2" | the whole read (masked), What it affects, Rollback, The device asks (the measured prompt and its answer), Reason, "Bound to plan <hash> …", one button naming the command | **deviation** (log: Ask the device T2: the device's question shown, the button names the command) |
 | T2-C, the result | done, verified; Before and after (the counter lines); Recorded | done, verified; What happened (sent, answered, verified in words); Before (kept) and After as whole reads; Recorded with who, when and the reason; Close | **deviation** (log: Ask the device T2: the result says what happened) |
 | T2-D, changes nothing | Read now, "This changes nothing: no debug is on on r2", one decision, one button: Cancel, Run undebug all anyway (records it) | the same, and Rollback and a Reason, as on every Tier 2 run | **deviation** (log: Ask the device T2: a reason on every run) |
+
+Compared again 2026-12-07 (C2842): `_privileged.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `e787b62122a4328439045f630a19f310d681b28def98fb454c0688da091dada2`.

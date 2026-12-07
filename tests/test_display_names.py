@@ -361,7 +361,7 @@ class TestTheControl:
         # Every verified person is an admin until Mercury holds roles: the other row's own
         # key names it, and the row then says who set it.
         key = D().person_key(ALEX)
-        assert f'<tr data-person="{key}">' in html
+        assert f'<tr data-person="{key}" data-key="dn-{key}">' in html
         r, html = _post(store, person=key, name="Alexander")
         assert r.status_code == 200 and "that person is now shown as <strong>Alexander</strong>" in html
         row = json.load(open(store["path"], encoding="utf-8"))[ALEX]

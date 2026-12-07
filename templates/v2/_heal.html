@@ -159,7 +159,7 @@
           {%- if h.team %} <span class="muted">{{ h.team.words }}</span>{% endif %}
           (<a href="{{ url_for('settings_v2.installation', tab='notifications') }}">Settings › Installation › Notifications</a>){{ setting_desc('heal_notify_team') }}</dd>
         <dt>Sent for</dt>
-        <dd class="heal-events">{%- for key, words, _covers in h.choices %}<label class="set-switch"><input type="checkbox" name="events" value="{{ key }}"{% if key in h.told.choices %} checked{% endif %}> {{ words }}</label>{% endfor %}{{ setting_desc('heal_notify_events') }}</dd>
+        <dd class="heal-events">{%- for key, words, _covers in h.choices %}<label class="set-switch" data-key="ev-{{ key }}"><input type="checkbox" name="events" value="{{ key }}"{% if key in h.told.choices %} checked{% endif %}> {{ words }}</label>{% endfor %}{{ setting_desc('heal_notify_events') }}</dd>
         <dt>AI analysis of a can't-fix</dt>
         {#- C2647: from the background feature's own state on this network, never fixed text. -#}
         <dd>{{ badge(h.analysis.badge, h.analysis.level) }} <span class="muted">{{ h.analysis.words }}</span> <a href="{{ url_for('settings_v2.installation', tab='ai') }}">Settings › Installation › AI</a> {{ how('ai-background', compact=True, op='a background AI feature') }}</dd>

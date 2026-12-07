@@ -52,9 +52,9 @@
             <span class="op-act"><button type="button" class="btn btn-small" data-op="notifications" hx-post="{{ url_for('notify_v2.dest_test', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Test send</span><span class="op-busy">Sending…</span></button>{{ how('notifications', 'destinations', compact=True, op='a test send') }}</span>
             <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_edit_form', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Edit…</a>{{ how('settings', 'notifications', compact=True, op='editing a webhook') }}</span>
             <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a>{{ how('settings', 'notifications', compact=True, op='removing a destination') }}</span></td></tr>
-        {%- if answer and answer.where == 'dest:' ~ d.id %}<tr><td colspan="4">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
+        {%- if answer and answer.where == 'dest:' ~ d.id %}<tr data-key="ntf-said-{{ d.id }}"><td colspan="4">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
         {%- if o.what == 'webhook_edit' and o.dest == d.id %}
-        <tr><td colspan="4">
+        <tr data-key="ntf-edit-{{ d.id }}"><td colspan="4">
           <form class="ntf-add" data-holds-live="1" method="post" action="{{ url_for('notify_v2.webhook_edit', team=d.team, dest=d.id) }}" hx-post="{{ url_for('notify_v2.webhook_edit', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">
             <label class="heal-field">Name<input type="text" name="name" value="{{ d.name or '' }}" autocomplete="off"></label>
             <label class="heal-field">URL<input type="text" name="url" class="mono" value="" autocomplete="off" placeholder="leave empty to keep it"><span class="set-origin">Kept unless you type a new one; a new URL is a new receiver, off until its code is typed back.</span></label>
@@ -94,7 +94,7 @@
         {%- for d in t.dests %}
         {#- Board E2a: a destination is a setting's value, read whole to check it, never a
             person Mercury names: each element that draws one says so (`data-address`). -#}
-        <tr><td><span data-address="destination">{{ d.label }}</span>{% if d.channel == 'webhook' %} <span class="faint">(webhook)</span>{% endif %}</td>
+        <tr data-key="dest-{{ d.id }}"><td><span data-address="destination">{{ d.label }}</span>{% if d.channel == 'webhook' %} <span class="faint">(webhook)</span>{% endif %}</td>
           <td>{{ badge(d.chip[0], d.chip[1]) }}</td>
           <td class="set-row-acts"{% if o.what == 'remove' and o.dest == d.id %} data-holds-live="1"{% endif %}>
             {%- if o.what == 'remove' and o.dest == d.id %}
@@ -115,7 +115,7 @@
             {%- endif %}
             <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.dest_remove_ask', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Remove…</a>{{ how('settings', 'notifications', compact=True, op='removing a destination') }}</span>
             {%- endif %}</td></tr>
-        {%- if answer and answer.where == 'dest:' ~ d.id and d.channel == 'email' %}<tr><td colspan="3">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
+        {%- if answer and answer.where == 'dest:' ~ d.id and d.channel == 'email' %}<tr data-key="dest-said-{{ d.id }}"><td colspan="3">{{ said('dest:' ~ d.id) }}</td></tr>{% endif %}
         {%- endfor %}
       </tbody></table></div>
       {%- else %}<p class="small muted">No address or webhook yet.</p>{% endif %}

@@ -85,7 +85,7 @@
     <p class="muted small">A template cannot render these, so a deploy and a template's approval wait until each is acknowledged: a person saying the device keeps it as it is. Ticked lines are written into this document's <span class="mono">unmodeled_ack</span> and committed with your reason.</p>
     <div class="ie-acks">
       {%- for u in p.unmodelled %}
-      <label class="ie-ack"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% endif %}</label>
+      <label class="ie-ack" data-key="ack-{{ u.line }}"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% endif %}</label>
       {%- endfor %}
     </div>
     <button type="submit" class="btn btn-small" form="ie-ack-form" hx-disabled-elt="this"><span class="op-idle">Write the ticked lines into the document</span><span class="op-busy">Writing them in…</span></button>

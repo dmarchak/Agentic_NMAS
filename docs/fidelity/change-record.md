@@ -24,7 +24,7 @@ Compared again 2026-12-03 (C4452 step 3 batch 1, the fork only): words only, fro
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `9618e378e96242aaf4c3808f2c6abbeb86486e34ddc959f675a462fb8221aa61`.
 Compared again 2026-12-03 (C4452 step 4 part 1, the fork only): the deploy card's Operands and Checks parts are one Details part (`op_details` in `_macros.html`, compared in device.md); the change record's own regions, drawn below the card's form, do not move. Templates sha256 before: `385cd996c28841d221e655dd56922e3b21b5c756ca603cc115b9ba6029d545f6`.
 Compared again 2026-12-04 (C4452 step 7, the fork only; docs/STANDING_APPROVAL_LOG.md, "Board device-header"): words only: the deploy card's Persist hint reads "from the More menu" where it read "from the Actions menu", the device page's menu renamed. The change record's own regions do not move. Templates sha256 before: `bd46204b7bfc942ce5b616169da6f777db3007b5cdde39522add83dde7e8d4b3`.
-Templates sha256: `288e3124274103dac081da7fbd14c70e21425e00772d56c9810edce811836563`
+Templates sha256: `d0422dfa0501f39cb97955056521cf835512d68402e053371c2ba1ea6b15d393`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_change_record.html`, the draft's "trigger person
@@ -59,3 +59,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | After the confirm: the receipt | the receipt names the draft's call drawn for the confirmed program's hash | not built: the receipt names no draft | **later** (PHASE8_PLAN 16.11 item 3's receipt link, a register row to open) |
 | A batch's one record | "drawn only on the deploy preview of one device or a batch (one record for the batch…)" | the device page's deploy card only; the batch preview draws no control | **later** (PHASE8_PLAN 16.11 item 3 on the batch preview, a register row to open) |
 | Phone | the parts and the draft's sections stack, the buttons wrap | the same (CSS at 900 px; shot `change-record-page-390`) | **same** |
+
+Compared again 2026-12-07 (C2842): `_deploy.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `288e3124274103dac081da7fbd14c70e21425e00772d56c9810edce811836563`.

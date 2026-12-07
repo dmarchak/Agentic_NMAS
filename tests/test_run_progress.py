@@ -183,7 +183,8 @@ class TestAHealLive:
             assert ('class="run-stage run-stage-running" data-stage="fixing" '
                     'data-lead="apply" aria-current="step"') in body
             assert '<span class="run-stage-said">Applying 1 line to edge-b…</span>' in body
-            assert ('data-step="apply" title="Apply as the policy, holding the device: the '
+            assert ('data-step="apply" data-key="step-apply" title="Apply as the policy, '
+                    'holding the device: the '
                     'deploy&#39;s nine stages"><strong>Apply</strong>') in body, \
                 "short label, long on hover"
             assert {got[k] for k in ("take", "stops", "read", "plan", "authorise")} == {"done"}
@@ -334,7 +335,8 @@ class TestAReSubscribeLive:
                     'data-lead="wait"') in going
             assert '<span class="run-stage-said">Waiting after the removal · <span ' \
                 'class="run-left"' in going
-            assert ('data-step="wait" title="Wait 10 s, once, after the last removal">'
+            assert ('data-step="wait" data-key="step-wait" title="Wait 10 s, once, after the '
+                    'last removal">'
                     "<strong>Wait 10 s</strong>") in going
             assert 'data-run-wait-s="10"' in going and "data-run-wait-bound" not in going
             got = step_states(going)
@@ -575,7 +577,8 @@ class TestStepColumnsAreShort:
             RS.record_card("r7", "Steps", [phase], ended=True, level="danger"), host="r7",
             subs=["101"], outcome="refused", ended=True))
         for key, long_words in R.STEPS:
-            line = re.search(rf'data-step="{key}" title="([^"]*)"><strong>([^<]*)</strong>',
+            line = re.search(rf'data-step="{key}" data-key="step-{key}" title="([^"]*)">'
+                             rf'<strong>([^<]*)</strong>',
                              html)
             assert line, key
             assert line.group(2) == labels[key], "the line: the short label"

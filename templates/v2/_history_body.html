@@ -48,9 +48,9 @@
       <summary class="hist-kinds-sum">{% if not f.kinds %}Every kind{% elif f.kinds | length == 1 %}{% for _h, g in kind_groups %}{% for key, words, _k in g %}{% if key == f.kinds[0] %}{{ words }}{% endif %}{% endfor %}{% endfor %}{% else %}{{ f.kinds | length }} of {{ n_kinds }} kinds{% endif %}</summary>
       <div class="hist-kinds-menu">
         {%- for heading, group in kind_groups %}
-        <fieldset><legend>{{ heading }}</legend>
+        <fieldset data-key="kg-{{ heading }}"><legend>{{ heading }}</legend>
           {%- for key, words, _k in group %}
-          <label><input type="checkbox" name="kind" value="{{ key }}"{% if key in f.kinds %} checked{% endif %}> {{ words }}</label>
+          <label data-key="kd-{{ key }}"><input type="checkbox" name="kind" value="{{ key }}"{% if key in f.kinds %} checked{% endif %}> {{ words }}</label>
           {%- endfor %}
         </fieldset>
         {%- endfor %}

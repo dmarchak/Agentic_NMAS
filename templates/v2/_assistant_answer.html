@@ -92,7 +92,7 @@
   {%- endif %}
   {%- if got.reads %}
   <details class="asst-reads" data-keep="asst-reads-{{ got.call_id or 'none' }}"><summary>Ran {{ got.reads | length }} read{{ '' if got.reads | length == 1 else 's' }}</summary>
-    <ul>{% for r in got.reads %}<li data-read="{{ r.id }}" data-verdict="{{ r.verdict }}"><details class="asst-read" data-keep="asst-read-{{ got.call_id or 'none' }}-{{ r.id }}"><summary>{{ r.id }}, {{ r.words }} · {{ {'run': 'read', 'refused': 'refused by Mercury', 'failed': 'failed'}.get(r.verdict, r.verdict) }}</summary>
+    <ul>{% for r in got.reads %}<li data-read="{{ r.id }}" data-verdict="{{ r.verdict }}" data-key="read-{{ r.id }}"><details class="asst-read" data-keep="asst-read-{{ got.call_id or 'none' }}-{{ r.id }}"><summary>{{ r.id }}, {{ r.words }} · {{ {'run': 'read', 'refused': 'refused by Mercury', 'failed': 'failed'}.get(r.verdict, r.verdict) }}</summary>
       <p class="small">{% if r.reason %}{{ r.reason }}. {% endif %}{% if r.device %}Of {{ r.device }}. {% endif %}{% if r.run %}<a href="{{ url_for('reads_v2.show_commands_result', run_id=r.run, list=r.network or none) }}">Open the read on History › Reads</a>{% elif r.verdict == 'run' %}Mercury's own record of what it holds; nothing was sent to a device.{% else %}Nothing was read.{% endif %}</p></details></li>{% endfor %}</ul>
   </details>
   {%- endif %}

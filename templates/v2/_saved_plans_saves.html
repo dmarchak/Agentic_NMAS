@@ -81,7 +81,7 @@
         <ul class="tl-record">
           <li data-match="condition">condition: {{ c.match.condition }} (always)</li>
           {%- for k in c.optional if c.match[k] is defined %}
-          <li data-match="{{ k }}"><label><input type="checkbox" name="keep_{{ k }}" value="1" checked> {{ k | replace('_', ' ') }}: {{ c.match[k] }}</label></li>
+          <li data-match="{{ k }}" data-key="m-{{ k }}"><label><input type="checkbox" name="keep_{{ k }}" value="1" checked> {{ k | replace('_', ' ') }}: {{ c.match[k] }}</label></li>
           {%- endfor %}
         </ul>
         <p class="faint" data-preview="match">{{ c.preview.matched }} of the {{ c.preview.read }} open incidents' problems hold this match now.</p>

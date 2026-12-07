@@ -59,7 +59,7 @@
         <legend class="heal-until-h">Auto until</legend>
         <div class="heal-quick" role="radiogroup" aria-label="Auto for">
           {%- for hours, words in c.quick %}
-          <label class="heal-quick-c"><input type="radio" name="heal_mode_for" value="{{ hours }}" data-quick-of="heal-until-local"{% if c.until_for == hours | string %} checked{% endif %}> {{ words }}</label>
+          <label class="heal-quick-c" data-key="hq-{{ hours }}"><input type="radio" name="heal_mode_for" value="{{ hours }}" data-quick-of="heal-until-local"{% if c.until_for == hours | string %} checked{% endif %}> {{ words }}</label>
           {%- endfor %}
         </div>
         <label class="heal-field" for="heal-until-local">Or a time, {{ viewer_zone_name() }}</label>
@@ -83,13 +83,13 @@
       <input type="hidden" name="heal_kinds_propose" value="">
       <div class="heal-kind-pick">
         {%- for k in c.kinds %}
-        <label class="set-switch"><input type="checkbox" name="{{ 'heal_kinds_auto' if k.tier == 1 else 'heal_kinds_propose' }}" value="{{ k.kind }}"{% if k.on %} checked{% endif %}> {{ k.on_words }}: {{ k.label }}</label>
+        <label class="set-switch" data-key="hk-{{ k.kind }}"><input type="checkbox" name="{{ 'heal_kinds_auto' if k.tier == 1 else 'heal_kinds_propose' }}" value="{{ k.kind }}"{% if k.on %} checked{% endif %}> {{ k.on_words }}: {{ k.label }}</label>
         {%- if k.keep %}<input type="hidden" name="{{ k.keep }}" value="{{ k.kind }}">{% endif %}
         {%- endfor %}
       </div>
       {%- else %}
       {%- for key in c.guard['keys'] %}
-      <label class="heal-field">{{ c.guard_words[key] | capital }}
+      <label class="heal-field" data-key="hg-{{ key }}">{{ c.guard_words[key] | capital }}
         <input type="number" name="{{ key }}" value="{{ c.guard['values'][key] }}" min="0" autocomplete="off"></label>
       {%- endfor %}
       <p class="small muted">Default {{ c.guard.default }}.</p>

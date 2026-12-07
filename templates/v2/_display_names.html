@@ -34,7 +34,7 @@
     {#- The card's help in words once, beside the first Save drawn; (i) alone after that. -#}
     {%- set said = namespace(how=false) %}
     {%- for r in dn.rows %}
-    <tr data-person="{{ r.key }}">
+    <tr data-person="{{ r.key }}" data-key="dn-{{ r.key }}">
       <td>{% if r.you %}you{% if r.how %} (verified {{ r.how }}){% endif %}{% else %}another person{% endif %}
         <details class="id-record small muted" data-keep="dn-id-{{ r.key }}"><summary>The verified identity</summary><span class="mono">{{ r.identity }}</span></details></td>
       <td><strong>{{ r.shown }}</strong> <span class="set-origin">{% if r.set %}set by {{ r.set_by }}, {{ stamp(r.at) }}{% elif r.at %}the default; returned to it by {{ r.set_by }}, {{ stamp(r.at) }}{% else %}the default{% endif %}</span></td>

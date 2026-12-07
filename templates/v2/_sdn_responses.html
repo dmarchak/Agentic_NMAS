@@ -172,7 +172,7 @@
         only its proposal), each its own Preview naming it; a source drop only where the
         protected set allows it, checked when the response was proposed. -#}
     {%- for c in r.choices %}
-    <form class="op-act sdn-choice" hx-post="{{ url_for('sdn_v2.response_preview', rid=r.id) }}" hx-target="#sdn-rp-{{ r.id }}" hx-swap="innerHTML" hx-disabled-elt="find button">
+    <form class="op-act sdn-choice" data-key="choice-{{ c.action }}" hx-post="{{ url_for('sdn_v2.response_preview', rid=r.id) }}" hx-target="#sdn-rp-{{ r.id }}" hx-swap="innerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
       <input type="hidden" name="action" value="{{ c.action }}">
       {%- if pk.state == 'several' %}
@@ -341,11 +341,11 @@
     <input type="hidden" name="loaded" value="{{ p.loaded }}">
     <p class="small" id="sdn-policy-h"><strong>Response policy</strong> <span class="faint">· {{ p.origin }} · which catalogue actions a response to each rule may take, the default proposed first; AI is offered only these, and an answer naming another is refused</span></p>
     {%- for row in p.rows %}
-    <fieldset class="sdn-policy-rule">
+    <fieldset class="sdn-policy-rule" data-key="pol-{{ row.rule }}">
       <legend class="small">{{ row.label }}</legend>
       <label class="small">default <select name="{{ row.rule }}_default">{% for a in row.answers %}<option value="{{ a.id }}"{% if a.id == row.default %} selected{% endif %}>{{ a.id }}</option>{% endfor %}</select></label>
       {%- for a in row.answers %}
-      <label class="small" title="{{ a.label }} (risk {{ a.risk }})"><input type="checkbox" name="{{ row.rule }}_allowed" value="{{ a.id }}"{% if a.id in row.allowed %} checked{% endif %}> <span class="mono">{{ a.id }}</span></label>
+      <label class="small" data-key="al-{{ a.id }}" title="{{ a.label }} (risk {{ a.risk }})"><input type="checkbox" name="{{ row.rule }}_allowed" value="{{ a.id }}"{% if a.id in row.allowed %} checked{% endif %}> <span class="mono">{{ a.id }}</span></label>
       {%- endfor %}
     </fieldset>
     {%- endfor %}

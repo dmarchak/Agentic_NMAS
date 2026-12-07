@@ -165,7 +165,7 @@
   {%- endif %}
   <ul class="fix-rows">
   {%- for r in FX.rows %}
-    <li class="fix-row" data-fix="{{ r.key }}" data-mode="{{ r.how }}"{% if r.recommended %} data-recommended{% endif %}>
+    <li class="fix-row" data-fix="{{ r.key }}" data-key="fx-{{ r.key }}" data-mode="{{ r.how }}"{% if r.recommended %} data-recommended{% endif %}>
       <div class="fix-row-head">
         <span class="fix-row-name"><a data-fix-page="{{ r.key }}" href="{{ url_for('fixes_v2.fix', key=r.key, list=x.network) }}">{{ r.name }}</a>{% if r.recommended %} <span class="fix-row-rec" data-why="{{ r.why }}">{{ badge('Recommended', 'info') }} <span class="small muted">{{ r.why }}</span></span>{% endif %}</span>
         <span class="fix-row-mode">{{ badge(r.mode, r.badge) }}</span>
@@ -395,7 +395,7 @@
     <summary>What attempt {{ x.stop.n }} found</summary>
     <ul class="small fixit-found">
       {%- for f in x.stop.found %}
-      <li><details class="fixit-sub" data-sub="{{ f.sub }}" data-keep="fixit-sub-{{ x.id }}-{{ f.sub }}"><summary>Subscription {{ f.sub }}: {{ f.said }}{% if f.flags %} · flagged: {{ f.flags | join(', ') }}{% endif %}</summary>
+      <li data-key="found-{{ x.id }}-{{ f.sub }}"><details class="fixit-sub" data-sub="{{ f.sub }}" data-keep="fixit-sub-{{ x.id }}-{{ f.sub }}"><summary>Subscription {{ f.sub }}: {{ f.said }}{% if f.flags %} · flagged: {{ f.flags | join(', ') }}{% endif %}</summary>
         <ul class="fixit-checks">
           {%- for c in f.checks %}
           <li class="fixit-check fixit-check-{{ c.state }}">{{ {'device': 'The device', 'stream': 'The stream', 'collector': 'The collector'}.get(c.name, c.name) }} {{ {'pass': '✓', 'fail': '✗', 'cant_tell': "can't tell:"}.get(c.state, c.state) }} {{ c.words }}</li>
@@ -682,7 +682,7 @@
     <p class="small warn-text">The teams cannot be read ({{ x.teams.error }}), so the write-up can be kept and sent to nobody.</p>
     {%- elif x.teams.teams %}
     <fieldset class="fixit-teams"><legend class="small">Send to (the teams told about {{ x.network }}'s can't-fix)</legend>
-      {%- for t in x.teams.teams %}<label class="small"><input type="checkbox" name="team" value="{{ t.id }}" checked> {{ t.name }}</label>{% endfor %}
+      {%- for t in x.teams.teams %}<label class="small" data-key="team-{{ t.id }}"><input type="checkbox" name="team" value="{{ t.id }}" checked> {{ t.name }}</label>{% endfor %}
     </fieldset>
     {%- else %}
     <p class="small muted">No team is told about {{ x.network }}'s can't-fix (Settings › Notifications), so the write-up is kept and sent to nobody.</p>

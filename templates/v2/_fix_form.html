@@ -51,7 +51,7 @@
     <fieldset><legend>{{ 'Sends, in config mode, never saved' if new else 'A change here saves version ' ~ (c.version + 1) }}</legend>
       <ol class="fixit-plan-items">
       {%- for ln in d.lines %}
-        <li>
+        <li data-key="ln-{{ loop.index0 }}">
           <select name="l{{ loop.index0 }}" aria-label="Line {{ loop.index }}">
             {%- for x in o.lines %}<option value="{{ x.line }}"{% if not ln.other and ln.text == x.line %} selected{% endif %}>{{ x.words }}</option>{% endfor %}
             <option value="__other__"{% if ln.other %} selected{% endif %}>Another shape (provisional)…</option>
@@ -72,13 +72,13 @@
       <p class="small muted" data-pair>{{ b.pair }}</p>
       {%- endif %}
       {%- for x in o.checks.pre if x.id != b.pair_id %}
-      <label><input type="checkbox" name="pre" value="{{ x.id }}"{% if x.id in d.pre %} checked{% endif %}> {{ x.name }} <span class="muted small">· {{ x.read or ('Mercury’s own check, ' ~ x.raw.expect) }}</span></label><br>
+      <label data-key="pre-{{ x.id }}"><input type="checkbox" name="pre" value="{{ x.id }}"{% if x.id in d.pre %} checked{% endif %}> {{ x.name }} <span class="muted small">· {{ x.read or ('Mercury’s own check, ' ~ x.raw.expect) }}</span></label><br>
       {%- endfor %}
       <p class="small muted">Only the checks Mercury’s plans hold are offered.</p>
     </fieldset>
     <fieldset><legend>Verifies after (a failure rolls back and says so)</legend>
       {%- for x in o.checks.ver %}
-      <label><input type="checkbox" name="ver" value="{{ x.id }}"{% if x.id in d.ver %} checked{% endif %}> {{ x.name }} <span class="muted small">· {{ x.read or ('Mercury’s own check, ' ~ x.raw.expect) }}</span></label><br>
+      <label data-key="ver-{{ x.id }}"><input type="checkbox" name="ver" value="{{ x.id }}"{% if x.id in d.ver %} checked{% endif %}> {{ x.name }} <span class="muted small">· {{ x.read or ('Mercury’s own check, ' ~ x.raw.expect) }}</span></label><br>
       {%- endfor %}
       <p class="small muted">And always: the running configuration after equals the one before, line for line, or it is rolled back.</p>
     </fieldset>

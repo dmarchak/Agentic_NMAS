@@ -41,17 +41,17 @@
     <thead><tr><th scope="col">Devices</th>{% for c in r.commands %}<th scope="col"><span class="mono">{{ c.command }}</span><br><span class="small muted sc-counts">{{ c.answered }} answered{% if c.empty %} <span class="muted">({{ c.empty }} empty)</span>{% endif %} · <strong>{{ c.distinct }}</strong>{% if c.distinct > 1 and c.distinct == c.answered %}: every device's answer is its own{% elif c.distinct > 1 %}: the largest shared by {{ c.all_groups[0].devices | length }}{% else %} distinct{% endif %}{% if c.ignore %}, with {{ c.ignore | join(', ') }} ignored{% endif %}{% if c.failed %} · {{ c.failed | length }} failed{% endif %}{% if c.skipped %} · {{ c.skipped | length }} skipped{% endif %}</span></th>{% endfor %}</tr></thead>
     <tbody>
     {%- for row in gr.rows %}
-    <tr data-pattern="{{ loop.index }}">
+    <tr data-pattern="{{ loop.index }}" data-key="pat-{{ row.devices[0] }}">
       <th scope="row" class="sc-gdevs">{{ row.devices[:12] | join(', ') }}{% if row.devices | length > 12 %} and {{ row.devices | length - 12 }} more{% endif %}{% if row.devices | length > 1 %} <span class="faint small">{{ row.devices | length }} alike</span>{% endif %}</th>
       {%- for cl in row.cells %}
       {%- if cl.kind == 'answer' %}
-      <td class="sc-gcell{% if cl.vs == 'differs' %} sc-gdiff{% endif %}"><details class="sc-gopen" data-keep="sc-g-{{ row.devices[0] }}-{{ loop.index0 }}"><summary>{{ badge(cl.letter, 'warn' if cl.vs == 'differs' else 'muted', title='Answer ' ~ cl.letter ~ ' of ' ~ r.commands[loop.index0].command) }} {% if cl.empty %}<span class="small muted">empty</span>{% elif cl.archived %}<span class="small muted">archived</span>{% else %}{{ cl.lines }} line{{ 's' if cl.lines != 1 }}{% endif %}{% if cl.vs == 'reference' %} <span class="small muted">same as the reference</span>{% elif cl.vs == 'differs' %} <span class="small">differs</span>{% endif %}</summary>
+      <td data-key="cl-{{ loop.index0 }}" class="sc-gcell{% if cl.vs == 'differs' %} sc-gdiff{% endif %}"><details class="sc-gopen" data-keep="sc-g-{{ row.devices[0] }}-{{ loop.index0 }}"><summary>{{ badge(cl.letter, 'warn' if cl.vs == 'differs' else 'muted', title='Answer ' ~ cl.letter ~ ' of ' ~ r.commands[loop.index0].command) }} {% if cl.empty %}<span class="small muted">empty</span>{% elif cl.archived %}<span class="small muted">archived</span>{% else %}{{ cl.lines }} line{{ 's' if cl.lines != 1 }}{% endif %}{% if cl.vs == 'reference' %} <span class="small muted">same as the reference</span>{% elif cl.vs == 'differs' %} <span class="small">differs</span>{% endif %}</summary>
         {%- if cl.archived %}<p class="muted small">The answer was moved to the archive after the network's retention.</p>{% elif cl.empty %}<p class="muted small">No output (empty answer).</p>{% else %}<pre class="ask-pre">{{ cl.answer }}</pre>{% if cl.cut %}<p class="muted small">Cut at one answer's cap: its start, never the whole.</p>{% endif %}{% endif %}</details></td>
-      {%- elif cl.kind == 'failed' %}<td class="sc-gcell">{{ badge('failed', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
-      {%- elif cl.kind == 'skipped' %}<td class="sc-gcell">{{ badge('skipped', 'warn') }} <span class="small muted">{{ cl.why }}</span></td>
-      {%- elif cl.kind == 'unknown' %}<td class="sc-gcell">{{ badge('unknown', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
-      {%- elif cl.kind == 'reading' %}<td class="sc-gcell"><span class="small muted">still reading</span></td>
-      {%- else %}<td class="sc-gcell"><span class="small muted">not read</span></td>{% endif %}
+      {%- elif cl.kind == 'failed' %}<td data-key="cl-{{ loop.index0 }}" class="sc-gcell">{{ badge('failed', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'skipped' %}<td data-key="cl-{{ loop.index0 }}" class="sc-gcell">{{ badge('skipped', 'warn') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'unknown' %}<td data-key="cl-{{ loop.index0 }}" class="sc-gcell">{{ badge('unknown', 'danger') }} <span class="small muted">{{ cl.why }}</span></td>
+      {%- elif cl.kind == 'reading' %}<td data-key="cl-{{ loop.index0 }}" class="sc-gcell"><span class="small muted">still reading</span></td>
+      {%- else %}<td data-key="cl-{{ loop.index0 }}" class="sc-gcell"><span class="small muted">not read</span></td>{% endif %}
       {%- endfor %}
     </tr>
     {%- else %}<tr><td colspan="{{ r.commands | length + 1 }}" class="muted">{% if r.find or r.text %}No device matches the filters below.{% else %}No device has answered yet.{% endif %}</td></tr>{% endfor %}
@@ -93,12 +93,12 @@
   </div>
   {%- else %}
   {%- for c in r.commands %}
-  <div class="sc-cmdh"><h3 class="mono">{{ c.command }}</h3><span class="muted small">{% if c.ignore %}Ignored when grouping: <span class="mono">{{ c.ignore | join(', ') }}</span>, by {{ c.ignored_by | people }}{% if c.ignored_at %} at {{ stamp(c.ignored_at) }}{% endif %}{% else %}Grouped when the whole answer is the same; nothing is ignored.{% endif %}{% if c.reference %} · against <span class="badge badge-info">{{ c.reference.devices[0] if r.against != '@common' else 'the most common answer' }}</span>, your choice{% endif %}</span></div>
+  <div class="sc-cmdh" data-key="cmd-{{ c.command }}"><h3 class="mono">{{ c.command }}</h3><span class="muted small">{% if c.ignore %}Ignored when grouping: <span class="mono">{{ c.ignore | join(', ') }}</span>, by {{ c.ignored_by | people }}{% if c.ignored_at %} at {{ stamp(c.ignored_at) }}{% endif %}{% else %}Grouped when the whole answer is the same; nothing is ignored.{% endif %}{% if c.reference %} · against <span class="badge badge-info">{{ c.reference.devices[0] if r.against != '@common' else 'the most common answer' }}</span>, your choice{% endif %}</span></div>
   {%- if c.columns and r.state == 'done' %}
-  <form class="sc-cols" hx-post="{{ url_for('reads_v2.show_commands_ignore', run_id=r.run, list=r.list, against=r.against, show=r.show) }}" hx-target="#sc-result" hx-swap="outerHTML">
+  <form class="sc-cols" data-key="cols-{{ c.command }}" hx-post="{{ url_for('reads_v2.show_commands_ignore', run_id=r.run, list=r.list, against=r.against, show=r.show) }}" hx-target="#sc-result" hx-swap="outerHTML">
     <input type="hidden" name="command" value="{{ c.command }}">
     <fieldset><legend>Ignore when grouping (from the answers' header line)</legend>
-      {%- for name in c.columns %}<label class="mono"><input type="checkbox" name="column" value="{{ name }}"{% if name in c.ignore %} checked{% endif %}> {{ name }}</label>{% endfor %}
+      {%- for name in c.columns %}<label class="mono" data-key="col-{{ name }}"><input type="checkbox" name="column" value="{{ name }}"{% if name in c.ignore %} checked{% endif %}> {{ name }}</label>{% endfor %}
       <button type="submit" class="btn btn-small" data-op="show-commands" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Group again</span><span class="op-busy">Grouping again…</span></button>{{ how('show-commands', 'grouping', compact=True, op='grouping') }}
       <span class="muted small">Recorded with the run, as you. The answers are kept whole; only the grouping changes. Nothing is asked of any device.</span></fieldset>
   </form>

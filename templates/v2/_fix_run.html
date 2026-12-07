@@ -24,7 +24,7 @@
   <form class="simple-form" id="fix-run-form" aria-label="Which incident" hx-get="{{ u_run }}" hx-trigger="change" hx-target="#fix-run" hx-swap="outerHTML">
     <fieldset><legend>Run on an open incident</legend>
       {%- for i in c.incidents %}
-      <label><input type="radio" name="incident" value="{{ i.id }}"{% if i.chosen %} checked{% endif %}> {{ i.label }} <span class="muted small">{% if i.affected %}· {{ i.affected }} {% endif %}· opened {{ clock(i.opened_at) }} · {{ i.state }}</span></label>{% if not loop.last %}<br>{% endif %}
+      <label data-key="inc-{{ i.id }}"><input type="radio" name="incident" value="{{ i.id }}"{% if i.chosen %} checked{% endif %}> {{ i.label }} <span class="muted small">{% if i.affected %}· {{ i.affected }} {% endif %}· opened {{ clock(i.opened_at) }} · {{ i.state }}</span></label>{% if not loop.last %}<br>{% endif %}
       {%- endfor %}
     </fieldset>
   </form>
@@ -45,7 +45,7 @@
       </label>
       {%- endif %}
       {%- for ch in c.choices %}
-      <label for="fix-run-ch-{{ ch.name }}">{{ ch.name | capital }} <span class="muted small" title="{{ ch.words }}">· {{ ch.words }}</span>
+      <label for="fix-run-ch-{{ ch.name }}" data-key="ch-{{ ch.name }}">{{ ch.name | capital }} <span class="muted small" title="{{ ch.words }}">· {{ ch.words }}</span>
         <select id="fix-run-ch-{{ ch.name }}" name="choice_{{ ch.name }}">{% for o in ch.of %}<option value="{{ o.value }}"{% if o.chosen %} selected{% endif %}>{{ o.value }}</option>{% endfor %}</select>
       </label>
       {%- endfor %}

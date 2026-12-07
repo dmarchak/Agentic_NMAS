@@ -108,7 +108,7 @@ stepper the cards draw (`from_record`, `_run_stepper.html`, `nmas_stepper.js`) i
 as it was; no region's verdict moved. Read from the diff and tests/test_run_outcomes.py
 (`test_an_undeclared_inner_step_never_takes_the_run_s_place`), not a new shot. Templates sha256
 before: `76c0bdf9ddcc61abea5fbe95bd276b224902d94ea2944a41bd69f2904f533602`.
-Templates sha256: `4381a77f82f70ee5da705649b846a9a09b347cb4b59f78f8618b94447d5541c4`
+Templates sha256: `73e15df40450d5789db09a0807d9d3325212a1c83d218d3d9301a39995c93e9c`
 
 **Hashed again 2026-11-11 after the operator's test of the first slice on the host** ("2. Say
 the failure once. The red summary box and 'Failed at' carry it; the steps list shows each
@@ -257,3 +257,5 @@ in docs/STANDING_APPROVAL_LOG.md.
   C, D and C2). The logging-path test sends one line per device and then watches Loki for it:
   its rows are the arrivals with their delay (board F), and its two phases are the bar's two
   labels.
+
+Compared again 2026-12-07 (C2842): `_run_stepper.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `4381a77f82f70ee5da705649b846a9a09b347cb4b59f78f8618b94447d5541c4`.

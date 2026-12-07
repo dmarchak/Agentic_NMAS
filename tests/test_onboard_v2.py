@@ -355,7 +355,7 @@ class TestAPendingDevice:
         html = client.post("/v2/onboard/bp1/verify", data={
             "list_name": "probe", "fingerprint": "f" * 64}).get_data(as_text=True)
         got = re.findall(r'<li class="run-step run-step-([a-z_]+)" data-step="([a-z_]+)"'
-                         r'(?: title="([^"]*)")?', html)
+                         r' data-key="step-\2"(?: title="([^"]*)")?', html)
         assert [(k, s) for s, k, _t in got] == [
             ("verify", "done"), ("capture", "done"), ("rotate", "failed")] + [
             (k, "not_reached") for k in PHASE_TWO_STEPS[3:]]

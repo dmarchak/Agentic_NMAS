@@ -66,10 +66,10 @@
   <div class="table-wrap"><table class="table of-table">
     <thead><tr><th scope="col"><span class="sr-only">Choose</span></th><th scope="col">Switch</th><th scope="col">Platform</th><th scope="col">NetBox and intent: controller, port, version, transport</th><th scope="col">Controller sees</th><th scope="col">Last configured</th><th scope="col">State</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     {%- for grp in g.groups %}
-    <tbody class="of-group" data-state="{{ grp.state }}">
+    <tbody class="of-group" data-state="{{ grp.state }}" data-key="grp-{{ grp.state }}">
       <tr class="of-grp"><th scope="rowgroup" colspan="8">{{ grp.label }} ({{ grp.count }})</th></tr>
       {%- for r in grp.rows %}
-      <tr class="of-row" data-switch="{{ r.name }}">
+      <tr class="of-row" data-switch="{{ r.name }}" data-key="sw-{{ r.name }}">
         <td data-l="Choose"><input type="checkbox" name="device" value="{{ r.name }}" form="of-config-form" aria-label="Choose {{ r.name }}"></td>
         <td data-l="Switch"><details class="of-detail" data-keep="of-{{ r.name }}"><summary><span class="mono">{{ r.name }}</span><span class="faint mono small of-addr">{{ r.address }}</span></summary>
           <dl class="sdn-kv">
@@ -116,7 +116,7 @@
     <thead><tr><th scope="col">Template</th><th scope="col">Switches</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {%- for t in g.templates %}
-    <tr>
+    <tr data-key="tpl-{{ t.name }}">
       <td data-l="Template" class="mono">{{ t.name }}</td>
       <td data-l="Switches">{% if t.switches %}{{ t.switches | join(', ') }}{% else %}<span class="muted">none on this network</span>{% endif %}</td>
       <td data-l="Status">{% if t.status.status == 'confirmed' %}{{ badge('confirmed', 'ok') }} by {{ t.status.by | people }} {{ stamp(t.status.at) }}, against the capture <span class="mono">{{ t.status.capture }}</span>{% else %}{{ badge('draft', 'warn') }}: nothing is sent on it until it is confirmed ({{ t.status.why }}){% endif %}{% if not t.vendor_driver %} <span class="faint">· no vendor driver: rendered, never sent</span>{% endif %}{% if not t.ipv6 %} <span class="faint">· IPv4 controller only</span>{% endif %}</td>

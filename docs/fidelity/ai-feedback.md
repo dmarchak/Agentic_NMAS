@@ -15,7 +15,7 @@ one) and reached by tests/v2_context.py's `_ai_feedback`.
 Templates compared: templates/v2/_ai_feedback.html, templates/v2/_ai_feedback_review.html, templates/v2/_ai_feedback_row.html, templates/v2/_ai_feedback_detail.html
 Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes through `capital` (`words.capital`), never Jinja's `capitalize`, which lowered every letter after the first (a person's reason, a network's or product's name). No region moves; every verdict is unchanged. Templates sha256 before:
 `2f77d7867500d25ba7a46548d0eb27b8caace2c29a346a1135e3baf00e97fa93`.
-Templates sha256: `d7f299420eb0fe322023fe280b326463dce8cd78c4733e24bbc14bbc23c82153`
+Templates sha256: `5e271f7829eafbbcab208e5638016e3bc172477fc3d4f837e48c96a5b30f96ab`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_ai_feedback.html`, `_ai_feedback_row.html` and
@@ -52,3 +52,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Accepted (j) | the chip, who, when, the draft's hash, the draft, Copy the draft, the feature's drafts as JSON, the maintainer's note | the same | **same** |
 | Dismissed (k), empty (l), unreadable (m), settled first (o) | who, when, why; "No answer has been said wrong."; "Couldn't read …"; refused naming who settled it | the same | **same** |
 | Phone | the row's summary and the opened row's fields stack, the filter wraps | the same (CSS at 900 px) | **same** |
+
+Compared again 2026-12-07 (C2842): `_ai_feedback.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `d7f299420eb0fe322023fe280b326463dce8cd78c4733e24bbc14bbc23c82153`.
