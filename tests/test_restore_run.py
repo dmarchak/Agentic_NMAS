@@ -382,6 +382,25 @@ class TestRestored:
         assert row["confirmed_hash"] == out["fingerprint"] and row["matches_confirmed"]
         assert row["program"] == out["program"] and row["sent"]
 
+    def test_a_restored_run_s_receipt_stopped_nowhere_and_raises_no_row(self, run):
+        """C4484: s1's restored run (2026-12-07 02:21 UTC) recorded its last stage, "verify",
+        where a receipt's stage is the one a run stopped at, and a verify with no `ok`, so its
+        checks read as not passed; Needs attention drew it CRITICAL: "done, and its verify did
+        not pass ... stopped at verify"."""
+        from modules import attention as A
+        from modules.nsot import receipts
+        make, go = run
+        make()
+        out = go()
+        assert out["result"] == "restored", out["words"]
+        row = next(r for r in receipts.read("Lab", "r2")["rows"]
+                   if r["id"] == out["receipt"]["id"])
+        assert row["stage"] == ""
+        assert row["checks"]["ran"] and row["checks"]["ok"] is True, row["checks"]
+        drawn = A.deploy_source(read=lambda: {"state": "ok", "rows": [row]})["rows"]
+        assert [r for r in drawn if r.get("kind") == "failed"] == [], [
+            (r.get("what"), r.get("cause")) for r in drawn]
+
 
 class TestRefusedWithNothingSent:
     def test_a_fingerprint_not_the_confirmed_one(self, run):
@@ -669,6 +688,12 @@ class TestRefusedByTheDevice:
             "configuration before"), out["words"]
         assert back in dev.sent and dev.sent.index("configure confirm") > dev.sent.index(back)
         assert dev.running == before and dev.pending is False
+        # C4484: its receipt keeps the stage it stopped at and a verify that did not pass.
+        from modules.nsot import receipts
+        row = next(r for r in receipts.read("Lab", "r2")["rows"]
+                   if r["id"] == out["receipt"]["id"])
+        assert row["stage"] == "rollback" and row["checks"]["ok"] is False
+        assert row["checks"]["issues"], row["checks"]
 
     def test_a_replace_that_lands_whole_printing_a_note_is_restored(self, run):
         """Its review's M1: an informational `%` line beside a replace that landed whole

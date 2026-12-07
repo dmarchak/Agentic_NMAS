@@ -1484,9 +1484,20 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
         except Exception as exc:                      # noqa: BLE001 (said in the result)
             out["golden"] = {"ok": False, "commit": "", "error": f"{type(exc).__name__}: {exc}"}
     rb = out["rollback"]
-    result = {"device": host, "outcome": "deployed" if out["result"] == "restored" else "failed",
-              "stage": out["stage"], "reason": out["words"], "commands": out["program"],
-              "program_hash": out["fingerprint"], "verify": {"state": out["verify"]["state"]},
+    # A receipt's stage is where a run STOPPED (receipts, `command_plan_run`): a restored run
+    # stopped nowhere, so it records none; and its verify says whether it passed, `ok`, as
+    # every receipt's checks do (`receipts._checks`, read by `preview_confirm.result_level`).
+    # C4484: a switch's restored run recorded "verify" and no `ok`, and Needs attention drew it
+    # CRITICAL, "done, and its verify did not pass ... stopped at verify".
+    from modules.redact import redact_text
+    restored = out["result"] == "restored"
+    verify_why = redact_text(str(out["verify"].get("why") or ""))
+    result = {"device": host, "outcome": "deployed" if restored else "failed",
+              "stage": "" if restored else out["stage"],
+              "reason": out["words"], "commands": out["program"],
+              "program_hash": out["fingerprint"],
+              "verify": {"state": out["verify"]["state"], "ok": restored,
+                         "issues": [] if restored or not verify_why else [verify_why]},
               "rolled_back": rb["performed"],
               "rollback_outcome": {"state": rb["state"], "detail": rb["detail"]},
               "rollback_commands": rb["commands"],
