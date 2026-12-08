@@ -67,6 +67,15 @@ def critical(active: float = T.AT + 2) -> dict:
             "labels": {"alertname": "Critical syslog received", "device": "s1"}}
 
 
+#: The reader's rule records for the two rules (`grafana_alerts.parse`'s ``rules``), as the
+#: host's reader holds them (read 2026-12-08: "Critical syslog received" reads 600 s of lines,
+#: evaluated every 60 s): its trigger keeps the window it read (C4080).
+RULES = [{"uid": "cfy1critical", "title": "Critical syslog received",
+          "query_window_seconds": 600, "interval_seconds": 60},
+         {"uid": "bfy1zttkzn8xsa", "title": "Interface down", "query_window_seconds": 300,
+          "interval_seconds": 60}]
+
+
 def stored(instances, read_started: float) -> dict:
     """The reader's stored document, read at *read_started*."""
     return {"state": "ok", "doc": {"last_good": {"read_started": read_started,
@@ -104,7 +113,7 @@ def opened(world) -> dict:
     from modules.heal import incidents as I
     from modules.heal import triggers
 
-    got = triggers.from_alerts("grafana-alerts", {"instances": [
+    got = triggers.from_alerts("grafana-alerts", {"rules": RULES, "instances": [
         critical(), ifdown(world["family"]["s1"])]}, now=T.AT + 20)
     assert got["sighted"] == 2, got
     T.E.reclassify_step(NET, sources=T.Src(), now=T.AT + 600)
@@ -266,7 +275,8 @@ class TestTheAlertAfterAVerifiedFix:
         bound = waits.HEAL_BOUNDS["alert-after-fix"]["seconds"]
         still = [critical(), ifdown(world["family"]["s1"])]
         for after in (60, bound + 60):
-            got = triggers.from_alerts("grafana-alerts", {"instances": still}, now=at + after)
+            got = triggers.from_alerts("grafana-alerts", {"rules": RULES, "instances": still},
+                                       now=at + after)
             assert got["sighted"] == 0, got
             assert len(I.read(NET)["incidents"]) == 1, "no new incident"
         assert self.rows(at + 60, at + 50, still) == ([], []), \

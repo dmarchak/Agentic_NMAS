@@ -714,7 +714,7 @@ def plan_of(network: str, run_id: str) -> tuple:
     if not isinstance(rec, dict):
         return "unread", {}
     if rec.get("key") == PE.KEY:
-        return _plan_word(rec), rec
+        return _plan_word(rec, network), rec
     return _its_plan_end(network, rec)
 
 
@@ -732,11 +732,32 @@ def stopped_words(plan: dict) -> str:
             + (f": {said}" if said else ""))
 
 
-def _plan_word(plan: dict) -> str:
-    """A plan engine run's end: ``done`` only on its outcome; ``running`` while it runs."""
+def _plan_word(plan: dict, network: str = "") -> str:
+    """A plan engine run's end: ``done`` only on its outcome; ``running`` while it runs; a run
+    whose record says running but whose process ended mid-run (a restart, an update, a crash:
+    its mark left, `_plan_process_ended`) is ``stopped`` (C4106), so it no longer holds its
+    attempt's verified fix as not yet at its end."""
     if plan.get("outcome") == "done":
         return "done"
-    return "running" if plan.get("state") == "running" else "stopped"
+    if plan.get("state") != "running":
+        return "stopped"
+    return "stopped" if network and _plan_process_ended(network, plan) else "running"
+
+
+def _plan_process_ended(network: str, plan: dict) -> bool:
+    """Whether the process that ran *plan* ended while it ran: its mark
+    (`plan_engine.mark_id`) is left behind, unheld. A mark held, or none (a run from before the
+    mark, or one that ran without it), is not; a mark that cannot be read is not either, said:
+    the run reads running, as it did before the mark."""
+    from modules import plan_engine as PE
+    from modules.heal import interrupted
+
+    try:
+        return interrupted.mark_state(network, PE.mark_id(str(plan.get("id") or "")))[0] == "left"
+    except (OSError, ValueError) as exc:
+        log.info("heal: %s's plan run %s: its mark could not be read: %s",
+                 network, plan.get("id"), exc)
+        return False
 
 
 def _its_plan_end(network: str, rec: dict) -> tuple:
@@ -761,10 +782,13 @@ def _its_plan_end(network: str, rec: dict) -> tuple:
         steps = [s for s in plan.get("plan_steps") or [] if isinstance(s, dict)]
         if any(isinstance(s.get("receipt"), dict) and s["receipt"].get("run") == run_id
                for s in steps):
-            return _plan_word(plan), plan
+            return _plan_word(plan, network), plan
         if (incident_id and plan.get("incident") == incident_id
                 and plan.get("state") == "running"
-                and any(s.get("state") == "running" and s.get("kind") == key for s in steps)):
+                and any(s.get("state") == "running" and s.get("kind") == key for s in steps)
+                and not _plan_process_ended(network, plan)):
+            # A plan whose process ended mid-run (C4106) runs no step: the direct run is
+            # judged by its own verify, as one no plan ran.
             return "running", plan
     return "", {}
 

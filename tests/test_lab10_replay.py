@@ -240,7 +240,9 @@ def test_s1s_bpdu_guard_err_disable_is_fixed_by_the_saved_script(s1_world):
     assert e["mode"] == "auto", e
     # The take: the switch err-disabled again, its alerts open the incident.
     lab["sw"] = CPT.Switch()
-    iid = T.opened("Critical syslog received")["incident"]
+    # The syslog alert as `triggers.from_alerts` records it from this deploy on: with the
+    # window its rule reads the device's lines over (C4080), so it is the port's own.
+    iid = T.syslog()["incident"]
     T.opened("Interface down", "GigabitEthernet1/0", at=T.AT + 20)
     got = E.reclassify_step(T.NET, sources=T.Src(), now=T.AT + 600)
     assert got["classified"] == [iid], got

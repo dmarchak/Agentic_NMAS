@@ -1327,6 +1327,29 @@ class TestEveryStepKindNeedsItsPlanToHaveRunToItsEnd:
         privileged.record(NET, plan_of(rec, "running"))
         assert detect.verified_fix(NET, page_stands_in(monkeypatch, inc())) == {}
 
+    def test_a_plan_whose_process_ended_mid_run_no_longer_holds_a_direct_run(self, lab,
+                                                                             monkeypatch):
+        """C4106: a plan record left ``running`` by a process that ended (a restart, an update,
+        a crash) waited ruling 6 out for good, so the incident's direct run of the same kind
+        never closed it. The run's mark (`plan_engine.mark_id`) says whether its process
+        lives: held, it is still waited on; left behind, the direct run closes the incident."""
+        import os
+
+        from modules import plan_engine as PE
+        from modules.heal import detect, interrupted
+        from modules.nsot import privileged
+        rec = carry(a_run(T0, ok=True), {"incident": ID, "attempt": 1, "proposal": ""})
+        plan = plan_of(rec, "running")
+        privileged.record(NET, plan)
+        mark = interrupted.Mark(NET, PE.mark_id(plan["id"]), by=ACTOR).acquire()
+        assert detect.verified_fix(NET, page_stands_in(monkeypatch, inc())) == {}
+        assert detect.plan_end(NET, plan["id"]) == "running"
+        os.close(mark.fd)                    # the process ends: the kernel frees its flock
+        mark.fd = None
+        assert interrupted.mark_state(NET, PE.mark_id(plan["id"]))[0] == "left"
+        assert detect.plan_end(NET, plan["id"]) == "stopped"
+        assert detect.verified_fix(NET, page_stands_in(monkeypatch, inc()))["run"] == rec["id"]
+
     def test_a_catalogue_step_of_a_plan_that_ran_to_its_end_closes_it(self, lab, monkeypatch):
         from modules.heal import detect
         from modules.nsot import privileged

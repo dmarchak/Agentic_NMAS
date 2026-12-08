@@ -30,7 +30,10 @@ Gi1/0, err-disabled by BPDU guard, twice), read by `_fixit_walk_records` in test
 
 Their edits, and nothing else: in `proof_reads.json` the end hosts h1 and h2 in the interface
 descriptions renamed `edge-h1` and `edge-h2`; in `open_bpdu.json` 10.255.1.21 replaced by
-192.0.2.121, the person's email by `alex@example.com`, and h1 renamed `edge-h1`.
+192.0.2.121, the person's email by `alex@example.com`, and h1 renamed `edge-h1`; and its
+"Critical syslog received" trigger given the `reads_lines` its alert step records since C4080
+(2026-12-08: the window the rule read, 600 s evaluated every 60 s, the host's reader's own rule
+record), which the capture predates.
 `fix_offers.json` is as captured.
 
 The stores' layout is tests/fixtures/incident_page/'s: `incidents`, `decisions` and `steps` as

@@ -151,6 +151,10 @@
      "interface": "",
      "key": "alert:d8c553a72a5342ca7853",
      "kind": "alert",
+     "reads_lines": {
+      "interval_s": 60,
+      "window_s": 600
+     },
      "related": [],
      "rule": "Critical syslog received",
      "source": "grafana-alerts",

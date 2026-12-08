@@ -15,7 +15,7 @@ verify it. It runs on the same engine every deploy runs on: the same hold on the
 same gate on dangerous lines, the same reads before and after, the same rollback and the same
 record.
 
-![Recover an err-disabled interface, a built-in command plan run on the deploy pipeline's engine: its parameters are validated against Mercury's model (the port in committed intent, an access port, never the management path) and its lines held to Mercury's rule for raw lines; you approve by the plan's hash; holding the device, the running configuration is read, then each precondition through the read engine (the port err-disabled by the cause now, no errdisable recovery for the cause, the cause cleared), else nothing is sent; then interface, shutdown and no shutdown, never saved; verify reads the port every 3 seconds until connected, up to 30, and no new err-disable 10 seconds later, then the port's configuration must equal the one before, line for line (the whole running configuration where the check cannot be scoped to the port); anything else is rolled back by the pipeline; the receipt and the run are recorded and the engineer told the offending MAC, the port, the time and the cause.](diagrams/errdisable-recover.svg)
+![Recover an err-disabled interface, a built-in command plan run on the deploy pipeline's engine: its parameters are validated against Mercury's model (the port in committed intent, an access port, never the management path) and its lines held to Mercury's rule for raw lines; you approve by the plan's hash; holding the device, the running configuration is read, then each precondition through the read engine (the port err-disabled by the cause now, no errdisable recovery for the cause, the cause cleared), else nothing is sent; then interface, shutdown and no shutdown, never saved; verify reads the port every 3 seconds until connected, up to 55, and no new err-disable 10 seconds later, then the port's configuration must equal the one before, line for line (the whole running configuration where the check cannot be scoped to the port); anything else is rolled back by the pipeline; the receipt and the run are recorded and the engineer told the offending MAC, the port, the time and the cause.](diagrams/errdisable-recover.svg)
 
 ## How the problem is named {#problem}
 
@@ -96,8 +96,9 @@ equals the one before. Only a verified person approves it.
 6. **Verify** (`verify`), recorded as its own step with its own seconds, so the run's card
    says how long verify took. The deploy's own verify first: the port coming up is the plan's
    intended effect, and any other interface going down is not. Then the plan's reads: `show
-   interfaces status` every 3 seconds until the port reads connected, for up to 30 seconds,
-   then **"Then re-checks for 10 s: does it trip again?"**, the err-disabled view once more
+   interfaces status` every 3 seconds until the port reads connected, for up to 55 seconds
+   (2.5 times the longest measured: 26 recoveries on the lab's switches connected within
+   about 22 seconds), then **"Then re-checks for 10 s: does it trip again?"**, the err-disabled view once more
    after 10 seconds. Err-disabled again by its own cause is the run's own outcome, **tripped
    again**, never a verify failure: "The device with MAC <mac> is still connected to <device>
    <port>. Port left err-disabled; nothing more sent." (for BPDU guard, "The device sending

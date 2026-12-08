@@ -82,6 +82,43 @@ class TestTheSchema:
 
 # ── A one-step plan: the DHCP reservation ───────────────────────────────────────────────────
 
+class TestTheRunsMark:
+    """C4106: a run holds its mark (`heal.interrupted.Mark`, `plan_engine.mark_id`) across
+    processes from before its record is written until after its end is, so a record left
+    ``running`` by a process that ended reads as stopped (`detect._plan_word`); a clean end
+    leaves no mark."""
+
+    def test_the_mark_is_held_while_it_runs_and_gone_after(self, kea, monkeypatch):
+        """Read from inside the plan's step (the reservation's apply, `kea`'s stand-in for
+        Kea's own): every plan mark in the network's folder, by name and state."""
+        import os
+
+        from modules.heal import interrupted
+        seen = []
+        real_apply = D.apply
+
+        def watched(*a, **kw):
+            folder = os.path.dirname(interrupted.path("Default", "plan-probe"))
+            names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+            seen.extend((name[:-len(".lock")], interrupted.mark_state(
+                "Default", name[:-len(".lock")])[0])
+                for name in names if name.startswith("plan-"))
+            return real_apply(*a, **kw)
+        monkeypatch.setattr(D, "apply", watched)
+        got = approve("dhcp-reservation", RES)
+        assert got["outcome"] == "done", got.get("why")
+        assert seen == [(E.mark_id(got["id"]), "held")], seen
+        assert interrupted.mark_state("Default", E.mark_id(got["id"])) == ("none", {})
+
+    def test_a_mark_that_cannot_be_taken_never_stops_the_run(self, kea, monkeypatch):
+        from modules.heal import interrupted
+
+        def refuse(self):
+            raise OSError("the heal folder is read-only")
+        monkeypatch.setattr(interrupted.Mark, "acquire", refuse)
+        assert approve("dhcp-reservation", RES)["outcome"] == "done"
+
+
 class TestTheReservationPlan:
     def test_its_preview_is_the_reservations_own_and_writes_nothing(self, kea):
         got = E.preview("Default", "dhcp-reservation", RES)

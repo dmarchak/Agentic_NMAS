@@ -512,6 +512,8 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
     if not new and not again:
         return _counts()
     ctx, counts, out = _Context(now), _counts(), []
+    rule_by_uid = {r.get("uid"): r for r in (value or {}).get("rules") or []
+                   if isinstance(r, dict) and r.get("uid")}
     allowed = _store_networks(store, "grafana-alerts")
     held, redone, withheld = {}, {}, set()
     for key, inst, is_again in new + again:
@@ -596,6 +598,15 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
                 "rule": inst.get("rule") or "", "interface": iface}
         if placed_at:
             base["address"] = placed_at
+        if inst.get("device_from") == "line":
+            # A rule that reads the device's log lines (its device taken from the message,
+            # `grafana_alerts.device_source`): the window it read when it started firing, so
+            # a port's fix can tell its own line's alert from another cause's (C4080,
+            # `errdisable.beyond_port`).
+            rule = rule_by_uid.get(inst.get("rule_uid")) or {}
+            base["reads_lines"] = {
+                "window_s": int(rule.get("query_window_seconds") or 0),
+                "interval_s": int(rule.get("interval_seconds") or 0)}
         if labels.get("nmas") == "telemetry" and labels.get("subscription"):
             # A lost telemetry stream (scripts/nmas-telemetry-rules' labels): its subscription,
             # and how long its alert takes to see a stopped stream, for the stream runbook

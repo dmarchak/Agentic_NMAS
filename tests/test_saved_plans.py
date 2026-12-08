@@ -676,8 +676,20 @@ class TestUnderSelfHealingsMode:
                                   "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
                                   "source": "grafana-alerts",
                                   "rule": "Critical syslog received",
+                                  "reads_lines": {"window_s": 600, "interval_s": 60},
                                   "words": "the alert Critical syslog received fired on s1"},
                       now=now)["incident"]
+        # Its own evidence, as the classifier keeps it: the port's err-disable line 5 s before
+        # the syslog alert that read it (C4080: an alert naming no port is the fixed port's
+        # own only when it fired on that port's line).
+        from modules.heal import errdisable as E
+
+        def classified(doc):
+            inc = next(i for i in doc["incidents"] if i["id"] == iid)
+            inc[E.FIELD] = {"state": "classified", "port": "GigabitEthernet0/2",
+                            "short": "Gi0/2", "cause": "bpduguard", "epoch": now - 5,
+                            "lines": []}
+        I._mutate(NET, classified)
         jobs = []
         real_start = capture_job.start
 

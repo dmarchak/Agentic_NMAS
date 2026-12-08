@@ -504,9 +504,10 @@ PLAN_BOUNDS = {
     # G7's recovery (C3712), carried from its own verify unchanged.
     "errdisable-poll": _b(3, "how often the recovered port's status is read", "reasoned"),
     "errdisable-connect": _b(
-        30, "an access link comes up within seconds of no shutdown, so 30 s bounds it with "
-            "room; reasoned, not measured: the first live run keeps took_s on its "
-            "verify step and measures it", "reasoned"),
+        55, "measured 2026-12-08 on Mercury's host, its run records (C3741): 26 recoveries "
+            "verified, each verify step 13.2 to 32.0 s with its 10 s quiet wait inside, so a "
+            "port connected in at most about 22 s after no shutdown; 2.5 times that is 55 s",
+        "measured"),
     # The lost stream's ladder, rung 3 (the operator, 2026-11-16; telemetry-stack-restart).
     "telemetry-poll": _b(5, "how often the receivers and the collector's session are read: "
                             "the re-subscribe's direct poll (resubscribe.DIRECT_POLL_S)",

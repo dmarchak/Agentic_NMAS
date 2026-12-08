@@ -55,6 +55,9 @@ def host(monkeypatch, tmp_path):
     os.makedirs(os.path.join(repo, "host_vars"), exist_ok=True)
     settings = {"nsot_git_author_name": "NMAS", "nsot_git_author_email": "nmas@localhost"}
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(list_dir))
+    # The path a reader resolves without creating it (`config.list_data_path`) is the same
+    # folder, as on the host: a plan run's mark is kept there (C4106).
+    monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
     monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Lab")
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda ctx: None)
     monkeypatch.setattr("modules.settings_schema.get_setting",

@@ -2124,6 +2124,44 @@ def run(network: str, plan, params, confirmed: str, *, actor: str, actor_verifie
         log.info("plan engine: %s on %s: %s %s", actor, network, rec["plan"], outcome)
         return rec
 
+    mark = _hold_mark(network, rec["id"], actor)
+    try:
+        return _run_marked(network, plan, params, confirmed, rec, step, finish, actor=actor,
+                           actor_verified=actor_verified, person=person)
+    finally:
+        if mark is not None:
+            try:
+                mark.release()
+            except OSError as exc:                    # the run's record is written already
+                log.warning("plan engine: run %s on %s: its mark could not be released: %s",
+                            rec["id"], network, exc)
+
+
+def mark_id(run_id: str) -> str:
+    """The name of a plan run's mark (`heal.interrupted.Mark`): held by the process running
+    it from before its record is first written until after its end is (C4106)."""
+    return f"plan-{run_id}"
+
+
+def _hold_mark(network: str, run_id: str, actor: str):
+    """Take run *run_id*'s mark for this process (C4106: a record left ``running`` by a
+    process that ended is read as stopped, `detect._plan_word`), or ``None`` when it cannot be
+    taken: the run goes on, said, and its record is then read as running until it ends, as
+    before the mark."""
+    from modules.heal import interrupted
+
+    try:
+        return interrupted.Mark(network, mark_id(run_id), by=actor).acquire()
+    except Exception as exc:                          # noqa: BLE001 (said; the run goes on)
+        log.warning("plan engine: run %s on %s holds no mark (%s): were its process to end "
+                    "mid-run, its record would read running", run_id, network, exc)
+        return None
+
+
+def _run_marked(network, plan, params, confirmed, rec, step, finish, *, actor,
+                actor_verified, person) -> dict:
+    """`run`'s body while its mark is held: `_run`, its incident's close on a verified end,
+    and the record of a run that raised. Never raises."""
     try:
         got = _run(network, plan, params, confirmed, rec, step, finish, actor=actor,
                    actor_verified=actor_verified, person=person)

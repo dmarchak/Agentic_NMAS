@@ -438,7 +438,8 @@ class TestThePreview:
         assert p["program"] == [f"interface {PORT}", " shutdown", " no shutdown"]
         d = p["drawn"]
         assert d["hash"] == p["hash"] and d["template"] == KEY and "line for line" in d["net_zero"]
-        assert [v.get("within") for v in d["verify"]] == [30, None]
+        # `waits` "errdisable-connect": 2.5 times the longest of 26 measured recoveries (C3741).
+        assert [v.get("within") for v in d["verify"]] == [55, None]
         assert d["verify"][1]["after"] == 10
         assert lab["sw"].reads == [] and lab["sw"].sessions == 0
         other = CP.preview(NET, KEY, dict(VALUES, cause="psecure-violation"), sources=Model())

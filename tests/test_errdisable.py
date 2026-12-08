@@ -824,6 +824,25 @@ def _standing(incident_id: str) -> None:
     incidents._mutate(NET, change)
 
 
+def syslog(at: float = AT + 10, window: int = 600, interval: int = 60) -> dict:
+    """The "Critical syslog received" alert as `triggers.from_alerts` records it on the host:
+    no interface, and the window its rule reads the device's lines over (C4080; measured
+    2026-12-08: window 600 s, evaluated every 60 s, each started 3 to 59 s after its port's
+    line)."""
+    from modules.heal import incidents
+    rule = "Critical syslog received"
+    return incidents.sight(NET, "s1", {
+        "kind": "alert", "key": f"alert:{rule}:{at:.0f}", "epoch": at, "at": E._iso(at),
+        "source": "grafana-alerts", "rule": rule, "interface": "",
+        "words": f"the alert {rule} fired on s1",
+        "reads_lines": {"window_s": window, "interval_s": interval}}, now=at)
+
+
+def _classified() -> None:
+    """The incident classified from its own lines: Gi1/0 err-disabled by BPDU guard."""
+    E.reclassify_step(NET, sources=Src(), now=AT + 600)
+
+
 class TestOnePortsFixClosesOnlyItsPort:
     """Incidents are one per device; a saved script's verified run recovers one port. An
     incident holding another port's symptom is not healed by it, so it stays standing."""
@@ -871,16 +890,44 @@ class TestOnePortsFixClosesOnlyItsPort:
 
     def test_an_approved_plan_s_port_fix_closes_an_incident_of_that_port_alone(
             self, store, monkeypatch):
-        iid = opened("Critical syslog received")["incident"]
+        iid = syslog()["incident"]
         opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        _classified()
         _standing(iid)
         got, inc = self.plan_close(iid, monkeypatch)
         assert inc["state"] == "closed" and got, (got, inc.get("state"))
         assert inc["fixed"]["run"] == "run-00000002", inc.get("fixed")
 
-    def test_a_verified_port_fix_closes_an_incident_of_that_port_alone(self, store):
-        iid = opened("Critical syslog received")["incident"]
+    def test_an_interface_less_alert_of_another_cause_keeps_the_incident_standing(
+            self, store, monkeypatch):
+        """C4080: an alert naming no port is the port's own only when its rule reads the
+        device's lines and it fired on the port's line; a BGP session's alert is neither, so
+        the port's fix leaves the incident standing on it."""
+        iid = syslog()["incident"]
         opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        opened("BGP session down", at=AT + 30)
+        _classified()
+        _standing(iid)
+        got, inc = self.plan_close(iid, monkeypatch)
+        assert got == {} and inc["state"] == "standing", (got, inc.get("closed"))
+
+    def test_a_line_alert_started_past_its_window_is_not_the_port_s(self, store, monkeypatch):
+        """C4080: a line alert that started later than its own window and one evaluation
+        after every line of the port (here a rule reading 10 s, evaluated every 5 s, started
+        48 s after the port's last line, before the fix ran at AT + 60) fired on some other
+        line."""
+        iid = syslog()["incident"]
+        opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        assert syslog(at=AT + 50, window=10, interval=5)["incident"] == iid
+        _classified()
+        _standing(iid)
+        got, inc = self.plan_close(iid, monkeypatch)
+        assert got == {} and inc["state"] == "standing", (got, inc.get("closed"))
+
+    def test_a_verified_port_fix_closes_an_incident_of_that_port_alone(self, store):
+        iid = syslog()["incident"]
+        opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        _classified()
         _standing(iid)
         got, inc = self.close(iid)
         assert inc["state"] == "closed" and got, (got, inc.get("state"))
@@ -892,8 +939,9 @@ class TestOnePortsFixClosesOnlyItsPort:
         run closes a watching one (`detect.close_verified`, ``also_watching``): the review of
         the device-write fixes, "1e49b3a9 and d1ee447f together"."""
         from modules.heal import incidents
-        iid = opened("Critical syslog received")["incident"]
+        iid = syslog()["incident"]
         opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        _classified()
         assert next(i for i in incidents.read(NET)["incidents"]
                     if i["id"] == iid)["state"] == "watching"
         got, inc = self.close(iid)

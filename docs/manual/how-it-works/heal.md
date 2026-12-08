@@ -49,7 +49,9 @@ incident every 30 seconds, and at once when a trigger arrives. One pass, per net
      ends, and this pass ends any it missed. Only a run this incident's own troubleshooting
      started counts (a run on the same device that names no incident may have fixed another
      port), only a plan that ran to its end, whatever kind of step passed (one stopped at a
-     later step fixed nothing, even when an earlier re-subscribe or saved action verified), and
+     later step fixed nothing, even when an earlier re-subscribe or saved action verified; one
+     cut off mid-run by a restart or an update counts as stopped, and no longer holds a
+     person's own run of the same kind in this incident from closing it), and
      only a run that sent and verified (one whose precondition found nothing to do sent
      nothing). A trigger after that check (the err-disable again, the alert fired again) is the
      problem back: the incident stands on it. Its alert still firing 5 minutes after the check
@@ -57,7 +59,8 @@ incident every 30 seconds, and at once when a trigger arrives. One pass, per net
      after a verified fix", until the alert resolves.
    - **A saved fix's verified run** closes its incident Fixed the same way, standing or still
      watching. A run that fixed one port closes nothing while the incident holds anything else
-     (another port's events, another kind of trigger, a device attached): it stands on those,
+     (another port's events, another kind of trigger, a device attached, an alert naming no
+     port that did not fire on that port's own log line): it stands on those,
      and the incident ends once they are gone.
    - **Otherwise its symptoms** are read again from the readers' stored values: every one gone
      ends it at once, "cleared by itself at HH:MM UTC, nothing to do", and its item leaves

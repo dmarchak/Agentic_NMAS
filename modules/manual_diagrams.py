@@ -1713,7 +1713,7 @@ def errdisable_recover():
         "running configuration is read, then each precondition through the read engine (the "
         "port err-disabled by the cause now, no errdisable recovery for the cause, the cause "
         "cleared), else nothing is sent; then interface, shutdown and no shutdown, never "
-        "saved; verify reads the port every 3 seconds until connected, up to 30, and no new "
+        "saved; verify reads the port every 3 seconds until connected, up to 55, and no new "
         "err-disable 10 seconds later, then the port's configuration must equal the one "
         "before, line for line (the whole running configuration where the check cannot be "
         "scoped to the port); anything else is rolled back by the pipeline; the receipt and "
@@ -1729,7 +1729,7 @@ def errdisable_recover():
             (176, "read", 3, "Read before", "running configuration"),
             (212, "read", 4, "Preconditions", "err-disabled; cleared"),
             (248, "send", 5, "shutdown, no shutdown", "config mode, one port"),
-            (284, "read", 6, "Connected within 30 s", "read every 3 s"),
+            (284, "read", 6, "Connected within 55 s", "read every 3 s"),
             (320, "clock", 7, "Net zero", "the port's lines, unchanged"),
             (356, None, 8, "Roll back if not", "the pipeline's rollback"),
         ]),

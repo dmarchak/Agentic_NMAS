@@ -346,6 +346,24 @@ class TestAlerts:
         assert (inc["device"], inc["cause"]) == ("core-b", "symptom")
         assert "NMAS heartbeat missing fired on core-b" in inc["triggers"][0]["words"]
 
+    def test_a_log_line_rule_s_trigger_carries_the_window_it_read(self, world):
+        """C4080: a rule whose device is taken from the log message reads the device's lines;
+        its trigger keeps the window it read (the rule's query window and evaluation interval,
+        the reader's rule record), so a port's fix can tell its own line's alert from another
+        cause's (`errdisable.port_own`). A rule reading no lines carries none."""
+        rules = [{"uid": "u1", "title": "Critical syslog received",
+                  "query_window_seconds": 600, "interval_seconds": 60},
+                 {"uid": "u2", "title": "BGP session down", "query_window_seconds": 300,
+                  "interval_seconds": 60}]
+        T.from_alerts("grafana-alerts", {"rules": rules, "instances": [
+            alert(rule="Critical syslog received", device_from="line")]}, now=T0)
+        (inc,) = stored()
+        assert inc["triggers"][0]["reads_lines"] == {"window_s": 600, "interval_s": 60}
+        T.from_alerts("grafana-alerts", {"rules": rules, "instances": [
+            alert(rule_uid="u2", rule="BGP session down")]}, now=T0)
+        assert [t.get("reads_lines") for i in stored() for t in i["triggers"]] == [
+            {"window_s": 600, "interval_s": 60}, None]
+
     def test_a_lost_streams_trigger_carries_its_subscription(self, world):
         """C2828: the stream runbook reads which subscription was lost, and how long its alert
         takes to see one, from the trigger (the generator's labels)."""

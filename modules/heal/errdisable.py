@@ -92,9 +92,11 @@ ERRDISABLE_LOOKBACK_S = 86400
 #: The re-trip's last words (the operator, 2026-11-16): no retry and no rollback follow it.
 RETRIP_TAIL = "Port left err-disabled; nothing more sent."
 #: How far before an incident's opening its device's lines are read: the alert's onset lags its
-#: line by Grafana's evaluation (60 s) and its pending period. Reasoned, not measured: 300 s is
-#: 2.5 times those two at 60 s each; the trial reads the lag from the record.
-LOOKBACK_S = 300
+#: line by Grafana's evaluation. Measured 2026-12-08 on the NMAS host (C3807): Default's 32
+#: err-disable incidents' "Critical syslog received" started 3 to 59 s after the port's latest
+#: line (an incident opens on its earliest trigger, so its opening lags no more); 2.5 times
+#: 59 s is about 150 s.
+LOOKBACK_S = 150
 #: A classification attempt that found nothing is tried again after this, or when the incident
 #: takes a new trigger: one Loki read per incident per ten minutes at most.
 RECHECK_S = 600
@@ -539,18 +541,62 @@ def _alert_ports(inc: dict) -> list:
             if isinstance(t, dict) and t.get("kind") in PORT_TRIGGERS and t.get("interface")]
 
 
+def _port_line_epochs(inc: dict, port: str) -> list:
+    """When *port*'s own lines reached Mercury (their receive times): the incident's own
+    err-disable triggers naming *port* (`triggers.ERRDISABLE_KIND`, sighted from the line),
+    and the lines its classification of *port* stands on; ``[]`` when it holds neither."""
+    from modules.heal.triggers import _epoch
+
+    got = [float(t.get("epoch") or 0) for t in (inc or {}).get("triggers") or []
+           if isinstance(t, dict) and t.get("kind") == "errdisable"
+           and same_port(t.get("interface") or "", port)]
+    c = of_record(inc)
+    if c.get("state") == "classified" and same_port(c.get("port") or "", port):
+        got += [float(c.get("epoch") or 0)] + [
+            _epoch(ln.get("at")) or 0.0 for ln in c.get("lines") or [] if isinstance(ln, dict)]
+    return [e for e in got if e]
+
+
+def port_own(t: dict, port: str, line_epochs) -> bool:
+    """Whether trigger *t* is port *port*'s own event (C4080): a port event (`PORT_TRIGGERS`)
+    naming *port*; or an alert naming no interface whose rule reads the device's log lines
+    (``reads_lines``, `triggers.from_alerts`) and started within the window it read
+    (its query window plus one evaluation interval) after one of *port*'s own lines
+    (*line_epochs*, `_port_line_epochs`): the line the alert fired on is the port's. Measured
+    2026-12-08 on the host: Default's 32 err-disable incidents holding an interface-less
+    alert, every one "Critical syslog received" (window 600 s, evaluated every 60 s), each
+    started 3 to 59 s after its port's latest line. Any other alert naming no interface (a
+    BGP session down, a rule reading no lines, or one recorded before ``reads_lines``) is
+    not the port's, so a fix on the port never closes it."""
+    if t.get("kind") not in PORT_TRIGGERS:
+        return False
+    if t.get("interface"):
+        return same_port(t["interface"], port)
+    reads = t.get("reads_lines")
+    if t.get("kind") != "alert" or not isinstance(reads, dict):
+        return False
+    window = float(reads.get("window_s") or 0)
+    if window <= 0:
+        return False
+    span = window + float(reads.get("interval_s") or 0)
+    at = float(t.get("epoch") or 0)
+    return bool(at) and any(0 <= at - e <= span for e in line_epochs or ())
+
+
 def beyond_port(inc: dict, port: str) -> list:
     """What incident *inc* holds besides port *port*'s own events, as words: each judged
-    trigger (`decide.judged_triggers`) that is no port event (`PORT_TRIGGERS`) or names another
-    port, and each attached member's device; ``[]`` when it holds only *port*'s. A fix verified
-    on *port* heals none of them, so it never closes the incident while one is there (the
-    correctness review's G3 M3, 2026-11-18: its Gi1/0 recovered, Gi2/0's cable still out)."""
+    trigger (`decide.judged_triggers`) that is not *port*'s own (`port_own`: no port event,
+    another port's, or an alert naming no interface that is not its line's), and each attached
+    member's device; ``[]`` when it holds only *port*'s. A fix verified on *port* heals none of
+    them, so it never closes the incident while one is there (the correctness review's G3 M3,
+    2026-11-18: its Gi1/0 recovered, Gi2/0's cable still out; C4080: an interface-less BGP
+    session down beside it)."""
     from modules.heal import decide
 
+    lines = _port_line_epochs(inc, port)
     left = [t.get("words") or t.get("key") or t.get("kind") or "a trigger"
             for t in decide.judged_triggers(inc) if isinstance(t, dict)
-            and (t.get("kind") not in PORT_TRIGGERS
-                 or (t.get("interface") and not same_port(t["interface"], port)))]
+            and not port_own(t, port, lines)]
     return left + [f"{m.get('device')}, attached" for m in inc.get("attached") or []]
 
 
