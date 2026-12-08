@@ -1602,8 +1602,11 @@ class TestTheCommitLandsInTheListTheDeployStartedIn:
 
         # THE EVENT: verify is where the 45-90s settle windows are spent, and
         # where the operator has time to click another list.
+        # Verify passes on r1: a device whose verify did not pass has its save held and
+        # records no golden (C3568), so the commit this test follows needs a verified device.
         def _verify_while_the_operator_switches(ctx):
             active["list"] = "branch"
+            ctx.verify_result[self.IP] = {"ok": True}
         monkeypatch.setattr(P, "_stage_verify", _verify_while_the_operator_switches)
 
         P.PipelineRunner(self._ctx("campus", lambda _s: None)).run()

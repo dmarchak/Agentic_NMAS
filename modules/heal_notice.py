@@ -796,7 +796,9 @@ def run_fixit(network: str, *, now: float = None, starter=None) -> dict:
                                      failure={k: f[k] for k in ("kind", "id", "outcome",
                                                                 "at")},
                                      busy_s=bound,
-                                     basis=_refusal_basis(network, inc, state, which, words))
+                                     basis=_refusal_basis(network, inc, state, which, words),
+                                     # C3891: every failure new now, one investigation.
+                                     also=[g["key"] for g in new[1:]])
         except Exception as exc:                      # said; the next pass reads it again
             out["failed"].append(f"{iid}: {type(exc).__name__}: {exc}")
             continue
@@ -1063,7 +1065,8 @@ def start_catch_up(network: str, ticked, *, actor: str, verified: str, now: floa
                                      by=actor, verified=verified, now=at,
                                      failure={k: f[k] for k in ("kind", "id", "outcome", "at")},
                                      busy_s=bound,
-                                     basis=_refusal_basis(network, inc, state, which, words))
+                                     basis=_refusal_basis(network, inc, state, which, words),
+                                     also=item.get("also") or ())
             except Exception as exc:                      # noqa: BLE001 (said in the answer)
                 _settle_planned(hold)
                 out["failed"].append({"id": iid, "why": f"{type(exc).__name__}: {exc}"})

@@ -633,6 +633,17 @@ def _close_on_fix(network, inc, trig, now, by, *, also_watching: bool = False) -
         # A trigger after the fix's check (an err-disable again, a re-fired alert) is the
         # problem back, not the fix's: the incident stands on it.
         return {}
+    if fix.get("interface"):
+        # C4017: a run that fixed one port heals none of what else the incident holds
+        # (another port's trigger, a trigger of another kind, an attached member), as a saved
+        # script's close asks (`saved_plans.close_fixed`): it stands on them, and the detect
+        # pass ends it once they are gone.
+        from modules.heal import errdisable
+        left = errdisable.beyond_port(inc, fix["interface"])
+        if left:
+            log.info("heal: %s's %s is not closed on run %s's verify on %s: it holds %s",
+                     network, inc["id"], fix["run"], fix["interface"], "; ".join(left))
+            return {}
     when = time.strftime("%H:%M", time.gmtime(fix["epoch"]))
     d = decide.end_standing(
         network, inc["id"],
@@ -760,8 +771,9 @@ def _its_plan_end(network: str, rec: dict) -> tuple:
 
 def verified_fix(network: str, inc: dict) -> dict:
     """The fix a person approved and ran in incident *inc* that passed its own device check:
-    ``{"run", "attempt", "operation", "device", "epoch", "at"}`` (*epoch* and *at* when its run
-    finished, after its verify), or ``{}``. Read from the runners' own records
+    ``{"run", "attempt", "operation", "device", "epoch", "at", "interface"?}`` (*epoch* and *at*
+    when its run finished, after its verify; *interface* the port its parameters name, C4017),
+    or ``{}``. Read from the runners' own records
     (`nsot.run_links.linked_runs`, the attempts' one home), never the fix-it record, which holds
     the AI's proposals (docs/HEAL_TO_INTENT.md section 12; the operator's ruling of 2026-11-23):
     its newest run, named by the incident's record (``record``), whose own record says its
@@ -792,8 +804,12 @@ def verified_fix(network: str, inc: dict) -> dict:
         return {}
     if not _plan_ran_to_its_end(network, run_id):
         return {}
+    params = rec.get("params") if isinstance(rec.get("params"), dict) else {}
     return {"run": run_id, "attempt": len(got["runs"]), "operation": rec["key"],
-            "device": rec.get("device") or device, "epoch": finished, "at": _iso(finished)}
+            "device": rec.get("device") or device, "epoch": finished, "at": _iso(finished),
+            # The port the run fixed, when it names one (C4017): the close asks what else
+            # the incident holds, as a saved script's does.
+            **({"interface": str(params["interface"])} if params.get("interface") else {})}
 
 
 def watching_networks() -> list:

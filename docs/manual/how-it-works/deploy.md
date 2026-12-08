@@ -272,8 +272,9 @@ the run ends. Its stages, in the order the code declares them:
 10. `save_golden`. Read: `post_snapshot`'s running configuration. Sent: nothing. Recorded: the
    capture, staged in `.nsot/staging/post_deploy/` and handed to the batch, which commits once
    for every device (see [What is recorded](#what-is-recorded)). It runs when verify did not
-   fail, including when verify did not pass, and records nothing for a device rolled back or
-   with no post-change read.
+   fail, and records nothing for a device rolled back, with no post-change read, or whose
+   save to startup was held because verify did not pass: that device's saved config stays the
+   last verified one, so it never holds a line verify refused.
 11. `audit_log`. Read: the run's results. Sent: nothing. Recorded: a JSON entry,
     `pipeline_audit/tpl-<device>.json` in the data directory: stages, push results, the
     snapshot counts, verify and whether a rollback ran, without the program. It is written

@@ -64,6 +64,45 @@ class TestTheRestart:
             "its start is keyed to the record: never twice"
         assert not [i for i in auto.catch_up(T.NET)["items"] if i["id"] == iid]
 
+    def test_two_gaps_available_at_once_start_one_investigation_taking_both(self, s1,
+                                                                            monkeypatch):
+        """C3891: r7's two capability failures, each new at the turn-on, paid for two
+        investigations, the second started by the automatic pass once the first ended. The
+        failures new at one moment start ONE, which takes every one of their keys; a refusal
+        takes none (C3872)."""
+        from modules.fixit import auto
+        from modules.fixit import incident as F
+        iid, inc = s1
+
+        class Gap2:
+            what = "clear the port's BPDU guard counter after the recovery"
+            evidence_refs = ["logs:1"]
+
+        class Answer2:
+            gap = Gap2()
+
+        before = {k: v for k, v in catalog.capabilities().items() if k != "errdisable-recover"}
+        with monkeypatch.context() as m:
+            m.setattr(missing, "capabilities", lambda: before)
+            rows = missing.wanted(Answer2(), [], feature="fixit_troubleshoot", network=T.NET,
+                                  about=("incident", iid), condition="err_disabled")
+        assert missing.record(rows)["recorded"] == 1
+        keys = sorted(f["key"] for f in auto.capability_failures(T.NET, inc))
+        assert len(keys) == 2
+        (item,) = [i for i in auto.catch_up(T.NET)["items"] if i["id"] == iid]
+        assert sorted([item["failure"]["key"]] + item["also"]) == keys
+        # A refusal takes neither: both are listed again.
+        assert F.claim_start(inc, item["failure"]["key"], trigger="auto", state="capped",
+                             which="day", also=item["also"]) is not None
+        assert auto.taken(inc) == set()
+        line = F.claim_start(inc, item["failure"]["key"], trigger="auto", state="started",
+                             also=item["also"])
+        assert line is not None and line["also"] == item["also"]
+        assert auto.taken(inc) == set(keys)
+        assert F.claim_start(inc, item["also"][0], trigger="auto", state="started") is None, \
+            "the failure taken beside the first never starts a second investigation"
+        assert not [i for i in auto.catch_up(T.NET)["items"] if i["id"] == iid]
+
     def test_nothing_restarts_while_the_step_is_still_missing(self, s1, monkeypatch):
         from modules.fixit import auto
         _iid, inc = s1

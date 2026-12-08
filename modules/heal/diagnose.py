@@ -1284,7 +1284,9 @@ def _r_passive(rule, ctx):
 def _r_one_way(rule, ctx):
     if len(ctx.ends) < 2:
         return [], ""
-    hits, up = [], 0
+    # C2843: each family read at both ends is up there or not; the adjacency is ruled up only
+    # when every family read is, so a dual-stack link with one family down never reads as up.
+    hits, up, down = [], [], []
     for fam, kind, key in (("OSPF", "ospf_neighbor", "ospf"),
                            ("OSPFv3", "ospfv3_neighbor", "ospfv3")):
         a, b = ctx.ends
@@ -1295,8 +1297,9 @@ def _r_one_way(rule, ctx):
             continue
         ra, rb = _neighbour_rows(ctx, a, b, kind), _neighbour_rows(ctx, b, a, kind)
         if (any(r["state"] in _UP for r in ra) and any(r["state"] in _UP for r in rb)):
-            up += 1
+            up.append(fam)
             continue
+        down.append(fam)
         for e, far, mine, theirs in ((a, b, ra, rb), (b, a, rb, ra)):
             if any(r["state"] == "INIT" for r in mine) and not theirs:
                 hits.append(finding(rule, f"{fam} is one-way: {e['host']} hears {far['host']} "
@@ -1310,7 +1313,10 @@ def _r_one_way(rule, ctx):
                                     agree=2, rule_out="both ends listing each other",
                                     todo=f"Read {far['host']}'s OSPF interface and any access "
                                          "list bound on the link"))
-    return hits, ("the adjacency is up now at both ends" if up and not hits else "")
+    # A family read and not up rules nothing out: its words are the symptom gone for C2825's
+    # clear (`auto_diagnose.symptom_gone`), which a dual-stack link half down must never read.
+    return hits, ("the adjacency is up now at both ends" if up and not down and not hits
+                  else "")
 
 
 def _r_ospf_one_neighbour(rule, ctx):

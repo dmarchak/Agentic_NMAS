@@ -116,6 +116,32 @@ class TestOncePerFailure:
         assert (line["start"], line["trigger"], line["state"]) == (key, "auto", "started")
         assert "by" not in line, "no person on an automatic start"
 
+    def test_two_failures_new_at_one_pass_start_one_investigation_taking_both(
+            self, ai, clock, monkeypatch):
+        """C3891: an incident's failures new at one pass start ONE investigation, its start
+        taking every one of their keys (``also``); once it ends, the second never starts
+        another on the same evidence (r7 paid for two: a capability failure's time is
+        always the pass's own)."""
+        from modules.fixit import auto
+        turn_on(DETECTED - 600)
+        iid = plant()
+
+        def capability(network, inc, now=None):
+            at = NOW if now is None else now
+            return [{"key": "capability:0000000000000001", "kind": "capability",
+                     "id": "0000000000000001", "incident": inc.id, "device": inc.device,
+                     "outcome": "available", "epoch": at, "at": iso(at), "now": ["x"],
+                     "wanted": "a step"}]
+        monkeypatch.setattr(auto, "capability_failures", capability)
+        got, started = run()
+        key = f"decision:{iid}"
+        assert got["started"] == [key] and len(started) == 1
+        (line,) = F.starts(incident(iid))["starts"]
+        assert line["also"] == ["capability:0000000000000001"]
+        F.record_proposal(incident(iid), "mercury", words="the investigation's answer")
+        got, again = run(NOW + 30)
+        assert got["started"] == [] and again == [], "the second failure started another"
+
     def test_two_takers_of_one_key_take_it_once(self, ai):
         iid = plant()
         inc = incident(iid)

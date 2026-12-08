@@ -1260,6 +1260,19 @@ class TestOnlyThisIncidentsFixClosesIt:
         got = detect.verified_fix(NET, heal_inc)
         assert got["run"] == rec["id"], got
 
+    def test_a_run_naming_a_port_says_which_port_it_fixed(self, lab, monkeypatch):
+        """C4017: the close asks what else the incident holds beside the port the run fixed,
+        so the fix carries the run's own port parameter; a run naming none carries none. The
+        one edit to a real run's record: its parameters naming a port."""
+        from modules.heal import detect
+        from modules.nsot import privileged
+        rec = carry(a_run(T0, ok=True), {"incident": ID, "attempt": 1})
+        assert "interface" not in detect.verified_fix(NET, page_stands_in(monkeypatch, inc()))
+        rec["params"] = dict(rec.get("params") or {}, interface="GigabitEthernet2")
+        privileged.record(NET, rec)
+        got = detect.verified_fix(NET, page_stands_in(monkeypatch, inc()))
+        assert got["interface"] == "GigabitEthernet2", got
+
 
 def plan_of(step_run: dict, outcome: str, *, later: str = "refused") -> dict:
     """An incident's plan engine run (`plan_engine.run`'s record, its fields as that writer

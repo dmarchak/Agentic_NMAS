@@ -642,6 +642,23 @@ class TestEachRule:
         assert got["hypotheses"][0]["claim"].startswith("OSPF is one-way: r3 hears r4 (INIT) and "
                                                         "r4 lists no neighbour r3")
 
+    def test_one_family_down_never_rules_the_adjacency_up(self, world):
+        """C2843: OSPF FULL at both ends and OSPFv3 with neither end listing the other is no
+        one-way finding, and the ruled-out list claims no adjacency up: "the adjacency is up
+        now at both ends" is the symptom gone for C2825's clear, which a dual-stack link half
+        down must never read."""
+        from modules.heal import auto_diagnose
+        v3_gone = with_answer("r3", "show ospfv3 neighbor", "",
+                              base=with_answer("r4", "show ospfv3 neighbor", ""))
+        got, _ = diagnose(v3_gone)
+        assert "one_way" not in rules_fired(got), rules_fired(got)
+        assert [r for r in got["ruled_out"] if r.get("rule") == "one_way"] == [], \
+            got["ruled_out"]
+        assert auto_diagnose.symptom_gone(got) == ""
+        both, _ = diagnose()
+        assert "the adjacency is up now at both ends" in [r["check"] for r in
+                                                          both["ruled_out"]], "the control"
+
     def test_ospf_not_full_one_neighbour(self, world):
         # H20 (19.4): the interface's one OSPF neighbour stuck in EXSTART with the link up.
         full = "via interface GigabitEthernet4\n    Neighbor priority is 1, State is FULL"

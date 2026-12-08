@@ -846,6 +846,38 @@ class TestOnePortsFixClosesOnlyItsPort:
         assert inc["state"] == "standing", (got, inc.get("closed"))
         assert got == {}, got
 
+    def plan_close(self, iid, monkeypatch):
+        """An approved plan's verified run on s1's Gi1/0 (`verified_fix`'s answer as its run
+        record gives it, the port its parameter), closed through `detect.close_verified`."""
+        from modules.heal import detect, incidents
+        fix = {"run": "run-00000002", "attempt": 1, "operation": "errdisable-recover",
+               "device": "s1", "epoch": AT + 60, "at": "2026-11-15T00:01:00Z",
+               "interface": "Gi1/0"}
+        monkeypatch.setattr(detect, "verified_fix", lambda network, inc: dict(fix))
+        got = detect.close_verified(NET, iid, by="test", now=AT + 90)
+        inc = next(i for i in incidents.read(NET)["incidents"] if i["id"] == iid)
+        return got, inc
+
+    def test_an_approved_plan_s_port_fix_leaves_another_ports_symptom_standing(
+            self, store, monkeypatch):
+        """C4017: the AI plan's close (`detect._close_on_fix`) closed the whole incident on one
+        verified attempt; it asks what else the incident holds, as a saved script's does."""
+        iid = opened("Critical syslog received")["incident"]
+        opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        opened("Interface down", "GigabitEthernet2/0", at=AT + 25)
+        _standing(iid)
+        got, inc = self.plan_close(iid, monkeypatch)
+        assert got == {} and inc["state"] == "standing", (got, inc.get("closed"))
+
+    def test_an_approved_plan_s_port_fix_closes_an_incident_of_that_port_alone(
+            self, store, monkeypatch):
+        iid = opened("Critical syslog received")["incident"]
+        opened("Interface down", "GigabitEthernet1/0", at=AT + 20)
+        _standing(iid)
+        got, inc = self.plan_close(iid, monkeypatch)
+        assert inc["state"] == "closed" and got, (got, inc.get("state"))
+        assert inc["fixed"]["run"] == "run-00000002", inc.get("fixed")
+
     def test_a_verified_port_fix_closes_an_incident_of_that_port_alone(self, store):
         iid = opened("Critical syslog received")["incident"]
         opened("Interface down", "GigabitEthernet1/0", at=AT + 20)

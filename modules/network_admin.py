@@ -109,7 +109,8 @@ def _git_count(repo_dir: str, *args) -> int:
 def delete_preview(name: str) -> dict:
     """What deleting *name* would remove from every page, and where its data would go; writes
     nothing. ``{"name", "devices", "goldens", "commits", "remote", "busy", "refused",
-    "goes_to", "fingerprint"}``."""
+    "dependents", "kept", "goes_to", "fingerprint"}``; *kept*, what stays in NetBox by design
+    (`KEPT_IN_NETBOX`, C2438), counted in words."""
     from modules import device
     from modules import list_settings as L
     from modules.config import list_data_path
@@ -138,11 +139,36 @@ def delete_preview(name: str) -> dict:
     dependents = lists_depending_on(name)
     out = {"name": name, "devices": devices, "goldens": goldens, "commits": commits,
            "remote": remote, "busy": busy, "refused": busy or _netbox_held(name),
-           "dependents": dependents,
+           "dependents": dependents, "kept": _kept_words(name),
            "goes_to": f"lists_removed/{os.path.basename(folder)}-<the time of the delete>"}
     out["fingerprint"] = _fp(["delete", name, devices, goldens, commits, remote, bool(busy),
-                              dependents])
+                              dependents, out["kept"]])
     return out
+
+
+#: What Mercury records creating in NetBox and never removes, by design, as (one, many) words:
+#: kept in NetBox when its network is deleted, so it never holds the delete, and the preview
+#: says it stays (C2438). A journal entry is its device's record of what self-healing did
+#: (`modules/heal/journal.py`, "Never deleted": no remover walks ``extras/``,
+#: `netbox_client._REMOVAL_ORDER`), so forgetting it puts nothing out of Remove's reach.
+KEPT_IN_NETBOX = {"extras/journal-entries": ("journal entry", "journal entries")}
+
+
+def _kept_words(name: str) -> str:
+    """What *name*'s created-object record holds of `KEPT_IN_NETBOX`, counted in words
+    ("3 journal entries"), or "". A record that cannot be read says nothing here:
+    `_netbox_held` refuses the delete for it."""
+    from modules import netbox_guard
+
+    held, why = netbox_guard.recorded_objects(name)
+    if why:
+        return ""
+    counts = {}
+    for ep, _oid, _label in held:
+        if ep in KEPT_IN_NETBOX:
+            counts[ep] = counts.get(ep, 0) + 1
+    return ", ".join(f"{n} {KEPT_IN_NETBOX[ep][0 if n == 1 else 1]}"
+                     for ep, n in sorted(counts.items()))
 
 
 def _netbox_held(name: str) -> str:
@@ -159,6 +185,8 @@ def _netbox_held(name: str) -> str:
     if why:
         return (f"{why}, so whether {name} still owns NetBox objects is unknown; delete it once "
                 "the record can be read")
+    # C2438: what Mercury never removes stays in NetBox and holds nothing (`KEPT_IN_NETBOX`).
+    held = [h for h in held if h[0] not in KEPT_IN_NETBOX]
     if not held:
         return ""
     from modules.netbox_cascade import CASCADES

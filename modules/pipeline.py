@@ -3161,7 +3161,9 @@ def _stage_save_golden(ctx: PipelineContext) -> None:
     Runs **after verify**, so it never records config that is about to be rolled
     back, and on **partial success**: devices that deployed and verified get
     their golden saved even when siblings failed. Losing a good record because
-    another device failed would be the worst outcome here.
+    another device failed would be the worst outcome here. A device whose save to
+    startup was HELD (verify did not pass, C2701) records none either (C3568): its
+    golden stays the last verified state.
     """
     import os as _os
 
@@ -3190,6 +3192,14 @@ def _stage_save_golden(ctx: PipelineContext) -> None:
 
         if ip in rolled_back or ip in failed_ips:
             skipped.append({"hostname": hostname, "reason": "not deployed successfully"})
+            continue
+        if (ctx.saved_startup.get(ip) or {}).get("held"):
+            # C3568: a change verify did not pass is running but held from startup for a
+            # person's decision (C2701), so its golden stays the last verified state; a
+            # golden recorded here held a line verify refused (an account at another level).
+            skipped.append({"hostname": hostname,
+                            "reason": "verify did not pass, so its save to startup is held "
+                                      "and its saved config stays the last verified one"})
             continue
 
         config = (ctx.post_snapshots.get(ip) or {}).get("running_config", "")

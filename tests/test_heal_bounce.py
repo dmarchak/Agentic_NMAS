@@ -789,6 +789,26 @@ class TestTheRecords:
         assert act_row["action"]["interface"] == GI4 and act_row["action"]["far_device"] == "r4"
         assert act_row["records"]["change_record"]["state"] == "made"
 
+    def test_a_bounce_writes_its_netbox_journal_entry_under_the_policy(self, act_world,
+                                                                       monkeypatch):
+        """C2774 (19.4's "Record"): the bounce writes the device's NetBox journal entry, as a
+        heal does, under the policy; kept in the act row and drawn in History."""
+        from modules.heal import journal
+        calls = []
+
+        def write(network, device, dev, decision, outcome, **kw):
+            calls.append((device, outcome, kw.get("action"), kw.get("approval")))
+            return {"state": "written", "id": 77, "words": "written: NetBox journal entry 77"}
+        monkeypatch.setattr(journal, "write", write)
+        clock = Clock()
+        src = auto_src(FakeRouter(clock), clock)
+        out = B().apply(NET, taken(src), sources=src)
+        assert out["outcome"] == "bounced", out["steps"]
+        assert calls == [("r3", "bounced", "bounce", None)], calls
+        assert out["records"]["journal"]["id"] == 77, out["records"]
+        (e,) = history("r3")
+        assert dict(e["record"])["NetBox journal"] == "written: NetBox journal entry 77"
+
     def test_history_names_the_port_and_draws_it_on_the_far_end_too(self, act_world):
         clock = Clock()
         trans = {"state": "read", "words": "", "transitions": [

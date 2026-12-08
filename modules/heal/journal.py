@@ -1,5 +1,7 @@
 """A heal's NetBox journal entry (board H, part H6; docs/HEAL_TO_INTENT.md section 8, "The
 NetBox journal entry"; C2376): the device's NetBox record says what self-healing did to it.
+Every action writes one too (C2774, 19.4's "Record"): a bounce, a session clear and a dampening
+act, by the same `write`, their outcomes judged by `ACTION_KINDS` and drawn in their own words.
 
 **Through the one write path** (`netbox_client.add_journal_entry`, which posts through
 `_nb_post`): refused unless NetBox writes are allowed (the master switch,
@@ -36,6 +38,19 @@ log = logging.getLogger(__name__)
 #: Each act outcome's journal kind; an outcome absent here sent nothing.
 KINDS = {"healed": "success", "symptom_remains": "warning", "partial": "warning",
          "rolled_back": "danger", "failed": "danger", "interrupted": "danger"}
+#: Each action's outcomes as journal kinds (C2774, 19.4's "Record" for every action): a
+#: bounce, a session clear and a dampening act write their entry as a heal does, by the same
+#: `write`. An outcome absent sent nothing the record should say: a refusal, and a clear the
+#: device rejected. What undid the action (a revert, a repair, a rollback) or left it not done
+#: is ``danger``, as a heal's rollback; a symptom left standing or a read not judged ``warning``.
+ACTION_KINDS = {
+    "bounce": {"bounced": "success", "still_flapping": "warning", "not_formed": "warning",
+               "unverified": "warning", "reverted": "danger", "repaired": "danger",
+               "failed": "danger"},
+    "session_clear": {"cleared": "success", "not_back": "warning", "reset": "warning",
+                      "unverified": "warning"},
+    "dampening": {"dampened": "success", "unverified": "warning", "rolled_back": "danger",
+                  "failed": "danger"}}
 
 #: The comments' first line: the heal (its decision's id), and nothing else on that line.
 HEAL_LINE = "Mercury heal {heal}"
@@ -72,22 +87,26 @@ def netbox_id(network: str, device: str, dev: dict):
 
 
 def comments(network: str, device: str, decision: dict, outcome: str, *, link: str,
-             approval: dict = None) -> str:
+             approval: dict = None, said: dict = None) -> str:
     """The entry's text, in Mercury's words only (the module's docstring). *approval* (H5): a
-    Tier 2 proposal a person approved, named in place of the policy."""
+    Tier 2 proposal a person approved, named in place of the policy. *said*: the outcomes'
+    words, an action's own (C2774), else a heal's (`act.OUTCOME_WORDS`); the program is named
+    only when the decision carries one (a bounce or a clear sends no program)."""
     from modules.heal import act
     from modules.heal.kinds import KIND_WORDS
 
     pol = decision.get("policy") or {}
     kind = decision.get("kind") or ""
+    words = (said if said is not None else act.OUTCOME_WORDS).get(outcome, outcome)
     under = (f"proposed and approved by {approval.get('by')}" if approval else
              f"under the policy {pol.get('fingerprint') or '(none)'} confirmed by "
              f"{pol.get('by') or 'nobody'}")
+    program = (f", program {(decision.get('program_hash') or '')[:12] or '(none)'} "
+               f"({config_line_count(decision.get('program') or [])} line(s))"
+               if said is None or decision.get("program_hash") else "")
     return (HEAL_LINE.format(heal=decision.get("id") or "(none)") + "\n\n"
-            f"Mercury self-healing on {network}: {device} {act.OUTCOME_WORDS.get(outcome, outcome)}"
-            f". The fix: {KIND_WORDS.get(kind, kind) or 'no kind recorded'}, program "
-            f"{(decision.get('program_hash') or '')[:12] or '(none)'} "
-            f"({config_line_count(decision.get('program') or [])} line(s)), {under}. "
+            f"Mercury self-healing on {network}: {device} {words}"
+            f". The fix: {KIND_WORDS.get(kind, kind) or 'no kind recorded'}{program}, {under}. "
             f"Incident {decision.get('incident')}, decision {decision.get('id')}. "
             f"The step log, the receipt and the saved config commit: {link}")
 
@@ -97,15 +116,18 @@ def not_written(words: str) -> dict:
 
 
 def write(network: str, device: str, dev: dict, decision: dict, outcome: str, *,
-          ready=None, nb_id=None, approval: dict = None) -> dict:
+          ready=None, nb_id=None, approval: dict = None, action: str = "",
+          said: dict = None) -> dict:
     """Write the journal entry for one heal: ``{"state": "written"|"not_written"|"failed",
     "id", "words"}``. Never raised. *ready* is `netbox_client._nb_ready` unless given.
     *approval* (H5): an approved Tier 2 proposal is written as the person who approved it,
-    under the authority "heal proposal <decision> approved by <person>"."""
+    under the authority "heal proposal <decision> approved by <person>". *action* (C2774): an
+    action's entry (a key of `ACTION_KINDS`), its outcomes judged by its own kinds and drawn in
+    its own words (*said*, the action's ``OUTCOME_WORDS``)."""
     from modules import netbox_client, netbox_guard
     from modules.notify.message import link_url
 
-    kind = KINDS.get(outcome)
+    kind = (ACTION_KINDS[action] if action else KINDS).get(outcome)
     if kind is None:
         return not_written(f"nothing was sent ({outcome or 'no outcome'}), so {device}'s NetBox "
                            "record has nothing to add")
@@ -133,7 +155,8 @@ def write(network: str, device: str, dev: dict, decision: dict, outcome: str, *,
                                "write has no authority to declare")
         authority = f"heal policy {pol['fingerprint']} confirmed by {by}"
     url, _said = link_url(f"/v2/device/{device}?tab=history")
-    text = comments(network, device, decision, outcome, link=url, approval=approval)
+    text = comments(network, device, decision, outcome, link=url, approval=approval,
+                    said=(said or {}) if action else None)
     try:
         with netbox_guard.list_writer(network, f"the heal journal entry for {device}", by), \
                 netbox_guard.for_list(network, actor=by, authority=authority):
@@ -148,3 +171,17 @@ def write(network: str, device: str, dev: dict, decision: dict, outcome: str, *,
             "heal": decision.get("id") or "",
             "words": (f"written: NetBox journal entry {obj.get('id')} on device {nb}, kind "
                       f"{kind}, under {authority}")}
+
+
+def write_action(network: str, device: str, decision: dict, outcome: str, *, action: str,
+                 said: dict, approval: dict = None, dev: dict = None) -> dict:
+    """An action's journal entry (C2774): `write` for *action* (a key of `ACTION_KINDS`), its
+    outcome in the action's words *said*; what failed in the write said in its result, never
+    raised, so the action's outcome stands whatever the entry did."""
+    try:
+        return write(network, device, dev or {}, decision, outcome, approval=approval,
+                     action=action, said=said)
+    except Exception as exc:                          # noqa: BLE001 (said in the result)
+        log.error("heal: %s's %s journal entry for %s failed: %s", network, action, device, exc)
+        return {"state": "failed", "id": None,
+                "words": f"the write failed: {type(exc).__name__}: {exc}"}

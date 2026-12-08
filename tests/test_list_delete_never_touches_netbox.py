@@ -141,6 +141,69 @@ def test_an_unreadable_record_is_refused_not_read_as_owning_nothing(nb):
     assert r.status_code == 409 and "Branch" in _registry(nb) and nb["netbox"] == []
 
 
+class TestJournalEntriesStayInNetBox:
+    """C2438: a NetBox journal entry self-healing wrote is its device's record and is never
+    deleted (`modules/heal/journal.py`), so it never holds a network's delete, as an object
+    Remove could reach does: the preview counts it and says it stays in NetBox, and the
+    delete forgets it."""
+
+    JOURNAL = [{"id": 501, "name": ""}, {"id": 502, "name": ""}, {"id": 503, "name": ""}]
+
+    def test_journal_entries_alone_delete_the_network_saying_they_stay(self, nb):
+        nb["record"].write_text(json.dumps({"branch": {"extras/journal-entries": self.JOURNAL},
+                                            "default": {}}))
+        _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+        text = re.sub(r"<[^>]+>", " ", pv)
+        assert 'name="typed"' in pv, text
+        assert ("NetBox is not touched: the 3 journal entries Mercury wrote on its devices stay "
+                "in NetBox as each device's record, and Mercury stops tracking them.") in text
+        r, html = _post(nb, "/v2/settings/network/Branch/delete",
+                        {"typed": "Branch", "fingerprint": _fp(pv)})
+        assert r.status_code == 200 and "Branch is deleted:" in html, html
+        assert "Branch" not in _registry(nb) and nb["netbox"] == [], "NetBox never touched"
+        assert "branch" not in json.loads(nb["record"].read_text()), "forgotten with it"
+
+    def test_one_entry_is_said_as_one(self, nb):
+        nb["record"].write_text(json.dumps({"branch": {"extras/journal-entries":
+                                                       self.JOURNAL[:1]}}))
+        _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+        assert ("the 1 journal entry Mercury wrote on its devices stays in NetBox as each "
+                "device's record, and Mercury stops tracking it.") in re.sub(r"\s+", " ", pv)
+        r, _html = _post(nb, "/v2/settings/network/Branch/delete",
+                         {"typed": "Branch", "fingerprint": _fp(pv)})
+        assert "Branch" not in _registry(nb) and nb["netbox"] == [], r.status_code
+
+    def test_another_recorded_object_beside_them_still_refuses_naming_only_it(self, nb):
+        nb["record"].write_text(json.dumps({"branch": {
+            "extras/journal-entries": self.JOURNAL,
+            "dcim/devices": [{"id": 14, "name": "probe-r1a"}]}}))
+        _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+        assert 'name="typed"' not in pv and "dcim/devices/14 probe-r1a" in pv, pv
+        assert "1 NetBox object for Branch" in pv and "extras/journal-entries/" not in pv, pv
+        before = nb["record"].read_text()
+        r, html = _post(nb, "/v2/settings/network/Branch/delete",
+                        {"typed": "Branch", "fingerprint": _fp(pv)})
+        assert "Branch" in _registry(nb) and nb["record"].read_text() == before, (
+            r.status_code, html)
+
+    def test_entries_recorded_after_the_preview_move_its_fingerprint(self, nb):
+        _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+        nb["record"].write_text(json.dumps({"branch": {"extras/journal-entries":
+                                                       self.JOURNAL[:1]}}))
+        r, html = _post(nb, "/v2/settings/network/Branch/delete",
+                        {"typed": "Branch", "fingerprint": _fp(pv)})
+        assert r.status_code == 409 and "preview again" in html, html
+        assert "Branch" in _registry(nb)
+
+    def test_only_what_no_remover_walks_is_kept(self):
+        """The kept types are outside Remove's reach by design: a type Remove deletes must
+        hold the delete until it is removed or forgotten (C155)."""
+        from modules import netbox_client, network_admin
+        assert set(network_admin.KEPT_IN_NETBOX) == {"extras/journal-entries"}
+        assert not set(network_admin.KEPT_IN_NETBOX) & set(netbox_client._REMOVAL_ORDER)
+        assert netbox_client.JOURNAL_ENDPOINT.strip("/") in network_admin.KEPT_IN_NETBOX
+
+
 def test_nothing_reads_the_retired_setting():
     """C155: the key stays in the schema (keys are never deleted) and is read
     by nothing, so no path can turn the cascade back on."""

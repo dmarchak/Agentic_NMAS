@@ -532,6 +532,70 @@ class TestTheJournal:
             netbox_client.add_journal_entry(nb, "http://nb.invalid", 41, "loud", "words")
         assert nb.posts == []
 
+    # C2774 (19.4's "Record" for every action): a bounce, a clear and a dampening act write
+    # their entry by the same `write`, judged by their own outcomes and drawn in their words.
+
+    @staticmethod
+    def _said(action):
+        from modules.heal import bounce, dampening, session_clear
+        return {"bounce": bounce, "session_clear": session_clear,
+                "dampening": dampening}[action].OUTCOME_WORDS
+
+    @pytest.mark.parametrize("action, outcome, kind", [("bounce", "bounced", "success"),
+                                                       ("bounce", "reverted", "danger"),
+                                                       ("session_clear", "not_back", "warning"),
+                                                       ("dampening", "rolled_back", "danger")])
+    def test_an_action_s_entry_is_judged_and_worded_as_its_own(self, monkeypatch, nb_store,
+                                                               action, outcome, kind):
+        monkeypatch.setattr("modules.settings_schema.get_setting",
+                            lambda key, default=None: True if key == "netbox_allow_writes"
+                            else default)
+        monkeypatch.setattr("modules.netbox_client._managed_tag_ids",
+                            {"http://nb.invalid": 9})
+        nb = _NetBox()
+        act = {"id": "hd-00000000feed", "incident": "hi-2", "kind": "port_flapping",
+               "policy": DECISION["policy"]}
+        got = J.write("Default", "edge-b", {}, act, outcome, nb_id=41, action=action,
+                      said=self._said(action),
+                      ready=lambda: (True, "", nb, "http://nb.invalid"))
+        assert got["state"] == "written" and got["heal"] == act["id"], got
+        ((_url, payload),) = nb.posts
+        assert payload["kind"] == kind, payload
+        text = payload["comments"]
+        assert J.heal_id(text) == act["id"], text
+        assert f"edge-b {self._said(action)[outcome]}." in text, text
+        assert "program" not in text, "an action with no program names none"
+        assert f"under the policy fp-1 confirmed by {SETTER}" in text, text
+
+    @pytest.mark.parametrize("action, outcome", [("bounce", "refused"),
+                                                 ("session_clear", "rejected"),
+                                                 ("session_clear", "refused"),
+                                                 ("dampening", "refused")])
+    def test_an_action_that_sent_nothing_writes_nothing(self, monkeypatch, nb_store, action,
+                                                        outcome):
+        monkeypatch.setattr(nb_store, "writes_allowed", lambda: True)
+        got = J.write("Default", "edge-b", {}, DECISION, outcome, nb_id=41, action=action,
+                      said=self._said(action), ready=lambda: pytest.fail("NetBox was asked"))
+        assert got["state"] == "not_written" and "nothing was sent" in got["words"], got
+
+    def test_every_action_outcome_is_judged(self):
+        """The population: each action's every outcome (its ``OUTCOME_WORDS``) is a journal kind
+        or one that sends nothing, so a new outcome is decided, never silently unwritten."""
+        sent_nothing = {"refused", "rejected"}
+        for action in ("bounce", "session_clear", "dampening"):
+            outcomes = set(self._said(action))
+            assert len(outcomes) >= 4, (action, outcomes)
+            assert set(J.ACTION_KINDS[action]) | (sent_nothing & outcomes) == outcomes, action
+            assert not set(J.ACTION_KINDS[action]) & sent_nothing, action
+
+    def test_an_action_s_failed_write_is_said_and_never_raised(self, monkeypatch):
+        def broken(*a, **k):
+            raise RuntimeError("NetBox fell over")
+        monkeypatch.setattr("modules.heal.journal.write", broken)
+        got = J.write_action("Default", "edge-b", DECISION, "bounced", action="bounce",
+                             said=self._said("bounce"))
+        assert got["state"] == "failed" and "NetBox fell over" in got["words"], got
+
     def test_its_netbox_id_comes_from_the_inventory_or_the_manifest(self, monkeypatch):
         assert J.netbox_id("Default", "edge-b", {"_netbox_id": "41"}) == 41
         monkeypatch.setattr("modules.nsot.manifest.find_by_name",

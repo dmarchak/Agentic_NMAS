@@ -51,6 +51,17 @@ The second card, **AI troubleshooting**, holds every network's defaults:
 **Save** writes what you changed, recorded with who, when, and each value's old and new, and
 drawn on History. How the section uses them: [AI troubleshooting](fixit-troubleshoot#the-cap).
 
+## Read-only account {#read-account}
+
+The **Read-only account** card holds one switch, **Let the read-only account ping and
+traceroute**, off by default. On, the read-only account's lines
+([Credentials](credentials#read-account)) gain `privilege exec all level 3 ping` and
+`privilege exec all level 3 traceroute`, which removes ping and traceroute from levels 0 to 2
+for every account on the device; the AI's reads then ask a sourced ping and a bounded
+traceroute. Off, neither line is written and the AI's ping is the plain one, which answers at
+privilege 1. **Save** changes no device: the lines reach a device only by a deploy, whose
+preview names each line and what it removes. The save is recorded like every card's.
+
 **AI troubleshooting on a network**, at the top of the section below, for the network chosen:
 
 - **Off / Manual / Automatic**: one press each, busy on itself until its answer, recorded with

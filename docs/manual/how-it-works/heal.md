@@ -406,7 +406,10 @@ heal"). Opened, it shows what it acted on, its **planned window** and the **far 
 named, whether anything was sent, verify's result (the confirm, the adjacency, the stability
 window), its **rollback** (the repair, the device's own revert, or why none applies: a clear is
 never put back), and its own records: the dampening change it raised, the privileged command's
-run of a clear, the intent commit of a dampening change and its put-back, and the verify read.
+run of a clear, the intent commit of a dampening change and its put-back, the verify read, and
+the **NetBox journal entry** on the device, written as a heal's is (when NetBox writes are on and
+the device has a NetBox record) for every act that sent something: a refused act, or a clear the
+device rejected, writes none, and the row says why.
 The row is on the far end's History too, so the device across the link shows the bounce that
 took its port down. Each act keeps a **change record** written by Mercury's code with no AI call,
 in the same sections as a heal's: what was acted on and why, the program, the risk by its stated

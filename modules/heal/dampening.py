@@ -631,6 +631,12 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
         from modules.heal import change_record
         result["records"]["change_record"] = change_record.build_action(
             network, decision, result, approval=approval, at=_iso(now))
+        # C2774 (19.4, "Record"): the device's NetBox journal entry, as a heal's, kept in the
+        # act row History draws; never changing the outcome.
+        from modules.heal import journal
+        result["records"]["journal"] = journal.write_action(
+            network, device, decision, outcome, action="dampening", said=OUTCOME_WORDS,
+            approval=approval)
         try:
             steplog.record_act(network, decision, result, by=by, now=now)
             result["records"]["step_log"] = "written"

@@ -665,6 +665,12 @@ def _record(network: str, decision: dict, out: dict, *, by: str, now: float,
     out["records"].setdefault("rollback", "does not apply: nothing was sent")
     out["records"]["change_record"] = change_record.build_action(
         network, decision, out, approval=approval, at=_iso(now))
+    # C2774 (19.4, "Record"): the device's NetBox journal entry, as a heal's, kept in the act
+    # row History draws; never changing the outcome.
+    from modules.heal import journal
+    out["records"]["journal"] = journal.write_action(
+        network, out.get("device") or decision.get("device") or "", decision, out["outcome"],
+        action="session_clear", said=OUTCOME_WORDS, approval=approval)
     try:
         steplog.record_act(network, decision, out, by=by, policy_by=policy_by, now=now)
     except Exception as exc:

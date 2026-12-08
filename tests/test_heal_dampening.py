@@ -586,6 +586,25 @@ class TestTheRecords:
         assert rec["Intent commit"] == got["records"]["intent"]
         assert rec["Verify read"].startswith("show interfaces dampening: parsed")
 
+    def test_dampened_writes_its_netbox_journal_entry_as_the_person(self, stores, measured,
+                                                                    monkeypatch, FakeSources):
+        """C2774 (19.4's "Record"): the act writes the device's NetBox journal entry, as a heal
+        does, under the person's approval; kept in the act row and drawn in History."""
+        from modules.heal import journal
+        calls = []
+
+        def write(network, device, dev, decision, outcome, **kw):
+            calls.append((device, outcome, kw.get("action"), (kw.get("approval") or {})
+                          .get("by")))
+            return {"state": "written", "id": 77, "words": "written: NetBox journal entry 77"}
+        monkeypatch.setattr(journal, "write", write)
+        _d, got = run(FakeSources(), monkeypatch)
+        assert got["outcome"] == "dampened", got["steps"]
+        assert calls == [("r2", "dampened", "dampening", PERSON)], calls
+        assert got["records"]["journal"]["id"] == 77, got["records"]
+        (e,) = history("r2")
+        assert dict(e["record"])["NetBox journal"] == "written: NetBox journal entry 77"
+
     def test_rolled_back_is_drawn_as_dampening_rolled_back(self, stores, measured, monkeypatch,
                                                            FakeSources):
         src = FakeSources(verify=_read(SHAPED).replace("GigabitEthernet2", "GigabitEthernet3"))

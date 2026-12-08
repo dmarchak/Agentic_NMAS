@@ -72,6 +72,9 @@ changed. Once it is deleted the card offers **Default's settings**.
    type whose cascade has not been measured (a region, a site, a VRF, a prefix, a VLAN, a
    tunnel), Remove cannot delete them, and the refusal says the way through is Stop tracking:
    the network's Remove from NetBox…, then Stop tracking instead…, then delete the network.
+   The NetBox journal entries self-healing wrote on the network's devices never refuse it:
+   the tool never deletes a journal entry (each is its device's record of what was done), so
+   the preview counts them, says they stay in NetBox, and the delete forgets them.
 2. `move`: its folder is moved to `lists_removed/<folder>-<UTC time>` beside the networks,
    inside its repository's lock. **Nothing is erased:** its saved configs, intent, receipts and
    history survive there, and its remote, if it has one, keeps its copy.

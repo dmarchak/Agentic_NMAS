@@ -30,6 +30,7 @@ import os
 import re
 import time
 
+from modules.ai.router_reads import PING_CHOICE, PING_CHOICE_KEY
 from modules.fixit import policy as _fixit_policy
 
 log = logging.getLogger(__name__)
@@ -454,6 +455,22 @@ CARDS = {
         "secret": None, "with_id": None, "integration": None,
         "note": "Each question asked of the Assistant is one recorded AI call, within the caps "
                 "above.",
+    },
+    # "Let the read-only account ping and traceroute" (the operator, 2026-11-13; C3512: it was
+    # set only in the settings file): one switch, saved, checked and recorded (old and new, who
+    # and when) as every card's fields are; it changes no device by itself, each deploy of the
+    # account's lines previews what it sends.
+    "read_account": {
+        "group": "ai_read_account", "title": "Read-only account", "tab": "ai",
+        "fields": (_f(PING_CHOICE_KEY, PING_CHOICE, "switch",
+                      "on: the read-only account's lines gain privilege exec all level 3 "
+                      "ping and traceroute, which removes ping and traceroute from levels 0 "
+                      "to 2 for every account on the device, and the AI's reads then ask a "
+                      "sourced ping and a bounded traceroute; off (the default): neither line "
+                      "is written, and the AI's ping is the plain one"),),
+        "secret": None, "with_id": None, "integration": None,
+        "note": "Saving changes no device: the account's lines reach a device only by a "
+                "deploy, whose preview names each line and what it removes.",
     },
     # Notifications' email relay (board H, artboard B; H9): the installation's one relay, on
     # the Notifications tab beside the webhooks and teams, drawn by its own template

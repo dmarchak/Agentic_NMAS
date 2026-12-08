@@ -857,6 +857,26 @@ class TestTheRecords:
         assert f"The privileged command's record: {rec['privileged']}" in cr["markdown"]
         assert "The standing policy fp-1" in cr["markdown"]
 
+    def test_a_clear_writes_its_netbox_journal_entry_under_the_policy(self, stores, measured,
+                                                                      monkeypatch):
+        """C2774 (19.4's "Record"): the clear writes the device's NetBox journal entry, as a
+        heal does, under the policy; kept in the act row and drawn in History."""
+        from modules.heal import journal
+        calls = []
+
+        def write(network, device, dev, decision, outcome, **kw):
+            calls.append((device, outcome, kw.get("action"), kw.get("approval")))
+            return {"state": "written", "id": 77, "words": "written: NetBox journal entry 77"}
+        monkeypatch.setattr(journal, "write", write)
+        conn = Conn([down(), down(state="Connect"), back()])
+        src = auto(conn, window=FAR_WINDOW)
+        out = S().apply(NET, taken(src), sources=src)
+        assert out["outcome"] == "cleared", out["steps"]
+        assert calls == [("r4", "cleared", "session_clear", None)], calls
+        assert out["records"]["journal"]["id"] == 77, out["records"]
+        (e,) = history("r4")
+        assert dict(e["record"])["NetBox journal"] == "written: NetBox journal entry 77"
+
     def test_history_names_the_neighbour_and_the_far_end_draws_it(self, stores, measured):
         conn = Conn([down()])
         src = auto(conn, window=FAR_WINDOW)

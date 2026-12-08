@@ -485,8 +485,8 @@ def catch_up(network: str, now: float = None, bound_s: float = None) -> dict:
                      if ("start" in ln and ln.get("state") == "started")
                      or ("proposal" in ln and ln.get("source") == "ai")), default=None)
         # C3872: only a start that started takes its key; a refused one is listed again.
-        have = {ln.get("start") for ln in rec["lines"] if "start" in ln
-                and ln.get("state") == "started"}
+        have = {k for ln in rec["lines"] if "start" in ln and ln.get("state") == "started"
+                for k in F.start_keys(ln)}
         new = [f for f in p["failures"] if f["key"] not in have
                and (asked is None or f["epoch"] > asked)]
         if not new or (bound_s and in_flight(inc, at, bound_s)):
@@ -499,9 +499,10 @@ def catch_up(network: str, now: float = None, bound_s: float = None) -> dict:
             g = f.get("guard") or {}
             kind, words = "held", (f"held by guard {g.get('guard')}: "
                                    f"{g.get('words') or g.get('name') or 'a person resolves it'}")
+        # C3891: the start takes every failure new now, so none starts a second one later.
         items.append({"id": p["id"], "device": inc.device, "title": bluf.what_of(p["found"]),
                       "why": words, "why_kind": kind, "failure": f, "incident": inc,
-                      "found": p["found"]})
+                      "found": p["found"], "also": [g["key"] for g in new[1:]]})
     return {"state": "ok", "error": "", "items": items, "failed": failed}
 
 
@@ -510,8 +511,8 @@ def taken(incident) -> set:
     (C3872: a refused start, capped or off, records its refusal and spends no key)."""
     from modules.fixit import incident as F
 
-    return {ln.get("start") for ln in F.starts(incident)["starts"]
-            if ln.get("state") == "started"}
+    return {k for ln in F.starts(incident)["starts"] if ln.get("state") == "started"
+            for k in F.start_keys(ln)}
 
 
 def in_flight(incident, now: float, bound_s: float) -> bool:

@@ -961,6 +961,14 @@ def starts(incident: Incident) -> dict:
             "error": rec["error"]}
 
 
+def start_keys(line: dict) -> list:
+    """The failure keys a ``start`` *line* names: its own and those it took beside it
+    (``also``, C3891), the one reading of what a start took."""
+    keys = [(line or {}).get("start")] + [k for k in ((line or {}).get("also") or [])
+                                          if isinstance(k, str)]
+    return [k for k in keys if k]
+
+
 def start_bound_s(line: dict, base_s: float) -> float:
     """How long a started investigation (its start *line*) stands before it is no longer
     waited for: *base_s* (the reservation's life), plus, for a start whose failure is
@@ -977,7 +985,7 @@ def start_bound_s(line: dict, base_s: float) -> float:
 def claim_start(incident: Incident, key: str, *, trigger: str, state: str,
                 failure: dict = None, job: str = "", words: str = "", which: str = "",
                 by: str = "", verified: str = "", now: float = None,
-                busy_s: float = None, basis: str = ""):
+                busy_s: float = None, basis: str = "", also=()):
     """Take *key*, one failure's own record (``decision:<id>:<outcome>`` or ``run:<id>``,
     `modules/fixit/auto.py`), for its ONE investigation: the ``start`` line as stored, or None
     when a start line with *key* is already in the record. Under the record's lock across
@@ -998,7 +1006,12 @@ def claim_start(incident: Incident, key: str, *, trigger: str, state: str,
     **One investigation at a time, atomically** (*busy_s*, the investigation's bound): a
     ``started`` claim is refused, under the same lock, while the record's newest start is
     ``started``, younger than *busy_s* and followed by no proposal line: a press and the
-    automatic pass, or two failures, at the same moment start ONE paid call."""
+    automatic pass, or two failures, at the same moment start ONE paid call.
+
+    **One start takes every failure new at its moment** (*also*, C3891): the other keys new
+    beside *key* are taken by the same ``started`` line (its ``also``), so a second failure
+    seen with the first never starts a second investigation on the same evidence once the
+    first ends; a refusal takes none of them (C3872)."""
     _check(incident)
     if trigger not in START_TRIGGERS:
         raise Refused(f"a start is one of {', '.join(START_TRIGGERS)}, and {trigger!r} was given")
@@ -1014,9 +1027,11 @@ def claim_start(incident: Incident, key: str, *, trigger: str, state: str,
         _person(by, verified, "a press")
     at = time.time() if now is None else float(now)
     taken = []
+    also = [k for k in dict.fromkeys(also or ()) if isinstance(k, str) and k and k != key
+            and len(k) <= 120] if state == "started" else []
 
     def build(lines):
-        mine = [ln for ln in lines if "start" in ln and ln.get("start") == key]
+        mine = [ln for ln in lines if "start" in ln and key in start_keys(ln)]
         if state == "closed":
             # The end of a started key that Mercury's own read closed (C3870's confirm-first):
             # written once, under the key it ends, and only after its start.
@@ -1046,7 +1061,8 @@ def claim_start(incident: Incident, key: str, *, trigger: str, state: str,
                      "words": " ".join(str(words or "").split())[:WORDS_CHARS],
                      "which": str(which or ""), "at": _iso(at), "epoch": at},
                     **({"by": by, "verified": verified} if by else {}),
-                    **({"basis": str(basis)[:200]} if basis else {}))
+                    **({"basis": str(basis)[:200]} if basis else {}),
+                    **({"also": also} if also else {}))
 
     line = _append_unless(incident, build)
     if taken:

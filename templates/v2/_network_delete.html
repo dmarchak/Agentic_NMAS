@@ -19,7 +19,7 @@
   {%- if pv.dependents %}
   <div class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<p><strong>{{ pv.dependents | length }} other network{{ 's take' if pv.dependents | length != 1 else ' takes' }} its devices' logins from {{ pv.name }}:</strong> {{ pv.dependents | join(', ') }}. Deleted, their devices are given the next login in the order (a profile for their role or site, then the default), and any with none is skipped by its next NetBox import. Set those networks' credential list, or a profile on Credentials › Profiles, first.</p></div>
   {%- endif %}
-  <p><strong>Its data survives:</strong> its folder is moved to <span class="mono">{{ pv.goes_to }}</span> on this host, never erased. No device is contacted, and NetBox is not touched.</p>
+  <p><strong>Its data survives:</strong> its folder is moved to <span class="mono">{{ pv.goes_to }}</span> on this host, never erased. No device is contacted, and NetBox is not touched{% if pv.kept %}: the {{ pv.kept }} Mercury wrote on its devices stay{{ 's' if pv.kept.startswith('1 ') }} in NetBox as each device's record, and Mercury stops tracking {{ 'it' if pv.kept.startswith('1 ') else 'them' }}{% endif %}.</p>
   <form class="set-form" method="post" action="{{ url_for('settings_v2.network_delete', list_name=pv.name) }}"
         hx-post="{{ url_for('settings_v2.network_delete', list_name=pv.name) }}" hx-target="#network-delete" hx-swap="outerHTML">
     <input type="hidden" name="fingerprint" value="{{ pv.fingerprint }}">

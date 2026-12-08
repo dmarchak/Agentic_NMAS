@@ -1004,6 +1004,27 @@ class TestTheCards:
         assert r.status_code == 200 and get_setting("ai_assistant_on") is False
         assert networks["client"].get("/v2/assistant/panel").status_code == 409
 
+    def test_the_read_only_account_card_turns_ping_and_traceroute_on_and_off(self, networks):
+        """C3512: "Let the read-only account ping and traceroute" was set only in the settings
+        file. The AI tab's Read-only account card draws its one switch, saying what turning it
+        on removes from every account; its Save, pressed as its page sends it, stores it, and
+        the AI's reads and the account's lines read it (`router_reads.ping_traceroute_on`)."""
+        from modules.ai import router_reads
+        from modules.settings_schema import get_setting
+        _r, html = _get(networks, "/v2/settings/installation?tab=ai")
+        card = html[html.index('id="card-read_account"'):]
+        card = card[:card.index("</section>")]
+        assert "/v2/settings/installation/card/read_account/save" in card, card
+        assert '"ai_read_account_ping_traceroute"' in card and router_reads.PING_CHOICE in card
+        assert "removes ping and traceroute from levels 0 to 2 for every account" in card
+        assert router_reads.ping_traceroute_on() is False, "off by default"
+        r, _html = _card_save(networks, "read_account", {"ai_read_account_ping_traceroute": "on"})
+        assert r.status_code == 200, _html[:300]
+        assert get_setting("ai_read_account_ping_traceroute") is True
+        assert router_reads.ping_traceroute_on() is True
+        r, _html = _card_save(networks, "read_account", {})
+        assert r.status_code == 200 and router_reads.ping_traceroute_on() is False
+
     def test_settings_place_names_the_v2_card(self):
         from modules import installation_settings as I
         assert I.settings_place("netbox", "NetBox") == (
