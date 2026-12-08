@@ -1804,10 +1804,28 @@ def describe(key: str) -> str:
     return DESCRIPTIONS.get(key, "")
 
 
+#: The validator for :data:`SCHEMA` and the schema it was built for, made once (C3866):
+#: `jsonschema.validate` checks the schema itself on every call, 0.24 s of a validation's
+#: 0.25 s on the NMAS host (cProfile, 2026-12-08), and turning self-healing on validates the
+#: settings three times. Built again only for a different schema object.
+_VALIDATOR: list = [None, None]
+
+
+def _validator(jsonschema):
+    schema, built = _VALIDATOR
+    if built is None or schema is not SCHEMA:
+        cls = jsonschema.validators.validator_for(SCHEMA)
+        cls.check_schema(SCHEMA)
+        built = cls(SCHEMA)
+        _VALIDATOR[:] = [SCHEMA, built]
+    return built
+
+
 def validate(settings: dict) -> tuple:
     """Validate *settings* against :data:`SCHEMA`.
 
-    Returns ``(ok, error)``. A missing jsonschema install degrades to "valid"
+    Returns ``(ok, error)``: the error `jsonschema.validate` raises, its best match, from a
+    validator built once (`_validator`). A missing jsonschema install degrades to "valid"
     with a warning rather than taking the settings page down.
     """
     try:
@@ -1815,12 +1833,11 @@ def validate(settings: dict) -> tuple:
     except ImportError:
         log.warning("settings_schema: jsonschema not installed — skipping validation")
         return True, ""
-    try:
-        jsonschema.validate(instance=settings, schema=SCHEMA)
+    exc = jsonschema.exceptions.best_match(_validator(jsonschema).iter_errors(settings))
+    if exc is None:
         return True, ""
-    except jsonschema.ValidationError as exc:
-        path = ".".join(str(p) for p in exc.absolute_path) or "(root)"
-        return False, f"{path}: {exc.message}"
+    path = ".".join(str(p) for p in exc.absolute_path) or "(root)"
+    return False, f"{path}: {exc.message}"
 
 
 def get_setting(key: str, default=None):

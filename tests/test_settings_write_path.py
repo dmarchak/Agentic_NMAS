@@ -473,3 +473,55 @@ class TestASaveThatDidNotPersistSaysSo:
         from modules.settings_schema import get_setting
         assert get_setting("kea_username") == "keauser"
         assert 'value="keauser"' in html_mod.unescape(html), "redrawn with what was stored"
+
+
+class TestTheValidatorIsBuiltOnce:
+    """C3866: `jsonschema.validate` checked the schema itself on every call (0.24 s of a
+    validation's 0.25 s on the NMAS host), and turning self-healing on validated the settings
+    three times. The validator is built once and gives the error `jsonschema.validate` gives."""
+
+    def test_the_schema_is_checked_once_across_many_validations(self, monkeypatch):
+        import jsonschema
+
+        from modules import settings_schema as ss
+
+        cls = jsonschema.validators.validator_for(ss.SCHEMA)
+        checked = []
+        real = cls.check_schema
+        monkeypatch.setattr(cls, "check_schema",
+                            classmethod(lambda c, schema: checked.append(1) or real(schema)))
+        monkeypatch.setattr(ss, "_VALIDATOR", [None, None])
+        good = dict(ss.DEFAULTS)
+        bad = dict(ss.DEFAULTS, kea_url=7)
+        for _ in range(5):
+            assert ss.validate(good) == (True, "")
+            assert ss.validate(bad)[0] is False
+        assert len(checked) == 1, f"the schema was checked {len(checked)} times"
+
+    def test_a_different_schema_object_is_built_for_again(self, monkeypatch):
+        from modules import settings_schema as ss
+
+        monkeypatch.setattr(ss, "_VALIDATOR", [None, None])
+        assert ss.validate(dict(ss.DEFAULTS)) == (True, "")
+        narrow = {"type": "object", "properties": {"kea_url": {"type": "integer"}}}
+        monkeypatch.setattr(ss, "SCHEMA", narrow)
+        ok, why = ss.validate({"kea_url": "http://192.0.2.8:8000"})
+        assert not ok and why.startswith("kea_url:"), why
+
+    @pytest.mark.parametrize("change", [
+        {"kea_url": 7}, {"heal_mode": "sometimes"}, {"heal_mode": "auto", "kea_url": None}, {},
+        # Two errors, the deeper one found first: `jsonschema.validate` names the shallower.
+        {"ai_hosted": {"by": 7}, "kea_url": 7}])
+    def test_its_answer_is_the_one_jsonschema_validate_gives(self, change):
+        import jsonschema
+
+        from modules import settings_schema as ss
+
+        candidate = dict(ss.DEFAULTS, **change)
+        try:
+            jsonschema.validate(instance=candidate, schema=ss.SCHEMA)
+            want = (True, "")
+        except jsonschema.ValidationError as exc:
+            want = (False, (".".join(str(p) for p in exc.absolute_path) or "(root)")
+                    + f": {exc.message}")
+        assert ss.validate(candidate) == want

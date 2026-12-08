@@ -124,11 +124,18 @@ def _heal(list_name, control_strip, batch, policy):
             got["preview"]["fixable"]))
     # C3789: the strip, and so its toggle, is on Troubleshoot › Incidents alone
     # (`control_strip.set_heal`'s page).
+    import time as _time
+    t0 = _time.monotonic()
     try:
         got = control_strip.set_heal(list_name, on, actor=who["actor"],
                                      verified=who["verified"], person=who["person"])
     except policy.PolicyRefused as exc:
         return _strip(list_name, 409, refused=f"Self-healing was not changed: {exc}")
+    finally:
+        # C3866 (2026-12-08: an On press answered in 4.42 s, its preview never made): the
+        # policy's write timed apart from the answer's redraw. Timing only.
+        log.warning("control strip: the Self-healing switch's write on %s (%s) in %.2f s",
+                    list_name, "on" if on else "off", _time.monotonic() - t0)
     return _strip(list_name, heal_set=got["words"])
 
 
