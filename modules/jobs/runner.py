@@ -450,6 +450,10 @@ class RunResult:
     bound: float
     stopped: Optional[str] = None
     problems: list = field(default_factory=list)
+    #: With `run(read_meta=True)`, the folder's one Job class's `meta` as it was defined
+    #: (C2628, the gate's `meta` check), or None with `meta_problem` saying why it was not read.
+    meta: object = None
+    meta_problem: str = ""
 
     @property
     def passed(self) -> bool:
@@ -595,10 +599,12 @@ def _where(tb, files) -> str:
 
 
 def run(prepared: Prepared, *, job_codes: dict = None, bound: float = FIRST_RUN_SECONDS,
-        fail_fast: bool = False) -> RunResult:
+        fail_fast: bool = False, read_meta: bool = False) -> RunResult:
     """Run *prepared*'s tests once, in this process, against its job modules (or *job_codes*,
     a mutant's), within *bound* seconds; with *fail_fast*, the first test that does not pass
-    ends the run (the mutation step's: one failure kills a mutant)."""
+    ends the run (the mutation step's: one failure kills a mutant). With *read_meta*, the
+    folder's one Job class's `meta` is read after the tests, under the same bound
+    (`RunResult.meta`, C2628)."""
     from modules.jobs.testing import fixture_for
 
     codes = dict(prepared.job_codes if job_codes is None else job_codes)
@@ -643,8 +649,35 @@ def run(prepared: Prepared, *, job_codes: dict = None, bound: float = FIRST_RUN_
                 results.append(_one(spec, namespace, imports, files, fixture_for))
                 if results[-1].outcome == "stopped":
                     stopped = results[-1].message
+        meta, meta_problem = None, ""
+        if read_meta:
+            if stopped:
+                meta_problem = f"not read: the run stopped ({stopped})"
+            else:
+                try:
+                    meta, meta_problem = _job_meta(imports, files)
+                except BoundFired as exc:
+                    stopped = str(exc)
+                    meta_problem = f"not read: {exc}"
     return RunResult(results, time.perf_counter() - started, bound, stopped,
-                     list(prepared.problems))
+                     list(prepared.problems), meta, meta_problem)
+
+
+def _job_meta(imports, files) -> tuple:
+    """``(meta, problem)``: the `meta` of the one Job class in the folder's modules (each
+    imported if no test did), found as the fixtures find it (`testing.job_class_in`), or None
+    and why not. Runs inside the run's watch, so a module that spins is stopped by its bound."""
+    from modules.jobs.testing import job_class_in
+
+    try:
+        own = [imports.module(name) for name in imports.codes]
+        return job_class_in(own).meta, ""
+    except ContractError as exc:
+        return None, "; ".join(exc.problems)
+    except Exception as exc:
+        where = _where(exc.__traceback__, files)
+        return None, (f"the job's modules would not import: {type(exc).__name__}: {exc}"
+                      + (f" (at {where})" if where else ""))
 
 
 def _one(spec, namespace, imports, files, fixture_for) -> TestResult:

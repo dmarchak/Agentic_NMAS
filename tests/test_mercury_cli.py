@@ -103,7 +103,7 @@ def test_a_failed_check_prints_its_details_and_the_action_that_clears_it(tmp_pat
     folder = copy(tmp_path, os.path.join(JOBS, "tautology"))
     _code, out, _err = run(capsys, "job", "check", folder)
     survivors = G.check(folder).check("survivors")
-    assert out.splitlines()[0].endswith("NOT PASSED: 1 of 7 checks did not pass (survivors)")
+    assert out.splitlines()[0].endswith("NOT PASSED: 1 of 8 checks did not pass (survivors)")
     for detail in survivors.details:
         assert f"  - {detail}\n" in out
     assert f"To clear it: {G.ACTIONS['survivors']}" in out

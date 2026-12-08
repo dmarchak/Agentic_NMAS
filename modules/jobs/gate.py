@@ -9,12 +9,16 @@ to clear first; no code of the folder runs until the static check passes):
 2. `static`: the AST allowlist over every module and test of the folder (`static_problems`),
    each refusal naming its file and line;
 3. `tests`: the tests pass under Mercury's runner (`modules/jobs/runner.py`), timed;
-4. `examples`: every acceptance example is `@covers`-ed by at least one test, and every
+4. `meta` (C2628): the job class's `JobMeta`, read by the same run under its bound, declares
+   the spec card's name, permission and scope; each field that differs named with both
+   values (a card saying `read` on a job declaring `write` is refused here). It comes after
+   `tests` because reading the class runs the job's module, which waits for `static`;
+5. `examples`: every acceptance example is `@covers`-ed by at least one test, and every
    `@covers` names an example; each one missing refused by name;
-5. `asserts`: every test asserts something (`assertion_free`), refused by name;
-6. `mutation`: the job's own code mutated (`modules/jobs/mutate.py`) and every mutant run
+6. `asserts`: every test asserts something (`assertion_free`), refused by name;
+7. `mutation`: the job's own code mutated (`modules/jobs/mutate.py`) and every mutant run
    within its budget, the unmutated run's time being the `tests` check's;
-7. `survivors`: every mutant the tests did not notice is killed (a test added that fails for
+8. `survivors`: every mutant the tests did not notice is killed (a test added that fails for
    it) or marked equivalent by a PERSON with a reason (`record_equivalent`). A Draft shows its
    survivors here; Publish needs the check passed.
 
@@ -26,7 +30,8 @@ the marks made on it.
 Each check's rule in words is `RULES[name]`, and the action it prints when it fails
 `ACTIONS[name]`: one table, which the gate uses and the authoring guide quotes
 (`modules/jobs/scaffold.py`). A controller app's verdict (`modules/apps/gate.py`) has the same
-check names with two around them, its own allowlist, and runs no app code (C2635).
+check names with two around them, but no `meta` (an app declares no `JobMeta`; its card's
+name is the `manifest` check's), its own allowlist, and runs no app code (C2635).
 
 The verdict's `details` and `summary` hold no timings, so the same folder at the same revision
 gives the same verdict, check by check, however loaded the host; the times are in `timings`.
@@ -40,7 +45,7 @@ from typing import Optional
 from modules.jobs import mutate, runner, spec as spec_card
 from modules.jobs.base import ContractError
 
-CHECKS = ("spec", "static", "tests", "examples", "asserts", "mutation", "survivors")
+CHECKS = ("spec", "static", "tests", "meta", "examples", "asserts", "mutation", "survivors")
 TRIGGERS = ("person", "ai")
 REASON_MIN = 10
 MUTANT_KEY = re.compile(r"^[0-9a-f]{16}$")
@@ -69,6 +74,9 @@ RULES = {
               "or other forbidden builtin; no dunder or frame attribute; no bare except.",
     "tests": "The tests pass under Mercury's runner, in one process, with no network; a "
              "failed assertion shows both sides.",
+    "meta": f"The job class's `meta` declares what {spec_card.SPEC} says: the same name, "
+            "permission and scope (object types and roles), so what a person approves on the "
+            "card is what runs.",
     "examples": "Every acceptance example is covered by at least one test marked "
                 "`@covers(\"<example name>\")`, and every `@covers` names an example.",
     "asserts": "Every test asserts something: an assert, a pytest.raises or a refused() "
@@ -86,6 +94,8 @@ ACTIONS = {
     "static": "Remove each use named: a job reaches the world only through ctx, and imports "
               "only its own modules, modules.jobs and the standard library's safe set.",
     "tests": "Fix the code or the test named: each failed assertion shows both sides.",
+    "meta": f"Make the job's `JobMeta` and {spec_card.SPEC} say the same for each field "
+            "named; when the card is what changed, the person who approves it reads it again.",
     "examples": "Mark a test @covers(\"<example>\") for each example named, or correct the "
                 "name that matches no example.",
     "asserts": "Give each test named an assert, a pytest.raises or a refused() block: a test "
@@ -412,6 +422,31 @@ def spec_check(folder):
                                      f"{len(card.examples)} examples", "")
 
 
+def meta_check(card, run) -> Check:
+    """The `meta` check (C2628): the spec card's name, permission and scope against the job
+    class's `JobMeta`, as the run read it (`runner.run(read_meta=True)`); each field that
+    differs is named with both values. A scope's lists compare as sets (`Scope`: order does
+    not matter, a duplicate is refused)."""
+    if card is None:
+        return not_run("meta", "the spec card is refused, so there is nothing to compare the "
+                               "job's meta with", "spec")
+    meta = getattr(run, "meta", None)
+    if meta is None:
+        return Check("meta", False, "the job's meta was not read", ACTIONS["meta"],
+                     (getattr(run, "meta_problem", "") or "no Job class was read",))
+    pairs = (("name", card.name, meta.name), ("permission", card.permission, meta.permission),
+             ("scope.object_types", sorted(card.scope.object_types),
+              sorted(meta.scope.object_types)),
+             ("scope.roles", sorted(card.scope.roles), sorted(meta.scope.roles)))
+    differ = tuple(f"{field}: {spec_card.SPEC} says {card_v!r}, the job's meta {meta_v!r}"
+                   for field, card_v, meta_v in pairs if card_v != meta_v)
+    if differ:
+        return Check("meta", False, f"{len(differ)} of {len(pairs)} fields differ",
+                     ACTIONS["meta"], differ)
+    return Check("meta", True, f"the job's meta says what {spec_card.SPEC} says: "
+                               f"{meta.name}, {meta.permission}, its scope", "")
+
+
 def examples_check(card, tests) -> Check:
     """The `examples` check over *tests* (`runner.TestSpec`s, read from the source: nothing
     runs), shared by the app gate."""
@@ -510,7 +545,7 @@ def check(folder, *, marks=(), changed_lines: dict = None) -> Verdict:
     checks.append(Check("static", True, f"{len(sources.job)} modules and {len(sources.tests)} "
                                         "test files allowed", ""))
     prepared = runner.prepare(sources)
-    run = runner.run(prepared)
+    run = runner.run(prepared, read_meta=True)
     timings["run_seconds"] = run.seconds
     timings["run_bound"] = run.bound
     timings["tests"] = {t.id: t.seconds for t in run.tests}
@@ -526,6 +561,7 @@ def check(folder, *, marks=(), changed_lines: dict = None) -> Verdict:
         summary = (f"stopped: {run.stopped}" if run.stopped else
                    f"{len(run.failures())} of {len(run.tests)} tests did not pass")
         checks.append(Check("tests", False, summary, ACTIONS["tests"], details))
+    checks.append(meta_check(card, run))
     checks.append(examples_check(card, prepared.tests))
     checks.append(asserts_check(sources, len(run.tests)))
     report, last = _mutation_checks(prepared, run, marks, changed_lines, timings)

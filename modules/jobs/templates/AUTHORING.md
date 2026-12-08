@@ -312,19 +312,23 @@ The checks run in this order, and each prints, when it fails, what failed and th
 
    > To clear it: Fix the code or the test named: each failed assertion shows both sides.
 
-4. **`examples`.** Every acceptance example is covered by at least one test marked `@covers("<example name>")`, and every `@covers` names an example.
+4. **`meta`.** The job class's `meta` declares what spec.yml says: the same name, permission and scope (object types and roles), so what a person approves on the card is what runs.
+
+   > To clear it: Make the job's `JobMeta` and spec.yml say the same for each field named; when the card is what changed, the person who approves it reads it again.
+
+5. **`examples`.** Every acceptance example is covered by at least one test marked `@covers("<example name>")`, and every `@covers` names an example.
 
    > To clear it: Mark a test @covers("<example>") for each example named, or correct the name that matches no example.
 
-5. **`asserts`.** Every test asserts something: an assert, a pytest.raises or a refused() block, directly or through a helper.
+6. **`asserts`.** Every test asserts something: an assert, a pytest.raises or a refused() block, directly or through a helper.
 
    > To clear it: Give each test named an assert, a pytest.raises or a refused() block: a test that asserts nothing passes whatever the code does.
 
-6. **`mutation`.** The job's own code is mutated (comparisons, boundaries, booleans, conditions, constants, arithmetic, returns, call statements, break and continue) and every mutant runs within its budget.
+7. **`mutation`.** The job's own code is mutated (comparisons, boundaries, booleans, conditions, constants, arithmetic, returns, call statements, break and continue) and every mutant runs within its budget.
 
    > To clear it: Make the tests faster (the step's bound), or split the job or name its changed lines (the ceiling of 200 mutants): every mutant must run.
 
-7. **`survivors`.** Every mutant the tests did not notice is killed by a new test, or marked equivalent by the reviewer, a person, with a reason.
+8. **`survivors`.** Every mutant the tests did not notice is killed by a new test, or marked equivalent by the reviewer, a person, with a reason.
 
    > To clear it: Add a test that fails for each change named, or have the reviewer (a person, never an AI) mark it equivalent with a reason.
 

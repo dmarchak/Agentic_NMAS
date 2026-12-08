@@ -34,7 +34,9 @@ from modules.discovery import PYTHON_READ
 from modules.jobs import gate as job_gate, runner, spec as spec_card
 from modules.jobs.base import ContractError
 
-APP_CHECKS = ("manifest",) + job_gate.CHECKS + ("reconcile",)
+#: The job gate's checks but `meta`: an app declares no `JobMeta` (it is a Ryu app), and its card's
+#: name is compared by `manifest` (C2628).
+APP_CHECKS = ("manifest",) + tuple(c for c in job_gate.CHECKS if c != "meta") + ("reconcile",)
 #: The checks that need the app's code run, and what each says until the harness runs it.
 HARNESS_CHECKS = ("tests", "mutation", "survivors", "reconcile")
 HARNESS_NOT_RUN = ("not run: app tests run in the container harness, which lands with P2a")
@@ -43,7 +45,7 @@ RULES = {
     "manifest": f"{MANIFEST} is valid, names the app the spec card names, lists each test as "
                 "a test_*.py file at the folder's root or in tests/, and declares every "
                 "network destination the app reaches (egress), which the check lists.",
-    **job_gate.RULES,
+    **{k: v for k, v in job_gate.RULES.items() if k in APP_CHECKS},
     "static": "Every module and test of the app parses as the Python its network's controller "
               "runs apps on, as measured and recorded for the network (never assumed), uses "
               "no grammar, module or name that version lacks, and passes the app allowlist: "
@@ -69,7 +71,7 @@ HARNESS_ACTION = ("Run `mercury app check` again once the container harness (P2a
                   "it runs, the app's verdict cannot pass.")
 ACTIONS = {
     "manifest": f"Correct each field named in {MANIFEST}.",
-    **job_gate.ACTIONS,
+    **{k: v for k, v in job_gate.ACTIONS.items() if k in APP_CHECKS},
     "static": f"Remove each use named: an app imports ryu, {allowlist.SDK} and the standard "
               "library's data modules, and reaches the network only by "
               f"{allowlist.SDK}.egress(\"<a destination {MANIFEST} declares>\", ...).",

@@ -145,6 +145,54 @@ def test_a_spec_card_holding_ask_is_refused_and_its_examples_not_mapped(tmp_path
                             "the card is checked",)
     assert verdict.check("examples").summary.startswith("not run: the spec card is refused")
     assert verdict.check("tests").passed            # the code's checks still run
+    assert verdict.check("meta").summary.startswith("not run: the spec card is refused")
+
+
+# ── C2628: the card's name, permission and scope are the job's meta ──────────────────────────
+
+def test_a_card_saying_read_on_a_job_declaring_write_is_refused_naming_both(tmp_path):
+    """The row's case: what a person approves on the card is what runs."""
+    folder = copy(tmp_path, "arp-guard")
+    edit(folder, "spec.yml", "permission: write", "permission: read")
+    verdict = G.check(folder)
+    assert verdict.check("spec").passed and verdict.check("tests").passed
+    meta = verdict.check("meta")
+    assert not meta.passed and not verdict.passed
+    assert meta.details == ("permission: spec.yml says 'read', the job's meta 'write'",)
+    assert meta.action == G.ACTIONS["meta"]
+
+
+def test_a_name_and_a_scope_that_differ_are_each_named(tmp_path):
+    folder = copy(tmp_path, "switch-links")
+    edit(folder, "spec.yml", "name: switch-links", "name: switch-link-counts")
+    edit(folder, "spec.yml", "roles: [openflow-switch]", "roles: [openflow-switch, core-router]")
+    meta = G.check(folder).check("meta")
+    assert meta.summary == "2 of 4 fields differ"
+    assert meta.details == (
+        "name: spec.yml says 'switch-link-counts', the job's meta 'switch-links'",
+        "scope.roles: spec.yml says ['core-router', 'openflow-switch'], the job's meta "
+        "['openflow-switch']")
+
+
+def test_a_scope_in_another_order_is_the_same_scope(tmp_path):
+    """`Scope`: order does not matter. The card and the meta name the same two roles in
+    opposite orders, and the check passes."""
+    folder = copy(tmp_path, "switch-links")
+    edit(folder, "spec.yml", "roles: [openflow-switch]", "roles: [openflow-switch, core-router]")
+    edit(folder, "job.py", 'roles=["openflow-switch"]', 'roles=["core-router", "openflow-switch"]')
+    meta = G.check(folder).check("meta")
+    assert meta.passed, meta.details
+    assert meta.summary == "the job's meta says what spec.yml says: switch-links, read, its scope"
+
+
+def test_a_meta_the_run_could_not_read_fails_saying_why():
+    """No Job class read (here, a run given none): the check fails, never passes unread."""
+    from modules.jobs.runner import RunResult
+    from modules.jobs.spec import load_spec
+
+    card = load_spec(os.path.join(JOBS, "switch-links"))
+    got = G.meta_check(card, RunResult([], 0.0, 1.0, meta_problem="found 0 Job classes"))
+    assert not got.passed and got.details == ("found 0 Job classes",)
 
 
 def test_a_failing_test_names_both_operands_and_mutation_waits(tmp_path):
@@ -286,7 +334,7 @@ def test_no_code_of_the_folder_runs_while_the_static_check_refuses_it(tmp_path, 
     assert not verdict.check("static").passed
     assert "NMAS_JOB_GATE_PLANTED_RAN" not in os.environ
     assert [verdict.check(n).summary for n in G.CHECKS[2:]] == [
-        "not run: the static check refused the code, and no code runs until it passes"] * 5
+        "not run: the static check refused the code, and no code runs until it passes"] * 6
 
 
 def test_a_folder_file_refused_stops_the_code_checks(tmp_path):
@@ -302,4 +350,4 @@ def test_an_unknown_check_name_is_refused_naming_the_checks():
     verdict = G.check(os.path.join(JOBS, "switch-links"))
     with pytest.raises(KeyError) as exc:
         verdict.check("lint")
-    assert "spec, static, tests, examples, asserts, mutation, survivors" in str(exc.value)
+    assert "spec, static, tests, meta, examples, asserts, mutation, survivors" in str(exc.value)
