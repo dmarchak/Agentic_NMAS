@@ -30,12 +30,16 @@ log = logging.getLogger(__name__)
 STORE = "notify_deliveries"
 #: Attempts of an incident event to one destination (section 10: "Retries: three").
 ATTEMPTS = 3
-#: One attempt's bound, and the wait between attempts. UNMEASURED: no relay or receiver send
-#: was measured in the build (no real mail; the tests use fakes). Python's own SMTP default is
-#: none at all; 30 s is a placeholder that stops a hung relay holding a heal's job. Each row
-#: keeps the attempt's `duration_s`, so the first walk's Test sends measure it, and this
-#: becomes about 2.5 times that (CLAUDE.md's bound rule).
-SEND_TIMEOUT_S = 30.0
+#: One email attempt's bound, and the wait between attempts. Measured 2026-12-08 on Mercury's
+#: host from this log's own rows: 116 sends through the relay, 2026-11-07 to 2026-12-08, took
+#: 1.05 to 4.76 s (median 1.46 s), so about 2.5 times the slowest, 12 s (C2383; CLAUDE.md's
+#: bound rule). Python's own SMTP default is none at all, which would let a hung relay hold a
+#: heal's job.
+SEND_TIMEOUT_S = 12.0
+#: One webhook attempt's bound. UNMEASURED: no webhook destination has been sent to (all 116
+#: rows are email), so 30 s stays a placeholder until its first sends' `duration_s` measure
+#: it, and this becomes about 2.5 times that (C2383).
+WEBHOOK_TIMEOUT_S = 30.0
 RETRY_WAIT_S = SEND_TIMEOUT_S
 #: What waits between attempts, a module attribute so a test does not sleep.
 SLEEP = time.sleep
@@ -94,7 +98,7 @@ def _send_once(dest: dict, facts: dict, *, first: bool, token: str) -> None:
                    cfg, timeout=SEND_TIMEOUT_S)
     elif dest.get("channel") == "webhook":
         webhook.send(dest, message.payload(facts), event=facts["event"],
-                     timeout=SEND_TIMEOUT_S)
+                     timeout=WEBHOOK_TIMEOUT_S)
     else:
         raise ValueError(f"channel {dest.get('channel')!r} is not one of {teams.CHANNELS}")
 

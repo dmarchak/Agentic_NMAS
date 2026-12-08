@@ -513,7 +513,9 @@ class TestTheSignedWebhook:
         delivery.deliver_event(_event(), [team])
         post = env.posts[-1]
         h = post["headers"]
-        assert post["allow_redirects"] is False and post["timeout"] == delivery.SEND_TIMEOUT_S
+        # A webhook keeps its own bound: the relay's measured 12 s says nothing of a receiver
+        # never sent to (C2383).
+        assert post["allow_redirects"] is False and post["timeout"] == delivery.WEBHOOK_TIMEOUT_S
         assert h["Content-Type"] == "application/json" and h["X-Mercury-Event"] == "cant_fix"
         assert h["X-Mercury-Signature"].startswith("sha256=")
         now = int(h["X-Mercury-Timestamp"])

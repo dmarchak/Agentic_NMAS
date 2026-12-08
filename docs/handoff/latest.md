@@ -37,8 +37,13 @@
     measured), C4106 (a plan cut off mid-run no longer holds its incident's direct run), and
     C2440 closed on its host run (the secret-storage checker passes: 0 unclassified, 2,042
     before).
-- **GitHub CI:** green through a26e8caa (#2538); #2539 for 859d47e2 was still running at the
-  handoff (the gate passed it). Check it first; a red there stops new work until fixed forward.
+  - After the end commit (e4c97e0b), the session's last commit, C2383 narrowed: the
+    notifier's email bound is 12 s, about 2.5 times the slowest of the host's 116 relay sends
+    (4.76 s); a webhook keeps its 30 s placeholder (`WEBHOOK_TIMEOUT_S`) until its first
+    sends measure it. Pushed after the gate; NOT deployed (the backup window), so deploy it
+    first.
+- **GitHub CI:** green through 859d47e2 (#2539); check the runs for e4c97e0b and the C2383
+  commit first, since a red there stops new work until fixed forward.
 - **The one CRITICAL row on the host is still C4484's false one** ("The last restore intent to
   s1: done, and its verify did not pass", since 2026-12-07 02:21 UTC). Its fix is live
   (2ec830fc), but the row reads the receipt stored before it: acknowledge it, or let the next
