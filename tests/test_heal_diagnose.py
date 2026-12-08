@@ -677,6 +677,64 @@ class TestEachRule:
         assert any("ping 198.51.100.1" in w and "waits for a real capture" in w
                    for w in hit["incomplete"])
 
+    @pytest.mark.parametrize("interpreted, left", [
+        ({"bgp_ping", "bgp_neighbor"}, []), ({"bgp_ping"}, ["`show ip bgp neighbors"]),
+        ({"bgp_neighbor"}, ["`ping 198.51.100.1"])])
+    def test_bgp_not_established_lacks_only_the_reads_not_interpreted(self, world, monkeypatch,
+                                                                      interpreted, left):
+        """C2696: a read that answered and was interpreted is evidence, never missing; with
+        both, the finding is complete and its hard clear is chosen (H21)."""
+        from modules.heal import diagnose as D
+        from modules.heal import diagnose_parse as P
+
+        real = P.parse
+        # The ping's facts in the ping parser's own shape (`diagnose_parse.ping`), answered.
+        facts = {"bgp_ping": {"sent": 5, "received": 5, "percent": 100},
+                 "bgp_neighbor": {"read": "bgp_neighbor"}}
+
+        def parse(kind, text, interface):
+            if kind in interpreted:
+                return {"state": P.PARSED, "facts": facts[kind], "why": ""}
+            return real(kind, text, interface)
+        monkeypatch.setattr(P, "parse", parse)
+        got, _ = diagnose(self.bgp("198.51.100.1    4        65002       0       0        1    "
+                                   "0    0 never    Active"),
+                          target={"device": "r3", "peer": "198.51.100.1"})
+        hit = next(h for h in got["hypotheses"] if h["rule"] == "bgp_not_established")
+        assert len(hit["incomplete"]) == len(left) and all(
+            w.startswith(s) for w, s in zip(hit["incomplete"], left)), hit["incomplete"]
+        assert got["hypotheses"][0] is hit, rules_fired(got)
+        chosen = D.action_for(got)
+        assert (chosen["state"], chosen["kind"], chosen["variant"]) == (
+            ("none", "", "") if left else ("chosen", "session_clear", "hard")), chosen
+
+    def test_a_ping_to_the_peer_that_received_nothing_rules_it_out_and_chooses_no_clear(
+            self, world, monkeypatch):
+        """C2696's review: a ping interpreted is not a ping answered. One that received nothing
+        is the rule's own rule-out (a network cause), so no BGP finding stands and no hard
+        clear is chosen, whatever else was read."""
+        from modules.heal import diagnose as D
+        from modules.heal import diagnose_parse as P
+
+        real = P.parse
+
+        def parse(kind, text, interface):
+            if kind == "bgp_ping":
+                return {"state": P.PARSED, "why": "",
+                        "facts": {"sent": 5, "received": 0, "percent": 0}}
+            if kind == "bgp_neighbor":
+                return {"state": P.PARSED, "facts": {"read": kind}, "why": ""}
+            return real(kind, text, interface)
+        monkeypatch.setattr(P, "parse", parse)
+        got, _ = diagnose(self.bgp("198.51.100.1    4        65002       0       0        1    "
+                                   "0    0 never    Active"),
+                          target={"device": "r3", "peer": "198.51.100.1"})
+        assert "bgp_not_established" not in rules_fired(got), rules_fired(got)
+        (out,) = [r for r in got["ruled_out"] if r["rule"] == "bgp_not_established"]
+        assert out["check"] == ("r3's ping to 198.51.100.1 received nothing: the peer is "
+                                "unreachable, a network cause, not the session's")
+        assert D.action_for(got)["kind"] != "session_clear"
+
     def test_an_acl_intent_does_not_hold(self, world):
         got, _ = diagnose(with_answer("r4", "show ip interface GigabitEthernet4", R4_IP.replace(
             "Inbound  access list is not set", "Inbound  access list is EDGE")))

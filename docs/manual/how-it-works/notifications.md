@@ -14,7 +14,10 @@ can't-fix's leads with its bottom line and the link.
 
 After each pass of self-healing's runner, the notifier tells each new can't-fix once:
 
-1. `due`: it finds each can't-fix recorded in the last 10 minutes and not yet told.
+1. `due`: it finds each can't-fix recorded in the last 10 minutes and not yet told. One
+   recorded longer ago than that and never taken (Mercury was not running, say) is never told
+   late: its Needs attention item and its incident say "Not told, and not analysed" where the
+   analysis would be.
 2. `claim`: it takes it once, under the store's lock, so it is told and analysed once, however
    many of Mercury's processes look.
 3. `diagnose`: for an Alert incident, it runs Mercury's own diagnosis first, read-only, and

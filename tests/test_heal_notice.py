@@ -213,6 +213,42 @@ class TestWhichIncidents:
             "started"] == [], "taken once"
         assert N.due("Default", now=T0 + N.NEW_WITHIN_S + 1) == [], "the past is never told"
 
+    def test_a_can_t_fix_the_notifier_passed_by_is_missed_and_one_taken_never(self, ai):
+        """C2490: one never taken and past the window will never be told, and says so; within
+        the window it is still due, and once taken it was told (or tried), never missed."""
+        inc = cant_fix(now=T0)
+        assert N.missed("Default", inc, now=T0 + 30) is False, "still due"
+        assert N.missed("Default", inc, now=T0 + N.NEW_WITHIN_S) is False, "the window's edge"
+        assert N.missed("Default", inc, now=T0 + N.NEW_WITHIN_S + 1) is True
+        assert N.missed("Default", "hi-000000000abc", now=T0 + 3600) is False, "no such can't-fix"
+        assert N.run("Default", now=T0 + 30, starter=lambda *a, **k: None)["started"] == [inc]
+        assert N.missed("Default", inc, now=T0 + N.NEW_WITHIN_S + 1) is False, "taken: told"
+
+    def test_a_store_that_cannot_be_read_says_nothing_missed(self, ai):
+        inc = cant_fix(now=T0)
+        import os
+        os.makedirs(os.path.dirname(HA.path("Default")), exist_ok=True)
+        with open(HA.path("Default"), "w") as fh:
+            fh.write("{not json\n")
+        assert HA.read("Default")["state"] == "unreadable"
+        assert N.missed("Default", inc, now=T0 + 3600) is False, \
+            "its analysis says the store is unreadable; nothing is guessed"
+
+    def test_the_analysis_says_a_missed_can_t_fix_was_never_told_where_it_said_pending(self, ai):
+        from app import app
+
+        inc = cant_fix(now=T0)
+        before = HA.read("Default")["rows"]
+        page = app.test_client().get(f"/v2/attention/heal-analysis/Default/{inc}")
+        text = page.get_data(as_text=True).replace("&#39;", "'")
+        assert page.status_code == 200 and "AI analysis: pending" not in text
+        assert N.MISSED_WORDS + "." in text and 'class="small warn-text"' in text
+        assert HA.read("Default")["rows"] == before, "drawing it writes nothing"
+        assert HA.claim("Default", inc, job="heal-notice-test", now=T0 + 30)
+        text = app.test_client().get(f"/v2/attention/heal-analysis/Default/{inc}").get_data(
+            as_text=True)
+        assert "AI analysis: pending" in text and "Not told" not in text, "taken: pending"
+
     def test_with_no_team_nothing_is_sent_and_the_analysis_is_kept(self, ai):
         turn_on()
         inc = cant_fix()

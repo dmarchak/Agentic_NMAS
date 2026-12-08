@@ -1408,7 +1408,7 @@ def _r_bgp_remote_as(rule, ctx):
 
 
 def _r_bgp_not_established(rule, ctx):
-    hits, up = [], 0
+    hits, up, unreachable = [], 0, []
     for e in ctx.ends:
         peer, row, read = _summary_row(ctx, e)
         if not read or row is None:
@@ -1418,17 +1418,29 @@ def _r_bgp_not_established(rule, ctx):
             continue
         if "admin" in row["state"].lower() or row["remote_as"] != peer["remote_as"]:
             continue
+        # The rule's own rule-out, read: a ping to the peer that answered and received nothing
+        # is a network cause, never this session's (C2696's review: interpreted is not
+        # supporting, and a complete finding here chooses a hard clear).
+        ping = ctx.facts(e, "bgp_ping", 2)
+        if ping is not None and not int(ping.get("received") or 0):
+            unreachable.append(f"{e['host']}'s ping to {peer['address']} received nothing")
+            continue
         hits.append(finding(rule, f"{e['host']}'s BGP session to {peer['address']} is "
                             f"{row['state']}, with no configuration cause in what Mercury reads",
                             [ev(ctx.ref_of(e, "bgp_summary", 2),
                                 f"{peer['address']} {row['state']}",
                                 f"remote-as {peer['remote_as']}")],
-                            incomplete=[ctx.missing(e, "bgp_ping", 2),
-                                        ctx.missing(e, "bgp_neighbor", 2)],
+                            # C2696: only a read with no facts leaves it incomplete; one
+                            # that answered and was interpreted is evidence, never missing.
+                            incomplete=[ctx.missing(e, k, 2) for k in ("bgp_ping", "bgp_neighbor")
+                                        if ctx.facts(e, k, 2) is None],
                             at={"host": e["host"], "peer": peer["address"]},
                             rule_out="a ping from the update source failing (then the peer "
                                      "is unreachable, a network cause)",
                             todo="Read the session's last reset reason on History › Reads"))
+    if unreachable and not hits:
+        return hits, (f"{'; '.join(unreachable)}: the peer is unreachable, a network cause, "
+                      "not the session's")
     return hits, ("the BGP session is Established" if up and not hits else "")
 
 

@@ -2383,6 +2383,13 @@ def heal_analysis_of(network: str, incident_id: str) -> dict:
     if not _HEAL_INCIDENT.match(iid) or not listref.exists(str(network or "")[:80]):
         return {"state": "unknown", "error": "", "block": {}, "provenance": {}}
     got = heal_analysis.drawn(network[:80], iid)
+    # C2490: an analysis "pending" for a can't-fix that will never be told is never asked; said.
+    if (got.get("block") or {}).get("state") == "pending":
+        from modules import heal_notice
+
+        if heal_notice.missed(network[:80], iid):
+            got = dict(got, block=dict(got["block"], state="missed",
+                                       words=heal_notice.MISSED_WORDS + "."))
     # C3769 (Gate 2): the can't-fix analysis is folded into AI troubleshooting's investigation.
     # Where no analysis answered and the AI investigated this incident, its findings are drawn
     # in the analysis's place; an analysis kept before stays readable, drawn as it was.

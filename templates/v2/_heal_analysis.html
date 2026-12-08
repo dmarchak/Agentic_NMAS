@@ -29,5 +29,5 @@
 {%- if b.reads %}<p class="small muted">{{ b.reads }}{% if b.reads_call %} (<a href="{{ url_for('v2.history_page', call=b.reads_call) }}">History</a>){% endif %}.</p>{% endif %}
 <p class="small muted">{% if (p.calls or 1) > 1 %}{{ p.calls }} background calls{% else %}Background call{% endif %} (trigger: {{ p.incident }}'s can't-fix){% if p.at %}, {{ clock(p.at, 'date-seconds') }}{% endif %}, {{ (p.cost_usd or 0) | usd(true) }}, call {{ p.call_id or 'not recorded' }}. Sent: the evidence pack and what Mercury tried, configuration lines by kind only{% if b.reads %}; a second pass, when one was sent, carried the answers of the reads that ran, masked, as device state{% endif %}. Nothing in self-healing reads this answer.</p>
 {%- else %}
-<p class="small{% if b.state in ('couldnt_analyse', 'no_answer', 'capped') %} warn-text{% else %} muted{% endif %}"><abbr class="ai-mark" title="{{ p.task_words }}">AI</abbr> {{ b.words }}</p>
+<p class="small{% if b.state in ('couldnt_analyse', 'no_answer', 'capped', 'missed') %} warn-text{% else %} muted{% endif %}"><abbr class="ai-mark" title="{{ p.task_words }}">AI</abbr> {{ b.words }}</p>
 {%- endif %}

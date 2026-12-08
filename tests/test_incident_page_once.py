@@ -192,7 +192,12 @@ class TestADecisionWorkingAsDesignedIsNeverRed:
 
 class TestNoiseIsOneLevelDown:
     def test_an_analysis_not_run_is_one_closed_line_never_the_ai_s_analysis(self, client):  # noqa: F811
+        from modules.ai import heal_analysis as HA
+
         iid = T.cant_fix()
+        # Taken by the notifier first, as `heal_notice.run` takes each can't-fix before the
+        # analysis that records its advisory (C2490: one never taken is missed by today's clock).
+        assert HA.claim(NET, iid, job="heal-notice-test", now=T0 + 30)
         words = ("AI analysis: not run: feature_off: the background feature heal_analysis is off "
                  "for the network default; nothing was sent")
         T.SL.record_advisory(NET, iid, device="edge-b", state="off", words=words, steps=[])

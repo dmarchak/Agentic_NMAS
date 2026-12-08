@@ -385,12 +385,55 @@ def due(network: str, now: float = None) -> list:
     if kept["state"] == "unreadable":
         log.error("heal notice: %s", kept["error"])
         return []
-    taken = {r.get("incident") for r in kept["rows"] if r.get("row") == "asked"}
-    # The interim's can't-fix only stands and gives R1 its start (C4207, the operator's ruling of
-    # 2026-11-23): no Alert notice, so no diagnosis action, team message or analysis call.
-    return [e for e in got["entries"] if e.get("outcome") in HA.CANT_FIX and e.get("incident")
-            and not e.get("interim")
-            and e["incident"] not in taken and now - float(e.get("epoch") or 0) <= NEW_WITHIN_S]
+    taken = _taken(kept["rows"])
+    return [e for e in got["entries"] if _untold(e, taken)
+            and now - float(e.get("epoch") or 0) <= NEW_WITHIN_S]
+
+
+#: What a can't-fix's analysis says when it was never told (C2490): `due` passes by one recorded
+#: more than `NEW_WITHIN_S` before the notifier's next pass, so it is neither told nor analysed,
+#: and the row said "AI analysis: pending" for ever.
+#: It names the comparison made (no notice taken; recorded longer ago than the window), never a
+#: guessed cause (C2490's review: the notifier may have passed and failed to take it).
+MISSED_WORDS = (f"Not told, and not analysed: no notice was taken for this can't-fix within "
+                f"{NEW_WITHIN_S // 60} minutes of it, and one older than that is never told "
+                "late")
+
+
+def _taken(rows) -> set:
+    return {r.get("incident") for r in rows if r.get("row") == "asked"}
+
+
+def _untold(e: dict, taken: set) -> bool:
+    """*e*, a step log entry, is a can't-fix not taken for a notice. The interim's can't-fix
+    only stands and gives R1 its start (C4207, the operator's ruling of 2026-11-23): no Alert
+    notice, so no diagnosis action, team message or analysis call, and never missed either."""
+    from modules.ai import heal_analysis as HA
+
+    return (e.get("outcome") in HA.CANT_FIX and bool(e.get("incident"))
+            and not e.get("interim") and e["incident"] not in taken)
+
+
+def missed(network: str, incident_id: str, now: float = None) -> bool:
+    """*incident_id*'s can't-fix will never be told (C2490): not taken for a notice, and its
+    newest can't-fix recorded more than `NEW_WITHIN_S` before *now*, so `due` passes it by.
+    False when it was taken, is still due, is the interim's, or a store cannot be read (the
+    analysis says its own unreadable state). Two store reads (the step log folded whole, as
+    `due` reads it, and the analyses), asked only for an analysis drawn pending; never a call.
+    A later can't-fix of the same incident moves its time, so it may be due again: then it is
+    no longer missed."""
+    from modules.ai import heal_analysis as HA
+    from modules.heal import steplog
+
+    now = time.time() if now is None else float(now)
+    got, kept = steplog.incidents(network), HA.read(network)
+    if got["state"] == "unreadable" or kept["state"] == "unreadable":
+        return False
+    taken = _taken(kept["rows"])
+    mine = [e for e in got["entries"] if e.get("incident") == incident_id
+            and e.get("outcome") in HA.CANT_FIX]
+    return bool(mine) and _untold(mine[-1], taken) and (
+        now - float(mine[-1].get("epoch") or 0) > NEW_WITHIN_S)
 
 
 def run_graces(network: str, *, deliver=None) -> dict:

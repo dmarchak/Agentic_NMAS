@@ -496,6 +496,9 @@ class TestWhatTheItemKeptIsOnThePage:
 
         with_its_item(monkeypatch)
         iid = T.cant_fix()
+        # Taken by the notifier, as `heal_notice.run` takes each can't-fix before its analysis
+        # runs (C2490: one never taken, recorded at the test's T0, is missed by today's clock).
+        assert HA.claim(NET, iid, job="heal-notice-test", now=T0 + 30)
         ai = section(T.page(client, iid), "inc-ai")
         assert 'id="inc-analysis"' in ai and "AI analysis: pending" in T.text_of(ai), \
             "an analysis not kept yet is said as pending"
