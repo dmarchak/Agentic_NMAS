@@ -124,6 +124,25 @@ class TestTheFakeAnswersCablesAsNetBoxDoes:
         assert ids(termination_a_id=12) == [] and ids(termination_b_id=11) == []
         assert ids(termination_a_id=13) == []
 
+    def test_a_type_filter_names_a_termination_of_that_type_on_either_end(self):
+        """C1556, read in the lab's NetBox 4.6.9 (2026-12-08): ``termination_a_id`` filters by
+        id alone (a console cable's end answered for an interface's id: 1), and
+        ``termination_a_type``/``termination_b_type`` a termination of that type on either
+        end (with ``dcim.interface``: 0)."""
+        fake = FakeNetBox()
+        console = fake.post("http://nb.invalid/api/dcim/cables/", json={
+            "a_terminations": [{"object_type": "dcim.consoleport", "object_id": 11}],
+            "b_terminations": [{"object_type": "dcim.consoleserverport", "object_id": 5}]
+        }).json()
+
+        def ids(**params):
+            return [c["id"] for c in fake.get("http://nb.invalid/api/dcim/cables/",
+                                              params=params).json()["results"]]
+        assert ids(termination_a_id=11) == [console["id"]]
+        assert ids(termination_a_type="dcim.consoleport", termination_a_id=11) == [console["id"]]
+        assert ids(termination_a_type="dcim.interface", termination_a_id=11) == []
+        assert ids(termination_b_type="dcim.consoleport") == [console["id"]], "either end"
+
     def test_a_second_cable_on_a_cabled_termination_is_refused(self):
         fake = FakeNetBox()
         assert self._cable(fake, 11, 12).status_code == 201
@@ -145,3 +164,40 @@ class TestTheDryRunMatcherFindsAPlannedCable:
         assert not params_match(cable, {"termination_b_id": -3})
         assert not params_match({"id": 1, "name": "Gi1"}, {"termination_a_id": -3}), \
             "an object with no ends is no cable"
+
+    def test_by_a_termination_s_type_on_either_end(self):
+        """C1556: as NetBox's `termination_a_type` answers (either end, read 2026-12-08)."""
+        from modules.netbox_guard import params_match
+
+        cable = {"id": -7,
+                 "a_terminations": [{"object_type": "dcim.consoleport", "object_id": 11}],
+                 "b_terminations": [{"object_type": "dcim.consoleserverport", "object_id": 5}]}
+        assert params_match(cable, {"termination_a_type": "dcim.consoleport",
+                                    "termination_a_id": 11})
+        assert params_match(cable, {"termination_b_type": "dcim.consoleport"})
+        assert not params_match(cable, {"termination_a_type": "dcim.interface",
+                                        "termination_a_id": 11})
+        assert not params_match({"id": 1}, {"termination_a_type": "dcim.interface"})
+
+
+class TestAnInterfaceSharingAConsoleCablesIdIsCabled:
+    def test_the_import_s_cable_writer_never_takes_the_console_cable_for_it(self, monkeypatch):
+        """C1556 (measured 2026-12-08: an uncabled interface in the lab's NetBox shares its id
+        with a console cable's end): `_ensure_cable` looked an end up by id alone, so it
+        returned the console cable as the interface's and never cabled the link."""
+        from modules import netbox_client as NC
+        from modules import netbox_guard
+
+        monkeypatch.setattr(netbox_guard, "writes_allowed", lambda: True)
+
+        fake = FakeNetBox()
+        console = fake.post("http://nb.invalid/api/dcim/cables/", json={
+            "a_terminations": [{"object_type": "dcim.consoleport", "object_id": 11}],
+            "b_terminations": [{"object_type": "dcim.consoleserverport", "object_id": 5}]
+        }).json()
+        with netbox_guard.for_list("Lab", authority="test: declared by the test (C155)"):
+            got = NC._ensure_cable(fake, "http://nb.invalid", "interface", 11, "interface", 12)
+        assert got and got["id"] != console["id"], got
+        assert len(fake.objects("dcim/cables")) == 2
+        assert NC._ensure_cable(fake, "http://nb.invalid", "interface", 12, "interface",
+                                11)["id"] == got["id"], "the reciprocal pass finds it"

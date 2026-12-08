@@ -6360,14 +6360,24 @@ def _drop_window(drop: dict, a: dict, planned: list, peers: dict = None, ended: 
     p = restarts.planned_for(peer, at, planned, a.get("list", "")) if peer else None
     if p:
         return p, "peer"
+    # C2796: the peer's own link taken down on purpose (a bounce's or a clear's near-end
+    # window), which names the peer and not the restart `planned_for` reads; a link intent
+    # names no far end for is explained from the peer's side.
+    got = restarts.explained_by(peer, a.get("list", ""), at, planned=planned, ended=ended) \
+        if peer else None
+    if got and got["how"] == "near_end":
+        return got["window"], "peer_link"
     got = restarts.explained_by(a["device"], a.get("list", ""), at, planned=planned,
                                 ended=ended)
-    return (got["window"], "far_end") if got and got["how"] == "far_end" else None
+    return (got["window"], got["how"]) if got and got["how"] in ("far_end", "near_end") \
+        else None
 
 
 #: How `_explained` names the window that explained a drop, by `_drop_window`'s *how*.
 _DROP_WORDS = {"restarting": "planned restart", "peer": "the peer's planned restart",
-               "far_end": "a planned operation on its link's far end"}
+               "far_end": "a planned operation on its link's far end",
+               "near_end": "a planned operation on its own link",
+               "peer_link": "the peer's planned operation on its link"}
 
 
 def _explained(drop: dict, a: dict, planned: list, receipts, peers: dict = None,

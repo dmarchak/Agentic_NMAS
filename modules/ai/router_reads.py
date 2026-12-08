@@ -608,8 +608,8 @@ def _session_of(scope: dict, by: str) -> dict:
 
 def run(op: str, args: dict, requests: list, scope: dict) -> RL.Answered:
     """The family's executor: *requests* (exactly what the check allowed) through THE reads
-    engine as kind ``ai_analysis``, the device held while it is read (a held device skipped by
-    name, never queued), masked and recorded on History › Reads. The engine signs in as the
+    engine as kind ``ai_analysis``, read beside any operation holding the device (a read takes
+    no hold, C3832), masked and recorded on History › Reads. The engine signs in as the
     device's read-only account (H28: `reads.READ_ACCOUNT_KINDS`) and refuses a device without
     one by name before any session opens; that refusal is raised here in its words. No session
     is opened here: one way in, the engine's. Answered with the run's id and whom it signed in

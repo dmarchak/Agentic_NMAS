@@ -124,7 +124,9 @@ class TestTheFold:
         v["lines"].insert(4, dict(first, ts=copy_at["ts"] - 0.5, at=copy_at["at"]))
         web["store"](v)
         html = _tail(web)
-        assert re.search(r'<span class="lg-run-n"> ×(\d+)</span>', html)
+        # C3522: its row may be alike-but-for-its-numbers with lines beside it, and says so.
+        assert re.search(r'<span class="lg-run-n"> ×(\d+)(?: alike \(numbers differ\))?</span>',
+                         html)
         assert _drawn(html) == min(len(v["lines"]), LT.SHOWN)
         # One row per line wherever its copies fall: the planted copy, three lines from its
         # original, joins its row, so the table has fewer rows than folding neighbours gives.

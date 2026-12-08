@@ -244,7 +244,8 @@ PREDICTED_BY = {"reachability": {"restarting": "the operation's own device",
                 "adjacencies": "an adjacency with the device at one end",
                 "adjacency_log": {"restarting": "the logging device's window",
                                   "peer": "the peer's window",
-                                  "far_end": "the window naming it a link's far end"},
+                                  "far_end": "the window naming it a link's far end",
+                                  "near_end": "the window naming it a link's near end"},
                 "drift": "the window (read again by the next run)"}
 ALERTS_PREDICTED = "the window and its settle time"
 

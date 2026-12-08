@@ -137,11 +137,19 @@ def _rows(html):
                       r'(\w+)</a>', html)
 
 
+def _devices(html):
+    """Each drawn row's device, a single line's row or a run's (C3522: a device's lines may
+    all fold into runs, which `_rows` does not read)."""
+    return re.findall(r'<tr(?: class="lg-run"[^>]*)?><td class="mono"><time class="clock"[^>]*>'
+                      r'[^<]*</time></td><td class="mono"><a [^>]*>(\w+)</a>', html)
+
+
 def _drawn(html):
     """How many lines the table draws: a row per line, and a run of identical adjacent lines
-    (C3452) one row holding its N lines, "×N"."""
-    return len(_rows(html)) + sum(int(n) for n in
-                                  re.findall(r'<span class="lg-run-n"> ×(\d+)</span>', html))
+    (C3452) one row holding its N lines, "×N", or of lines alike but for their numbers
+    (C3522), "×N alike (numbers differ)"."""
+    return len(_rows(html)) + sum(int(n) for n in re.findall(
+        r'<span class="lg-run-n"> ×(\d+)(?: alike \(numbers differ\))?</span>', html))
 
 
 class TestThePage:
@@ -163,7 +171,7 @@ class TestThePage:
 
     def test_each_filter_narrows_and_says_how_many_match(self, web):
         html = _get(web, "&d=s3")
-        assert {d for _t, d in _rows(html)} == {"s3"} and " lines match." in html
+        assert set(_devices(html)) == {"s3"} and " lines match." in html
         html = _get(web, "&sev=error")
         assert "error or worse (0 to 3)</option>" in html
         assert all(b in ("0", "1", "2", "3") for b in re.findall(r'badge-danger">(\d) ', html))

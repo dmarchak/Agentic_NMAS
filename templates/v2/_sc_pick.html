@@ -23,7 +23,7 @@
       </div>
       {%- endif %}
       {%- include "v2/_sc_devices.html" %}
-      <p class="faint small">Each device is held while it is read, {{ p.workers }} at once; one another operation holds is skipped and named.</p>
+      <p class="faint small">Each device is read on its own session, {{ p.workers }} at once; one another operation holds is read beside it.</p>
     </div></div>
     <div class="sc-part sc-col"><h3><span class="sc-n">2</span>Commands</h3><div>
       {%- if p.sets_unreadable %}<p class="muted">{{ p.sets_unreadable | length }} set file{{ 's' if p.sets_unreadable | length != 1 }} could not be read: {% for f, why in p.sets_unreadable %}{{ f }} ({{ why }}){{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}

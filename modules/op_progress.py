@@ -102,14 +102,26 @@ def attach(declared, steps: list, *, run: str = "", op_id: str = None,
 
 
 def moved(op_id: str = None) -> None:
-    """The run wrote a step: its row's age starts again and every open page is told. A no-op
-    outside a job, or for one that attached no steps."""
+    """The run wrote a step: its row's age starts again, the device its thread holds notes the
+    step as its progress (C3833), and every open page is told. A no-op outside a job, or for
+    one that attached no steps."""
     op_id = current() if op_id is None else op_id
     with _lock:
         op = _ops.get(op_id)
         if op is None or op_id not in _runs:
             return
         op["moved_at"] = time.time()
+        steps = _runs[op_id]["steps"]
+        newest = steps[-1] if steps and isinstance(steps[-1], dict) else {}
+    if newest.get("step") and op_id == current():
+        # C3833: the run's newest step is its device hold's progress too, so a refusal naming
+        # the hold says the step the run's card says, never "last progress: started" while the
+        # run is at step 11 (`device_ops.note`: a no-op on a thread holding no device).
+        try:
+            from modules.nsot import device_ops
+            device_ops.note(str(newest["step"]))
+        except Exception as exc:          # noqa: BLE001 (the work goes on)
+            log.warning("op_progress: %s's step was not noted on its hold: %s", op_id, exc)
     try:
         from modules import invalidation
         invalidation.announce(STEP_KEYS, by=STEP_ANNOUNCER, ok=True)

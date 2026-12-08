@@ -667,6 +667,12 @@ def alerts_check(host: str, ip: str, list_name: str) -> dict:
     if open_:
         try:
             got = R.holding(host, list_name, time.time(), margin=R.SETTLE_SECONDS)
+            # C2796: a link of its own taken down on purpose (a bounce, a clear) holds its
+            # alerts as Needs attention does (`attention._planned_alert_hold`), and its window
+            # keeps its Grafana silence.
+            near = None if got else R.explained_by(host, list_name, time.time(),
+                                                   margin=R.SETTLE_SECONDS)
+            got = got or (near if near and near["how"] == "near_end" else None)
         except RuntimeError:
             got = None
         if got:

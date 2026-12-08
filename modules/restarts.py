@@ -222,7 +222,7 @@ def read_reason(dev: dict) -> dict:
 def record_planned(devices, start: float, end: float, by: str, why: str, via: str,
                    list_name: str = "", correction: str = "",
                    new_host_keys: bool = False, unreachable=(), interfaces=(),
-                   far_ends=(), restarts: bool = True) -> dict:
+                   far_ends=(), restarts: bool = True, near_end: bool = False) -> dict:
     """Record that *devices* (``["*"]`` for every device of *list_name*) will restart between
     *start* and *end* (epoch seconds), on purpose. Refuses a record with no person, no reason
     or an end before its start, because a planned window is what keeps an alert quiet.
@@ -266,7 +266,16 @@ def record_planned(devices, start: float, end: float, by: str, why: str, via: st
     restarting (`holding`, `explained_by`; the operation's own records explain its own device,
     as a deploy's receipt does), and sets no Grafana silence; what it explains is its
     *far_ends*. A window recorded before the field restarts its devices (expand, then
-    contract)."""
+    contract).
+
+    *near_end*, with *restarts* False, declares that the operation's own records do not
+    explain its devices' signals, so the window does, as the near end of each link it takes
+    down (C2796): a port bounce or a BGP session clear, whose act keeps no receipt the
+    adjacency log or the alerts read, unlike a deploy (its receipt explains its device's
+    drops, `attention._explained`). Kept as ``"near_end": true``: `explained_by` explains its
+    devices' signals as ``near_end`` (never restarting), and `heal.flaps.planned_spans` leaves
+    their named ports' UPDOWN lines out of the flap count. A window without it reads as
+    before."""
 
     devices = [d for d in (devices or []) if d]
     if not devices or not by or not (why or "").strip() or end < start:
@@ -288,6 +297,8 @@ def record_planned(devices, start: float, end: float, by: str, why: str, via: st
         row["interfaces"] = ports
     if not restarts:
         row["restarts"] = False
+        if near_end:
+            row["near_end"] = True
     if far and not (correction or "").strip():
         stop = hands_off_far_ends(list_name, far)
         if stop:
@@ -432,9 +443,11 @@ def silence_window(p: dict, now: float = None) -> dict:
     and the result says which."""
     now = time.time() if now is None else now
     start, end = _epoch(p["from"]), _epoch(p["until"]) + SETTLE_SECONDS
-    if p.get("restarts") is False:
+    if p.get("restarts") is False and not p.get("near_end"):
         # A window that restarts nothing silences nothing (C2751): its own device's alerts are
-        # its operation's to answer (a deploy's verify), and its far ends' are C2752's.
+        # its operation's to answer (a deploy's verify), and its far ends' are C2752's. A
+        # near-end window (a bounce's, a clear's; C2796) keeps the silence it had as a restart
+        # window: the link it takes down raises its device's alerts, which the window explains.
         return {"state": "not_restarting", "silences": [], "ends_at": "",
                 "error": "the operation restarts no device"}
     if end <= now:
@@ -690,7 +703,10 @@ def explained_by(device: str, list_name: str, now: float, *, margin: float = SET
     A window explains its own devices (they restart), and the devices its operation predicted
     Mercury loses its path to (``expected.unreachable``, `record_planned`), from its start
     until its end plus *margin*, the settle time (`SETTLE_SECONDS`, the device page's hold).
-    ``{"window", "end", "how", "words"}``: *how* is ``restarting`` or ``unreachable``; the
+    A window declaring its devices the near end of the links it takes down (`near_end_of`,
+    C2796: a port bounce, a session clear) explains their signals too, never as a restart.
+    ``{"window", "end", "how", "words"}``: *how* is ``restarting``, ``unreachable``,
+    ``near_end`` or ``far_end``; the
     words name the operation, who declared it and when it is expected back. A signal past
     the margin is not explained, so it is raised as before ("overdue")."""
     planned = planned_rows() if planned is None else planned
@@ -701,7 +717,8 @@ def explained_by(device: str, list_name: str, now: float, *, margin: float = SET
         expected = device in ((p.get("expected") or {}).get("unreachable") or []) and same_list
         far = next((f for f in far_ends_of(p) if f["device"] == device), None) \
             if same_list else None
-        if not (own or expected or far):
+        near = near_end_of(p, device, list_name)
+        if not (own or expected or far or near):
             continue
         end = window_end(p, ended)
         if not _epoch(p.get("from", "")) - 60 <= now <= end + margin:
@@ -717,6 +734,15 @@ def explained_by(device: str, list_name: str, now: float, *, margin: float = SET
                      f"{', '.join(p.get('devices') or ['a device'])} restarts as planned (by "
                      f"{by}); expected back by {back}")
             how = "unreachable"
+        elif near:
+            ports = ", ".join(p.get("interfaces") or [])
+            # A window naming no port (a session clear of a peer no interface was read for)
+            # says a link or session of the device, never that the device is down.
+            words = ((f"{device} {ports} is taken down on purpose" if ports else
+                      f"a link or session of {device} is taken down on purpose")
+                     + f" ({p.get('via') or 'a planned operation'}, by {by}); expected back "
+                     f"by {back}")
+            how = "near_end"
         else:
             near = ", ".join(p.get("devices") or ["a device"])
             ports = ", ".join(p.get("interfaces") or [])
@@ -747,6 +773,21 @@ def explained_by_person(device: str, list_name: str, now: float, **kw):
     a heal (guard 3)."""
     rows = [p for p in planned_rows() if person_declared(p)]
     return explained_by(device, list_name, now, planned=rows, **kw)
+
+
+def near_end_of(p: dict, device: str, list_name: str) -> bool:
+    """Whether window *p* names *device* of *list_name* as the near end of the links it takes
+    down on purpose, its own signals the window's to explain (``near_end``, `record_planned`;
+    C2796): a window that restarts nothing and declares it. A restart window names its devices
+    by `_names` instead; a deploy's leaves them to its receipts."""
+    if p.get("restarts") is not False or not p.get("near_end"):
+        return False
+    # The window's own network only, a named device as much as ``"*"`` (as the far ends'
+    # ``same_list`` in `explained_by`): a bounce on one network explains nothing of a
+    # same-named device on another.
+    if p.get("list") and list_name and p.get("list") != list_name:
+        return False
+    return device in p.get("devices", []) or "*" in p.get("devices", [])
 
 
 def far_ends_of(p: dict) -> list:

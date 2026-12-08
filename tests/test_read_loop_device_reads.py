@@ -20,8 +20,8 @@ hold exactly as they did on the host. No device, no network, no provider.
 - **(a)** three reads of one device all run, in the pass's order, their sessions never
   overlapping;
 - **(b)** reads of two devices still overlap in time;
-- **(c)** a device another operation holds is refused by name, never waited for (the hold
-  still the other operation's when the pass returns), and the pass's other reads run;
+- **(c)** a device another operation holds is read beside it (C3832: a read takes no hold),
+  the hold still the other operation's when the pass returns, and the pass's other reads run;
 - **(d)** a read that reaches no device (the stream's series, a ``local`` read) runs beside a
   device's reads.
 """
@@ -191,10 +191,11 @@ def test_reads_of_two_devices_still_run_at_once(engine):
     assert overlap(one, two), (one, two)
 
 
-def test_a_device_another_operation_holds_is_refused_by_name_and_the_rest_run(engine):
-    """(c) edge2 held by a deploy in another thread: its read is refused by name and never
-    waited for (the deploy still holds it when the pass returns); edge1's two reads both run,
-    in order."""
+def test_a_device_another_operation_holds_is_read_beside_it_and_the_rest_run(engine):
+    """(c) edge2 held by a deploy in another thread: its read runs beside the deploy (C3832,
+    the operator, 2026-11-16: "A device hold blocks operations that change the device, never
+    read-only show commands from Show commands or the AI's reads"), the deploy still holds it
+    when the pass returns; edge1's two reads both run, in order."""
     held, done = threading.Event(), threading.Event()
 
     def deploy():
@@ -212,11 +213,9 @@ def test_a_device_another_operation_holds_is_refused_by_name_and_the_rest_run(en
     finally:
         done.set()
         other.join(30)
-    assert [r["verdict"] for r in recs] == ["run", "failed", "run"], recs
-    assert recs[1]["reason"].startswith("the read failed: RuntimeError: skipped: edge2 is "
-                                        "being deployed to by admin@example.invalid"), recs[1]
-    assert still and still["operation"] == "deploy", "refused, never queued behind it"
-    assert engine.of("edge2") == [], "no session opened on the held device"
+    assert [r["verdict"] for r in recs] == ["run", "run", "run"], recs
+    assert still and still["operation"] == "deploy", "the hold stays the deploy's"
+    assert len(engine.of("edge2")) == 1, "the held device's read ran in its own session"
     assert [r["answer"] for r in (recs[0], recs[2])] == [
         "show ip bgp summary: answered", "show bgp ipv6 unicast summary: answered"]
 

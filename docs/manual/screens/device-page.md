@@ -376,7 +376,8 @@ Activity's second view, **Logs** (`?tab=logs`).
 
 The device's syslog for the last 24 hours, from Loki. Heartbeats are folded into a count; an
 error that names the heartbeat is still listed. Identical lines next to each other (the same
-mnemonic, severity and words; their times aside) are one row, **×N** with the first and last
+mnemonic, severity and words; their times aside), or lines alike but for the numbers in their
+words, are one row, **×N** (or **×N alike (numbers differ)**) with the first and last
 times, opening to each line with its received and device times; the mnemonic and the device
 time are never broken inside.
 
@@ -486,9 +487,9 @@ A discovery device (one Mercury has no driver for and only reads) is asked only 
 discovery capture list holds, each command whole, never Tier 1's reads ([how a read is
 checked](show-commands#the-steps)).
 
-The device is held while it is read, so a read and another operation never touch it at once:
-a device another operation holds is not read (the card says who holds it; run it again once
-that ends), and while a read holds it, a deploy is refused naming the read.
+A read takes no hold on the device, since it changes nothing: a device another operation holds
+(a deploy, a fix that is running) is read on its own session beside it, so you can check a
+running fix, and a read never refuses another operation.
 
 **Recent reads** lists the device's latest runs, yours and others' (and the agent's, for the
 person it acted for), each with its outcome; **Open** draws one again. A read an operation or

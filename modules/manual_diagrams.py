@@ -1246,18 +1246,18 @@ def show_commands():
     return svg(470, (
         "Show commands, and Ask the device its one-device form. Every command is checked "
         "against Tier 1 of the command policy before any device is asked; a refused run asks "
-        "none and is recorded. Then each device is held while it is read, several at once up to the "
-        "network's limit; a device another operation holds is skipped and named. Each answer "
+        "none and is recorded. Then each device is read on its own session, several at once up to the "
+        "network's limit; a read takes no hold, so a device an operation holds is read beside it. Each answer "
         "is masked, as a saved config is, and kept up to the network's cap, saying when it was cut. "
         "The run is recorded: who, when, the commands, each device's outcome. No device's "
         "configuration is changed."), [
         lanes(20, 464),
         doc("box", 14, 40, 186, 36, "Tier 1's allowlist", "every command, whole"), num(14, 40, 1),
         t(14, 92, "refused: no device asked,", "sm"), t(14, 105, "the refusal recorded", "sm"),
-        band(120, 190, "The run · a job, devices held while read"),
+        band(120, 190, "The run · a job, no device held"),
         device(262, 144, 118, 150, "The device", "several at once", top=True),
         *rows([
-            (164, "read", 2, "Held, then read", "held elsewhere: skipped"),
+            (164, "read", 2, "Read, never held", "held elsewhere: read beside"),
             (200, None, 3, "Masked", "as a saved config is"),
             (236, None, 4, "Capped", "a cut answer says so"),
         ]),

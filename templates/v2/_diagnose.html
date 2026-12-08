@@ -58,7 +58,7 @@
       {%- endif %}
       <tr><td>Loki</td><td>each device's log of the last hour: its configuration lines</td><td>one query a device</td></tr>
     </tbody></table>
-    <p class="muted">Read only: nothing is sent to any device but these reads, and nothing is changed. Each device is held while it is read, so another operation on it is refused by name meanwhile; a device another operation holds is skipped and named. {{ p.words }}: every read's own bound adds up to {{ p.worst }} at worst; the run's time is not measured yet (an estimate of 30 to 60 s).{{ ' ' ~ p.outside ~ '.' if p.outside }}</p>
+    <p class="muted">Read only: nothing is sent to any device but these reads, and nothing is changed. A read takes no hold on a device: one another operation holds is read beside it, and no operation is refused by a read. {{ p.words }}: every read's own bound adds up to {{ p.worst }} at worst; the run's time is not measured yet (an estimate of 30 to 60 s).{{ ' ' ~ p.outside ~ '.' if p.outside }}</p>
     <p class="muted">One diagnosis at a time per device, and at most {{ p.cap }} device commands per diagnosis; this one asks {{ p.count }}{{ ' to start, then the hops as the path reaches them' if p.per_hop }}. A device already in a diagnosis is refused by name when the run starts, never queued.</p>
   </div></div>
   <div class="op-part" id="diagnose-run"><h3>Run</h3><div>

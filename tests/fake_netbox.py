@@ -403,6 +403,14 @@ class FakeNetBox:
                 if str(value).lower() not in str(obj.get("name", "")).lower():
                     return False
                 continue
+            if key in ("termination_a_type", "termination_b_type"):
+                # NetBox 4.6.9: both filter `terminations__termination_type`, a termination of
+                # that type on either end (read in the lab's NetBox 2026-12-08, C1556).
+                ends = [t for e in CABLE_ENDS.values() for t in obj.get(e) or []]
+                if "a_terminations" not in obj or not any(
+                        str(t.get("object_type")) == str(value) for t in ends):
+                    return False
+                continue
             if key in CABLE_ENDS:                # a cable by either of its ends (C1220)
                 held = obj.get(CABLE_ENDS[key])
                 if not isinstance(held, list) or not any(

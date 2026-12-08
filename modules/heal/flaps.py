@@ -265,7 +265,9 @@ def planned_spans(network: str, device: str, interface: str, planned: list = Non
     want = canonical(interface or "")
     out = []
     for p in rows:
-        if not restarts._names(p, device, network):
+        # Its own device: a window restarting it, or one naming it a link's near end (C2796).
+        if not (restarts._names(p, device, network)
+                or restarts.near_end_of(p, device, network)):
             # The far end of a link the window takes down (C2749): its own port only.
             same_list = not p.get("list") or not network or p.get("list") == network
             if not same_list or not any(

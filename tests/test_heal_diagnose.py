@@ -14,7 +14,8 @@ neighbour tables and LLDP name r4 on Gi4, and r4's side is r3's capture with r4'
   (`read_loop._cli_rule`), with no output modifier; a spliced field is one token of its shape.
 - **The bounds** (N24): 14 reads a device on a dual-stack OSPF and BGP link, 28 both ends, 70 a
   diagnosis, a run reaching the cap saying where; one diagnosis per device across processes,
-  refused by name and never queued; a device another operation holds is skipped by name.
+  refused by name and never queued; a device another operation holds is read beside it
+  (C3832).
 - **Each rule** (`diagnose.RULES`) with a planted case, and the ranking's order.
 - **Through the one reads engine:** every read a ``diagnosis`` run on History › Reads, each
   hypothesis citing ``read:<run>:<device>:<command>`` of a run that exists.
@@ -453,20 +454,22 @@ class TestARun:
               sleep=waits.append, model=model, intents=intents)
         assert waits == [D.DELTA_SECONDS]
 
-    def test_a_device_another_operation_holds_is_skipped_by_name(self, world):
+    def test_a_device_another_operation_holds_is_read_beside_it(self, world):
+        """C3832 (the operator, 2026-11-16: "A device hold blocks operations that change the
+        device, never read-only show commands"): a diagnosis reads a device another
+        operation holds, beside it, and its finding is complete."""
         from modules.nsot import device_ops
         down = dict(healthy())
         down[("r3", "show interfaces GigabitEthernet4")] = SHOW_IF.replace(
             "is up, line protocol is up", "is down, line protocol is down")
         with device_ops.hold("Default", "r4", "deploy", "someone@example.invalid"):
             got, f = diagnose(down)
-        assert {h for h, _ in f.sent} == {"r3"}
-        skipped = [s for s in got["steps"] if s.get("device") == "r4" and s["step"] == "read"]
-        assert skipped[0]["result"] == "not_read" and "someone@example.invalid" in \
-            skipped[0]["words"]
+            still = device_ops.holder("Default", "r4")
+        assert {h for h, _ in f.sent} == {"r3", "r4"}
+        assert still and "someone@example.invalid" in str(still), "the hold stays its own"
+        assert not [s for s in got["steps"] if s.get("result") == "not_read"], got["steps"]
         first = got["hypotheses"][0]
-        assert first["rule"] == "down_admin_up" and first["incomplete"]
-        assert "show interfaces GigabitEthernet4` on r4" in first["incomplete"][0]
+        assert first["rule"] == "down_admin_up" and not first.get("incomplete"), first
 
     def test_the_command_cap_stops_and_says_where(self, world, monkeypatch):
         from modules.heal import diagnose as D

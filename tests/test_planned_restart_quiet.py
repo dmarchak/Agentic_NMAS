@@ -438,6 +438,27 @@ class TestTheSettlePeriodIsQuiet:
         assert f"its alerts held {R.SETTLE_SECONDS // 60} min after it to settle" \
             in check["text"]
 
+    def test_the_device_page_holds_its_alerts_while_its_own_link_is_taken_down(
+            self, grafana, monkeypatch):
+        """The review of C2796: a bounce's window restarts nothing, so `holding` no longer
+        holds the device's alerts, while Needs attention holds them and Grafana silences
+        them; the page agrees with both, and never says it is restarting."""
+        from modules import device_page
+        now = time.time()
+        got = R.record_planned(["r6"], now - 30, now + 300, "self-healing", "the bounce",
+                               "heal-bounce", list_name="Default",
+                               interfaces=["GigabitEthernet2"], restarts=False, near_end=True)
+        assert got["ok"], got
+        value = {"instances": [{"kind": "condition", "device": "r6", "address": "",
+                                "rule": "Interface down", "labels": {}}], "bands": {}}
+        monkeypatch.setattr(device_page, "_cached", lambda reader, *a, **k: (
+            value, "2026-10-17T05:59:00Z", ""))
+        check = device_page.alerts_check("r6", "192.0.2.32", "Default")
+        assert check["state"] == "warn", check
+        assert "held: r6 GigabitEthernet2 is taken down on purpose (heal-bounce" \
+            in check["text"], check["text"]
+        assert "restarting" not in check["text"], check["text"]
+
 
 # --------------------------------------------------------------------------- the reload's end
 

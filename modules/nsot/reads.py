@@ -11,9 +11,11 @@ A run, in order, and nothing out of it:
    tech-support` across more than one device (R1); no command, or more than `MAX_COMMANDS`. A
    refused run asks no device, and is still recorded. Each device is then asked only what its
    own driver's rule allows (`device_refusal`), refused by name before its session opens.
-2. **Each device held while it is read** (`device_ops.hold`, operation `read`): a device another
-   operation holds is SKIPPED, named with its holder, never queued; while a read holds it, a
-   deploy is refused naming the read and its person.
+2. **No device hold** (C3832; the operator, 2026-11-16: "A device hold blocks operations that
+   change the device, never read-only show commands from Show commands or the AI's reads"): a
+   device another operation holds is read on its own session beside it, so a person checks a
+   running fix, and a read never refuses a deploy; the device's session slots
+   (`connection._take_slot`) bound how many sessions it opens.
 3. **Read through the one sender** (`commands.run_device_command` on a session `open_ssh`
    opened), each command bounded by the deploy path's read timeout; a failure is that device's
    (or that command's), named, never a partial answer drawn as whole.
@@ -811,7 +813,6 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
     the kind the caller asked as), until `close_pool`. Raises `Refused` with nothing asked; the
     refusal is recorded first."""
     from modules import fanout
-    from modules.nsot import device_ops
     from modules.redact import known_secret_values
 
     if session is None and pool:
@@ -898,13 +899,16 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
             t0 = time.time()
             try:
                 signed = as_read_account(dev, account) if account is not None else dev
-                with device_ops.hold(list_name, host, "read", holder,
-                                     detail=f"{len(commands)} command(s)", ip=dev.get("ip", "")):
-                    answers = session(signed, lambda conn: [_answer(conn, c, values, cap,
-                                                                    driver,
-                                                                    f"{run_id}\x00{host}"
-                                                                    if keyed else False)
-                                                            for c in commands])
+                # C3832 (the operator, 2026-11-16: "A device hold blocks operations that change
+                # the device, never read-only show commands from Show commands or the AI's
+                # reads"): a read takes no hold, so a person checks a running fix on its own
+                # session beside it; the device's session slots bound how many it opens
+                # (`connection._take_slot`).
+                answers = session(signed, lambda conn: [_answer(conn, c, values, cap,
+                                                                driver,
+                                                                f"{run_id}\x00{host}"
+                                                                if keyed else False)
+                                                        for c in commands])
                 failed = [a for a in answers if a["state"] != ANSWERED]
                 out = {"state": FAILED if len(failed) == len(answers) else ANSWERED,
                        "answers": answers, "took_s": round(time.time() - t0, 2)}
@@ -922,8 +926,6 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
                 if discovery.is_driver(driver):
                     # Its answers are captures (`discovery.captures`): which driver read them.
                     out["driver"] = driver
-            except device_ops.DeviceBusy as exc:
-                out = {"state": SKIPPED, "why": str(exc)}
             except Exception as exc:                  # noqa: BLE001 (that device's failure)
                 from modules.redact import redact_text
                 from modules.utils import error_text
@@ -938,9 +940,8 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
         return out
 
     if inline and len(hosts) == 1:
-        # One device asked in the caller's own thread, so an operation that already holds it
-        # (its hold is re-entrant in the thread that took it) reads it holding it, never
-        # skipped as busy by its own hold (the controller app deploy's confirm, C2765).
+        # One device asked in the caller's own thread (the controller app deploy's confirm,
+        # C2765): its session is opened in the caller's thread, as the caller's own work.
         try:
             results = [one(hosts[0])]
         except Exception as exc:                      # noqa: BLE001 (that device's failure)

@@ -170,6 +170,10 @@ PLAN_EXCLUDED_ENDPOINTS = ("extras/tags",)
 #: ``CableFilterSet``: ``termination_a_id`` matches a termination on end A, whatever its type).
 CABLE_END_FILTERS = {"termination_a_id": "a_terminations",
                      "termination_b_id": "b_terminations"}
+#: A cable filter on a termination's type (C1556): NetBox 4.6.9's ``termination_a_type`` and
+#: ``termination_b_type`` both filter ``terminations__termination_type``, a termination of
+#: that type on EITHER end (dcim/filtersets.py `CableFilterSet`, read 2026-12-08).
+CABLE_TYPE_FILTERS = ("termination_a_type", "termination_b_type")
 
 
 def params_match(obj: dict, params: dict) -> bool:
@@ -186,6 +190,13 @@ def params_match(obj: dict, params: dict) -> bool:
     """
     for key, value in (params or {}).items():
         if key in ("limit", "offset", "brief", "depth"):
+            continue
+        if key in CABLE_TYPE_FILTERS:
+            held = [t for e in CABLE_END_FILTERS.values() for t in obj.get(e) or []
+                    if isinstance(t, dict)] if isinstance(obj.get("a_terminations"), list) \
+                else None
+            if held is None or not any(str(t.get("object_type")) == str(value) for t in held):
+                return False
             continue
         end = CABLE_END_FILTERS.get(key)
         if end is not None:

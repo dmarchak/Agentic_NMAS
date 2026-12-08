@@ -258,16 +258,20 @@ class TestARun:
 
 
 class TestTheHold:
-    def test_a_device_held_by_another_operation_is_skipped_by_name(self, lab):
+    """C3832 (the operator, 2026-11-16: "A device hold blocks operations that change the
+    device, never read-only show commands from Show commands or the AI's reads"): a read takes
+    no hold, so it reads a device an operation holds, and never refuses that operation."""
+
+    def test_a_device_another_operation_holds_is_read_beside_it(self, lab):
         from modules.nsot import device_ops
         with device_ops.hold("Lab", "r2", "deploy", "other@example.invalid"):
             r, s = _run(["r1", "r2"], ["show ip interface"])
+            assert device_ops.holder("Lab", "r2")["operation"] == "deploy", "still held"
         assert r["results"]["r1"]["state"] == "answered"
-        assert r["results"]["r2"]["state"] == "skipped"
-        assert "r2 is being deployed to by other@example.invalid" in r["results"]["r2"]["why"]
-        assert s.sent == ["show ip interface"]                    # r1 only
+        assert r["results"]["r2"]["state"] == "answered", r["results"]["r2"]
+        assert s.sent == ["show ip interface", "show ip interface"]   # both devices
 
-    def test_a_deploy_is_refused_while_a_read_holds_the_device(self, lab):
+    def test_a_deploy_takes_the_device_while_a_read_runs(self, lab):
         from modules.nsot import device_ops
         seen = {}
 
@@ -285,7 +289,7 @@ class TestTheHold:
                 t.join(10)
                 return super().__call__(dev, fn)
         _run(["r1"], ["show ip interface"], session=Slow())
-        assert "r1 is being read (show commands) by op@example.invalid" in seen["why"], seen
+        assert seen["why"] == "the deploy took the device", seen
 
 
 class TestRetention:

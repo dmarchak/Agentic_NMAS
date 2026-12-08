@@ -6,7 +6,7 @@ way, recorded as acting for the person who asked it. Only Tier 1 of the command 
 (below): no device's configuration is changed, there is no configuration mode, and anything
 else is refused before any device is asked, naming its tier and where to go instead.
 
-![Show commands: every command is checked against Tier 1 of the command policy before any device is asked, and a refused run asks none and is recorded; each device is held while it is read, several at once up to the network's limit, and a device another operation holds is skipped and named; each answer is masked as a saved config is and kept up to the network's cap, saying when it was cut; the run is recorded: who, when, the commands and each device's outcome. No device's configuration is changed.](diagrams/show-commands.svg)
+![Show commands: every command is checked against Tier 1 of the command policy before any device is asked, and a refused run asks none and is recorded; each device is read on its own session, several at once up to the network's limit, and a read takes no hold, so a device an operation holds is read beside it; each answer is masked as a saved config is and kept up to the network's cap, saying when it was cut; the run is recorded: who, when, the commands and each device's outcome. No device's configuration is changed.](diagrams/show-commands.svg)
 
 ## The steps
 
@@ -22,9 +22,10 @@ else is refused before any device is asked, naming its tier and where to go inst
    command on another family's list (Comware's `display`, say) passes the check only for a
    device of that family, and a run naming one for devices of another family is refused,
    naming the family and the devices' drivers.
-2. `hold`: each device is held while it is read, as an operation holds it. A device another
-   operation holds is skipped, naming who holds it and since when; it is never queued. While
-   a read holds a device, a deploy to it is refused, naming the read and its person.
+2. `hold`: a read takes no hold on the device, since it changes nothing. A device another
+   operation holds (a deploy, a fix that is running) is read on its own session beside it,
+   so you can check a running fix while it runs, and a read never refuses that operation. The
+   device's own session limit still bounds how many sessions are open to it at once.
 3. `read`: one session to the device, each command asked in turn and its answer read whole,
    bounded by the network's read timeout. Several devices are read at once, up to the
    network's limit (`reads_max_workers`, six unless changed). A device that does not answer,

@@ -88,7 +88,7 @@
     {%- if g.filtered %}{{ g.matching }} of {{ g.total }} lines match. {% endif %}
     {%- if g.matching > g.lines | length %}The newest {{ g.lines | length }} of {{ g.matching }} are drawn; filter to narrow them. {% endif %}
     {%- if g.truncated %}More arrived than the window keeps (1000): the oldest are not here. {% endif %}
-    {%- if lruns | length < g.lines | length %}A line repeated in the window (the same device, mnemonic and words, wherever the copies fall) is one row, ×N, at its newest time, opening to each; every count here is of lines. {% endif %}
+    {%- if lruns | length < g.lines | length %}A line repeated in the window (the same device, mnemonic and words, wherever the copies fall), or alike but for its numbers, is one row, ×N, at its newest time, opening to each; every count here is of lines. {% endif %}
     A line's time is when the collector received it, never the device's clock; heartbeat lines are left out. Each device opens its page.</p>
   <p class="small lt-older">Older than {{ g.window_minutes }} minutes: <a href="{{ older }}">History › Query › Syslog by device</a>, with the filters you set here.</p>
 </section>

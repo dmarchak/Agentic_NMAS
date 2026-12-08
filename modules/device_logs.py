@@ -342,11 +342,26 @@ def _held_row(e: dict) -> dict:
 #: aside. The sidebar's tail names a line's device (``dev``) and mnemonic (``mn``); a device's
 #: own lines (``mnemonic``) name no device, all being one device's.
 LINE_FIELDS = ("dev", "mn", "mnemonic", "sev", "text")
+#: C3522 (the review's LG2; the recommended option taken under the standing approval,
+#: 2026-12-08): lines ALIKE but for their numbers fold too, so a device's 57
+#: `%DBAL-4-DELAYED_BATCH` lines, each with its own counters, are one row; the run says its
+#: lines are alike, never that they are one line.
+_DIGITS = re.compile(r"\d+")
+
+
+def _shape(text) -> str:
+    """*text* with every run of digits one ``#``: what two alike lines share."""
+    return _DIGITS.sub("#", str(text or ""))
+
+
+def _line_key(line: dict) -> tuple:
+    return tuple(_shape(line.get(f)) if f == "text" else line.get(f) for f in LINE_FIELDS)
 
 
 def same_line(a: dict, b: dict) -> bool:
-    """Whether log line *b* repeats *a*, its time aside (`LINE_FIELDS`)."""
-    return all(a.get(f) == b.get(f) for f in LINE_FIELDS)
+    """Whether log line *b* repeats *a*, its time aside, or is alike to it but for its numbers
+    (`LINE_FIELDS`, the words compared with their digits masked, C3522)."""
+    return _line_key(a) == _line_key(b)
 
 
 def line_runs(lines: list, across: bool = False) -> list:
@@ -369,7 +384,7 @@ def line_runs(lines: list, across: bool = False) -> list:
     if across:
         groups = {}
         for line in lines or []:
-            groups.setdefault(tuple(line.get(f) for f in LINE_FIELDS), []).append(line)
+            groups.setdefault(_line_key(line), []).append(line)
         found = list(groups.values())
     else:
         found = history_sources.runs(lines, alike=same_line)
@@ -381,7 +396,9 @@ def line_runs(lines: list, across: bool = False) -> list:
         key = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{old.get('dev') or ''}-{when}"
                      f"-{zlib.crc32(words.encode('utf-8')):08x}").strip("-")
         seen[key] = seen.get(key, 0) + 1
+        # ``alike``: its lines' words differ in their numbers (C3522), so the row says so.
         out.append({"lines": run, "n": len(run),
+                    "alike": len({str(l.get("text") or "") for l in run}) > 1,
                     "key": key if seen[key] == 1 else f"{key}-{seen[key]}"})
     return out
 

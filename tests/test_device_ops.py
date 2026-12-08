@@ -86,6 +86,31 @@ class TestTheLock:
         D.release("Lab", "r2")
         assert D.holder("Lab", "r2") is None
 
+    def test_a_run_s_step_is_its_hold_s_progress(self):
+        """C3833 (the operator, 2026-11-16): a Re-subscribe's hold said "last progress:
+        started, 6 min ago" while its card said step 11 of 13. A run's step written
+        (`op_progress.moved`) is the progress of the device its thread holds; a thread holding
+        none notes nothing, and another thread's hold is not moved."""
+        from modules import op_progress
+
+        op_id = "c3833-run-0001"
+        assert op_progress.start(op_id, "resubscribe", "Re-subscribe", counts="")
+        steps = []
+        with op_progress.running_as(op_id):
+            assert op_progress.attach((("window", "Window"), ("verify", "Verify")), steps)
+            with Holder("Lab", "r3"):
+                with D.hold("Lab", "r2", "resubscribe", "a"):
+                    steps.append({"step": "window", "result": "ok", "words": "w"})
+                    op_progress.moved()
+                    assert D.holder("Lab", "r2")["progress"]["step"] == "window"
+                    steps.append({"step": "verify", "result": "running", "words": "v"})
+                    op_progress.moved()
+                    got = D.holder("Lab", "r2")["progress"]
+                    assert got["step"] == "verify", got
+                    assert "last progress: verify, " in D.describe(D.holder("Lab", "r2"))
+                    assert D.holder("Lab", "r3")["progress"]["step"] == "started"
+        op_progress.finish(op_id)
+
     def test_the_holding_thread_may_nest(self):
         """Onboarding's phase two rotates inside its own hold."""
         with D.hold("Lab", "r2", "onboard", "a"):

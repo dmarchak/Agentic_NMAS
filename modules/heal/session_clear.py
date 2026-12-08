@@ -217,13 +217,16 @@ class Sources:
         return known_secret_values()
 
     def window(self, network, device, interface, now, seconds, *, by, why, far_ends=()):
+        """The clear's planned window: it restarts nothing and names *device* as the near end
+        of the session it clears (C2796), so its own drops are explained and nothing says the
+        device is restarting."""
         from modules import restarts
 
         try:
             return restarts.record_planned([device], now, now + float(seconds), by, why, VIA,
                                            list_name=network,
                                            interfaces=[interface] if interface else [],
-                                           far_ends=far_ends)
+                                           far_ends=far_ends, restarts=False, near_end=True)
         except Exception as exc:                      # noqa: BLE001 (refused, said by the act)
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 

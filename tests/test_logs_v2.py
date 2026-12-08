@@ -291,8 +291,14 @@ def test_a_device_opened_draws_its_filters_trend_and_lines(web, monkeypatch):
     assert older and "Loading older lines" in html
     part = web.get(older.group(1).replace("&amp;", "&")).get_data(as_text=True)
     # Each line's time drawn by the clock in the viewer's zone, its instant in datetime (C3290).
-    rows = re.findall(r'<tr><td class="mono"><time class="clock" datetime="([^"]+)"', part)
-    assert len(rows) == 50 and rows == sorted(rows, reverse=True)
+    # Every row, a single line's or a run's (C3522: r4's delayed batches, alike but for their
+    # counters, fold), newest first; the rows hold the part's 50 lines.
+    rows = re.findall(r'<tr(?: class="lg-run"[^>]*)?><td class="mono"><time class="clock" '
+                      r'datetime="([^"]+)"', part)
+    runs = [int(n) for n in re.findall(
+        r'<span class="lg-run-n"> ×(\d+)(?: alike \(numbers differ\))?</span>', part)]
+    assert len(rows) - len(runs) + sum(runs) == 50, (len(rows), runs)
+    assert rows == sorted(rows, reverse=True)
     assert "the next 50" in part
     q = asked[-1]["query"]
     assert '|= "r4:"' in q and "!~ `%HA_EM-" in q and int(asked[-1]["limit"]) == 50

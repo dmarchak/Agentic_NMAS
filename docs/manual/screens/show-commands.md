@@ -19,8 +19,9 @@ as left out. **Choose by filters instead** brings back the filters.
 
 **Devices**: filter by name (a part of it, or a pattern such as `edge*`, several separated by
 commas), role, platform and site. The card names how many devices match and lists them (the
-first 30, then how many more); **Run on N devices** asks exactly those. Each device is held while it is read,
-several at once up to the network's limit, and one another operation holds is skipped and named.
+first 30, then how many more); **Run on N devices** asks exactly those. Each device is read on its
+own session, several at once up to the network's limit; a read takes no hold, so a device another
+operation holds (a fix that is running, say) is read beside it.
 
 **Commands**: one or more, each checked as you type: `read-only`, a heavy read's cost, or which
 tier it is in and where to go instead. **Add a command** and **Remove** change the list; up to 10

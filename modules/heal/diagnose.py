@@ -13,8 +13,8 @@ on the stream's port, both ends, and the time since the stream's cause was put b
 **Every read goes through the one reads engine** (`modules/nsot/reads.py`), as its caller kind
 ``diagnosis``, whose `reads.EXTRAS` entry is empty: every command passes
 `readonly_commands.refusal` with no extras (no `send log`, no `verify`, no `terminal`), each
-device held while it is read (a device another operation holds is skipped by name, never
-queued), masked, capped and recorded on History › Reads. A step names each read by
+device read beside any operation holding it (a read takes no hold, C3832), masked, capped and
+recorded on History › Reads. A step names each read by
 ``read:<run>:<device>:<command>``; the step log never holds a device's text.
 
 **Its commands are code templates** (`TEMPLATES`) whose arguments come from intent and the

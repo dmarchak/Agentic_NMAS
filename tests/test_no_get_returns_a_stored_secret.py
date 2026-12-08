@@ -73,6 +73,13 @@ CHECKER_SECRET_CLASSES = {
     # Found by deriving the population from the code's writers (2026-09-27).
     "snmp_traps.json": "snmp_traps", "lists/*/snmp_traps.json": "snmp_traps",
     "Devices.csv": "legacy_devices_csv",
+    # C2440 (2026-12-08): a network's own settings store seals any secret it is given
+    # (`list_settings.write`), but no secret setting is network-scoped today, so it holds none
+    # to plant; `test_no_network_setting_is_a_secret` fails the day one is, and it is planted.
+    "lists/*/settings.json": None, "lists/*/settings.json.*": None,
+    # Break-glass exports keep a salted digest per device, never a value; its GET readers use
+    # counts and digests of their own (routes/v2.py, history_sources), never this file's.
+    "breakglass_exports.jsonl": None,
 }
 
 #: GETs a verified person may use to see a secret: reveal-gated and audited.
@@ -285,6 +292,16 @@ class TestThePopulation:
         secret = {pat for pat, kind in mod.DATA_CLASSES if kind == "secret"}
         assert secret == set(CHECKER_SECRET_CLASSES), sorted(secret ^ set(CHECKER_SECRET_CLASSES))
         assert {s for s in CHECKER_SECRET_CLASSES.values() if s} <= set(STORES)
+
+    def test_no_network_setting_is_a_secret(self):
+        """C2440: `lists/*/settings.json` is mapped to no plant because no secret setting is
+        network-scoped, so a network's store holds none; the day one is, the store holds a
+        sealed secret a GET could return, and it must be planted in this sweep."""
+        from modules.secrets_store import SECRET_KEYS
+        from modules.settings_scope import NETWORK, scope_of
+
+        assert len(SECRET_KEYS) >= 3, "floor: the secret settings are read"
+        assert sorted(k for k in SECRET_KEYS if scope_of(k) == NETWORK) == []
 
 
 class TestNoGetReturnsAStoredSecret:

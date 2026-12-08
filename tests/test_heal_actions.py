@@ -155,12 +155,22 @@ class TestTheChoice:
         assert act["at"] == {"host": "r4", "interface": "GigabitEthernet4", "far_host": "r3",
                              "far_interface": "GigabitEthernet4"}
 
-    def test_a_far_end_not_read_chooses_none(self, diag_world):
+    def test_a_far_end_not_read_chooses_none(self, diag_world, monkeypatch):
+        """The far end's reads fail (its session drops), so the finding lacks it. C3832
+        corrected this test's premise: a hold no longer keeps a read away (a device another
+        operation holds is read beside it), so the far end is made unreadable by its
+        session, not by a hold."""
         from modules.heal import diagnose as D
-        from modules.nsot import device_ops
+
+        def answer(conn, c, read_timeout=None):
+            if conn.host == "r4":
+                raise OSError("the session to r4 dropped")
+            return conn.answer(c)
+        monkeypatch.setattr("modules.commands.run_device_command", answer)
         answers = with_answer("r3", "show interfaces GigabitEthernet4", down("r3"))
-        with device_ops.hold("Default", "r4", "deploy", "someone@example.invalid"):
-            got, _ = diagnose(answers)
+        got, _ = diagnose(answers)
+        assert [s for s in got["steps"] if s.get("device") == "r4"
+                and s.get("result") != "ok"], got["steps"]
         act = D.action_for(got)
         assert act["state"] == "none" and "lacks evidence" in act["words"], act
 

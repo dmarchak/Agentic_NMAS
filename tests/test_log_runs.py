@@ -15,10 +15,16 @@ collapse".
   so when it folded any. A run's key is its oldest line's: a line arriving live that repeats
   it joins it, and the live merge keeps it the same open row.
 
+- **Alike lines are one row too** (C3522, the review's LG2): lines the same but for the numbers
+  in their words (a counter, an address) fold as repeats do, and the row says "×N alike
+  (numbers differ)", drawing the newest line's words; each line stays one level down.
+
 On the lab's captures (tests/fixtures/loki/lines_r4.json and lines_s3.json, the review's 77
-lines): only two lines are identical and adjacent (s3's %SSH-4-SSH2_UNEXPECTED_MSG at 21:05:23
-and 07:13:05), so the tail draws 76 rows for 77 lines; r4's 57 %DBAL-4-DELAYED_BATCH lines
-carry 57 different counters, so no two are identical.
+lines): r4's 57 %DBAL-4-DELAYED_BATCH lines carry 57 different counters, so no two are
+identical; alike, they fold. Only adjacent lines fold on a device's lines, so the 77 lines are 24
+rows (runs of 5, 2, 43, 4, 3 and 2: the DBAL lines between r4's %SMART_LIC lines, and s3's two
+identical %SSH-4-SSH2_UNEXPECTED_MSG at 21:05:23 and 07:13:05); C3522's row measured the same.
+Before C3522 they were 76 rows.
 """
 
 import json
@@ -39,6 +45,16 @@ def _window():
     return TT._read()["lines"]
 
 
+def _unalike():
+    """The window with each line's first copy only, by `device_logs.same_line` (identical or
+    alike, C3522): a window in which no line folds, for the tests of a repeat joining a row."""
+    out = []
+    for line in _window():
+        if not any(device_logs.same_line(kept, line) for kept in out):
+            out.append(line)
+    return out
+
+
 def _repeat(line, later_s):
     """*line* again, *later_s* seconds after it: a minimal edit of a real line (its time)."""
     import time
@@ -49,22 +65,44 @@ def _repeat(line, later_s):
 # ── the grouping ───────────────────────────────────────────────────────────────────────────
 
 class TestTheGrouping:
-    def test_the_review_s_77_lines_are_76_rows_every_line_in_order(self):
+    def test_the_review_s_77_lines_are_24_rows_every_line_in_order(self):
         lines = _window()
         runs = device_logs.line_runs(lines)
-        assert len(lines) == 77 and len(runs) == 76
+        assert len(lines) == 77 and len(runs) == 24
         assert [l for r in runs for l in r["lines"]] == lines
         assert [r["n"] for r in runs] == [len(r["lines"]) for r in runs]
-        two = [r for r in runs if r["n"] > 1]
-        assert len(two) == 1 and two[0]["n"] == 2
-        assert {(l["dev"], l["mn"]) for l in two[0]["lines"]} == {
-            ("s3", "%SSH-4-SSH2_UNEXPECTED_MSG")}
-        # No run holds lines that differ in anything but their time.
-        for r in runs:
-            assert len({(l["dev"], l["mn"], l["sev"], l["text"]) for l in r["lines"]}) == 1
-        # r4's delayed batches are 57 lines of 57 different counters: none folds.
+        many = [r for r in runs if r["n"] > 1]
+        assert [r["n"] for r in many] == [5, 2, 43, 4, 3, 2]
+        # r4's delayed batches are 57 lines of 57 different counters: alike, so they fold,
+        # and each of their runs says so; s3's two identical lines are a plain repeat.
         dbal = [l for l in lines if l["mn"] == "%DBAL-4-DELAYED_BATCH"]
         assert len(dbal) == 57 and len({l["text"] for l in dbal}) == 57
+        assert [(r["lines"][0]["dev"], r["lines"][0]["mn"], r["alike"]) for r in many] == \
+            [("r4", "%DBAL-4-DELAYED_BATCH", True)] * 5 + [
+                ("s3", "%SSH-4-SSH2_UNEXPECTED_MSG", False)]
+        # No run holds lines that differ in anything but their time and their numbers.
+        for r in runs:
+            assert len({(l["dev"], l["mn"], l["sev"], re.sub(r"\d+", "", l["text"]))
+                        for l in r["lines"]}) == 1
+            assert r["alike"] == (len({l["text"] for l in r["lines"]}) > 1)
+
+    def test_lines_alike_but_for_their_numbers_are_one_run_that_says_so(self):
+        """C3522: a counter moving is the same line, alike; a word moving is another line."""
+        line = dict(_window()[0], text="Delayed batch 7 of 12 sent to 192.0.2.1")
+        alike = [_repeat(dict(line, text="Delayed batch 9 of 120 sent to 192.0.2.10"), 2),
+                 _repeat(line, 1), line]
+        runs = device_logs.line_runs(alike)
+        assert [(r["n"], r["alike"]) for r in runs] == [(3, True)]
+        assert runs[0]["lines"][0]["text"] == "Delayed batch 9 of 120 sent to 192.0.2.10"
+        assert [(r["n"], r["alike"]) for r in device_logs.line_runs(alike, across=True)] == \
+            [(3, True)]
+        same = [_repeat(line, 1), line]
+        assert [(r["n"], r["alike"]) for r in device_logs.line_runs(same)] == [(2, False)]
+        alike[1] = dict(alike[1], text="Delayed batch 7 of 12 dropped at 192.0.2.1")
+        assert [r["n"] for r in device_logs.line_runs(alike)] == [1, 1, 1]
+        # IPv6 beside IPv4 (the parity rule): an address's digits move, its words do not.
+        v6 = [dict(line, text="Peer 2001:db8::12 down"), dict(line, text="Peer 2001:db8::7 down")]
+        assert [(r["n"], r["alike"]) for r in device_logs.line_runs(v6)] == [(2, True)]
 
     @pytest.mark.parametrize("field,other", [("dev", "r9"), ("mn", "%SYS-5-CONFIG_I"),
                                              ("text", "a different message"), ("sev", 3)])
@@ -81,16 +119,16 @@ class TestTheGrouping:
         assert [r["n"] for r in runs] == [2, 1, 1]
 
     def test_a_run_s_key_is_its_oldest_line_s_so_a_repeat_joining_it_keeps_it(self):
-        line = _window()[0]
-        before = device_logs.line_runs([_repeat(line, 1), line] + _window()[1:])
+        line = _unalike()[0]
+        before = device_logs.line_runs([_repeat(line, 1), line] + _unalike()[1:])
         after = device_logs.line_runs([_repeat(line, 2), _repeat(line, 1), line]
-                                      + _window()[1:])
+                                      + _unalike()[1:])
         assert before[0]["n"] == 2 and after[0]["n"] == 3
         assert before[0]["key"] == after[0]["key"]
         assert re.fullmatch(r"[A-Za-z0-9_.-]+", after[0]["key"]), after[0]["key"]
 
     def test_keys_are_unique_on_the_table(self):
-        line, other = _window()[0], _window()[1]
+        line, other = _unalike()[0], _unalike()[1]
         runs = device_logs.line_runs([line, line, other, line, line])
         keys = [r["key"] for r in runs]
         assert [r["n"] for r in runs] == [2, 1, 2] and len(set(keys)) == 3
@@ -235,8 +273,9 @@ def _width(b, width):
 def test_the_tail_s_time_device_and_mnemonic_never_break_at_desktop_widths(tail_served, width):
     """The review's 77 lines and the newest sent twice more; every run opened, so its lines'
     times are measured too. The tail folds a line's copies across its window (the UX fork's
-    step 10c): the newest ×3, s3's three SSH lines, two licence lines and two GRUB lines ×6
-    each, counted by their fields (device, mnemonic, severity, words)."""
+    step 10c): r4's 57 delayed batches with the newest's two copies, alike (C3522), s3's three
+    SSH lines, two licence lines, two GRUB lines ×6 each and s3's two configuration lines
+    alike, counted by their fields (device, mnemonic, severity, words, their numbers aside)."""
     srv, b, put = tail_served
     lines = _window()
     put([_repeat(lines[0], 2), _repeat(lines[0], 1)] + lines)
@@ -246,19 +285,22 @@ def test_the_tail_s_time_device_and_mnemonic_never_break_at_desktop_widths(tail_
     b.js(OPEN, "")
     opened = b.js(RUNS, "")
     assert [(r["n"], r["shown"]) for r in opened["runs"]] == [
-        ("×3", 3), ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6)], opened
+        ("×59 alike (numbers differ)", 59), ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6),
+        ("×2 alike (numbers differ)", 2)], opened
     got = b.js(TOKENS, "")
     assert got["probe"] > 1, ("the measure sees a token broken in two", got)
-    # The floor: each of the 64 rows' three token cells (step 10c folds across the window).
-    assert got["mnemonics"] and got["cells"] >= 3 * 64, got
+    # The floor: every one of the 79 lines' times is measured, the 7 rows' three token cells
+    # each and the opened runs' 78 lines' times (step 10c and C3522 fold across the window).
+    assert got["mnemonics"] and got["cells"] >= 3 * 7 + 78, got
     assert got["broken"] == [], got
 
 
 def test_the_tail_draws_a_repeat_as_one_row_that_opens_to_each_line(tail_served):
-    """79 lines (the review's 77, the newest sent twice more): 64 rows, every line's copies in
-    the window one row (step 10c), the newest "×3" with its first and last times, opened to its
-    three lines, newest first, each at its own time; the counts are of lines, and the note under
-    the table says so."""
+    """79 lines (the review's 77, the newest sent twice more): 7 rows, every line's copies in
+    the window one row (step 10c), and lines alike but for their numbers too (C3522): the
+    newest, one of r4's delayed batches, is "×59 alike (numbers differ)" with its first and last
+    times and its newest line's words, opened to its 59 lines, newest first, each at its own
+    time; the counts are of lines, and the note under the table says so."""
     srv, b, put = tail_served
     lines = _window()
     top = [_repeat(lines[0], 2), _repeat(lines[0], 1)] + lines
@@ -269,27 +311,25 @@ def test_the_tail_draws_a_repeat_as_one_row_that_opens_to_each_line(tail_served)
     b.js(OPEN, "")
     got = b.js(RUNS, "")
     first = got["runs"][0]
-    assert [r["n"] for r in got["runs"]] == ["×3", "×3", "×2", "×6", "×6"] and \
-        got["rows"] == 64, (got["runs"], got["rows"])
-    assert first["open"] and first["at"] == [top[0]["at"], top[1]["at"], top[2]["at"]], first
+    assert [r["n"] for r in got["runs"]] == [
+        "×59 alike (numbers differ)", "×3", "×2", "×6", "×6", "×2 alike (numbers differ)"] \
+        and got["rows"] == 7, (got["runs"], got["rows"])
+    dbal = [l["at"] for l in top if l["mn"] == "%DBAL-4-DELAYED_BATCH"]
+    assert len(dbal) == 59 and dbal[:3] == [top[0]["at"], top[1]["at"], top[2]["at"]]
+    assert first["open"] and first["at"] == dbal, first
     assert first["summary"].startswith(lines[0]["text"].strip()[:40]), first
     assert "79 lines in the last 15 minutes" in got["text"]
-    assert ("is one row, ×N, at its newest time, opening to each; every count here is of "
-            "lines.") in got["text"]
+    assert ("or alike but for its numbers, is one row, ×N, at its newest time, opening to "
+            "each; every count here is of lines.") in got["text"]
 
 
 def test_a_repeat_arriving_live_draws_its_run_and_the_note(tail_served):
     """A window with no repeat draws a row a line and no note; a line arriving that repeats
     the newest makes that row "×2", and the note appears. The tail folds copies across its
     window (step 10c), so the window with no repeat keeps each line's first copy only, by its
-    fields (device, mnemonic, severity, words)."""
+    fields (device, mnemonic, severity, words, their numbers aside: C3522)."""
     srv, b, put = tail_served
-    seen, lines = set(), []
-    for line in _window():
-        key = (line.get("dev"), line.get("mn"), line.get("sev"), line.get("text"))
-        if key not in seen:
-            seen.add(key)
-            lines.append(line)
+    lines = _unalike()
     put(lines)
     _width(b, 1280)
     b.go(srv.url("/v2/logs?list=Lab"))
@@ -336,10 +376,12 @@ def test_at_phone_width_a_long_token_scrolls_in_its_cell_and_the_page_never_side
                20)
     b.js(OPEN, "phone")
     opened = b.js(RUNS, "phone")
-    # Folded across the window (step 10c): s3's three SSH lines, two licence lines, two GRUB
-    # lines ×6 each, counted by their fields.
+    # Folded across the window (step 10c): r4's other 56 delayed batches, alike (C3522), s3's
+    # three SSH lines, two licence lines, two GRUB lines ×6 each, and s3's two configuration
+    # lines alike, counted by their fields.
     assert [(r["n"], r["shown"]) for r in opened["runs"]] == [
-        ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6)], opened["runs"]
+        ("×56 alike (numbers differ)", 56), ("×3", 3), ("×2", 2), ("×6", 6), ("×6", 6),
+        ("×2 alike (numbers differ)", 2)], opened["runs"]
     got = b.js(TOKENS, "phone")
     assert got["inner"] <= 390 and got["probe"] > 1, got
     assert got["broken"] == [], got
@@ -357,7 +399,8 @@ def test_at_phone_width_a_long_token_scrolls_in_its_cell_and_the_page_never_side
 def test_a_line_arriving_live_joins_the_run_it_repeats_and_the_opened_run_stays_open(
         tail_served):
     srv, b, put = tail_served
-    lines = _window()
+    # The window with no line alike to another (C3522), so the newest's repeat is its one run.
+    lines = _unalike()
     put([_repeat(lines[0], 1)] + lines)
     _width(b, 1280)
     b.go(srv.url("/v2/logs?list=Lab"))
@@ -407,14 +450,20 @@ def test_syslog_by_device_s_lines_never_break_their_tokens(query_served, width):
     b.go(srv.url("/v2/history/query/syslog?list=Lab&range=120d&sev=all&d=r4"))
     b.wait_for("return !!document.querySelector('#lg-older td.mono') && "
                + READY[len("return "):], 20)
-    # Loki's older part draws r4's newest line, sent three times, as one row; opened, its
-    # three lines, and the part's foot says what a row holds.
+    # Loki's older part draws r4's newest line, sent three times, inside one row with the six
+    # delayed-batch lines beside it, alike but for their counters (C3522), and the forty
+    # further down as another; opened, each row's every line, and the part's foot says what a
+    # row holds.
     b.js(OPEN, "")
     opened = b.js(RUNS, "")
-    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [("×3", 3)], opened["runs"]
-    assert "50 older lines (a line repeated beside itself is one row, ×N)" in opened["text"]
+    assert [(r["n"], r["shown"]) for r in opened["runs"]] == [
+        ("×9 alike (numbers differ)", 9), ("×40 alike (numbers differ)", 40)], opened["runs"]
+    assert ("50 older lines (a line repeated beside itself, or alike but for its numbers, is "
+            "one row, ×N)") in opened["text"]
     got = b.js(TOKENS, "")
-    assert got["probe"] > 1 and got["mnemonics"] and got["cells"] >= 2 * 48, got
+    # The population (C3522): the 50 lines are 3 rows, two token cells each, and the 49 lines
+    # inside the two opened runs, each its time.
+    assert got["probe"] > 1 and got["mnemonics"] and got["cells"] >= 2 * 3 + 49, got
     assert got["broken"] == [], got
 
 
@@ -478,12 +527,15 @@ def test_a_device_s_logs_tab_opens_a_repeat_to_each_line_with_its_device_time(
         lab, page):  # noqa: F811
     """r3's Logs tab, from the logs-tail reader's buffer (C3166) on test_logs_buffer's lab:
     r3's newest line sent three times is one row, its mnemonic before its words; opened, its
-    three lines, each with its own device time."""
+    three lines, each with its own device time; r3's lines alike but for their numbers
+    (C3522) are two more rows, each line with its own device time too."""
     B.store(B.fill(B.FakeLoki(_repeated_r3())))
     got = _served_open("/v2/device/r3?tab=logs",
                        "return !!document.querySelector('#logs table.log-table') && "
                        + READY[len("return "):])
-    assert [(r["n"], r["shown"], r["devts"]) for r in got["runs"]] == [("×3", 3, 3)], got["runs"]
+    assert [(r["n"], r["shown"], r["devts"]) for r in got["runs"]] == [
+        ("×3", 3, 3), ("×6 alike (numbers differ)", 6, 6),
+        ("×2 alike (numbers differ)", 2, 2)], got["runs"]
     assert re.match(r"%[A-Z0-9_]+-\d-[A-Z0-9_]+ ", got["runs"][0]["summary"]), got["runs"]
     assert "is one row, ×N, opening to each; every count here is of lines." in got["text"]
 
@@ -492,7 +544,8 @@ def test_syslog_by_device_s_held_lines_open_a_repeat_to_each_line(data, counted,
                                                                    monkeypatch):  # noqa: F811
     """Syslog by device with r3 opened over 24 h, its lines the logs-tail reader's buffer
     (C3166), Loki asked nothing: r3's newest line sent three times is one row, opened to its
-    three lines; the lines' foot says what a row holds."""
+    three lines, and r3's lines alike but for their numbers (C3522) two more rows; the lines'
+    foot says what a row holds."""
     from types import SimpleNamespace
 
     from modules import logs_page
@@ -509,7 +562,9 @@ def test_syslog_by_device_s_held_lines_open_a_repeat_to_each_line(data, counted,
                        "return !!document.querySelector('table.lg-lines') && "
                        + READY[len("return "):])
     assert counted == [], "the page asked Loki"
-    assert [(r["n"], r["shown"]) for r in got["runs"]] == [("×3", 3)], got["runs"]
-    assert "a line repeated beside itself is one row, ×N, opening to each; every count here " \
-           "is of lines" in got["text"]
+    assert [(r["n"], r["shown"]) for r in got["runs"]] == [
+        ("×3", 3), ("×6 alike (numbers differ)", 6), ("×2 alike (numbers differ)", 2)], \
+        got["runs"]
+    assert "a line repeated beside itself, or alike but for its numbers, is one row, ×N, " \
+           "opening to each; every count here is of lines" in got["text"]
 

@@ -266,8 +266,11 @@ def declare_window(network: str, device: str, interface: str, now: float, second
     trial 1a's bounce of one router's port left its neighbour's side unexplained). Committed
     intent that cannot be read refuses the window, since its far end cannot be told; a link
     intent names no far
-    end for is said in the record's ``far_end_words``. `restarts.record_planned`'s answer, or
-    ``{"ok": False, "error"}``: the caller then sends nothing."""
+    end for is said in the record's ``far_end_words``. The window restarts nothing and names
+    *device* as its link's near end (``restarts=False, near_end=True``, C2796): its own signals
+    are explained, but nothing says the device is restarting, and a restart of it inside the
+    window is no planned one. `restarts.record_planned`'s answer, or ``{"ok": False,
+    "error"}``: the caller then sends nothing."""
     from modules import restarts
     from modules.neighbours import far_ends
 
@@ -279,7 +282,8 @@ def declare_window(network: str, device: str, interface: str, now: float, second
     far = far_ends(intents, device, interface)
     try:
         got = restarts.record_planned([device], now, now + float(seconds), by, why, via,
-                                      list_name=network, interfaces=[interface], far_ends=far)
+                                      list_name=network, interfaces=[interface], far_ends=far,
+                                      restarts=False, near_end=True)
     except Exception as exc:                          # noqa: BLE001 (refused, said by the caller)
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
     got["far_end_words"] = (", ".join(f"{d} {i}" for d, i in far) if far else

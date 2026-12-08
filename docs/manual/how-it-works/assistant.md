@@ -137,8 +137,8 @@ allowlist (show, a configuration form, ping and traceroute, as Show commands hol
 and {{product}}'s reads of what it already holds about the device (its committed intent, its
 saved config, its neighbours, History, logs and health figures). Each read goes through
 {{product}}'s own tools: the allowlist and its checks (an address or interface must be the
-device's), its reads engine, which holds the device while it reads and signs in as AI device
-reads do, and the egress classes: while the device state class is off for the network (the
+device's), its reads engine, which reads beside any operation holding the device and signs in
+as AI device reads do, and the egress classes: while the device state class is off for the network (the
 default, **Settings › AI**), nothing is read and the answer comes from the manual alone. Every
 read is recorded: on History beside the calls, and a device read on Activity › Reads. A read's
 answer is masked before it is sent, a line with a secret's shape withheld.

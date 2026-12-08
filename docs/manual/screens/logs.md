@@ -34,8 +34,10 @@ configuration text; the heartbeat lines are left out.
   mnemonic are each drawn whole on one line, never broken inside; on a phone a mnemonic
   longer than its column scrolls inside its cell.
 - **Repeated lines**: lines in the window that are identical but for their time (the same
-  device, mnemonic, severity and words) are one row wherever they fall among other lines,
-  **×N** after the words, with the first and last times, at the newest copy's place; open it
+  device, mnemonic, severity and words), or alike but for the numbers in their words (a
+  counter, an address), are one row wherever they fall among other lines,
+  **×N** after the words (**×N alike (numbers differ)** when their numbers differ; the row
+  shows the newest line's words), with the first and last times, at the newest copy's place; open it
   for each line at its own time. A line that arrives repeating a row joins it, and a row you
   opened stays open. (Syslog by device and a device's Logs tab fold only lines next to each
   other.) Lines that differ in any word,
@@ -111,7 +113,8 @@ before them are asked from Loki after the view has drawn ("Loading older lines",
 most 30 days at a time, and the same ask within a minute is answered from the last one; a longer
 range shows the newest 30 days and says so.
 As on the tail, a line's time and mnemonic are never broken inside, and identical lines next to
-each other are one row, **×N** with the first and last times, opening to each line (the lines
+each other, or lines alike but for their numbers, are one row, **×N** (or **×N alike (numbers
+differ)**) with the first and last times, opening to each line (the lines
 Loki answers for are grouped among themselves); the counts are of lines.
 **Open the device's Logs tab** goes to its own page; **Open these lines on Logs** opens the tail
 above, filtered to the device and the severity, mnemonic and text you set.

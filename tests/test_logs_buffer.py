@@ -341,9 +341,12 @@ class TestSyslogByDevice:
         html = web.get("/v2/logs/view?list=Lab&range=24h&sev=all&d=r3").get_data(as_text=True)
         assert counted == [], counted
         # Each line's received time is the one clock's: its UTC instant on the hover.
-        rows = re.findall(r'<tr><td class="mono"><time class="clock" [^>]*title="(\d{4}-\d\d-\d\d '
-                          r'\d\d:\d\d:\d\d) UTC">', html)
-        assert len(rows) == sum(1 for _n, l in R3 if HEARTBEAT not in l)
+        rows = re.findall(r'<tr(?: class="lg-run"[^>]*)?><td class="mono"><time class="clock" '
+                          r'[^>]*title="(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC">', html)
+        # C3522: r3's lines alike but for their numbers fold, each run a row of its N lines.
+        runs = [int(n) for n in re.findall(
+            r'<span class="lg-run-n"> ×(\d+)(?: alike \(numbers differ\))?</span>', html)]
+        assert len(rows) - len(runs) + sum(runs) == sum(1 for _n, l in R3 if HEARTBEAT not in l)
         assert 'id="lg-older"' not in html, "the buffer holds the whole range"
         week = web.get("/v2/history/query/syslog?list=Lab&range=7d&sev=all&d=r3"
                        ).get_data(as_text=True)

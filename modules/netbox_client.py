@@ -1083,10 +1083,15 @@ def _ensure_cable(session, base: str,
     NetBox rejects since that interface is already cabled — a silent,
     unnecessary failure logged on every sync rather than a clean no-op.
     """
-    for id_ in (a_id, b_id):
+    # Each end by its TYPE and id (C1556): NetBox 4.6.9's `termination_a_id` filters by id
+    # alone (dcim/filtersets.py `filter_by_cable_end`), and an interface's id is another
+    # table's too (measured 2026-12-08: an uncabled interface shares its id with a console
+    # cable's end), so an id alone could return the console cable as the interface's.
+    for type_, id_ in ((a_type, a_id), (b_type, b_id)):
         for side in ("a", "b"):
             existing = _nb_first(session, base, "dcim/cables/",
-                                 **{f"termination_{side}_id": id_})
+                                 **{f"termination_{side}_type": f"dcim.{type_}",
+                                    f"termination_{side}_id": id_})
             if existing:
                 return existing
     payload = {

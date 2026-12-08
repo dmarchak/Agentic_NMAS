@@ -295,6 +295,154 @@ class TestAWindowThatRestartsNothing:
         assert record["Interfaces"] == "GigabitEthernet2"
 
 
+# ── A window whose own device is its link's near end (C2796) ────────────────────────────────
+
+def _near_window(now: float, via: str = "heal-bounce") -> dict:
+    from modules import restarts
+    got = restarts.record_planned(["core1"], now, now + 120, "self-healing",
+                                  "the bounce of core1 GigabitEthernet2", via, list_name="Lab",
+                                  interfaces=["GigabitEthernet2"],
+                                  far_ends=[("edge1", "GigabitEthernet1")], restarts=False,
+                                  near_end=True)
+    assert got["ok"], got
+    return got
+
+
+class _NoGrafana:
+    """A network with no Grafana configured: a near-end window asks it for its silence."""
+
+    def is_configured(self):
+        return False
+
+
+@pytest.fixture
+def near(store, monkeypatch):
+    """`store`, where a near-end window may ask Grafana (it keeps its silence, C2796): every
+    ask is counted, and a deploy's window still asks nothing (`TestAWindowThatRestartsNothing`
+    holds it on `store`)."""
+    asked = []
+    monkeypatch.setattr("modules.restarts._grafana",
+                        lambda name: asked.append(name) or _NoGrafana())
+    return asked
+
+
+class TestANearEndWindow:
+    """C2796: a port bounce's or a session clear's window named its device as one it
+    restarts, so the device page and Needs attention said "<device> is restarting as planned",
+    and a real restart inside it was counted planned. Declared as a near end, it restarts
+    nothing and still explains its own device's signals, as a link taken down on purpose; it
+    keeps the silence it had (the link it takes down raises its device's alerts)."""
+
+    def test_its_device_is_not_restarting_and_a_restart_inside_is_unplanned(self, near):
+        from modules import restarts
+        now = time.time()
+        got = _near_window(now)
+        assert got["record"]["restarts"] is False and got["record"]["near_end"] is True
+        assert got["silence"]["state"] == "not_configured", got["silence"]
+        assert near == ["Lab"], "the near-end window asked its network's Grafana once"
+        assert _links_window(now + 1)["silence"]["state"] == "not_restarting", \
+            "a deploy's links window still silences nothing"
+        assert near == ["Lab"], "and the deploy's window asked nothing"
+        rows = restarts.planned_rows()
+        assert restarts.holding("core1", "Lab", now + 10) is None
+        assert restarts.planned_for("core1", now + 10, rows, "Lab") is None
+
+    def test_it_explains_its_own_device_as_the_near_end_and_the_far_end_as_before(self, near):
+        from modules import restarts
+        now = time.time()
+        _near_window(now)
+        why = restarts.explained_by("core1", "Lab", now + 10)
+        assert why and why["how"] == "near_end", why
+        assert why["words"].startswith("core1 GigabitEthernet2 is taken down on purpose "
+                                       "(heal-bounce, by self-healing); expected back by "), why
+        assert "restart" not in why["words"]
+        assert restarts.explained_by("edge1", "Lab", now + 10)["how"] == "far_end"
+        assert restarts.explained_by("core2", "Lab", now + 10) is None
+        assert restarts.explained_by("core1", "Other", now + 10) is None
+
+    def test_its_named_port_s_flaps_are_planned_and_another_port_s_are_not(self, near):
+        from modules.heal.flaps import planned_spans
+        now = time.time()
+        _near_window(now)
+        assert len(planned_spans("Lab", "core1", "Gi2")) == 1
+        assert planned_spans("Lab", "core1", "Gi3") == []
+        assert len(planned_spans("Lab", "edge1", "Gi1")) == 1
+
+    def test_a_deploy_s_window_still_leaves_its_device_to_its_receipts(self, near):
+        from modules import restarts
+        now = time.time()
+        _links_window(now)
+        assert restarts.explained_by("core1", "Lab", now + 10) is None
+        assert "near_end" not in restarts.planned_rows()[-1]
+
+    def test_the_adjacency_log_reads_its_own_device_s_drop_as_its_own_link(self, near):
+        from modules import attention as A
+        from modules import restarts
+        now = time.time()
+        _near_window(now)
+        rows = restarts.planned_rows()
+        drop = {"epoch": now + 20, "at": restarts._iso(now + 20)}
+        logged = {"device": "core1", "list": "Lab", "neighbor": "192.0.2.2",
+                  "protocol": "ospf"}
+        got = A._drop_window(drop, logged, rows, {}, {})
+        assert got and got[1] == "near_end", got
+        assert A._explained(drop, logged, rows, lambda *a: [], {}, {}) == \
+            "a planned operation on its own link"
+        assert A._drop_window(drop, dict(logged, device="edge1"), rows, {}, {})[1] == "far_end"
+
+    def test_a_neighbour_intent_names_no_far_end_for_reads_its_drop_as_the_peer_s_link(
+            self, near):
+        """The review of C2796: a neighbour whose adjacency to the bounced device drops, on a
+        link intent names no far end for (unnumbered), was explained by the peer's restart
+        window; it is explained by the peer's near-end window now, never an unplanned row."""
+        from modules import attention as A
+        from modules import restarts
+        now = time.time()
+        _near_window(now)
+        rows = restarts.planned_rows()
+        drop = {"epoch": now + 20, "at": restarts._iso(now + 20)}
+        logged = {"device": "edge3", "list": "Lab", "neighbor": "192.0.2.1", "protocol": "ospf"}
+        got = A._drop_window(drop, logged, rows, {"192.0.2.1": "core1"}, {})
+        assert got and got[1] == "peer_link", got
+        assert A._explained(drop, logged, rows, lambda *a: [], {"192.0.2.1": "core1"}, {}) == \
+            "the peer's planned operation on its link"
+        assert A._drop_window(drop, logged, rows, {"192.0.2.1": "core2"}, {}) is None
+
+    def test_a_window_naming_no_port_never_says_its_device_is_down(self, near):
+        from modules import restarts
+        now = time.time()
+        got = restarts.record_planned(["core1"], now, now + 120, "self-healing", "the clear",
+                                      "heal-clear", list_name="Lab", restarts=False,
+                                      near_end=True)
+        assert got["ok"], got
+        why = restarts.explained_by("core1", "Lab", now + 10)
+        assert why["how"] == "near_end" and why["words"].startswith(
+            "a link or session of core1 is taken down on purpose (heal-clear, by "), why
+
+    def test_the_bounce_and_the_clear_declare_a_near_end_window(self, near, monkeypatch):
+        from modules import restarts
+        from modules.heal import bounce, session_clear
+        now = time.time()
+        got = bounce.declare_window("Lab", "core1", "GigabitEthernet2", now, 120,
+                                    by="self-healing", why="the bounce", via=bounce.VIA,
+                                    intents={})
+        assert got["ok"], got
+        got = session_clear.Sources("Lab").window("Lab", "core1", "GigabitEthernet2", now + 1,
+                                                  120, by="self-healing", why="the clear")
+        assert got["ok"], got
+        rows = restarts.planned_rows()[-2:]
+        assert [(r["restarts"], r.get("near_end")) for r in rows] == [(False, True)] * 2, rows
+        assert restarts.holding("core1", "Lab", now + 10) is None
+
+    def test_near_end_alone_on_a_restart_window_changes_nothing(self, near):
+        from modules import restarts
+        now = time.time()
+        got = restarts.record_planned(["core1"], now, now + 120, "ana@example.invalid",
+                                      "a reload", "reload", list_name="Lab", near_end=True)
+        assert got["ok"] and "near_end" not in got["record"]
+        assert restarts.explained_by("core1", "Lab", now + 10)["how"] == "restarting"
+
+
 # ── The deploy: the window before the push ──────────────────────────────────────────────────
 
 def _ctx(link_window):
@@ -439,11 +587,6 @@ class TestTheDeployCarriesIt:
 
 
 # ── The other restarts: a person's window and the controller app deploy ─────────────────────
-
-class _NoGrafana:
-    def is_configured(self):
-        return False
-
 
 @pytest.fixture
 def restarts_store(tmp_path, monkeypatch):

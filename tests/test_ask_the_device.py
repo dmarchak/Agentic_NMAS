@@ -196,12 +196,16 @@ class TestRun:
         assert "- GigabitEthernet1 is up, line protocol is up" in cmp
         assert "+ GigabitEthernet1 is administratively down, line protocol is down" in cmp
 
-    def test_a_held_device_is_not_read_and_says_who(self, ask):
+    def test_a_device_another_operation_holds_is_read_beside_it(self, ask):
+        """C3832 (the operator, 2026-11-16: "A device hold blocks operations that change the
+        device, never read-only show commands"): a person's read of a device a deploy holds
+        is answered beside it, and the hold stays the deploy's."""
         from modules.nsot import device_ops
         with device_ops.hold("Lab", "r3", "deploy", "other@example.invalid"):
             html, _ = _run(ask, "show ip interface")
-        assert "Not read:" in html and "r3 is being deployed to by other@example.invalid" in html
-        assert ask["device"].sent == []
+            still = device_ops.holder("Lab", "r3")
+        assert "Not read:" not in html and ask["device"].sent == ["show ip interface"], html
+        assert still and still["operation"] == "deploy", "the hold stays the deploy's"
 
     def test_without_script_the_post_opens_the_page_at_its_card(self, ask):
         r = ask["client"].post("/v2/device/r3/ask", data={"list": "Lab",

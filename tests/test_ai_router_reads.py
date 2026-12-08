@@ -493,8 +493,13 @@ def test_the_executor_signs_in_as_the_read_only_account_through_the_engine(lab):
     assert reads.refusal(["terminal length 0"], 1, by="ai_analysis")
 
 
-def test_a_held_device_is_skipped_by_name(lab):
+def test_a_device_another_operation_holds_is_read_beside_it(lab):
+    """C3832 (the operator, 2026-11-16: "A device hold blocks operations that change the
+    device, never read-only show commands from Show commands or the AI's reads"): the AI's
+    read of a device a deploy holds runs beside it, as the read-only account, and the hold
+    stays the deploy's."""
     from modules.nsot import device_ops
+    _reads_as_read_only()
     _account()
     held, done = threading.Event(), threading.Event()
 
@@ -507,14 +512,16 @@ def test_a_held_device_is_skipped_by_name(lab):
     other.start()
     try:
         assert held.wait(30)
-        with pytest.raises(RuntimeError) as e:
-            R.run("interfaces", {"device": "r3"}, ["show interfaces Gi4"], scope())
+        got = R.run("interfaces", {"device": "r3"}, ["show interfaces GigabitEthernet4"],
+                    scope())
+        still = device_ops.holder(NETWORK, "r3")
     finally:
         done.set()
         other.join(30)
-    assert str(e.value).startswith("skipped: r3 is being ") and \
-        "by admin@example.invalid" in str(e.value), str(e.value)
-    assert lab.signed == [] and lab.deploy == []
+    assert isinstance(got, RL.Answered) and \
+        got.answer == "show interfaces GigabitEthernet4: answered", got
+    assert still and still["operation"] == "deploy", "the hold stays the deploy's"
+    assert [s["username"] for s in lab.signed] == ["mercury-ro"] and lab.deploy == []
 
 
 # ── The scope ─────────────────────────────────────────────────────────────────────────────────

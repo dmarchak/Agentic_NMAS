@@ -61,9 +61,9 @@ first. Nothing is read until you press **Run the diagnosis**.
 2. `hold`: both ends are held for this diagnosis. One diagnosis at a time per device: a device
    already in one refuses this one by name ("not diagnosed: edge1 is in diagnosis dg-..."), never
    queued.
-3. `read`: both ends at once, through the reads engine, as reads of kind diagnosis: each held
-   while it is read (a device another operation holds is skipped and named), masked, and a run
-   on Activity › Reads.
+3. `read`: both ends at once, through the reads engine, as reads of kind diagnosis: each read
+   on its own session (a read takes no hold, so a device another operation holds is read
+   beside it), masked, and a run on Activity › Reads.
 4. `read again`: the interface counters a second time, 10 s later. The difference is the
    evidence of errors rising; counters are never cleared.
 5. `logs`: each end's configuration lines logged in the last hour, from Loki.
