@@ -75,7 +75,7 @@ No policy allows the kind by default (`settings_schema`'s ``heal_kinds_auto``: e
 12. ``repair``: when the end is not BEFORE (the port shut, the configuration moved), ``no
    shutdown`` and ``configure confirm`` (only when pending), read back, each step saying what
    it achieved: the revert timer first, then the repair;
-13. ``record``: `decisions.applied`, a halt (guard 14) for a bounce reverted, repaired or failed,
+13. ``record``: `decisions.applied` (nothing halts since the operator's decision of 2026-11-17),
    the step log's ``act`` row (History), and the announcement.
 
 **What it ends with** (`OUTCOMES`): ``bounced`` (confirmed, verified, stable); ``still_flapping``
@@ -170,8 +170,6 @@ OUTCOME_WORDS = {"bounced": "bounced; configuration unchanged",
                  "repaired": "repaired after the bounce",
                  "failed": "NOT RESTORED after the bounce",
                  "refused": "nothing was sent"}
-#: The outcomes that halt the network (guard 14): the bounce had to be undone, or was not.
-HALTS = ("reverted", "repaired", "failed")
 #: What a held or failed bounce changes, announced at its end.
 DONE_KEYS = ("drift", "device_state")
 
@@ -1429,8 +1427,8 @@ def _stable(run: _Act, device: str, interface: str, times: dict) -> dict:
 
 def _record(network: str, decision: dict, out: dict, *, by: str, now: float,
             policy_by: str = "") -> dict:
-    """``record``: what the bounce did, in the decisions store (a halt, guard 14, for one undone
-    or not restored), the step log (History) and the announcement."""
+    """``record``: what the bounce did, in the decisions store (no halt, whatever its end, since
+    the operator's decision of 2026-11-17), the step log (History) and the announcement."""
     from modules.heal import decisions, steplog
 
     out["steps"].append({"step": "record", "result": "ok",

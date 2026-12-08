@@ -204,7 +204,7 @@ class TestTheClearsRows:
             f"Read the clear's steps on r4's History, check the BGP session to {PEER} and the "
             "neighbour's own device, then acknowledge with what you found")
         assert PEER in r["what"] and r["clears_at"] == attention._iso(T0 + 7 * 86400)
-        assert ("halted (guard 14)" in r["cause"]) is (applied == "reset")
+        assert "halt" not in r["cause"], "nothing halts since 2026-11-17 (C4493)"
 
     def test_cleared_is_no_row_and_a_later_clear_replaces_one(self):
         assert self.rows([self.row(applied="cleared")]) == []
@@ -260,10 +260,10 @@ def inline(events):
 class TestTheNotices:
     @pytest.mark.parametrize("decision,outcome,event", [
         (bounce_decision, "still_flapping", "cant_fix"),
-        (bounce_decision, "failed", "halted"),
+        (bounce_decision, "failed", "cant_fix"),
         (bounce_decision, "bounced", "action"),
         (clear_decision, "not_back", "cant_fix"),
-        (clear_decision, "reset", "halted"),
+        (clear_decision, "reset", "cant_fix"),
         (clear_decision, "cleared", "action")])
     def test_each_end_is_told_once_as_the_event_its_row_needs(self, networks, decision,
                                                               outcome, event):
@@ -408,6 +408,14 @@ class TestTheNotices:
         got = N().run(NET, now=T0 + 60, action_starter=inline(events))
         assert got["told"] == [d["id"]], got
         assert [e["event"] for e in events] == ["proposal", "cant_fix"]
+
+    def test_no_action_end_is_told_as_a_halt(self):
+        """C4493: nothing halts since the operator's decision of 2026-11-17, so no action's
+        end is sent as "self-healing halted": each end a person must look at is a can't-fix,
+        the dampening's NOT RESTORED included (the bounce's and the clear's are told above)."""
+        events = {fam: set(ends.values()) for fam, ends in N().ACTION_EVENTS.items()}
+        assert all(e <= {"action", "cant_fix"} for e in events.values()), events
+        assert N().ACTION_EVENTS["dampening"]["failed"] == "cant_fix"
 
     def test_a_persons_approved_success_and_the_past_are_not_told(self, networks):
         write(clear_decision(outcome="propose"), act_result("cleared"))

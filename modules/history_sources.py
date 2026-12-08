@@ -470,9 +470,13 @@ def _from_commit(r, kind, what, devices, **kw):
 #: words, never as not verified, and never as a sign-in.
 IDENTITY_KINDS = (("host-shell", "host login"), ("none", "not verified"),
                   ("policy", "by the policy a verified person confirmed"),
+                  # C3002: the installation's one local account (`identity.LOCAL_ACCOUNT`,
+                  # modules/local_account.py), a sign-in as the proxy's is.
+                  ("local-account", "signed in with the local account"),
                   ("", "before verification was recorded"))
-#: The values that are an identity a person established: a sign-in, or a policy they confirmed.
-ESTABLISHED = ("access", "policy")
+#: The values that are an identity a person established: a sign-in (the access proxy's or the
+#: local account's), or a policy they confirmed.
+ESTABLISHED = ("access", "local-account", "policy")
 
 
 #: The kinds whose failure is a mark on the row (a stopped or failed run), not its outcome.
@@ -510,9 +514,9 @@ def identity(events) -> dict:
             seen.add(e.get("sha") or id(e))
             commits.append(e)
     counts = {}
+    named = {"access"} | {k for k, _w in IDENTITY_KINDS}
     for e in commits:
-        v = (e["verified"] if e["verified"] in ("access", "host-shell", "policy", "")
-             else "none")
+        v = e["verified"] if e["verified"] in named else "none"
         counts[v] = counts.get(v, 0) + 1
     return {"commits": len(commits), "verified": counts.get("access", 0),
             "policy": counts.get("policy", 0),

@@ -12,8 +12,9 @@ hash (never its text), the departure it judged, the policy's fingerprint and who
 - **H4 (act and verify)** takes a decision whose outcome is ``heal`` (`to_apply`, then `take`):
   it reads the device again, recomputes the program with `decide.program` from that read and
   refuses unless its hash is the decision's ``program_hash`` (the confirm-by-hash property, a
-  heal's second hash, section 11), then records what it did with `applied` (its outcome, and
-  ``rolled_back`` halts the network: guard 14).
+  heal's second hash, section 11), then records what it did with `applied` (its outcome;
+  ``rolled_back`` halted the network by guard 14 until the operator's decision of 2026-11-17,
+  and halts nothing since: `halt` has no caller, and `halted` reads only older halts).
 - **H5 (Tier 2)** takes a ``propose`` decision (`proposals`) for a person's approval by hash.
 
 **Right / Wrong (section 7).** A person marks a dry-run record right or wrong (`mark`): a

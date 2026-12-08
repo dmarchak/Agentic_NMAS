@@ -634,6 +634,15 @@ class TestNeedsAttention:
         assert r["level"] == "danger" and "rolled back" in r["what"]
         assert self.rows([d, bounce(epoch=T0 + 30, did="hd-b2")]) == []
 
+    def test_an_approved_change_not_restored_says_no_halt(self):
+        """C4493: a dampening NOT RESTORED said the network was halted until a person lifted
+        it; nothing halts since the operator's decision of 2026-11-17, so its row does not."""
+        d = self.proposal(taken={"by": PERSON, "at": ""},
+                          applied={"outcome": "failed", "by": PERSON, "words": "w"})
+        (r,) = self.rows([d])
+        assert r["level"] == "danger"
+        assert "halt" not in r["cause"], r["cause"]
+
     def test_the_general_proposal_row_leaves_it_to_its_own(self):
         from modules import attention
         assert attention._heal_proposal_rows(NET, [self.proposal()]) == []

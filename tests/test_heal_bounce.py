@@ -906,6 +906,8 @@ class TestNeedsAttention:
         got = self.rows([self.row(applied=applied)])
         assert len(got) == 1 and got[0]["kind"] == "bounce"
         assert got[0]["action"]["href"] == "/v2/device/r3?tab=history"
+        # C4493: nothing halts since the operator's decision of 2026-11-17, so no end says so.
+        assert "halt" not in got[0]["cause"], got[0]["cause"]
 
     def test_bounced_is_no_row_and_a_later_bounce_replaces_one(self):
         assert self.rows([self.row(applied="bounced")]) == []

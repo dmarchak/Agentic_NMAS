@@ -80,10 +80,10 @@ only stops the drill's exemption early. On the host, as Mercury's user, run
   and opening time fall inside a declared drill is a fault drill. An incident on another
   device, or after the drill's end, is real, even while a drill runs. A device attached to an
   incident keeps its own tag.
-- **Guards 9 and 11 do not stop a drill:** the rate per device (one heal an hour on a lab
-  network) and the same deviation healed twice within 24 hours, which halts the network's
-  policy. So the same fault injected three times inside an hour heals three times when each
-  is declared; undeclared, the second is stopped.
+- **Guards 9 and 11 do not stop a drill:** the rate per device and the same deviation healed
+  twice within 24 hours were the guards a drill passed. Since the operator's decision of
+  2026-11-17 they stop nothing, a drill or not, so the same fault injected three times inside
+  an hour heals three times, declared or not.
 - **Everything else applies to a drill exactly as to a real fault:** the kill switch, the
   mode and a halt; planned work; the approved state; the topology hold (a recent change on
   the device or its neighbours, a heal's own deploy included); many devices at once; a person

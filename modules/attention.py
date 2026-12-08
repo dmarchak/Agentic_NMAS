@@ -7911,6 +7911,7 @@ def _heal_finding_rows(lst: str, rows: list, now: float, said: list, mode=None) 
     opened ``heal_recurrence_count`` times within ``heal_recurrence_hours``, and ONE ``fight``
     row per fix undone ``heal_fight_count`` times; each links its incidents, and neither stops
     a fix (a fight does only where ``heal_fight_stop`` is on, said)."""
+    from modules import bluf
     from modules.heal import findings, policy
     from modules.heal import incidents as INC
 
@@ -7969,12 +7970,15 @@ def _heal_finding_rows(lst: str, rows: list, now: float, said: list, mode=None) 
             if again:
                 f, event = again, f"{FINDING_EVENT_FROM}{a.get('at')}"
         newest = f["incidents"][-1]
+        # Named as its incident's title is (`bluf.key_words`, C4494); a condition whose words
+        # the key cannot fill keeps the object and the condition.
+        lead = bluf.key_words(device, obj, condition, cause) or (
+            f"{device}: {what} {condition.replace('_', ' ')}")
         out.append(row(
             source="heal", kind="recurrence", key=key, event=event,
             level="warning", devices=[device] if device else [], since=f["since"],
-            what=(f"{device}: {what} {condition.replace('_', ' ')}"
-                  + (f" by {cause}" if cause else "")
-                  + f" happened {len(f['incidents'])} times since "
+            what=(lead + (f" by {cause}" if cause and f"{cause}" not in lead else "")
+                  + f", {len(f['incidents'])} times since "
                   f"{time.strftime('%H:%M', time.gmtime(f['since']))} UTC"),
             cause=(f"The same problem opened {len(f['incidents'])} incidents within "
                    f"{hours} hours (at least {count} is a finding); fixes continue, each its "
@@ -8179,9 +8183,8 @@ def _heal_dampening_rows(lst: str, rows: list, now: float) -> list:
             event=d.get("id"), devices=[host], since=at or None, clears_at=ended_at,
             what=(f"The approved dampening of {host} {iface} on {lst}: "
                   f"{HDM.OUTCOME_WORDS.get(done['outcome'], done['outcome'])}"),
-            cause=(f"{done.get('words') or ''}. Approved by {done.get('by') or 'a person'}"
-                   + ("; self-healing on the network is halted (guard 14) until a person "
-                      "lifts it" if done["outcome"] == "failed" else "")),
+            # Nothing halts since the operator's decision of 2026-11-17 (C4493).
+            cause=f"{done.get('words') or ''}. Approved by {done.get('by') or 'a person'}",
             action={"label": heal_notice.action_todo(HDM.KIND, done["outcome"], host,
                                                      interface=iface),
                     "href": f"/v2/device/{host}?tab=history"},
@@ -8661,9 +8664,7 @@ def _heal_bounce_rows(lst: str, rows: list, now: float) -> list:
                     f"{bounce.OUTCOME_WORDS[done['outcome']]}")
             cause = (f"{done.get('words') or ''}. "
                      + ("Nothing was sent. " if done["outcome"] == "refused" else
-                        "The configuration was never saved. ")
-                     + ("Self-healing on the network is halted (guard 14) until a person "
-                        "lifts it. " if done["outcome"] in bounce.HALTS else ""))
+                        "The configuration was never saved. "))
             level = "danger" if done["outcome"] in ("failed", "reverted", "repaired") \
                 else "warning"
         else:
@@ -8724,9 +8725,7 @@ def _heal_clear_rows(lst: str, rows: list, now: float) -> list:
                     f"{session_clear.OUTCOME_WORDS[outcome]}")
             cause = (f"{done.get('words') or ''}. "
                      + ("Nothing was sent. " if outcome == "refused" else
-                        "No configuration line changed. ")
-                     + ("Self-healing on the network is halted (guard 14) until a person "
-                        "lifts it. " if outcome in session_clear.HALTS else ""))
+                        "No configuration line changed. "))
             level = "danger" if outcome in ("not_back", "reset") else "warning"
         else:
             continue

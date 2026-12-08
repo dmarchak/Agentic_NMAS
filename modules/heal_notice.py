@@ -149,15 +149,18 @@ def _iso(epoch: float) -> str:
 # team's "every automatic heal"; a person's own approved action that ended well is theirs.
 
 #: Each action family's end, as the event it is told as (`notify.message.EVENTS`): ``action``
-#: (it worked, told only when automatic), ``cant_fix`` (a person must look), ``halted`` (it
-#: halted the network, guard 14). An end absent here is not told.
+#: (it worked, told only when automatic) or ``cant_fix`` (a person must look). A bounce undone
+#: or not restored, a soft clear that reset its session and a dampening not restored were told
+#: as ``halted`` while they halted the network (guard 14); since the operator's decision of
+#: 2026-11-17 nothing halts, so each is a failure a person looks at (C4493). An end absent here
+#: is not told.
 ACTION_EVENTS = {
     "bounce": {"bounced": "action", "still_flapping": "cant_fix", "not_formed": "cant_fix",
-               "unverified": "cant_fix", "reverted": "halted", "repaired": "halted",
-               "failed": "halted", "refused": "cant_fix"},
-    "clear": {"cleared": "action", "not_back": "cant_fix", "reset": "halted",
+               "unverified": "cant_fix", "reverted": "cant_fix", "repaired": "cant_fix",
+               "failed": "cant_fix", "refused": "cant_fix"},
+    "clear": {"cleared": "action", "not_back": "cant_fix", "reset": "cant_fix",
               "unverified": "cant_fix", "rejected": "cant_fix", "refused": "cant_fix"},
-    "dampening": {"rolled_back": "cant_fix", "unverified": "cant_fix", "failed": "halted",
+    "dampening": {"rolled_back": "cant_fix", "unverified": "cant_fix", "failed": "cant_fix",
                   "refused": "cant_fix"},
     # C2443: a heal to intent's own act (its kind a fix kind, no action family): told only as
     # its success, when automatic, under "every automatic heal"; its other ends stand on its

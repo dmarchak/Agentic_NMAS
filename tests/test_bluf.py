@@ -134,6 +134,26 @@ class TestTheLines:
         assert "UTC" not in got["what"] and len(got["evidence"]) == 2
         assert got["severity"] == "warning"
 
+    def test_an_incident_on_the_device_its_neighbours_logs_name_names_those_neighbours(self):
+        """C4495 (read on the host, 2026-12-08): several routers each logged their adjacency
+        to a switch down, and the incident correlated onto the switch titled itself "its OSPF
+        neighbour <the switch>", its own name. Its object is the neighbours that logged it;
+        an incident on one of those routers still names the switch."""
+        def log(peer, by):
+            return {"kind": "adjacency_log", "peer": peer, "neighbor": "192.0.2.23",
+                    "related": [by], "protocol": "OSPF", "source": "adjacency-log",
+                    "at": "2026-12-08T00:35:22Z"}
+
+        def what(device, trig):
+            return B.what_of({"incident": {"id": "hi-000000000002", "device": device,
+                                           "triggers": trig}, "entry": {}, "decisions": []})
+
+        trig = [log("core1", "edge2"), log("core1", "edge1"), log("core1", "edge2")]
+        assert what("core1", trig) == "core1: its OSPF neighbours edge1 and edge2 went down"
+        assert what("core1", trig[:1]) == "core1: its OSPF neighbour edge2 went down"
+        assert what("edge1", [log("core1", "edge1")]) == (
+            "edge1: its OSPF neighbour core1 went down")
+
     def test_severity_is_critical_only_for_a_measured_outage(self):
         # No entry claims an outage it did not measure (the review of 2026-11-14).
         assert not [k for k, e in B.TABLE.items() if e["effect"] == "outage"]

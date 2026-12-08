@@ -45,7 +45,21 @@ def test_each_value_is_counted_under_its_words():
     assert got["commits"] == 6 and got["verified"] == 2 and got["unverified"] == 4
     assert got["others"] == [("host login", 1), ("not verified", 2),
                              ("by the policy a verified person confirmed", 0),
+                             ("signed in with the local account", 0),
                              ("before verification was recorded", 1)]
+
+
+def test_a_local_account_sign_in_is_established_and_counted_under_its_words():
+    """C3002: a commit verified as ``local-account`` (the installation's one local account,
+    `identity.LOCAL_ACCOUNT`) was counted "not verified", while the row beside it named its
+    person; it is a sign-in, counted under its own words and never as unverified, and the
+    Unverified filter keeps it out."""
+    events = [{"verified": v} for v in ("local-account", "local-account", "none")]
+    got = HS.identity(events)
+    assert got["commits"] == 3 and got["unverified"] == 1
+    assert dict(got["others"])["signed in with the local account"] == 2
+    assert dict(got["others"])["not verified"] == 1
+    assert "local-account" in HS.ESTABLISHED
 
 
 def test_a_commit_drawn_as_two_events_is_counted_once():

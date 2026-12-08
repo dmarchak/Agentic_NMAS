@@ -46,14 +46,14 @@ clear measured on the device's platform, or refused by name.
 8. ``verify``: the session Established within about 2.5 times its measured settle time (a soft
    clear: still Established, no connection dropped, the refresh sent);
 9. ``record``: the Tier 2 record (`privileged.clear_record`; History's privileged commands),
-   `decisions.applied` (a halt, guard 14, when a soft clear reset its session), the step log's
+   `decisions.applied` (nothing halts since the operator's decision of 2026-11-17), the step log's
    ``act`` row (History) and the announcement.
 
 Rollback does not apply, and the preview and record say why (`privileged`'s rule): a session
 that was not Established had nothing to lose, and a route refresh resets nothing.
 
 **What it ends with** (`OUTCOMES`): ``cleared`` (verified); ``not_back`` (sent, the session not
-Established within the bound); ``reset`` (a soft clear dropped its session: it halts);
+Established within the bound); ``reset`` (a soft clear dropped its session: a person looks);
 ``unverified`` (the read after not recognised); ``rejected`` (the device refused the command:
 nothing was cleared); ``refused`` (nothing sent). H23 draws each as a Needs attention row.
 """
@@ -107,9 +107,6 @@ OUTCOME_WORDS = {"cleared": "cleared; configuration unchanged",
                  "unverified": "cleared; the session's state after could not be read",
                  "rejected": "the device refused the clear; nothing was cleared",
                  "refused": "nothing was sent"}
-#: The outcomes that halt the network (guard 14): a soft clear that reset its session did what
-#: the measurement says it does not.
-HALTS = ("reset",)
 #: `privileged.send_clear`'s states, as the act's outcomes.
 _OUTCOME_OF = {"done": "cleared", "not_back": "not_back", "reset": "reset",
                "unverified": "unverified", "rejected": "rejected", "refused": "refused"}
@@ -645,9 +642,9 @@ def _act(network: str, decision: dict, src, *, now: float, by: str, actor: str, 
 
 def _record(network: str, decision: dict, out: dict, *, by: str, now: float,
             approval: dict = None, policy_by: str = "") -> dict:
-    """``record``: what the clear did, in the decisions store (a halt, guard 14, for a soft
-    clear that reset its session), its change record (H23), the step log (History) and the
-    announcement."""
+    """``record``: what the clear did, in the decisions store (no halt, whatever its end, since
+    the operator's decision of 2026-11-17), its change record (H23), the step log (History) and
+    the announcement."""
     from modules.heal import change_record, decisions, steplog
 
     out["steps"].append({"step": "record", "result": "ok",

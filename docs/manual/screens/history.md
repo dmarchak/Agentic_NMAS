@@ -272,7 +272,9 @@ since which are this network's cannot be told.
 
 **Who changed it, and can it be trusted.** Under the filters, one line counts the commits in the
 window the filters draw by how their person was identified: signed in through the access proxy
-(verified), a host login, not verified, or made before the tool recorded how. For example,
+(verified), signed in with the installation's local account (a sign-in too, never counted as
+not verified), by the policy a verified person confirmed, a host login, not verified, or made
+before the tool recorded how. For example,
 "41 of 52 commits in this window carry a verified identity", with a badge for each other kind.
 When a filter narrows the window, the line says which ("shown (person: alex)"). A window with no
 commit says so rather than "0 of 0". **Show only these** keeps your filters and lists just the

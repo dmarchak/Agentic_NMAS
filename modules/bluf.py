@@ -266,6 +266,20 @@ def _fmt(text: str, problem: P.Problem) -> str:
     return text.format(**fields)
 
 
+def key_words(device: str, obj: str, condition: str, cause: str = "") -> str:
+    """The table's words for a problem known only by its key (`heal.findings.problem_key`:
+    device, object, condition, cause), so a finding counting a problem names it as its
+    incident's title does ("edge1: its OSPF neighbour edge2 went down", never "its OSPF
+    neighbour edge2 neighbour dropped", C4494); ``""`` when the table does not hold *condition*, or its
+    words need a field the key does not carry (an err-disabled port's ``affected``)."""
+    text = entry(condition).get("what") or ""
+    used = {f for _l, f, _s, _c in string.Formatter().parse(text) if f}
+    if not text or not obj or used - {"device", "object", "cause", "condition"}:
+        return ""
+    return _fmt(text, P.Problem(device=device, object=obj, condition=condition,
+                                cause=cause or ""))
+
+
 #: What a verified fix gives back, by condition (board R5's screen 5, approved 2026-11-15:
 #: "Fixed at 14:29, verified; <affected> is back online"): the impact's other side, from the problem's
 #: own fields. A condition not here says only that it was fixed and verified (`restored`).

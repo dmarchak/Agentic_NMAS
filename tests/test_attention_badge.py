@@ -217,6 +217,35 @@ class TestARowThatClearsByTime:
             findings.started(incs[1]) + day), rows["recurrence"]
         assert rows["fight"]["clears_at"] == attention._iso(ats[1] + day), rows["fight"]
 
+    def test_a_recurrence_names_its_problem_as_its_incident_s_title_does(self, monkeypatch):
+        """C4494 (read on the host, 2026-12-08): a recurrence row joined its problem's object
+        to its condition's identifier, "r2: its OSPF neighbour s3 neighbour dropped happened
+        8 times" and "s3: an alert alert unclassified". It says the problem in the table's
+        words (`bluf.key_words`), its incident's title; a condition the key cannot fill (an
+        err-disabled port, whose words need what it affects) keeps its object and condition."""
+        from modules import acknowledgements as ACK
+        from modules.heal import findings
+        from modules.heal import incidents as INC
+
+        now = 1_790_000_000.0
+        incs = [{"id": f"hi-{n}", "device": "edge1",
+                 "triggers": [{"epoch": now - 3600 * (5 - n)}]} for n in range(4)]
+        keys = [("edge2", "its OSPF neighbour core1", "neighbour_dropped", ""),
+                ("core1", "an alert", "alert_unclassified", ""),
+                ("edge1", "Gi0/1", "err_disabled", "bpdu_guard")]
+        monkeypatch.setattr(INC, "read", lambda lst: {"state": "ok", "incidents": incs})
+        monkeypatch.setattr(ACK, "read", lambda: {"state": "ok", "rows": []})
+        monkeypatch.setattr(findings, "recurrences", lambda *a, **k: [
+            {"key": k, "incidents": list(incs), "since": now - 5 * 3600} for k in keys])
+        monkeypatch.setattr(findings, "fights", lambda *a, **k: [])
+        got = [r["what"] for r in attention._heal_finding_rows("Lab", [], now, [], mode={})
+               if r["kind"] == "recurrence"]
+        hhmm = time.strftime("%H:%M", time.gmtime(now - 5 * 3600))
+        assert got == [f"edge2: its OSPF neighbour core1 went down, 4 times since {hhmm} UTC",
+                       f"core1: an alert Mercury has not classified yet, 4 times since {hhmm} "
+                       "UTC",
+                       f"edge1: Gi0/1 err disabled by bpdu_guard, 4 times since {hhmm} UTC"], got
+
     def test_a_fight_never_says_self_healing_stops_while_nothing_stops_it(self, monkeypatch):
         """The correctness review's G2-L5 (2026-11-18; 70e89a47): round 2 retired the fight's
         stop (`guards.g11_fight` holds nothing), yet with ``heal_fight_stop`` on the fight row

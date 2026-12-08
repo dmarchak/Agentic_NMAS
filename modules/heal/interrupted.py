@@ -20,9 +20,9 @@ is probed before the decisions are read again, so a heal that finished between t
 
 **What Mercury does with one** (`reap`, run at each heal pass by `act.run`): Mercury cleans up
 after its own operation, so a person is left only the decision. It records the outcome
-``interrupted`` (`decisions.applied`), with the last step the step log holds; when the act had
-written ``started`` (its program may have been sent, and nothing verified or rolled it back),
-it halts the network (guard 14, as a send neither verified nor rolled back does); it leaves the
+``interrupted`` (`decisions.applied`), with the last step the step log holds, and halts nothing
+(the operator's decision of 2026-11-17), even when the act had written ``started`` (its
+program may have been sent, and nothing verified or rolled it back); it leaves the
 incident open, standing on the interrupted act (C3870: only healed closes an incident), so R1
 and the retry policy see it and a later trigger on the device joins it; and it writes the
 ``interrupted`` row to the step log. Needs attention raises it (`attention.heal_source`, ``heal``/``interrupted``) until a later

@@ -162,8 +162,18 @@ def _object(condition: str, record: dict, triggers: list) -> str:
     if condition in ("neighbour_down", "neighbour_dropped"):
         t = next((t for t in triggers if t.get("peer") or t.get("neighbor")
                   or t.get("related")), {})
+        me = record.get("device")
+        # C4495: an incident correlated onto the device its neighbours' logs name (several
+        # routers each logging their adjacency to it down) has that device as its peer; its
+        # object is the neighbours that logged it, never "its OSPF neighbour <itself>".
+        if me and t.get("peer") == me:
+            them = sorted({d for x in triggers if x.get("peer") == me
+                           for d in x.get("related") or [] if d and d != me})
+            if them:
+                return (f"its {t.get('protocol') or 'routing'} "
+                        f"neighbour{'s' if len(them) != 1 else ''} {_listed(them)}")
         peer = t.get("peer") or t.get("neighbor") or ", ".join(
-            d for d in t.get("related") or [] if d != record.get("device"))
+            d for d in t.get("related") or [] if d != me)
         if peer:
             return f"its {t.get('protocol') or 'routing'} neighbour {peer}"
     return CONDITIONS.get(condition, ("something", ""))[0]

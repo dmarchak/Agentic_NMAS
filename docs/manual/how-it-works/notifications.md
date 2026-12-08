@@ -1,8 +1,8 @@
 # Notifications: how a team is told
 
 Mercury tells a network's team when self-healing needs a person or did something they should
-know: a can't-fix, a fix waiting for a person, a network halted or a device held, every automatic
-heal, and an incident cleared. Who is told, and about which events, is chosen on each network's
+know: a can't-fix, a fix waiting for a person, a device held, every automatic heal, and an
+incident cleared. Who is told, and about which events, is chosen on each network's
 **Self-healing** tab (**Who is told**); the teams, their addresses and webhooks and the email
 relay are on Settings › Installation › **Notifications** ([Notifications](settings#notifications)).
 A message carries Mercury's facts and a link, never a configuration line or a secret; a
@@ -100,8 +100,7 @@ A device self-healing holds until a person resolves it (NetBox marks it observe-
 a host) is told once, under **halted or held**, in its Needs attention item's own words, What
 to do that item's action ("Open edge1, which Mercury only watches"); a hold of many devices changed at
 once is told once for the network, on its newest incident. An incident whose team was told
-something to act on (a can't-fix, a fix waiting, a hold, or an action's end under halted or
-held) is told once more when it closes, under **cleared**, in the close's own words ("The
+something to act on (a can't-fix, a fix waiting or a hold) is told once more when it closes, under **cleared**, in the close's own words ("The
 incident on edge1 closed: …"), What to do "nothing"; one never told, because it healed or
 cleared by itself, is not told closed either. Each is told once,
 on that incident's thread, so it arrives under the first message:
@@ -119,12 +118,13 @@ on that incident's thread, so it arrives under the first message:
 
 Which event it is sent as decides which teams are told, by their choices under **Who is told**:
 
-- **can't fix**: a bounce still flapping, its adjacency not formed, not verified, or nothing
-  sent; a clear whose session did not come back, not verified, refused by the device, or
-  nothing sent; an approved dampening rolled back, not verified, or nothing sent;
-- **halted or held**: a bounce reverted by its timer, repaired or NOT RESTORED; a soft clear
-  that reset its session; an approved dampening NOT RESTORED; a device held until a person
-  resolves it, and a hold of many devices at once;
+- **can't fix**: a bounce still flapping, its adjacency not formed, not verified, reverted by
+  its timer, repaired, NOT RESTORED, or nothing sent; a clear whose session did not come back,
+  that reset its session, not verified, refused by the device, or nothing sent; an approved
+  dampening rolled back, NOT RESTORED, not verified, or nothing sent (none of them halts the
+  network since 2026-11-17);
+- **halted or held**: a device held until a person resolves it, and a hold of many devices at
+  once;
 - **every automatic heal**: an automatic bounce that ended bounced and stable, or an automatic
   clear that ended cleared, sent as "an action taken, verified";
 - **a fix waiting for a person**: a proposal not yet approved or declined;

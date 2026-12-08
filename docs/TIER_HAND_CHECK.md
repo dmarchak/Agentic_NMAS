@@ -6095,3 +6095,32 @@ working tree untouched. Then tests/test_heal_action_records.py
 On the first run, M6 survived: the window was asserted after the close was told, so the claim
 had already skipped it. The assertion now comes before the run.
 **The result: 9 mutants with two canaries; every one killed.**
+
+## 2026-12-08: the action ends that said halted, told as a can't-fix (C4493), by hand
+
+**The change.** Data off the host: `heal_notice.ACTION_EVENTS` sends five action ends as
+`cant_fix` where they went as `halted` ("self-healing halted"): a bounce reverted, repaired or
+NOT RESTORED; a soft clear that reset its session; an approved dampening NOT RESTORED. Nothing
+has halted since the operator's decision of 2026-11-17, so they now go to the teams that chose
+"can't fix". Their Needs attention rows no longer say "Self-healing on the network is halted
+(guard 14) until a person lifts it" (`attention._heal_bounce_rows`, `_heal_clear_rows`,
+`_heal_dampening_rows`), and `bounce.HALTS` and `session_clear.HALTS`, read only by those
+clauses, are removed. The message's fields, masking and lines withheld are unchanged.
+
+**The method.** Each mutant was one exact replacement, counted to occur once
+(`c4493_hand.sh`), in a `scripts/nmas-control` throwaway worktree. Then the aimed tests of
+tests/test_heal_action_records.py, test_heal_bounce.py and test_heal_dampening.py
+(`-k "each_end_is_told or told_as_a_halt or every_end_but or not_restored_says_no_halt"`,
+20 tests) ran in CI's interpreter, 2026-12-08 ~04:0x UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: a bounce NOT RESTORED not told | killed (1 failed) | `test_each_end_is_told_once_as_the_event_its_row_needs[...failed...]` |
+| M1 a bounce NOT RESTORED told as halted | killed (2 failed) | the same, and `test_no_action_end_is_told_as_a_halt` |
+| M2 a reset clear told as halted | killed (2 failed) | the same two |
+| M3 a dampening NOT RESTORED told as halted | killed (1 failed) | `test_no_action_end_is_told_as_a_halt` |
+| M4 the bounce row says halted | killed (7 failed) | test_heal_bounce.py `test_every_end_but_bounced_is_one_row` |
+| M5 the clear row says halted | killed (5 failed) | `test_every_end_but_cleared_is_one_row` |
+| M6 the dampening row says halted | killed (1 failed) | `test_an_approved_change_not_restored_says_no_halt` |
+
+**The result: 6 mutants with the canary; every one killed.**
