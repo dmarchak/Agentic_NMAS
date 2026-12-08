@@ -4,9 +4,9 @@ hours a cell, from the ring the reachability reader carries in its own value
 (`modules/readers/reachability.ring`), so nothing new is stored and nothing is read for the
 request but the value the background holds (`device_page._cached`).
 
-A cell (`reachability.cell`): ``down`` when a probe in that hour was made while the device was
-not answering (past its miss threshold), ``missed`` when a probe went unanswered but the device
-stayed under its threshold, ``ok`` when every probe answered, ``""`` when no probe ran (the
+A cell (`reachability.cell`): ``down`` when the device was not answering (past its miss
+threshold) for about a minute of that hour's probes, ``missed`` when a probe went unanswered
+(a shorter drop included, its length in its words, C4503), ``ok`` when every probe answered, ``""`` when no probe ran (the
 reader was not running, or the device was not in the inventory yet): never green for an hour
 nobody measured.
 
@@ -26,10 +26,22 @@ STRIP_ROWS = 12
 _RANK = {"down": 0, "missed": 1, "ok": 2, "": 3}
 
 
+def _about(probes: int) -> str:
+    """How long *probes* reachability probes cover, at the reader's interval, in words."""
+    from modules.readers.reachability import INTERVAL_SECONDS
+    seconds = probes * INTERVAL_SECONDS
+    return f"about {seconds} s" if seconds < 120 else f"about {round(seconds / 60)} min"
+
+
 def _cell_words(state: str, bucket: dict) -> str:
     n = int((bucket or {}).get("n") or 0)
+    down = int((bucket or {}).get("down") or 0)
     if state == "down":
-        return f"not answering for {bucket.get('down')} of {n} probes"
+        return f"not answering for {down} of {n} probes ({_about(down)})"
+    if state == "missed" and down:
+        # C4503: a drop shorter than a minute is amber, its length said.
+        return (f"missed {bucket.get('missed')} of {n} probes; not answering for {down} of "
+                f"them ({_about(down)}), then answering again")
     if state == "missed":
         return f"missed {bucket.get('missed')} of {n} probes, never past its miss threshold"
     if state == "ok":

@@ -287,14 +287,22 @@ def outage_words(hostname: str, at: float, value: dict = None, now: float = None
             "(SSH answers last in a boot)")
 
 
+#: How many probes made while a device was not answering turn its hour red ("down") on the
+#: strip: a minute of them, at `INTERVAL_SECONDS`. C92's measurement (106 h of the host's
+#: transition log): genuine outages run past 60 s, several devices at once. A shorter drop is
+#: drawn amber with its length in words (C4503: on 2026-12-07 and 08, ten devices drew red for
+#: three 6-second drops, the red of an hour-long outage).
+DOWN_CELL_PROBES = 60 // INTERVAL_SECONDS
+
+
 def cell(bucket) -> str:
-    """One hour's cell on Home's strip: ``down`` if any probe in it was made while the device
-    was not answering, ``missed`` if any probe went unanswered, ``ok`` if every one answered,
-    ``""`` for an hour with no probe."""
+    """One hour's cell on Home's strip: ``down`` if the device was not answering for at least
+    `DOWN_CELL_PROBES` of its probes, ``missed`` if any probe went unanswered (a shorter drop
+    included), ``ok`` if every one answered, ``""`` for an hour with no probe."""
     b = bucket or {}
     if not int(b.get("n") or 0):
         return ""
-    if int(b.get("down") or 0):
+    if int(b.get("down") or 0) >= DOWN_CELL_PROBES:
         return "down"
     return "missed" if int(b.get("missed") or 0) else "ok"
 

@@ -53,14 +53,15 @@ line ("every hour of each of the 12 devices answered or was not probed"), so the
 starts in the first screen. A row's cells:
 
 - **green**: every probe that hour answered;
-- **amber**: a probe went unanswered, but the device never missed enough in a row to count as
-  not answering (three). The probe keeps no response time, so amber means a missed probe, not
-  a slow one;
-- **red**: for part of that hour the device was not answering;
+- **amber**: a probe went unanswered, or the device stopped answering for less than about a
+  minute and then answered again (its hover says how long). The probe keeps no response time,
+  so amber means a missed probe, not a slow one;
+- **red**: for about a minute or more of that hour the device was not answering (a real
+  outage runs past a minute; a drop of a few seconds is amber);
 - **grey**: nobody probed it that hour ({{product}} was not running, or the device was not in
   the inventory yet). Never green.
 
-Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes"); a
+Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes (about 2 min)"); a
 device's name opens it. The devices with a red hour come first, then amber; past twelve rows
 the rest are counted ("and 888 more, 3 of them with a missed or down hour"), and the link opens
 Devices, which lists every device. A red hour inside a

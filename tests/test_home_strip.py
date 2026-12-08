@@ -3,8 +3,9 @@
 reader carries in its own value (`reachability.ring`), drawn by modules/home_strip.py.
 
 Held here: the ring counts each probe in its hour, carries across cycles and drops what is older
-than 24 hours; a cell is red for an hour with a probe made while the device was not answering,
-amber for a missed probe under the threshold, green only when every probe answered, and empty
+than 24 hours; a cell is red for an hour in which the device was not answering for about a
+minute or more (C4503, C92's measured outages), amber for a missed probe or a shorter drop, its
+length in its words, green only when every probe answered, and empty
 for an hour nobody probed; IPv6 devices beside IPv4; at a 900-device fleet the strip draws at
 most `STRIP_ROWS` rows, those with a red or amber hour first, and counts the rest; Home draws
 each cell as the stored value says.
@@ -96,12 +97,27 @@ class TestTheRing:
 @pytest.mark.parametrize("bucket, want", [
     ({"n": 720, "missed": 0, "down": 0}, "ok"),
     ({"n": 720, "missed": 2, "down": 0}, "missed"),
-    ({"n": 720, "missed": 9, "down": 7}, "down"),
+    # C4503: a drop shorter than about a minute (C92: a real outage runs past 60 s) is amber.
+    ({"n": 720, "missed": 9, "down": 7}, "missed"),
+    ({"n": 720, "missed": 3, "down": 1}, "missed"),
+    ({"n": 720, "missed": 13, "down": 11}, "missed"),
+    ({"n": 720, "missed": 14, "down": 12}, "down"),
     ({"n": 0, "missed": 0, "down": 0}, ""),
     (None, ""),
 ])
 def test_each_cell_s_state(bucket, want):
     assert RE.cell(bucket) == want
+
+
+def test_a_cell_s_words_say_how_long_the_device_was_not_answering():
+    """C4503: a red hour says its length; an amber hour with a short drop says the drop and
+    that the device answered again, so a six-second drop never reads as an outage."""
+    assert HS._cell_words("down", {"n": 720, "missed": 30, "down": 27}) == (
+        "not answering for 27 of 720 probes (about 2 min)")
+    assert HS._cell_words("missed", {"n": 720, "missed": 3, "down": 1}) == (
+        "missed 3 of 720 probes; not answering for 1 of them (about 5 s), then answering again")
+    assert HS._cell_words("missed", {"n": 720, "missed": 1, "down": 0}) == (
+        "missed 1 of 720 probes, never past its miss threshold")
 
 
 def _dev(ip, host, hours, lst=NET):
