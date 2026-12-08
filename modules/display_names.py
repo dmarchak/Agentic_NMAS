@@ -55,6 +55,9 @@ EMAIL = re.compile(r"(?:(?<=\\[nrtbf])|(?<=\\u[0-9A-Fa-f]{4})|(?<![\w.%+/@-])"
                    r"(?>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)(?![\w-]|[:/]\S)")
 #: A stable label (`label`): what a person is in a text sent off the host.
 LABEL = re.compile(r"person-[0-9a-f]{6}")
+#: A recorded actor followed by words about how it was established ("alex (host login, not a
+#: verified identity)", `history_sources._who`): the actor, then the words in brackets.
+_ANNOTATED = re.compile(r"(\S.*?) (\(.*\))", re.S)
 
 #: How Mercury names itself, a service, and nobody, on its records: never a person's name, or a
 #: record "by Mercury" could be a person's.
@@ -305,19 +308,40 @@ def is_person(actor: str) -> bool:
         and not LABEL.fullmatch(actor)
 
 
+def _split(actor) -> tuple:
+    """A person field's value as (the actor, the words about it): "alex (host login, not a
+    verified identity)" is ("alex", " (host login, not a verified identity)"); anything else
+    is the whole value, trimmed, and no words."""
+    one = str(actor or "").strip()
+    m = _ANNOTATED.fullmatch(one)
+    return (m.group(1).strip(), " " + m.group(2)) if m else (one, "")
+
+
+def person_of(actor) -> str:
+    """The person a person field's value names (a record's ``who``, ``actor``, ``created_by``),
+    or "" when it names none (`is_person`): the value, or its part before a trailing bracket
+    of words about how it was established. Whatever its shape (C3191): a value with a space
+    in it is one actor too ("the agent", a two-word name), never words sent as recorded."""
+    one, _words = _split(actor)
+    return one if is_person(one) else ""
+
+
 def as_sent(actor, actors=()) -> str:
     """A recorded actor (a record's ``who``, ``actor``, ``created_by``) as an AI request
-    carries it (C3424): a person's stable label (`label`); Mercury's own name, nobody, or a
-    label already, as it is; a service by its label (`default`). A value with a space in it is
-    words, not one actor ("alex (host login, not a verified identity)"): each person in it
-    labelled (`unnamed`, with *actors*' names)."""
+    carries it (C3424): a person's stable label (`label`), whatever the value's shape (C3191:
+    a two-word actor left as recorded); Mercury's own name, nobody, or a label already, as it
+    is; a service by its label (`default`). Words in a trailing bracket about how the actor
+    was established ("alex (host login, not a verified identity)") follow the actor, with no
+    person named in them (`unnamed`, with *actors*' names)."""
     actor = "" if actor is None else str(actor)
-    one = actor.strip()
-    if not one or any(c.isspace() for c in one):
-        return unnamed(actor, actors)
+    one, words = _split(actor)
+    if not one:
+        return actor
     if one.casefold().startswith("service:"):
-        return default(one)
-    return label(one) if is_person(one) else actor
+        sent = default(one)
+    else:
+        sent = label(one) if person_of(one) else one
+    return sent + (unnamed(words, actors) if words else "")
 
 
 def _names_of(actor: str) -> list:

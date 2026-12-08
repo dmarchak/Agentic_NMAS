@@ -187,10 +187,67 @@ def test_mercury_and_nobody_are_never_labelled(monkeypatch, tmp_path):
         {"ref": "history:3", "who": "mercury:heal"},
         {"ref": "history:4", "who": "alex (host login, not a verified identity)"}]}]
     got = [p["who"] for p in EP.people_labelled(sections)[0]["pieces"]]
+    # C3191: the host login before the bracket is a person, labelled; the words stay.
     assert got == ["mercury", "", "mercury:heal",
-                   "alex (host login, not a verified identity)"]
+                   display_names.label("alex") + " (host login, not a verified identity)"]
     assert EP.people_labelled([{"name": "history", "pieces": [{"who": "alex"}]}])[0][
         "pieces"][0]["who"] == display_names.label("alex")
+
+
+@pytest.mark.parametrize("who, labelled_as", [
+    ("the agent", "the agent"),                       # a two-word actor, as History records it
+    ("Alex Smith", "Alex Smith"),                     # a person's own name, set as an actor
+    ("alex smith (host login, not a verified identity)", "alex smith"),
+    ("alex@example.com (host login, not a verified identity)", "alex@example.com"),
+])
+def test_a_person_field_is_labelled_whatever_its_shape(monkeypatch, tmp_path, who,
+                                                        labelled_as):
+    """C3191: a History record's ``who`` with a space in it was sent as recorded (measured on
+    the host 2026-12-08: 14 pieces of a heal pack's History section held a two-word actor),
+    because a value with a space was read as words, not one actor. Every person a person field
+    names leaves as their label, and is a person the pack names, so the same words elsewhere
+    in it are labelled too."""
+    monkeypatch.setattr(display_names, "_path", lambda: str(tmp_path / "display_names.json"))
+    sections = [{"name": "history", "pieces": [{"ref": "history:1", "who": who,
+                                                "what": "Planned restart window declared"}]}]
+    assert EP.people_in(sections) == [labelled_as]
+    sent = EP.people_labelled(sections)[0]["pieces"][0]["who"]
+    assert sent.startswith(display_names.label(labelled_as)), sent
+    assert labelled_as not in json.dumps(EP.people_labelled(sections)), sent
+
+
+def test_a_service_token_leaves_as_its_service_label_never_a_person_s(monkeypatch, tmp_path):
+    """A service token's actor is sent by its label (`display_names.default`), with or without
+    words after it: it is not a person, so never a person's label (C3191's hand check, M8)."""
+    monkeypatch.setattr(display_names, "_path", lambda: str(tmp_path / "display_names.json"))
+    for who, words in (("service:abc123", ""), ("service:abc123 (a service token)",
+                                                " (a service token)")):
+        sections = [{"name": "history", "pieces": [{"ref": "history:1", "who": who}]}]
+        sent = EP.people_labelled(sections)[0]["pieces"][0]["who"]
+        assert sent == display_names.default("service:abc123") + words, sent
+        assert EP.people_in(sections) == []
+
+
+def test_the_words_after_a_person_field_s_actor_name_no_person(monkeypatch, tmp_path):
+    """C3191: the bracket after the actor is words, sent with every address in them labelled,
+    so a person named in them never leaves beside the actor's label."""
+    monkeypatch.setattr(display_names, "_path", lambda: str(tmp_path / "display_names.json"))
+    sections = [{"name": "history", "pieces": [
+        {"ref": "history:1", "who": "alex (approved by sam@example.com)"}]}]
+    sent = EP.people_labelled(sections)[0]["pieces"][0]["who"]
+    assert sent == (display_names.label("alex") + " (approved by "
+                    + display_names.label("sam@example.com") + ")"), sent
+
+
+@pytest.mark.parametrize("who", ["nobody recorded", "mercury (self-healing)", "Mercury",
+                                 "person-3f9a1c (host login, not a verified identity)"])
+def test_a_person_field_naming_no_person_is_sent_as_recorded(monkeypatch, tmp_path, who):
+    """C3191's other side: Mercury, nobody, and a label already are never labelled again,
+    whatever their shape, so a pack labelled twice is the same pack."""
+    monkeypatch.setattr(display_names, "_path", lambda: str(tmp_path / "display_names.json"))
+    sections = [{"name": "history", "pieces": [{"ref": "history:1", "who": who}]}]
+    assert EP.people_in(sections) == []
+    assert EP.people_labelled(sections)[0]["pieces"][0]["who"] == who
 
 
 def test_the_held_history_read_carries_no_name(monkeypatch, tmp_path):

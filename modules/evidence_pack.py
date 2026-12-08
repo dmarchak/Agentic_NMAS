@@ -1691,9 +1691,9 @@ def people_in(sections) -> list:
     def walk(node):
         if isinstance(node, dict):
             for k, v in node.items():
-                if k in PERSON_FIELDS and isinstance(v, str) and display_names.is_person(v) \
-                        and not any(c.isspace() for c in v.strip()):
-                    found.add(v.strip())
+                # C3191: the person a field names whatever its shape (`person_of`).
+                if k in PERSON_FIELDS and isinstance(v, str) and display_names.person_of(v):
+                    found.add(display_names.person_of(v))
                 else:
                     walk(v)
         elif isinstance(node, (list, tuple)):

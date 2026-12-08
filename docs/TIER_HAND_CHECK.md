@@ -6124,3 +6124,39 @@ tests/test_heal_action_records.py, test_heal_bounce.py and test_heal_dampening.p
 | M6 the dampening row says halted | killed (1 failed) | `test_an_approved_change_not_restored_says_no_halt` |
 
 **The result: 6 mutants with the canary; every one killed.**
+
+## 2026-12-08: a person field labelled whatever its shape (C3191), by hand
+
+**The change.** Masking of data off the host. `display_names.as_sent` sent a person field's
+value with a space in it as words, so a two-word actor left as recorded. Measured on the host:
+14 pieces of Default's heal packs held one, "the agent". Now `display_names.person_of` names
+the person a field's value names: the value, or its part before a trailing bracket of words
+("alex (host login, not a verified identity)"), or "" for Mercury, nobody, a service or a
+label. `as_sent` labels that person and sends the bracket's words with every address in them
+labelled (`unnamed`). `evidence_pack.people_in` collects the person the same way, so
+`people_labelled` labels the same words in the pack's texts. A service token still leaves by
+its own label.
+
+**The method.** Each mutant was one exact replacement, counted to occur once
+(`c3191_hand.sh`). Each ran in a `scripts/nmas-control` throwaway worktree, the working tree
+untouched, the file put back from its copy before the next. Then
+tests/test_ai_requests_carry_no_address.py (`-k "mercury_and_nobody or whatever_its_shape or
+naming_no_person or words_after or no_address_is_labelled or service_token"`, 12 tests) ran
+in CI's interpreter, 2026-12-08 ~17:5x UTC. The baseline: 12 passed.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: a person field sent as recorded | killed (7 failed) | `test_a_person_who_is_no_address_is_labelled_where_only_a_person_field_names_them` and six more |
+| M1 the bracket never split | killed (6 failed) | `test_mercury_and_nobody_are_never_labelled`, `test_a_person_field_is_labelled_whatever_its_shape[...host login...]` |
+| M2 every actor a person | killed (6 failed) | `test_a_person_field_naming_no_person_is_sent_as_recorded[...]`, the service token's |
+| M3 a person never labelled | killed (7 failed) | the same as the canary |
+| M4 the bracket's words dropped | killed (5 failed) | `test_the_words_after_a_person_field_s_actor_name_no_person` and four more |
+| M5 the bracket's words sent unmasked | killed (1 failed) | `test_the_words_after_a_person_field_s_actor_name_no_person` |
+| M6 `people_in` skips a value with a space | killed (4 failed) | `test_a_person_field_is_labelled_whatever_its_shape[the agent-the agent]` and three more |
+| M7 `people_in` collects the whole value, bracket and all | killed (2 failed) | `test_a_person_field_is_labelled_whatever_its_shape[...host login...]` |
+| M8 a service token labelled as a person | killed (1 failed) | `test_a_service_token_leaves_as_its_service_label_never_a_person_s` |
+| M9 the split keeps the bracket's space in the actor | killed (5 failed) | `test_mercury_and_nobody_are_never_labelled` and four more |
+
+On the first run, M8 survived: no test sent a service token through `as_sent`. The service
+token's test was added, and every mutant was run again.
+**The result: 9 mutants with the canary; every one killed.**
