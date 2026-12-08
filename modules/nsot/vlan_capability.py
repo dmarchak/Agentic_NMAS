@@ -21,12 +21,15 @@ allowing by resemblance is not).
 **The check, `show vlan id 1`:** VLAN 1 is in every VLAN database and is never deleted, so a
 device with one lists it (measured on two vIOS-L2 switches, VTP server and transparent,
 2026-10-24: tests/fixtures/console/vios_l2_*_show_vlan_id_1.txt), and `vlan_read.parse` reads
-the table. A device refusing the command (IOS's ``% Invalid input detected at '^' marker.``)
-has no VLAN database. **What a router answers is not captured** (C1692's measurement is owed):
-the refusal's shape is IOS's and IOS-XE's own for a command they lack (`show foobar`,
-tests/fixtures/operational/*__show_foobar.txt), and an answer of any other shape is unreadable,
+the table. **A C8000V router lists VLAN 1 too, on no port** (C4508: both lab routers asked
+through Show commands, 2026-12-08, tests/fixtures/operational/r2__show_vlan_id_1.txt), so only
+VLAN 1 on a port says "yes"; VLAN 1 on no port is unreadable (a switch whose every port left
+VLAN 1 is then unknown, and is answered by its NetBox device type). A device refusing the
+command (IOS's ``% Invalid input detected at '^' marker.``) has no VLAN database: the refusal's
+shape is IOS's and IOS-XE's own for a command they lack (`show foobar`,
+tests/fixtures/operational/*__show_foobar.txt). An answer of any other shape is unreadable,
 which leaves the device unknown and the VLAN refused. A wrong "no" refuses; only a VLAN table
-says "yes".
+with VLAN 1 on a port says "yes".
 
 Read once per request, from stored data only: the inventory (served from memory for a NetBox
 list), the table, and the network's recorded Show commands runs. Never a device read.
@@ -98,6 +101,13 @@ def read_answer(text) -> dict:
     text = str(text or "")
     got = vlan_read.parse("1", text)
     if got["state"] == "present":
+        ports = (vlan_read.ROW.match(got["row"]).group(4) or "").strip()
+        if not ports:
+            # A C8000V router lists VLAN 1 too, on no port (C4508: both lab routers asked,
+            # 2026-12-08, tests/fixtures/operational/r2__show_vlan_id_1.txt), so a VLAN 1
+            # holding no port says nothing about a VLAN database: unreadable, which refuses.
+            return {"has": None, "why": (f"it lists VLAN 1 on no port ({got['row']}), as a "
+                                         "C8000V router answers too")}
         return {"has": True, "why": f"it lists VLAN 1 ({got['row']})"}
     if got["state"] == "absent":
         return {"has": True, "why": f"it answers from a VLAN database ({got['row']})"}

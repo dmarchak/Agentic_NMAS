@@ -7,9 +7,10 @@ operator's decision, 2026-10-28), `modules/nsot/vlan_capability.py` and
   ``device_type.model``), compared whole.
 - **Measured**: the device's own answer to `show vlan id 1`, as Show commands recorded it (the
   reads engine run for real, its session faked at its seam). The yes answers are two lab
-  vIOS-L2 switches' real captures (tests/fixtures/console/vios_l2_*_show_vlan_id_1.txt). **No
-  router's answer to the check is captured** (C1692's measurement is owed): the no answer here
-  is IOS-XE's and IOS's real refusal of a command they lack (`show foobar`,
+  vIOS-L2 switches' real captures (tests/fixtures/console/vios_l2_*_show_vlan_id_1.txt), each
+  listing VLAN 1 on a port. A C8000V router lists VLAN 1 on no port
+  (tests/fixtures/operational/r2__show_vlan_id_1.txt, C4508): unreadable, never a yes. The no
+  answer here is IOS-XE's and IOS's real refusal of a command they lack (`show foobar`,
   tests/fixtures/operational/*__show_foobar.txt), used for its shape only.
 - **Unknown** (neither): refused, naming the check to run.
 - **Never a name or a role**: a device named and roled like a switch is answered by its
@@ -43,6 +44,9 @@ SWITCH_ANSWERS = (capture("console", "vios_l2_s1_show_vlan_id_1.txt"),
 #: device without the command answers with. NOT a router's answer to the check (none captured).
 REFUSALS = (capture("operational", "r3__show_foobar.txt"),
             capture("operational", "s1__show_foobar.txt"))
+#: A C8000V router's real answer to the check (r2, through Show commands, 2026-12-08; r1's was
+#: the same): VLAN 1 on no port (C4508).
+ROUTER_ANSWER = capture("operational", "r2__show_vlan_id_1.txt")
 #: A real answer of another shape (`show ip interface brief`): neither yes nor no.
 OTHER = capture("operational", "r1__show_ip_interface_brief.txt")
 
@@ -103,6 +107,27 @@ class TestTheCheck:
         from modules.nsot import vlan_capability
         got = vlan_capability.read_answer(answer)
         assert got["has"] is True and "it lists VLAN 1 (1    default" in got["why"], got
+
+    def test_a_router_listing_vlan_1_on_no_port_is_unreadable(self):
+        """C4508: a C8000V router answers the check with a VLAN table holding VLAN 1 on no
+        port (both lab routers, 2026-12-08, its real capture): never a yes."""
+        from modules.nsot import vlan_capability
+        got = vlan_capability.read_answer(ROUTER_ANSWER)
+        assert got["has"] is None, got
+        assert got["why"].startswith("it lists VLAN 1 on no port (1    default"), got
+
+    def test_a_router_s_recorded_answer_leaves_it_unknown_and_refused(self, net):
+        """The router's answer, recorded by Show commands' own path, measures nothing: the
+        device stays unknown, naming the check, and an added VLAN is refused."""
+        from modules.nsot import intent_patch, vlan_capability
+        net.append({"hostname": "r2", "platform": "cisco_iosxe"})
+        measure("Lab", "r2", ROUTER_ANSWER)
+        got = vlan_capability.of("Lab", "r2")
+        assert (got["has"], got["source"]) == (None, vlan_capability.UNKNOWN), got
+        refused = intent_patch.apply(_committed("r2"), {"hostname": "r2", "operations": [ADD]},
+                                     got)
+        assert (refused["ok"], refused["stage"]) == (False, "capability"), refused
+        assert "run `show vlan id 1` on r2" in refused["error"]
 
     @pytest.mark.parametrize("answer", REFUSALS, ids=["ios-xe", "ios"])
     def test_a_device_refusing_the_command_has_none(self, answer):
