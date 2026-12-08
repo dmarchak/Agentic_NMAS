@@ -46,10 +46,14 @@ def availability(network: str, rng: str, now: float, reach: dict) -> dict:
     from modules.readers.reachability import RING_HOURS, cell, hours_at
 
     rows = [r for r in (reach.get("devices") or {}).values() if r.get("list") == network]
+    # C4503: a probe no device answered is the shared path's, said in the words below, never
+    # each device's hour (Home's strip takes it out the same way).
+    path = (reach.get("paths") or {}).get(network)
+    path_hours = [cell(b) for b in hours_at(path, now)] if path else [""] * RING_HOURS
     hour = int(now // 3600) * 3600
     probed, ok = [0] * RING_HOURS, [0] * RING_HOURS
     for r in rows:
-        for i, b in enumerate(hours_at(r.get("hours"), now)):
+        for i, b in enumerate(hours_at(r.get("hours"), now, path)):
             s = cell(b)
             if s:
                 probed[i] += 1
@@ -59,7 +63,7 @@ def availability(network: str, rng: str, now: float, reach: dict) -> dict:
               for i in range(RING_HOURS)]
     subset = ""
     if rng == "1h":
-        times, values = times[-1:], values[-1:]
+        times, values, path_hours = times[-1:], values[-1:], path_hours[-1:]
         subset = "Held hourly: the 1 h range draws this hour."
     elif rng != "24h":
         subset = "Held hourly for the last 24 h: this range draws those 24 hours."
@@ -81,6 +85,10 @@ def availability(network: str, rng: str, now: float, reach: dict) -> dict:
         low, at = min(held, key=lambda x: x[0])
         words = (f"Devices answering each hour: {held[-1][0]:g}% now · lowest {low:g}% "
                  f"({time.strftime('%H:%M', time.gmtime(at))} UTC)")
+    shared = sum(1 for s in path_hours if s in ("down", "missed"))
+    if shared:
+        words += (f" · no device answered some probes in {shared} "
+                  f"hour{'' if shared == 1 else 's'}: the shared path's, not each device's")
     return {"payload": payload, "words": words, "subset": subset}
 
 

@@ -6337,9 +6337,11 @@ def _home_first_run(client, _lab, _mp):
     from tests.test_home_strip import NOW, _dev, _hours
 
     net = config.get_current_list_name()
+    # C4503: the network's path ring misses a probe an hour ago, so the Shared path row is drawn.
     held = {"devices": {
         "192.0.2.31": _dev("192.0.2.31", "edge-a", _hours(h0="ok", h2="missed"), lst=net),
-        "2001:db8::32": _dev("2001:db8::32", "edge-b", _hours(h0="ok", h1="ok"), lst=net)}}
+        "2001:db8::32": _dev("2001:db8::32", "edge-b", _hours(h0="ok", h1="ok"), lst=net)},
+        "paths": {net: _hours(h0="ok", h1="missed")}}
     mp = pytest.MonkeyPatch()
     try:
         mp.setattr("modules.device_page._cached",
@@ -6351,6 +6353,7 @@ def _home_first_run(client, _lab, _mp):
         html = r.get_data(as_text=True)
         assert r.status_code == 200, r.status_code
         assert 'data-device="edge-a"' in html and 'id="setup-checklist"' in html, html[:2000]
+        assert 'data-path="shared"' in html, html[:2000]
     finally:
         mp.undo()
 

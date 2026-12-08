@@ -8,11 +8,21 @@
   {%- if s.state == 'unread' %}
   <p class="muted small">The last 24 hours could not be drawn: {{ s.why }}.</p>
   {%- elif not s.total %}
-  {%- elif not s.rows %}
+  {%- elif not s.rows and not s.path %}
   <p class="home-strip-head home-strip-quiet">The last 24 hours: every hour of {{ 'the one device' if s.total == 1 else 'each of the ' ~ s.total ~ ' devices' }} answered or was not probed · <a href="{{ url_for('v2.devices', list=network) }}">Devices</a></p>
   {%- else %}
-  <p class="home-strip-head">The last 24 hours of {{ 'the one device' if s.rows | length == 1 else 'the ' ~ s.rows | length ~ ' devices' }} with a missed or down hour <span class="home-strip-key"><i class="strip-cell strip-ok"></i>answered <i class="strip-cell strip-missed"></i>missed a probe <i class="strip-cell strip-down"></i>not answering <i class="strip-cell strip-none"></i>not probed</span></p>
+  <p class="home-strip-head">The last 24 hours of {% if s.rows %}{{ 'the one device' if s.rows | length == 1 else 'the ' ~ s.rows | length ~ ' devices' }} with a missed or down hour{% else %}the shared path; no device missed a probe on its own{% endif %} <span class="home-strip-key"><i class="strip-cell strip-ok"></i>answered <i class="strip-cell strip-missed"></i>missed a probe <i class="strip-cell strip-down"></i>not answering <i class="strip-cell strip-none"></i>not probed</span></p>
   <ul class="home-strip-rows">
+    {#- C4503: the probes no device of the network answered, the path's and not each device's,
+        in a row of their own above the devices, whose hours leave them out. -#}
+    {%- if s.path %}
+    <li data-path="shared" data-worst="{{ s.path.worst }}">
+      <span class="home-strip-host" title="The probes no device of this network answered: the path from Mercury to them, or every device at once">Shared path</span>
+      <span class="home-strip-cells">
+        {%- for c in s.path.cells %}<i class="strip-cell strip-{{ c.state or 'none' }}" title="{{ 'This hour' if c.ago == 0 else (c.ago ~ ' h ago') }}: {{ c.words }}"></i>{% endfor -%}
+      </span>
+    </li>
+    {%- endif %}
     {%- for r in s.rows %}
     <li data-device="{{ r.host }}" data-worst="{{ r.worst or 'none' }}">
       <a class="home-strip-host" href="{{ url_for('device_v2.device', name=r.host, list=network) }}" title="{{ r.host }}, probed at {{ r.address }}">{{ r.host }}</a>

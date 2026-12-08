@@ -143,7 +143,8 @@ def held(monkeypatch):
         state["reads"].append(reader)
         if state["devices"] is None:
             return None, None, "the reader has not stored a value yet"
-        return {"devices": state["devices"]}, "2026-12-04T03:00:00Z", ""
+        return ({"devices": state["devices"], "paths": state.get("paths") or {}},
+                "2026-12-04T03:00:00Z", "")
     monkeypatch.setattr("modules.device_page._cached", cached)
     monkeypatch.setattr("modules.planned_state.read",
                         lambda list_name, now=None: {"holds": {}, "windows": [], "error": ""})
@@ -240,3 +241,156 @@ class TestOnHome:
                 "probed") in strip, strip
         assert "<li" not in strip and "home-strip-key" not in strip and "home-strip-axis" not in strip
         assert 'href="/v2/devices?list=Default"' in strip, strip
+
+
+def _ring(**tokens):
+    """A ring from raw tokens, ``h<ago>="n.missed.down"``; an hour not named was not probed."""
+    cells = ["0"] * RE.RING_HOURS
+    for k, v in tokens.items():
+        cells[RE.RING_HOURS - 1 - int(k[1:])] = v
+    return {"hour": HOUR, "cells": " ".join(cells)}
+
+
+class TestTheSharedPath:
+    """C4503 (the operator, 2026-12-08: "the devices only missed 1 or 2 probes"): on 2026-12-07
+    and 08 ten devices drew red for three 6-second drops, all ten in the same second, the path
+    from Mercury to them and not each device. Held here: the reader rings, per network of two
+    devices or more, the probes no device answered; each device's hour leaves them out, says
+    them in its words, and the strip draws them in the path's own row; a device's Reachable
+    tile and Monitoring's availability take them out the same way."""
+
+    def test_the_reader_rings_the_probes_no_device_answered_per_network_ipv4_and_ipv6(self):
+        targets = [("192.0.2.11", "edge-a", NET), ("2001:db8::12", "edge-b", NET),
+                   ("192.0.2.13", "lone", "Other")]
+        answers = {}
+        saved = dict(RE.STATUS)
+        try:
+            prev, paths = {}, None
+            for i, (a, b) in enumerate([(True, True), (False, False), (False, True),
+                                        (False, False)]):
+                answers.update({"192.0.2.11": a, "2001:db8::12": b, "192.0.2.13": False})
+                got = RE.read(probe_fn=lambda ip: (answers[ip], RE.CLAIM_TCP), targets=targets,
+                              previous=prev, clock=lambda t=NOW + 5 * i: t,
+                              previous_paths=paths)
+                prev, paths = got["devices"], got["paths"]
+        finally:
+            RE.STATUS.clear()
+            RE.STATUS.update(saved)
+        assert set(paths) == {NET}, "a network of one device cannot tell its path's drop"
+        assert RE.hours_at(paths[NET], NOW)[-1] == {"n": 4, "missed": 2, "down": 0}
+        # edge-a missed three in a row (past its threshold on the third); two were shared.
+        assert RE.hours_at(prev["192.0.2.11"]["hours"], NOW, paths[NET])[-1] == {
+            "n": 4, "missed": 1, "down": 1, "shared_missed": 2, "shared_down": 0}
+        assert RE.hours_at(prev["2001:db8::12"]["hours"], NOW, paths[NET])[-1] == {
+            "n": 4, "missed": 0, "down": 0, "shared_missed": 2, "shared_down": 0}
+        assert RE.hours_at(prev["2001:db8::12"]["hours"], NOW)[-1] == {
+            "n": 4, "missed": 2, "down": 0}, "without the path, the ring as recorded"
+
+    @pytest.mark.parametrize("bucket, path, want", [
+        # Every device the same drop: none of it the device's own.
+        ({"n": 720, "missed": 7, "down": 5}, {"n": 720, "missed": 7, "down": 5},
+         {"n": 720, "missed": 0, "down": 0, "shared_missed": 7, "shared_down": 5}),
+        # The device's own outage, and two probes nobody answered.
+        ({"n": 720, "missed": 30, "down": 27}, {"n": 720, "missed": 2, "down": 0},
+         {"n": 720, "missed": 28, "down": 27, "shared_missed": 2, "shared_down": 0}),
+        ({"n": 720, "missed": 1, "down": 0}, {"n": 720, "missed": 0, "down": 0},
+         {"n": 720, "missed": 1, "down": 0}),
+        # Added mid-hour: floored at none of its own, never below.
+        ({"n": 300, "missed": 1, "down": 0}, {"n": 720, "missed": 3, "down": 0},
+         {"n": 300, "missed": 0, "down": 0, "shared_missed": 1, "shared_down": 0}),
+        ({}, {"n": 720, "missed": 3, "down": 0}, {}),
+        ({"n": 720, "missed": 2, "down": 0}, None, {"n": 720, "missed": 2, "down": 0}),
+    ])
+    def test_a_device_s_own_hour_leaves_out_the_shared_probes(self, bucket, path, want):
+        assert RE.own(bucket, path) == want
+
+    def test_a_drop_every_device_shared_is_the_path_s_row_not_each_device_s(self, held):
+        held["devices"] = {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _ring(h0="720", h2="720.7.5")),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _ring(h0="720", h2="720.9.5")),
+            "192.0.2.3": _dev("192.0.2.3", "edge-c", _ring(h0="720", h2="720.7.5",
+                                                            h5="720.30.27")),
+        }
+        held["paths"] = {NET: _ring(h0="720", h2="720.7.5")}
+        s = HS.strip(NET, NOW)
+        assert [r["host"] for r in s["rows"]] == ["edge-c", "edge-b"], (
+            "edge-a's only misses were the path's")
+        assert s["more"] == 1 and s["more_bad"] == 0
+        c = s["rows"][0]["cells"]
+        assert c[-6]["state"] == "down" and c[-3]["state"] == "ok"
+        assert c[-3]["words"] == ("answered every probe but 7 of 720, and no device of this "
+                                  "network answered them (the shared path's row)")
+        b = s["rows"][1]["cells"][-3]
+        assert b["state"] == "missed" and b["words"] == (
+            "missed 2 of 720 probes, never past its miss threshold; 7 more probes went "
+            "unanswered, but no device of this network answered them (the shared path's row)")
+        p = s["path"]
+        assert p["worst"] == "missed" and [x["state"] for x in p["cells"]][-3:] == [
+            "missed", "", "ok"]
+        assert p["cells"][-3]["words"] == (
+            "no device answered Mercury for 7 of 720 probes (about 35 s), then they answered "
+            "again: the path to them, not each device")
+
+    def test_a_long_drop_every_device_shared_is_the_path_s_red(self, held):
+        held["devices"] = {ip: _dev(ip, host, _ring(h1="720.40.38"))
+                           for ip, host in (("192.0.2.1", "edge-a"), ("2001:db8::2", "edge-b"))}
+        held["paths"] = {NET: _ring(h1="720.40.38")}
+        s = HS.strip(NET, NOW)
+        assert s["rows"] == [] and s["path"]["worst"] == "down"
+        assert s["path"]["cells"][-2]["words"] == (
+            "no device answered Mercury for 38 of 720 probes (about 3 min): the path to them, "
+            "or every device at once")
+
+    def test_no_path_row_when_some_device_answered_every_probe(self, held):
+        held["devices"] = {"192.0.2.1": _dev("192.0.2.1", "edge-a", _ring(h0="720.1.0")),
+                           "2001:db8::2": _dev("2001:db8::2", "edge-b", _ring(h0="720"))}
+        held["paths"] = {NET: _ring(h0="720")}
+        s = HS.strip(NET, NOW)
+        assert s["path"] is None and [r["host"] for r in s["rows"]] == ["edge-a"]
+
+    def test_home_draws_the_path_s_row_above_the_devices(self, held, monkeypatch):
+        import app as A
+        held["devices"] = {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _ring(h0="720", h2="720.7.5"),
+                              lst="Default"),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _ring(h0="720", h2="720.7.5"),
+                                lst="Default")}
+        held["paths"] = {"Default": _ring(h0="720", h2="720.7.5")}
+        monkeypatch.setattr("time.time", lambda: NOW)
+        html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
+        strip = html[html.index('class="home-strip"'):]
+        strip = strip[:strip.index("</div>")]
+        assert ("The last 24 hours of the shared path; no device missed a probe on its own"
+                in strip), strip
+        row = re.search(r'<li data-path="shared" data-worst="missed">.*?</li>', strip, re.S)
+        assert row and ">Shared path</span>" in row.group(0), strip
+        drawn = re.findall(r'class="strip-cell strip-(\w+)"', row.group(0))
+        want = [RE.cell(b) or "none" for b in RE.hours_at(held["paths"]["Default"], NOW)]
+        assert drawn == want and want[-3:] == ["missed", "none", "ok"]
+        assert "no device answered Mercury for 7 of 720 probes" in row.group(0)
+        devices = re.findall(r'<li data-device="([^"]+)"', strip)
+        assert devices == [r["host"] for r in HS.strip("Default", NOW)["rows"]] == [], (
+            "neither device's own hour missed a probe")
+
+    @pytest.mark.parametrize("ip", ["192.0.2.21", "2001:db8::21"])
+    def test_a_device_s_reachable_tile_leaves_them_out_too(self, held, ip):
+        from modules import device_health as DH
+        held["devices"] = {ip: _dev(ip, "edge-a", _ring(h0="720", h2="720.7.5"))}
+        held["paths"] = {NET: _ring(h0="720", h2="720.7.5")}
+        tiles = DH.tiles({"hostname": "edge-a", "ip": ip}, {"state": "ok"}, {}, [], {}, NOW)
+        t = next(x for x in tiles if x["key"] == "reachable")
+        assert t["worst"] == "ok" and t["cells"][-3]["state"] == "ok"
+        assert "the shared path's row" in t["cells"][-3]["words"]
+
+    def test_monitoring_s_availability_leaves_them_out_and_says_them(self):
+        from modules import monitoring_overview as MO
+        reach = {"devices": {
+            "192.0.2.1": _dev("192.0.2.1", "edge-a", _ring(h0="720", h2="720.7.5")),
+            "2001:db8::2": _dev("2001:db8::2", "edge-b", _ring(h0="720", h2="720.9.5"))},
+            "paths": {NET: _ring(h0="720", h2="720.7.5")}}
+        a = MO.availability(NET, "24h", NOW, reach)
+        assert a["payload"]["series"][0]["values"][-3] == 50.0, "edge-b missed 2 of its own"
+        assert a["words"].endswith(" · no device answered some probes in 1 hour: the shared "
+                                   "path's, not each device's"), a["words"]
+        assert "shared path" not in MO.availability(NET, "1h", NOW, reach)["words"], (
+            "the hour drawn had no shared probe")

@@ -61,6 +61,14 @@ starts in the first screen. A row's cells:
 - **grey**: nobody probed it that hour ({{product}} was not running, or the device was not in
   the inventory yet). Never green.
 
+A probe **no device of the network answered** is not counted against any device: when every
+device misses the same probe, the path from {{product}} to them dropped (or every device at
+once), not each device. Those probes are drawn in a **Shared path** row above the devices, by
+the same colours (red for about a minute or more, amber for a shorter drop, its length on the
+hover), and each device's hover says how many of its unanswered probes were the shared path's
+("answered every probe but 2 of 720, and no device of this network answered them"). A
+network of one device has no such row: one device cannot tell its own drop from its path's.
+
 Hover a cell for its hour and its probes ("5 h ago: not answering for 27 of 720 probes (about 2 min)"); a
 device's name opens it. The devices with a red hour come first, then amber; past twelve rows
 the rest are counted ("and 888 more, 3 of them with a missed or down hour"), and the link opens

@@ -50,7 +50,9 @@ def _reachable(dev: dict, answer: dict, now: float) -> dict:
     reach, _at, _why = _cached("reachability")
     row = ((reach or {}).get("devices") or {}).get(dev.get("ip")) if reach else None
     if row:
-        tile["cells"], tile["worst"] = device_cells(row.get("hours"), now)
+        # C4503: the probes no device of its network answered are the shared path's.
+        tile["cells"], tile["worst"] = device_cells(
+            row.get("hours"), now, ((reach or {}).get("paths") or {}).get(row.get("list")))
     return tile
 
 

@@ -176,23 +176,66 @@ def ring(prev, now: float, answered: bool, answering: bool) -> dict:
     return {"hour": hour, "cells": " ".join(_token(*c) for c in counts)}
 
 
-def hours_at(hours, now: float) -> list:
+def path_rings(previous: dict, devices: dict, now: float) -> dict:
+    """C4503: per network of two devices or more, a ring (`ring`) of this reader's cycles in
+    which NO device of it answered (*missed*) or every one was past its miss threshold
+    (*down*): a drop every device shares in the same probe is the path from Mercury to them
+    (the lab's management path runs through one switch, C93), or every device at once, never
+    each device's own (on 2026-12-07 and 08 ten devices drew red for three 6-second drops, all
+    ten in the same second). *previous* is the last value's ``paths``. A network of one device
+    has no ring: one device cannot tell its own drop from its path's."""
+    by_net: dict = {}
+    for d in devices.values():
+        by_net.setdefault(d.get("list") or "", []).append(d)
+    out = {}
+    for net, ds in by_net.items():
+        if len(ds) < 2:
+            continue
+        none_answered = all(d.get("last_result") == "missed" for d in ds)
+        none_answering = not any(d.get("answering") for d in ds)
+        out[net] = ring((previous or {}).get(net), now, not none_answered, not none_answering)
+    return out
+
+
+def own(bucket, path) -> dict:
+    """One device's hour *bucket* without the probes its network's *path* bucket counts as no
+    device answering (C4503): ``missed`` and ``down`` its own, and ``shared_missed`` and
+    ``shared_down`` the shared ones taken out, present only when any were. A shared cycle
+    counts in every device's ring the same cycle, so the subtraction is exact for a device
+    probed all hour; one added mid-hour is floored at none of its own."""
+    b = dict(bucket or {})
+    p = path or {}
+    sm = min(int(p.get("missed") or 0), int(b.get("missed") or 0))
+    sd = min(int(p.get("down") or 0), int(b.get("down") or 0))
+    if not int(b.get("n") or 0) or not (sm or sd):
+        return b
+    return dict(b, missed=int(b["missed"]) - sm, down=int(b.get("down") or 0) - sd,
+                shared_missed=sm, shared_down=sd)
+
+
+def hours_at(hours, now: float, path=None) -> list:
     """*hours* (a row's ring) as `RING_HOURS` buckets ``{"n", "missed", "down"}`` ending at
     *now*'s hour, oldest first: an hour the ring does not reach (the reader stopped, or the
-    device is new) is an empty bucket, never carried from another hour."""
+    device is new) is an empty bucket, never carried from another hour. With *path*, the
+    device's network's ring (`path_rings`), each bucket is the device's `own`."""
     counts = _ring_counts(hours, int(now // 3600) * 3600)
     if counts is None:
         return [{} for _ in range(RING_HOURS)]
-    return [dict(zip(RING_KEYS, c)) for c in counts]
+    out = [dict(zip(RING_KEYS, c)) for c in counts]
+    if path is None:
+        return out
+    return [own(b, q) for b, q in zip(out, hours_at(path, now))]
 
 
-def read(probe_fn=None, targets=None, previous=None, clock=time.time) -> dict:
+def read(probe_fn=None, targets=None, previous=None, clock=time.time,
+         previous_paths=None) -> dict:
     probe_fn = probe_fn or probe
     targets = population() if targets is None else targets
     if previous is None:
         got = reader_job.read_cached("reachability")
-        previous = (((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
-                    ).get("devices") or {}
+        last = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
+        previous = last.get("devices") or {}
+        previous_paths = last.get("paths") if previous_paths is None else previous_paths
     now = clock()
     results = {}
     if targets:
@@ -241,7 +284,10 @@ def read(probe_fn=None, targets=None, previous=None, clock=time.time) -> dict:
               "not_answering": sum(1 for d in devices.values() if not d["answering"]),
               "missed_last_probe": sum(1 for d in devices.values()
                                        if d["last_result"] == "missed")}
-    return {"devices": devices, "counts": counts}
+    # C4503: a new key beside `devices`, so the release before this one reads every device's
+    # ring as it did and ignores this one (expand, then contract).
+    return {"devices": devices, "counts": counts,
+            "paths": path_rings(previous_paths, devices, now)}
 
 
 #: How long after a device answered again a failed check is still read as the
