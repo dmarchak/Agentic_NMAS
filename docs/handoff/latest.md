@@ -1,4 +1,65 @@
-# Handoff: Restore intent restored the switch; the plan fixes and a false CRITICAL fixed (2026-12-07, 09:30 UTC)
+# Handoff: sixteen commits live, the grammar walk hardened, VLAN removal and plan fixes (2026-12-08, 09:30 UTC)
+
+## The session of 2026-12-07 09:3x UTC to 2026-12-08 09:30 UTC: read this first
+
+- **Sixteen commits, each through the gate and pushed; the host runs 859d47e2 (deployed 08:21
+  UTC, SMOKE OK), so every one is live.** In order:
+  - The grammar walk (C4434, C4390, C4487, C4490, C4491; c3b8d329 to ffa2d360): a place
+    whose help does not come back is skipped, a late Ctrl-U waited out, a session the device
+    closes skips its place, one closed between writes is a lost session and the preview says
+    so. Shipping the grammar is still BLOCKED (OPERATOR.md#grammar-replace).
+  - C4324 (6627d617): a call its caller stops is recorded in the caller's words.
+  - VLANs (C1691, C4486, C4488; 83eb5697, 5d127118, cf12fb59): a VLAN's removal is a Mode B
+    shape, refused while anything uses it; a rollback never removes a VLAN the switch holds,
+    nor one a VTP server keeps outside its configuration.
+  - C2850 (0eb3995c): a self-healing row is its incident's, and the row a person points into
+    keeps its place.
+  - C4135 (7c6a53a4): SDN's Analyse card says when its snapshot is over an hour old.
+  - C2490, C2696 (6a6b6763); C2443 (e91155fa): a can't-fix never told says so; a BGP finding
+    lacks only the reads not interpreted; a device held for a person and an incident closed
+    after its team was told are notified.
+  - 7c83c4f3: C4493, C4494, C4495, C3002 (nothing says a network is halted; findings name
+    their problem plainly; History counts a local sign-in).
+  - 9f44a711: C2796, C3833, C3832, C1556, C3522 closed, C2440 built (a bounce restarts
+    nothing; a read runs beside a hold; a cable end found by type; alike log lines fold). Its
+    first gate refused on a test still holding a device to keep its read away (C3832's
+    premise); four tests corrected (three inverted by the operator's words, one premise
+    corrected).
+  - a26e8caa: C3568 (a held save records no golden), C3891 (one investigation per moment's
+    failures), C3512 (the read-only account's ping card in Settings), C4017 (a port's plan fix
+    closes only its port's incident), C2774 (every action writes its NetBox journal entry),
+    C2438 (journal entries never hold a network's delete), C2843 (a half-down dual-stack
+    adjacency is never ruled up). Its gate refused twice: a deploy test whose verify
+    recorded nothing (premise corrected) and two preview tests asserting only their answer
+    (strengthened).
+  - 859d47e2: C4080 (an interface-less alert is a port's own only when it fired on that port's
+    line), C3741 (the recovery's connect bound 55 s and the classifier's lookback 150 s,
+    measured), C4106 (a plan cut off mid-run no longer holds its incident's direct run), and
+    C2440 closed on its host run (the secret-storage checker passes: 0 unclassified, 2,042
+    before).
+- **GitHub CI:** green through a26e8caa (#2538); #2539 for 859d47e2 was still running at the
+  handoff (the gate passed it). Check it first; a red there stops new work until fixed forward.
+- **The one CRITICAL row on the host is still C4484's false one** ("The last restore intent to
+  s1: done, and its verify did not pass", since 2026-12-07 02:21 UTC). Its fix is live
+  (2ec830fc), but the row reads the receipt stored before it: acknowledge it, or let the next
+  clean run to s1 clear it.
+- **Measured and settled without code (register only, in this session's end commit):** closed
+  C3742 (overtaken), C2400 (overtaken), C3183 (answered), C3939 (overtaken), C2496 (answered:
+  the host kept no collections from 2026-10-29, and B4 builds from Collect's snapshots);
+  re-sorted C2406 and C3191 to B (a pack's History carries 22 whole addresses, all labelled on
+  the way out, and one two-word actor both masks send as recorded), and to C: C3414, C2788
+  (every network on the host keeps a local inventory), C2793 (892 reads records read in
+  0.09 s), C3069 (no lab device logs its commands), C2065 (0 over-cap refusals in 39,319
+  calls) and C2104 (checked 12 equals the inventory's 12). C2776 tried (it needs a NetBox
+  network); C2856 re-read (no code repository fetch has run yet); C2088 and C3888 noted with
+  their reads. Raised C4500 and C4501 (both C).
+- **Waiting on the operator:** OPERATOR.md#gate-refusal-reason (C2388, C2847: the fix is in
+  scripts/nmas-gate, a protected guard) and OPERATOR.md#claude-md-ci-row (C4026: the CLAUDE.md
+  lines are there for approval); OPERATOR.md#grammar-replace stands.
+- **Next:** C2406 (History's timeline misses keys for 21 of its 46 sources; it needs a
+  per-source key map and one debounce across many events, so a design first), then C3191's
+  fix (a person field labelled whatever its shape; the irreversible tier, its hand check
+  logged).
 
 ## The session of 2026-12-06 09:3x UTC to 2026-12-07 09:30 UTC: read this first
 

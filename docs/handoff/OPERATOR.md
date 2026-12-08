@@ -17,6 +17,13 @@ and the next session unblocks the item and moves the entry to Answered.
   `cp` onto a tracked file, and 4 MB cannot go through the Write tool. **Options:** (a) you
   allow `git rm` of the old file then a copy of the new one, for grammar files only; (b) you
   copy it yourself. **Recommendation:** (a), the newly allowed reads listed in its commit.
+- **Updated (2026-12-08 ~02:0x UTC, 19:0x Denver on the 7th):** a fuller walk of r3 finished:
+  `mercury-runs/grammar-20261208-full4/cisco_iosxe__17.6.json` on the host, 12,000 helps
+  (10,124 places) in 98 min, stopped at its node bound. The router reset the session 4 times
+  during it; each place was skipped and the walk went on (C4487, C4491, deployed). The tracked
+  file holds 1,260 helps (1.3 MB); the first walk (`grammar-20261207/`) 4,000 (4 MB); this one
+  is 10 MB, read once per process (0.2 s on the host, about 32 MiB more peak memory).
+  **Recommendation:** (a) with this file; or the 4 MB walk if 32 MiB a process is too much.
 
 ### archive-first-approve
 
@@ -100,6 +107,30 @@ and the next session unblocks the item and moves the entry to Answered.
   quoted in the commit's Approved-By; (b) leave it, and every new browser test needs a
   Guards-Existing line at the commit step. **Recommendation:** (a). The fix waits as
   `~/Documents/nmas-reports/parked/c4381-gate-browser-path.patch` (with its message).
+
+### claude-md-ci-row
+
+- **Asked (2026-12-08 04:5x UTC):** your ruling 15 (2026-11-18) kept a red CI on the running
+  release in Needs attention's collapsed "Mercury itself" group, outside the badge, and amends
+  CLAUDE.md to say so (C4026); the lines queued then were never pasted and are now stale. The
+  one change, in "Never stack a commit on a RED CI" (CLAUDE.md lines 178 and 179):
+  Old: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a Needs attention`
+  / `warning and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
+  New: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a row in Needs`
+  / `attention's collapsed "Mercury itself" group, outside the badge (the operator, 2026-11-16 and`
+  / `2026-11-18), and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
+- **Options:** (a) approve these lines, and the edit is made with the file tools, your words
+  quoted; (b) word it otherwise. **Recommendation:** (a).
+
+### gate-refusal-reason
+
+- **Asked (2026-12-08 04:3x UTC, 21:3x Denver on the 7th):** when the parent's hooks refuse a
+  commit, the gate shows `(stderr or stdout)[:4000]`, so a refusal printed after a long listing,
+  or on the other stream, is lost and costs a full gate run to find (C2388, C2847). The fix is
+  in `scripts/nmas-gate` step 7: both streams kept in a file the refusal names, the refusing
+  lines shown first. The guard check protects scripts/nmas-gate, so it needs your words.
+- **Options:** (a) your words for that change ("approve the C2388 gate refusal fix" is enough);
+  (b) leave it. **Recommendation:** (a); it could join gate-browser-path's change in one commit.
 
 ## Answered
 
