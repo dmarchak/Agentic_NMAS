@@ -733,6 +733,9 @@ HISTORY = {
                                "write-up it sends is the one already kept, never one device's "
                                "record"),
     "attention.acknowledge": ("acknowledgements", "restarts"),
+    # C2971: a withdrawal is a line of the acknowledgement record, drawn as its own row, and a
+    # restart's acknowledgement withdrawn reads unacknowledged again.
+    "v2.attention_withdraw": ("acknowledgements", "restarts"),
     # C2003: a page's own stall, kept as a local record and drawn on History › Page stalls.
     "v2.stall_capture": ("page_stalls",),
     "restarts.planned": ("restart_windows",),

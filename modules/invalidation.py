@@ -583,6 +583,8 @@ DECLARED = {
     # host-steps source re-reads on app_version).
     "update.step_decline": ("app_version",),
     "attention.acknowledge": ("acknowledgements",),
+    # C2971: a withdrawal brings its row back and redraws History (the acknowledgements key).
+    "v2.attention_withdraw": ("acknowledgements",),
     # A person's mark seen (C3081): their In progress list and chip draw without the entry.
     "v2.seen_run": ("in_progress",),
     "device_v2.fault_drill_declare": ("fault_drills",),

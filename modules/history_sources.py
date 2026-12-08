@@ -843,8 +843,10 @@ def restarts(ctx):
                    marks=[m for m, on in (("corrected", r.get("planned_correction")),
                                           ("acknowledged", ack),
                                           ("crash file", r.get("crash_file"))) if on])
-        e["acknowledged"] = ({"by": ack.get("by"), "why": ack.get("why"), "at": ack.get("at")}
-                             if ack else None)
+        # C2971: an acknowledgement in force carries its Withdraw (a withdrawn one is not read
+        # here: `acknowledgements.read` takes those in force, so the restart is unacknowledged).
+        e["acknowledged"] = ({"by": ack.get("by"), "why": ack.get("why"), "at": ack.get("at"),
+                              "withdraw": _acks.handle(ack)} if ack else None)
         e["correction"] = r.get("planned_correction", "")
         events.append(e)
     return _out(events, errors,
@@ -1072,9 +1074,12 @@ def acknowledgements(ctx):
     first real one, s3's discards, was recorded and drawn nowhere). Its devices come from the
     record, or from its row (`acknowledgements.devices_of`)."""
     from modules import acknowledgements as _acks
-    got = _acks.read()
+    # C2971: the whole record, withdrawals and what they withdrew included; an acknowledgement
+    # in force carries its Withdraw, one withdrawn says by whom, when and why.
+    got = _acks.read(every=True)
     if got["state"] == "unreadable":
         return _out(errors=[f"the acknowledgement record could not be read: {got.get('error', '')}"])
+    gone = _acks.withdrawn(got["rows"])
     hosts = None
     rows = []
     for r in got["rows"]:
@@ -1091,19 +1096,35 @@ def acknowledgements(ctx):
             rows.append((devices, r))
     events = []
     for devices, r in reversed(rows[-ctx["limit"]:]):
-        band = r.get("band")
         what = r.get("what") or r.get("kind") or "a row"
+        if r.get("kind") == _acks.WITHDRAWAL:
+            # C2971: the withdrawal, its own row, naming the acknowledgement it withdrew.
+            w = r.get("withdraws") or {}
+            events.append(_event(
+                r.get("at", ""), "acknowledged", f"Acknowledgement withdrawn: {what}", devices,
+                who=r.get("by", ""), detail=r.get("why", ""),
+                record=[("Row", r.get("row")), ("Reason", r.get("why")),
+                        ("Withdraws", f"the acknowledgement made at {w.get('at')}"),
+                        ("Verified", r.get("verified"))]))
+            continue
+        band = r.get("band")
         title = (f"Acknowledged within its band: {what}" if band is not None
                  else f"Acknowledged: {what}")
-        events.append(_event(
+        off = gone.get(_acks.key(r))
+        e = _event(
             r.get("at", ""), "acknowledged", title, devices, who=r.get("by", ""),
             detail=(r.get("why", "") + (f" (band {float(band):.3g}, value then "
                                          f"{float(r['value']):.3g})" if band is not None
                                          and r.get("value") is not None else "")),
+            marks=["withdrawn"] if off else None,
             record=[("Row", r.get("row")), ("Reason", r.get("why")),
                     ("Band", f"{float(band):.4g}" if band is not None else None),
                     ("Value then", f"{float(r['value']):.4g}" if r.get("value") is not None else None),
-                    ("Verified", r.get("verified"))]))
+                    ("Verified", r.get("verified")),
+                    ("Withdrawn", f"by {off.get('by')} at {off.get('at')}: {off.get('why')}"
+                     if off else None)])
+        e["ack_withdraw"] = None if off else _acks.handle(r)
+        events.append(e)
     return _out(events)
 
 

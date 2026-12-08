@@ -3640,3 +3640,29 @@ def attention_recheck():
     `routes.attention.recheck`, beside the row's acknowledge."""
     from routes import attention
     return attention.recheck()
+
+
+@bp.route("/attention/withdraw", methods=["POST"])
+def attention_withdraw():
+    """Withdraw one acknowledgement (C2971): form ``row``, ``event`` and ``at`` name it, ``why``
+    is the person's reason. Recorded by `acknowledgements.withdraw` as the verified caller
+    beside the acknowledgement it names (both kept); its row comes back on Needs attention
+    while its event stands. Answers with the control drawn again in place: withdrawn (200), or
+    the refusal naming what it compared with the reason kept (409). Sends nothing."""
+    from modules import acknowledgements as ACK
+    from modules import identity
+    from routes.device_v2 import _strict
+
+    form = request.form
+    w = ACK.handle({"row": form.get("row") or "", "event": form.get("event") or "",
+                    "at": form.get("at") or ""})
+    why = form.get("why") or ""
+    actor = identity.request_actor()
+    try:
+        ACK.withdraw(w["row"], w["event"], w["at"], why=why, by=actor,
+                     verified=identity.actor_verification(actor))
+    except ACK.Refused as exc:
+        return _strict(render_template("v2/_ack_withdraw.html", w=w, withdrawn=False,
+                                       refused=str(exc), why=why), 409)
+    return _strict(render_template("v2/_ack_withdraw.html", w=w, withdrawn=True, refused=None,
+                                   why=""))

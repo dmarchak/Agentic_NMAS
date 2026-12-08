@@ -96,6 +96,10 @@
         {%- if e.kind == 'golden' %}<p class="muted" data-concept="golden-is-a-record">A saved config is a record of what the device ran when it was captured, not a target: the target is its committed intent, rendered, and a deploy sends that.</p>{% endif %}
         {%- if e.correction %}<p>Planned by a window recorded after the restart was seen, as a correction: {{ e.correction | people | times }}</p>{% endif %}
         {%- if e.acknowledged %}<p>Acknowledged by {{ e.acknowledged.by | people }}, {{ stamp(e.acknowledged.at) }}: {{ e.acknowledged.why | people }}</p>{% endif %}
+        {#- C2971: an acknowledgement in force withdrawn by a person with a reason; its row comes
+            back on Needs attention while its event stands, and both records stay here. -#}
+        {%- set aw = e.ack_withdraw or (e.acknowledged.withdraw if e.acknowledged else none) %}
+        {%- if aw %}{% with w=aw, withdrawn=false, refused=none, why=none %}{% include "v2/_ack_withdraw.html" %}{% endwith %}{% endif %}
         {%- if e.exception %}<p class="tl-exception">This {{ 'commit' if e.sha else 'row' }}'s record is known to be wrong: {{ e.exception }}</p>{% endif %}
         {#- A self-healing dry-run record's Right / Wrong (board H artboard C, C2399), its mark
             drawn on the control (C2809). -#}

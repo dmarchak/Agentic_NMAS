@@ -180,11 +180,49 @@ def _on_database() -> bool:
     return records_db.backend(STORE) == records_db.POSTGRES
 
 
-def read() -> dict:
-    """``{"state": "ok"|"absent"|"unreadable", "rows": [...]}``. Unreadable is its own
-    answer: a page that read it as "nothing acknowledged" would raise every acknowledged
-    row again, and one that read it as "all acknowledged" would hide them. On the records
-    database, one that does not answer is unreadable too."""
+#: A WITHDRAWAL's kind (C2971; the operator, 2026-11-10, that a router's acknowledged rows were
+#: not stale after all): a person's later record, with a reason, naming the acknowledgement it withdraws
+#: (``withdraws``: its row, event and time). The record stays append-only: both are kept, and
+#: History draws both; every other reader takes the acknowledgements in force (`in_force`),
+#: so the row comes back on Needs attention while its event stands.
+WITHDRAWAL = "withdrawal"
+
+
+def key(entry: dict) -> tuple:
+    """What names one acknowledgement: its row, its event and when it was made."""
+    return (str(entry.get("row", "")), str(entry.get("event", "")), str(entry.get("at", "")))
+
+
+def withdrawn(rows: list) -> dict:
+    """``{key: the withdrawal}`` for each acknowledgement of *rows* a withdrawal names."""
+    out = {}
+    for r in rows or []:
+        w = r.get("withdraws") if r.get("kind") == WITHDRAWAL else None
+        if isinstance(w, dict):
+            out[key(w)] = r
+    return out
+
+
+def in_force(rows: list) -> list:
+    """*rows* without the withdrawals and the acknowledgements they withdraw (C2971)."""
+    gone = withdrawn(rows)
+    return [r for r in rows or [] if r.get("kind") != WITHDRAWAL and key(r) not in gone]
+
+
+def read(every: bool = False) -> dict:
+    """``{"state": "ok"|"absent"|"unreadable", "rows": [...]}``: the acknowledgements in force
+    (`in_force`), or with *every* the whole record, withdrawals and what they withdrew
+    included (History's). Unreadable is its own answer: a page that read it as "nothing
+    acknowledged" would raise every acknowledged row again, and one that read it as "all
+    acknowledged" would hide them. On the records database, one that does not answer is
+    unreadable too."""
+    got = _read_all()
+    if got["state"] == "ok" and not every:
+        got = dict(got, rows=in_force(got["rows"]))
+    return got
+
+
+def _read_all() -> dict:
     if _on_database():
         from modules import records_migrate
 
@@ -318,8 +356,6 @@ def record(row_id: str, event: str, *, why: str, by: str, verified: str,
     if expires and (expires not in EXPIRIES or until_at is None):
         raise ValueError(f"an acknowledgement expiring by {expires!r} needs a declared expiry "
                          "and its moment")
-    from modules.config import open_secure
-    from modules.filestore import PathLock
     from modules.redact import redact_text
 
     # An audit record is masked AT REST: a row's words quote its source (an authorised
@@ -341,6 +377,16 @@ def record(row_id: str, event: str, *, why: str, by: str, verified: str,
     if expires:
         # A declared expiry (the operator, 2026-11-11): the moment its row's source names.
         entry["expires"], entry["until"] = expires, _iso(float(until_at))
+    _append(entry)
+    log.info("acknowledged %s (event %s) by %s", row_id, event, by)
+    return entry
+
+
+def _append(entry: dict) -> None:
+    """The record's one write: one line appended, on the records database or the file."""
+    from modules.config import open_secure
+    from modules.filestore import PathLock
+
     line = json.dumps(entry, sort_keys=True)
     if _on_database():
         from modules import records_migrate
@@ -353,5 +399,59 @@ def record(row_id: str, event: str, *, why: str, by: str, verified: str,
         with PathLock(path):
             with open_secure(path, "a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
-    log.info("acknowledged %s (event %s) by %s", row_id, event, by)
+
+
+class Refused(Exception):
+    """A withdrawal refused, nothing recorded; the words name what was compared."""
+
+
+def handle(ack: dict) -> dict:
+    """What a Withdraw control posts for *ack* (`withdraw`'s operands) and its element's id."""
+    import hashlib
+
+    row, event, at = key(ack)
+    digest = hashlib.sha256("\x1f".join((row, event, at)).encode("utf-8")).hexdigest()[:16]
+    return {"row": row, "event": event, "at": at, "id": f"ack-w-{digest}"}
+
+
+def withdraw(row_id: str, event: str, at: str, *, why: str, by: str, verified: str) -> dict:
+    """Withdraw ONE acknowledgement (C2971): the one made of row *row_id*'s *event* at *at*,
+    with a person's reason in the acknowledgement's shape (`authorisation.reason_problem`).
+    Appends a withdrawal naming it (`WITHDRAWAL`); the acknowledgement stays in the record,
+    and every reader but History reads it as gone (`read`), so its row comes back on Needs
+    attention while its event stands. Raises `Refused` naming why: no such acknowledgement,
+    one already withdrawn (by whom and when), no reason of the shape, no person, or a record
+    that cannot be read."""
+    from modules.nsot.authorisation import MIN_CHARS, MIN_WORDS, reason_problem
+    from modules.redact import redact_text
+
+    why = (why or "").strip()
+    if reason_problem({"line": "", "reason": why}):
+        raise Refused(f"a withdrawal needs a reason: at least {MIN_WORDS} words and {MIN_CHARS} "
+                      "characters saying why the acknowledgement no longer holds")
+    if not by:
+        raise Refused("a withdrawal names the person who made it")
+    got = read(every=True)
+    if got["state"] == "unreadable":
+        raise Refused("the acknowledgement record could not be read, so nothing was added to "
+                      f"it ({got.get('error')})")
+    want = (str(row_id), str(event), str(at))
+    ack = next((r for r in got["rows"] if r.get("kind") != WITHDRAWAL and key(r) == want), None)
+    if ack is None:
+        raise Refused(f"no acknowledgement of {row_id!r} made at {at!r} is recorded: nothing to "
+                      "withdraw")
+    done = withdrawn(got["rows"]).get(want)
+    if done is not None:
+        raise Refused(f"it was withdrawn already, by {done.get('by') or 'an unrecorded person'} "
+                      f"at {done.get('at')}")
+    entry = {"kind": WITHDRAWAL, "row": ack.get("row", ""), "event": str(ack.get("event", "")),
+             "withdraws": {"row": want[0], "event": want[1], "at": want[2]},
+             "what": ack.get("what", ""), "why": redact_text(why), "by": by,
+             "verified": verified, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    devices = ack.get("devices") or devices_of(ack)
+    if devices:
+        entry["devices"] = [str(d) for d in devices]
+    _append(entry)
+    log.info("withdrew the acknowledgement of %s (event %s, made %s) by %s", row_id, event, at,
+             by)
     return entry

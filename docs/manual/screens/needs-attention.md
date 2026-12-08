@@ -729,7 +729,7 @@ that failed, was not verified, tripped again or was rolled back and not restored
 - **The answer is drawn on the row at once.** Once it is recorded, the form closes and says
   "Acknowledged.", and the row leaves as the list next redraws. A refusal keeps the form open
   and says why. **Cancel** is offered only before you send: once sent, the acknowledgement
-  cannot be taken back by the form.
+  is taken back only by withdrawing it on History ([below](#withdrawing)).
 - **If no answer comes within 6 seconds**, the form says so and frees the button: whether it
   was recorded is not known until the list next redraws. The row leaves if it was recorded,
   and stays with **Acknowledge…** if not.
@@ -750,6 +750,22 @@ that failed, was not verified, tripped again or was rolled back and not restored
   recorded after the tool saw the restart it covers is refused, unless it is marked as a
   correction with its own reason: a restart that really was planned and only recorded late.
   History then says the window was a correction, and why.
+
+### Withdrawing an acknowledgement {#withdrawing}
+
+An acknowledgement made by mistake, or one whose reason no longer holds (the streams it said
+were connected are connecting again), is withdrawn where it is recorded: on History, open the
+acknowledged row (or the restart it was made on), press **Withdraw…**, say in a few words why
+it no longer holds, and press **Withdraw the acknowledgement**. The reason is required, in the
+same shape as an acknowledgement's.
+
+- **Its row comes back** on Needs attention while its event stands: the next acknowledgement
+  of it is a new one, with its own reason.
+- **Both records stay.** History keeps the acknowledgement, marked "withdrawn" with who, when
+  and why, and the withdrawal as its own row naming the acknowledgement it withdrew. Nothing
+  is deleted, and nothing is sent to a device.
+- **One acknowledgement, once.** A withdrawal names the acknowledgement by its row, its event
+  and when it was made; one already withdrawn is refused, saying by whom and when.
 
 ### A problem that keeps coming back, or a fight {#acknowledging-a-finding}
 

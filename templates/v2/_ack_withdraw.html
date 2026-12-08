@@ -1,0 +1,23 @@
+{%- from "v2/_macros.html" import icon, how -%}
+{#- Withdraw an acknowledgement (C2971; board ack-withdraw, docs/STANDING_APPROVAL_LOG.md
+    2026-12-08): under an acknowledgement in force on History (templates/v2/_timeline.html, an
+    acknowledged row or a restart's), and again by `v2.attention_withdraw` with its answer in
+    place: withdrawn, or the refusal (naming what it compared) with the reason typed kept.
+    Withdraw… opens its reason; the reason and the operands are outside any form, so Enter in
+    it submits nothing (C2472's shape), and the button sends them by hx-include. The record
+    keeps both: the acknowledgement and the withdrawal naming it. -#}
+<div class="ack-withdraw" id="{{ w.id }}">
+{%- if refused %}
+  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not withdrawn:</strong> {{ refused }}.</p></div>
+{%- endif %}
+{%- if withdrawn %}
+  <div class="notice notice-muted set-result" role="status">{{ icon('tick', 16) }}<p><strong>Withdrawn by you</strong>. Its row is back on Needs attention while its event stands; this acknowledgement and your withdrawal both stay in History.</p></div>
+{%- else %}
+  <input type="hidden" name="row" value="{{ w.row }}"><input type="hidden" name="event" value="{{ w.event }}"><input type="hidden" name="at" value="{{ w.at }}">
+  <details class="ack-withdraw-d" data-keep="{{ w.id }}-d"{% if refused %} open{% endif %}>
+    <summary class="btn btn-small btn-outline">Withdraw…</summary>
+    <label class="heal-field" for="{{ w.id }}-why">Why it no longer holds<input id="{{ w.id }}-why" name="why" type="text" autocomplete="off" placeholder="what you found that the acknowledgement missed" value="{{ why or '' }}"></label>
+    <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="needs-attention" hx-post="{{ url_for('v2.attention_withdraw') }}" hx-include="#{{ w.id }} input" hx-target="#{{ w.id }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Records that the acknowledgement no longer holds, with your reason and name; its row comes back while its event stands; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">Withdraw the acknowledgement</span><span class="op-busy">Withdrawing…</span></button>{{ how('needs-attention', 'withdrawing', compact=True, op='withdrawing an acknowledgement') }}</span>
+  </details>
+{%- endif %}
+</div>
