@@ -20,9 +20,12 @@ tests/test_heal_decide.py's `Fake`), so it stands on its would-heal (C2813).
   - a later incident of r3 held (W2's and W4's shape before C2813: r8's drift trigger opened a
     second incident): its row arrives above the open record, in the window, and pushes it down;
   - the same incident decided again, held (C2813's standing incident sent back by another
-    change): the record's row is a new row (its id is the hash of its newest time and words),
-    and its Right is no longer drawn.
+    change): the record's row was a new row (its id the hash of its newest time and words), and
+    its Right no longer drawn; since C2850 the row is its incident's (`"h-" + incident`), the
+    same row, and while the person points into it it keeps its place (`pinnedIn`), going to
+    its place once the pointer leaves.
 """
+import json
 import time
 
 import pytest
@@ -274,3 +277,131 @@ def test_an_incident_decided_again_still_draws_its_dry_run_s_mark(marks):
     assert e["outcome"] == "held"
     assert e["heal_mark"] == {"list": NET, "decision": marks["decision"], "unreadable": "",
                               "mark": None}, e.get("heal_mark")
+
+
+# C2850: History's self-healing row is its incident's. Keyed by the hash of its newest time and
+# words, an incident decided again (C2813) was a new row: a live refresh removed the row a
+# person had open and drew a closed one in its place, or, with the pointer on Right, kept the
+# old row and drew the new one beside it (the record twice) until the press or the pointer's
+# leaving removed the one the person had open. Keyed by its incident, it is the same row; the
+# merge leaves it where it is while it holds the control under the pointer (at every level it
+# sits under, `pinnedIn` in static/js/nmas_v2.js), and once the pointer leaves it goes to the
+# place the server draws it (C4223's re-merge on leave).
+
+
+def _heal_ctx():
+    import types
+    return {"ref": types.SimpleNamespace(name=NET), "device": "", "limit": 50, "since": None,
+            "until": None, "members": None, "inventory": {HOST}}
+
+
+def test_c2850_an_incident_s_row_keeps_its_id_when_decided_again(marks):
+    """Without a browser: the self-healing row's id (its address, Load more's cursor and the
+    key a live refresh merges it by) is its incident's, the same before and after the
+    incident is decided again, while its time and words change."""
+    from modules import history_sources as HS
+    incident = _incident()["id"]
+    (before,) = HS._read("heal", HS.heal, _heal_ctx())["events"]
+    _later_held(marks, same_incident=True)
+    (after,) = HS._read("heal", HS.heal, _heal_ctx())["events"]
+    assert (before["at"], before["outcome"]) != (after["at"], after["outcome"]), (before, after)
+    assert before["id"] == after["id"] == f"h-{incident}", (before["id"], after["id"])
+    # Still an id Load more's cursor takes (`parse_cursor`).
+    assert HS.parse_cursor(f"{after['at']}~{after['id']}")[0] is not None
+
+
+#: The ids of the region `arguments[0]`'s top-level History rows as drawn, hidden ones left out.
+ROWS = ("(function (id) { var out = [];"
+        " document.getElementById(id).querySelectorAll('details.tl-row').forEach(function (d) {"
+        " if (!d.parentNode.closest('details.tl-row') && !d.hidden) out.push(d.id); });"
+        " return out; })(arguments[0])")
+
+
+def _the_row(b, did):
+    """What the page draws of the record: how many copies of its mark card (hidden ones
+    included), whether its row is the one the person opened (`window.__row`), open, its line,
+    and the "N new, show them" note."""
+    return b.js(f"var c = {_card(did)}, d = c ? c.closest('details.tl-row') : null;"
+                f" return {{drawn: document.querySelectorAll('[id=\"heal-mark-{did}\"]').length,"
+                " same: d === window.__row, open: !!d && d.open, hidden: !!d && d.hidden,"
+                " line: d ? d.querySelector('.hist-what').textContent : '',"
+                " note: (document.querySelector('.live-new button') || {}).textContent || ''}")
+
+
+def _start(b, srv, url, did):
+    b.go(srv.url(url))
+    b.wait_for(READY + f" && !!{_card(did)}", 20)
+    _open(b, did)
+    return b.js(f"var c = {_card(did)}; window.__row = c.closest('details.tl-row');"
+                " return c.closest('[hx-trigger*=\"nmas:\"]').id")
+
+
+@pytest.mark.parametrize("url", PAGES)
+def test_c2850_an_open_row_stays_open_when_its_incident_is_decided_again(served, marks,  # noqa: F811
+                                                                         url):
+    """The record opened, the pointer elsewhere; the same incident is decided again (held) and
+    a live refresh merges it in. The row the person opened is still the one drawn, open, once,
+    with the incident's newest outcome on its line, and nothing new is counted. Before C2850 it
+    was removed and a closed row drawn in its place."""
+    srv, b = served
+    did = marks["decision"]
+    _start(b, srv, url, did)
+    _move_to(b, 2, 2)
+    _later_held(marks, same_incident=True)
+    _refresh(b)
+    got = _the_row(b, did)
+    assert got["line"].startswith("Self-healing (dry run): r3 held"), f"{url}: {got}"
+    got.pop("line")
+    assert got == {"drawn": 1, "same": True, "open": True, "hidden": False, "note": ""}, \
+        f"{url}: {got}"
+
+
+@pytest.mark.parametrize("url", PAGES)
+def test_c2850_the_pointed_row_stays_put_then_goes_to_its_place(served, marks, url):  # noqa: F811
+    """The record opened and the pointer on Right; the same incident is decided again (held)
+    and a live refresh merges it in, its row now sorting elsewhere. While the pointer is on
+    Right, Right does not move and the record is drawn once, in the row the person opened
+    (before C2850 the old row was kept and a second row drawn beside it); once the pointer
+    leaves, that same row, still open, is where the server draws it, the rows in the server's
+    order."""
+    srv, b = served
+    did = marks["decision"]
+    region = _start(b, srv, url, did)
+    aim = b.js(f"var r = {_card(did)}.querySelector('{RIGHT}').getBoundingClientRect();"
+               " return {x: r.left + r.width / 2, y: r.top + r.height / 2}")
+    _move_to(b, aim["x"], aim["y"])
+    _later_held(marks, same_incident=True)
+    _refresh(b)
+    moved = b.js(f"var c = {_card(did)}; var r = c ? c.querySelector('{RIGHT}') : null;"
+                 " if (!r) return null; var box = r.getBoundingClientRect();"
+                 " return Math.abs(box.top + box.height / 2 - arguments[0])", aim["y"])
+    assert moved is not None and moved < 1, f"{url}: Right is gone or moved: {moved}"
+    got = _the_row(b, did)
+    got.pop("line")
+    assert got == {"drawn": 1, "same": True, "open": True, "hidden": False, "note": ""}, \
+        f"{url}: {got}"
+    # The server's order now, read from the region's own address (no merge involved).
+    served_order = b.js(
+        "var r = document.getElementById(arguments[0]);"
+        " return fetch(r.getAttribute('hx-get'), {credentials: 'same-origin'})"
+        ".then(function (x) { return x.text(); }).then(function (html) {"
+        " var d = new DOMParser().parseFromString(html, 'text/html'), out = [];"
+        " d.querySelectorAll('details.tl-row').forEach(function (e) {"
+        " if (!e.parentNode.closest('details.tl-row')) out.push(e.id); }); return out; })",
+        region)
+    row = b.js("return window.__row.id")
+    assert row in served_order, f"{url}: {row} not in {served_order}"
+    assert b.js(f"return {ROWS}", region) != served_order, \
+        f"{url}: the row sorts where it was drawn, so nothing here tests its move"
+    _move_to(b, 2, 2)
+    try:
+        b.wait_for(f"return JSON.stringify({ROWS}) === arguments[1] && {SETTLED}", 10, region,
+                   json.dumps(served_order, separators=(",", ":")))
+    except AssertionError:
+        raise AssertionError(f"{url}: the rows are not in the server's order once the pointer "
+                             f"left: {b.js(f'return {ROWS}', region)} against {served_order}")
+    got = _the_row(b, did)
+    assert got["line"].startswith("Self-healing (dry run): r3 held"), f"{url}: {got}"
+    got.pop("line")
+    assert got == {"drawn": 1, "same": True, "open": True, "hidden": False, "note": ""}, \
+        f"{url}: {got}"

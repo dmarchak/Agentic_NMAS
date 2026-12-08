@@ -2844,6 +2844,12 @@ def heal(ctx):
         # "Details for the record" (`_timeline.html`); the cause drawn above it, facts first,
         # its times in the viewer's zone (C2823).
         events[-1]["record_closed"] = True
+        # C2850: the row is its incident's (one row per incident), so its id is the incident's,
+        # never the hash of its newest time and words (`row_id`): an incident decided again
+        # (C2813) is the same row, drawn again where it now sorts, and a person's open row is
+        # not replaced by a live refresh. `_read` keeps a source's own id.
+        if e["incident"]:
+            events[-1]["id"] = "h-" + re.sub(r"[^A-Za-z0-9_-]", "", str(e["incident"]))[:60]
         # C3172: a run (its act started) opens its card, drawn from this record on its
         # device's page (`run_card.named_heal`); a decision alone ran nothing, and has none.
         if run_card.acted_entry(e) and (e["incident"] or e.get("decisions")):
@@ -3707,9 +3713,11 @@ def _read(name, source, ctx) -> dict:
     # by (C2810). Drawn under one id, the merge took the second for a new row on every refresh,
     # hid it above the window and counted it in "N new, show them" (measured 2026-11-09 by
     # tests/test_live_marks.py after the break-glass tests: "7 new" for one new row).
+    # A source may name its row's id itself (a self-healing row is its incident's, C2850); any
+    # other row's is `row_id`'s.
     seen = {}
     for e in events:
-        base = row_id(e)
+        base = str(e.get("id") or "") or row_id(e)
         seen[base] = seen.get(base, 0) + 1
         e["id"] = base if seen[base] == 1 else f"{base}-{seen[base]}"
     more =bool(got.get("cut")) or len(events) >= ctx["limit"]

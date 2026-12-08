@@ -1209,6 +1209,25 @@
     return out;
   }
 
+  /* C2850: the entry of *plan* (`mergeChildren`'s) for the KEYED child of *kids* that holds
+     the control a person points at (`ctx.pointed`) and was matched to the server's drawing by
+     its key, or null. That child is pinned: it keeps its place among its siblings while it is
+     pointed at. Only a keyed child moves when the server orders its siblings anew; an unkeyed
+     one is matched by its place among the unkeyed (whitespace included), so it is never
+     reordered, and moved before the text it followed it was matched to nothing on the next
+     merge and drawn anew (measured 2026-12-07: the History tab's whole list replaced, its
+     held new row shown). */
+  function pinnedIn(kids, used, plan, ctx) {
+    if (!ctx.pointed) return null;
+    for (var i = 0; i < kids.length; i++) {
+      var c = kids[i];
+      if (c.nodeType !== 1 || used.indexOf(c) < 0 || !keyOf(drawnFrom.get(c)) ||
+          !(c === ctx.pointed || c.contains(ctx.pointed))) continue;
+      for (var j = 0; j < plan.length; j++) if (plan[j].was === c) return plan[j];
+    }
+    return null;
+  }
+
   /* Merge *next*'s children into *live*'s (see the comment above `drawnFrom`). */
   function mergeChildren(live, next, ctx) {
     var kids = Array.prototype.slice.call(live.childNodes);
@@ -1261,20 +1280,31 @@
     // new row drawn above moves which text a kept row followed, and the row with it (C3399:
     // History's run of break-glass rows put the opened record above the run, one row up,
     // under the person's pointer, C2841's defect back).
+    // C2850: the child holding the control a person points at (`ctx.pointed`), matched by its
+    // key and drawn again, keeps its place as a kept row does, after the element it followed,
+    // however the server orders it now (a self-healing row is its incident's, and an incident
+    // decided again sorts to the top). Judged here, at every level the control sits under
+    // (the row among its rows, and any keyed part it sits in among its own siblings), so
+    // nothing it sits in moves under the pointer, and a new row the server draws above it is
+    // still held behind "N new, show them" (`heldAfter`: the pinned row holds the pointed
+    // control, a kept part). Once the pointer leaves, the region is merged again and the row
+    // goes to its place (C4223, `drawOnLeave`).
+    var pinned = pinnedIn(kids, used, plan, ctx);
     var after = {}, lead = [], anchor = null;
     for (i = 0; i < kids.length; i++) {
       var kid = kids[i];
       var stays = (!drawnFrom.get(kid) && used.indexOf(kid) < 0) || keptBefore.indexOf(kid) >= 0;
-      if (stays) {
-        if (anchor === null) lead.push(kid);
-        else (after[anchor] = after[anchor] || []).push(kid);
+      if (stays || (pinned && kid === pinned.was)) {
+        var put = stays ? kid : pinned;
+        if (anchor === null) lead.push(put);
+        else (after[anchor] = after[anchor] || []).push(put);
       } else if (used.indexOf(kid) >= 0 && kid.nodeType === 1) {
         anchor = used.indexOf(kid);
       }
     }
     var order = lead.slice();
     for (i = 0; i < plan.length; i++) {
-      order.push(plan[i]);
+      if (plan[i] !== pinned) order.push(plan[i]);
       var at = plan[i].node ? used.indexOf(plan[i].was || plan[i].node) : -1;
       if (at >= 0 && after[at]) order = order.concat(after[at]);
     }
