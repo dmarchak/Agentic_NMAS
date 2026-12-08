@@ -529,6 +529,128 @@ class Drops(FakeIOS):
         return super().read_channel()
 
 
+class _Transport:
+    def __init__(self):
+        self.active = True
+
+    def is_active(self):
+        return self.active
+
+
+class _Channel:
+    """paramiko's `Channel` as `_gone` reads it: `closed`, and its `transport`."""
+
+    def __init__(self):
+        self.closed, self.transport = False, _Transport()
+
+
+class QuietlyDrops(FakeIOS):
+    """A device that answers a line in *drop*, takes the probe's Ctrl-U after it and closes the
+    session, as a reset between writes leaves paramiko's (a router, 2026-12-07 23:08 UTC,
+    C4491: its help answered, the Ctrl-U written, then nothing): every read returns nothing,
+    as paramiko's does, and a write raises. *how*: the channel reads closed, or only its
+    transport inactive."""
+
+    def __init__(self, drop, how="channel", **kw):
+        super().__init__(**kw)
+        self.drop, self.how, self.remote_conn = set(drop), how, _Channel()
+        self.reads_after = 0          # reads made of the closed session
+
+    def _down(self):
+        return self.remote_conn.closed or not self.remote_conn.transport.active
+
+    def write_channel(self, text):
+        if self._down():
+            raise OSError("Socket is closed")
+        if text == "\x15" and self.line + "?" in self.drop:
+            self.log.append(("type", text))
+            if self.how == "channel":
+                self.remote_conn.closed = True
+            else:
+                self.remote_conn.transport.active = False
+            return
+        super().write_channel(text)
+
+    def read_channel(self):
+        if self._down():
+            self.reads_after += 1
+            return ""
+        return super().read_channel()
+
+
+class StallsThenDrops(Stalls):
+    """A help in *stall* that does not come back, then the session closed as the probe's Ctrl-U
+    after it is taken (C4491, inside `recover`): reads return nothing, a write raises."""
+
+    def __init__(self, stall, **kw):
+        super().__init__(stall, mode="mute", **kw)
+        self.remote_conn = _Channel()
+
+    def write_channel(self, text):
+        if self.remote_conn.closed:
+            raise OSError("Socket is closed")
+        closing = text == "\x15" and self.held
+        super().write_channel(text)
+        if closing:
+            self.remote_conn.closed = True
+
+    def read_channel(self):
+        return "" if self.remote_conn.closed else super().read_channel()
+
+
+class TestASessionClosedBetweenWrites:
+    """C4491: a router reset the session 174 s into a walk (2026-12-07 23:08 UTC, `Socket
+    exception: Connection reset by peer`) between the probe's writes, so nothing raised:
+    paramiko's read returned nothing, and the walk waited 30 s, then 30 s more, and stopped as
+    a clear never applied. A read that returns nothing from a session the device has closed is
+    now a lost session, at once, read from the session's own state, typing nothing."""
+
+    @pytest.mark.parametrize("how", ["channel", "transport"])
+    def test_it_is_a_lost_session_and_the_walk_goes_on(self, how):
+        dev, sessions = QuietlyDrops({"show ip ?"}, how=how), []
+
+        def reopen():
+            sessions.append(FakeIOS(log=dev.log))
+            return sessions[-1]
+
+        _dev, tree, stats = _walk(dev, wait_s=30, reopen=reopen)
+        assert stats["stopped"] == "", stats["stopped"]
+        assert stats["lost_sessions"] == [{"line": "show ip ?"}] and len(sessions) == 1
+        assert stats["skipped"] == [] and stats["slow_clears"] == [], \
+            "a closed session is not a stall"
+        assert "the device closed the session" in tree["keywords"]["ip"]["node"]["why"]
+        assert tree["keywords"]["ipv6"]["node"]["keywords"]["route"]["node"]["walked"]
+        assert dev.reads_after == 1, \
+            f"learnt at the first empty read, never waited out: {dev.reads_after} reads"
+
+    def test_a_session_closed_while_a_stalled_help_is_cleared_is_lost_too(self):
+        dev, sessions = StallsThenDrops({"show ip ?"}), []
+
+        def reopen():
+            sessions.append(FakeIOS(log=dev.log))
+            return sessions[-1]
+
+        _dev, _tree, stats = _walk(dev, wait_s=30, reopen=reopen)
+        assert stats["stopped"] == "", stats["stopped"]
+        assert stats["lost_sessions"] == [{"line": "show ip ?"}] and len(sessions) == 1
+        assert stats["skipped"] == [], "a closed session is not a stall"
+
+    def test_nothing_is_typed_to_learn_it(self):
+        dev = QuietlyDrops({"show ip ?"})
+        _dev, _tree, stats = _walk(dev, wait_s=30)
+        assert stats["stopped"].startswith(
+            "stopped: the device closed the session at `show ip ?` (EOFError: "), stats["stopped"]
+        assert _typed(dev)[-2:] == ["show ip ?", "\x15"], \
+            f"nothing after the Ctrl-U it closed on: {_typed(dev)[-3:]}"
+
+    def test_a_quiet_session_still_open_is_a_stall_as_before(self):
+        assert not _probe()._gone(FakeIOS())
+        channel = _Channel()
+        assert not _probe()._gone(type("Conn", (), {"remote_conn": channel})())
+        channel.transport.active = False
+        assert _probe()._gone(type("Conn", (), {"remote_conn": channel})())
+
+
 class TestASessionTheDeviceCloses:
     """A router, 2026-12-07: 30 s into `show interfaces etherchannel module ?` it reset the
     session (`Connection reset by peer`); the probe's Ctrl-U met a closed socket, and the run
@@ -740,6 +862,14 @@ class TestThePlan:
             "the roots, the families a grammar fills (GRAMMAR_FAMILIES), in their order"
         assert "errdisable recovery" not in text and "platform" not in text, \
             "a family read whole is never walked"
+
+    def test_the_preview_says_a_closed_session_is_signed_in_again(self):
+        """C4490: the run signs in again when the device closes its session (C4487), so the
+        preview names that second sign-in and what is typed in it, and the hash binds it."""
+        P = _probe()
+        text = "\n".join(P.preview_lines(P.plan(NET, HOST, DEV, _scope())))
+        assert ("a session the device closes: its place skipped, and the walk goes on in a "
+                "new session signed in as the first, nothing typed in the old one") in text
 
 
 @pytest.fixture

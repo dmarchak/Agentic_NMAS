@@ -151,13 +151,37 @@ def screen_line(text: str) -> tuple:
     return whole[:cur], whole[cur:]
 
 
+def _gone(conn) -> bool:
+    """Has the device closed *conn*'s session: its SSH channel reads closed, or its transport
+    is no longer active. A reset can come between writes, and paramiko's read then returns
+    nothing rather than raising, so it looked like a help that never came back (a router,
+    2026-12-07 23:08 UTC, C4491). Read from the session's own state alone: netmiko's
+    `is_alive` writes a NUL byte to the device, so it is never asked."""
+    channel = getattr(conn, "remote_conn", None)
+    if channel is None or not hasattr(channel, "closed"):
+        return False
+    if channel.closed:
+        return True
+    transport = getattr(channel, "transport", None)
+    return transport is not None and not transport.is_active()
+
+
+def _read_some(conn) -> str:
+    """What *conn* has sent since the last read; `EOFError` when nothing came and the device
+    has closed the session (`_gone`), which the walk takes as a lost session (C4487)."""
+    got = conn.read_channel() or ""
+    if not got and _gone(conn):
+        raise EOFError("the device closed the session: its channel reads closed")
+    return got
+
+
 def _read_until(conn, done, wait_s: float, clock, sleep, start: str = "") -> str:
     """What *conn* sends until ``done(text)`` holds (``text`` begins with *start*), or raise
     `Unclear` after *wait_s* seconds."""
     text = start
     deadline = clock() + wait_s
     while True:
-        text += conn.read_channel() or ""
+        text += _read_some(conn)
         if done(text):
             return text
         if clock() >= deadline:
@@ -231,7 +255,7 @@ def recover(conn, line: str, prompt: str, read: str, prompts, *, wait_s: float, 
     deadline = clock() + wait_s + QUIET_S        # the answer's wait, then the quiet
     quiet_since = None
     while True:
-        got = conn.read_channel() or ""
+        got = _read_some(conn)
         now = clock()
         if got:
             text += got
@@ -539,7 +563,9 @@ def plan(network: str, host: str, dev: dict, scope: dict, *, signs_in: str = "me
             "without Enter, each word one the device offered at its place, a saved config "
             "interface or a sample; each help read to the redrawn line, then Ctrl-U and the "
             "line confirmed empty before the next (a help that does not come back: Ctrl-U, "
-            "the line confirmed empty, its place skipped); never Enter after one")
+            "the line confirmed empty, its place skipped); never Enter after one; a session "
+            "the device closes: its place skipped, and the walk goes on in a new session "
+            "signed in as the first, nothing typed in the old one")
     program = ["show version", "show ?", "show <the words the device offers> ? (each place "
                "the walk reaches), then Ctrl-U"]
     bounds = {"depth": depth, "nodes": nodes, "wall_s": wall_s}
