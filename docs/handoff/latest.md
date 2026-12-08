@@ -2,8 +2,8 @@
 
 ## The session of 2026-12-07 09:3x UTC to 2026-12-08 09:30 UTC: read this first
 
-- **Sixteen commits, each through the gate and pushed; the host runs 859d47e2 (deployed 08:21
-  UTC, SMOKE OK), so every one is live.** In order:
+- **Sixteen commits, each through the gate and pushed, and live (859d47e2 deployed 08:21
+  UTC, SMOKE OK; the host now runs 22537db7, below).** In order:
   - The grammar walk (C4434, C4390, C4487, C4490, C4491; c3b8d329 to ffa2d360): a place
     whose help does not come back is skipped, a late Ctrl-U waited out, a session the device
     closes skips its place, one closed between writes is a lost session and the preview says
@@ -37,13 +37,12 @@
     measured), C4106 (a plan cut off mid-run no longer holds its incident's direct run), and
     C2440 closed on its host run (the secret-storage checker passes: 0 unclassified, 2,042
     before).
-  - After the end commit (e4c97e0b), the session's last commit, C2383 narrowed: the
-    notifier's email bound is 12 s, about 2.5 times the slowest of the host's 116 relay sends
-    (4.76 s); a webhook keeps its 30 s placeholder (`WEBHOOK_TIMEOUT_S`) until its first
-    sends measure it. Pushed after the gate; NOT deployed (the backup window), so deploy it
-    first.
-- **GitHub CI:** green through 859d47e2 (#2539); check the runs for e4c97e0b and the C2383
-  commit first, since a red there stops new work until fixed forward.
+  - 22537db7, after the end commit e4c97e0b: C2383 narrowed. The notifier's email bound is
+    12 s, about 2.5 times the slowest of the host's 116 relay sends (4.76 s); a webhook keeps
+    its 30 s placeholder (`WEBHOOK_TIMEOUT_S`) until its first sends measure it. Gate green,
+    deployed 09:09 UTC (SMOKE OK), so the host runs 22537db7.
+- **GitHub CI:** green through 859d47e2 (#2539); check the runs for e4c97e0b and 22537db7
+  first, since a red there stops new work until fixed forward.
 - **The one CRITICAL row on the host is still C4484's false one** ("The last restore intent to
   s1: done, and its verify did not pass", since 2026-12-07 02:21 UTC). Its fix is live
   (2ec830fc), but the row reads the receipt stored before it: acknowledge it, or let the next
