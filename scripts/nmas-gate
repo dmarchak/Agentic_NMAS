@@ -737,6 +737,36 @@ def make_snapshot(repo, tree, head):
 JUDGE_PREFIX = "nmas-gate-judge-"
 
 
+#: Where step 7 keeps a refused commit's whole hook output, both streams (C2388, C2847).
+COMMIT_REFUSAL = "nmas-gate-commit-refusal.out"
+#: How much of a refusal step 7 prints; the whole is in `COMMIT_REFUSAL`.
+REFUSAL_SHOWN = 4000
+
+
+def commit_refusal(r, gitdir):
+    """What step 7 says when the parent's hooks refuse the commit (C2388, C2847): both streams
+    whole in `COMMIT_REFUSAL` under *gitdir*, and, shown, every line that refuses (a check's
+    `REFUSED`) first, from either stream, then the rest, cut at `REFUSAL_SHOWN`, naming the file.
+    Before, `(stderr or stdout)[:4000]` dropped stdout whenever stderr held anything (the stage
+    guard's file list) and cut a long red-green listing before the refusal that followed it."""
+    out, err = (r.stdout or "").rstrip(), (r.stderr or "").rstrip()
+    path = os.path.join(gitdir, COMMIT_REFUSAL)
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"== stdout ==\n{out}\n== stderr ==\n{err}\n")
+        where = f"the whole output, both streams: {path}"
+    except OSError as exc:
+        where = f"the whole output could not be kept in {path} ({type(exc).__name__})"
+    lines = [ln for ln in (out + "\n" + err).splitlines() if ln.strip()]
+    refusing = [ln for ln in lines if "REFUSED" in ln]
+    rest = [ln for ln in lines if "REFUSED" not in ln]
+    shown = "\n".join(refusing + rest)
+    if len(shown) > REFUSAL_SHOWN:
+        shown = shown[:REFUSAL_SHOWN] + " …(cut)"
+    return (f"{len(refusing)} refusing line(s) first; {where}\n{shown}" if refusing
+            else f"no line says REFUSED; {where}\n{shown}")
+
+
 def commit_judged_by_parent(repo, snap, parent, message):
     """`git commit` in *snap*, its hooks and the checks they run taken from *parent*, the commit
     it comes after, never from the working tree or the commit being made (C2365; the operator,
@@ -1448,7 +1478,7 @@ def _tested(a, repo, snap, gitdir, tree, head, branch, first_line):
     if r.returncode != 0:
         weaker = (" FLAGGED (C2396): the commit's own commit-msg hooks passed what the base's "
                   "refuse, so its own are WEAKER" if OWN_HOOKS_PASSED in flags else "")
-        refuse("git commit", (r.stderr or r.stdout).strip()[:4000] + weaker)
+        refuse("git commit", commit_refusal(r, gitdir) + weaker)
     new = git(snap, "rev-parse", "HEAD").stdout.strip()
     committed = git(snap, "rev-parse", f"{new}^{{tree}}").stdout.strip()
     if committed != tree:

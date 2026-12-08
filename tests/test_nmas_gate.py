@@ -1244,6 +1244,42 @@ def test_with_what_the_parent_s_hook_asks_the_same_commit_is_made(judged):
     assert _git(judged["snap"], "rev-parse", "HEAD^") == judged["parent"]
 
 
+class TestTheCommitRefusalIsShownWhole:
+    """C2388, C2847: step 7 showed `(stderr or stdout)[:4000]`, so a refusal on stdout was
+    dropped whenever stderr held anything, and one printed after a long listing was cut off."""
+
+    LISTING = "\n".join(f"  red      tests/test_x.py::test_{i} (new): failed on the parent"
+                        for i in range(120))
+
+    def _r(self, stdout, stderr):
+        import subprocess
+        return subprocess.CompletedProcess(["git", "commit"], 1, stdout, stderr)
+
+    def test_a_refusal_after_a_long_listing_is_shown_first(self, tmp_path):
+        gate = _gate_module()
+        refusal = "nmas-bypass-scan: REFUSED: tests/test_x.py:9 a mock of the module under test"
+        said = gate.commit_refusal(self._r("", self.LISTING + "\n" + refusal), str(tmp_path))
+        assert len(self.LISTING) > gate.REFUSAL_SHOWN
+        assert refusal in said and said.index(refusal) < said.index("  red      tests/")
+
+    def test_a_refusal_on_stdout_is_shown_while_stderr_holds_a_file_list(self, tmp_path):
+        gate = _gate_module()
+        refusal = "nmas-red-green: REFUSED: tests/test_x.py::test_y passed on the parent"
+        said = gate.commit_refusal(
+            self._r(refusal + "\n", "nmas-stage-guard: 3 staged file(s), 0 new:\nM  a.py\n"),
+            str(tmp_path))
+        assert refusal in said
+
+    def test_both_streams_are_kept_whole_in_the_file_it_names(self, tmp_path):
+        gate = _gate_module()
+        said = gate.commit_refusal(self._r("OUT-LINE", self.LISTING + "\nERR-END"),
+                                   str(tmp_path))
+        path = tmp_path / gate.COMMIT_REFUSAL
+        assert str(path) in said
+        kept = path.read_text(encoding="utf-8")
+        assert "OUT-LINE" in kept and "ERR-END" in kept and self.LISTING in kept
+
+
 def test_the_commit_s_hooks_get_the_gate_s_browser_first_on_path(judged, monkeypatch):
     """C4381: the commit's hooks run red-green, which runs a new browser test on the parent;
     with the laptop's PATH alone its confined run found the snap Firefox, which cannot start

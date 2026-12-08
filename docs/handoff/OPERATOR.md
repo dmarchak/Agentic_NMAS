@@ -33,48 +33,58 @@ and the next session unblocks the item and moves the entry to Answered.
   needs a verified person. **Options:** (a) approve it on r2 from Monitoring › Profile ›
   Recommended configurations, sending both; (b) settle r2's ACL drift first.
   **Recommendation:** (a): a deploy sends that ACL anyway. **Open:** OPEN_FINDINGS C4470, C4472.
+- **Answered 2026-12-08 ~15:5x UTC, the operator's words:** "approved" ((a)). Still open only
+  for the press itself: Approve needs a verified person, which the agent is not (its walks
+  stop at a confirm), so the operator presses Approve on r2 there.
 
-### fork-ai-chip
+### claude-md-ci-row
 
-- **Asked (2026-12-03, the night session, before 07:00 UTC):** the UX fork's top bar (C4452, branch
-  `ux/redesign`) folds Live, Integrations, Self-healing Auto and Update into one Status dot as the
-  proposal drew; the proposal folded AI spend in too, but CLAUDE.md's AI cost rule names "the
-  toolbar chip ... never blank", so the fork keeps the AI chip in the bar. **Options:** (a) keep
-  the chip (nothing to approve); (b) fold it into the dot, its 50% and 80% colours on the dot, a
-  CLAUDE.md change shown to you first. **Recommendation:** (a). **Open:** docs/UX_FORK.md step 2.
-- **Answered 2026-12-04 18:32 UTC, the operator's words:** "keep the AI chip". (a): the chip
-  stays in the bar, as built; nothing to change. UX_FORK.md step 2 records it on the fork.
+- **Asked (2026-12-08 04:5x UTC):** your ruling 15 (2026-11-18) kept a red CI on the running
+  release in Needs attention's collapsed "Mercury itself" group, outside the badge, and amends
+  CLAUDE.md to say so (C4026); the lines queued then were never pasted and are now stale. The
+  one change, in "Never stack a commit on a RED CI" (CLAUDE.md lines 178 and 179):
+  Old: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a Needs attention`
+  / `warning and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
+  New: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a row in Needs`
+  / `attention's collapsed "Mercury itself" group, outside the badge (the operator, 2026-11-16 and`
+  / `2026-11-18), and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
+- **Options:** (a) approve these lines, and the edit is made with the file tools, your words
+  quoted; (b) word it otherwise. **Recommendation:** (a).
+- **Answered 2026-12-08 ~15:5x UTC:** the operator asked for a terminal command to make the
+  change themselves; given, with the lines for their walk permission of the same day, checked
+  by tests/test_claude_md.py in a throwaway worktree. Committed once they have run it.
 
-### grammar-paths-ratchet
+## Answered
 
-- **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three
-  reviews, the last SAFE) is refused by the ratchet scan: `tests/test_ai_read_grammar.py`'s
-  `ALLOWED_PATHS = {"cisco_iosxe__17.6.json": 105, "cisco_ios__15.2.json": 264}`, how many
-  reads each shipped grammar allows, is shaped like a ratchet, and `tests/ratchet_lists.py` (a
-  protected guard) must declare it. Nothing is deployed until it does.
-- **Options:** (a) declare it a ratchet that only shrinks (more allowed reads needs a
-  Test-Weakened trailer, as an allowlist's growth does): one RATCHETS line; (b) excuse it in
-  NOT_RATCHETS as an exact count that fails both ways. **Recommendation:** (a): a grammar that
-  allows more reads is the change a person should see named. Your words for that line
-  ("approve the ALLOWED_PATHS ratchet" is enough) go in the commit's Approved-By.
-- **Answered 2026-11-30 ~02:4x UTC, the operator's words:** "recommendation approved", then
-  "approve the allowed_paths ratchet" (the guard check needs three words quoted). (a)
-  built: one RATCHETS line, ALLOWED_PATHS as `ceilings`, in the read-forms landing commit.
+### gate-refusal-reason
 
-### check5-check3
+- **Asked (2026-12-08 04:3x UTC, 21:3x Denver on the 7th):** when the parent's hooks refuse a
+  commit, the gate shows `(stderr or stdout)[:4000]`, so a refusal printed after a long listing,
+  or on the other stream, is lost and costs a full gate run to find (C2388, C2847). The fix is
+  in `scripts/nmas-gate` step 7: both streams kept in a file the refusal names, the refusing
+  lines shown first. The guard check protects scripts/nmas-gate, so it needs your words.
+- **Options:** (a) your words for that change ("approve the C2388 gate refusal fix" is enough);
+  (b) leave it. **Recommendation:** (a); it could join gate-browser-path's change in one commit.
+- **Answered 2026-12-08 ~15:5x UTC, the operator's words:** "approve c2388 gate refusal fix".
+  Built: `commit_refusal` in scripts/nmas-gate (C2388 and C2847 closed).
 
-- **Asked (2026-11-29 19:0x UTC, 12:0x Denver):** the order "fix the duplicated check 5 /
-  check 3 as in my last message" arrived without that message: this session never received
-  the one naming which screen draws check 5 and check 3 twice, or what the fix is.
-- **Options:** paste that message again (the screen and the two checks' words are enough).
-  **Recommendation:** paste it; the fix is taken as soon as it arrives, behind the walk's two.
-- **Answered 2026-11-29 ~19:1x UTC, the operator's words:** "on Fixes › "BPDU guard recovery
-  (any port)", the "Checks before" list shows check 5 identical to check 3: "The switch does
-  not recover the cause itself · reads show errdisable recovery (its timer table) at the run;
-  the golden's errdisable recovery cause lines at the preview". Find out whether it's stored
-  twice or drawn twice, fix it, and check every saved fix for the same duplicate." Taken behind
-  the walk's two fixes. Also answered: the NetBox source-of-truth plan is parked, out of next
-  week's plan, no code or audit work until the operator says.
+### gate-browser-path
+
+- **Asked (2026-11-29 08:1x UTC, 01:1x Denver):** the gate's commit step runs the commit-msg
+  hook without the gate's own Firefox on PATH (the pre-gate and the gate's suite step put it
+  first), so red-green reads a new browser test as "skipped on the parent" and refuses it even
+  when the pre-gate showed it red (C4381; tonight's assistant commit needed four
+  Guards-Existing lines saying the opposite of what those tests are). The fix is one function,
+  `browser_path()`, used by both steps, with a test red against today's gate. The guard check
+  protects scripts/nmas-gate, so it needs your words.
+- **Options:** (a) your words for that change ("approve the C4381 gate PATH fix" is enough),
+  quoted in the commit's Approved-By; (b) leave it, and every new browser test needs a
+  Guards-Existing line at the commit step. **Recommendation:** (a). The fix waits as
+  `~/Documents/nmas-reports/parked/c4381-gate-browser-path.patch` (with its message).
+- **Answered 2026-11-29, the operator's words:** "I authorise applying the parked fix to
+  scripts/nmas-gate so that the gate's commit step uses the gate's Firefox …"; applied in
+  de8794333 the same day (C4381 closed). Approved again 2026-12-08 ("approve the c4381 gate
+  PATH fix") after this entry was left in Open by mistake: nothing more to do.
 
 ### assistant-v7-measure
 
@@ -94,45 +104,47 @@ and the next session unblocks the item and moves the entry to Answered.
   confidence stated on 13 of 29 Haiku calls and 19 of 33 Opus calls (median 85). Report:
   ~/Documents/nmas-reports/assistant-eval-2026-11-30/REPORT.md. Found: C4396, C4397.
 
-### gate-browser-path
+### check5-check3
 
-- **Asked (2026-11-29 08:1x UTC, 01:1x Denver):** the gate's commit step runs the commit-msg
-  hook without the gate's own Firefox on PATH (the pre-gate and the gate's suite step put it
-  first), so red-green reads a new browser test as "skipped on the parent" and refuses it even
-  when the pre-gate showed it red (C4381; tonight's assistant commit needed four
-  Guards-Existing lines saying the opposite of what those tests are). The fix is one function,
-  `browser_path()`, used by both steps, with a test red against today's gate. The guard check
-  protects scripts/nmas-gate, so it needs your words.
-- **Options:** (a) your words for that change ("approve the C4381 gate PATH fix" is enough),
-  quoted in the commit's Approved-By; (b) leave it, and every new browser test needs a
-  Guards-Existing line at the commit step. **Recommendation:** (a). The fix waits as
-  `~/Documents/nmas-reports/parked/c4381-gate-browser-path.patch` (with its message).
+- **Asked (2026-11-29 19:0x UTC, 12:0x Denver):** the order "fix the duplicated check 5 /
+  check 3 as in my last message" arrived without that message: this session never received
+  the one naming which screen draws check 5 and check 3 twice, or what the fix is.
+- **Options:** paste that message again (the screen and the two checks' words are enough).
+  **Recommendation:** paste it; the fix is taken as soon as it arrives, behind the walk's two.
+- **Answered 2026-11-29 ~19:1x UTC, the operator's words:** "on Fixes › "BPDU guard recovery
+  (any port)", the "Checks before" list shows check 5 identical to check 3: "The switch does
+  not recover the cause itself · reads show errdisable recovery (its timer table) at the run;
+  the golden's errdisable recovery cause lines at the preview". Find out whether it's stored
+  twice or drawn twice, fix it, and check every saved fix for the same duplicate." Taken behind
+  the walk's two fixes. Also answered: the NetBox source-of-truth plan is parked, out of next
+  week's plan, no code or audit work until the operator says.
 
-### claude-md-ci-row
+### grammar-paths-ratchet
 
-- **Asked (2026-12-08 04:5x UTC):** your ruling 15 (2026-11-18) kept a red CI on the running
-  release in Needs attention's collapsed "Mercury itself" group, outside the badge, and amends
-  CLAUDE.md to say so (C4026); the lines queued then were never pasted and are now stale. The
-  one change, in "Never stack a commit on a RED CI" (CLAUDE.md lines 178 and 179):
-  Old: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a Needs attention`
-  / `warning and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
-  New: `and one GitHub's CI has failed; a GitHub red on the sha the host runs is a row in Needs`
-  / `attention's collapsed "Mercury itself" group, outside the badge (the operator, 2026-11-16 and`
-  / `2026-11-18), and a "CI disagrees with the deployed release" notice: stop, report it, then fix`.
-- **Options:** (a) approve these lines, and the edit is made with the file tools, your words
-  quoted; (b) word it otherwise. **Recommendation:** (a).
+- **Asked (2026-11-30 ~02:3x UTC, 19:3x Denver):** the AI read-forms landing (C4382, three
+  reviews, the last SAFE) is refused by the ratchet scan: `tests/test_ai_read_grammar.py`'s
+  `ALLOWED_PATHS = {"cisco_iosxe__17.6.json": 105, "cisco_ios__15.2.json": 264}`, how many
+  reads each shipped grammar allows, is shaped like a ratchet, and `tests/ratchet_lists.py` (a
+  protected guard) must declare it. Nothing is deployed until it does.
+- **Options:** (a) declare it a ratchet that only shrinks (more allowed reads needs a
+  Test-Weakened trailer, as an allowlist's growth does): one RATCHETS line; (b) excuse it in
+  NOT_RATCHETS as an exact count that fails both ways. **Recommendation:** (a): a grammar that
+  allows more reads is the change a person should see named. Your words for that line
+  ("approve the ALLOWED_PATHS ratchet" is enough) go in the commit's Approved-By.
+- **Answered 2026-11-30 ~02:4x UTC, the operator's words:** "recommendation approved", then
+  "approve the allowed_paths ratchet" (the guard check needs three words quoted). (a)
+  built: one RATCHETS line, ALLOWED_PATHS as `ceilings`, in the read-forms landing commit.
 
-### gate-refusal-reason
+### fork-ai-chip
 
-- **Asked (2026-12-08 04:3x UTC, 21:3x Denver on the 7th):** when the parent's hooks refuse a
-  commit, the gate shows `(stderr or stdout)[:4000]`, so a refusal printed after a long listing,
-  or on the other stream, is lost and costs a full gate run to find (C2388, C2847). The fix is
-  in `scripts/nmas-gate` step 7: both streams kept in a file the refusal names, the refusing
-  lines shown first. The guard check protects scripts/nmas-gate, so it needs your words.
-- **Options:** (a) your words for that change ("approve the C2388 gate refusal fix" is enough);
-  (b) leave it. **Recommendation:** (a); it could join gate-browser-path's change in one commit.
-
-## Answered
+- **Asked (2026-12-03, the night session, before 07:00 UTC):** the UX fork's top bar (C4452, branch
+  `ux/redesign`) folds Live, Integrations, Self-healing Auto and Update into one Status dot as the
+  proposal drew; the proposal folded AI spend in too, but CLAUDE.md's AI cost rule names "the
+  toolbar chip ... never blank", so the fork keeps the AI chip in the bar. **Options:** (a) keep
+  the chip (nothing to approve); (b) fold it into the dot, its 50% and 80% colours on the dot, a
+  CLAUDE.md change shown to you first. **Recommendation:** (a). **Open:** docs/UX_FORK.md step 2.
+- **Answered 2026-12-04 18:32 UTC, the operator's words:** "keep the AI chip". (a): the chip
+  stays in the bar, as built; nothing to change. UX_FORK.md step 2 records it on the fork.
 
 ### ci-pg-debs
 
