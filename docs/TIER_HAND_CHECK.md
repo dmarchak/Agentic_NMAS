@@ -6056,3 +6056,42 @@ test_ai_gateway_ask.py in CI's interpreter, run 2026-12-07 ~20:2x UTC. Baseline:
 | M5 the assistant hands a bool | killed (1 failed) | `test_a_stop_before_the_next_call_makes_no_call_or_read_and_is_kept_stopped` |
 | M6 the investigation hands a bool | killed (1 failed) | `test_its_stop_is_handed_to_the_gateway_in_the_watchdogs_words` |
 **The result: 6 mutants with the canary; every one killed.**
+
+## 2026-12-08: a hold and a close told off the host (C2443's last part), by hand
+
+**The change.** Data off the host: `modules/heal_notice.py`'s `actions_due` adds two kinds
+of notice to the action ends and the proposals, each in their message shape (`action_facts`)
+with its lines withheld as before:
+- `_holds_due`: each device's newest decision held by a guard a person resolves, as `held`.
+  Its selection is `attention.heal_held_decisions`, which the Needs attention row now reads
+  too. Guard 6's newest is told once for the network. The words and What to do are the row's
+  (`_held_said`, `heal_held_action`).
+- `_cleared_due`: each incident closed whose team was told something to act on (an `asked`
+  row, or a `told` row of a `RESOLVES` event), as `cleared`, in its close's own words.
+
+Each is recorded within `NEW_WITHIN_S` and claimed once under its own key (`told_key`). No
+halt is told: nothing has written one since 2026-11-17 (`decisions.halt` has no caller).
+
+**The method.** Each mutant was one exact replacement, counted to occur once
+(`c2443_hand3.sh`, and `c2443_canary1.sh` for the first canary anchored on its line above,
+since its line occurs twice). Each ran in a `scripts/nmas-control` throwaway worktree, the
+working tree untouched. Then tests/test_heal_action_records.py
+`-k "hold or closes or close_s"` (5 tests) ran in CI's interpreter, 2026-12-08 ~03:4x UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C1 canary: a close's words sent unwithheld (`action_facts`' outcome) | killed (1 failed) | `test_a_close_s_words_withhold_its_incident_s_configuration_lines` |
+| C2 canary: a hold's decision words sent unwithheld (its detected) | killed (1 failed) | `test_a_hold_a_person_resolves_is_told_once_as_held_in_its_row_s_words` |
+| M1 holds never told | killed (3 failed) | the hold's, the fleet hold's and the replaced hold's |
+| M2 a told hold told again | killed (1 failed) | the hold's |
+| M3 a hold of the past told | killed (1 failed) | the same |
+| M4 a fleet hold never told | killed (1 failed) | `test_a_fleet_hold_is_told_once_for_the_network_on_its_newest_decision` |
+| M5 an incident never told is told closed | killed (1 failed) | `test_an_incident_told_to_a_person_is_told_once_when_it_closes` |
+| M6 a close of the past told | killed (1 failed) | the same |
+| M7 What to do not the row's | killed (3 failed) | the holds' and the close's |
+| M8 a hold with an until told | killed (1 failed) | `test_a_hold_replaced_by_a_later_decision_and_one_with_an_until_are_not_told` |
+| M9 the outcome line prefixed again | killed (3 failed) | the hold's and both closes' |
+
+On the first run, M6 survived: the window was asserted after the close was told, so the claim
+had already skipped it. The assertion now comes before the run.
+**The result: 9 mutants with two canaries; every one killed.**

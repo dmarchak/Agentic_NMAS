@@ -95,12 +95,21 @@ after the can't-fix that led to them was told. A heal to intent that put a devic
 end of a heal to intent stands on its incident, whose can't-fix is told. A fix that waits for a
 person (a proposal, not yet approved or declined) is told once, under **a fix waiting for a
 person**, What to do the words its Needs attention item's action says ("Review the fix for …,
-then approve it … or decline it with a reason"); once approved, its own end is told as above. Each end is told once,
+then approve it … or decline it with a reason"); once approved, its own end is told as above.
+A device self-healing holds until a person resolves it (NetBox marks it observe-only, or it is
+a host) is told once, under **halted or held**, in its Needs attention item's own words, What
+to do that item's action ("Open edge1, which Mercury only watches"); a hold of many devices changed at
+once is told once for the network, on its newest incident. An incident whose team was told
+something to act on (a can't-fix, a fix waiting, a hold, or an action's end under halted or
+held) is told once more when it closes, under **cleared**, in the close's own words ("The
+incident on edge1 closed: …"), What to do "nothing"; one never told, because it healed or
+cleared by itself, is not told closed either. Each is told once,
 on that incident's thread, so it arrives under the first message:
 
 1. `due`: the notifier finds each action that ended in the last 10 minutes and is to be told:
    every end a person must look at, and an end that worked only when it was automatic (an
-   approved action that worked is the approver's, and is not told).
+   approved action that worked is the approver's, and is not told); and each fix waiting, hold
+   and close of the last 10 minutes not yet told.
 2. `claim`: it takes it once, under the store's lock, however many of Mercury's processes look.
 3. `send`: it sends what the action acted on and how it ended ("edge1 GigabitEthernet4 bounced,
    still flapping: ... a dampening change waits for a person"), the decision that chose it, its
@@ -114,9 +123,12 @@ Which event it is sent as decides which teams are told, by their choices under *
   sent; a clear whose session did not come back, not verified, refused by the device, or
   nothing sent; an approved dampening rolled back, not verified, or nothing sent;
 - **halted or held**: a bounce reverted by its timer, repaired or NOT RESTORED; a soft clear
-  that reset its session; an approved dampening NOT RESTORED (each halts the network);
+  that reset its session; an approved dampening NOT RESTORED; a device held until a person
+  resolves it, and a hold of many devices at once;
 - **every automatic heal**: an automatic bounce that ended bounced and stable, or an automatic
-  clear that ended cleared, sent as "an action taken, verified".
+  clear that ended cleared, sent as "an action taken, verified";
+- **a fix waiting for a person**: a proposal not yet approved or declined;
+- **cleared**: an incident its team was told something to act on, closed.
 
 ## Where it goes {#destinations}
 

@@ -248,7 +248,107 @@ def actions_due(network: str, now: float = None) -> list:
             event = "action" if d.get("outcome") == "heal" else None
         if event:
             out.append({"act": r, "decision": d, "event": event, "family": fam})
-    return out + _proposals_due(network, now, told)
+    return (out + _proposals_due(network, now, told) + _holds_due(network, now, told)
+            + _cleared_due(network, now, told, kept["rows"]))
+
+
+def told_key(ref: str, event: str) -> str:
+    """A hold's or a close's notice's claim (`heal_analysis.claim_told`'s key, C2443): its
+    decision or incident with its event, so each is told once."""
+    return f"{ref}:{event}"
+
+
+def _hold_act(key: str, incident: str, device: str, outcome: str, words: str,
+              todo: str) -> dict:
+    return {"row": outcome, "decision": key, "incident": incident, "device": device,
+            "kind": "", "action": {}, "outcome": outcome, "steps": [], "words": words,
+            "todo": todo}
+
+
+def _holds_due(network: str, now: float, told: set) -> list:
+    """C2443, "halted or held" (HEAL_TO_INTENT section 10): each device's newest decision held
+    by a guard a person resolves (`attention.heal_held_decisions`, its Needs attention row's
+    own selection, guard 6's newest once for the network), as ``held``, recorded within
+    `NEW_WITHIN_S` and not told, its words and What to do its row's. No halt is told here:
+    nothing has written one since the operator's decision of 2026-11-17 ("No halt", round 2;
+    `decisions.halt` has no caller), so a halt in force is one recorded before it, older than
+    the window. A store that cannot be read gives none, logged."""
+    from modules import attention as A
+    from modules.heal import decisions
+
+    try:
+        rows = decisions.decisions(network)
+    except Exception as exc:                          # said; the next pass reads it again
+        log.error("heal notice: %s's decisions cannot be read: %s", network, exc)
+        return []
+    singles, fleet = A.heal_held_decisions(rows)
+    if fleet:
+        newest = max(fleet, key=lambda x: float(x.get("epoch") or 0))
+        singles = singles + [("", newest)]
+    out = []
+    for host, d in singles:
+        key = told_key(d.get("id") or "", "held")
+        if not d.get("id") or key in told or now - float(d.get("epoch") or 0) > NEW_WITHIN_S:
+            continue
+        g = d.get("guard") or {}
+        title, said = A._held_said(g, d, host)                       # noqa: SLF001 (its words)
+        label = (A.heal_held_action(g, host)[0] if host
+                 else A.HEAL_HELD_ACTIONS[g["guard"]][0])
+        words = title or said
+        # A fleet hold is told on its newest decision's incident, so on that device's thread.
+        act = _hold_act(key, d.get("incident") or "", host or d.get("device") or "", "held",
+                        words, label)
+        out.append({"act": act, "decision": d, "event": "held", "family": "heal"})
+    return out
+
+
+#: The events a person was asked to act on: an incident told one of them is told when it
+#: closes ("cleared", the resolve notice); one told only that it healed is not told again.
+RESOLVES = ("cant_fix", "proposal", "held", "halted")
+
+
+def _cleared_due(network: str, now: float, told: set, kept_rows: list) -> list:
+    """C2443, "cleared" (HEAL_TO_INTENT section 10: "a cleared incident, as the resolve
+    notice"): each incident closed within `NEW_WITHIN_S` that its team was told about as
+    something to act on (`RESOLVES`, by the notifier's own rows), not told closed, as
+    ``cleared`` on its thread, its close's own words. An incident never told (cleared by
+    itself, C2825) is not told closed either. A store that cannot be read gives none, logged."""
+    from modules.heal import incidents
+
+    asked = {r.get("incident") for r in kept_rows
+             if r.get("incident") and (r.get("row") == "asked" or (
+                 r.get("row") in ("told", "notice") and r.get("event") in RESOLVES))}
+    if not asked:
+        return []
+    try:
+        doc = incidents.read(network)
+    except Exception as exc:                          # said; the next pass reads it again
+        log.error("heal notice: %s's incidents cannot be read: %s", network, exc)
+        return []
+    out = []
+    for inc in doc.get("incidents") or []:
+        iid = (inc or {}).get("id") or ""
+        key = told_key(iid, "cleared")
+        closed = _epoch_of(inc.get("closed_at")) if inc.get("state") == "closed" else None
+        if (not iid or iid not in asked or key in told or closed is None
+                or now - closed > NEW_WITHIN_S):
+            continue
+        words = (f"The incident on {inc.get('device') or 'its device'} closed: "
+                 f"{inc.get('closed_why') or 'no reason recorded'}")
+        act = _hold_act(key, iid, inc.get("device") or "", "cleared", words,
+                        f"nothing: read the incident on {inc.get('device') or 'its device'}'s "
+                        "History if you want its record")
+        out.append({"act": act, "decision": {}, "event": "cleared", "family": "heal"})
+    return out
+
+
+def _epoch_of(at) -> float:
+    try:
+        import calendar
+
+        return float(calendar.timegm(time.strptime(str(at)[:19], "%Y-%m-%dT%H:%M:%S")))
+    except (TypeError, ValueError):
+        return None
 
 
 def proposal_key(decision_id: str) -> str:
@@ -301,8 +401,10 @@ def action_facts(network: str, due_one: dict, entry: dict = None) -> dict:
     host = r.get("device") or ""
     lines = lines_of(network, entry or {"program": list(d.get("program") or [])})
     what = steplog.subject({"device": host, "action": a, "kind": r.get("kind")})
-    words = f"{what} {steplog.mark(r.get('outcome') or '', r.get('kind') or '')}: " \
-            f"{r.get('words') or ''}"
+    # A hold's or a close's words are its row's own sentence, naming its device (C2443).
+    words = (r.get("words") or "") if r.get("todo") else \
+        f"{what} {steplog.mark(r.get('outcome') or '', r.get('kind') or '')}: " \
+        f"{r.get('words') or ''}"
     return {"incident": r.get("incident") or "", "event": due_one["event"],
             "network": network, "device": host,
             "kind": KIND_WORDS.get(r.get("kind"), r.get("kind") or ""),
@@ -316,11 +418,12 @@ def action_facts(network: str, due_one: dict, entry: dict = None) -> dict:
                                                     "decision") or "")
                                                           for s in r.get("steps") or []]},
                                 lines),
-            "todo": action_todo(r.get("kind") or "", r.get("outcome") or "", host,
-                                interface=a.get("interface") or "", peer=a.get("peer") or "",
-                                far_device=a.get("far_device") or "",
-                                far_interface=a.get("far_interface") or "",
-                                security=bool(r.get("security"))),
+            # A hold's, a halt's or a clear's What to do is its row's own (C2443).
+            "todo": r.get("todo") or action_todo(
+                r.get("kind") or "", r.get("outcome") or "", host,
+                interface=a.get("interface") or "", peer=a.get("peer") or "",
+                far_device=a.get("far_device") or "", far_interface=a.get("far_interface") or "",
+                security=bool(r.get("security"))),
             "link": incident_link(network, r.get("incident") or "", host)}
 
 

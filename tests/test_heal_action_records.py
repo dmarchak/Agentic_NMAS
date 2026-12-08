@@ -415,6 +415,136 @@ class TestTheNotices:
               now=T0 - N().NEW_WITHIN_S - 60)
         assert N().actions_due(NET, now=T0 + 30) == []
 
+    def test_a_hold_a_person_resolves_is_told_once_as_held_in_its_row_s_words(self, networks):
+        """C2443's remainder, "halted or held": a device held by a guard a person resolves
+        (guard 4 here, as `decide._g4` holds since C3909: a device NetBox marks observe-only)
+        was a Needs attention row and never a notice. It is told once, as ``held``, on its
+        incident's thread, What to do its row's own action; a later decision of the device
+        replaces it, and a hold of the past is not told."""
+        from modules import attention as A
+        from modules.heal import decisions as DS
+        from modules.notify import message
+        g = {"guard": 4, "name": "the approved state",
+             "operands": {"management": "observe", "role": "router"},
+             "words": "heal off for this device: NetBox marks r3 observe-only"}
+        d = DS.record(NET, {"outcome": "held", "device": "r3", "incident": "hi-21",
+                            "kind": "", "tier": 0, "mode": "auto", "guard": g,
+                            "words": "held: logging host 192.0.2.10 departs",
+                            "program": ["logging host 192.0.2.10"]}, T0)
+        key = N().told_key(d["id"], "held")
+        due = N().actions_due(NET, now=T0 + 30)
+        assert [(x["act"]["decision"], x["event"]) for x in due] == [(key, "held")], due
+        events = []
+        got = N().run(NET, now=T0 + 30, action_starter=inline(events),
+                      starter=lambda *a, **k: None)
+        assert got["told"] == [key]
+        (ev,) = events
+        assert ev["event"] == "held" and ev["incident"] == "hi-21" and ev["device"] == "r3"
+        assert ev["todo"] == A.heal_held_action(g, "r3")[0]
+        assert ev["outcome"] == "Self-healing does not change r3: NetBox marks it observe-only", \
+            ev
+        assert ev["todo"] == "Open r3, which Mercury only watches"
+        assert "logging host" not in ev["detected"], "its configuration line is withheld"
+        message.check_event(ev)
+        assert N().run(NET, now=T0 + 40, action_starter=inline(events))["told"] == [], \
+            "told once"
+        DS.record(NET, {"outcome": "held", "device": "r4", "incident": "hi-22", "kind": "",
+                        "tier": 0, "guard": dict(g), "words": "old", "program": []},
+                  T0 - N().NEW_WITHIN_S - 60)
+        assert N().actions_due(NET, now=T0 + 30) == [], "a hold of the past is not told"
+
+    def test_a_hold_replaced_by_a_later_decision_and_one_with_an_until_are_not_told(
+            self, networks):
+        from modules.heal import decisions as DS
+        g9 = {"guard": 9, "name": "rate: per device",
+              "operands": {"heal_max_per_device_hour": 1, "heals_last_hour": 1}, "words": "w"}
+        DS.record(NET, {"outcome": "held", "device": "r3", "incident": "hi-23", "kind": "",
+                        "tier": 0, "guard": g9, "words": "held", "program": []}, T0)
+        DS.record(NET, {"outcome": "held", "device": "r3", "incident": "hi-24", "kind": "",
+                        "tier": 0, "guard": {"guard": 2, "name": "halted", "words": "w"},
+                        "words": "held by another guard", "program": []}, T0 + 5)
+        DS.record(NET, {"outcome": "held", "device": "r4", "incident": "hi-25", "kind": "",
+                        "tier": 0, "guard": g9, "until": T0 + 900, "words": "held for a time",
+                        "program": []}, T0)
+        told = DS.record(NET, {"outcome": "held", "device": "r5", "incident": "hi-26",
+                               "kind": "", "tier": 0, "guard": dict(g9), "words": "held",
+                               "program": []}, T0)
+        assert [x["act"]["decision"] for x in N().actions_due(NET, now=T0 + 30)] == [
+            N().told_key(told["id"], "held")], \
+            "r3's newest decision is not a person's hold; r4's has an until, so clears by time"
+
+    def test_a_fleet_hold_is_told_once_for_the_network_on_its_newest_decision(self, networks):
+        from modules import attention as A
+        from modules.heal import decisions as DS
+        g6 = {"guard": 6, "name": "many devices at once",
+              "operands": {"devices": 4, "heal_max_devices_drifting": 3, "within_seconds": 120},
+              "words": "w"}
+        for i, host in enumerate(("r2", "r3", "r4")):
+            newest = DS.record(NET, {"outcome": "held", "device": host,
+                                     "incident": f"hi-3{i}", "kind": "", "tier": 0,
+                                     "guard": dict(g6), "words": "held", "program": []},
+                               T0 + i)
+        (due,) = N().actions_due(NET, now=T0 + 30)
+        assert due["event"] == "held"
+        assert due["act"]["decision"] == N().told_key(newest["id"], "held")
+        assert due["act"]["incident"] == "hi-32" and due["act"]["device"] == "r4"
+        assert N().action_facts(NET, due)["todo"] == A.HEAL_HELD_ACTIONS[6][0]
+        assert "4 devices were changed within 120 s" in due["act"]["words"]
+
+    def test_an_incident_told_to_a_person_is_told_once_when_it_closes(self, networks):
+        """C2443's remainder, "cleared": an incident whose team was told something to act on
+        (a can't-fix taken for its notice here) is told once, as ``cleared``, on its thread,
+        when it closes, in its close's own words; one never told (it healed, or cleared by
+        itself) is not told closed."""
+        from modules.ai import heal_analysis as HA
+        from modules.heal import incidents
+        from modules.notify import message
+        told = incidents.sight(NET, "r3", {"kind": "alert", "key": "alert:t:1", "epoch": T0,
+                                           "at": "2026-09-01T00:00:00Z", "source": "test",
+                                           "words": "the alert t fired on r3"}, now=T0)
+        quiet = incidents.sight(NET, "r4", {"kind": "alert", "key": "alert:t:2", "epoch": T0,
+                                            "at": "2026-09-01T00:00:00Z", "source": "test",
+                                            "words": "the alert t fired on r4"}, now=T0)
+        assert HA.claim(NET, told["incident"], job="heal-notice-test", now=T0 + 5)
+        incidents.close(NET, told["incident"], "the symptom is gone", now=T0 + 20)
+        incidents.close(NET, quiet["incident"], "the symptom is gone", now=T0 + 20)
+        key = N().told_key(told["incident"], "cleared")
+        (due,) = N().actions_due(NET, now=T0 + 30)
+        assert (due["act"]["decision"], due["event"]) == (key, "cleared")
+        facts = N().action_facts(NET, due)
+        assert facts["incident"] == told["incident"] and facts["device"] == "r3"
+        assert facts["outcome"] == "The incident on r3 closed: the symptom is gone", facts
+        assert facts["todo"].startswith("nothing: ")
+        message.check_event(facts)
+        assert N().actions_due(NET, now=T0 + 20 + N().NEW_WITHIN_S + 1) == [], \
+            "a close of the past is not told"
+        events = []
+        assert N().run(NET, now=T0 + 30, action_starter=inline(events),
+                       starter=lambda *a, **k: None)["told"] == [key]
+        assert N().run(NET, now=T0 + 40, action_starter=inline(events))["told"] == []
+        assert [e["event"] for e in events] == ["cleared"], "told once"
+
+    def test_a_close_s_words_withhold_its_incident_s_configuration_lines(self, networks):
+        """A close's words may name a line its incident's fix sent; the message withholds the
+        incident's lines from them, as every other notice does."""
+        from modules.ai import heal_analysis as HA
+        from modules.heal import incidents
+        told = incidents.sight(NET, "r3", {"kind": "alert", "key": "alert:t:3", "epoch": T0,
+                                           "at": "2026-09-01T00:00:00Z", "source": "test",
+                                           "words": "the alert t fired on r3"}, now=T0)
+        write(dict(clear_decision(did="hd-41", incident=told["incident"]), device="r3",
+                   program=["logging host 192.0.2.10"]))
+        assert HA.claim(NET, told["incident"], job="heal-notice-test", now=T0 + 5)
+        incidents.close(NET, told["incident"], "healed: put back logging host 192.0.2.10",
+                        now=T0 + 20)
+        events = []
+        assert N().run(NET, now=T0 + 30, action_starter=inline(events),
+                       starter=lambda *a, **k: None)["told"] == [
+            N().told_key(told["incident"], "cleared")]
+        (ev,) = events
+        assert ev["outcome"].startswith("The incident on r3 closed: healed: put back ")
+        assert "logging host" not in ev["outcome"], ev
+
     def test_an_automatic_success_goes_under_every_automatic_heal(self, networks, monkeypatch):
         from modules import heal_notify
         from modules.notify import delivery

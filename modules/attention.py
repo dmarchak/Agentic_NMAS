@@ -8483,6 +8483,34 @@ def heal_departure(lst: str, host: str, lines: list, more: int = 0) -> dict:
             "more": int(more or 0), "total": len(drawn) + int(more or 0)}
 
 
+def heal_held_decisions(rows: list) -> tuple:
+    """``(singles, fleet)``: each device's NEWEST decision of *rows* that is held by a guard a
+    person resolves (`HEAL_HELD_ACTIONS`, no ``until``), as ``[(host, decision)]`` by host, and
+    those of a fleet guard (guard 6). The one selection of a person's hold: its Needs attention
+    row (`_heal_held_rows`) and its notice (`heal_notice`'s "held", C2443) both read it."""
+    newest = {}
+    for d in rows:
+        host = d.get("device") or ""
+        if host and float(d.get("epoch") or 0) >= float(newest.get(host, {}).get("epoch") or 0):
+            newest[host] = d
+    singles, fleet = [], []
+    for host, d in sorted(newest.items()):
+        g = d.get("guard") or {}
+        if d.get("outcome") != "held" or d.get("until") or g.get("guard") not in HEAL_HELD_ACTIONS:
+            continue
+        (fleet if HEAL_HELD_ACTIONS[g["guard"]][2] else singles).append((host, d))
+    return singles, [d for _h, d in fleet]
+
+
+def heal_held_action(g: dict, host: str) -> tuple:
+    """``(label, href)``: what a person does about a hold by guard *g* on *host* (its row's
+    action and its notice's What to do, C2443)."""
+    label, href, _one = HEAL_HELD_ACTIONS[g["guard"]]
+    if _held_off(g):
+        label, href = HEAL_HELD_OFF_ACTION
+    return label.format(host=host), href.format(host=host)
+
+
 def _heal_held_rows(lst: str, rows: list) -> list:
     """Board H, H9 (docs/HEAL_TO_INTENT.md section 9's table, C2401): ONE row per device whose
     NEWEST decision is held by a guard a person resolves (`HEAL_HELD_ACTIONS`: 4, its golden
@@ -8490,22 +8518,11 @@ def _heal_held_rows(lst: str, rows: list) -> list:
     ONE row per network for guard 6 (many devices departed at once), naming how many. A later
     decision of the device replaces it (resolves: its next incident is judged again), or a
     person acknowledges it with what they resolved. Read from the rows already read."""
-    newest = {}
-    for d in rows:
-        host = d.get("device") or ""
-        if host and float(d.get("epoch") or 0) >= float(newest.get(host, {}).get("epoch") or 0):
-            newest[host] = d
-    out, fleet = [], []
-    for host, d in sorted(newest.items()):
+    singles, fleet = heal_held_decisions(rows)
+    out = []
+    for host, d in singles:
         g = d.get("guard") or {}
-        if d.get("outcome") != "held" or d.get("until") or g.get("guard") not in HEAL_HELD_ACTIONS:
-            continue
-        if HEAL_HELD_ACTIONS[g["guard"]][2]:
-            fleet.append(d)
-            continue
-        label, href, _one = HEAL_HELD_ACTIONS[g["guard"]]
-        if _held_off(g):
-            label, href = HEAL_HELD_OFF_ACTION
+        label, href = heal_held_action(g, host)
         ops = dict(g.get("operands") or {})
         # C3581: guard 4's departing lines are drawn on the row, each with its side and its
         # ways out (`heal_departure`), so not again under Details for the record.
@@ -8521,7 +8538,7 @@ def _heal_held_rows(lst: str, rows: list) -> list:
             what=title or f"Self-healing holds {host} on {lst}: {g.get('name') or 'a guard applied'}",
             cause=(said if title else f"{said}. Self-healing sends nothing to {host} for this "
                    "until it is resolved"),
-            action={"label": label.format(host=host), "href": href.format(host=host)},
+            action={"label": label, "href": href},
             operands={"list": lst, "decision": d.get("id"), "incident": d.get("incident"),
                       "guard": g.get("guard"), "guard_name": g.get("name"), **ops})
         if g.get("guard") == 4 and lines:
