@@ -550,9 +550,16 @@ def test_a_tick_changed_draws_the_card_again_and_the_button_sends_it_in_a_real_b
         try:
             b.go(srv.url("/v2/help/telemetry-resubscribe"))
             b.wait_for("return !!window.htmx && !!document.body", 15)
+            # Only the CARD's own settle counts (C4395): htmx fires afterSettle on each element
+            # a swap put in, and the help page's other regions settle too, so a count of every
+            # settle could be met by another region's before the card's own, and the tick then
+            # land before the card's controls hear it (measured 2026-12-08, the gate's
+            # browser2: "0 request(s) sent, 2 settle(s)" after the tick).
             b.js("window.__settled = 0; window.__asked = 0;"
-                 " document.addEventListener('htmx:afterSettle',"
-                 " function () { window.__settled++; });"
+                 " document.addEventListener('htmx:afterSettle', function (e) {"
+                 " var c = document.getElementById('resub-r2');"
+                 " if (c && e.target && (e.target === c || c.contains(e.target)))"
+                 " { window.__settled++; } });"
                  " document.addEventListener('htmx:beforeRequest',"
                  " function () { window.__asked++; }); return 1")
 
@@ -561,8 +568,8 @@ def test_a_tick_changed_draws_the_card_again_and_the_button_sends_it_in_a_real_b
                 its trigger in the settle step, 20 ms after the swap, so a tick made on a
                 card whose label is already drawn can be one the page does not hear yet.
                 C4395 (a miss under the gate's load, three passes of three alone): a miss
-                says whether the act sent a request, how many settles came, and the label
-                then, so the slow side can be told."""
+                says whether the act sent a request, how many of the card's settles came, and
+                the label then, so the slow side can be told."""
                 b.js("window.__settled = 0; window.__asked = 0; window.__t0 = Date.now();"
                      " return 1")
                 act()
