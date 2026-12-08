@@ -79,3 +79,39 @@ class TestTheForwardReadIsBounded:
         assert 2 <= reads <= 5, reads
         held = {e["ns"] for e in B.load(v["buffer"]["store"], "r3")["lines"]}
         assert {ns for ns, _l in gap} <= held
+
+
+class TestHowLateLinesArrive:
+    """C3203, C3334: the reader measures, for each line a read returns for the first time, the
+    gap from the line's own time to that read, so the overlap and self-healing's detection
+    margin can be set from a measurement (`logs_tail.arrival`)."""
+
+    def test_lines_on_time_show_at_most_the_interval_and_a_held_line_is_never_counted_again(
+            self, data):
+        v1 = fill()
+        a = v1["arrival"]
+        assert a["lines"] > 0, "the corpus's lines, each first returned by the read after it"
+        assert a["max_gap_s"] <= T.INTERVAL_SECONDS + 1, a
+        assert a["past"] == {"10": 0, "60": 0}, a
+        # Read again with nothing new: every line in the overlap is held, so none counts.
+        v2 = T.read("Lab", loki=FakeLoki(), clock=lambda: NOW + 5, previous=v1)
+        assert v2["arrival"]["lines"] == a["lines"] and v2["arrival"]["since"] == a["since"]
+
+    def test_a_line_that_reached_loki_late_is_measured_from_its_own_time(self, data):
+        v1 = fill()
+        a = v1["arrival"]
+        late = (int((NOW - 30) * NS), CONFIG.replace("vty0", "vty7"))
+        prompt = (int((NOW + 3) * NS), CONFIG.replace("vty0", "vty8"))
+        v2 = T.read("Lab", loki=FakeLoki(CORPUS + [late, prompt]), clock=lambda: NOW + 5,
+                    previous=v1)
+        got = v2["arrival"]
+        assert got["lines"] == a["lines"] + 2
+        assert got["max_gap_s"] == 35.0, got
+        assert got["max_line_at"] == T._iso(NOW - 30)
+        assert got["past"] == {"10": 1, "60": 0}, got
+        assert got["since"] == a["since"], "carried from the first measured read"
+
+    def test_the_first_read_measures_nothing(self, data):
+        got = T.read("Lab", loki=FakeLoki(), clock=lambda: NOW, previous={})["arrival"]
+        assert got["lines"] == 0 and got["max_gap_s"] == 0.0 and got["past"] == {"10": 0,
+                                                                                  "60": 0}

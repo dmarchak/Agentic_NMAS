@@ -36,6 +36,12 @@ next one's size unchanged. A gap older than that is the backfill's, paged as it 
 lines: the kind covers from where the read began, ``missed`` says from when to when nothing was
 read, and the backfill fills back across it (``missed`` is dropped once it has).
 
+**How late lines reach Loki is measured here (C3203, C3334).** `OVERLAP_SECONDS` and
+self-healing's detection margin were set unmeasured. Each read counts the lines it returns for
+the first time and keeps, since the first read it measured, the largest gap between a line's
+own time and that read, and how many were past 10 s and past a minute (``arrival``: nothing
+draws it; it is read on the host to set the two margins at about 2.5 times its largest gap).
+
 **Self-healing's detection does not read this** (C3330, the operator, 2026-11-12): it has its
 own live, bounded read (modules/heal/detect_read.py), so a tail that stops blinds no heal.
 """
@@ -249,11 +255,15 @@ def read(list_name: str = "", loki=None, clock=time.time, previous=None) -> dict
 
     forward = {ns for ns, _l in raw}
     by_dev, window = {}, {}
+    held_before = {_key(l) for l in previous.get("lines") or []} if pbuf else None
+    gaps = []
     for kind in B.KINDS:
         for ns, line in new[kind]:
             e = entry(ns, line)
             if kind == "lines" and (ns in forward or e["ts"] >= now - WINDOW_SECONDS):
                 window[(e["ns"], e["dev"], e["mn"], e["text"])] = {k: e[k] for k in _WINDOW_KEYS}
+                if held_before is not None and ns in forward and _key(e) not in held_before:
+                    gaps.append((now - e["ts"], e["at"]))
             if not e["dev"]:
                 continue
             kept = by_dev.setdefault(e["dev"], {}).setdefault(kind, [])
@@ -270,7 +280,45 @@ def read(list_name: str = "", loki=None, clock=time.time, previous=None) -> dict
             "truncated": len(lines) > WINDOW_LIMIT or (cut and cover["from"] > first),
             "window_seconds": WINDOW_SECONDS, "read_at": _iso(now), "read_at_ts": now,
             "buffer": dict(covers, store=store, asked=asked, written=written,
-                           beats_newest=newest_beat)}
+                           beats_newest=newest_beat),
+            "arrival": arrival(previous.get("arrival") if pbuf else None, gaps, now)}
+
+
+def _key(line: dict) -> tuple:
+    """A window line's identity for `arrival`: its time as the float the window keeps (``ts``,
+    the line's nanoseconds over 1e9, which the stored value's JSON carries back exactly; never
+    rounded back to nanoseconds, which a float near 1.7e9 holds only to about 200 ns), device,
+    mnemonic and masked text."""
+    return (float(line.get("ts") or 0), line.get("dev"), line.get("mn"), line.get("text"))
+
+
+#: The gaps `arrival` counts past: self-healing's detection margin (`heal.detect_read`'s
+#: `SETTLE_SECONDS`, C3334) and this reader's overlap (`OVERLAP_SECONDS`, C3203).
+ARRIVAL_PAST = (10, OVERLAP_SECONDS)
+
+
+def arrival(was, gaps: list, now: float) -> dict:
+    """How late lines reach Loki (C3203, C3334: both margins were set unmeasured): over every
+    read since ``since``, each line a read returned for the FIRST time, its gap from its own
+    time (the collector's receive time) to that read. ``{"since", "lines", "max_gap_s",
+    "max_line_at", "past": {"10": n, "60": n}}``, carried from the previous value; *gaps* are
+    this read's ``(gap seconds, the line's time)``. A gap includes the reader's own interval
+    (`INTERVAL_SECONDS`) and the read's time, so a line on time shows at most about 5 s; one
+    past a margin is a line that reached Loki after a read that asked its moment had passed.
+    The first read (no previous value) measures nothing: its window is the past, not arrival."""
+    was = dict(was or {})
+    out = {"since": was.get("since") or _iso(now), "lines": int(was.get("lines") or 0),
+           "max_gap_s": float(was.get("max_gap_s") or 0.0),
+           "max_line_at": was.get("max_line_at") or "",
+           "past": {str(s): int((was.get("past") or {}).get(str(s)) or 0) for s in ARRIVAL_PAST}}
+    for gap, at in gaps:
+        out["lines"] += 1
+        if gap > out["max_gap_s"]:
+            out["max_gap_s"], out["max_line_at"] = round(gap, 1), at
+        for s in ARRIVAL_PAST:
+            if gap > s:
+                out["past"][str(s)] += 1
+    return out
 
 
 def changed(previous, value) -> bool:
