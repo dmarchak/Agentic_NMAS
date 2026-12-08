@@ -140,8 +140,11 @@ def test_historys_timeline_listens_for_every_key_a_delivery_announces():
         trigger = re.search(r'id="hist-timeline".*?hx-trigger="([^"]+)"', fh.read(), re.S).group(1)
     keys = set(invalidation.ANNOUNCERS["notify"]) | set(delivery.ANNOUNCE_KEYS)
     assert keys and "notifications" in keys
+    # C2406: the timeline hears `history`, which a delivery's announcement carries beside its
+    # own keys (`invalidation.with_history`).
+    assert "nmas:history from:body" in trigger
     for key in sorted(keys):
-        assert f"nmas:{key} from:body" in trigger, key
+        assert "history" in invalidation.with_history([key], "notify"), key
 
 
 # ── The relay ─────────────────────────────────────────────────────────────────────────────

@@ -176,7 +176,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_device_deploy_v2.py::TestTheCard::test_the_program_the_dangerous_line_the_residue_and_no_confirm_yet",
     "tests/test_device_deploy_v2.py::TestTheWalksRemoval::test_the_regions_the_why_decides_are_drawn_for_the_page_to_draw_again",
     "tests/test_device_deploy_v2.py::TestTheWalksRemoval::test_ticked_without_its_why_offers_no_deploy_and_names_the_line",
-    "tests/test_device_history_v2.py::TestTheTab::test_the_tab_is_built_and_the_fragment_strict",
     "tests/test_device_history_v2.py::TestTheTimeline::test_a_cut_timeline_says_where",
     "tests/test_device_history_v2.py::TestTheTimeline::test_a_failed_deploy_is_drawn_as_one",
     "tests/test_device_history_v2.py::TestTheTimeline::test_a_long_note_expands_under_its_row_and_never_widens_the_summary",

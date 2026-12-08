@@ -225,7 +225,7 @@ class TestThePage:
     def test_the_timeline_fragment_redraws_alone(self, client):
         html = client.get("/v2/history/timeline?since=&kind=commits").get_data(as_text=True)
         assert html.lstrip().startswith('<section class="card hist-timeline"')
-        assert "nmas:goldens from:body" in html and "Saved config recorded" in html
+        assert "nmas:history from:body" in html and "Saved config recorded" in html
 
     def test_the_commit_fragment_is_masked(self, client, repo):
         sha = next(e["sha"] for e in _timeline(repo)["events"]
@@ -396,8 +396,13 @@ def test_a_self_healing_decision_redraws_history():
     from modules import invalidation as I
     assert "heal_decisions" in I.ANNOUNCERS["heal-decide"]
     assert "heal_decisions" in I.DECLARED["heal_proposal_v2.mark"]
+    # C2406: both timelines hear `history`, which the decision's announcement and the mark's
+    # route write carry beside `heal_decisions` (`invalidation.with_history`).
+    assert "history" in I.with_history(I.ANNOUNCERS["heal-decide"], "heal-decide")
+    assert "history" in I.with_history(I.DECLARED["heal_proposal_v2.mark"],
+                                       "heal_proposal_v2.mark")
     for path in ("templates/v2/_history_timeline.html", "templates/v2/_history.html"):
         text = open(path, encoding="utf-8").read()
         heard = re.findall(r"nmas:(\w+) from:body", re.search(r'hx-trigger="([^"]*)"',
                                                                 text).group(1))
-        assert "heal_decisions" in heard, (path, heard)
+        assert heard == ["history"], (path, heard)

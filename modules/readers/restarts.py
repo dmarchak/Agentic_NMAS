@@ -170,6 +170,11 @@ def read(previous=None, clock=time.time, source=None, devices=None, reason=None)
             rows.append(row)
             new.append(row)
             log.warning("restarts: %s", R.words(row))
+    if new:
+        # C2406: the rows this read recorded are History's (its restarts source); a reader's
+        # own announcement is its value's, never a record's (`invalidation.with_history`).
+        from modules import invalidation
+        invalidation.announce_history(RECORD_ANNOUNCER)
     # Each managed device's newest sample, kept for the next read; a device not scraped now
     # keeps the one from before its gap, which is what the fall is measured against.
     keep = {h: list(pt) for h, pt in kept.items() if h in managed}
@@ -181,6 +186,10 @@ def read(previous=None, clock=time.time, source=None, devices=None, reason=None)
     return {"configured": True, "last_read_at": _iso(now), "window": window, "cut": cut,
             "new": new, "recent_unplanned": recent, "unmanaged": sorted(set(unmanaged)),
             "devices": len(managed), "latest": keep}
+
+
+#: Who tells History's open pages of a restart this reader recorded (C2406).
+RECORD_ANNOUNCER = "restarts-record"
 
 
 READER = reader_job.register(reader_job.Reader(

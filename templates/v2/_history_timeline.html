@@ -5,7 +5,11 @@
     15.14 part B: the page starts at the address's place (`before`, Load more's cursor, or
     `on`, a day jumped to); Load more at the foot appends the next rows in place
     (`page_only`: the rows and the next foot alone) and pushes the page's address with the
-    new place; `call` shows one AI call, opened (a feature's link to its row). -#}
+    new place; `call` shows one AI call, opened (a feature's link to its row).
+    C2406: it reads again on `history`, which every write landing a record in one of its
+    sources sends (`invalidation.with_history`), never on a reader's timer; a burst of writes
+    is one read, 2 s after the last (`attention_store.DEBOUNCE_S`, a heal's steps measured
+    within a second of each other; htmx keeps one delay per element). -#}
 {#- Every filter its addresses keep, the route's one list (`_history_filters`' `keep`). -#}
 {%- set keep = dict(f.keep or []) -%}
 {%- set more_url = url_for('v2.history_timeline_more', before=h.next, **keep) if h.next else '' -%}
@@ -15,7 +19,7 @@
 {%- else %}
 <section class="card hist-timeline" id="hist-timeline"
          hx-get="{{ url_for('v2.history_timeline', before=f.before or None, call=f.call or None, **keep) }}"
-         hx-trigger="nmas:goldens from:body, nmas:heal_decisions from:body, nmas:deploy_job from:body, nmas:restarts from:body, nmas:fault_drills from:body, nmas:acknowledgements from:body, nmas:rotation from:body, nmas:device_state from:body, nmas:inventory from:body, nmas:reveals from:body, nmas:netbox from:body, nmas:ai_calls from:body, nmas:notifications from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:history from:body delay:2s" hx-swap="outerHTML">
   {%- if f.error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>Not applied: {{ f.error }}.</p></div>
   {%- endif %}

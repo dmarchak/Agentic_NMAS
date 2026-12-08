@@ -70,6 +70,14 @@ def store_subscriptions() -> set:
             and k in attention.ATTENTION_KEYS}
 
 
+def history_subscriptions() -> set:
+    """C2406: the keys History's sources' writers announce (`history_sources.ANNOUNCED`),
+    heard by History's timelines through `history`, which a write announced under any of them
+    carries beside them (`invalidation.with_history`), while a page subscribes to it."""
+    pages = {k for k, _, _, _ in shipped_subscriptions()}
+    return set(I.history_keys()) if I.HISTORY_KEY in pages else set()
+
+
 def _defined(name: str) -> bool:
     """Defined in a component (the same population `shipped_subscriptions` scans)."""
     pat = re.compile(r"(?:^|\s)(?:async\s+)?function\s+%s\s*\(" % re.escape(name), re.M)
@@ -248,8 +256,10 @@ class TestSubscriptions:
     def test_every_declared_key_has_a_subscriber_or_a_reason(self):
         """A subscriber is a page's panel (the shipped scripts) or, since C3166, Needs
         attention's background store, which hears a key on the server and recomputes what it
-        moves (`store_subscriptions`)."""
-        subscribed = {k for k, _, _, _ in shipped_subscriptions()} | store_subscriptions()
+        moves (`store_subscriptions`), or, since C2406, History's timelines through `history`
+        (`history_subscriptions`)."""
+        subscribed = ({k for k, _, _, _ in shipped_subscriptions()} | store_subscriptions()
+                      | history_subscriptions())
         orphans = sorted(I.keys_in_use() - subscribed - set(NOT_YET_SUBSCRIBED))
         assert orphans == [], (
             f"declared and subscribed to by nothing: {orphans}. Subscribe a "

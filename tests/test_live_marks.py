@@ -134,11 +134,17 @@ def _keys(b):
 
 
 def _refresh(b):
-    b.js("window.__settled = 0; document.addEventListener('htmx:afterSettle', function () {"
-         " window.__settled++; }); return 1")
-    for key in _keys(b):
+    # C2406: History's timeline hears `history` debounced 2 s, so another region settles first;
+    # the refresh is done once a region hearing `history` has settled too.
+    b.js("window.__settled = 0; window.__historySettled = 0;"
+         " document.addEventListener('htmx:afterSettle', function (e) { window.__settled++;"
+         " var t = e.target; if (t && t.closest && t.closest('[hx-trigger*=\"nmas:history\"]'))"
+         " window.__historySettled++; }); return 1")
+    keys = _keys(b)
+    for key in keys:
         b.js("htmx.trigger(document.body, 'nmas:' + arguments[0]); return 1", key)
-    b.wait_for(f"return window.__settled > 0 && {SETTLED}", 20)
+    history = "window.__historySettled > 0 && " if "history" in keys else ""
+    b.wait_for(f"return window.__settled > 0 && {history}{SETTLED}", 20)
     b.wait_for(f"return {SETTLED}", 20)
 
 

@@ -57,6 +57,9 @@ class Nothing(NamedTuple):
 #: The data keys. A key names what changed, never where it is drawn.
 VOCABULARY = {
     "inventory": "the devices in a list: rows, counts, online state",
+    "history": "a record landed in one of History's sources (a write announced under a key "
+               "`history_sources.ANNOUNCED` names, never a reader's re-read): its timeline "
+               "reads again (C2406)",
     "lists": "the set of device lists",
     "active_list": "which list the page shows; everything on it",
     "goldens": "golden configs and their history",
@@ -811,11 +814,36 @@ def ghost_declarations(app) -> list:
 
 def keys_in_use() -> set:
     """Keys a route declares or a reader job announces (C58): both are
-    senders, and a panel subscribed to either hears it."""
+    senders, and a panel subscribed to either hears it. `HISTORY_KEY` is sent with any write
+    that meets History's sources (`with_history`)."""
     from modules import reader_job
     return ({k for v in DECLARED.values() if not isinstance(v, Nothing) for k in v}
             | {k for r in reader_job.readers() for k in r.invalidates}
-            | {k for keys in ANNOUNCERS.values() for k in keys})
+            | {k for keys in ANNOUNCERS.values() for k in keys} | {HISTORY_KEY})
+
+
+#: The key every open History page listens for (C2406): sent beside a write's own keys when
+#: they meet a History source's (`history_sources.ANNOUNCED`).
+HISTORY_KEY = "history"
+
+
+def history_keys() -> frozenset:
+    """Every key a History source's writers announce (`history_sources.ANNOUNCED`)."""
+    from modules import history_sources
+    return frozenset(k for keys in history_sources.ANNOUNCED.values() for k in keys)
+
+
+def with_history(keys, by: str) -> list:
+    """*keys* as a write announces them: with `HISTORY_KEY` beside them when they meet a
+    History source's keys and *by* is no reader's re-read (`READER_BY`: a reader's run
+    announces its value, not a record; one that records a row announces that row as a writer,
+    e.g. `restarts.RECORD_ANNOUNCER`), so an open History page reads again once per write, never
+    on a reader's timer."""
+    keys = list(keys)
+    if HISTORY_KEY not in keys and not str(by).startswith(READER_BY) \
+            and set(keys) & history_keys():
+        keys.append(HISTORY_KEY)
+    return keys
 
 
 def keys_for(endpoint: str) -> tuple:
@@ -915,7 +943,9 @@ def announce(keys, by: str, ok: bool = True) -> dict:
     changed it. Raises when it cannot: the caller counts it (a reader counts
     a failed announcement and keeps its value), and nothing pretends it was
     heard. The message carries key NAMES only, never data, because it goes
-    to every connection."""
+    to every connection. A write's keys meeting History's carry `HISTORY_KEY` too
+    (`with_history`): a message to pages only, so the store and the readers woken hear the
+    data keys alone."""
     keys = list(keys)
     unknown = [k for k in keys if k not in VOCABULARY]
     if not keys or unknown:
@@ -923,12 +953,9 @@ def announce(keys, by: str, ok: bool = True) -> dict:
     if _emitter is None:
         raise RuntimeError("no emitter: announcements need the app's socket, and this process "
                            "has none")
-    msg = {"keys": keys, "by": by, "ok": bool(ok),
-           "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     # Counted, and handed to Needs attention's store, before it is sent (C3166).
     _changed(keys, by)
-    _emitter(ANNOUNCE_EVENT, msg)
-    _last.update(server_last_announce_at=msg["at"], server_last_announce_keys=keys)
+    msg = _emit(with_history(keys, by), by, ok)
     # C539: a job that changed a store re-reads, at once, each reader that reports on it, so a
     # Needs attention row it resolved clears for every viewer. A READER's own announcement
     # wakes nothing: it changed no store, and some readers announce keys the wake table holds
@@ -937,6 +964,35 @@ def announce(keys, by: str, ok: bool = True) -> dict:
         from modules import reader_wakes
         reader_wakes.wake(keys, by)
     return msg
+
+
+def _emit(keys: list, by: str, ok: bool = True) -> dict:
+    """The one send of an announcement to every open page (`announce`, `announce_history`):
+    the message, kept as this process's last (`last_emits`)."""
+    if _emitter is None:
+        raise RuntimeError("no emitter: announcements need the app's socket, and this process "
+                           "has none")
+    msg = {"keys": list(keys), "by": by, "ok": bool(ok),
+           "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    _emitter(ANNOUNCE_EVENT, msg)
+    _last.update(server_last_announce_at=msg["at"], server_last_announce_keys=msg["keys"])
+    return msg
+
+
+def announce_history(by: str) -> bool:
+    """Tell every open History page that a record landed, *by* the write that landed it (a
+    route's, whose own keys reached only the page that posted; a reader's recorded row):
+    whether it was sent. A message to pages only: it changes no store, so it marks and wakes
+    nothing. A process with no socket (a test, a script) has nobody to tell; any other
+    failure is logged, and History shows the row when it is next drawn."""
+    try:
+        _emit([HISTORY_KEY], by)
+        return True
+    except RuntimeError:
+        return False
+    except Exception as exc:                            # noqa: BLE001 (the write stands)
+        log.warning("invalidation: History's record from %s was not announced: %s", by, exc)
+        return False
 
 
 def install(app) -> None:
@@ -972,6 +1028,10 @@ def install(app) -> None:
         # C539: the readers whose answer this route's write changes are read again at once.
         from modules import reader_wakes
         reader_wakes.wake(keys, request.endpoint or "")
+        # C2406: the header reaches only the page that posted; a write that lands a History
+        # record is told to every open History page.
+        if HISTORY_KEY in with_history(keys, request.endpoint or ""):
+            announce_history(request.endpoint or "")
         if response.mimetype == "application/json" and not response.direct_passthrough:
             try:
                 body = json.loads(response.get_data(as_text=True))

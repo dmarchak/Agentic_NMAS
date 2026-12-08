@@ -157,9 +157,14 @@ class TestTheTab:
         # inventory: a device marked drained or cleared (modules/drained.py); + reveals: a
         # log line of the device revealed (C818); + fault_drills: a fault drill declared on
         # the device is a History row (C3142); + heal_decisions: a pass's self-healing
-        # decisions are History rows (C2851).
-        assert keys == ["goldens", "heal_decisions", "deploy_job", "restarts", "fault_drills",
-                        "acknowledgements", "rotation", "device_state", "inventory", "reveals"]
+        # decisions are History rows (C2851). C2406: it hears `history` alone, which a write
+        # under each of those keys carries, so each still redraws it, a reader's timer never.
+        from modules import invalidation
+        assert keys == ["history"]
+        for key in ("goldens", "heal_decisions", "deploy_job", "restarts", "fault_drills",
+                    "acknowledgements", "rotation", "device_state", "inventory", "reveals"):
+            assert "history" in invalidation.with_history([key], "a write"), key
+            assert "history" not in invalidation.with_history([key], "reader:a-reader"), key
 
 
 HEAD = re.compile(r'<div class="hist-head"[^>]*>(.*?)</div>', re.S)

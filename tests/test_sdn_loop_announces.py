@@ -47,7 +47,9 @@ def test_a_new_detection_announces_alerts_and_sdn_as_the_loop_s_job(heard):
     out = _pass(_with_changed(observed(fired=["k1"]), True))
     assert out["ok"] and out["proposed"]
     (msg,) = heard
-    assert msg["keys"] == ["alerts", "sdn", "ai_calls"] and msg["by"] == "job:sdn-loop-default"
+    # C2406: a write's announcement carries `history` beside its keys (an AI call recorded).
+    assert msg["keys"] == ["alerts", "sdn", "ai_calls", "history"]
+    assert msg["by"] == "job:sdn-loop-default"
     assert out["announced"] == {"keys": ["alerts", "sdn", "ai_calls"], "ok": True, "error": ""}
 
 
@@ -56,14 +58,14 @@ def test_a_classify_is_announced_as_ai_calls(heard):
     with it: the top bar's AI chip's key."""
     out = _pass(_with_changed(observed(fired=["k1"]), False))
     assert [line["step"] for line in out["lines"]].count("classify") == 1, out["lines"]
-    assert [m["keys"] for m in heard] == [["sdn", "ai_calls"]]
+    assert [m["keys"] for m in heard] == [["sdn", "ai_calls", "history"]]
 
 
 def test_a_detection_resolving_with_its_response_awaiting_announces_both(heard):
     _pass(_with_changed(observed(fired=["k1"]), True))
     heard.clear()
     out = _pass(_with_changed(observed(resolved=["k1"], detections=[]), True), T0 + 20)
-    assert out["inactive"] and [m["keys"] for m in heard] == [["alerts", "sdn"]]
+    assert out["inactive"] and [m["keys"] for m in heard] == [["alerts", "sdn", "history"]]
 
 
 def test_a_detection_firing_again_while_awaiting_announces_sdn_alone(heard):
@@ -72,7 +74,7 @@ def test_a_detection_firing_again_while_awaiting_announces_sdn_alone(heard):
     out = _pass(_with_changed(observed(fired=["k1"]), False), T0 + 10)
     # Fired again: the response is marked active again, which the page shows: announced.
     assert out["fired"] == ["k1"] and not out["proposed"]
-    assert [m["keys"] for m in heard] == [["sdn"]]
+    assert [m["keys"] for m in heard] == [["sdn", "history"]]
 
 
 def test_a_pass_that_only_logged_announces_nothing(heard):

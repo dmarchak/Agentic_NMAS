@@ -68,14 +68,17 @@ class TestEveryTemplateCommitAnnounces:
 
     def test_an_approval_announces_templates(self, tl, heard):
         _approve_elsewhere(tl)
-        assert {"keys": ["templates"], "by": "template-library"}.items() <= heard[-1].items()
+        # C2406: the commit's announcement carries `history` (a History source's record), and
+        # the route's write tells every open History page after it.
+        assert [(m["keys"], m["by"]) for m in heard][-2:] == [
+            (["templates", "history"], "template-library"), (["history"], "templates_v2.approve")]
 
     def test_a_revocation_announces_templates(self, tl, heard):
         _approve_elsewhere(tl)
         heard.clear()
         tl["client"].post("/v2/templates/revoke", data={"list": "Lab", "path": REL,
                                                         "reason": "a reason in its shape"})
-        assert [m["keys"] for m in heard] == [["templates"]]
+        assert [m["keys"] for m in heard] == [["templates", "history"], ["history"]]  # C2406
 
     def test_a_commit_that_fails_announces_nothing(self, monkeypatch, heard):
         from modules.nsot import repo

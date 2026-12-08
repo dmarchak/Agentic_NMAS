@@ -8,7 +8,8 @@
     B): the reader filters before its newest-N cut, and the choice is in the address.
     15.14 part B: the newest 50, Load more at the foot appending the next 50 in place
     (`page_only`: the rows and the next foot alone) and pushing the device page's address with
-    the new place (`before`); Jump to starts at the end of a day (`on`). -#}
+    the new place (`before`); Jump to starts at the end of a day (`on`). It reads again on
+    `history`, as History's own timeline does (C2406, `_history_timeline.html`). -#}
 {%- set kind_words = (quick_kinds | selectattr(0, 'in', kinds) | map(attribute=1) | list) if kinds else [] -%}
 {%- set more_url = url_for('device_v2.history_more', name=device.hostname, kind=kinds or None, on=on or None, before=h.next) if h.next else '' -%}
 {%- set page_url = url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None, on=on or None, before=h.next) if h.next else '' -%}
@@ -16,7 +17,7 @@
 {{ timeline_page(h, here=device.hostname, more_url=more_url, page_url=page_url, appended=True) }}
 {%- else %}
 <section class="card history" id="history" hx-get="{{ url_for('device_v2.history', name=device.hostname, kind=kinds or None, on=on or None, before=before or None) }}"
-         hx-trigger="nmas:goldens from:body, nmas:heal_decisions from:body, nmas:deploy_job from:body, nmas:restarts from:body, nmas:fault_drills from:body, nmas:acknowledgements from:body, nmas:rotation from:body, nmas:device_state from:body, nmas:inventory from:body, nmas:reveals from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:history from:body delay:2s" hx-swap="outerHTML">
 {{ activity_views(device, 'history') }}
 {#- C's sentence (Stage 5 step 6): what happened last, the newest record the rows below hold
     (never a count: the rows are a page of the newest 50). -#}

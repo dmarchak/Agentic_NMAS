@@ -3371,6 +3371,41 @@ SOURCES = {
     "read_account_probes": read_account_probes,
 }
 
+#: The keys each source's writers announce when they record a row in it (C2406, a survey of
+#: each store's writers' declared and announced keys, 2026-12-08): a write announced under one
+#: of them (a job's, a route's, never a reader's re-read) also tells every open History page
+#: that a record landed (`invalidation.HISTORY_KEY`). Every source is here or in `SILENT`.
+ANNOUNCED = {
+    "golden": ("goldens",), "intent": ("intent", "remote"), "measured": ("goldens", "baselines"),
+    "commits": ("templates", "nsot_export", "remote"), "decisions": ("baselines", "goldens"),
+    "receipts": ("deploy_job", "restore_intent", "rolled_back"), "restarts": ("restarts",),
+    "restart_windows": ("restarts",), "fault_drills": ("fault_drills",),
+    # A persist's route declares `device_state` alone (`device_v2.persist_confirm`).
+    "rotation": ("rotation", "device_state"), "retries": ("rolled_back",),
+    "onboarding": ("inventory", "pending"), "acknowledgements": ("acknowledgements",),
+    "breakglass": ("breakglass",), "approvals": ("approvals",), "updates": ("app_version",),
+    "host_steps": ("app_version",), "show_commands": ("reads",), "privileged": ("privileged",),
+    "reloads": ("reload",), "console_ztp": ("console_ztp",),
+    "credential_profiles": ("credentials",), "topology_expected": ("topology",),
+    "topology_layout": ("topology",), "saved_views": ("saved_views",),
+    "saved_fixes": ("saved_plans",), "reveals": ("reveals",), "host_keys": ("host_keys",),
+    "netbox": ("netbox",), "grafana_writes": ("restarts", "alerts"), "ai_calls": ("ai_calls",),
+    "installation_settings": ("settings",), "sdn_operations": ("sdn",),
+    "sdn_collections": ("sdn",), "controller_deploys": ("controller_deploy",),
+    "alert_rule_changes": ("alerts",), "secret_values": ("credentials",),
+    "notifications": ("notifications",), "heal": ("heal_decisions",),
+    "diagnoses": ("diagnosis",), "ai_reads": ("ai_calls",), "ai_missing": ("ai_calls",),
+    "read_account_probes": ("read_account_probe",),
+}
+#: The sources whose writers announce nothing yet (C2406's survey): History shows their rows
+#: when it is next drawn, or when another source's write redraws it.
+SILENT = {
+    "interrupted": "an operation found interrupted when a device is next acquired",
+    "heartbeat_windows": "the heartbeat windows' Apply",
+    "page_stalls": "a page's stall capture",
+    "reader_restarts": "the reader supervisor's restart",
+}
+
 #: The kind filter (board D): each a group of event kinds, in the board's four headings.
 KIND_GROUPS = (
     ("The repository", (("golden", "Saved configs", ("golden",)),

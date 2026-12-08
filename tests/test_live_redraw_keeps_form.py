@@ -258,7 +258,7 @@ def test_a_history_row_a_person_opened_stays_open(served):  # noqa: F811
     key = b.js("var d = document.querySelector('#history details.hist-row'); d.open = true;"
                "return d.getAttribute('data-keep')")
     assert key
-    _redraw_and_wait(b, "history", "goldens")
+    _redraw_and_wait(b, "history", "history")
     assert b.js("var d = document.querySelector('#history details[data-keep=\"' + arguments[0]"
                 " + '\"]'); return !!d && d.open", key)
 

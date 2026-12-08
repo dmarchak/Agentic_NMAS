@@ -731,8 +731,11 @@ class TestTheShippedScripts:
                                                     "/v2/dhcp?list=Lab",
                                                     "/v2/onboard/discovered?list=Lab",
                                                     "/v2/history?tab=query&list=Lab",
-                                                    # History's timeline (C818's reveals).
+                                                    # History's timeline (`history`, C2406).
                                                     "/v2/history?list=Lab",
+                                                    # The device's NetBox tab (`netbox`, heard
+                                                    # on History's timeline until C2406).
+                                                    "/v2/device/r3/netbox",
                                                     # Heard there since Needs attention's list
                                                     # hears its store's key alone (C3166):
                                                     # History › Baselines (baselines), the
@@ -854,7 +857,10 @@ class TestTheShippedScripts:
         # when the fleet-charts reader stores a new answer; heard above).
         # +1 2026-12-05: activity_days (the UX fork's step 12b: Activity's bars redraw when the
         # activity-days reader stores a new count; heard above).
-        assert len(keys) == 63
+        # +1 -2 2026-12-08: history (C2406: History's timelines read again on it, sent beside
+        # any write landing one of their records), and reveals and heal_decisions, heard by
+        # those timelines alone, which now hear `history` in their place.
+        assert len(keys) == 62
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

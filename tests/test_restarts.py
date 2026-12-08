@@ -122,6 +122,21 @@ class TestTheReader:
         assert _read(previous=v)["new"] == [], "the same restart was recorded twice"
         assert len(events("s3")["rows"]) == 1
 
+    def test_a_restart_it_records_is_told_to_history_and_a_read_recording_none_is_not(
+            self, store, monkeypatch):
+        """C2406: the rows this reader records are History's, so it tells every open History
+        page once per read that recorded one; its own announcement every minute is its value's,
+        never a record's, and carries no `history`."""
+        from modules import invalidation
+        sent = []
+        monkeypatch.setattr(invalidation, "_emitter", lambda event, msg: sent.append(msg))
+        v = _read()
+        assert [m["keys"] for m in sent] == [["history"]]
+        assert sent[0]["by"] == "restarts-record"
+        sent.clear()
+        _read(previous=v)
+        assert sent == [], "a read that recorded nothing told History"
+
     def test_a_planned_window_makes_it_planned(self, store):
         from modules.restarts import record_planned
         boot, _seen = _expected_boot()

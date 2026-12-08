@@ -640,7 +640,7 @@ def test_history_keeps_the_reader_s_place_through_a_refresh(served, history_rows
     b.js(SHOWN)
     history_rows["events"][20] = _event(40, what="Record 40, amended")
     history_rows["events"][0:0] = [_event(70), _event(69)]
-    _fire(b, "goldens")
+    _fire(b, "history")
     y = b.settled_place()
     after = b.js("return {open: document.getElementById('ev-30').open,"
                  " same: document.getElementById('hist-timeline') === window.__region,"

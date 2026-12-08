@@ -233,7 +233,7 @@ class TestByBehaviour:
         monkeypatch.setattr(invalidation, "_emitter", lambda event, msg: heard.append(msg))
         monkeypatch.setattr("modules.reader_wakes.wake", lambda keys, by: None)
         invalidation.announce(["privileged", "drift"], by="telemetry re-subscribe")
-        assert heard and heard[0]["keys"] == ["privileged", "drift"]
+        assert heard and heard[0]["keys"] == ["privileged", "drift", "history"]  # C2406
         r, html = page(web, iid)
         assert 'data-state="stopped"' in section_of(html)
         assert calls == [], "a page drawn or an announcement never re-plans"

@@ -107,10 +107,10 @@ class TestTheServerView:
         monkeypatch.setattr(invalidation, "_emitter", lambda e, m: sent.append(e))
         monkeypatch.setattr(invalidation, "_last", dict(invalidation._last))
         monkeypatch.setattr("modules.reader_wakes.wake", lambda keys, by: None)
-        invalidation.announce(["sdn"], "test")
+        invalidation.announce(["reachability"], "test")
         invalidation.heartbeat_loop(lambda s: None, beats=1)
         view = SC.server_view("", None)
-        assert view["server_last_announce_keys"] == ["sdn"]
+        assert view["server_last_announce_keys"] == ["reachability"]
         assert view["server_last_announce_at"] and view["server_last_heartbeat_at"]
 
 
