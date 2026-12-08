@@ -1421,7 +1421,8 @@ def _stated(out: dict, found: dict) -> dict:
 
     out["page_state"] = incident_page.status(found.get("incident"), found.get("entry") or {},
                                              found.get("decisions") or [],
-                                             out["state"])["state"]
+                                             incident_page.fixit_state(
+                                                 out["state"], out.get("proposal")))["state"]
     out["card"] = card_of(out, found)
     return out
 

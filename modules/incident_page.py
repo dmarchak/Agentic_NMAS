@@ -113,6 +113,8 @@ RESOLVED = ("fixed", "cleared", "cancelled")
 #: for, each with why the page then needs a person (`status`); and those in which a fix a
 #: person approved is under way or passed, so nobody is needed now.
 FIXIT_WAITS = {"stopped": "attempt_stopped", "proposed": "fix_proposed",
+               # C4502: the AI answered and named no fix to run (`fixit_state`).
+               "answered": "ai_answered",
                "cancelled": "troubleshooting_cancelled", "handed_over": "handed_over",
                # R1 (2026-11-14): a denied proposal, and an investigation a cap stopped.
                "denied": "proposal_denied", "capped": "ai_capped"}
@@ -655,6 +657,17 @@ def state_of(incident, entry: dict, decisions: list) -> str:
         # last thing recorded is a decision that leaves it to a person.
         return "needs_person"
     return "cleared"
+
+
+def fixit_state(state: str, plan) -> str:
+    """The troubleshooting state `status` is asked with: the section's *state*, except a
+    ``proposed`` with no *plan* to approve (the section's ``proposal``), which is ``answered``
+    (C4502). Every AI answer is kept as a proposal line, a "no fix", a gap or "the evidence
+    cannot say" too, and the section calls each ``proposed``; read as one, the page said "a fix
+    is proposed. It runs only when a person approves it" with nothing to approve (two switches'
+    incidents, 2026-12-08). The ONE place this is decided, for the page, the Incidents list,
+    the section's own page state and the heal notice."""
+    return "answered" if state == "proposed" and not plan else (state or "")
 
 
 def status(incident, entry: dict, decisions: list, fixit: str = "") -> dict:
@@ -1328,6 +1341,10 @@ def _todo(st: dict, device: str, tl: dict, fixit: dict, item: dict) -> dict:
         "attempt_stopped": f"It needs a person: attempt {n} did not fix it.",
         "fix_proposed": "It needs a person: a fix is proposed. It runs only when a person "
                         "approves it.",
+        # C4502: nothing to approve, so never "a fix is proposed"; and how it clears.
+        "ai_answered": "It needs a person: the AI named no fix to run, and says what it found "
+                       "under AI troubleshooting. Ask it again or hand it over. If nothing is "
+                       "broken, the incident closes once its symptom stops.",
         "troubleshooting_cancelled": "It needs a person: troubleshooting was cancelled, and "
                                      "the incident stays open.",
         "proposal_denied": "It needs a person: the proposal was denied and nothing ran. Ask "
@@ -1577,7 +1594,8 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     # C3862: a heal act running on it is Mercury working (`fix_running`), as the section says
     # it; asked here too for a section drawn without its record (no device identity known).
     heal = {} if resolved or fixit.get("working") else fix_running(network, found)
-    st = working_status(status(found["incident"], entry, decisions, fixit["state"]),
+    st = working_status(status(found["incident"], entry, decisions,
+                               fixit_state(fixit["state"], fixit.get("proposal"))),
                         fixit.get("working") or heal.get("words"), resolved)
     state = st["state"]
     lap(laps, "heal running and status")

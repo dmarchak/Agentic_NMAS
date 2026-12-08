@@ -103,6 +103,31 @@ def test_an_answer_with_no_plan_is_never_said_as_one_to_approve(ai):  # noqa: F8
     assert row["bluf"]["fix"].get("kind") != "approve", row["bluf"]["fix"]
 
 
+def test_an_answer_with_no_plan_is_never_said_as_a_fix_proposed_on_its_page(ai):  # noqa: F811
+    """C4502 (the operator, 2026-12-08, s2's and s1's incidents): an AI answer with no plan
+    drew the page's Next as "It needs a person: a fix is proposed. It runs only when a person
+    approves it." with nothing to approve. Its page says the AI named no fix to run, what to
+    do, and how it clears."""
+    from modules import incident_page
+    iid = stopped(ai)
+    calls.record({"id": "ai-0000000000000a04", "feature": "fixit_troubleshoot", "verdict": "ok",
+                  "prompt": "fixit_troubleshoot.v13", "cost_usd": 0.03,
+                  "subject": {"kind": "heal_incident", "id": iid, "devices": ["r2"]}})
+    F.record_proposal(incident(iid), "ai", words="The AI named no fix: a transient message; "
+                      "nothing is broken.", calls=["ai-0000000000000a04"],
+                      prompt="fixit_troubleshoot.v13",
+                      shown={"rationale": "a transient message; nothing is broken.",
+                             "hypotheses": []})
+    model = incident_page.page(NET, iid)
+    assert model["state"] == "needs_person", model["state"]
+    words = model["todo"]["words"]
+    assert "a fix is proposed" not in words, words
+    assert words.startswith("It needs a person: the AI named no fix to run"), words
+    assert "closes once its symptom stops" in words, words
+    _r, html = page(ai.client, iid)
+    assert "a fix is proposed. It runs only" not in html.replace("&#39;", "'")
+
+
 def test_during_a_new_investigation_the_previous_answer_is_labelled(ai):  # noqa: F811
     iid = stopped(ai)
     calls.record({"id": "ai-0000000000000a02", "feature": "fixit_troubleshoot", "verdict": "ok",

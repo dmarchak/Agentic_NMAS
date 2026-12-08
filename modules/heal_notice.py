@@ -1265,7 +1265,8 @@ def bottom_line(network: str, entry: dict, incident: dict) -> dict:
         # The page's ONE state governs (`incident_page.with_item`): a page that needs nobody
         # offers no next action, so neither does its message.
         if not incident_page.status(found["incident"], found["entry"], found["decisions"],
-                                    view.get("state") or "")["needs"]:
+                                    incident_page.fixit_state(view.get("state") or "",
+                                                              view.get("proposal")))["needs"]:
             fix = {}
     except Exception as exc:                          # noqa: BLE001 (said; the table's next)
         log.warning("heal notice: %s's incident %s: its page's next action could not be read "

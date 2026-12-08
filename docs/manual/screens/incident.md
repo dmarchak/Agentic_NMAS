@@ -54,7 +54,9 @@ then its story: its facts, then sections that open, each one line until opened.
   stages, Detected, Self-heal tried, Diagnosing, Fix proposed, Approved, Applying, Verifying and
   Healed, run down, each with the time its own record gives. The stage the incident is at now is
   marked; one it skipped (a self-heal that needed no AI skips Diagnosing, Fix proposed and
-  Approved) is drawn faint, and a failed verify is drawn red, never Healed. While a saved fix
+  Approved) is drawn faint, and a failed verify is drawn red, never Healed. An AI answer that
+  names no fix (nothing is broken, a gap, or the evidence cannot say) ends Diagnosing and
+  reaches neither Fix proposed nor Approved. While a saved fix
   runs, the Timeline moves with its steps: Applying is the stage now, then Verifying once its
   verify starts, each saying the run's current step.
 - **AI call:** its line is the model, the number of calls and the latency; opened, its model,
@@ -313,6 +315,11 @@ out from the incident's own records and from what was tried in Fixing it:
 | Open | Mercury is still reading the device, or its fix is running | Nothing yet |
 | Open | a fix a person approved is running, or passed its verify | Nothing yet, or Nothing now: the incident closes when its symptom clears |
 | Needs a person | every other case: a decision only a person can act on, a proposed fix, a failed verify, a fix that stopped without fixing it, a lost telemetry stream | It needs a person, why, and the one action above; where its fix's own stage failed, the stage under What Mercury has done says why, once, and this line links to it ("Why: the stage that failed") |
+
+An answer from the AI that names no fix to run is never said as a fix proposed: the page says
+"It needs a person: the AI named no fix to run", points to what the AI found under AI
+troubleshooting, offers Ask the AI again and Hand over…, and says that if nothing is broken the
+incident closes once its symptom stops.
 
 So a page never says "No person needed" or "Mercury is working on it" in one place and
 "Stopped: nothing more runs unless you choose" in another.

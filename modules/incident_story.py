@@ -94,13 +94,16 @@ def lifecycle(model: dict, lines: list) -> list:
     """The eight nodes (`STAGES`) for *model* and its record's *lines*."""
     cells = _cells(model)
     start = _first(lines, lambda l: "start" in l)
-    proposal = _newest(lines, lambda l: "proposal" in l)
+    answered = _newest(lines, lambda l: "proposal" in l)
+    # C4502: every AI answer is kept as a proposal line; only one naming an operation is a fix
+    # proposed, so an answer with no fix never draws Fix proposed done and Approved "now".
+    proposal = answered if answered.get("operation") else {}
     approve = _newest(lines, lambda l: l.get("choice") == "approve")
     steps = _run_steps(model)
     verify = next((s for s in steps if "verify" in str(s.get("key") or "")), {})
     detected, decided = cells.get("Detected") or {}, cells.get("Decided") or {}
     fixed, verified = cells.get("Fixed") or {}, cells.get("Verified") or {}
-    ai = bool(start or proposal)
+    ai = bool(start or answered)
     failed = verified.get("state") == "failed" or fixed.get("state") == "failed"
     nodes = [
         ("Detected", detected.get("at"), detected.get("words") or ""),
@@ -137,7 +140,7 @@ def lifecycle(model: dict, lines: list) -> list:
         now_at = "first"
     elif proposal and not approve:
         now_at = "Approved"
-    elif start and not proposal and fixit.get("state") not in ("cant_fix", "ai_failed"):
+    elif start and not answered and fixit.get("state") not in ("cant_fix", "ai_failed"):
         now_at = "Diagnosing"
     else:
         now_at = ""

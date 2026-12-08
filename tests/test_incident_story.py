@@ -67,6 +67,23 @@ def test_an_open_incident_waiting_for_its_approval_is_now_at_approved():
                                    ("Applying", "todo")]
 
 
+def test_an_answer_naming_no_fix_is_never_a_fix_proposed_waiting_for_approval():
+    """C4502 (the operator, 2026-12-08: "Open incidents have no clear action to approve"): s2's
+    incident, whose AI answered "nothing is broken" with no fix, drew Fix proposed done and
+    Approved "now", with nothing to approve. Every answer is kept as a proposal line; only one
+    naming an operation is a fix proposed."""
+    answered = [{"start": "k-1", "at": "2026-12-03T17:17:00Z"},
+                {"proposal": "p-1", "source": "ai", "at": "2026-12-03T17:18:00Z",
+                 "words": "The AI named no fix: a transient message; nothing is broken."}]
+    header = HEADER[:2] + [{"name": "Fixed", "state": "", "at": ""},
+                           {"name": "Verified", "state": "", "at": ""}]
+    states = dict(_stages(S.lifecycle(_model(resolved=False, header=header, run=[]),
+                                      answered)))
+    assert states["Diagnosing"] == "done"
+    assert states["Fix proposed"] == "todo" and states["Approved"] == "todo", states
+    assert "now" not in states.values(), states
+
+
 def test_a_self_heal_skips_the_ai_stages():
     nodes = S.lifecycle(_model(run=[]), [])
     assert [n["state"] for n in nodes if n["name"] in ("Diagnosing", "Fix proposed",

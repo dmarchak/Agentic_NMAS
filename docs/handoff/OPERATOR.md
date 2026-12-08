@@ -54,6 +54,18 @@ and the next session unblocks the item and moves the entry to Answered.
   change themselves; given, with the lines for their walk permission of the same day, checked
   by tests/test_claude_md.py in a throwaway worktree. Committed once they have run it.
 
+### known-noise
+
+- **Asked (2026-12-08 ~16:2x UTC):** s2's and s1's open incidents (since 2026-12-03 and
+  12-02) are a Critical syslog alert on vIOS's `%LINK-2-INTVULN`, and the AI says nothing is
+  broken. No decision lets a person agree: an incident closes only on a healed outcome (your
+  ruling of 2026-11-18, C4084), and the alert keeps firing. C534 holds your decided design (a
+  person-approved record, platform + message, never a silent filter), parked as LAB.
+  **Options:** (a) unpark C534 as CORE: a person marks a message shape known noise on its
+  incident, the line leaves the alert's count, the incident clears when the symptom stops;
+  (b) keep it parked, the incidents stay open. **Recommendation:** (a): every network has
+  messages like this one.
+
 ## Answered
 
 ### gate-refusal-reason

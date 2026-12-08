@@ -104,6 +104,7 @@ WAITS = {"healing": "Mercury is fixing it now",
          "lost_stream": "its fix changes the configuration, so a person approves it",
          "attempt_stopped": "a fix a person ran did not fix it",
          "fix_proposed": "a fix is proposed under AI troubleshooting",
+         "ai_answered": "the AI named no fix to run",
          "troubleshooting_cancelled": "its troubleshooting was cancelled",
          "handed_over": "it was handed over"}
 
@@ -219,7 +220,7 @@ def _row(network: str, found: dict, fixit_ids: set) -> dict:
     fx = (_fixit_of(network, found) if heal not in IP.RESOLVED and (
         found["id"] in fixit_ids or needs)
           else {"state": "", "ai": None, "plan": False})
-    fixit = fx["state"]
+    fixit = IP.fixit_state(fx["state"], fx["plan"])
     st = IP.status(inc, entry, decisions, fixit)
     tl = IP.timeline(inc, entry, decisions, network)
     resolved = st["state"] in IP.RESOLVED
@@ -294,9 +295,9 @@ def _row(network: str, found: dict, fixit_ids: set) -> dict:
             "acknowledged": "",
             # R2 (the operator, 2026-11-14): its bottom line, from Mercury's own table.
             # The builder's finding (the operator, 2026-11-15): an answer with no plan names the
-            # next step, never "approve, modify or deny the plan".
-            "bluf": bluf_of(found, NO_PLAN if st["why"] == "fix_proposed" and not fx["plan"]
-                            else st["why"]),
+            # next step, never "approve, modify or deny the plan" (its why ``ai_answered``,
+            # `incident_page.fixit_state`, C4502).
+            "bluf": bluf_of(found, st["why"]),
             # Gate 2 (the operator, 2026-11-15): "AI investigating" with its start while an
             # investigation runs, its one-line outcome once it ended (`_fixit_of`); redrawn
             # when the job announces its start and end (`troubleshoot_job`, ``drift``).
@@ -339,10 +340,9 @@ def status_words(state: str, waits: str) -> str:
 #: The next action a Needs attention row about an incident names, by why its page says it
 #: needs a person (`incident_page.status`): the BLUF's fix (`modules/bluf.py`'s kinds) and its
 #: label. Anything else is the table's own kind for the incident.
-#: Why for an incident the AI answered with no plan (its section "proposed", nothing to approve).
-NO_PLAN = "ai_answered_no_plan"
 NEXT_BY_WHY = {"fix_proposed": ("approve", "Open the incident: approve, modify or deny the plan"),
-               NO_PLAN: ("button", "Open the incident: see what the AI found, then ask it "
+               # The AI answered with no plan (`incident_page.fixit_state`): nothing to approve.
+               "ai_answered": ("button", "Open the incident: see what the AI found, then ask it "
                                    "again or hand it over"),
                "proposal": ("approve", "Open the incident: approve or decline the proposal"),
                "proposal_denied": ("button", "Open the incident: ask the AI again, or hand it "
