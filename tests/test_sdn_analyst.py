@@ -735,6 +735,70 @@ def test_the_flows_page_draws_the_region_and_writes_nothing(world):
     assert os.path.exists(AN._dir(NET)) == before is False
 
 
+# ── C4135: an old snapshot says how old, and asks for a collection first ──────────────────────
+
+def snap_at(world, epoch):  # noqa: F811
+    """A kept snapshot of the recorded collection, collected at *epoch*."""
+    got, _s = collect(links=True)
+    got["collected_at"] = AN._iso(epoch)
+    snap = AN.build_snapshot(NET, got, by=PERSON)
+    AN.save_snapshot(NET, snap)
+    return snap
+
+
+@pytest.mark.parametrize("age_s, old, words", [
+    (60, False, "just now"), (3600, False, "60 min ago"), (3601, True, "60 min ago"),
+    (9 * 86400, True, "9 days ago")])
+def test_a_snapshot_is_old_past_one_hour_and_its_age_is_said(age_s, old, words):
+    at = AN._iso(1_794_000_000.0)
+    assert AN.snapshot_age({"collected_at": at}, 1_794_000_000.0 + age_s) == {
+        "old": old, "words": words}
+
+
+@pytest.mark.parametrize("at", ["", None, "yesterday"])
+def test_a_snapshot_whose_time_cannot_be_read_is_old_and_says_so(at):
+    assert AN.snapshot_age({"collected_at": at}, 1_794_000_000.0) == {
+        "old": True, "words": "at a time that cannot be read"}
+
+
+def test_the_view_carries_the_latest_snapshot_s_age(world):
+    assert AN.view(NET, now=1_794_000_000.0)["snapshot_age"] == {"old": False, "words": ""}, \
+        "no snapshot: nothing to date"
+    snap_at(world, 1_794_000_000.0)
+    assert AN.view(NET, now=1_794_000_000.0 + 7300)["snapshot_age"] == {
+        "old": True, "words": "2 h ago"}
+    assert AN.view(NET, now=1_794_000_000.0 + 300)["snapshot_age"]["old"] is False
+
+
+def test_the_card_asks_for_a_collection_first_and_collect_now_clears_it(world, monkeypatch):
+    """A snapshot 9 days old: the card says so and asks for Collect now first; pressed, the
+    card redrawn while the collection runs says nothing of age, and once it has kept a snapshot
+    of now, the page says nothing of age either."""
+    import time
+
+    import app as APP
+
+    snap_at(world, time.time() - 9 * 86400 - 600)
+    c = APP.app.test_client()
+    html = _html(c.get(f"/v2/sdn/flows?list={NET}"))
+    assert html.count('id="sdn-an-old"') == 1
+    assert ("This snapshot was collected 9 days ago: Collect now first, so Analyse reads the "
+            "network as it is now.") in html
+    session, jobs = LabRyu(), []
+    monkeypatch.setattr(AN, "_spawn", jobs.append)
+    monkeypatch.setattr(AN, "collect_job", (lambda real: lambda network, **kw: real(
+        network, sleep=lambda s: None, announce=False,
+        driver=lambda net, name: C.driver_for(net, name, session=session), **kw))(AN.collect_job))
+    r = c.post("/v2/sdn/analyse/collect", data={"list": NET}, headers={"HX-Request": "true"})
+    assert r.status_code == 200 and AN.running(NET) and len(jobs) == 1
+    assert 'id="sdn-analyse"' in _html(r) and 'id="sdn-an-old"' not in _html(r), \
+        "the collection the notice asks for is running"
+    jobs[0]()
+    assert AN.running(NET) == {} and AN.view(NET)["snapshot_age"]["old"] is False
+    html = _html(c.get(f"/v2/sdn/flows?list={NET}"))
+    assert 'id="sdn-analyse"' in html and 'id="sdn-an-old"' not in html
+
+
 def test_analyse_is_an_ai_control_and_collect_and_the_sheet_stay_usable(world, monkeypatch):
     """PHASE8_PLAN 15.13 through the page's real route: Analyse this network carries the AI mark
     with its task, model and cap; while hosted AI cannot answer it is disabled with the reason

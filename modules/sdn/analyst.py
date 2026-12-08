@@ -1424,6 +1424,25 @@ def again_words(result: dict) -> str:
             f"{len(result.get('findings') or [])} findings and dropped {result.get('dropped', 0)}")
 
 
+#: Past this, the latest kept snapshot is old: the card says how old and asks for a collection
+#: first (C4135: an analysis of a snapshot 9 days old read as the network's state; the
+#: operator's choice, 2026-11-25: "c4135-age: (b), 1 hour").
+SNAPSHOT_OLD_AFTER_S = 3600
+
+
+def snapshot_age(snap: dict, now: float) -> dict:
+    """``{"old", "words"}`` for *snap* (a snapshot's summary): whether it was collected more
+    than `SNAPSHOT_OLD_AFTER_S` before *now*, and its age in words (`endpoints._ago`: "9 days
+    ago"). A collection time that cannot be read is old, said so: what cannot be dated is never
+    drawn as current."""
+    from modules.endpoints import _ago
+
+    stamp = _epoch((snap or {}).get("collected_at"))
+    if stamp is None:
+        return {"old": True, "words": "at a time that cannot be read"}
+    return {"old": now - stamp > SNAPSHOT_OLD_AFTER_S, "words": _ago(now - stamp)}
+
+
 def _epoch(at) -> float:
     try:
         import calendar
@@ -1586,7 +1605,11 @@ def view(network: str, now: float = None) -> dict:
     tools = sdn_analyst_tools.view_part(network, latest, snap_sum, result)
     tool_rows = marks(issues["issues"], as_checked(tools["result"]))
     counts = tally(rows)
+    now = time.time() if now is None else now
     return {"network": network, "snapshot": snap_sum, "running": running(network, now),
+            # C4135: the latest snapshot's age, and whether it is old.
+            "snapshot_age": (snapshot_age(snap_sum, now) if snap_sum.get("id")
+                             else {"old": False, "words": ""}),
             "collect_failed": latest.get("collect_failed") or {},
             # C3001: how many snapshots are kept (the folder's listing, no file read), and a
             # collection History could not be given a record of.

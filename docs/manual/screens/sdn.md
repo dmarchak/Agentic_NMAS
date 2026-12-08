@@ -120,7 +120,8 @@ Each switch's flow table, Mercury's expected flows beside what is installed.
   severity, why and the evidence ids it cites, checked against the snapshot before it is shown
   (a finding citing nothing the snapshot holds is dropped, and the card says how many were).
   Beside it, the snapshot's size and time, the model and about what a call costs, and
-  **Collect now**, which reads the switches again as a job. Under them, the latest snapshot's
+  **Collect now**, which reads the switches again as a job; a snapshot more than an hour old is
+  said, with how old, and **Collect now** asked for first. Under them, the latest snapshot's
   id as text with **Copy**, when it was collected and what it holds, and **Kept
   snapshots**, which lists every snapshot kept when you open it: its id, time, switches,
   flows and whether its seal holds ([Collect now](sdn-analyse#collect)). **Planted issues** is the sheet

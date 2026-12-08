@@ -69,7 +69,9 @@ the line beside **Analyse this network** names how many switches the latest snap
 it was collected, the model, and about what a call costs (by an over-estimate of its size; the
 AI mark's hover names the call's cap). **Analyse this network** asks about exactly the snapshot
 that line names. While no snapshot is kept, it is off and says so. A newer snapshot than the
-latest answer's is said above the findings.
+latest answer's is said above the findings. When the latest snapshot was collected more than an
+hour ago, the card says how long ago and asks you to **Collect now** first, so the analysis reads
+the network as it is now; it says nothing of age while a collection runs.
 
 Under that line the card names the latest snapshot by its id, as text, with **Copy**, the time
 it was collected, who collected it, and how many switches and flows it holds. The id is

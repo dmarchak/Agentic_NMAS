@@ -36,6 +36,11 @@
   </form>
 </div>
 {{ ai.reason(c) }}
+{#- C4135: a snapshot older than the hour (`analyst.SNAPSHOT_OLD_AFTER_S`, the operator's choice)
+    says how old it is, and asks for a collection first; a collection running says so below. -#}
+{%- if s.id and an.snapshot_age.old and not (an.running and not an.running.stale) %}
+<p class="small notice notice-warn" role="status" id="sdn-an-old">This snapshot was collected {{ an.snapshot_age.words }}: Collect now first, so Analyse reads the network as it is now.</p>
+{%- endif %}
 {%- if an.running and not an.running.stale %}
 <p class="small muted" role="status">Collecting since {{ stamp(an.running.at) }}, started by {{ an.running.by | people }}; this redraws when it is kept (at the latest {{ an.running.until }}).</p>
 {%- elif an.running.stale %}
