@@ -108,8 +108,58 @@ _FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 #: host's read, P1b, runs it and records its answer through `controller_runtime`).
 PYTHON_READ = "/opt/<folder>/bin/python --version"
 _PYTHON_BIN = ("python", "python3")
-_LINUX_SHAPES = ("systemctl status --no-pager <unit>", "systemctl show -p User -p ExecStart <unit>",
-                 "systemctl cat <unit>", "ls -la /opt/<folder>", PYTHON_READ)
+_LINUX_SHAPES = ("systemctl status --no-pager [-l] [-n <lines>] <unit>",
+                 "systemctl show -p User -p ExecStart <unit>",
+                 "systemctl cat <unit>", "ls -la /opt/<folder>", PYTHON_READ,
+                 "journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]")
+#: A unit's status or journal read (C3927, the operator's Lab 9 session of 2026-11-17: a
+#: controller's crash loop is read from its journal; read-only tools are never gated). Each
+#: word is one of its shape, in any order: the unit once, ``--no-pager`` always (Show commands
+#: sends exactly what is typed, and systemd pages on a terminal, so a read without it waits for
+#: a key until its bound), a line count 1 to 10000, and ``--since`` a date, a time, a date and
+#: time joined by ``T``, ``today``, ``yesterday`` or a relative ``-<n><unit>``, each one token.
+_LINES = re.compile(r"[1-9][0-9]{0,3}\Z|10000\Z")
+_SINCE = re.compile(r"(?:\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?)?|\d{2}:\d{2}(?::\d{2})?"
+                    r"|today|yesterday|-[1-9][0-9]{0,3}(?:s|min|h|d))\Z")
+#: Each read's words: its flags that stand alone, and those that take one token of a shape.
+_UNIT_READS = {("systemctl", "status"): ({"--no-pager", "-l"}, {"-n": _LINES}),
+               ("journalctl",): ({"--no-pager", "-b"},
+                                 {"-u": _UNIT, "-n": _LINES, "--since": _SINCE})}
+
+
+def _unit_read(words: list) -> str:
+    """"" when *words* are a unit's status or journal read (`_UNIT_READS`), "not" when they are
+    not that read at all, else why this one is refused (a word out of shape, or no
+    ``--no-pager``)."""
+    head = next((h for h in _UNIT_READS if tuple(words[:len(h)]) == h), None)
+    if head is None:
+        return "not"
+    flags, valued = _UNIT_READS[head]
+    seen, units, rest = set(), [], words[len(head):]
+    i = 0
+    while i < len(rest):
+        w = rest[i]
+        if w in seen:
+            return f"{w} is given twice"
+        if w in flags:
+            seen.add(w)
+        elif w in valued:
+            if i + 1 >= len(rest) or not valued[w].match(rest[i + 1]):
+                return f"{w} takes one token of its shape"
+            seen.add(w)
+            units += [rest[i + 1]] if w == "-u" else []
+            i += 1
+        elif head == ("systemctl", "status") and _UNIT.match(w) and not units:
+            units.append(w)
+        else:
+            return f"{w[:40]!r} is not a word of this read"
+        i += 1
+    if len(units) != 1:
+        return "it names one unit"
+    if "--no-pager" not in seen:
+        return ("it needs --no-pager: without it systemd's pager waits for a key, so the read "
+                "never returns")
+    return ""
 
 
 def is_python_read(command) -> bool:
@@ -174,9 +224,13 @@ def _linux_refusal(command) -> str:
     words = str(command or "").split()
     if " ".join(words) in _LINUX_HOST:
         return ""
-    if len(words) == 4 and words[:3] == ["systemctl", "status", "--no-pager"] \
-            and _UNIT.match(words[3]):
+    unit_read = _unit_read(words)
+    if not unit_read:
         return ""
+    if unit_read != "not":
+        return (f"REFUSED: {str(command or '')[:80]!r} is not one of a Linux host's reads: "
+                f"{unit_read} ({'; '.join(s for s in _LINUX_SHAPES if s.startswith(words[0]))})."
+                " Nothing was sent.")
     if len(words) == 7 and words[:6] == ["systemctl", "show", "-p", "User", "-p", "ExecStart"] \
             and _UNIT.match(words[6]):
         return ""

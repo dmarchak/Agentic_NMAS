@@ -21,7 +21,12 @@ else is refused before any device is asked, naming its tier and where to go inst
    what its own discovery capture list holds, each command whole, never Tier 1's reads; a
    command on another family's list (Comware's `display`, say) passes the check only for a
    device of that family, and a run naming one for devices of another family is refused,
-   naming the family and the devices' drivers.
+   naming the family and the devices' drivers. A Linux host also answers a unit's status and
+   its journal, each word of its shape: `systemctl status --no-pager [-l] [-n <lines>]
+   <unit>` and `journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]`, where
+   `<when>` is one token (a date, a time, `2026-11-17T10:00`, `today`, `yesterday` or `-1h`).
+   `--no-pager` is required: the session is a terminal, so without it systemd's pager waits
+   for a key and the read never returns, and the refusal says so.
 2. `hold`: a read takes no hold on the device, since it changes nothing. A device another
    operation holds (a deploy, a fix that is running) is read on its own session beside it,
    so you can check a running fix while it runs, and a read never refuses that operation. The

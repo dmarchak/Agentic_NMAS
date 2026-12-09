@@ -744,6 +744,40 @@ class TestTheHostKind:
         why = discovery.command_refusal("linux", command)
         assert why.startswith("REFUSED") and repr(command[:80]) in why
 
+    @pytest.mark.parametrize("command", [
+        "systemctl status ctl.service --no-pager",
+        "systemctl status --no-pager -l -n 200 ryu-manager.service",
+        "journalctl -u ctl.service --no-pager",
+        "journalctl -u ctl.service --no-pager -n 500 --since 2026-11-17T10:00",
+        "journalctl --no-pager -b -u ryu-manager.service --since -1h",
+        "journalctl -u ctl.service --no-pager --since yesterday -n 10000"])
+    def test_a_unit_s_status_and_journal_are_reads(self, command):
+        """C3927: a controller's crash loop is read from its journal through Show commands
+        (the operator's Lab 9 session, 2026-11-17), each word of its shape, in any order."""
+        from modules import discovery
+        assert discovery.command_refusal("linux", command) == ""
+
+    @pytest.mark.parametrize("command,why", [
+        ("journalctl -u ctl.service", "it needs --no-pager: without it systemd's pager waits"),
+        ("systemctl status ctl.service", "it needs --no-pager"),
+        ("journalctl --no-pager", "it names one unit"),
+        ("journalctl -u a.service -u b.service --no-pager", "-u is given twice"),
+        ("journalctl -u ctl.service --no-pager -n 0", "-n takes one token of its shape"),
+        ("journalctl -u ctl.service --no-pager -n 10001", "-n takes one token of its shape"),
+        ("journalctl -u ctl.service --no-pager --since '1 hour ago'",
+         "--since takes one token of its shape"),
+        ("journalctl -u ctl.service --no-pager -f", "'-f' is not a word of this read"),
+        ("journalctl -u ctl.service --no-pager --vacuum-time=1s",
+         "'--vacuum-time=1s' is not a word of this read"),
+        ("journalctl -u ctl.service --no-pager; reboot", "'--no-pager;' is not a word"),
+        ("systemctl status --no-pager a.service b.service", "'b.service' is not a word"),
+        ("systemctl status --no-pager --user ctl.service", "'--user' is not a word")])
+    def test_a_unit_read_out_of_shape_is_refused_naming_why(self, command, why):
+        from modules import discovery
+        got = discovery.command_refusal("linux", command)
+        assert got.startswith(f"REFUSED: {command[:80]!r} is not one of a Linux host's reads")
+        assert why in got and got.endswith("Nothing was sent."), got
+
     def test_its_one_held_write_is_declared_and_refused_naming_p6(self):
         from modules import discovery
         assert discovery.DRIVERS["linux"]["held_write"]

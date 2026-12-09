@@ -28,9 +28,10 @@ import re
 log = logging.getLogger(__name__)
 
 CAVEAT = ("from committed intent's IPv4 and global IPv6 subnets and this host's addresses, "
-          "each family's paths judged apart (a device that loses its path in either is "
-          "counted cut): a path the routing does not use still counts as reach, and a switch "
-          "carrying a subnet at layer 2 with no address in it is not seen")
+          "each family's paths walked apart: a device Mercury reaches over IPv4 is judged over "
+          "IPv4, and one it reaches over IPv6 alone over IPv6 (the family a device is managed "
+          "over is not read here); a path the routing does not use still counts as reach, and "
+          "a switch carrying a subnet at layer 2 with no address in it is not seen")
 
 
 def _attachments(intents: dict) -> dict:
@@ -70,18 +71,21 @@ def _why(attach: dict, mine: list) -> str:
 
 def _cut(before: dict, after: dict, mine: list, gone: str = "") -> set:
     """The devices a path reaches from Mercury's subnets over *before*'s links and not over
-    *after*'s (*gone* removed with its VLAN subnets), each address family judged on its own:
+    *after*'s (*gone* removed with its VLAN subnets), each address family walked on its own:
     a path does not change family inside a device, so an IPv4 subnet never leads to an IPv6
-    one. A device cut in either family is cut (C2723), never kept by the other's path."""
-    out = set()
+    one (C2723). A device Mercury reaches over IPv4 is judged over IPv4, as before C2723; one
+    it reaches over IPv6 alone is judged over IPv6 (C4511: counting a device cut when only its
+    IPv6 path goes named 10 of the host's 12 devices behind a switch Mercury reaches them
+    around over IPv4)."""
+    reach = {}
     for version in (4, 6):
         own = [n for n in mine if n.version == version]
-        if not own:
-            continue
         b, a = ({d: [(n, name) for n, name in rows if n.version == version]
                  for d, rows in links.items()} for links in (before, after))
-        out |= _reachable(b, own) - _reachable(a, own, gone=gone)
-    return out
+        reach[version] = ((_reachable(b, own), _reachable(a, own, gone=gone)) if own
+                          else (set(), set()))
+    (b4, a4), (b6, a6) = reach[4], reach[6]
+    return (b4 - a4) | ((b6 - b4) - a6)
 
 
 def _addresses(intents: dict) -> dict:

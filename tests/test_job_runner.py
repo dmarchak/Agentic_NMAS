@@ -456,11 +456,12 @@ def test_a_run_leaves_the_interpreter_as_it_found_it(tmp_path):
 
 # ── T24: pytest agrees, test by test ─────────────────────────────────────────────────────────
 
-#: The pytest run's bound. Measured 2026-11-06 on the laptop, CI's Python 3.12.3, coverage on
-#: and off: 0.22 s to 0.30 s per folder. 2.5x that (0.75 s) is inside what a loaded CI
-#: runner's scheduling alone can add, so this is PROVISIONAL at 10 s until the CI log's
-#: --durations line measures the run there (a finding to register).
-PYTEST_BOUND_SECONDS = 10
+#: The pytest run's bound, about 2.5x the slowest measured (C2627). Measured 2026-11-06 on the
+#: laptop, CI's Python 3.12.3, coverage on and off: 0.22 s to 0.30 s per folder; 2026-12-09,
+#: each parity test WHOLE (its pytest run and the runner's beside it), from the junit times:
+#: CI's runner (browser2, runs #2558, #2559, #2562 to #2564) 0.63 s to 0.86 s, and the local
+#: gate under its full load (ten shards, 94a398a2's child) at most 0.46 s. 2.5x 0.86 s.
+PYTEST_BOUND_SECONDS = 2.2
 
 
 def pytest_outcomes(folder: str, tmp_path) -> dict:

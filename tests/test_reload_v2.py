@@ -134,16 +134,21 @@ class TestBlastRadiusOverIPv6:
                                + FLEET6["s3"]["interfaces"]})
         assert blast_radius.radius(dual, HOST + HOST6, "r1")["cut"] == ["r2"]
 
-    def test_a_device_losing_either_family_s_path_is_cut(self):
-        """r2 keeps an IPv4 path around r1 but reaches Mercury over IPv6 only through r1: the
-        radius cannot know which family Mercury manages it over, so it says r2 is cut."""
-        fleet = {"s3": {"interfaces": FLEET["s3"]["interfaces"] + FLEET6["s3"]["interfaces"]},
-                 "r1": FLEET6["r1"],
-                 "r2": {"interfaces": FLEET6["r2"]["interfaces"]
-                        + [{"name": "GigabitEthernet3", "ipv4": "198.51.100.9 255.255.255.0"}]}}
+    def test_a_device_reached_over_ipv4_is_judged_over_ipv4_and_one_over_ipv6_alone_over_ipv6(
+            self):
+        """C4511, the host's own shape: r2 keeps an IPv4 path around r1 and reaches Mercury
+        over IPv6 only through r1. Mercury reaches it over IPv4, so restarting r1 does not cut
+        it (the host's s3 had named 10 devices so); with its IPv4 path gone too, Mercury
+        reaches r2 over IPv6 alone, through r1, and it is cut."""
+        s3 = {"interfaces": FLEET["s3"]["interfaces"] + FLEET6["s3"]["interfaces"]}
+        r2_v4 = {"name": "GigabitEthernet3", "ipv4": "198.51.100.9 255.255.255.0"}
+        fleet = {"s3": s3, "r1": FLEET6["r1"],
+                 "r2": {"interfaces": FLEET6["r2"]["interfaces"] + [r2_v4]}}
         got = blast_radius.radius(fleet, HOST + HOST6, "r1")
-        assert got["cut"] == ["r2"], got
-        assert "either" in got["why"] and "IPv6" in got["why"]
+        assert got["cut"] == [], got
+        assert "judged over IPv4" in got["why"] and "IPv6 alone over IPv6" in got["why"]
+        fleet["r2"] = FLEET6["r2"]
+        assert blast_radius.radius(fleet, HOST + HOST6, "r1")["cut"] == ["r2"]
 
     def test_this_host_s_ipv6_networks_are_read_without_link_local_or_loopback(self):
         import socket
