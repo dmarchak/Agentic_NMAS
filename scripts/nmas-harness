@@ -315,6 +315,14 @@ def test_app(folder: str, python: str) -> dict:
     return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S)
 
 
+def test_recorded(folder: str, python: str) -> dict:
+    """The one test `test_recorded.py` in *folder* on *python*: `test_run.run`'s answer (C2726;
+    its own seam, as `test_app` is, so the self-check's unit test runs no container)."""
+    from modules.apps import test_run
+
+    return test_run.run(folder, python, tests=("test_recorded.py",), timeout_s=test_run.BOUND_S)
+
+
 def app_test_selfcheck(python: str) -> list:
     """The worked app's tests must pass on *python*, and a copy of it with one assert broken
     must fail, naming the test; Stop naming whichever did not."""
@@ -345,9 +353,7 @@ def app_test_selfcheck(python: str) -> list:
         with open(os.path.join(recorded, "test_recorded.py"), "w", encoding="utf-8") as fh:
             fh.write("def test_the_recording_is_read_in_the_container(ryu):\n"
                      "    assert ryu.dpids()\n")
-        from modules.apps import test_run
-        read = test_run.run(recorded, python, tests=("test_recorded.py",),
-                            timeout_s=test_run.BOUND_S)
+        read = test_recorded(recorded, python)
     if not read["ok"] or read["passed"] != 1:
         raise Stop(f"a test reading the SDK's recorded Ryu did not pass in the container on "
                    f"Python {python}: {read['error']}\n{read['output']}")

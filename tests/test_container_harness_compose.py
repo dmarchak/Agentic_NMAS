@@ -415,10 +415,30 @@ def test_the_self_check_passes_only_when_the_worked_app_passes_and_its_broken_co
             return next(it)
         return test_app
 
+    recorded = []
+
+    def reads(verdict):
+        def test_recorded(folder, python):
+            with open(os.path.join(folder, "test_recorded.py"), encoding="utf-8") as fh:
+                recorded.append((python, "(ryu)" in fh.read()))
+            return verdict
+        return test_recorded
+
+    # C2726: the recorded run is its own seam, faked here, so no container runs (CI #2560:
+    # the real run reached for an image a test shard has not built).
+    harness.test_recorded = reads(dict(_verdict(True), passed=1))
     harness.test_app = answers(_verdict(True), _verdict(False, 1, "pytest exited 1"))
     [line] = harness.app_test_selfcheck("3.5")
     assert line.startswith("app test run: the worked app passed 4 on Python 3.5")
+    assert line.endswith("a test reading the recorded Ryu passed in 0.5 s")
     assert seen == [("dns_overrides", True), ("dns_overrides", False)], "the copy is broken"
+    assert recorded == [("3.5", True)], "the recorded test asks for the SDK's ryu fixture"
+    harness.test_recorded = reads(_verdict(False, 1, "pytest exited 1"))
+    harness.test_app = answers(_verdict(True), _verdict(False, 1, "pytest exited 1"))
+    with pytest.raises(harness.Stop, match="a test reading the SDK's recorded Ryu did not pass "
+                                           "in the container on Python 3.5: pytest exited 1"):
+        harness.app_test_selfcheck("3.5")
+    harness.test_recorded = reads(dict(_verdict(True), passed=1))
     harness.test_app = answers(_verdict(False, 0, "no test ran"))
     with pytest.raises(harness.Stop, match="the worked app's tests did not pass on Python 3.5: "
                                            "no test ran"):
