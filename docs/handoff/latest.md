@@ -32,22 +32,23 @@
     moved; C3927 (a Linux host's `systemctl status` and `journalctl -u` reads); C2627.
   - 961db023: C4112: the close rulings' nine surviving heal mutants each meet a test (M3i
     equivalent, its reason kept).
-  - C4510 was NOT committed. A survey of unit shards a to g found no test that reaches
-    `docker`, so `docker` was made one of the test harness's refusing shims. The gate refused
-    it on browser1: tests/test_check_deployed_patches.py needs `docker` absent from its PATH,
-    and the shim put one there. It was backed out. The next step is in C4510's row: a shim
-    that answers as absent when no real `docker` follows it, with the browser shards surveyed
-    too.
-  - C2697 re-sorted to B in the end commit, measured on the host: 6 of 928 log lines reached
-    Loki more than 10 s late (largest 23.6 s), and flap detection's cursor skips such a line.
+  - edc52e87 (the first end commit): C2697 re-sorted to B, measured on the host: 6 of 928 log
+    lines reached Loki more than 10 s late (largest 23.6 s), and flap detection's cursor skips
+    such a line.
+  - C4510 closed (28ba1e79; tests and the register only, nothing to deploy):
+    a survey of unit shards a to g found no test that reaches `docker`. A first shim, on
+    every child's PATH, was refused by the gate on browser1, because
+    tests/test_check_deployed_patches.py needs `docker` absent. So `docker` is now shimmed
+    only where a child's own PATH holds one: a test that starts a real container is refused
+    on the laptop as in CI, and an absent one stays absent.
 - **The NMAS host was restarted (C1533)** at 05:40 UTC on kernel 6.8.0-151; everything came
   back. 59 non-security package upgrades are pending: scheduling them is yours.
-- **GitHub CI:** green through f31a6b5c (#2566). Check the runs for 961db023 and the end
-  commit first: a red there stops new work until fixed forward.
+- **GitHub CI:** green through f31a6b5c (#2566). Check the runs for 961db023, edc52e87,
+  28ba1e79 and the handoff commit first: a red there stops new work until fixed forward.
 - **Waiting on the operator:** nothing new this session. Still open: kind-field-widen, grammar-replace,
   archive-first-approve and the rest of the queue; `ack-withdraw` (C2971 can withdraw the
   2026-11-11 acknowledgement of `heal:hi-126fa0771352` if it was not stale).
-- **Register:** 2027 open at 08:49 UTC (A 9, B 421, UNKNOWN 232, C 1365), from 2048 at
+- **Register:** 2026 open at 08:57 UTC (A 9, B 420, UNKNOWN 232, C 1365), from 2048 at
   01:28 UTC.
 
 ## The session of 2026-12-07 09:3x UTC to 2026-12-08 09:30 UTC
