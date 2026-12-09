@@ -1,6 +1,56 @@
-# Handoff: sixteen commits live, the grammar walk hardened, VLAN removal and plan fixes (2026-12-08, 09:30 UTC)
+# Handoff: CI's order reds closed, the blast radius over IPv6, the host restarted (2026-12-09, 09:30 UTC)
 
-## The session of 2026-12-07 09:3x UTC to 2026-12-08 09:30 UTC: read this first
+## The session of 2026-12-08 09:3x UTC to 2026-12-09 09:30 UTC: read this first
+
+- **CRITICAL, read on the host at 08:30 UTC:** one danger row, C4484's false one ("The last
+  restore intent to s1: done, and its verify did not pass", since 2026-12-07 02:21 UTC). Its
+  fix is live (2ec830fc), but the row reads the receipt stored before it: acknowledge it, or
+  let the next clean restore to s1 clear it. There are 9 warnings: AI spend over its estimate,
+  no baseline since 12-01, three held deploy saves (12-01), and four heal can't-fix rows
+  (since 12-08 15:51 UTC).
+- **Scheduled failures:** mutation-nightly #124 (C4481) and coverage-nightly #72 (C4507),
+  both already in the register; no new row.
+- **The commits, each gated (14 steps, full scope) and pushed. Every one that changed the
+  product was deployed with SMOKE OK; the host runs f31a6b5c.** In order (details in the
+  session's report):
+  - 419c2c63 to 7cd35c41: C2388 and C2847 (a refused commit shows its REFUSED lines first),
+    C4502, C4503, C3191, C2406, C3866 and C3867, C2971 (Withdraw an acknowledgement on
+    History), C2628, C4395, C3334 and C3203 narrowed (the logs tail records Loki's arrival
+    delays), C4508 (A: a router's empty VLAN 1 row no longer reads as a VLAN database),
+    C3498, C3402, C3073 (eleven scripts act on `--help`).
+  - 9fe74acc: C2763 (device-write path, reviewed): a rollback no longer sends a negation
+    measured to do something else on that platform; it leaves the line, says `incomplete`
+    and names it.
+  - 7828865f, 6d535d4b, bfaac8c7, ea1757bb: C3854, C1362, C2726, C1713, C2662, C4509, C2643,
+    C2663, then the fix forward for CI #2560 (red 02:48 to 04:00 UTC: a unit test ran a real
+    container), then C2622, C2567 (the heal's bounce spares protected ports), C2618, C2653.
+  - 94a398a2: C3783 with C2867 and C847: after every test, the store outside the lists is put
+    back, so one test's records never decide another's (the worker-order CI reds).
+  - d2664389, f31a6b5c: C2710 (the deploy plan's conformance table draws both sides);
+    C2723 (the blast radius reads IPv6), whose host walk found C4511 (a device reached over
+    IPv4 was cut when only its IPv6 path went), fixed forward and walked again: 0 of 12 cuts
+    moved; C3927 (a Linux host's `systemctl status` and `journalctl -u` reads); C2627.
+  - 961db023: C4112: the close rulings' nine surviving heal mutants each meet a test (M3i
+    equivalent, its reason kept).
+  - C4510 was NOT committed. A survey of unit shards a to g found no test that reaches
+    `docker`, so `docker` was made one of the test harness's refusing shims. The gate refused
+    it on browser1: tests/test_check_deployed_patches.py needs `docker` absent from its PATH,
+    and the shim put one there. It was backed out. The next step is in C4510's row: a shim
+    that answers as absent when no real `docker` follows it, with the browser shards surveyed
+    too.
+  - C2697 re-sorted to B in the end commit, measured on the host: 6 of 928 log lines reached
+    Loki more than 10 s late (largest 23.6 s), and flap detection's cursor skips such a line.
+- **The NMAS host was restarted (C1533)** at 05:40 UTC on kernel 6.8.0-151; everything came
+  back. 59 non-security package upgrades are pending: scheduling them is yours.
+- **GitHub CI:** green through f31a6b5c (#2566). Check the runs for 961db023 and the end
+  commit first: a red there stops new work until fixed forward.
+- **Waiting on the operator:** nothing new this session. Still open: kind-field-widen, grammar-replace,
+  archive-first-approve and the rest of the queue; `ack-withdraw` (C2971 can withdraw the
+  2026-11-11 acknowledgement of `heal:hi-126fa0771352` if it was not stale).
+- **Register:** 2027 open at 08:49 UTC (A 9, B 421, UNKNOWN 232, C 1365), from 2048 at
+  01:28 UTC.
+
+## The session of 2026-12-07 09:3x UTC to 2026-12-08 09:30 UTC
 
 - **Sixteen commits, each through the gate and pushed, and live (859d47e2 deployed 08:21
   UTC, SMOKE OK; the host now runs 22537db7, below).** In order:
