@@ -505,7 +505,14 @@ def refresh(network: str, names=None, *, publish: bool = True, compute: bool = T
                 results = [copy.deepcopy(n.results[k]) for k in keys if k in n.results]
                 failed = {n.results[k]["source"]: dict(v, label=n.results[k]["label"])
                           for k, v in n.failed.items() if k in n.results}
-                read_times = [n.read_at[k] for k in keys if k in n.read_at]
+                checked = {k: _checked_at(n, k) for k in keys if k in n.read_at}
+                read_times = list(checked.values())
+                for res, k in zip(results, [k for k in keys if k in n.results]):
+                    if _base(k) in ON_HEAD and k in checked:
+                        # Checked when its head was last read unmoved (C3402); its value keeps
+                        # the time it was computed (``value_at``).
+                        res["value_at"] = res.get("value_at") or res.get("read_at")
+                        res["read_at"] = _iso(checked[k])
                 timed = {k: _clears_at(n.results[k]) for k in keys if k in n.results}
             page = A.assemble(results)
         now = _clock()
@@ -597,6 +604,18 @@ def _head(network: str) -> str:
     except Exception as exc:                          # noqa: BLE001 (read at the next cadence)
         log.warning("attention store: %s's head could not be read: %s", network, exc)
         return ""
+
+
+def _checked_at(n: _Net, key: str) -> float:
+    """When *key* on network *n* was last checked: its computation, or for an ON_HEAD source
+    the later of that and the last read of its head (C3402: the template check is recomputed
+    only when the head moves, so a head read unmoved finds its value current; drawn as the
+    time of its computation, it was "the oldest, 3 h ago" while nothing was stale). A head not
+    read ("") checks nothing."""
+    at = n.read_at[key]
+    if _base(key) in ON_HEAD and n.head:
+        return max(at, n.head_at)
+    return at
 
 
 def cadence(n: _Net, key: str, viewed: bool):

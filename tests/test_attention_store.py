@@ -285,12 +285,36 @@ class TestNeverWrongLookingRight:
         assert page["store"]["failed"] == [] and "approvals:q5" not in _ids(page)
 
     def test_every_value_says_its_age(self, world):
+        """C3402: the template check is computed again only when its head moves, so a head
+        read unmoved checks it: its line says it was checked then, its value keeps the time
+        it was computed, and it is never "the oldest" for a head that did not move."""
         world.now += S.SLOW_S
-        S.step()                                     # every source but the template check
+        S.step()                     # every source but the template check; the head read
         page = S.read()
         assert page["store"]["checked_at"] == A._iso(world.now)
-        assert page["store"]["oldest_at"] == A._iso(T0), "the template check, read at start"
+        assert page["store"]["oldest_at"] == A._iso(world.now), \
+            "every source checked now, the template check by its unmoved head"
+        (tpl,) = [s for s in page["sources"] if s["source"] == "templates"]
+        assert (tpl["read_at"], tpl["value_at"]) == (A._iso(world.now), A._iso(T0)), tpl
+        assert world.n("template_behind_source") == 1, "checked, not computed again"
         assert all(s["read_at"] for s in page["sources"])
+
+    def test_a_head_that_cannot_be_read_checks_nothing(self, world):
+        """C3402: an unread head ("") is no check: the read that failed counts as a move and
+        computes the template check again, and later unread heads leave it as old as that
+        computation, the oldest."""
+        world.head = ""
+        world.now += S.SLOW_S
+        S.step()                                     # moved from h1 to unread: computed
+        computed = world.now
+        assert world.n("template_behind_source") == 2
+        world.now += S.SLOW_S
+        S.step()                                     # unread again: no move, and no check
+        page = S.read()
+        assert world.n("template_behind_source") == 2
+        assert page["store"]["oldest_at"] == A._iso(computed), page["store"]
+        (tpl,) = [s for s in page["sources"] if s["source"] == "templates"]
+        assert tpl["read_at"] == A._iso(computed), tpl
 
     def test_before_its_first_value_it_says_reading_and_fills_itself(self, world, monkeypatch):
         """With no page kept from before the start (3902b7ef keeps one; the next test draws
