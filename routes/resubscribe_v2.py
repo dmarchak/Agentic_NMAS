@@ -127,6 +127,11 @@ def card(ref, dev, args, **answer) -> dict:
          "reason": str(args.get("reason") or "")[:300], "bound_s": R.VERIFY_BOUND_S,
          "wait_s": R.WAIT_S, "outcome_words": dict(R.OUTCOME_WORDS)}
     c.update(answer)
+    # The incident the card was opened for (C3498): carried by the running card's refresh and
+    # by "Open the card again…" and "Preview a re-subscribe again…", so a card reopened after
+    # a run is still the incident's, and a repeat of a failed attempt still asks what is
+    # different now.
+    c["fixit_args"] = _fixit_again(args)
     if not c["run"] and not c["error"]:
         # Opened with no run named while one runs on this device (a refresh, a second tab,
         # another person): that run, never a fresh offer.
@@ -341,7 +346,8 @@ def confirm(name):
                   **_who())
     if got.get("refused"):
         return _draw(ref, dev, again, _refused_code(got), error=got["refused"], reason=reason)
-    return _draw(ref, dev, {"subs": ",".join(subs), "run": got["run"], "job": got["job"]})
+    return _draw(ref, dev, dict({"subs": ",".join(subs), "run": got["run"], "job": got["job"]},
+                                **_fixit_again(form)))
 
 
 @bp.route("/device/<name>/resubscribe/close", methods=["POST"])
@@ -373,7 +379,8 @@ def close_confirm(name):
                   **_who())
     if got.get("refused"):
         return _draw(ref, dev, again, _refused_code(got), error=got["refused"], reason=reason)
-    return _draw(ref, dev, {"subs": ",".join(subs), "run": got["run"], "job": got["job"]})
+    return _draw(ref, dev, dict({"subs": ",".join(subs), "run": got["run"], "job": got["job"]},
+                                **_fixit_again(form)))
 
 
 @bp.route("/device/<name>/resubscribe/readd", methods=["POST"])
@@ -398,6 +405,8 @@ def readd(name):
                   confirmed={sub: (form.get("hash") or "").strip()},
                   reason=form.get("reason") or "", readd=True, fixit=link, **_who())
     if got.get("refused"):
-        return _draw(ref, dev, {"subs": form.get("subs") or sub}, _refused_code(got),
+        return _draw(ref, dev, dict({"subs": form.get("subs") or sub}, **_fixit_again(form)),
+                     _refused_code(got),
                      error=got["refused"])
-    return _draw(ref, dev, {"subs": sub, "run": got["run"], "job": got["job"]})
+    return _draw(ref, dev, dict({"subs": sub, "run": got["run"], "job": got["job"]},
+                                **_fixit_again(form)))

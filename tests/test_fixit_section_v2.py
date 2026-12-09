@@ -734,6 +734,31 @@ class TestTheCardFromTheProposal:
         _r, page_html = page(web, iid)
         assert "proposed by Mercury&#39;s diagnosis" in section_of(page_html)
 
+    def test_the_card_a_run_draws_opens_again_as_the_incident_s(self, web, tmp_path):
+        """C3498: the card a run draws carries the incident and the proposal in every way it
+        is fetched again (its refresh, Open the card again…, Preview a re-subscribe again…),
+        so the card opened again is still the incident's: a second press is its next attempt,
+        and a repeat of a failed one still asks what is different now."""
+        import html as H
+        from tests.test_heal_resubscribe import ABSENT, seq
+        iid = plant()
+        pid = proposed(web, iid, tmp_path)
+        # The stream does not come back, so the run fails and its card offers the card again.
+        web.state["src"] = Src(series=seq([ABSENT]), clock=Clock(time.time() + 5))
+        r = confirm(web, opened(web, iid, pid),
+                    different="the collector was restarted since attempt one")
+        out = r.get_data(as_text=True)
+        assert r.status_code == 200, out
+        urls = [H.unescape(u) for u in
+                re.findall(r'hx-get="(/v2/device/r2/resubscribe\?[^"]*)"', out)]
+        reopen = [u for u in urls if "run=" not in u]
+        assert reopen, urls or out[-1500:]
+        for url in urls:
+            assert f"fixit={iid}" in url and f"proposal={pid}" in url, url
+        again = web.get(reopen[0], headers=HX).get_data(as_text=True)
+        assert (hidden(again, "fixit"), hidden(again, "proposal")) == (iid, pid), again[-1500:]
+        assert "This repeats attempt 2, which failed" in again and 'name="different"' in again
+
     def test_a_card_for_another_device_s_incident_is_refused(self, web, tmp_path):
         iid = plant()
         got = S.card_link(NET, iid, "", "r9", ["101"])
