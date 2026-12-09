@@ -484,14 +484,19 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
         from modules.device import load_saved_devices
         devices = [(ref, d) for d in load_saved_devices(ref.csv_path)]
     try:
-        doc = _p.read_for(ref.name, ref.repo_dir)["doc"]               # inherited (K11)
+        got = _p.read_for(ref.name, ref.repo_dir)                     # inherited (K11)
+        doc = got["doc"]
         prof = {"committed": bool(doc), "error": "",
-                "sections": sorted((doc or {}).get("sections") or {})}
+                "sections": sorted((doc or {}).get("sections") or {}),
+                "inherited_from": _p.inherited_from(got, ref.name)}
     except Exception as exc:                            # noqa: BLE001
-        doc, prof = None, {"committed": False, "error": f"{type(exc).__name__}: {exc}",
-                           "sections": []}
+        got, doc = {}, None
+        prof = {"committed": False, "error": f"{type(exc).__name__}: {exc}", "sections": [],
+                "inherited_from": ""}
     if prof["committed"]:
-        rc, out, _e = R.git(ref.repo_dir, "log", "-1", "--format=%h%x09%cI", "--", _p.PROFILE_REL)
+        # Logged where it was read: Default's repository for an inheriting network (C1362).
+        rc, out, _e = R.git(_p.repo_of(got, ref.name, ref.repo_dir), "log", "-1",
+                            "--format=%h%x09%cI", "--", _p.PROFILE_REL)
         sha, _, at = (out.strip().partition("\t") if rc == 0 else ("", "", ""))
         prof.update(commit=sha, committed_at=at,
                     sources={k: ((doc["sections"].get(k) or {}).get("source") or "")

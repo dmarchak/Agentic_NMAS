@@ -275,9 +275,18 @@ def run_problems(argv: list) -> list:
     if values("--tmpfs") != ["/tmp:size=16m"]:
         out.append(f"tmpfs {values('--tmpfs')}, not /tmp alone")
     mounts = values("--mount")
-    if [m.split(",")[2] for m in mounts] != ["dst=/app", "dst=/opt/mercury-sdk"] or \
-            any(not m.startswith("type=bind,") or not m.endswith(",readonly") for m in mounts):
-        out.append(f"mounts {mounts}, not the app's folder and the SDK, each read-only")
+    # The app's folder and the SDK, and the SDK's two recordings, each one file from the
+    # repository's fixtures (C2726: `ryu()` reads one in the container, where the repository
+    # is not); every mount read-only.
+    recordings = ["dst=/opt/mercury-recordings/ryu-rest.txt",
+                  "dst=/opt/mercury-recordings/ovs-userspace-ryu-4.34-py3.5.json"]
+    if [m.split(",")[2] for m in mounts] != ["dst=/app", "dst=/opt/mercury-sdk", *recordings] \
+            or any(not m.startswith("type=bind,") or not m.endswith(",readonly")
+                   for m in mounts) \
+            or any(f"{os.sep}tests{os.sep}fixtures{os.sep}" not in m.split(",")[1]
+                   for m in mounts[2:]):
+        out.append(f"mounts {mounts}, not the app's folder, the SDK and its two recordings, "
+                   "each read-only")
     if "--rm" not in opts or values("--pull") != ["never"]:
         out.append("not a fresh container removed after (--rm, --pull never)")
     after = argv[image_at + 1:]
@@ -331,6 +340,10 @@ def _with(argv, *extra):
     (lambda a: [("0:0" if x == "10001:10001" else x) for x in a], "user ['0:0']"),
     (lambda a: [x.replace(",readonly", "") for x in a], "mounts"),
     (lambda a: [x.replace("dst=/opt/mercury-sdk", "dst=/srv") for x in a], "mounts"),
+    # C2726: a recording's mount from outside the repository's fixtures, and one more file.
+    (lambda a: [re.sub(r"src=[^,]*ryu-rest\.txt", "src=/etc/passwd", x) for x in a], "mounts"),
+    (lambda a: _with(a, "--mount", "type=bind,src=/srv/repo/tests/fixtures/k,"
+                                   "dst=/opt/mercury-recordings/k,readonly"), "mounts"),
     (lambda a: _without(a, "--tmpfs"), "tmpfs [], not /tmp alone"),
     (lambda a: _without(a, "--rm"), "not a fresh container"),
     (lambda a: [x for x in a if x != "no:cacheprovider"], "pytest's command"),

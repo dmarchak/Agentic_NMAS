@@ -468,7 +468,18 @@ def _block(marker: str) -> str:
 def test_the_worked_failures_words_are_the_gates():
     folder = os.path.join(JOBS, "tautology")
     words = _block("the gate's words on tests/fixtures/jobs/tautology").splitlines()
-    assert words == list(G.check(folder).check("survivors").details)
+    verdict = G.check(folder)
+    survivors = list(verdict.check("survivors").details)
+    # A mutant whose run reached its bound on a loaded runner is `stopped`, never a survivor
+    # (`mutate`'s docstring; C4202's class): on CI #2559 the `'ok'` mutant left the survivors
+    # (C4509). Each documented line is still the gate's words, exactly: a survivor of this run,
+    # or a mutant this run says stopped at its bound; one killed by anything else is red.
+    stopped = [d for d in verdict.check("mutation").details if d.startswith("stopped: ")]
+    assert len(words) == 3 and survivors, (words, survivors)
+    assert [w for w in words if w not in survivors] == [
+        w for w in words
+        if any(w.split("notice when ", 1)[1].rsplit("; mutant ", 1)[0] in d for d in stopped)]
+    assert all(s in words for s in survivors), survivors
 
 
 def test_the_worked_failures_fixed_tests_kill_every_survivor(tmp_path):

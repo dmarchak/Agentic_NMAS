@@ -11,7 +11,8 @@ reads what pytest printed. The container is held to the harness's conditions
 harness's services share one internal network), not privileged, every capability dropped, none
 added, no-new-privileges, a read-only root with a small tmpfs for /tmp, the harness's
 unprivileged uid 10001, a process limit, and the app's folder and the app SDK
-(modules/apps/sdk, on PYTHONPATH as the controller's drop-in puts it) mounted read-only. pytest
+(modules/apps/sdk, on PYTHONPATH as the controller's drop-in puts it) mounted read-only, and the
+SDK's two recordings, each one file read-only, for its `ryu` fixture (C2726). pytest
 runs with no cache (`-p no:cacheprovider`), no bytecode (`-B` and PYTHONDONTWRITEBYTECODE), no
 ini file of the app's (`-c /dev/null`: the app's listed tests are collected by pytest's own
 rules, never the app's), and exactly the manifest's listed test files.
@@ -54,6 +55,8 @@ SDK = os.path.join(ROOT, "modules", "apps", "sdk")
 IMAGE = "mercury-harness-apptest:4.34-py{python}"
 APP_MOUNT = "/app"
 SDK_MOUNT = "/opt/mercury-sdk"
+#: Where the SDK's recordings are mounted (`mercury_app.testing.RECORDINGS_ENV` names it).
+RECORDINGS_MOUNT = "/opt/mercury-recordings"
 #: The harness's unprivileged account (tests/containers/ryu/Dockerfile's `ryu`, uid 10001).
 USER = "10001:10001"
 UID = 10001
@@ -136,13 +139,20 @@ def image(python: str) -> str:
 def docker_command(folder: str, python: str, tests, name: str) -> list:
     """The `docker run` argv for *tests* (paths relative to *folder*) on *python*, in a
     container named *name* (its identity, for `docker kill` at the bound)."""
+    from modules.apps.sdk.mercury_app import testing as sdk_testing
+    # The SDK's two recordings (`ryu()`'s capture and the harness's), each read-only by its
+    # own name in one folder the SDK is told of: it is mounted without the repository (C2726).
+    recordings = [arg for path in (sdk_testing.CAPTURE, sdk_testing.HARNESS)
+                  for arg in ("--mount", f"type=bind,src={path},"
+                              f"dst={RECORDINGS_MOUNT}/{os.path.basename(path)},readonly")]
     return ["docker", "run", "--rm", "--pull", "never", "--name", name,
             "--privileged=false", "--network", "none", "--read-only",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
             "--user", USER, "--pids-limit", PIDS_LIMIT, "--tmpfs", TMPFS,
             "--mount", f"type=bind,src={folder},dst={APP_MOUNT},readonly",
-            "--mount", f"type=bind,src={SDK},dst={SDK_MOUNT},readonly",
+            "--mount", f"type=bind,src={SDK},dst={SDK_MOUNT},readonly", *recordings,
             "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", f"PYTHONPATH={APP_MOUNT}:{SDK_MOUNT}",
+            "-e", f"{sdk_testing.RECORDINGS_ENV}={RECORDINGS_MOUNT}",
             "-e", "HOME=/tmp", "-w", APP_MOUNT, "--entrypoint", "python", image(python),
             "-B", "-m", "pytest", "-p", "no:cacheprovider", "-c", "/dev/null",
             "--rootdir", APP_MOUNT, "--color=no", "-rfE", "--", *tests]

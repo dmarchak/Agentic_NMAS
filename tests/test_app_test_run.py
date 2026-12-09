@@ -110,7 +110,14 @@ def test_the_command_is_exactly_the_isolated_run_of_the_listed_tests(tmp_path):
         "--user", "10001:10001", "--pids-limit", "64", "--tmpfs", "/tmp:size=16m",
         "--mount", f"type=bind,src={real},dst=/app,readonly",
         "--mount", f"type=bind,src={test_run.SDK},dst=/opt/mercury-sdk,readonly",
+        # C2726: the SDK's two recordings, read-only, in the folder the SDK is told of.
+        "--mount", f"type=bind,src={test_run.ROOT}/tests/fixtures/lab9_captures/2026-11-06/"
+                   "ryu-rest.txt,dst=/opt/mercury-recordings/ryu-rest.txt,readonly",
+        "--mount", f"type=bind,src={test_run.ROOT}/tests/fixtures/sdn/harness/"
+                   "ovs-userspace-ryu-4.34-py3.5.json,"
+                   "dst=/opt/mercury-recordings/ovs-userspace-ryu-4.34-py3.5.json,readonly",
         "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "PYTHONPATH=/app:/opt/mercury-sdk",
+        "-e", "MERCURY_SDK_RECORDINGS=/opt/mercury-recordings",
         "-e", "HOME=/tmp", "-w", "/app", "--entrypoint", "python",
         "mercury-harness-apptest:4.34-py3.5",
         "-B", "-m", "pytest", "-p", "no:cacheprovider", "-c", "/dev/null", "--rootdir", "/app",

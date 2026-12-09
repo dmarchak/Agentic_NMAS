@@ -46,11 +46,18 @@ __all__ = ["CAPTURE", "ContractError", "FakeNetBox", "FIXTURES", "HARNESS", "Rai
 #: The repository this file sits in: modules/apps/sdk/mercury_app/ is four folders down.
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))))
+#: Where the container harness mounts the two recordings for an app's tests, read-only, each
+#: by its own name (modules/apps/test_run.py): the SDK is mounted there without the repository,
+#: so the repository's paths below are not in the container (C2726).
+RECORDINGS_ENV = "MERCURY_SDK_RECORDINGS"
+_RECORDINGS = os.environ.get(RECORDINGS_ENV, "")
 #: The masked Ryu capture `ryu()` reads, and the container harness's recording.
-CAPTURE = os.path.join(_ROOT, "tests", "fixtures", "lab9_captures", "2026-11-06",
-                       "ryu-rest.txt")
-HARNESS = os.path.join(_ROOT, "tests", "fixtures", "sdn", "harness",
-                       "ovs-userspace-ryu-4.34-py3.5.json")
+CAPTURE = (os.path.join(_RECORDINGS, "ryu-rest.txt") if _RECORDINGS else
+           os.path.join(_ROOT, "tests", "fixtures", "lab9_captures", "2026-11-06",
+                        "ryu-rest.txt"))
+HARNESS = (os.path.join(_RECORDINGS, "ovs-userspace-ryu-4.34-py3.5.json") if _RECORDINGS else
+           os.path.join(_ROOT, "tests", "fixtures", "sdn", "harness",
+                        "ovs-userspace-ryu-4.34-py3.5.json"))
 #: The masked NetBox export `netbox()` will read (P1b), relative to the repository.
 NETBOX_EXPORT = os.path.join("tests", "fixtures", "lab9_netbox")
 #: The recorded paths (Ryu's `ofctl_rest` and `rest_topology`).

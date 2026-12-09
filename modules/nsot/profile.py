@@ -393,6 +393,23 @@ def read_for(list_name: str, repo: str) -> dict:
     return {"doc": base or None, "from": L.DEFAULT_LIST if base else ""}
 
 
+def inherited_from(got: dict, list_name: str) -> str:
+    """PURE: the network *got* (`read_for`'s answer for *list_name*) inherits its profile
+    from, or "" when it is its own or there is none."""
+    return got["from"] if got.get("doc") and got.get("from") not in ("", list_name) else ""
+
+
+def repo_of(got: dict, list_name: str, repo: str) -> str:
+    """The repository *got* (`read_for`'s answer for *list_name*, whose own is *repo*) was
+    read from, where its commit is logged: Default's for an inheriting network, whose own
+    holds no profile (C1362: Coverage drew "commit , " logging the network's own)."""
+    source = inherited_from(got, list_name)
+    if not source:
+        return repo
+    from modules.nsot import listref
+    return listref.resolve(source).repo_dir
+
+
 def read_at(repo: str, ref: str):
     """The profile as it was at *ref* (a restore renders the ref's intent with
     the ref's profile, never today's); ``None`` when there was none then."""

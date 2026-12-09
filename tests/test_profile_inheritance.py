@@ -11,6 +11,8 @@ Default's, as a setting would.
 - the Monitoring › Profile page says the profile is inherited, and from where.
 """
 
+import re
+
 import pytest
 
 from modules import list_settings as L
@@ -112,3 +114,97 @@ class TestTheProfilePageSaysWhereItComesFrom:
                 "list": "Lab9", "ok": True, "error": "", "committed": True, "rows": [],
                 "not_rendered": 0, "inherited_from": "Default", "commit": "", "committed_at": ""})
         assert "Lab9 has no profile of its own, so its devices take Default's" in html
+
+
+class TestItsCommitIsDefaultS:
+    """C1362: Coverage and a device's Overview logged the profile's commit in the network's own
+    repository, which holds none, so an inheriting network's Coverage read "commit , " and its
+    devices' Overview drew no Inherits line. Real repositories here, each a git repository; the
+    profile committed in Default's alone."""
+
+    @pytest.fixture
+    def repos(self, tmp_path, monkeypatch):
+        import subprocess
+
+        def commit(repo, doc):
+            (repo / "profiles").mkdir(parents=True, exist_ok=True)
+            (repo / P.PROFILE_REL).write_text(P.dump({"version": 1, **doc}))
+            git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run(git + ["add", "-A"], check=True, capture_output=True)
+            subprocess.run(git + ["commit", "-qm", "profile"], check=True, capture_output=True)
+            return subprocess.run(git + ["log", "-1", "--format=%h"], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        made = {}
+        for name in ("Default", "Lab9", "Own"):
+            repo = tmp_path / name
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            made[name] = repo
+        shas = {"Default": commit(made["Default"], DEFAULT_DOC)}
+        subprocess.run(["git", "-C", str(made["Lab9"]), "-c", "user.name=t", "-c",
+                        "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m",
+                        "an empty network"], check=True)
+        shas["Own"] = commit(made["Own"], OWN_DOC)
+
+        class Ref:
+            def __init__(self, name):
+                self.name, self.repo_dir = name, str(made[name])
+                self.csv_path = str(made[name] / "devices.csv")
+
+        monkeypatch.setattr(L, "mode", lambda name: L.INHERIT)
+        monkeypatch.setattr("modules.nsot.listref.resolve", lambda name: Ref(name))
+        return Ref, shas
+
+    def test_coverage_logs_it_in_default_s_repository_and_names_default(self, repos):
+        from modules import monitoring_coverage as M
+        Ref, shas = repos
+        got = M.fleet(Ref("Lab9"), devices=[], get=lambda k, d=None: d)["profile"]
+        assert got.get("commit") == shas["Default"] and got["committed_at"], got
+        assert got["inherited_from"] == "Default"
+
+    def test_coverage_of_a_network_with_its_own_names_no_inheritance(self, repos):
+        from modules import monitoring_coverage as M
+        Ref, shas = repos
+        got = M.fleet(Ref("Own"), devices=[], get=lambda k, d=None: d)["profile"]
+        assert got["commit"] == shas["Own"] and got["inherited_from"] == "", got
+
+    def test_the_overview_s_records_log_it_in_default_s_and_name_default(self, repos):
+        from modules import device_page
+        Ref, shas = repos
+        got = device_page.records(Ref("Lab9"), {"hostname": "tw-ztp-a"})["profile"]
+        assert got["sha"] == shas["Default"] and got["from"] == "Default", got
+        own = device_page.records(Ref("Own"), {"hostname": "tw-ztp-a"})["profile"]
+        assert own["sha"] == shas["Own"] and own["from"] == "", own
+
+    @pytest.mark.parametrize("inherited,said", [
+        ("Default", "Default's monitoring profile, which Lab9 inherits, supplies what r6 lacks"),
+        ("", "The network's monitoring profile supplies what r6 lacks")],
+        ids=["inherited", "own"])
+    def test_monitored_by_says_whose_profile_its_apply_takes(self, inherited, said):
+        """The device's Monitored by card (routes/device_v2.py renders it with `fleet`'s
+        profile as ``mb.profile``): its Apply sentence names whose profile it applies."""
+        from flask import render_template
+
+        from app import app
+        mb = {"list": "Lab9", "profile": {}, "inherited_from": inherited, "columns": [],
+              "row": {"supplies": True, "selectable": True, "gaps": ["syslog"], "cells": {}}}
+        with app.test_request_context("/v2/device/r6/monitored-by"):
+            html = render_template("v2/_monitored_by.html", device={"hostname": "r6"}, mb=mb)
+        assert said in re.sub(r"\s+", " ", html), html
+
+    @pytest.mark.parametrize("name,said", [
+        ("Lab9", "The monitoring profile, Default's, which Lab9 inherits: commit <code>{sha}"),
+        ("Own", "The monitoring profile: commit <code>{sha}")], ids=["inherited", "own"])
+    def test_coverage_draws_whose_it_is_and_its_commit(self, repos, name, said):
+        """Coverage's own template (routes/v2.py renders it with `fleet`'s answer alone)."""
+        from flask import render_template
+
+        from app import app
+        from modules import monitoring_coverage as M
+        Ref, shas = repos
+        c = M.fleet(Ref(name), devices=[], get=lambda k, d=None: d)
+        with app.test_request_context("/v2/monitoring/coverage"):
+            html = render_template("v2/_coverage.html", c=c)
+        line = re.search(r'<p class="muted cov-profile">.*?</p>', html, re.S).group(0)
+        assert said.format(sha=shas.get(name, shas["Default"])) in line, line

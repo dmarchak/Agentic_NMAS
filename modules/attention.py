@@ -623,8 +623,8 @@ CLEARS = {
                                                "read (every 2 minutes)"),
     ("adjacencies", "error"): (("resolves",), "the intent file can be read"),
     ("operations", "interrupted"): (("acknowledge",), "a person acknowledges it with a reason, "
-                                    "after reading the devices; the record stays in the list's "
-                                    "interrupted.jsonl"),
+                                    "after reading the devices; the record stays in the network's "
+                                    "record of interrupted operations"),
     ("restarts", "unplanned"): (("acknowledge", "time"), "a person acknowledges it with a "
                                 "reason, or 7 days after the restart; History keeps it either "
                                 "way"),
@@ -708,18 +708,17 @@ CLEARS = {
                            "reason"),
     ("heal", "bounce"): (("resolves", "acknowledge", "time"),
                          "a later bounce of the same port ends bounced and stable, or 7 days "
-                         "pass (CANT_FIX_DAYS); or acknowledged with what was found on the "
+                         "pass; or acknowledged with what was found on the "
                          "port"),
     ("heal", "clear"): (("resolves", "acknowledge", "time"),
-                        "a later clear of the same BGP neighbour ends cleared, or 7 days pass "
-                        "(CANT_FIX_DAYS); or acknowledged with what was found on the session"),
+                        "a later clear of the same BGP neighbour ends cleared, or 7 days pass; "
+                        "or acknowledged with what was found on the session"),
     ("heal", "dampening"): (("resolves", "time"),
                             "a person approves it on its card (approved and verified) or "
                             "declines it there with a reason; or the port needs no bounce for 24 "
-                            "hours (dampening.STABLE_HOURS: resolved by time, its Approve then "
-                            "refused as lapsed); an approved deploy that did not end dampened "
-                            "clears with a later need of the port, or 7 days after it "
-                            "(dampening.ENDED_DAYS)"),
+                            "hours (resolved by time, its Approve then refused as lapsed); an "
+                            "approved deploy that did not end dampened clears with a later need "
+                            "of the port, or 7 days after it"),
     ("heal", "analysis_capped"): (("resolves", "time"),
                                   "a later analysis on the network runs, an admin raises the "
                                   "cap, or the cap's period (its day or its month) ends"),
@@ -4354,7 +4353,7 @@ def intent_format_source(cached=None, presence=None) -> dict:
                 source="intent-format", kind="hand", key=f"{name}:{host}", level="warning",
                 what=f"{host}'s committed intent is hand-formatted, so a patch cannot change it",
                 devices=[host], read_at=value_at,
-                cause=(f"host_vars/{host}.yml in {name}'s repository at "
+                cause=(f"{host}'s intent file in {name}'s repository at "
                        f"{str(net.get('head', ''))[:8]} does not round-trip through Mercury's "
                        "serialiser (its comments or layout are not Mercury's own), so Change "
                        "it in words and bulk intent refuse it rather than drop them"),
@@ -7901,7 +7900,7 @@ def _heal_alert_after_fix_rows(lst: str, now: float, said: list, incidents_now=N
                    f"{str(fix.get('run') or '?')[-8:]} verified on {fix.get('device') or host} "
                    f"at {time.strftime('%H:%M', time.gmtime(verified))} UTC. The same alert "
                    f"still fires {mins} minutes after it, past the {int(bound // 60)} minutes "
-                   "an alert is given to clear (waits.HEAL_BOUNDS). The device's check and the "
+                   "an alert is given to clear. The device's check and the "
                    "alert disagree: the alert's rule or the port is wrong, and no incident is "
                    "reopened for it"),
             action={"label": f"Read {host}'s port on its Monitoring tab, then the alert's "

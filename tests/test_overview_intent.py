@@ -116,6 +116,29 @@ class TestTheProfileItInherits:
         html = _page(lab, monkeypatch)
         assert "Inherits" in html and rec["profile"]["sha"] in html
 
+    def test_an_inherited_profile_is_drawn_as_its_network_s(self, lab, monkeypatch):  # noqa: F811
+        """C1362: a profile read from Default's repository (`records`' ``from``, held by
+        tests/test_profile_inheritance.py) is drawn as Default's, its commit beside it."""
+        from modules import device_page
+        from modules.nsot import profile_propose as pp
+        assert pp.apply("Lab", pp.propose("Lab")["hash"], "op@example.invalid")["outcome"] == "committed"
+        real = device_page.records
+
+        def inherited(ref, dev):
+            got = real(ref, dev)
+            got["profile"]["from"] = "Default"
+            return got
+        from flask import render_template
+
+        from app import app
+        from routes.device_v2 import _overview_ctx
+        own = real(_ref(), _dev("r6"))["profile"]
+        assert own["sha"] and own["from"] == "", own     # the lab's network has its own
+        monkeypatch.setattr(device_page, "records", inherited)
+        with app.test_request_context("/v2/device/r6/overview"):
+            html = render_template("v2/_overview.html", **_overview_ctx(_ref(), _dev("r6")))
+        assert f"Default's monitoring profile <span class=\"mono\">{own['sha']}</span>" in html
+
     def test_no_profile_draws_no_inherits_line(self, lab, monkeypatch):  # noqa: F811
         from modules import device_page
         assert device_page.records(_ref(), _dev("r6"))["profile"] == {}

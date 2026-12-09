@@ -25,8 +25,10 @@ Python, pinned in its constraints file) and runs `modules/apps/test_run.run` ove
 no network, every capability dropped, a read-only root, the folder and the app SDK read-only
 (that module's docstring holds the rest). `check` runs it too, after the harness's checks, on
 the worked app (tests/fixtures/apps/dns_overrides), which must pass, and on a copy of it with
-one assert broken, which must fail: the suite cannot start a container (its children are
-confined), so this is where the run itself is shown able to pass and to fail.
+one assert broken, which must fail, and on a copy with one test asking for the SDK's `ryu`
+fixture, which must pass (C2726: it reads a recording the run mounts): the suite cannot start
+a container (its children are confined), so this is where the run itself is shown able to
+pass and to fail.
 
 **The Python is the network's recorded controller interpreter, never a constant** (C2643,
 C2651): `--python` is required and has no default. Each version the harness builds has a
@@ -335,6 +337,20 @@ def app_test_selfcheck(python: str) -> list:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text.replace(WORKED_ASSERT, WORKED_ASSERT.replace('"block"', '"allow"')))
         broken = test_app(copy, python)
+        # C2726: a test asking for the SDK's `ryu` fixture reads its recording in the
+        # container, where the repository is not (the run mounts the two recordings).
+        recorded = os.path.join(scratch, "recorded")
+        shutil.copytree(WORKED_APP, recorded, ignore=shutil.ignore_patterns("__pycache__"))
+        os.chmod(recorded, 0o755)
+        with open(os.path.join(recorded, "test_recorded.py"), "w", encoding="utf-8") as fh:
+            fh.write("def test_the_recording_is_read_in_the_container(ryu):\n"
+                     "    assert ryu.dpids()\n")
+        from modules.apps import test_run
+        read = test_run.run(recorded, python, tests=("test_recorded.py",),
+                            timeout_s=test_run.BOUND_S)
+    if not read["ok"] or read["passed"] != 1:
+        raise Stop(f"a test reading the SDK's recorded Ryu did not pass in the container on "
+                   f"Python {python}: {read['error']}\n{read['output']}")
     if broken["ok"] or broken["failed"] != 1:
         raise Stop(f"a copy of the worked app with one assert broken did not fail one test on "
                    f"Python {python}: ok {broken['ok']}, failed {broken['failed']}, "
@@ -342,7 +358,7 @@ def app_test_selfcheck(python: str) -> list:
     return [f"app test run: the worked app passed {passed['passed']} on Python "
             f"{passed['python_seen']} in {passed['seconds']} s ({passed['content_sha256'][:12]}); "
             f"with one assert broken it failed {broken['failed']} in {broken['seconds']} s "
-            f"({broken['error']})"]
+            f"({broken['error']}); a test reading the recorded Ryu passed in {read['seconds']} s"]
 
 
 def test(args) -> int:

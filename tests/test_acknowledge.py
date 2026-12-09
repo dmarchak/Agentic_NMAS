@@ -167,6 +167,75 @@ class TestEveryKindSaysHowItClears:
             if "acknowledge" in ways and kind not in ACKNOWLEDGED_HERE:
                 assert re.search(r"on the (Update page|Remote card)|authorises", words), kind
 
+    #: A name from the code in a sentence a person reads: a constant, a module's attribute or a
+    #: file's name, or a snake_case identifier (C3854, MERCURY_CHARTER R5).
+    INTERNAL = re.compile(r"\b[A-Z]{2,}_[A-Z_]+\b|\b[a-z]+\.[a-z_]+\b|\b[a-z]+_[a-z_]+\b")
+
+    def test_no_kind_says_how_it_clears_in_the_code_s_names(self):
+        """C3854: how a row clears is drawn in its default view, so it reads in words; the
+        code's names stay under its Details."""
+        from modules.attention import CLEARS
+        assert len(CLEARS) >= 100, "a floor: the kinds declared"
+        named = {kind: self.INTERNAL.findall(words) for kind, (_ways, words) in CLEARS.items()
+                 if self.INTERNAL.search(words)}
+        assert not named, named
+        # The pattern finds each kind of name (a control by a path apart from CLEARS).
+        for planted in ("7 days pass (CANT_FIX_DAYS)", "24 hours (dampening.STABLE_HOURS)",
+                        "the list's interrupted.jsonl", "its stable_hours"):
+            assert self.INTERNAL.search(planted), planted
+
+    def test_no_row_s_literal_what_or_cause_names_the_code(self):
+        """C3854: a row's what and cause are drawn in its default view too. Every `row()` call
+        in modules/attention.py is parsed, and the literal words of its what and cause (plain
+        strings, an f-string's literal parts, a concatenation's, a conditional's) are read;
+        a what or cause passed as a variable is its builder's, not read here."""
+        import ast
+        from pathlib import Path
+
+        def words(node):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return [node.value]
+            if isinstance(node, ast.JoinedStr):
+                return [v.value for v in node.values if isinstance(v, ast.Constant)]
+            if isinstance(node, ast.BinOp):
+                return words(node.left) + words(node.right)
+            if isinstance(node, ast.IfExp):
+                return words(node.body) + words(node.orelse)
+            return []
+
+        def named_in(src):
+            calls, named = 0, {}
+            for node in ast.walk(ast.parse(src)):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "row":
+                    for kw in node.keywords:
+                        if kw.arg in ("what", "cause") and words(kw.value):
+                            calls += 1
+                            found = [m for t in words(kw.value)
+                                     for m in self.INTERNAL.findall(t)]
+                            if found:
+                                named[(node.lineno, kw.arg)] = found
+            return calls, named
+
+        src = (Path(__file__).resolve().parents[1] / "modules" / "attention.py").read_text()
+        calls, named = named_in(src)
+        assert calls >= 150, f"a floor: {calls} literal whats and causes read"
+        assert not named, named
+        # A planted call of each shape is found (a control by a path apart from attention.py).
+        planted = ('row(cause=f"it waits (waits.HEAL_BOUNDS) on {x}")\n'
+                   'row(what="edit host_vars/" + h + ".yml")\n'
+                   'row(cause="a" if x else "past CANT_FIX_DAYS")\n')
+        assert len(named_in(planted)[1]) == 3
+
+    def test_the_days_and_hours_said_are_the_code_s(self):
+        """The words give the numbers the code holds, so a changed bound changes its words."""
+        from modules import attention as A
+        from modules.heal import dampening
+        assert f"or {A.CANT_FIX_DAYS} days pass" in A.CLEARS[("heal", "bounce")][1]
+        assert f"or {A.CANT_FIX_DAYS} days pass" in A.CLEARS[("heal", "clear")][1]
+        words = A.CLEARS[("heal", "dampening")][1]
+        assert f"no bounce for {dampening.STABLE_HOURS} hours" in words
+        assert f"or {dampening.ENDED_DAYS} days after it" in words
+
     def test_a_row_carries_how_it_clears(self):
         from modules.attention import CLEARS, row
         r = row(source="drift", kind="disabled", key="x", what="w", cause="c",

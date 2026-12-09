@@ -72,7 +72,7 @@
         {%- else %}none committed <span class="muted">· nothing declares what it should look like, so it is not deployable</span>{% endif -%}
       </dd></div>
       {%- if records.profile %}
-      <div><dt>Inherits</dt><dd>the monitoring profile <span class="mono">{{ records.profile.sha }}</span>, {{ stamp(records.profile.at) }}
+      <div><dt>Inherits</dt><dd>{% if records.profile.from %}{{ records.profile.from }}'s{% else %}the{% endif %} monitoring profile <span class="mono">{{ records.profile.sha }}</span>, {{ stamp(records.profile.at) }}
         <span class="muted">· what it SHOULD run is its own intent and this; either commit moves it</span></dd></div>
       {%- endif %}
       <div><dt>Saved config</dt><dd>

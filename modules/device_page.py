@@ -170,8 +170,19 @@ def records(ref, dev: dict) -> dict:
     got = device_list.reads(ref.repo_dir, only=host or "")
     m = device_list.newest_measurement(host, got)
     err = got["error"]
+    # The profile its intent takes, logged where it was read: Default's repository for an
+    # inheriting network, whose own holds none (C1362). An unreadable one is logged in the
+    # network's own, as before; its Intent check names the fault.
+    try:
+        taken = _profile.read_for(ref.name, ref.repo_dir)
+        profile = (_last_commit(_profile.repo_of(taken, ref.name, ref.repo_dir),
+                                _profile.PROFILE_REL) if taken["doc"] else {})
+        if profile:
+            profile["from"] = _profile.inherited_from(taken, ref.name)
+    except Exception:                                  # noqa: BLE001
+        profile = _last_commit(ref.repo_dir, _profile.PROFILE_REL)
     return {"intent": _last_commit(ref.repo_dir, f"host_vars/{host}.yml"),
-            "profile": _last_commit(ref.repo_dir, _profile.PROFILE_REL),
+            "profile": profile,
             "golden": golden,
             "measured": ({"iso": _iso(m["at"]), "sha": m["sha"],
                           "words": device_list.measured_words(m)} if m and not err else None),

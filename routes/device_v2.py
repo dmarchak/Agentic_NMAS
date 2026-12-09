@@ -264,7 +264,9 @@ def _monitored_by(ref, dev) -> dict:
         row = next((d for d in c["devices"] if d["host"] == dev.get("hostname")), None)
         if row is None:
             return {"error": "the coverage computation returned no row for this device"}
-        return {"list": ref.name, "columns": c["columns"], "row": row, "profile": c["profile"]}
+        return {"list": ref.name, "columns": c["columns"], "row": row, "profile": c["profile"],
+                # whose profile Apply takes, said in its sentence (C1362)
+                "inherited_from": c["profile"].get("inherited_from", "")}
     except Exception as exc:                      # noqa: BLE001
         log.warning("device_v2: monitored-by for %s could not be computed: %s",
                     dev.get("hostname"), exc)
