@@ -32,14 +32,14 @@ device, NetBox, Kea or Grafana.
 
 ## 1. Counts
 
-**371 address-handling sites: 109 break, 9 unknown, 253 work** on an
+**371 address-handling sites: 107 break, 9 unknown, 255 work** on an
 IPv6-only management network. 52 verdicts were settled by an in-process
 check (a pure function called with an IPv6 literal). The other 319 were
 read from the code and are marked READ.
 
 | Plane | Breaks | Unknown | Works |
 |---|---|---|---|
-| M, the management path (how Mercury reaches, identifies and records a device) | 66 | 6 | 167 |
+| M, the management path (how Mercury reaches, identifies and records a device) | 64 | 6 | 169 |
 | D, device content (addresses in configs, show output and intent) | 28 | 3 | 61 |
 | H, Mercury's own host and services | 15 | 0 | 25 |
 
@@ -128,8 +128,8 @@ and compare parsed objects wherever a device's own text is involved.
    by name (`path_trace.py:32-422`).
 8. **Mode B does not protect an IPv6 management interface.**
    `removal.py:386` recognises only `ip address <mgmt>`. `privileged.py:142`
-   and `blast_radius.py:42,127` share the IPv4-only management view, so
-   every reload's blast radius reads "unknown" on an IPv6-only host.
+   shares the IPv4-only management view (the blast radius, `blast_radius.py:42,127`,
+   reads IPv6 since C2723, 2026-12-09).
 9. **Silences and acknowledgements miss IPv6 instances.**
    `restarts.py:270`'s matcher misses `[2001:db8::1]:port`.
    `acknowledgements.py:106` strips the port at the first colon, which
@@ -165,7 +165,7 @@ CHECKED).
 | Adding a device, static | 8 / 0 / 30 | No address validation. A separate dotted "Mask" field. The bootstrap renders only `ip address A M` and an IPv4 default. The diagnosis tells the operator to read `show ip interface brief`. The online check's ICMP is IPv4 only | Parse `address/prefix` with `ip_interface` in `onboard.build_plan`, refusing a mixed family and naming both operands. The form takes a prefix length (section 6). `manager_interface_lines` renders `ipv6 address A/len` and `ipv6 route ::/0 gw` by family. Canonicalise `mgmt_ip` at entry. A family-aware ICMP probe |
 | Adding a device, ZTP | 36 / 1 / 15 | Everything in `ztp.py`, the Kea reads, the discovery range and reader, the responder's systemd family line, D4's option list | Design A in section 5: a Dhcp6 path beside Dhcp4 in `ztp.py`, with a subnet6 include fragment, option 59 in place of 66 and 67, `kea-dhcp6 -t`, lease6 reads, and an AF_INET6 server address. D4's IPv6 conditions (option 23, RAs). `AF_INET6` in the unit. Discovery by DUID or derived MAC. All of it waits on M6-1 to M6-4 |
 | SSH | 0 / 0 / 9 | Nothing in code | The canonical form, so the host-key and credential joins hold |
-| Deploy, verify, rollback | 12 / 0 / 24 | `ipv6 address` treated as one setting (diff, rollback). Text read-back. Route retention and EIGRP for IPv4 only. Expected effects and blast radius use IPv4 attachments. Mode B's management interface is IPv4 only | Key `ipv6 address` by the full line (additive), and roll back with `no ipv6 address <added>`. Compare read-back by parsed address. Add `show ipv6 route summary` to retention. Add IPv6 attachments to `expected_effects`, `blast_radius` and `removal._management_interfaces` |
+| Deploy, verify, rollback | 10 / 0 / 26 | `ipv6 address` treated as one setting (diff, rollback). Text read-back. Route retention and EIGRP for IPv4 only. Expected effects use IPv4 attachments (the blast radius reads IPv6 too since C2723). Mode B's management interface is IPv4 only | Key `ipv6 address` by the full line (additive), and roll back with `no ipv6 address <added>`. Compare read-back by parsed address. Add `show ipv6 route summary` to retention. Add IPv6 attachments to `expected_effects`, `blast_radius` and `removal._management_interfaces` |
 | Adopt | 2 / 0 / 10 | Duplicate checks by text (`adopt._plan`, `manifest.find_by_ip`) | The canonical form at entry and in `find_by_ip` |
 | Monitoring | 11 / 2 / 19 | ping3 is AF_INET only. Drained reads `ip address` only. The connector tests (`sntp_answers` AF_INET, `tcp_accepts` brackets). IP SLA targets are IPv4 only. The `telemetry_receiver` split. Whether snmp_exporter accepts a bare IPv6 target is UNKNOWN | Probe ICMP by family. Read `ipv6 address` in Drained. Parse `[addr]:port` in one shared helper. Write file_sd targets as `[addr]` (or `udp6:[addr]`) once M6-7 measures the form. IP SLA from IPv6 addresses and OSPFv3 peers |
 | Silences | 2 / 0 / 2 | `restarts._matchers` misses `[v6]:port`. `acknowledgements.devices_of` splits at the first colon | Match `\[?addr\]?(:port)?`, and the shared host:port parser |
@@ -297,12 +297,12 @@ verdict was CHECKED in process or READ from the code.
 | `modules/nsot/rekey_op.py:175` | `apply` | M | works | READ | Opaque carrier to host_keys.replace; verify likewise. |
 | `modules/nsot/retire.py:318` | `_host_key_facts` | M | works | READ | Opaque carrier to host_keys.forget_plan. |
 
-#### deploy-verify-rollback (36 sites: 12 break, 0 unknown, 24 work)
+#### deploy-verify-rollback (36 sites: 10 break, 0 unknown, 26 work)
 
 | Site | Function | Plane | Verdict | How | Why |
 |---|---|---|---|---|---|
-| `modules/nsot/blast_radius.py:127` | `host_networks` | M | BREAKS | READ | `a.family != socket.AF_INET or not a.netmask` skips every IPv6 address; on an IPv6-only host Mercury has no networks and every reload's blast radius reads "unknown". |
-| `modules/nsot/blast_radius.py:42` | `_attachments` | M | BREAKS | READ | Reads only interface `ipv4` ("A M"); IPv6-only intent yields no attachments, so no device is on any of Mercury's networks. |
+| `modules/nsot/blast_radius.py:127` | `host_networks` | M | works | READ | Fixed by C2723 (2026-12-09): reads the host's global IPv6 networks beside its IPv4 ones, the mask converted to a prefix length, loopback and link-local left out; tests/test_reload_v2.py `TestBlastRadiusOverIPv6`. |
+| `modules/nsot/blast_radius.py:42` | `_attachments` | M | works | READ | Fixed by C2723 (2026-12-09): reads each interface's global IPv6 subnets too (`neighbours.ipv6_links`), each family's paths judged apart; tests/test_reload_v2.py `TestBlastRadiusOverIPv6`. |
 | `modules/nsot/blast_radius.py:60` | `_addresses` | M | BREAKS | READ | Reads only `ipv4`; no caller (dead code), so no current effect. |
 | `modules/nsot/deploy.py:1050` | `rollback_commands` | D | BREAKS | CHECKED | Undoing a pushed `ipv6 address 2001:DB8::2/64` emits ` ipv6 address 2001:DB8::1/64` (the existing line, via _previous) instead of `no ipv6 address 2001:DB8::2/64`; the added address survives rollback. |
 | `modules/nsot/deploy.py:212` | `classify_diff` | D | BREAKS | CHECKED | Target 2001:DB8::2/64 vs running ::1/64 is classified "replace" (old→new); IOS keeps both, so the old address becomes unreported residue and the preview misstates the result. |

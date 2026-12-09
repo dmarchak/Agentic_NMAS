@@ -647,10 +647,13 @@ class TestTheFold:
         assert sorted(i["device"] for i in opened()) == ["edge-a", "leaf-c"]
 
     def test_a_path_over_ipv6_alone_is_not_judged_and_says_so(self, world):
+        """This host holds no IPv6 subnet here, so the radius cannot judge v6-d's IPv6 path
+        and says why (C2723: once the host holds one, IPv6 paths are judged)."""
         cause("leaf-c")
         symptom("v6-d", T0 + 30)
         mine = next(i for i in opened() if i["device"] == "v6-d")
-        assert "a path over IPv6 alone is not judged" in mine["fold"]["why"], mine["fold"]
+        assert ("a path over IPv6 alone is not judged: this host holds no IPv6 subnet"
+                in mine["fold"]["why"]), mine["fold"]
 
     def test_a_member_that_changed_becomes_the_cause(self, world):
         T.from_alerts("grafana-alerts", {"instances": [alert(

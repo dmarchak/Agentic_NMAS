@@ -39,8 +39,8 @@ failing closed):
   IPv4 and IPv6; (2) Mercury's route leaving out of the interface, by the device's own `show ip
   cef` toward Mercury's source address (`show ipv6 cef` for an IPv6 manager), an answer naming
   no egress refused too; (3) the device's only path, by the blast radius of its shutdown
-  (`blast_radius.radius_of_shutdowns`, IPv4 intent only, so an unknown radius is refused,
-  saying so). The reads and their words are the bounce's (`bounce.cef_refusal`,
+  (`blast_radius.radius_of_shutdowns`, IPv4 and global IPv6 intent, each family apart, C2723;
+  an unknown radius is refused, saying so). The reads and their words are the bounce's (`bounce.cef_refusal`,
   `radius_refusal`), which the act judges again on its own held session. For a hard session
   clear (`g13c_session`, H21): "a session whose loss would withdraw the manager's route is
   Never too", by the device's own route toward Mercury's source address (`show ip route`, or

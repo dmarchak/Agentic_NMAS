@@ -398,8 +398,11 @@ def plan_card(plan: dict, redeploy: bool = False) -> dict:
         "file_count": sum(len(v or []) for v in files.values()), "folder_count": len(files),
         "conformance": {"offered": ", ".join(conf.get("offered") or []),
                         "hello": (conf.get("offered") or ["?"])[-1],
-                        "checked": [{"switch": x.get("switch"), "common": x.get("common") or [],
-                                     "rejects_above": x.get("rejects_above")}
+                        "checked": [{"switch": x.get("switch"), "entry": x.get("entry") or "",
+                                     "speaks": x.get("speaks") or [],
+                                     "common": x.get("common") or [],
+                                     "rejects_above": x.get("rejects_above"),
+                                     "hello": x.get("hello")}
                                     for x in conf.get("checked") or []],
                         "count": len(names)},
         "dropin_path": f"{s.DROPIN_ROOT}/{plan.get('unit')}.d/{s.DROPIN_NAME}",

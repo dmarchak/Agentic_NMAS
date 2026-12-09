@@ -244,10 +244,18 @@ def ospf_links(hv: dict) -> list:
 def _subnets(iface: dict) -> set:
     """The IPv4 and global IPv6 networks *iface* holds in intent (link-local, /32 and /128
     name no link)."""
-    out = set()
+    out = ipv6_links(iface)
     v4 = _v4((iface or {}).get("ipv4", ""))
     if v4 is not None and v4.network.prefixlen < 32:
         out.add(v4.network)
+    return out
+
+
+def ipv6_links(iface: dict) -> set:
+    """The global IPv6 networks *iface* holds in intent that can name a link: link-local
+    (every interface holds fe80::/64, so it joins nothing) and /128 left out. One reading for
+    the far end here and the blast radius (`modules.nsot.blast_radius`, C2723)."""
+    out = set()
     for addr in (iface or {}).get("ipv6") or []:
         try:
             ip = ipaddress.ip_interface(str(addr).split()[0])

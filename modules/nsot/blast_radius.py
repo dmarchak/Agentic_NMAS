@@ -1,8 +1,9 @@
 """nsot/blast_radius.py — what else Mercury loses reach to while one device restarts (P.14,
 gate 6; cutover blocker 6, 2026-10-10).
 
-From records, never a probe: committed intent gives every device's IPv4 interfaces (each
-interface a subnet it is attached to), and this host's own interface addresses say which
+From records, never a probe: committed intent gives every device's IPv4 and global IPv6
+interfaces (each a subnet it is attached to; each family's paths judged apart, C2723), and this
+host's own interface addresses say which
 subnets Mercury is attached to. Devices and subnets form a graph; a device is reachable while a
 path joins one of Mercury's subnets to a subnet holding the device's management address. The
 blast radius of restarting X is every device reachable with X present and unreachable without
@@ -26,20 +27,25 @@ import re
 
 log = logging.getLogger(__name__)
 
-CAVEAT = ("from committed intent's IPv4 subnets and this host's IPv4 addresses: a path the "
-          "routing does not use still counts as reach, a switch carrying a subnet at layer 2 "
-          "with no address in it is not seen, and a path over IPv6 alone is not judged")
+CAVEAT = ("from committed intent's IPv4 and global IPv6 subnets and this host's addresses, "
+          "each family's paths judged apart (a device that loses its path in either is "
+          "counted cut): a path the routing does not use still counts as reach, and a switch "
+          "carrying a subnet at layer 2 with no address in it is not seen")
 
 
 def _attachments(intents: dict) -> dict:
-    """``{device: [(network, interface_name), ...]}`` for every addressed, not-shut IPv4
-    interface in committed intent."""
+    """``{device: [(network, interface_name), ...]}`` for every addressed, not-shut interface
+    in committed intent: its IPv4 subnet and its global IPv6 ones (`neighbours.ipv6_links`,
+    C2723; link-local joins nothing, since every interface holds fe80::/64)."""
+    from modules.neighbours import ipv6_links
+
     out = {}
     for host, hv in (intents or {}).items():
         rows = []
         for iface in (hv or {}).get("interfaces") or []:
             if iface.get("shutdown"):
                 continue
+            rows += [(net, iface.get("name", "")) for net in sorted(ipv6_links(iface), key=str)]
             raw = (iface.get("ipv4") or "").strip()
             if not raw:
                 continue
@@ -49,6 +55,32 @@ def _attachments(intents: dict) -> dict:
                 continue
             rows.append((ip.network, iface.get("name", "")))
         out[host] = rows
+    return out
+
+
+def _why(attach: dict, mine: list) -> str:
+    """CAVEAT, and each family intent holds that this host holds no subnet of, so a path over
+    it alone is not judged and the answer says so (a device reached only over it is never
+    counted cut, which must not read as safe)."""
+    held = sorted({n.version for rows in attach.values() for n, _name in rows})
+    unjudged = [v for v in held if not any(n.version == v for n in mine)]
+    return CAVEAT + "".join(f"; a path over IPv{v} alone is not judged: this host holds no "
+                            f"IPv{v} subnet" for v in unjudged)
+
+
+def _cut(before: dict, after: dict, mine: list, gone: str = "") -> set:
+    """The devices a path reaches from Mercury's subnets over *before*'s links and not over
+    *after*'s (*gone* removed with its VLAN subnets), each address family judged on its own:
+    a path does not change family inside a device, so an IPv4 subnet never leads to an IPv6
+    one. A device cut in either family is cut (C2723), never kept by the other's path."""
+    out = set()
+    for version in (4, 6):
+        own = [n for n in mine if n.version == version]
+        if not own:
+            continue
+        b, a = ({d: [(n, name) for n, name in rows if n.version == version]
+                 for d, rows in links.items()} for links in (before, after))
+        out |= _reachable(b, own) - _reachable(a, own, gone=gone)
     return out
 
 
@@ -110,10 +142,9 @@ def radius(intents: dict, host_networks: list, device: str) -> dict:
         return {"state": "unknown", "cut": [], "attached": [],
                 "why": ("no subnet this host is on holds any device's interface, so where "
                         "Mercury attaches to the network is not known")}
-    before = _reachable(attach, mine)
-    after = _reachable(attach, mine, gone=device)
-    cut = sorted(before - after - {device})
-    return {"state": "known", "cut": cut, "attached": devices_on_mine, "why": CAVEAT}
+    cut = sorted(_cut(attach, attach, mine, gone=device) - {device})
+    return {"state": "known", "cut": cut, "attached": devices_on_mine,
+            "why": _why(attach, mine)}
 
 
 def radius_of_shutdowns(intents: dict, host_networks: list, device: str, down) -> dict:
@@ -142,8 +173,8 @@ def radius_of_shutdowns(intents: dict, host_networks: list, device: str, down) -
                         "Mercury attaches to the network is not known")}
     after = dict(attach)
     after[device] = [(n, name) for n, name in attach[device] if canonical(name) not in gone]
-    cut = sorted(_reachable(attach, mine) - _reachable(after, mine))
-    return {"state": "known", "cut": cut, "why": CAVEAT}
+    cut = sorted(_cut(attach, after, mine))
+    return {"state": "known", "cut": cut, "why": _why(attach, mine)}
 
 
 #: Why the deploy's guard refuses (C4356), the CLAUDE.md rule it holds.
@@ -397,22 +428,32 @@ def management_path_findings(device: str, mgmt_ip: str, captured: str, commands)
     return out
 
 
-def host_networks() -> list:
-    """This host's IPv4 networks, from its interfaces (loopback left out), read every time."""
+def host_networks(addrs=None) -> list:
+    """This host's IPv4 and global IPv6 networks, from its interfaces (loopback and
+    link-local left out, C2723), read every time; *addrs* is `psutil.net_if_addrs()`'s answer
+    when given."""
     import socket
 
-    import psutil
-
+    if addrs is None:
+        import psutil
+        addrs = psutil.net_if_addrs()
     out = []
-    for _name, entries in psutil.net_if_addrs().items():
+    for _name, entries in addrs.items():
         for a in entries:
-            if a.family != socket.AF_INET or not a.netmask:
+            if a.family not in (socket.AF_INET, socket.AF_INET6) or not a.netmask:
                 continue
             try:
-                net = ipaddress.ip_network(f"{a.address}/{a.netmask}", strict=False)
+                if a.family == socket.AF_INET:
+                    net = ipaddress.ip_network(f"{a.address}/{a.netmask}", strict=False)
+                else:
+                    # psutil says an IPv6 mask as an address ("ffff:ffff:ffff:ffff::"), which
+                    # `ip_network` takes only as a prefix length.
+                    bits = bin(int(ipaddress.IPv6Address(a.netmask))).count("1")
+                    net = ipaddress.ip_network(f"{a.address.split('%')[0]}/{bits}",
+                                               strict=False)
             except ValueError:
                 continue
-            if not net.is_loopback:
+            if not (net.is_loopback or net.is_link_local):
                 out.append(str(net))
     return out
 

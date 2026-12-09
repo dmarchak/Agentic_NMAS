@@ -195,6 +195,20 @@ def test_the_preview_draws_the_plan_and_one_confirm_naming_the_work(apps):
     assert 'data-holds-live="review"' in html
 
 
+def test_each_switch_that_can_connect_is_drawn_with_both_sides_of_its_check(apps):
+    """C2710: the conformance table draws board controller-app-deploy C's columns, each
+    switch's profile entry, the versions it speaks, the hello limit and the common versions
+    with the controller's hello against that limit."""
+    html = unescape(preview(apps["client"]).get_data(as_text=True))
+    assert ("<th scope=\"col\">Switch</th><th scope=\"col\">Profile entry</th>"
+            "<th scope=\"col\">Switch speaks</th>") in html
+    for sw in ("sw-a", "sw-b"):
+        assert (f"<tr><td>{sw}</td><td>arista_eos 4.17 to below 4.18</td><td>1.0, 1.3</td>"
+                "<td>1.3</td><td>1.0, 1.3; hello 1.3 is not above 1.3</td>") in html, sw
+    # The effect: the preview that drew the checks staged and sent nothing.
+    assert apps["src"].sent == [] and apps["src"].held_at_send == []
+
+
 def test_a_refused_plan_draws_each_refusal_naming_what_it_compared(apps):
     apps["src"].user = "root"
     apps["src"].host_reads = lambda n, c: {"state": "ok", "show": "User=root\n", "ls": "",

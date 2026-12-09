@@ -74,6 +74,92 @@ class TestBlastRadius:
         assert blast_radius.radius(fleet, HOST, "r1")["cut"] == []
 
 
+def _hv6(*ifaces):
+    """Intent with IPv6 only, as the parser keeps it (`ipv6`: each `ipv6 address` line's
+    words), every interface holding its link-local too."""
+    return {"interfaces": [{"name": n, "ipv6": [a, "FE80::1 link-local"]} for n, a in ifaces]}
+
+
+#: FLEET's shape over IPv6 alone (C2723): s3 routes Mercury's subnet and r1's, r1 joins r2.
+FLEET6 = {
+    "s3": _hv6(("Vlan99", "2001:DB8:99::3/64"), ("Vlan100", "2001:DB8:100::1/64")),
+    "r1": _hv6(("GigabitEthernet1", "2001:DB8:100::2/64"),
+               ("GigabitEthernet2", "2001:DB8:12::1/126")),
+    "r2": _hv6(("GigabitEthernet1", "2001:DB8:12::2/126"), ("Loopback0", "2001:DB8:FF::2/128")),
+}
+HOST6 = ["2001:db8:99::/64"]
+
+
+class TestBlastRadiusOverIPv6:
+    """C2723: the radius over IPv6 intent and this host's IPv6 networks, each family's paths
+    judged apart, so an IPv6-managed network's Reload, deploy and bounce get an answer."""
+
+    def test_an_ipv6_only_network_gets_the_same_answers_as_its_ipv4_twin(self):
+        for dev, cut in (("s3", ["r1", "r2"]), ("r1", ["r2"]), ("r2", [])):
+            got = blast_radius.radius(FLEET6, HOST6, dev)
+            assert got["state"] == "known" and got["cut"] == cut, (dev, got)
+        got = blast_radius.radius_of_shutdowns(FLEET6, HOST6, "r1", ["GigabitEthernet2"])
+        assert got == {"state": "known", "cut": ["r2"], "why": blast_radius.CAVEAT}
+
+    def test_a_family_this_host_holds_no_subnet_of_is_said_not_judged(self):
+        """With Mercury on IPv4 alone, an IPv6-only device is never counted cut, so the
+        answer says the IPv6 paths were not judged rather than reading as safe."""
+        fleet = dict(FLEET, v6=FLEET6["r2"])
+        got = blast_radius.radius(fleet, HOST, "r1")
+        assert got["why"].endswith("; a path over IPv6 alone is not judged: this host holds "
+                                   "no IPv6 subnet"), got["why"]
+        assert blast_radius.radius(FLEET, HOST, "r1")["why"] == blast_radius.CAVEAT
+        assert "not judged" not in blast_radius.radius(FLEET6, HOST6, "r1")["why"]
+
+    def test_link_local_joins_nothing(self):
+        """Every interface holds fe80::/64: counted as a subnet it would join every device to
+        Mercury's, and no restart would cut anything."""
+        fleet = dict(FLEET6, r2=_hv6(("GigabitEthernet1", "FE80::2 link-local")))
+        assert blast_radius.radius(fleet, HOST6 + ["fe80::/64"], "r1")["cut"] == []
+        assert "r2" not in blast_radius.radius(fleet, HOST6, "s3")["cut"]
+
+    def test_a_path_never_changes_family_inside_a_device(self):
+        """r1 is reached over IPv4 and joins r2 only over IPv6: with Mercury on IPv4 alone r2
+        is not reachable, so restarting r1 cuts nothing; once Mercury holds an IPv6 subnet r1
+        reaches, r2 is cut with it."""
+        fleet = {"s3": FLEET["s3"],
+                 "r1": {"interfaces": [{"name": "GigabitEthernet1",
+                                        "ipv4": "198.51.100.2 255.255.255.0",
+                                        "ipv6": ["2001:DB8:100::2/64"]},
+                                       {"name": "GigabitEthernet2",
+                                        "ipv6": ["2001:DB8:12::1/126"]}]},
+                 "r2": FLEET6["r2"]}
+        assert blast_radius.radius(fleet, HOST, "r1")["cut"] == []
+        dual = dict(fleet, s3={"interfaces": FLEET["s3"]["interfaces"]
+                               + FLEET6["s3"]["interfaces"]})
+        assert blast_radius.radius(dual, HOST + HOST6, "r1")["cut"] == ["r2"]
+
+    def test_a_device_losing_either_family_s_path_is_cut(self):
+        """r2 keeps an IPv4 path around r1 but reaches Mercury over IPv6 only through r1: the
+        radius cannot know which family Mercury manages it over, so it says r2 is cut."""
+        fleet = {"s3": {"interfaces": FLEET["s3"]["interfaces"] + FLEET6["s3"]["interfaces"]},
+                 "r1": FLEET6["r1"],
+                 "r2": {"interfaces": FLEET6["r2"]["interfaces"]
+                        + [{"name": "GigabitEthernet3", "ipv4": "198.51.100.9 255.255.255.0"}]}}
+        got = blast_radius.radius(fleet, HOST + HOST6, "r1")
+        assert got["cut"] == ["r2"], got
+        assert "either" in got["why"] and "IPv6" in got["why"]
+
+    def test_this_host_s_ipv6_networks_are_read_without_link_local_or_loopback(self):
+        import socket
+        from types import SimpleNamespace as A
+        addrs = {"lo": [A(family=socket.AF_INET, address="127.0.0.1", netmask="255.0.0.0"),
+                        A(family=socket.AF_INET6, address="::1",
+                          netmask="ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")],
+                 "eth0": [A(family=socket.AF_INET, address="192.0.2.10",
+                            netmask="255.255.255.0"),
+                          A(family=socket.AF_INET6, address="2001:db8:99::10",
+                            netmask="ffff:ffff:ffff:ffff::"),
+                          A(family=socket.AF_INET6, address="fe80::10%eth0",
+                            netmask="ffff:ffff:ffff:ffff::")]}
+        assert blast_radius.host_networks(addrs) == ["192.0.2.0/24", "2001:db8:99::/64"]
+
+
 VERSION = 'Cisco IOS XE Software\nSystem image file is "bootflash:packages.conf"\n'
 DIR_OK = "Directory of bootflash:/packages.conf\n  12 -rw- 7000 packages.conf\n"
 

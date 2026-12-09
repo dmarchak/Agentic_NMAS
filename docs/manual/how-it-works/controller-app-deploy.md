@@ -84,7 +84,9 @@ app's page) open the plan in place. Everything you confirm is in one card:
   the profile records no tables), and the config itself, masked. The app reads it once, at
   load, so it serves after the restart without anything pushed to it.
 - **Conformance**: the OpenFlow versions the controller offers (the ones every loaded app
-  shares) and each expected switch's.
+  shares) and its hello, then each expected switch: the platform profile entry covering its
+  OS version, the versions it speaks, the newest hello it accepts, and the versions both
+  share, with the controller's hello against that limit.
 - **The drop-in, before and after**, the lines that leave struck through and the new ones
   marked.
 - **The restart, and what must come back**: the switches, links and apps' /health the

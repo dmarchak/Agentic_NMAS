@@ -411,6 +411,16 @@ class TestTheDecision:
         d = decide(Src(nets=["198.51.100.0/24"]))[1][-1]
         assert d["tier"] == 4 and "is not known" in d["words"]
 
+    def test_an_ipv6_managed_network_s_bounce_is_judged_not_refused_unread(self):
+        """C2723: over IPv6 intent and an IPv6 host subnet, the radius is read, so an only
+        path is refused for being one and any other interface passes; before, every bounce
+        there was refused as unknown."""
+        from tests.test_reload_v2 import FLEET6, HOST6
+        only = B().radius_refusal(FLEET6, HOST6, "r1", "GigabitEthernet2")
+        assert only.startswith("GigabitEthernet2 is r1's only path: shutting it leaves r2 "
+                               "unreachable from Mercury"), only
+        assert B().radius_refusal(FLEET6, HOST6, "r2", "Loopback0") == ""
+
     def test_a_second_bounce_within_the_window_is_the_dampening_proposal(self, stores):
         prior = {"id": "hd-1", "outcome": "would_heal", "epoch": T0 - 600, "at": "",
                  "action": {"kind": "port_bounce", "device": "r3", "interface": GI4}}

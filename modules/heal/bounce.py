@@ -476,8 +476,7 @@ def radius_refusal(intents: dict, nets: list, device: str, interface: str,
     if got.get("state") != "known":
         return (f"whether shutting {interface} cuts Mercury's reach is not known "
                 f"({got.get('why')}); {who} compares the blast radius's cut with none and "
-                "refuses one it cannot read (it reads IPv4 intent and this host's IPv4 "
-                "networks only)")
+                "refuses one it cannot read")
     if got.get("cut"):
         cut = got["cut"]
         behind = [d for d in cut if d != device]

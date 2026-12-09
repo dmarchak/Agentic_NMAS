@@ -281,6 +281,18 @@ def test_a_switch_no_profile_covers_is_can_t_tell_and_refuses():
     assert got["ok"] is False and got["problems"][0].startswith("can't tell whether sw-x")
 
 
+def test_a_pass_names_both_sides_of_each_comparison_as_a_refusal_does():
+    """C2710: a switch that can connect carries the profile entry, the versions it speaks and
+    the hello against its limit, as the plan's table draws them (board controller-app-deploy
+    C); the entry is said in words in a refusal too, never as its dict."""
+    [row] = conformance.check([manifest("of_versions")], [eos()])["checked"]
+    assert row == {"switch": "sw-a", "entry": "arista_eos 4.17 to below 4.18",
+                   "speaks": ["1.0", "1.3"], "common": ["1.0", "1.3"], "rejects_above": "1.3",
+                   "hello": "1.3"}
+    [p] = conformance.check([manifest("forwarding", ("1.3", "1.4"))], [eos()])["problems"]
+    assert p.startswith("sw-a (Arista EOS, profile arista_eos 4.17 to below 4.18) "), p
+
+
 def test_apps_sharing_no_version_are_refused():
     got = conformance.check([manifest("a_app", ("1.0",)), manifest("b_app", ("1.3",))], [])
     assert got["ok"] is False and "share no OpenFlow version" in got["problems"][0]

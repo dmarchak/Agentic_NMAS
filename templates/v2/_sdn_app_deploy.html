@@ -85,8 +85,8 @@
   <div class="sdn-ctl-hd"><h4>Conformance: every expected switch can connect</h4>{{ badge(d.conformance.checked | length ~ ' of ' ~ d.conformance.count, 'ok') }}</div>
   <p class="small muted">The controller offers the versions every loaded app shares: {{ d.conformance.offered }}, its hello {{ d.conformance.hello }}. Each switch is compared by the platform profile entry covering its OS version.</p>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th scope="col">Switch</th><th scope="col">Common</th><th scope="col">Refuses a hello above</th><th scope="col"><span class="sr-only">Verdict</span></th></tr></thead>
-    <tbody>{% for x in d.conformance.checked %}<tr><td>{{ x.switch }}</td><td>{{ x.common | join(', ') }}</td><td>{{ x.rejects_above or '–' }}</td><td>{{ badge('can connect', 'ok') }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th scope="col">Switch</th><th scope="col">Profile entry</th><th scope="col">Switch speaks</th><th scope="col">Refuses a hello above</th><th scope="col">Common</th><th scope="col"><span class="sr-only">Verdict</span></th></tr></thead>
+    <tbody>{% for x in d.conformance.checked %}<tr><td>{{ x.switch }}</td><td>{{ x.entry }}</td><td>{{ x.speaks | join(', ') }}</td><td>{{ x.rejects_above or '–' }}</td><td>{{ x.common | join(', ') }}{% if x.rejects_above %}; hello {{ x.hello }} is not above {{ x.rejects_above }}{% endif %}</td><td>{{ badge('can connect', 'ok') }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <h4>The drop-in, before and after</h4>
   <p class="small muted"><span class="mono">{{ d.dropin_path }}</span>, rendered by the apply script's own function (Mercury previews the same text). The before is read from <span class="mono">systemctl cat</span>; the apply script keeps it as <span class="mono">mercury.conf.prev</span>.</p>

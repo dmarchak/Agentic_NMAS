@@ -16,10 +16,12 @@ to 1.5 (`BUILTIN_VERSIONS`), so they narrow nothing: an enabled set that pins no
 
 A switch no profile covers is "can't tell" and refuses the deploy: a check Mercury cannot decide
 is never drawn as a pass. Each refusal names the switch, its profile and entry, and both sides
-of the comparison. Nothing here reads a device; the caller supplies each switch's selection.
+of the comparison; so does each pass (`checked`: the entry, the versions the switch speaks, the
+common ones and the hello against its limit; C2710). Nothing here reads a device; the caller
+supplies each switch's selection.
 """
 
-from modules.platforms.profile import OPENFLOW_VERSIONS
+from modules.platforms.profile import OPENFLOW_VERSIONS, offered_versions, range_words
 
 #: The OpenFlow versions Ryu's own apps speak (`ofctl_rest`, `topology/switches`: 1.0 to 1.5,
 #: C2593's measurement of Ryu 4.34's source).
@@ -64,9 +66,11 @@ def check(manifests, switches) -> dict:
                             f"{sel.get('error') or 'no platform profile was selected for it'}")
             continue
         entry = sel["entry"]
-        theirs = list(entry["openflow"]["versions"])
+        theirs = offered_versions(entry)
         above = (entry["openflow"].get("hello") or {}).get("rejects_above")
-        where = f"{name} ({sel.get('family')}, profile {sel.get('profile')} {entry.get('os')})"
+        # C2710: the entry in words (`range_words`), never its dict, in a refusal and a pass.
+        covers = f"{sel.get('profile')} {range_words(entry['os'])}"
+        where = f"{name} ({sel.get('family')}, profile {covers})"
         common = sorted(set(versions) & set(theirs), key=_key)
         if versions and not common:
             problems.append(f"{where} offers {', '.join(theirs)} and the controller offers "
@@ -76,5 +80,8 @@ def check(manifests, switches) -> dict:
             problems.append(f"{where} refuses a hello above {above}, and the controller's hello "
                             f"is {versions[-1]} (it offers {', '.join(versions)}: "
                             f"{_apps_words(manifests)}); pin the set at or below {above}")
-        checked.append({"switch": name, "common": common, "rejects_above": above})
+        # A pass names both sides of each comparison, as a refusal does (C2710): the profile
+        # entry, the versions the switch speaks, and the hello the controller sends.
+        checked.append({"switch": name, "entry": covers, "speaks": theirs, "common": common,
+                        "rejects_above": above, "hello": versions[-1] if versions else None})
     return {"ok": not problems, "offered": versions, "problems": problems, "checked": checked}
