@@ -48,7 +48,11 @@ RULES = {
     **{k: v for k, v in job_gate.RULES.items() if k in APP_CHECKS},
     "static": "Every module and test of the app parses as the Python its network's controller "
               "runs apps on, as measured and recorded for the network (never assumed), uses "
-              "no grammar, module or name that version lacks, and passes the app allowlist: "
+              "no grammar, module or name that version lacks as far as Mercury's tables of "
+              "them reach (what no static read sees, such as a method of a value or a "
+              "parenthesized with, is found by the app's tests run on that Python in the "
+              "container harness), and "
+              "passes the app allowlist: "
               "imports only of the app's own "
               f"modules, ryu, the app SDK ({allowlist.SDK}) and the standard library's data "
               f"modules (in tests, also pytest's raises and {allowlist.SDK_TESTING}'s covers, "

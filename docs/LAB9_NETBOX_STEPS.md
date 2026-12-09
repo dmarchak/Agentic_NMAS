@@ -101,10 +101,12 @@ has the role.
 These are Mercury's own screens, not NetBox's, listed so the steps above end in their result.
 
 1. **Settings › Installation › Platforms and roles**: add the platform `linux` with the driver
-   `linux` and no config dialect; **Preview changes**, then **Test** on the controller (one
-   read-only session asking `cat /etc/os-release`), then confirm.
-   - **PASS:** the Test answers with the controller's `os-release`; the preview names the
-     controller as moving from skipped to the driver `linux`.
+   `linux` and no config dialect; **Preview changes**, then confirm. The preview's **Test**
+   offers only devices already loaded whose driver changes, so it does not offer the
+   controller, which the inventory skips until this map holds its platform (C2663); the
+   controller loads at step 3's refresh, and its kind `host` there is the step's result.
+   - **PASS:** the preview says "Skipped today for an unmapped platform and loaded after this:
+     1."
 2. **Credentials › Profiles**, **Add a profile…** for each platform, choosing "every device on a
    platform" and typing the platform's NetBox slug; the operator types each login (never the
    agent).
