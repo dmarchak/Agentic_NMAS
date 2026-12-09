@@ -128,7 +128,11 @@ def read(session, base: str) -> dict:
         out.append({"id": r.get("id"), "slug": r.get("slug") or "",
                     "kind": kind if kind in KINDS else ""})
     return {"field": bool(fields), "roles": sorted(out, key=lambda r: r["slug"]),
-            "kinds": {r["slug"]: r["kind"] for r in out if r["kind"]}}
+            "kinds": {r["slug"]: r["kind"] for r in out if r["kind"]},
+            # C2618: the existing field's id and validation, so a field made before a kind was
+            # added (`^(router|switch|firewall)$`, read on the host 2026-12-09) is widened.
+            "field_id": fields[0].get("id") if fields else None,
+            "field_regex": str(fields[0].get("validation_regex") or "") if fields else ""}
 
 
 def plan(role_map: dict, now: dict) -> dict:
@@ -145,8 +149,14 @@ def plan(role_map: dict, now: dict) -> dict:
             sets.append({"id": r["id"], "slug": r["slug"], "kind": table[r["slug"]]})
         else:
             unnamed.append(r["slug"])
+    # C2618: an existing field validated narrower than Mercury's kinds (made before `host`) is
+    # widened to FIELD_SPEC's, as the migration creates one; an empty regex refuses nothing.
+    held = str(now.get("field_regex") or "")
+    widen = bool(now["field"] and held and held != FIELD_SPEC["validation_regex"])
     body = {"create_field": not now["field"], "set": sets, "kept": kept,
-            "unclassified": unnamed}
+            "unclassified": unnamed,
+            **({"widen_field": {"id": now.get("field_id"), "from": held,
+                                "to": FIELD_SPEC["validation_regex"]}} if widen else {})}
     body["hash"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     return body
 
@@ -172,6 +182,15 @@ def apply(p: dict, session, base: str, actor: str) -> dict:
                 lines.append(f"created the custom field {FIELD} on device roles")
             except RuntimeError as exc:
                 lines.append(f"REFUSED by NetBox: creating the field {FIELD}: {exc}")
+        widen = p.get("widen_field")
+        if widen:
+            try:
+                _nb_patch(session, base, f"extras/custom-fields/{widen['id']}/",
+                          {"validation_regex": widen["to"]})
+                lines.append(f"widened the field {FIELD}'s validation from {widen['from']} to "
+                             f"{widen['to']}")
+            except RuntimeError as exc:
+                lines.append(f"REFUSED by NetBox: widening the field {FIELD}: {exc}")
         for s in p["set"]:
             try:
                 _nb_patch(session, base, f"dcim/device-roles/{s['id']}/",
@@ -183,6 +202,8 @@ def apply(p: dict, session, base: str, actor: str) -> dict:
     wrong = [s["slug"] for s in p["set"] if back["kinds"].get(s["slug"]) != s["kind"]]
     if not back["field"]:
         wrong.append(f"the field {FIELD}")
+    elif p.get("widen_field") and back.get("field_regex") != p["widen_field"]["to"]:
+        wrong.append(f"the field {FIELD}'s validation {p['widen_field']['to']}")
     lines.append("read back: " + ("every write is there" if not wrong
                                   else "NOT there: " + ", ".join(wrong)))
     return {"ok": not wrong, "lines": lines}

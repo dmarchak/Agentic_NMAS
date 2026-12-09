@@ -415,6 +415,53 @@ class TestNoLoginIsAState:
         got = attention.netbox_inventory_source(names=["lab9"])
         assert [r for r in got["rows"] if r["kind"] == "no_login"] == []
 
+    def test_a_no_login_device_s_unread_protocols_are_its_network_s_row_alone(
+            self, lab, tmp_path, monkeypatch):
+        """C2622: a no-login device reads nothing, so the RIP reader records it unread; that
+        is the network's no-login row's fact, said under What was checked, never a second
+        "cannot be judged" row with another action. A device with a login stays raised, its
+        unread RIP on its own row opening its Neighbours (the RIP reader reads over a session,
+        so the Prometheus targets are not its action), and a scraped protocol on the other."""
+        from modules import attention, inventory
+        folder = tmp_path / "lab9"
+        folder.mkdir()
+        monkeypatch.setattr("modules.config.list_data_path", lambda name: str(folder))
+        monkeypatch.setattr(inventory, "get_list_data_dir", lambda name: str(folder))
+
+        def adjacencies():
+            value = {"configured": True, "adjacencies": {}, "checked": 0, "devices": 2,
+                     "unmeasured": [{"list": "lab9", "device": d, "protocol": p,
+                                     "why": f"not measured on {d}"}
+                                    for d, p in (("router", "RIP"), ("elsewhere", "RIP"),
+                                                 ("elsewhere", "OSPF"))]}
+            return attention.adjacency_source(cached={"state": "ok", "doc": {
+                "last_good": {"value": value, "value_at": "2026-12-09T00:00:00Z"},
+                "stale_after_seconds": 600}})
+
+        devices, skipped, warnings = netbox_source.adapt_devices(lab_records(), kinds=KINDS)
+        inventory._persist("lab9", {"devices": devices, "skipped": skipped,
+                                    "warnings": warnings, "fetched_at": 1})
+        got = adjacencies()
+        (row,) = [r for r in got["rows"] if r["kind"] == "rip_unread"]
+        assert row["devices"] == ["elsewhere"]
+        assert "router (RIP)" not in row["cause"]
+        assert row["action"]["href"] == "/v2/device/elsewhere?tab=neighbours"
+        assert "Prometheus" not in row["action"]["label"]
+        (other,) = [r for r in got["rows"] if r["kind"] == "unmeasured"]
+        assert other["devices"] == ["elsewhere"]
+        assert "Prometheus targets" in other["action"]["label"]
+        assert ("not measured because the device has no login, the network's no-login row: "
+                "router (RIP)") in got["checked"]
+        # The control: once a profile covers it, its unread RIP is raised as before.
+        lab.save_profile("default", "admin", "pw")
+        devices, skipped, warnings = netbox_source.adapt_devices(lab_records(), kinds=KINDS)
+        inventory._persist("lab9", {"devices": devices, "skipped": skipped,
+                                    "warnings": warnings, "fetched_at": 2})
+        got = adjacencies()
+        (row,) = [r for r in got["rows"] if r["kind"] == "rip_unread"]
+        assert row["devices"] == ["elsewhere", "router"]
+        assert "no login" not in got["checked"]
+
 
 # ------------------------------------------------------------------ T19: observe-only devices
 

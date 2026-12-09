@@ -109,6 +109,49 @@ class TestApplying:
         assert got["ok"] is False and "NOT there: router, switch" in got["lines"][-1]
 
 
+class TestWideningTheField:
+    """C2618: a field made before `host` was a kind validates ``^(router|switch|firewall)$``
+    (read on the host's NetBox, 2026-12-09), so NetBox refuses a role set to host; the
+    migration widens it to FIELD_SPEC's, as it creates one, and reads it back."""
+
+    NARROW = "^(router|switch|firewall)$"
+
+    def _nb(self, regex):
+        nb = _nb(field=True, kinds={"router": "router", "switch": "switch"})
+        nb.store["extras/custom-fields"][0]["validation_regex"] = regex
+        return nb
+
+    def test_a_narrower_field_is_widened_and_read_back(self, writes_open):
+        nb = self._nb(self.NARROW)
+        p = RK.plan(MAP, RK.read(nb, BASE))
+        field_id = nb.store["extras/custom-fields"][0]["id"]
+        assert p["widen_field"] == {"id": field_id, "from": self.NARROW,
+                                    "to": "^(router|switch|firewall|host)$"}
+        got = RK.apply(p, nb, BASE, "tester")
+        assert got["ok"] is True, got
+        assert got["lines"][0] == ("widened the field mercury_kind's validation from "
+                                   f"{self.NARROW} to ^(router|switch|firewall|host)$")
+        assert RK.read(nb, BASE)["field_regex"] == RK.FIELD_SPEC["validation_regex"]
+
+    @pytest.mark.parametrize("regex", ["^(router|switch|firewall|host)$", ""])
+    def test_a_field_at_mercurys_kinds_or_unvalidated_is_left(self, regex):
+        p = RK.plan(MAP, RK.read(self._nb(regex), BASE))
+        assert "widen_field" not in p
+
+    def test_the_widening_moves_the_hash(self):
+        assert RK.plan(MAP, RK.read(self._nb(self.NARROW), BASE))["hash"] != \
+            RK.plan(MAP, RK.read(self._nb(""), BASE))["hash"]
+
+    def test_a_widening_that_did_not_land_is_said(self, writes_open, monkeypatch):
+        nb = self._nb(self.NARROW)
+        p = RK.plan(MAP, RK.read(nb, BASE))
+        monkeypatch.setattr(nb, "patch", lambda url, json=None, timeout=None: nb.get(url))
+        got = RK.apply(p, nb, BASE, "tester")
+        assert got["ok"] is False
+        assert ("NOT there: the field mercury_kind's validation "
+                "^(router|switch|firewall|host)$") in got["lines"][-1]
+
+
 def _writer(nb):
     """The script's write, on the fake: one role's kind by PATCH (looked up at call time, so a
     test can replace the fake's patch)."""

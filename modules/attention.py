@@ -212,6 +212,8 @@ ROW_KINDS = {
     ("adjacencies", "link"): ("an adjacency intent implies is not up",
                               "check the link and both ends"),
     ("adjacencies", "unmeasured"): ("adjacencies cannot be judged", "check the Prometheus targets"),
+    ("adjacencies", "rip_unread"): ("RIP adjacencies cannot be judged: the RIP reader could not "
+                                    "read the device", "open the device's Neighbours"),
     # C589: a drop between two scrapes, seen only in the device's own log.
     ("adjacency_log", "flap"): ("a managed device logged a routing adjacency going down, "
                                 "outside any planned restart or deploy",
@@ -609,6 +611,7 @@ CLEARS = {
                              "page (History keeps either)"),
     ("adjacencies", "link"): (("resolves",), "the next read finds the adjacency up"),
     ("adjacencies", "unmeasured"): (("resolves",), "Prometheus scrapes the protocol again"),
+    ("adjacencies", "rip_unread"): (("resolves",), "the RIP reader reads the device again"),
     ("adjacency_log", "flap"): (("resolves", "acknowledge", "time"),
                                 "a day with no unexplained drop logged (by time, a day after the "
                                 "last), or acknowledged within its band: the highest daily count "
@@ -6277,6 +6280,31 @@ def adjacency_source(cached=None) -> dict:
     held_for += [_held("adjacencies", hold.got(d), [d], f"{d}'s protocols not measured")
                  for d in sorted(gone)]
     un = [u for u in un if u["device"] not in gone]
+    # C2622: a device in the "no login" state reads nothing, so its protocols are unmeasured
+    # because of that one fact, which the network's `no_login` row already names with its
+    # action; said here under What was checked, never a second row with another action.
+    nologin = _no_login_devices({u.get("list", "") for u in un})
+    without = sorted({f"{u['device']} ({u['protocol']})" for u in un
+                      if u["device"] in nologin.get(u.get("list", ""), ())})
+    un = [u for u in un if u["device"] not in nologin.get(u.get("list", ""), ())]
+    # RIP and RIPng are read by Mercury's RIP reader over a session, not scraped (C2622): an
+    # unread one is its own row, whose action opens the device's Neighbours, where the
+    # reader's reason is drawn; the Prometheus targets have nothing to do with it.
+    from modules.neighbours import RIP_WORDS
+    rip = [u for u in un if u.get("protocol") in RIP_WORDS.values()]
+    un = [u for u in un if u.get("protocol") not in RIP_WORDS.values()]
+    if rip:
+        first = sorted({u["device"] for u in rip})[0]
+        names = ", ".join(sorted({f"{u['device']} ({u['protocol']})" for u in rip}))
+        rows.append(row(source="adjacencies", kind="rip_unread", key="rip_unread",
+                        level="unknown",
+                        what=f"{len(rip)} RIP protocol(s) whose adjacencies cannot be judged",
+                        devices=sorted({u["device"] for u in rip}),
+                        cause=f"Intent implies RIP adjacencies the RIP reader could not read: "
+                              f"{names}. " + (rip[0].get("why") or ""),
+                        action={"label": f"Open {first}'s Neighbours: it says why the RIP "
+                                         "reader could not read it",
+                                "href": f"/v2/device/{first}?tab=neighbours"}))
     if un:
         names = ", ".join(sorted({f"{u['device']} ({u['protocol']})" for u in un}))
         rows.append(row(source="adjacencies", kind="unmeasured", key="unmeasured", level="unknown",
@@ -6301,7 +6329,24 @@ def adjacency_source(cached=None) -> dict:
                     if settling else "")
                  + (f"; expected during a planned operation, not raised: {'; '.join(held)}"
                     if held else "")
+                 + (f"; not measured because the device has no login, the network's no-login "
+                    f"row: {', '.join(without)}" if without else "")
                  + (f"; {hold_problem}" if hold_problem else "")))
+
+
+def _no_login_devices(lists) -> dict:
+    """``{list: set(device names)}`` in the "no login" state (C2607), from each network's last
+    good inventory on disk (`inventory.no_login`, a file read, creates nothing). A network
+    whose record cannot be read holds none here, so its devices' rows stay raised."""
+    from modules import inventory
+
+    out = {}
+    for name in sorted(n for n in lists if n):
+        try:
+            out[name] = set(inventory.no_login(name)["devices"])
+        except Exception:                         # noqa: BLE001 - nothing held, rows stay
+            log.exception("no-login devices of %s could not be read", name)
+    return out
 
 
 #: A drop within this long BEFORE a deploy's receipt (written as the deploy ends), or a minute

@@ -103,8 +103,11 @@ class Src:
 
     def __init__(self, *, m=None, answers=None, far="up", intents_=None, nets=None, flap=None,
                  rows=(), holder=None, planned=None, manager=(MANAGER, ""), dev=None,
-                 clock=None, transitions=None):
+                 clock=None, transitions=None, pset=None):
         self.clock_ = clock or Clock()
+        # B, the protected set: the lab network's devices are not NetBox's unless a test says.
+        self._pset = pset or {"state": "none", "source": "the network's devices come from "
+                                                         "'local', not NetBox"}
         self.clock, self.sleep = self.clock_.time, self.clock_.sleep
         self._mode, self._rows, self._holder, self._planned = m or mode(), list(rows), holder, \
             planned
@@ -142,6 +145,9 @@ class Src:
 
     def host_networks(self):
         return self._nets
+
+    def protected(self):
+        return self._pset
 
     def manager_toward(self, address):
         return self._manager
@@ -355,6 +361,48 @@ class TestTheDecision:
         d = decide(src, diag)[1][-1]
         assert d["tier"] == 4 and f"carries {MGMT_IP}, the address Mercury reaches r3" \
             in d["words"]
+
+    @pytest.mark.parametrize("protected_as", ["GigabitEthernet4", "Gi4"])
+    def test_an_interface_netbox_protects_is_never(self, stores, protected_as):
+        """C2567: 13c asks B, the protected set, as every other write does: a port NetBox
+        marks mgmt_only (by its own name or IOS's short one) is never bounced."""
+        pset = {"state": "ok", "source": "the committed NSOT export 0123456789ab",
+                "objects": {"r3": {"interfaces": {protected_as: "NetBox marks it mgmt_only"},
+                                   "vlans": {}}}}
+        d = decide(Src(pset=pset))[1][-1]
+        assert (d["outcome"], d["tier"], d["guard"]["guard"]) == ("cant_fix", 4, "13c"), d
+        assert (f"{GI4} on r3 is protected (NetBox marks it mgmt_only; the committed NSOT "
+                "export 0123456789ab), and no write may break a protected object") in d["words"]
+
+    def test_a_protected_set_without_the_port_lets_it_through(self, stores):
+        pset = {"state": "ok", "source": "export", "objects": {"r3": {
+            "interfaces": {"GigabitEthernet1": "NetBox marks it mgmt_only"}, "vlans": {}}}}
+        d = decide(Src(pset=pset, m=mode("auto", kinds=["port_bounce"])))[1][-1]
+        assert d["outcome"] == "heal", d["words"]
+
+    @pytest.mark.parametrize("pset,said", [
+        ({"state": "unreadable", "error": "NetBox could not be read now"},
+         "the protected set could not be read (NetBox could not be read now)"),
+        ({"state": "ok", "source": "export", "objects": {}},
+         "r3 is not among the protected set's devices (export)")])
+    def test_a_protected_set_not_read_or_without_the_device_is_never(self, stores, pset, said):
+        d = decide(Src(pset=pset))[1][-1]
+        assert (d["tier"], d["guard"]["guard"]) == (4, "13c") and said in d["words"], d
+
+    def test_the_sources_ask_the_networks_protected_set_and_a_raise_is_unreadable(
+            self, monkeypatch):
+        from modules import protected
+        asked = []
+        monkeypatch.setattr(protected, "for_network",
+                            lambda network: asked.append(network) or {"state": "none"})
+        assert B().Sources(NET).protected() == {"state": "none"} and asked == [NET]
+
+        def broken(network):
+            raise OSError("the export could not be opened")
+        monkeypatch.setattr(protected, "for_network", broken)
+        got = B().Sources(NET).protected()
+        assert got == {"state": "unreadable",
+                       "error": "OSError: the export could not be opened"}
 
     def test_the_only_path_is_never(self, stores):
         d = decide(Src(intents_=intents(r4_on_mgmt=False)))[1][-1]

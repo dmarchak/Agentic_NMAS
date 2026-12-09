@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### kind-field-widen
+
+- **Asked (2026-12-09 ~03:5x UTC, 20:5x Denver on the 8th):** the host's NetBox validates
+  `mercury_kind` as `^(router|switch|firewall)$` (read 2026-12-09), so a role set to `host`
+  is refused. The migration now widens it (C2618). It is your script, run with your own
+  token (C2445). **Options:** (a) on the host, run `scripts/nmas-netbox-role-kind`, read its
+  "would widen" line, then run it again with `--apply <hash>`; (b) widen the field yourself in
+  NetBox. **Recommendation:** (a): it reads the field back. Not blocking.
+
 ### grammar-replace
 
 - **Asked (2026-12-07 ~20:5x UTC, 13:5x Denver):** C4434's fix is deployed (c3b8d329). A new

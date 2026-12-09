@@ -286,6 +286,43 @@ def test_no_network_named_is_cant_tell_and_fails(tmp_path, capsys):
     assert "FAILED  static" in capsys.readouterr().out
 
 
+def test_off_the_host_python_names_the_version_and_says_whose_word_it_is(tmp_path, capsys):
+    """C2653: an author's laptop holds no network's record, so --network says "can't tell";
+    --python X.Y is checked against, marked provisional, and says it is not a measurement."""
+    cli = load_cli()
+    folder = app_folder(tmp_path, 'def label(dpid, port):\n    return f"{dpid}:{port}"\n')
+    assert cli.main(["app", "check", folder, "--python", "3.5", "--json"]) == 1
+    static = next(c for c in json.loads(capsys.readouterr().out)["checks"]
+                  if c["name"] == "static")
+    assert not static["passed"] and "an f-string needs Python 3.6" in static["details"][0]
+    clean = app_folder(tmp_path / "clean")
+    cli.main(["app", "check", clean, "--python", "3.9", "--json"])     # the harness waits
+    static = next(c for c in json.loads(capsys.readouterr().out)["checks"]
+                  if c["name"] == "static")
+    assert static["passed"] and "Python 3.9 (provisional)" in static["summary"]
+    assert static["details"] == [
+        "checked against Python 3.9, named with --python: the author's word, not a "
+        "measurement (Publish checks against the network's own record, on the host)"]
+
+
+@pytest.mark.parametrize("given", ["3", "three", "3.5.2", "py3.5", ""])
+def test_a_python_that_is_not_a_minor_version_is_refused_before_any_check(tmp_path, capsys,
+                                                                           given):
+    cli = load_cli()
+    folder = app_folder(tmp_path)
+    if not given:
+        assert cli.main(["app", "check", folder, "--python", given]) == 1, "empty is unnamed"
+        return
+    assert cli.main(["app", "check", folder, "--python", given]) == 2
+    assert "is not a minor version (such as 3.5)" in capsys.readouterr().err
+
+
+def test_network_and_python_are_one_or_the_other(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        load_cli().main(["app", "check", str(tmp_path), "--network", "x", "--python", "3.5"])
+    assert "argument --python: not allowed with argument --network" in capsys.readouterr().err
+
+
 def test_cant_tell_still_names_every_other_refusal(tmp_path, networks):
     folder = app_folder(tmp_path, "import socket\n")
     static = app_gate.check(folder, python=CR.target("lab9")).check("static")

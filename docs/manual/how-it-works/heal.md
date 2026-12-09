@@ -543,7 +543,10 @@ down with its far end up, or the interface's one OSPF neighbour stuck, is a boun
 5. `guards`: the port still down (one that came back by itself is left alone); the far end up,
    not held and not being worked on; never the interface Mercury reaches the device on, never
    one the device's own `show ip cef` (or `show ipv6 cef` for an IPv6 manager) names as its way
-   back to Mercury, and never the device's only path; once an hour per port, a second need
+   back to Mercury, never the device's only path, and never an interface the protected set
+   holds (one NetBox marks management-only, tagged `mercury-protected`, or carrying the
+   management address: the set every write asks; a network whose devices are not NetBox's has
+   none, and a set that cannot be read refuses); once an hour per port, a second need
    within the repeat window being a dampening change for a person; the flap record readable;
    the configuration archive in the device's intent, which its revert timer needs (its path,
    `archive.path` in the device's host_vars, or an `archive` block intent keeps as an

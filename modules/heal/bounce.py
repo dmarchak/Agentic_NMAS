@@ -47,8 +47,9 @@ adjacency reset (the bounce on an interface with exactly one OSPF neighbour). Th
 (the kill switch, the mode, a halt, planned work), 9 and 10 (the rates), a fresh read of both
 ends and of the device's route to Mercury, guards 13a to 13e (`actions.judge`, 13c whole: the
 management address by intent, Mercury's route out of the interface by the device's own ``show ip
-cef`` or ``show ipv6 cef``, and the device's only path by the blast radius), and 13f (the
-archive in intent, the dialect measured). AUTO with the kind allowed is ``heal``; anything else
+cef`` or ``show ipv6 cef``, the device's only path by the blast radius, and any interface in
+the protected set, `protected.for_network`, which holds what NetBox marks ``mgmt_only``: C2567),
+and 13f (the archive in intent, the dialect measured). AUTO with the kind allowed is ``heal``; anything else
 of Tier 1 is ``would_heal``: **in dry run the bounce records "would bounce" and sends nothing**.
 No policy allows the kind by default (`settings_schema`'s ``heal_kinds_auto``: empty).
 
@@ -754,6 +755,17 @@ class Sources:
 
         return blast_radius.host_networks()
 
+    def protected(self):
+        """B, the protected set of this network (`protected.for_network`: the committed NSOT
+        export, else NetBox read now), for 13c's fourth part (C2567)."""
+        from modules import protected
+
+        try:
+            return protected.for_network(self.network)
+        except Exception as exc:                      # noqa: BLE001 - unreadable refuses
+            log.exception("the protected set of %s could not be read", self.network)
+            return {"state": "unreadable", "error": f"{type(exc).__name__}: {exc}"[:300]}
+
     def manager_toward(self, address):
         return manager_toward(address)
 
@@ -1002,7 +1014,8 @@ def decide(network: str, incident_id: str, pick: dict, *, now: float, sources) -
            else {"manager": manager, "command": cmd, "answer": None,
                  "why": mwhy or got.get("_why") or "not read"})
     facts["13c"] = actions.g13c_path(device, interface, mgmt_ip=address, intent=hv, cef=cef,
-                                     intents=intents, nets=src.host_networks())
+                                     intents=intents, nets=src.host_networks(),
+                                     pset=src.protected())
     facts["13d"] = actions.g13d_once(kind, actions.history_of(rows, counted),
                                      {"device": device, "interface": interface,
                                       "incident": incident_id}, now,

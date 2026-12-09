@@ -395,6 +395,11 @@ that network, never a fixed version (`modules/apps/python_versions.py`):
 - **Not known is a failure:** without `--network`, or for a network whose record holds none
   (or cannot be read), the `static` check says "can't tell: the controller's Python is not
   measured for <network>" and fails, never passes and never assumes a version.
+- **Off the host** (an author's laptop, which holds no network's record; C2653):
+  `mercury app check <folder> --python <X.Y>` (`scripts/mercury` `named_python`) checks against
+  the version named, marked provisional, its line saying it is the author's word and not a
+  measurement; one or the other of `--network` and `--python`, and anything but a minor
+  version is refused before a check runs. Publish checks against the network's own record.
 - **On a 3.5 controller** (Ubuntu 16.04's `python3`): no f-strings (`str.format` or `%`), no
   variable annotations, no underscores in numbers, no asynchronous generators or `await` in a
   comprehension, no `:=`, no positional-only parameters, no `dataclasses`, `secrets` or

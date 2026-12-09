@@ -224,7 +224,10 @@ reads the network's record (the minor version, such as 3.5, with the read that m
 the host and when) and holds every file to it. The `static` check's passed line names the
 version and where it was measured. Without `--network`, or for a network whose record holds
 none, `static` says "can't tell: the controller's Python is not measured for <network>" and
-fails: it never passes and never assumes a version.
+fails: it never passes and never assumes a version. Off the host, where no network's record
+is, `mercury app check <folder> --python 3.5` checks against the version you name: its line
+says it is provisional and your word, not a measurement, and Publish still checks against
+the network's own record.
 
 A record may hold a **provisional** value, an earlier read's answer that is not the app
 runtime's own interpreter (a capture's `python3 --version`): the check targets it, its line

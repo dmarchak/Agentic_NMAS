@@ -6,7 +6,8 @@ device roles, set from Mercury's role map. Read-only unless --apply names this p
     python3 scripts/nmas-netbox-role-kind --apply <hash>  # write it, then read it back
 
 A role NetBox already classifies keeps its kind (NetBox's wins); a role the map does not name
-stays unclassified, and is listed. Needs NetBox writes on (netbox_allow_writes). Exit 0 done or
+stays unclassified, and is listed. A field made before a kind was added (`host`, C2608) has its
+validation widened to Mercury's kinds (C2618). Needs NetBox writes on (netbox_allow_writes). Exit 0 done or
 nothing to do, 1 refused or not read back, 2 NetBox could not be read.
 
 **A one-off maintenance script, never run by Mercury** (the operator, 2026-11-04; C2445). Its
@@ -54,6 +55,9 @@ def main(argv=None) -> int:
     if p["create_field"]:
         print(f"  would create the custom field {RK.FIELD} on device roles "
               f"(text, one of {', '.join(RK.KINDS)})")
+    if p.get("widen_field"):
+        print(f"  would widen the field {RK.FIELD}'s validation from {p['widen_field']['from']} "
+              f"to {p['widen_field']['to']} (one of {', '.join(RK.KINDS)}; C2618)")
     for s in p["set"]:
         print(f"  would set role {s['slug']}: {RK.FIELD} = {s['kind']} (from the role map)")
     for k in p["kept"]:
@@ -61,7 +65,7 @@ def main(argv=None) -> int:
     for u in p["unclassified"]:
         print(f"  role {u}: the role map does not name it, so it stays not classified")
     print(f"plan {p['hash']}")
-    if not p["create_field"] and not p["set"]:
+    if not p["create_field"] and not p["set"] and not p.get("widen_field"):
         print("Nothing to write.")
         return 0
     if not args.apply:

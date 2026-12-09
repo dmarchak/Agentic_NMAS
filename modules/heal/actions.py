@@ -287,14 +287,15 @@ def _carries(iface: dict, address: str) -> bool:
 
 
 def g13c_path(device: str, interface: str, *, mgmt_ip: str, intent: dict, cef: dict = None,
-              intents: dict = None, nets: list = None):
+              intents: dict = None, nets: list = None, pset: dict = None):
     """13c, each part Never (Tier 4): (1) *interface* carries *mgmt_ip*, the address Mercury
     reaches *device* on, by committed intent (*intent*, the device's host_vars), IPv4 or IPv6;
     (2) *cef* (``{"manager", "command", "answer"}``, the device's own route toward Mercury's
     source address, *answer* None when it was not read) names *interface* as its egress, or
     names none that can be read; (3) *interface* is the device's only path, by the blast radius
     of its shutdown over *intents* (every device's committed host_vars) and *nets* (this host's
-    networks). A part not read applies."""
+    networks); (4) *interface* is protected in *pset*, the protected set (`protected_refusal`,
+    C2567: NetBox's ``mgmt_only`` among it). A part not read applies."""
     from modules.heal import bounce
 
     ops = {"device": device, "interface": interface, "management_address": mgmt_ip}
@@ -331,7 +332,37 @@ def g13c_path(device: str, interface: str, *, mgmt_ip: str, intent: dict, cef: d
     if why:
         return hit("13c", "cant_fix", f"Not bounced: {why}", dict(ops, networks=list(nets)),
                    tier=4)
+    why = protected_refusal(device, interface, pset)
+    if why:
+        return hit("13c", "cant_fix", f"Not bounced: {why}", ops, tier=4)
     return None
+
+
+def protected_refusal(device: str, interface: str, pset) -> str:
+    """13c (4), C2567: *interface* is a protected object of *device* in B, the protected set
+    (*pset*, `protected.for_network`'s answer: an interface NetBox marks ``mgmt_only``, holds
+    the management address, is tagged ``mercury-protected``, or carries one of those), the one
+    home for what no write may break, as Restore intent asks it. A network whose devices are
+    not NetBox's has none (passes); a set not read, unreadable, or without the device refuses."""
+    from modules.nsot import ifnames
+
+    if not isinstance(pset, dict):
+        return (f"the protected set was not read, so whether {interface} on {device} is "
+                "protected cannot be told")
+    if pset.get("state") == "none":
+        return ""
+    if pset.get("state") != "ok":
+        return (f"the protected set could not be read ({pset.get('error') or 'no reason given'}"
+                f"), so whether {interface} on {device} is protected cannot be told")
+    objects = (pset.get("objects") or {}).get(device)
+    if objects is None:
+        return (f"{device} is not among the protected set's devices ({pset.get('source')}), so "
+                f"whether {interface} is protected cannot be told")
+    for name, why in (objects.get("interfaces") or {}).items():
+        if ifnames.same_interface(name, interface):
+            return (f"{interface} on {device} is protected ({why}; {pset.get('source')}), and no "
+                    "write may break a protected object")
+    return ""
 
 
 def route_command(manager: str) -> str:
