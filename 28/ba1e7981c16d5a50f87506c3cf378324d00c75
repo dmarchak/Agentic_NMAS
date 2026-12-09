@@ -1,0 +1,85 @@
+{
+ "at": "2026-12-09T09:25:10Z",
+ "base": "edc52e872666bb1e88ae2816cf610d43d8192f63",
+ "gate": "edc52e872666bb1e88ae2816cf610d43d8192f63",
+ "host": "workstation",
+ "python": "3.12.3",
+ "schema": 1,
+ "scope": "full",
+ "sha": "28ba1e7981c16d5a50f87506c3cf378324d00c75",
+ "state": "passed",
+ "steps": [
+  {
+   "name": "the staged tree, as staged",
+   "number": "1",
+   "result": "staged; nothing staged by the gate"
+  },
+  {
+   "name": "the stage guard",
+   "number": "2",
+   "result": "passed"
+  },
+  {
+   "name": "the snapshot",
+   "number": "2b",
+   "result": "tree 86697f23caf9cb94cb9df402c053cc0acfc1b287 of edc52e872666bb1e88ae2816cf610d43d8192f63"
+  },
+  {
+   "name": "CI's interpreter holds what CI installs",
+   "number": "3",
+   "result": "it does"
+  },
+  {
+   "name": "the suite",
+   "number": "4",
+   "result": "browser1: 2705 passed in 327.08s (0:05:27); browser2: 2915 passed in 268.71s (0:04:28); browser3: 2285 passed in 310.43s (0:05:10); a: 2880 passed in 332.97s (0:05:32); b: 3448 passed in 317.12s (0:05:17); c: 3866 passed in 366.42s (0:06:06); d: 5123 passed in 396.35s (0:06:36); e: 4373 passed, 84 skipped in 357.78s (0:05:57); f: 4278 passed in 325.02s (0:05:25); g: 2956 passed in 273.14s (0:04:33)"
+  },
+  {
+   "name": "the tests of root's real files",
+   "number": "4c",
+   "result": "3 passed, 143 deselected in 2.20s"
+  },
+  {
+   "name": "every skip declared",
+   "number": "4d",
+   "result": "nmas-skip-check: 84 skip(s) in 11 file(s), 0 undeclared for gate"
+  },
+  {
+   "name": "the coverage ratchet",
+   "number": "4b",
+   "result": "holds"
+  },
+  {
+   "name": "the browser tests, unconfined",
+   "number": "5",
+   "result": "420 passed in 412.33s (0:06:52)"
+  },
+  {
+   "name": "the container harness on Python 3.5",
+   "number": "4e",
+   "result": "passed in 45 s: nmas-harness: app test run: the worked app passed 5 on Python 3.5 in 0.55 s (81d144faca6c); with one assert broken it failed 1 in 0.55 s (pytest exited 1: 1 failed, 0 errors, 4 passed); a test reading the recorded Ryu passed in 0.55 s"
+  },
+  {
+   "name": "the container harness on Python 3.9",
+   "number": "4e",
+   "result": "passed in 45 s: nmas-harness: app test run: the worked app passed 5 on Python 3.9 in 0.57 s (81d144faca6c); with one assert broken it failed 1 in 0.56 s (pytest exited 1: 1 failed, 0 errors, 4 passed); a test reading the recorded Ryu passed in 0.54 s"
+  },
+  {
+   "name": "the message",
+   "number": "6",
+   "result": "its first line starts with --expect"
+  },
+  {
+   "name": "commit, judged by the parent commit's hooks",
+   "number": "7",
+   "result": "committed 28ba1e7981c16d5a50f87506c3cf378324d00c75"
+  },
+  {
+   "name": "push",
+   "number": "8",
+   "result": "pushed 28ba1e7981c16d5a50f87506c3cf378324d00c75"
+  }
+ ],
+ "tree": "86697f23caf9cb94cb9df402c053cc0acfc1b287",
+ "workers": 2
+}
