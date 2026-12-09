@@ -73,6 +73,11 @@ def platform_of(name, config):
 
 
 def main() -> int:
+    # --help says what this does (C3073): it was taken as a folder's name, which ended in a
+    # traceback.
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__.strip())
+        return 0
     directory = sys.argv[1] if len(sys.argv) > 1 else FLEET
     names = sorted(f[:-4] for f in os.listdir(directory) if f.endswith(".cfg"))
 

@@ -217,6 +217,11 @@ def verify(list_name):
 
 
 def main():
+    # --help says what this does and reads nothing (C3073): it was taken as a list's name,
+    # and an empty store was given a key.
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__.strip())
+        return 0
     list_name = sys.argv[1] if len(sys.argv) > 1 else None
     if not list_name:
         from modules.config import get_current_list_name

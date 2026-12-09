@@ -430,6 +430,55 @@ def test_every_script_starts_when_run_bare(tmp_path):
     assert shared() == before, "a script run for its --help changed the shared test store"
 
 
+def _help_words(path: str) -> str:
+    """What a script's --help says first: its docstring's first line (a script that prints its
+    docstring), or None for one with no docstring."""
+    import ast
+
+    try:
+        doc = ast.get_docstring(ast.parse(open(path, encoding="utf-8").read()))
+    except SyntaxError:
+        return None
+    return doc.strip().splitlines()[0].strip() if doc else None
+
+
+def test_every_python_script_answers_help_and_does_nothing(tmp_path):
+    """C3073: `--help` says what a script does (its docstring, or argparse's usage) and does
+    nothing: run against a store of its own, each leaves that store empty. Three ran their
+    whole job on --help (nmas-jobs asked systemd for every job and, in an empty store, made its
+    key and a default list; nmas-update-check and nmas-check-secret-storage ran their checks),
+    as nmas-startup-check had (C3066)."""
+    import subprocess
+    import sys
+
+    def runs(path):
+        # A script runs something when run: a __main__ guard or a call at module level. A
+        # module the other scripts only import (nmas_coverage.py, pydefs.py) has no --help.
+        tree = ast.parse(open(path, encoding="utf-8").read())
+        return _guard_line(tree) is not None or any(
+            isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) for n in tree.body)
+
+    paths = [p for p in _script_paths() if runs(p)]
+    assert len(paths) >= 100, f"a floor: {len(paths)} Python scripts found"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    acted = []
+    for path in paths:
+        name = os.path.basename(path)
+        own = tmp_path / name
+        own.mkdir()
+        done = subprocess.run([sys.executable, path, "--help"], capture_output=True, text=True,
+                              env=dict(env, NMAS_DATA_DIR=str(own)), cwd=ROOT, timeout=60)
+        said = done.stdout + done.stderr
+        first = _help_words(path)
+        left = sorted(str(p.relative_to(own)) for p in own.rglob("*") if p.is_file())
+        if left:
+            acted.append(f"{name} left {left[:3]} in its store")
+        if "usage:" not in said.lower() and not (first and first in said):
+            acted.append(f"{name} did not say what it does (exit {done.returncode}: "
+                         f"{said.strip().splitlines()[:1]})")
+    assert not acted, "scripts that act on --help: " + "; ".join(acted)
+
+
 def test_the_bootstrap_check_accepts_BOTH_spellings():
     """The repository has two forms of one construct. A check that recognises
     one reports the other five scripts as broken — which the first version of

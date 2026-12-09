@@ -34,6 +34,11 @@ PROTOCOLS = {
 
 
 def main() -> int:
+    # --help says what this does and reads nothing (C3073): it was taken as a list's name,
+    # and an empty store was given a key.
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__.strip())
+        return 0
     list_name = sys.argv[1] if len(sys.argv) > 1 else get_current_list_name()
     repo = os.path.join(get_list_data_dir(list_name), "config_repo")
     devices = _m.load(repo)["devices"]

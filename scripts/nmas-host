@@ -190,6 +190,11 @@ def main(argv=None, *, probe=lan_answers, runner=run_ssh) -> int:
     # option can reach ssh from either side.
     head, command = (argv[:argv.index("--")], argv[argv.index("--") + 1:]) \
         if "--" in argv else (argv, [])
+    # --help (before the `--`; after it, the help is the command's) says what this does without
+    # the hosts file (C3073): it refused for the file before reading its own arguments.
+    if any(a in ("-h", "--help") for a in head):
+        print(__doc__.strip())
+        return 0
     try:
         hosts = load_hosts()
     except HostsUnavailable as exc:

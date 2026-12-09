@@ -28,7 +28,12 @@ from modules.app_interpreter import adopt  # noqa: E402
 adopt(__name__)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    # --help says what this does and checks nothing (C3073): it took no argument at all, so
+    # `nmas-update-check --help` ran the whole check.
+    if any(a in ("-h", "--help") for a in (sys.argv[1:] if argv is None else argv)):
+        print(__doc__.strip())
+        return 0
     from modules import update_op
 
     if os.geteuid() == 0:

@@ -20,7 +20,13 @@ from modules.app_interpreter import adopt  # noqa: E402
 adopt(__name__)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    # --help says what this does and reads nothing (C3073): it took no argument at all, so
+    # `nmas-jobs --help` asked systemd for every job and, in an empty store, made its key and
+    # a default list.
+    if any(a in ("-h", "--help") for a in (sys.argv[1:] if argv is None else argv)):
+        print(__doc__.strip())
+        return 0
     import logging
 
     from modules.job_health import health

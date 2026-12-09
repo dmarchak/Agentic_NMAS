@@ -23,6 +23,11 @@ from netmiko import ConnectHandler
 
 
 def main():
+    # --help says what this does (C3073): it was taken as the address, and the missing
+    # username ended it in a traceback.
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__.strip())
+        return
     ip = sys.argv[1]
     username = sys.argv[2]
     password = sys.argv[3]
