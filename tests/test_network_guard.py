@@ -216,6 +216,31 @@ class TestEveryProcessATestStarts:
         finally:
             shutil.rmtree(outside, ignore_errors=True)
 
+    def test_a_docker_on_the_path_is_refused_and_an_absent_one_stays_absent(self):
+        """C4510: a container a test starts depends on the machine's images (the laptop passed
+        what CI, without the image, failed), so a `docker` on a child's PATH is refused and
+        recorded; a child whose PATH holds none still finds none, as
+        tests/test_check_deployed_patches.py's "docker is not on PATH" case needs."""
+        import shutil
+        import tempfile
+        outside = tempfile.mkdtemp(prefix="not-pytest-")
+        try:
+            tool = os.path.join(outside, "docker")
+            with open(tool, "w") as fh:
+                fh.write("#!/bin/sh\necho SHOULD-NOT-RUN\n")
+            os.chmod(tool, 0o755)
+            out = subprocess.run(["docker", "image", "inspect", "an-image"], capture_output=True,
+                                 text=True, env={"PATH": f"{outside}:/usr/bin:/bin"}, timeout=30)
+            assert "SHOULD-NOT-RUN" not in out.stdout and out.returncode == 255, out
+            assert "test harness refused" in out.stderr, out
+            tried = network_guard.spawn_guard().take()
+            assert len(tried) == 1 and tried[0].startswith("docker\t"), tried
+            with pytest.raises(FileNotFoundError):
+                subprocess.run(["docker", "version"], capture_output=True,
+                               env={"PATH": os.path.join(outside, "empty")}, timeout=30)
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
     def test_the_c46_case_cannot_reach_the_live_nmas(self):
         """The exact defect: the sync script, run by a test, reached the live NMAS (its map
         and its job-finished notice). Since C663 it asks the app nothing: the map is the lab's

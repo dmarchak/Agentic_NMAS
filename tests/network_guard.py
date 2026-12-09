@@ -134,6 +134,10 @@ import os
 import subprocess
 
 SHIMMED = ("ssh", "scp", "sftp", "rsync", "curl", "wget", "nc", "ncat", "telnet")
+#: Shimmed only where the child's own PATH holds one (C4510): a container a test starts depends
+#: on the machine's images, so the laptop passed what CI, without the image, failed; and a test
+#: that runs its code with no `docker` on PATH must still find none.
+SHIMMED_IF_PRESENT = ("docker",)
 LOG_ENV = "NMAS_TEST_SPAWN_LOG"
 NODE_ENV = "NMAS_TEST_NODEID"
 #: Names coverage.py's configuration for the children of a test (the nightly mutation run's
@@ -270,6 +274,7 @@ class SpawnGuard:
     def __init__(self, root):
         self.root = root
         self.shims = os.path.join(root, "shims")
+        self.shims_if_present = os.path.join(root, "shims-if-present")
         self.site = os.path.join(root, "site")
         self.log = os.path.join(root, "attempts.tsv")
         self.current = ""
@@ -282,9 +287,11 @@ class SpawnGuard:
         self.fakes_under = ""          # pytest's basetemp, set at session start
         self.checkout_data = ""        # the checkout's data/, which no child may write
         os.makedirs(self.shims, exist_ok=True)
+        os.makedirs(self.shims_if_present, exist_ok=True)
         os.makedirs(self.site, exist_ok=True)
-        for tool in SHIMMED:
-            path = os.path.join(self.shims, tool)
+        for folder, tool in ([(self.shims, t) for t in SHIMMED]
+                             + [(self.shims_if_present, t) for t in SHIMMED_IF_PRESENT]):
+            path = os.path.join(folder, tool)
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(_SHIM)
             os.chmod(path, 0o755)
@@ -301,7 +308,11 @@ class SpawnGuard:
 
     def child_env(self, env):
         env = dict(os.environ if env is None else env)
-        env["PATH"] = self.shims + os.pathsep + env.get("PATH", os.defpath)
+        import shutil
+        given = env.get("PATH", os.defpath)
+        env["PATH"] = self.shims + os.pathsep + given
+        if any(shutil.which(tool, path=given) for tool in SHIMMED_IF_PRESENT):
+            env["PATH"] = self.shims_if_present + os.pathsep + env["PATH"]
         env["PYTHONPATH"] = self.site + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         env["GIT_ALLOW_PROTOCOL"] = "file"
         env[LOG_ENV] = self.log
