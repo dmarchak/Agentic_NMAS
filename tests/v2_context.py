@@ -1659,6 +1659,12 @@ def _change_record(client, _lab, _mp):
         mp.setattr(gateway, "_api_key", lambda: "sk-planted-walk-key-0123456789")
         mp.setattr("modules.ai.controls._key_set", lambda: True)
         mp.setattr(calls, "_path", lambda: os.path.join(folder, "ai_calls.jsonl"))
+        # A line the rollback would leave (C2763): `lldp run`'s undo planted as measured
+        # harmful, so the card's Rollback plan draws its kept line.
+        mp.setattr("modules.nsot.removal.rollback_refusal",
+                   lambda chain, line, dialect, pre_config="": (
+                       "planted: its undo was measured to do something else"
+                       if line.strip() == "lldp run" else ""))
         mp.setattr(anthropic_adapter, "send", lambda body, key, **kw: anthropic_adapter.Reply(
             status=200, body={"content": [{"type": "text", "text": json.dumps(answer)}],
                               "stop_reason": "end_turn",

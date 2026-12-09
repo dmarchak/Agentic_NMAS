@@ -66,6 +66,15 @@ and the next session unblocks the item and moves the entry to Answered.
   (b) keep it parked, the incidents stay open. **Recommendation:** (a): every network has
   messages like this one.
 
+### ack-withdraw
+
+- **Asked (2026-12-09 ~00:5x UTC, 17:5x Denver on the 8th):** your acknowledgement of
+  2026-11-11 on `heal:hi-126fa0771352` (marked stale) can now be withdrawn, on History, with a
+  reason (C2971, live since 2026-12-08). A withdrawal is a person's press with their reason,
+  so it is yours. **Options:** (a) withdraw it if the row was not stale after all, and its row
+  comes back on Needs attention; (b) leave it. **Recommendation:** (b) unless you remember it
+  as real: nothing measured since says it was.
+
 ## Answered
 
 ### gate-refusal-reason

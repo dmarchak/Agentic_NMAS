@@ -239,11 +239,15 @@ def facts(*, host: str, network: str, platform: str, program_hash: str, lines, c
     from modules.outbound import mask_payload
 
     try:
-        rollback = rollback_commands(list(commands or []), captured or "")
+        # The platform too (C2763): the record's rollback is the one the pipeline would send,
+        # and a line it would leave is said beside it.
+        kept = []
+        rollback = rollback_commands(list(commands or []), captured or "",
+                                     dialect=platform or "", kept=kept)
         rollback_error = ""
     except Exception as exc:                            # noqa: BLE001 (said, never raised)
         log.warning("change record: %s's rollback could not be computed (%s)", host, exc)
-        rollback, rollback_error = [], f"{type(exc).__name__}: {exc}"
+        rollback, rollback_error, kept = [], f"{type(exc).__name__}: {exc}", []
     v = verify_scope.classify(list(commands or []))
     families = sorted({verify_scope.family(s) for s in v["sections"]} - {""})
     sh = shape(commands, values)
@@ -266,6 +270,7 @@ def facts(*, host: str, network: str, platform: str, program_hash: str, lines, c
         "verify_scope": {"scope": v["scope"], "why": v["why"], "families": families},
         "derived": list(derived or []), "checks": [dict(c) for c in checks or []],
         "rollback": list(rollback), "rollback_error": rollback_error,
+        "rollback_kept": [{"line": k["line"], "why": k["why"]} for k in kept],
         "shape": sh, "interfaces": touched,
         "risk": risk(reasons=needing, removals=int(removals or 0), protocols=sh["protocols"],
                      drops=drops, down=down),
@@ -431,6 +436,9 @@ def markdown(v: dict) -> str:
     out += ["", "## Rollback plan (Mercury)", "",
             "On a failed Verify, Mercury undoes what landed, per device, and says what it "
             "achieved:", "", "```"] + list(f["rollback"]) + ["```", ""]
+    for k in f.get("rollback_kept") or []:
+        out.append(f"Left on the device by a rollback, not undone: `{k['line']}`, since "
+                   f"{k['why']}.")
     if f["golden"]:
         out.append(f"A manual back-out: restore {f['host']}'s golden {f['golden']} from its "
                    "History tab.")

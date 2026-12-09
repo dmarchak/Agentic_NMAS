@@ -2617,9 +2617,10 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
     # A pushed line still there beside a held line of its setting key, whose command is not
     # declared repeatable (`deploy.REPEATABLE_COMMANDS`): its undo re-sends the held line,
     # which is no undo at all if IOS keeps both, so the line itself is named.
-    unsure = []
+    unsure, kept = [], []
     remaining = rollback_commands(pushed, pre_cfg, landed=landed_between(pre_cfg, post or ""),
-                                  unsure=unsure)
+                                  unsure=unsure, dialect=_rollback_dialect(ctx, dev),
+                                  kept=kept)
     if units:
         # A removed line that is still missing is an undo still needed.
         from modules.nsot.removal import restore_program
@@ -2640,9 +2641,29 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
                 "rollback re-sent: its command is not declared repeatable "
                 "(deploy.REPEATABLE_COMMANDS), so it was not removed by its `no` form"
                 for u in unsure)
+        if kept:
+            detail += "; " + _kept_words(kept)
         return {"state": "incomplete", "remaining": remaining, "detail": detail}
+    if kept:
+        # Left on purpose (C2763): its only undo is measured to leave the device somewhere
+        # neither it nor intent was, so the device is not back, and says which line and why.
+        return {"state": "incomplete", "remaining": [], "detail": _kept_words(kept)}
     return {"state": "restored", "remaining": [],
             "detail": "read back: nothing of the push remains"}
+
+
+def _rollback_dialect(ctx, dev) -> str:
+    """The config dialect a rollback reads the removal measurements for: the one the confirmed
+    program was computed for, else the device's own (`platform_for_device`), "" if unknown."""
+    from modules.nsot.platform import platform_for_device
+
+    return (ctx.capture_dialect or {}).get(dev.get("ip", "")) or platform_for_device(dev)
+
+
+def _kept_words(kept: list) -> str:
+    """Each line a rollback left on purpose (`deploy.rollback_commands`' *kept*), and why."""
+    return "; ".join(f"`{k['line']}` was left on the device: {k['why']}, so the rollback did "
+                     "not send it" for k in kept)
 
 
 def _unrestorable_is_incomplete(ctx, ip: str, unrestorable: list) -> None:
@@ -2654,6 +2675,15 @@ def _unrestorable_is_incomplete(ctx, ip: str, unrestorable: list) -> None:
         ctx.rollback_outcome[ip] = {
             "state": "incomplete", "remaining": [f"ip sla {n}" for n in unrestorable],
             "detail": ctx.rollback_failures.get(ip) or "a re-created operation could not be restored"}
+
+
+def _kept_is_incomplete(ctx, ip: str, kept: list) -> None:
+    """A line the rollback left on purpose (C2763, `deploy.rollback_commands`' *kept*) leaves
+    the device NOT back, whatever the read-back matched: a line the device prints in another
+    form than it was pushed is filed as never applied there, and would read "restored"."""
+    if kept and ctx.rollback_outcome.get(ip, {}).get("state") in ROLLBACK_OK:
+        ctx.rollback_outcome[ip] = {"state": "incomplete", "remaining": [],
+                                    "detail": _kept_words(kept)}
 
 
 def _stage_rollback(ctx: PipelineContext) -> None:
@@ -2761,7 +2791,11 @@ def _stage_rollback(ctx: PipelineContext) -> None:
             # stopped part-way, where some lines never reached the device.
             if (ctx.push_results.get(ip) or {}).get("ok"):
                 landed = None
-            undo = rollback_commands(pushed, pre_cfg, landed=landed)
+            # The device's dialect (C2763): a line whose `no` form is measured to do something
+            # else is left, and the read-back below says so.
+            kept = []
+            undo = rollback_commands(pushed, pre_cfg, landed=landed,
+                                     dialect=_rollback_dialect(ctx, dev), kept=kept)
             _applied, rejected = landed_leaves(pushed, landed)
             if rejected or sla_not_undone:
                 ctx.rollback_not_undone[ip] = [e.line for e in rejected] + sla_not_undone
@@ -2794,6 +2828,7 @@ def _stage_rollback(ctx: PipelineContext) -> None:
                               "finds the push still there: %s", hostname, back["detail"])
                     ctx.rollback_outcome[ip] = back
                 _unrestorable_is_incomplete(ctx, ip, unrestorable)
+                _kept_is_incomplete(ctx, ip, kept)
                 continue
 
             # Rollback is EXEMPT from the dangerous-command gate, structurally:
@@ -2820,6 +2855,7 @@ def _stage_rollback(ctx: PipelineContext) -> None:
                 ctx, dev, pushed, pre_cfg, (removal.get("units") or []) + transient_units,
                 recreated)
             _unrestorable_is_incomplete(ctx, ip, unrestorable)
+            _kept_is_incomplete(ctx, ip, kept)
             if ctx.rollback_outcome[ip]["state"] != "restored":
                 log.error("pipeline[rollback]: %s NOT confirmed restored: %s", hostname,
                           ctx.rollback_outcome[ip]["detail"])

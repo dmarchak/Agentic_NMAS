@@ -1226,7 +1226,8 @@ def created_containers(pushed: list, pre_config: str) -> set:
     return created
 
 
-def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list = None) -> list:
+def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list = None, *,
+                      dialect: str = "", kept: list = None) -> list:
     """The inverse of exactly what was pushed, and nothing else.
 
     A config-mode replay of the pre-change snapshot cannot undo a change. It is
@@ -1269,8 +1270,15 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
     restored as before; when *unsure* is a list, each such pair whose command is not
     declared is appended to it (``{"chain", "line", "held"}``), so a read-back that still
     finds the pushed line can say why it is there.
+
+    **A negation measured to do something else is not sent** (C2763): on *dialect*, a line
+    the device held nothing for, whose `no` form the removal probe measured as other than
+    `exact` (`removal.rollback_refusal`: `no logging buffered` turns IOS's buffered logging
+    off), is left on the device and appended to *kept* (``{"chain", "line", "why"}``), so
+    the rollback says it is not back rather than send a state neither the device nor intent
+    had. No *dialect*, nothing measured: negated as before.
     """
-    from modules.nsot import ifnames
+    from modules.nsot import ifnames, removal as _removal
 
     precise_index, broad_index, negations, prefixes = {}, {}, {}, {}
     precise_all = {}
@@ -1436,6 +1444,13 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
             if landed is not None:
                 pending.append((chain, f"{' ' * indent}{line.strip()[3:].strip()}"))
         elif previous is None:
+            why = _removal.rollback_refusal(
+                tuple(ifnames.canonicalise_line(c).strip() for c in chain), canonical, dialect,
+                pre_config)
+            if why:
+                if kept is not None:
+                    kept.append({"chain": list(chain), "line": line.strip(), "why": why})
+                continue
             pending.append((chain, f"{' ' * indent}no {line.strip()}"))
         # previous == canonical: the pushed line was already there, nothing to do
 

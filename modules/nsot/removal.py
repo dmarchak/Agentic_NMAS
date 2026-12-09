@@ -81,6 +81,10 @@ log = logging.getLogger(__name__)
 VIRTUAL_INTERFACES = ("Loopback", "Tunnel", "Vlan", "Port-channel", "BDI",
                       "Virtual-Template", "NVE", "Virtual-PPP", "Dialer")
 
+#: `logging buffered`: retired from the probe (`UNREMOVABLE`), its record still read by a rollback
+#: (`RETIRED_SHAPES`, C2763). One pattern for both.
+LOGGING_BUFFERED = r"^logging buffered\b"
+
 #: Global lines and headers IOS will not remove with `no`, each with why.
 UNREMOVABLE = (
     (re.compile(r"^hostname\b"), "the hostname cannot be removed, only changed in intent"),
@@ -93,7 +97,7 @@ UNREMOVABLE = (
                                    "the device's own"),
     # MEASURED, and retired from the probe so no run dirties a device to learn
     # it again (the operator, 2026-09-28).
-    (re.compile(r"^logging buffered\b"),
+    (re.compile(LOGGING_BUFFERED),
      "measured on cisco_ios (s4, 2026-09-29): `no logging buffered <n>` turns buffered "
      "logging OFF and leaves `no logging buffered` behind, a state neither the device had "
      "nor intent names. Its absence means the platform default, and restoring a default is "
@@ -266,10 +270,11 @@ def _in_context(context: str, chain: tuple) -> bool:
                                 }.get(context, "\0"))
 
 
-def shape_for(chain, line: str, kind: str):
-    """The measured shape this line is an instance of, or None."""
+def shape_for(chain, line: str, kind: str, shapes=None):
+    """The measured shape this line is an instance of, or None: among *shapes*, by default
+    the ones the probe measures (`SHAPES`)."""
     text = line.strip()
-    for shape in SHAPES:
+    for shape in SHAPES if shapes is None else shapes:
         if shape.kind == kind and _in_context(shape.context, tuple(chain)) \
                 and re.search(shape.pattern, text) \
                 and (not shape.header or bool(chain) and re.search(shape.header, chain[0])):
@@ -339,6 +344,58 @@ def shape_refusal(chain, line: str, kind: str, dialect: str) -> str:
     (its measured shape), or "": what a caller asks before it offers a change whose undo is
     that removal (self-healing's dampening proposal, H22: `interface.dampening`)."""
     return _unmeasured(tuple(chain), line, kind, dialect)
+
+
+#: Shapes measured once and retired from the probe (`UNREMOVABLE` says why), whose record a
+#: rollback still reads: `no logging buffered <n>` leaves buffered logging OFF (C2763).
+RETIRED_SHAPES = (
+    Shape("global.logging-buffered", "global", "leaf", LOGGING_BUFFERED),
+)
+
+#: The measured results whose `no` form leaves the device somewhere the push did not find it.
+#: `broader` only where the configuration held more of what it removes (`_takes_more`); not
+#: `refused`, `unsupported` or `failed` (rejected, never landed, or not measured): negated as
+#: before, a rejected undo raising where it is sent.
+ROLLBACK_HARMFUL = ("broader", "different", "incomplete", "overrides_default")
+
+
+def _takes_more(text: str, pre_config: str) -> bool:
+    """Would a `broader` removal of *text* take a line the device held? A numbered list's
+    entry (`access-list 10 permit …`, the one `broader` shape) removes the whole list: only
+    when the configuration held another entry of it. A list the push created is undone
+    whole, which is exactly what it added."""
+    lead = " ".join(text.split()[:2]) + " "
+    return any(held.startswith(lead) and held.strip() != text
+               for held in (pre_config or "").splitlines())
+
+
+def rollback_refusal(chain, line: str, dialect: str, pre_config: str = "") -> str:
+    """Why a rollback must not undo *line*, a line a deploy added that the device held nothing
+    for, by its `no` form on *dialect*, or "" (C2763). Only a MEASURED harmful result refuses
+    (`ROLLBACK_HARMFUL`): the rollback negates every other added line as before, since leaving
+    each line no probe has measured would leave every failed push in place. The line is left on
+    the device and said, never negated into a state neither the device nor intent had."""
+    if not dialect:
+        return ""
+    chain = tuple(chain)
+    text = line.strip()
+    shape = shape_for(chain, text, "leaf") or shape_for(chain, text, "leaf", RETIRED_SHAPES)
+    if shape is None:
+        return ""
+    record = measured()
+    if record["state"] == "unreadable":
+        log.warning("removal: a rollback reads no measurement for %s (%s): negated as before",
+                    shape.key, record.get("error"))
+    row = (record["by_dialect"].get(dialect) or {}).get(shape.key) or {}
+    result = row.get("result")
+    if result not in ROLLBACK_HARMFUL or (result == "broader"
+                                          and not _takes_more(text, pre_config)):
+        return ""
+    from modules.nsot.platform import FACT_WORDS
+
+    return (f"its undo, `no {text}`, was measured on {FACT_WORDS.get(dialect, dialect)} "
+            f"({row.get('device')}, {row.get('at')}): it "
+            f"{RESULT_WORDS.get(row.get('result'), row.get('result'))}")
 
 
 #: The management path, at the global level. Each may be how the tool

@@ -693,6 +693,28 @@ class TestARequestReachesTheWire:
         assert seen == [], "a refused device must never reach the transport"
         assert "changed since you confirmed" in card, card[-1500:]
 
+    def test_a_device_gone_from_its_inventory_after_the_preview_reaches_nothing(
+            self, wired, monkeypatch):
+        """C1279: a device the inventory no longer holds (NetBox deleted it, so the next fetch
+        leaves it out and records it stale) is refused at the confirm it was previewed for,
+        naming the inventory, and nothing reaches the transport; its golden and intent are
+        still committed, so only the inventory refuses it. Its plan says the same."""
+        import html
+
+        client, seen = wired
+        body, planned = self._offered(client)
+        assert planned["deployable"] is True, planned.get("blocking_reasons")
+
+        monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+        card = html.unescape(self._run(client, body))
+
+        assert seen == [], "a device the inventory no longer holds reached the transport"
+        assert f"{self.DEVICE} is not in Lab's inventory" in card, card[-1500:]
+        again = deploy_core.plan({"devices": [self.DEVICE]}, "Lab")["devices"][0]
+        assert again["deployable"] is False
+        assert again["blocking_reasons"][0].startswith(
+            f"{self.DEVICE} is not in Lab's inventory"), again["blocking_reasons"]
+
     def test_an_unconfirmed_device_reaches_nothing(self, wired):
         from tests.v2_confirm import post_confirm
 

@@ -282,7 +282,7 @@ def run(monkeypatch):
     import modules.connection as C
     import modules.pipeline as P
 
-    def _run(pushed, pre=R3):
+    def _run(pushed, pre=R3, hostname="r3", device_type="cisco_xe", capture_dialect=None):
         device = _Device(_with(pre, *pushed))
         monkeypatch.setattr(P, "_pre_change", lambda _ctx, ip: pre)
         monkeypatch.setattr(C, "with_temp_connection", device.fresh)
@@ -292,12 +292,13 @@ def run(monkeypatch):
         monkeypatch.setattr("modules.list_settings.value", lambda _l, _k, d=None: d)
         ctx = P.PipelineContext(
             config_type="template", device_ips=[IP], params={}, ip_params_map={},
-            selected_devices=[{"ip": IP, "hostname": "r3", "username": "u",
-                               "device_type": "cisco_xe", "password": _token(),
+            selected_devices=[{"ip": IP, "hostname": hostname, "username": "u",
+                               "device_type": device_type, "password": _token(),
                                "secret": _token()}],
             connections_pool={}, pool_lock=threading.Lock(), config_id="tpl-r3",
             settle_sleep=lambda _s: None)
         ctx.rendered_commands = {IP: list(pushed)}
+        ctx.capture_dialect = capture_dialect
         ctx.push_results = {IP: {"ok": True, "output": ""}}
         P._capture_failure_state(ctx)
         P._stage_rollback(ctx)

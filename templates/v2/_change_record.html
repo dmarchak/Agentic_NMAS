@@ -38,7 +38,8 @@
     {%- if f.checks %}<ul class="cr-checks">{% for k in f.checks %}<li>{{ k.check }}: {{ k.expects }} <span class="faint">({{ k.read }})</span></li>{% endfor %}</ul>{% endif %}</div></div>
   <div class="cr-sec"><h4>Rollback plan {{ src('mercury') }}</h4><div><p>On a failed Verify, Mercury undoes what landed, per device, and says what it achieved:</p>
     {%- if f.rollback %}<pre class="op-diff">{{ f.rollback | join('\n') }}</pre>
-    {%- else %}<p class="small">{{ 'Not computed: ' ~ f.rollback_error if f.rollback_error else 'Nothing to undo: the program adds no line a rollback would take back.' }}</p>{% endif %}
+    {%- elif not f.rollback_kept %}<p class="small">{{ 'Not computed: ' ~ f.rollback_error if f.rollback_error else 'Nothing to undo: the program adds no line a rollback would take back.' }}</p>{% endif %}
+    {%- for k in f.rollback_kept or [] %}<p class="small">Left on the device by a rollback, not undone: <span class="mono">{{ k.line }}</span>, since {{ k.why }}.</p>{% endfor %}
     <p class="faint small">Computed from the program as Mercury's rollback computes it; at apply, only lines that landed are undone.{% if f.golden %} A manual back-out: Restore {{ f.host }}'s saved config <span class="mono">{{ f.golden }}</span> from its History tab.{% endif %}</p></div></div>
   <div class="cr-sec"><h4>Window and approver</h4><div><p class="faint">[your change window] · [your approver]: Mercury does not know these; fill them in the copy.</p></div></div>
   <div class="cr-sec"><h4>Status</h4><div><p class="small">A draft for program <span class="mono">{{ f.program_hash[:12] }}</span>, not reviewed by anyone. It is not the change: the program above is.</p>
