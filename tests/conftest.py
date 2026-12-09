@@ -1019,6 +1019,83 @@ def _no_module_leaves_a_restart_record(request):
     _put_back_the_restart_record(kept, f"{request.node.nodeid} (after its last test)")
 
 
+def _outside_the_lists() -> tuple:
+    """``({path: bytes}, {folder})``: every file and folder of the session's store outside
+    LISTS_DIR (the store guard's, C571), the readers folder (C1522's), the restart record's
+    files (C1864's) and the keys (C780), `.git` left out (C3783)."""
+    from modules import restarts
+    from modules.config import LISTS_DIR
+
+    from modules import config
+
+    # Left to their own guards, which fail a leaker and must see it first: the restart record
+    # (C1864) and the readers' stored values (C1522); and the store's keys, which the program
+    # loads once per process (C780), so removing one made on first use loses the key it holds.
+    skip = {os.path.join(_TEST_DATA_DIR, name) for name in restarts.LINE_STORES} | {
+        os.path.join(_TEST_DATA_DIR, os.path.basename(path))
+        for path in (config.KEY_FILE, config.SECRET_KEY_FILE)}
+    # The session's own lists folder, and LISTS_DIR as it reads now: a test's monkeypatch of
+    # LISTS_DIR is undone AFTER this fixture's teardown (an earlier autouse fixture takes
+    # `monkeypatch`), so the real folder is named here, never only by the patched name.
+    lists = {os.path.join(_TEST_DATA_DIR, "lists"), LISTS_DIR,
+             os.path.join(_TEST_DATA_DIR, "readers")}
+    files, folders = {}, set()
+    for folder, dirs, names in os.walk(_TEST_DATA_DIR):
+        dirs[:] = [d for d in dirs if d != ".git" and os.path.join(folder, d) not in lists]
+        folders.update(os.path.join(folder, d) for d in dirs)
+        for name in names:
+            path = os.path.join(folder, name)
+            if path in skip:
+                continue
+            try:
+                with open(path, "rb") as fh:
+                    files[path] = fh.read()
+            except OSError:
+                continue
+    return files, folders
+
+
+def _put_back_outside_the_lists(kept: tuple) -> list:
+    """Put the store outside the lists back as *kept* holds it (C3783): a file the test made is
+    removed, one it changed or removed is written back as it was, a folder it made is removed.
+    ``[(path, how)]`` what moved, for the guard's own test."""
+    import shutil
+
+    files, folders = kept
+    now_files, now_folders = _outside_the_lists()
+    moved = []
+    for path in now_files:
+        if path not in files:
+            moved.append((path, "created"))
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    for path, data in files.items():
+        if now_files.get(path) != data:
+            moved.append((path, "changed" if path in now_files else "deleted"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+    for folder in sorted(now_folders - folders, key=len, reverse=True):
+        shutil.rmtree(folder, ignore_errors=True)
+    return moved
+
+
+@pytest.fixture(autouse=True)
+def _no_test_leaves_a_record_for_the_next(request):
+    """No record a test writes in the session's store outlives it (C3783). The store is one
+    folder for the whole session on each worker, so a record one test leaves at its root (a
+    credential profile, a held attention row, a drift run, an AI call, an acknowledgement, the
+    settings; 1,084 tests left one, surveyed 2026-12-09) was read by every later test on that
+    worker, and a test passed or failed by the order xdist gave it (CI #1740 after #1739). It
+    is put back by content after each test, as C571 does the lists, without failing the test:
+    a test's own records are its own to write, only never the next test's to read."""
+    kept = _outside_the_lists()
+    yield
+    _put_back_outside_the_lists(kept)
+
+
 @pytest.fixture(autouse=True)
 def _no_test_writes_into_live_data(request):
     """No test may create a path in the store, except a named exemption.

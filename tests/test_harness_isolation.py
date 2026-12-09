@@ -430,3 +430,57 @@ class TestNoServedRequestOutlivesItsTest:
             finally:
                 release.set()
                 t.join(10)
+
+
+class TestNoRecordOutlivesItsTest:
+    """C3783: the session's store outside the lists is put back after each test, by content,
+    so a record one test writes is never read by the next on its worker; the lists and the
+    restart record are left to their own guards, which fail a leaker (C571, C1864)."""
+
+    def test_what_a_test_made_changed_or_removed_is_put_back(self):
+        from modules import config, restarts
+        from tests import conftest as C
+
+        root = C._TEST_DATA_DIR
+        kept_path = os.path.join(root, "c3783-kept.json")
+        with open(kept_path, "w", encoding="utf-8") as fh:
+            fh.write('{"kept": true}')
+        gone_path = os.path.join(root, "c3783-gone.json")
+        with open(gone_path, "w", encoding="utf-8") as fh:
+            fh.write("[]")
+        restart = os.path.join(root, sorted(restarts.LINE_STORES)[0])
+        assert not os.path.exists(restart)
+        with open(restart, "w", encoding="utf-8") as fh:
+            fh.write("")
+        os.makedirs(os.path.join(root, "readers"), exist_ok=True)   # so its absence is seen
+        try:
+            kept = C._outside_the_lists()
+            with open(kept_path, "w", encoding="utf-8") as fh:
+                fh.write('{"kept": false}')
+            os.remove(gone_path)
+            made = os.path.join(root, "c3783-made", "record.jsonl")
+            os.makedirs(os.path.dirname(made))
+            with open(made, "w", encoding="utf-8") as fh:
+                fh.write("{}\n")
+            listed = os.path.join(config.LISTS_DIR, "c3783-list-file")
+            os.makedirs(config.LISTS_DIR, exist_ok=True)
+            with open(listed, "w", encoding="utf-8") as fh:
+                fh.write("the store guard's")
+            moved = C._put_back_outside_the_lists(kept)
+            assert sorted((os.path.relpath(p, root), how) for p, how in moved) == [
+                ("c3783-gone.json", "deleted"), ("c3783-kept.json", "changed"),
+                (os.path.join("c3783-made", "record.jsonl"), "created")]
+            with open(kept_path, encoding="utf-8") as fh:
+                assert fh.read() == '{"kept": true}'
+            assert os.path.exists(gone_path) and not os.path.exists(os.path.dirname(made))
+            assert os.path.exists(listed), "the lists are the store guard's, never put back here"
+            assert restart not in kept[0], \
+                "the restart record is C1864's guard's, which must see a leaker first"
+            assert os.path.join(root, os.path.basename(config.KEY_FILE)) not in kept[0], \
+                "the key is loaded once per process (C780): never removed under it"
+            assert os.path.join(root, "readers") not in kept[1], "C1522's guard's own folder"
+        finally:
+            listed = os.path.join(config.LISTS_DIR, "c3783-list-file")
+            for path in (kept_path, gone_path, restart, listed):
+                if os.path.exists(path):
+                    os.remove(path)
