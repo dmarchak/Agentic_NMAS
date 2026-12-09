@@ -104,6 +104,37 @@ def test_a_tail_failure_on_a_device_in_another_open_incident_attaches_to_it(  # 
     assert [f["key"] for f in pend[other_id]["failures"]] == [R1.key_of("tail", d["id"])], pend
 
 
+def test_an_attached_tail_keeps_its_step_its_time_and_where_it_went(lab):  # noqa: F811
+    """C4112's M3c, M3d, M3e, M3j, M3k and M3l (the independent review of the close rulings,
+    2026-11-18): ruling 17's attach is read on three records, and each field it writes is
+    read by someone. The open incident's ``tails`` entry keeps the step that failed (R1's
+    failure names it in words, `TAIL_STEP_WORDS`) and its time, and the open incident's
+    ``updated_at`` moves with it (its list orders by it); the closed incident's
+    ``tail_attached`` names where its failure went. R1's failure carries the open incident's
+    device and the tail's own time, so the row is dated by when the tail failed. A save that
+    failed, so its step is named, unlike a reaped tail's (it did not finish)."""
+    from modules.fixit import auto as R1
+    from modules.heal import act
+    from tests.test_incident_page import CFG
+
+    inc_id, d = _healed_at_fixed()
+    other_id = I.sight(NET, "edge-b", dict(CFG, key="cfg:2", epoch=T0 + 30),
+                       now=T0 + 30)["incident"]
+    before = _of(other_id)["updated_at"]
+    tail = {"state": "flagged", "flag": "the save failed",
+            "steps": [{"step": "saved", "result": "failed"}]}
+    assert act.reopen_on_tail(NET, d, tail) == f"attached to {other_id}"
+    (kept,) = _of(other_id)["tails"]
+    assert (kept["step"], kept["decision"]) == ("saved", d["id"]), kept
+    assert kept["epoch"] > T0 and kept["at"], kept
+    assert _of(other_id)["updated_at"] == kept["at"] != before, _of(other_id)
+    moved = _of(inc_id)["tail_attached"]
+    assert (moved["to"], moved["decision"]) == (other_id, d["id"]) and moved["at"], moved
+    (got,) = R1.attached_tail_failures(_of(other_id))
+    assert (got["step"], got["device"], got["epoch"], got["at"]) == (
+        R1.TAIL_STEP_WORDS["saved"], "edge-b", kept["epoch"], kept["at"]), got
+
+
 def _attached(monkeypatch):
     """`_healed_at_fixed`'s tail reaped while a second incident stands open on edge-b, so the
     failure is attached to it; its page and troubleshooting record stood in (this lab's

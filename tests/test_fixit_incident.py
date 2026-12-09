@@ -1350,6 +1350,38 @@ class TestEveryStepKindNeedsItsPlanToHaveRunToItsEnd:
         assert detect.plan_end(NET, plan["id"]) == "stopped"
         assert detect.verified_fix(NET, page_stands_in(monkeypatch, inc()))["run"] == rec["id"]
 
+    def test_only_its_own_incident_s_plan_running_its_kind_holds_a_direct_run(
+            self, lab, monkeypatch):
+        """C4112's M1e, M1f and M1g (the independent review of the close rulings, 2026-11-18):
+        ruling 6's running guard holds a direct run that passed only while a plan OF ITS
+        INCIDENT is RUNNING a step OF ITS KIND (`detect._its_plan_end`). Each other plan closes
+        nothing of it: another incident's plan running a re-subscribe; this incident's plan
+        whose record ended (stopped) though a step still reads running, the shape a record has
+        between a crash and `finish`; and this incident's running plan whose running step is
+        another kind (an intent deploy). Pinned as the code chooses today: were any running
+        plan of the incident to hold the close, this test inverts with that choice."""
+        from modules import plan_engine as PE
+        from modules.heal import detect
+        from modules.nsot import privileged
+        rec = carry(a_run(T0, ok=True), {"incident": ID, "attempt": 1, "proposal": ""})
+        assert detect.plan_end(NET, rec["id"]) == ""
+        other_kind = plan_of(rec, "running")
+        other_kind["plan_steps"][0]["kind"] = "intent-deploy"
+        for why, plan in (
+                ("another incident's plan", dict(plan_of(rec, "running"),
+                                                 incident="hi-another-incident")),
+                ("an ended plan", dict(plan_of(rec, "running"),
+                                       state=PE.RECORD_STATE["stopped"])),
+                ("a step of another kind", other_kind)):
+            privileged.record(NET, plan)
+            assert detect.plan_end(NET, rec["id"]) == "", f"{why} holds the run"
+            got = detect.verified_fix(NET, page_stands_in(monkeypatch, inc()))
+            assert got.get("run") == rec["id"], (why, got)
+        # The control beside them: this incident's plan running a step of its kind holds it.
+        privileged.record(NET, plan_of(rec, "running"))
+        assert detect.plan_end(NET, rec["id"]) == "running"
+        assert detect.verified_fix(NET, page_stands_in(monkeypatch, inc())) == {}
+
     def test_a_catalogue_step_of_a_plan_that_ran_to_its_end_closes_it(self, lab, monkeypatch):
         from modules.heal import detect
         from modules.nsot import privileged
