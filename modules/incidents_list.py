@@ -451,8 +451,10 @@ def _found(held: list, entries: list, decided: list) -> tuple:
     past the newest closed ones its store keeps is found by its step log alone, as its page
     is."""
     from modules import incident_page as IP
+    from modules.heal import decisions as HD
 
-    by_entry = {e.get("incident"): e for e in entries if e.get("incident")}
+    later = HD.later_done(decided)
+    by_entry = {e.get("incident"): IP.with_later(e, later) for e in entries if e.get("incident")}
     by_decision = {}
     for d in decided:
         by_decision.setdefault(d.get("incident") or "", []).append(d)

@@ -257,7 +257,9 @@ def resolve(network: str, incident_id: str) -> dict:
     except RuntimeError as exc:
         out["unreadable"].append(str(exc))
     try:
-        out["decisions"] = [d for d in HD.decisions(network) if d.get("incident") == iid]
+        every = HD.decisions(network)
+        out["decisions"] = [d for d in every if d.get("incident") == iid]
+        out["entry"] = with_later(out["entry"], HD.later_done(every))
     except RuntimeError as exc:
         out["unreadable"].append(str(exc))
     adv = steplog.advisories(network)
@@ -606,6 +608,24 @@ def _declined(decisions: list) -> dict:
     return next((d for d in reversed(decisions) if _taken_by(d).endswith(DECLINED)), {})
 
 
+#: The key `with_later` puts on a step-log entry a later decision on its device resolved: that
+#: decision's time (C3499).
+LATER_DONE = "later_done"
+
+
+def with_later(entry: dict, later: dict) -> dict:
+    """*entry* (a step-log entry), with `LATER_DONE` when it stopped at can't fix
+    (`attention.is_cant_fix`) and its device's newest done decision (*later*,
+    `decisions.later_done` over every decision of the network) came after it: the one rule
+    Needs attention's can't-fix rows apply. Else *entry* as it is."""
+    from modules import attention as A
+
+    host, at = entry.get("device") or "", float(entry.get("epoch") or 0)
+    if A.is_cant_fix(entry.get("outcome")) and later.get(host, 0.0) > at:
+        return dict(entry, **{LATER_DONE: later[host]})
+    return entry
+
+
 def state_of(incident, entry: dict, decisions: list) -> str:
     """The incident's state, one of `STATES`, from its records:
     - ``open``: its store holds it watching, ready or claimed, with no proposal waiting; or
@@ -646,6 +666,11 @@ def state_of(incident, entry: dict, decisions: list) -> str:
         # golden, or changed since (a change is a new incident). Nothing was sent and nothing
         # is left to a person (C3700: hi-22823de626cc read "needs a person" for six days on
         # Incidents, its record closed "withdrawn: … read back at its golden").
+        return "cleared"
+    if entry.get(LATER_DONE):
+        # C3499: a later decision on its device found nothing to heal, or healed it and
+        # verified: its Needs attention row has left (`decisions.later_done`, one rule for
+        # both), so its page says cleared, never needs a person.
         return "cleared"
     if last:
         return "needs_person"

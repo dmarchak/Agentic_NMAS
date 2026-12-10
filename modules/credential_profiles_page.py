@@ -44,7 +44,9 @@ def exists() -> dict:
     And, for the form's picker (C2984, `scope_options`), what a person knows each by:
     ``platform_names`` and ``site_names`` (NetBox's own name for a slug, where a loaded device
     carries it) and ``platform_devices`` and ``site_devices`` (how many loaded NetBox devices
-    are on it), counted in the same pass."""
+    are on it: the devices a profile's login covers; its read-only account covers a local
+    inventory's devices of that platform too, which `read_coverage` counts), counted in the
+    same pass."""
     from modules import inventory
     from modules.inventory.role_kind import KINDS as ROLE_KINDS
     from modules.nsot import listref
@@ -262,8 +264,9 @@ def _read_rows(name: str) -> list:
     NetBox list's loaded rows (`inventory.loaded_rows`), a local list's devices file through
     the reads engine's own path (`listref.resolve(...).csv_path`, `load_saved_devices`). A
     local inventory's devices carry their deploy login in the file, but their read-only
-    account comes from the profiles all the same (`credentials.resolve_read` on their kind,
-    then default), so they are counted (the operator's walk, 2026-11-07: "resolves for 0")."""
+    account comes from the profiles all the same (`credentials.resolve_read` on their
+    platform, `platform.profile_slug` (C2717), their kind, then default), so they are counted
+    (the operator's walk, 2026-11-07: "resolves for 0")."""
     from modules import inventory
     from modules.inventory.source_config import is_netbox_sourced
     from modules.nsot import listref
@@ -283,6 +286,7 @@ def read_coverage(accounts: dict = None) -> dict:
     `reads.read_account_for` resolves on (its platform, kind and site, then default)."""
     from modules import credentials
     from modules.nsot import listref
+    from modules.nsot.platform import profile_slug
 
     accounts = credentials.read_accounts() if accounts is None else accounts
     by, none, names, total = {}, 0, [], 0
@@ -295,7 +299,7 @@ def read_coverage(accounts: dict = None) -> dict:
         for d in rows:
             total += 1
             chain = credentials.read_chain(d.get("role", ""), d.get("_site", ""),
-                                           d.get("_platform", ""))
+                                           profile_slug(d))
             hit = next((p for p in chain if (accounts.get(p) or {}).get("password_set")), "")
             if hit:
                 by[hit] = by.get(hit, 0) + 1

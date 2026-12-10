@@ -104,11 +104,10 @@ change, judged not Mercury's, and a symptom at the same time (an alert, an adjac
 logged drop, on the device or inside its blast radius), capturing would record the fault as
 the approved state, which self-healing would later put back. The device's drift card and its
 [Needs attention](needs-attention) row then offer two actions: **Put it back to intent…** (the
-device's Deploy) and **Keep it: add it to intent…** (its Intent tab's editor, committed with a
-reason), and say whose change it was, when, and what broke. Today a deploy is planned against
-the saved config the device has left, so Put it back's apply refuses with nothing sent: Mercury
-cannot yet put a drifted device back to intent without capturing it first, and the card says
-so. Save running config stays offered where the change broke nothing, or where self-healing holds no
+device's [Restore intent](restore-intent), which reads the device now and makes it exactly its
+intent, so it needs no capture first) and **Keep it: add it to intent…** (its Intent tab's
+editor, committed with a reason), and say whose change it was, when, and what broke. Save
+running config stays offered where the change broke nothing, or where self-healing holds no
 incident for it.
 
 1. **Save the running config as the saved config** ([Save running config and Save all configs](capture)). Asserts:

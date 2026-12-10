@@ -352,7 +352,29 @@ def test_a_local_inventorys_device_without_one_is_refused_never_read_as_its_file
     assert s.signed == [], "no session opens with the file's deploy login"
     assert rec["results"]["r2"]["why"] == (
         "no read-only account for r2: no read-only account: none of the profiles it is looked "
-        "for under (role:router, default) carries one. Nothing was sent")
+        "for under (platform:cisco-ios-xe, role:router, default) carries one. Nothing was sent")
+
+
+def test_a_local_inventorys_device_is_covered_by_its_platform_profile(local, monkeypatch):
+    """C2717: a ``platform:<slug>`` profile's read-only account covers a local inventory's
+    device by the NetBox slug its dialect is known by (r2's driver cisco_xe, IOS-XE:
+    ``cisco-ios-xe``), IPv4, and not a device of another platform (s1, IOS, by IPv6)."""
+    from modules import credential_profiles_page as P
+    from modules.ai import router_reads
+    from modules.nsot import reads
+    _read_only_choice(monkeypatch)
+    _profiles("platform:cisco-ios-xe")
+    _set("platform:cisco-ios-xe")
+    assert router_reads.read_accounts("Default", ["r2"]) == {"r2": (True, "")}
+    s = Session()
+    rec = reads.run("Default", ["r2", "s1"], ["show version"], "admin@x", by="ai_analysis",
+                    session=s)
+    assert [(x["host"], x["username"]) for x in s.signed] == [("r2", "mercury-ro")]
+    assert rec["results"]["r2"]["signed_in_as"] == {
+        "username": "mercury-ro", "source": "read-account:profile:platform:cisco-ios-xe"}
+    assert "platform:cisco-ios, role:switch, default" in rec["results"]["s1"]["why"]
+    assert P.read_coverage() == {"total": 2, "by_profile": {"platform:cisco-ios-xe": 1},
+                                 "none": 1, "none_names": ["s1"]}
 
 
 def test_the_count_is_the_devices_it_resolves_for_a_local_inventorys_included(local):

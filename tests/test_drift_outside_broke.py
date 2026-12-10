@@ -113,8 +113,9 @@ class TestBroke:
         assert broke in r["cause"], r["cause"]
         assert "so Save running config is not offered" in r["cause"]
         html = _html(r)
-        assert ('href="/v2/device/core-b?list=Default&amp;op=deploy">Put it back to intent…</a>'
-                in html), html
+        assert ('href="/v2/device/core-b?list=Default&amp;tab=overview&amp;op=restore_intent">'
+                'Put it back to intent…</a>' in html), html
+        assert "op=deploy" not in html, "C2848: the deploy planned against the golden left"
         assert ('href="/v2/device/core-b?list=Default&amp;tab=intent&amp;edit=1">Keep it: add '
                 "it to intent…</a>" in html), html
         assert "op=capture" not in html and "Save core-b's running config" not in html
@@ -122,11 +123,12 @@ class TestBroke:
         assert "Also: An approval is waiting: Config drift detected on core-b — 4 changed " \
                "lines" in html
 
-    def test_put_it_back_says_today_s_limit_plainly(self, fold):
+    def test_put_it_back_is_restore_intent_from_its_own_read(self, fold):
         _broke_w7()
         label = _row()["action"]["label"]
         assert label.startswith("Put it back to intent, or keep it: add it to intent")
-        assert "its apply refuses with nothing sent" in label and "C2848" not in label
+        assert "Put it back is Restore intent: it reads core-b now" in label, label
+        assert "refuses" not in label and "C2848" not in label, label
 
     def test_the_device_page_s_drift_card_offers_the_same_two(self, fold):
         from flask import render_template
@@ -141,6 +143,8 @@ class TestBroke:
         with APP.app.test_request_context("/v2/device/core-b/drift?list=Default"):
             html = render_template("v2/_drift_detail.html", d=d)
         assert "Put it back to intent…" in html and "Keep it: add it to intent…" in html
+        assert "op=restore_intent" in html and "/v2/device/core-b/restore-intent" in html, html
+        assert "op=deploy" not in html, "C2848: the deploy planned against the golden left"
         assert "op=capture" not in html and ">Capture<" not in html, html
         assert "Core-b was changed from outside Mercury" in html
 

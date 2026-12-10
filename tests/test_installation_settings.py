@@ -429,7 +429,7 @@ class TestAccessAndIdentity:
         _r, html = _get(networks, "/v2/settings/installation?tab=access")
         gates = _section(html, "card-gates")
         assert "12 of 12 on" in gates and gates.count(">on<") == 12
-        for sid in ("card-access", "card-services", "card-you"):
+        for sid in ("card-access", "card-services", "card-requests", "card-you"):
             _section(html, sid)
         body = html.split('id="tab-body"')[1]
         assert 'data-todays-page' not in body
@@ -488,6 +488,33 @@ class TestAccessAndIdentity:
         write_settings({"require_person_for_configure": False}, actor="test")
         gates = _section(_get(networks, "/v2/settings/installation?tab=access")[1], "card-gates")
         assert "1 gate off" in gates and ">OFF<" in gates and "chosen: differs" in gates
+
+    def test_the_requests_card_says_both_checks_read_only(self, networks):
+        """C2611: the two checks every request meets (`request_origin`), drawn on the tab, read
+        only; off by default, each said as a warning, then as set in the settings file (an
+        IPv4 address and an IPv6 one among the names, as `request_origin` lower-cases and
+        unbrackets them)."""
+        from modules.settings_schema import write_settings
+        card = _section(_get(networks, "/v2/settings/installation?tab=access")[1],
+                        "card-requests")
+        assert ">any<" in card and "nothing stops DNS rebinding" in card
+        assert "NOT refused" in card and "defaulted, nobody decided" in card
+        assert "Record this decision" in card
+        assert not re.findall(r'<input(?![^>]*type="hidden")[^>]*>', card), "read-only"
+        write_settings({"allowed_host_names": "Mercury.example.net, 192.0.2.5, [2001:db8::5], "
+                                              "localhost",
+                        "require_same_origin_writes": True}, actor="test")
+        card = _section(_get(networks, "/v2/settings/installation?tab=access")[1],
+                        "card-requests")
+        assert ('<span class="mono">mercury.example.net, 192.0.2.5, 2001:db8::5, localhost'
+                '</span>') in card, card
+        # What the card draws is what every request is checked against, not a copy of it.
+        from modules import request_origin
+        assert f'<span class="mono">{", ".join(request_origin.allowed_hosts())}</span>' in card
+        assert request_origin.same_origin_required() is True and ">refused<" in card
+        assert "a request addressed to any other name is refused" in card
+        assert ">refused<" in card and "come from Mercury’s own pages" in card
+        assert "chosen: differs" in card and "Record this decision" not in card
 
     def test_a_key_cache_outside_its_bounds_is_said(self, networks, monkeypatch):
         from modules import identity

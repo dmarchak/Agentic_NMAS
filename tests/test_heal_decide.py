@@ -468,6 +468,27 @@ class TestOutcomes:
         d = one(GOLDEN, src=src, how="at_golden", triggers=trig)
         assert (d["outcome"], d["kind"], d["tier"]) == ("cant_fix", "physical", 3), d
 
+    @pytest.mark.parametrize("row, want", [
+        ({"device_type": "cisco_xe"}, "cisco_iosxe"),
+        ({"_platform": "cisco-ios-xe", "device_type": "cisco_xe"}, "cisco_iosxe"),
+        ({"platform": "cisco-ios"}, "cisco_ios"),
+    ])
+    def test_the_decision_s_platform_is_the_apply_s(self, monkeypatch, tmp_path, row, want):
+        """C2430: a device the manifest does not name is given the dialect the deploy's apply
+        resolves (`platform_for_device`), never its raw driver or slug, so the heal's program
+        and the apply's are made for one platform; the manifest's own wins where it names
+        one."""
+        from modules.nsot import manifest
+        from modules.nsot.platform import platform_for_device
+
+        src = DC.Sources("Default")
+        monkeypatch.setattr(src, "ref", lambda: type("R", (), {"repo_dir": str(tmp_path)}))
+        monkeypatch.setattr(manifest, "find_by_name", lambda repo, name: (None, None))
+        assert src.platform("edge-b", row) == want == platform_for_device(row)
+        monkeypatch.setattr(manifest, "find_by_name",
+                            lambda repo, name: ("edge-b", {"platform": "cisco_ios"}))
+        assert src.platform("edge-b", row) == "cisco_ios"
+
     def test_the_real_sources_read_the_symptom_by_verifys_rule(self, monkeypatch):
         from modules import reader_job
         trig = [{"kind": "adjacency", "epoch": 100.0, "source": "adjacencies",

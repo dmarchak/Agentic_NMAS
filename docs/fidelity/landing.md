@@ -331,7 +331,8 @@ Compared again 2026-12-04 (C4452 steps 5b, 5c, 5d and 6, the fork only; boards h
 Templates sha256 before: `44e0f9df4a35661cdc67947c9417dee652ced0bd6c9995e7a39797183fa7edd9`.
 
 Compared again 2026-12-05 (C4456; board availability-strip as amended, docs/STANDING_APPROVAL_LOG.md 2026-12-05): the strip draws a row only for a device with a missed or down hour, at most twelve, the worst first, with the key and the axis; every other device is counted in the line under the rows; a network with none draws one line naming its devices and linking Devices. The strip's row above says so; every other region and verdict stands. Compared by the template's diff and the amended board's words, not by new shots. Templates sha256 before: `1d8d0011a017a44b602e1dafc75ed073615406f252775c881278cfed3c4db970`.
-Templates sha256: `b77abc77702ad305ba28d309e79bd6ec4eeb4284fcca5c1052c8fdaede602dd1`
+Compared again 2026-12-10 (C2848): `_attention.html`'s drift row whose change from outside broke something (`drift_back`) opens Restore intent for its Put it back to intent… (the device page's Restore intent card, from its own read of the device), where it opened the Deploy card that stage 4 refused on a drifted device; the button's words, place and form and its Keep it beside it are unchanged, its (i) the Restore intent page's. Every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `b77abc77702ad305ba28d309e79bd6ec4eeb4284fcca5c1052c8fdaede602dd1`.
+Templates sha256: `5792d2146e4b612c276a87f1a9f13a00c5ea8ac89f5ed47b333832d0401f2b2a`
 (before the combined gate's reviews, 2026-11-15, above: `95963b5612ee0d494c7192eb31a8ade9c34068395adb2cb9bdede8db69638a35`)
 (before the port problem's fold, 2026-11-15, above: `a894c8009f442e454c18b53caaaa6a23a7ad9a59f9a045a201afd44e2459c8c6`)
 (before the lost stream's Start, 2026-11-14, below: `df04b28a2f32a3505d0451f14d5f4dbad62cc0643c8e194e95a2522806aba5bd`)

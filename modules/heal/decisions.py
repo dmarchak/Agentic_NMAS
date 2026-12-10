@@ -156,6 +156,19 @@ def decisions(network: str) -> list:
     return list(by.values())
 
 
+def later_done(rows: list) -> dict:
+    """``{device: epoch}``: the newest decision of each device that found nothing to heal, or
+    whose heal was healed and verified. A can't-fix older than its device's is resolved: its
+    Needs attention row leaves (`attention`'s can't-fix rows) and its incident's page says
+    cleared (`incident_page.state_of`, C3499), ONE rule for both."""
+    later = {}
+    for d in rows:
+        if d.get("outcome") == "nothing" or (d.get("applied") or {}).get("outcome") == "healed":
+            later[d.get("device")] = max(later.get(d.get("device"), 0.0),
+                                         float(d.get("epoch") or 0))
+    return later
+
+
 def find(network: str, decision_id: str) -> dict:
     for d in decisions(network):
         if d["id"] == decision_id:

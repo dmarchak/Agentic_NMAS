@@ -193,11 +193,13 @@ def signs_in_as(by: str) -> str:
 
 def read_account_for(dev: dict) -> dict:
     """The read-only account *dev* signs in with for a `READ_ACCOUNT_KINDS` read:
-    `credentials.resolve_read` on its platform, kind and site."""
+    `credentials.resolve_read` on its platform (`platform.profile_slug`, a local device's
+    too: C2717), kind and site."""
     from modules import credentials
+    from modules.nsot.platform import profile_slug
 
     return credentials.resolve_read(role=dev.get("role", ""), site=dev.get("_site", ""),
-                                    platform=dev.get("_platform", ""))
+                                    platform=profile_slug(dev))
 
 
 def as_read_account(dev: dict, account: dict) -> dict:

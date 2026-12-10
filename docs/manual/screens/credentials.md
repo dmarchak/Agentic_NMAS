@@ -136,8 +136,11 @@ account is looked for
 in the profiles' order (platform, kind, site, then default): the first profile that carries
 one gives it. A device's own login and its network's credential list carry no read-only
 account, and neither does a local inventory's devices file: a local inventory's device takes
-its read-only account from the profiles by its kind, then default, as a NetBox one does (a
-local inventory names no NetBox platform or site). **Under the read-only choice, a device none
+its read-only account from the profiles as a NetBox one does, by its platform, its kind, then
+default (it names no NetBox site). Its platform is the NetBox platform its config dialect is
+known by in the platform map, the one Mercury gives its record if its network moves to NetBox:
+`platform:cisco-ios-xe` for an IOS-XE device, `platform:cisco-ios` for an IOS one, as the
+platform map ships. **Under the read-only choice, a device none
 covers is refused by name**, "no read-only account for <device>", and nothing is read from it;
 the deploy account is never used instead.
 

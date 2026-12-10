@@ -52,14 +52,17 @@ from modules import reader_job
 log = logging.getLogger(__name__)
 
 READER_NAME = "heal-detect"
-#: Detection's latency as it was on the logs-tail reader (every 5 s): a change outside Mercury
-#: is sighted within about 15 s of reaching Loki (this interval and `SETTLE_SECONDS`).
+#: Detection's latency: a change outside Mercury is sighted within about 65 s of its receive
+#: time (this interval and `SETTLE_SECONDS`).
 INTERVAL_SECONDS = 5
-#: How far before now a read asks to: a line reaches Loki a little after the receive time it
-#: carries (the collector batches, Alloy's loki.write waits 1 s by default), and a line that
-#: arrives after a read asked past its time would be missed. Not measured yet (C3203); ten
-#: seconds is the margin, ten times the batching wait.
-SETTLE_SECONDS = 10
+#: How far before now a read asks to: a line reaches Loki after the receive time it carries
+#: (the collector batches, and retries while Loki restarts), and a line that arrives after a
+#: read asked past its time would be missed. Measured on the host (C3334: the logs-tail
+#: reader's `arrival`, 2026-12-08 23:20 to 2026-12-10 18:26 UTC): 4,324 lines, the largest
+#: gap 23.6 s (a line two minutes after the host's restart), 13 past 10 s, none past 60 s;
+#: 60 s is about 2.5 times it. Cost: detection waits 50 s longer than the 10 s it asked to
+#: before, which missed those 13 lines' kind.
+SETTLE_SECONDS = 60
 #: The most time one query asks: the logs-tail's window. A 15-minute ask of EVERY line answered
 #: in 0.7 to 3.5 s on the host under load (measured 2026-11-12 16:43 UTC), under the client's
 #: 5 s; this query filters to a few mnemonics, so it is no dearer. A failed read never makes

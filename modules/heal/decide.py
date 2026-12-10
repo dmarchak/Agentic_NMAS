@@ -158,8 +158,13 @@ class Sources:
     def platform(self, device: str, dev: dict) -> str:
         from modules.nsot import manifest
 
+        from modules.nsot.platform import platform_for_device
+
+        # C2430: past the manifest's, the device's dialect as the deploy's apply resolves it
+        # (`platform_for_device`, which `routes.deploy._artifact_for` reads), never its raw
+        # driver, so the two never differ on a device the manifest does not name.
         entry = manifest.find_by_name(self.ref().repo_dir, device)[1] or {}
-        return entry.get("platform") or dev.get("platform") or dev.get("device_type") or ""
+        return entry.get("platform") or platform_for_device(dev)
 
     def read(self, dev: dict) -> tuple:
         from routes.golden import _read_running
@@ -839,7 +844,7 @@ def end_standing(network: str, incident_id: str, words: str, *, now: float, by: 
     notice's diagnosis. One decision of nothing to heal is recorded on it (*words*, what read
     it and when, *read_words*), in the decisions and the step log, so History says why it
     closed and its Needs attention item leaves (a later decision of nothing to heal resolves a
-    can't-fix, `attention._later_done`). Taken first (`incidents.take_standing`), so a change
+    can't-fix, `decisions.later_done`). Taken first (`incidents.take_standing`), so a change
     that sent it back to watching meanwhile wins: then nothing is recorded and ``{}`` is
     returned. Returns the decision recorded. *fixed* is the fix whose own device check
     verified it (`detect.verified_fix`: the run, its device and when), kept on the decision and

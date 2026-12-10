@@ -175,6 +175,19 @@ def netbox_slugs_for_dialect(dialect: str) -> list:
     return out
 
 
+def profile_slug(device: dict) -> str:
+    """The NetBox platform slug a ``platform:<slug>`` credential profile names *device* by
+    (C2717): a NetBox row's own (``_platform``, ``""`` where NetBox names none); a local row's,
+    which carries no NetBox slug, the first slug that names its dialect
+    (`netbox_slugs_for_dialect`), the one the NetBox import gives the record it creates for
+    it, so a device keeps its profile when its list moves to NetBox. ``""`` when its dialect
+    is unknown or no slug names it."""
+    if device.get("_source") == "netbox" or device.get("_platform"):
+        return (device.get("_platform") or "").strip().lower()
+    slugs = netbox_slugs_for_dialect(platform_for_device(device))
+    return slugs[0] if slugs else ""
+
+
 #: How the NetBox import's reading of config text names each dialect (`netbox_client.
 #: _parse_facts_from_config`'s words). Used when the text says nothing (C1442).
 FACT_WORDS = {"cisco_ios": "IOS", "cisco_iosxe": "IOS-XE"}

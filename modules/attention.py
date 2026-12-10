@@ -1454,16 +1454,13 @@ def _drift_cases(lst: str) -> dict:
 
 def _drift_back_action(host: str, lst: str) -> dict:
     """C2824's two actions, each opening its card on the device's page: Put it back to intent
-    (its Deploy, committed intent merge-only with each line intent lacks removable by Mode B)
-    and Keep it: add it to intent (its Intent tab's editor, committed with a reason). The
-    first is said as it is today: a deploy is planned against the device's golden, and stage
-    4 refuses a device that has left it (`deploy.device_against_capture`, C78), naming Capture
-    as its way out, so it cannot complete on a drifted device (registered, C2848)."""
+    (its Restore intent, C2848: planned from its own read of the device now, never from the
+    golden the device has left, so it completes on a drifted device without a Capture) and
+    Keep it: add it to intent (its Intent tab's editor, committed with a reason; C2871)."""
     return {"label": (f"Put it back to intent, or keep it: add it to intent (Edit intent, then "
-                      f"commit). Today Put it back's deploy is planned against {host}'s saved config, "
-                      f"which {host} has left, so its apply refuses with nothing sent: Mercury "
-                      "cannot yet put a drifted device back to intent without capturing it "
-                      "first"),
+                      f"commit). Put it back is Restore intent: it reads {host} now and makes "
+                      f"it exactly its intent, removing the lines only {host} holds; nothing "
+                      "changes until you confirm its preview"),
             "open": "drift_back", "device": host, "list": lst}
 
 #: Where a drift check is run and the schedule switched: Settings › Installation ›
@@ -8255,17 +8252,6 @@ def _heal_dampening_rows(lst: str, rows: list, now: float) -> list:
 CANT_FIX_DAYS = 7
 
 
-def _later_done(rows: list) -> dict:
-    """``{device: epoch}``: the newest decision of each device that found nothing to heal, or
-    whose heal was healed and verified."""
-    later = {}
-    for d in rows:
-        if d.get("outcome") == "nothing" or (d.get("applied") or {}).get("outcome") == "healed":
-            later[d.get("device")] = max(later.get(d.get("device"), 0.0),
-                                         float(d.get("epoch") or 0))
-    return later
-
-
 def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
     """Board H, H8 (sections 9 and 12): ONE row per incident that stopped at can't fix
     (`heal_analysis.CANT_FIX`: the decision's can't fix, or an act whose symptom remained or
@@ -8283,7 +8269,8 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
     if got["state"] == "unreadable":
         said.append(f"the step log cannot be read ({got['error']}), so no can't-fix is shown")
         return []
-    later = _later_done(rows)
+    from modules.heal import decisions as HD
+    later = HD.later_done(rows)
     # Each incident's own triggers (their kind, rule, interface and other end), read once for
     # the network: Diagnose…'s runbook and target (H16's second part). Unreadable or gone, the
     # row's Diagnose… opens the dialog on its first choice.

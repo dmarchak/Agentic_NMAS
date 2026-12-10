@@ -72,6 +72,18 @@
     {%- set ds = acc.service_origins.items() | selectattr('1.state', 'equalto', 'defaulted') | map(attribute='0') | list %}
     {{ record(ds, 'the service token settings') }}
   </section>
+  {#- C2611: the two checks every request meets (modules/request_origin.py), read-only as the
+      gates are; set in the installation's settings file. -#}
+  <section class="card set-card" id="card-requests" aria-labelledby="h-requests">
+    <div class="card-head"><h2 id="h-requests">Requests</h2>{{ badge('every network', 'neutral') }}</div>
+    <dl class="facts">
+      <div><dt>Host names</dt><dd>{% if acc.requests.hosts %}<span class="mono">{{ acc.requests.hosts | join(', ') }}</span> <span class="set-origin">a request addressed to any other name is refused</span>{% else %}{{ badge('any', 'warn') }} <span class="set-origin">not checked: a request may name any host, so nothing stops DNS rebinding</span>{% endif %} <span class="set-origin">{{ acc.request_origins.allowed_host_names.words }}</span>{{ setting_desc('allowed_host_names') }}</dd></div>
+      <div><dt>Changes from other pages</dt><dd>{{ badge('refused', 'ok') if acc.requests.same_origin else badge('NOT refused', 'warn') }} <span class="set-origin">{{ 'a change must come from Mercury’s own pages' if acc.requests.same_origin else 'a change sent from another site is not refused for where it came from' }}; {{ acc.request_origins.require_same_origin_writes.words }}</span>{{ setting_desc('require_same_origin_writes') }}</dd></div>
+    </dl>
+    <p class="muted small">Read-only, as the gates are: the operator changes them in the installation's settings file on the host.</p>
+    {%- set dq = acc.request_origins.items() | selectattr('1.state', 'equalto', 'defaulted') | map(attribute='0') | list %}
+    {{ record(dq, 'the request checks') }}
+  </section>
   <section class="card set-card" id="card-you" aria-labelledby="h-you">
     <div class="card-head"><h2 id="h-you">You</h2>{{ badge('this request', 'neutral') }}
       {{ badge('verified ' ~ (acc.you.kind or 'nobody') if acc.you.verified else 'not verified', 'ok' if acc.you.verified else 'warn') }}</div>

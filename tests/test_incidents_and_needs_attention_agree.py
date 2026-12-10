@@ -194,6 +194,61 @@ class TestTheInvariantBothWays:
         assert own[0]["action"]["href"].endswith(R4) or R4 in own[0]["action"]["href"]
 
 
+#: r6's can't-fix at its program's size (guard 12), and the nothing-to-heal decision on r6 three
+#: minutes later (both in tonight's stores).
+R6_CANT, R6_NOTHING = "hi-8aa7c67f6ccb", "hd-40fcac9a6ac1"
+
+
+def rolled_back(fx) -> None:
+    """r6's can't-fix made an act that sent its program and rolled back (C3499's case: an
+    incident closed after an act whose verify did not pass), as the act's rows record one."""
+    entry = next(e for e in fx["steplog"] if e["incident"] == R6_CANT)
+    entry["outcome"] = "rolled_back"
+    entry["steps"] = list(entry["steps"]) + [
+        {"row": "act", "decision": "hd-71a408400d0e", "step": "apply", "result": "ok",
+         "at": "2026-11-14T16:44:00Z"},
+        {"row": "act", "decision": "hd-71a408400d0e", "step": "record",
+         "result": "rolled_back", "at": "2026-11-14T16:44:30Z"}]
+
+
+class TestALaterDecisionClearsBoth:
+    """C3499: an incident closed after an act whose verify did not pass needs a person, until a
+    later decision on its device finds nothing to heal (or heals it): then its Needs attention
+    row leaves and its page and the Incidents list say cleared, by one rule
+    (`decisions.later_done`)."""
+
+    def test_cleared_on_both_after_the_later_decision(self, stores):
+        rolled_back(stores)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_CANT]
+        assert (row["state"], row["resolved"]) == ("cleared", True), row
+        got = agreement(stores)
+        assert R6_CANT not in got["links"] and R6_CANT not in got["needs"], got
+        assert got["unlinked"] == [] and got["wrong_links"] == [], got
+
+    def test_without_it_both_say_a_person_is_needed(self, stores):
+        """The control: the same act with no later decision on r6 needs a person on both."""
+        rolled_back(stores)
+        stores["decisions"][:] = [d for d in stores["decisions"] if d["id"] != R6_NOTHING]
+        stores["steplog"][:] = [e for e in stores["steplog"]
+                                if e["incident"] != "hi-1da999748848"]
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_CANT]
+        assert (row["state"], row["resolved"]) == ("needs_person", False), row
+        got = agreement(stores)
+        assert R6_CANT in got["needs"] and R6_CANT in got["links"], got
+        assert got["unlinked"] == [] and got["wrong_links"] == [], got
+
+    def test_the_incident_page_says_cleared_too(self, stores, monkeypatch):
+        from modules import incident_page as IP
+        from modules.heal import steplog
+
+        rolled_back(stores)
+        monkeypatch.setattr(steplog, "incident", lambda net, iid: next(
+            (e for e in stores["steplog"] if e["incident"] == iid), None))
+        found = IP.resolve(NET, R6_CANT)
+        assert found["entry"][IP.LATER_DONE] > found["entry"]["epoch"]
+        assert IP.state_of(found["incident"], found["entry"], found["decisions"]) == "cleared"
+
+
 class TestAcknowledgedOnBoth:
     def test_an_acknowledged_hold_is_acknowledged_on_incidents_too(self, stores, monkeypatch):
         from modules import acknowledgements as ACK

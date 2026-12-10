@@ -475,12 +475,10 @@ Mercury making it), and a symptom with it (an alert, an adjacency down, a logged
 device or on a device inside its blast radius. The row then says so in its title ("edge1 was
 changed from outside Mercury, and something broke at the same time") and in its words (who
 changed it, when, and what broke), and offers two actions: **Put it back to intent…** (the
-device's Deploy: committed intent, merge-only, each line intent lacks removable with a reason)
-and **Keep it: add it to intent…** (the device's Intent tab, its editor open, committed with
-your reason). The queued drift item's Save running config does not replace them. Today a deploy is planned
-against the device's saved config, which a drifted device has left, so Put it back's apply refuses
-with nothing sent; the row says so, and Mercury cannot yet put a drifted device back to intent
-without capturing it first. When self-healing's incidents cannot be read, whether something
+device's [Restore intent](restore-intent): it reads the device now, previews every line it
+removes and adds, and on your confirm makes the device exactly its intent, with no capture
+first) and **Keep it: add it to intent…** (the device's Intent tab, its editor open, committed
+with your reason). The queued drift item's Save running config does not replace them. When self-healing's incidents cannot be read, whether something
 broke is not known, and Save running config is not offered until they can be. It stays offered where
 the change broke nothing, and where self-healing holds no incident for the change (it is off,
 or saw no change): the words say which.

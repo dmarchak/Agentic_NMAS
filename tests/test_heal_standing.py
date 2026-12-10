@@ -448,7 +448,7 @@ class TestW5:
         assert d["outcome"] == "nothing" and "cleared by itself at" in d["words"], d
         assert "the adjacency is up now at both ends" in d["words"]
         assert I.read("Default")["incidents"][0]["state"] == "closed"
-        assert attention._later_done(DS.decisions("Default"))["edge-b"] >= T0, \
+        assert DS.later_done(DS.decisions("Default"))["edge-b"] >= T0, \
             "its Critical row leaves"
 
     @pytest.mark.parametrize("case", ["a-new-trigger", "a-cause-found", "store-present"])

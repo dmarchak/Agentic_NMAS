@@ -79,6 +79,16 @@ def _query(monkeypatch):
 
 
 class TestTheRead:
+    def test_the_margin_covers_the_measured_arrival_gap(self):
+        """C3334: a read asks to `SETTLE_SECONDS` before now, at about 2.5 times the largest gap
+        measured on the host between a line's time and the first read that returned it (23.6 s,
+        the logs-tail reader's `arrival`, 2026-12-08 to 2026-12-10), so a line that late is
+        still asked for."""
+        measured_gap_s = 23.6
+        assert D.SETTLE_SECONDS >= 2.5 * measured_gap_s, D.SETTLE_SECONDS
+        late = NOW - measured_gap_s
+        assert int((NOW - D.SETTLE_SECONDS) * NS) < int(late * NS), "a late line is asked"
+
     def test_one_query_for_every_device_only_its_lines_oldest_first_bounded(self, data,
                                                                             monkeypatch):
         _query(monkeypatch)

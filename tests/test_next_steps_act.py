@@ -52,6 +52,9 @@ OPENERS = {
     # The v2 device page's deploy card (a revert whose block still stands offers it).
     "deploy_card": ("document.querySelector('#device-op h2') && /Deploy committed intent to r2/"
                     ".test(document.querySelector('#device-op h2').textContent)"),
+    # The v2 device page's Restore intent card (C2848: a drift row's Put it back to intent).
+    "restore_intent": ("document.querySelector('#device-op h2') && /Restore r2 to its intent/"
+                       ".test(document.querySelector('#device-op h2').textContent)"),
     # Templates' Approve… card (the template editor's result offers it for each approval its
     # commit revoked, cutover blocker 5).
     "template_approve": ("document.querySelector('#tpl-card h2') && /^Approve /"
@@ -220,6 +223,8 @@ class TestEachOpenerActsInARealBrowser:
         # A drift row's two answers (C739), as their links load them.
         ("capture_card", "/v2/device/r2?op=capture&list=Lab"),
         ("deploy_card", "/v2/device/r2?op=deploy&list=Lab"),
+        # A drift row's Put it back to intent (C2848), as its link loads it.
+        ("restore_intent", "/v2/device/r2?tab=overview&op=restore_intent&list=Lab"),
         # An AI spend row's Open the spend panel (C2056), as its link loads in a new tab; the
         # click in place is tests/test_ai_spend_v2.py's.
         ("ai_spend_panel", "/v2/#nmas-ai-panel"),
