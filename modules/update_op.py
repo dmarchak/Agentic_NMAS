@@ -62,9 +62,11 @@ UPDATER_TIMEOUT_S = 15 * 60
 #: and the end state.
 STEPS = (("request", "Request written"), ("started", "Updater started"),
          ("checkout", "Checkout checked: no local changes"), ("fetch", "Fetched origin"),
-         ("ci", "CI re-checked for the target"), ("move", "Checkout moved to <target>"),
+         ("ci", "CI re-checked for the target"), ("loops", "No SDN loop running"),
+         ("move", "Checkout moved to <target>"),
          ("restart", "Restarting the app"), ("wait", "Waiting for the new version"),
-         ("ready", "Waiting for <target> to be ready"), ("running", "Running <target>"))
+         ("ready", "Waiting for <target> to be ready"),
+         ("smoke", "Pages checked on <target>"), ("running", "Running <target>"))
 
 #: How long the updater and `nmas-deploy` wait for the running target to say `ready`
 #: (C2514; `nmas-deploy` READY_BOUND_S, about 2.5x the ~40 s the host's first pages waited on
@@ -659,7 +661,7 @@ OPERATIONS_GATE = "no operation is running on a device"
 #: update is offered only once its updater runs the same. Each gate's name in the updater's own
 #: `GATES` declaration, and its words.
 SDN_LOOP_GATE = "no SDN loop is running"
-SAFE_DEPLOY_GATE = "the update runs the safe-deploy script's gates"
+SAFE_DEPLOY_GATE = "the updater runs the terminal deploy's gates"
 SAFE_DEPLOY_GATES = ("sdn_loop", "smoke")
 SAFE_DEPLOY_WORDS = {"sdn_loop": "the refusal while an SDN loop runs",
                      "smoke": "the page smoke after the restart (rolling back on a failure)"}
@@ -822,8 +824,8 @@ def plan(cached=None, install=None, running=None, pending_now=None, now_outcome=
     gate(SAFE_DEPLOY_GATE, not lacking,
          "yes" if not lacking else
          ("the installed updater does not run " + ", ".join(SAFE_DEPLOY_WORDS[g] for g in lacking)
-          + ", which the safe-deploy script does: deploy through the safe-deploy "
-          "script, or install the updater that runs them (a host step)"))
+          + ", which the terminal deploy (nmas-deploy) does: install this release's updater, "
+          "which runs them (a host step, docs/UPDATE.md, \"Re-install\")"))
     from modules import host_steps as HS
     # Each BEFORE step checked where the tool can check it (the operator,
     # 2026-09-30): a step the check finds done needs no box; one it finds not

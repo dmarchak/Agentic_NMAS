@@ -136,8 +136,8 @@ class TestTheTopBar:
 
     @pytest.mark.parametrize("gates,loops,words", [
         ((), (), "the in-app update does not yet run the refusal while an SDN loop runs, the page "
-                 "smoke after the restart (rolling back on a failure) (deploy through the "
-                 "safe-deploy script)"),
+                 "smoke after the restart (rolling back on a failure) (install this release's "
+                 "updater, a host step)"),
         (None, ("sdn_lab",), "an SDN loop runs on sdn_lab")])
     def test_held_it_names_the_commit_and_why(self, monkeypatch, running, gates, loops, words):
         """C2337 (the operator, 2026-11-03): until the in-app update runs the safe-deploy

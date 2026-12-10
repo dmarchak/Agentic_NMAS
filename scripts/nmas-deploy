@@ -1414,17 +1414,20 @@ def previous_deployed(repo, head):
     return ""
 
 
-def run_smoke(repo, target, local_account_off=False):
+def run_smoke(repo, target, local_account_off=False, runner=None, env=None):
     """``(ok, words)``: the checkout's smoke check (`scripts/nmas-post-deploy-check`) on the
     running *target*, in this interpreter, bounded by `SMOKE_BOUND_S`; ok only on its exit 0
     and its ``SMOKE OK`` line. *local_account_off* passes `--expect-local-account-off` (a
-    `--wait` deploy's, C4075: the operator, 2026-11-25)."""
+    `--wait` deploy's, C4075: the operator, 2026-11-25). *runner* replaces this interpreter
+    with an argv prefix: the root-owned updater's, `runuser -u <service user> -- <the app's
+    interpreter>` (C2339), so root never runs the checkout's code; *env* is its environment."""
     try:
-        out = subprocess.run([sys.executable, os.path.join(repo, "scripts",
-                                                           "nmas-post-deploy-check"),
-                              target, "--checkout", repo]
+        out = subprocess.run(list(runner or [sys.executable])
+                             + [os.path.join(repo, "scripts", "nmas-post-deploy-check"),
+                                target, "--checkout", repo]
                              + (["--expect-local-account-off"] if local_account_off else []),
-                             capture_output=True, text=True, timeout=SMOKE_BOUND_S)
+                             capture_output=True, text=True, timeout=SMOKE_BOUND_S,
+                             cwd=repo if runner else None, env=env)
     except subprocess.TimeoutExpired:
         return False, f"the smoke check did not finish within {SMOKE_BOUND_S} s"
     except OSError as exc:

@@ -54,6 +54,7 @@ import datetime
 import fcntl
 import importlib.machinery
 import importlib.util
+import inspect
 import json
 import os
 import pwd
@@ -87,7 +88,22 @@ BINARIES = {
 #: The steps this updater reports, in order, by KEY: its record names the one
 #: it is on, and the Update page draws its stepper from them
 #: (modules/update_op.STEPS holds the same keys; a test holds them equal).
-STEPS = ("checkout", "fetch", "ci", "move", "restart", "wait", "ready")
+STEPS = ("checkout", "fetch", "ci", "loops", "move", "restart", "wait", "ready", "smoke")
+
+#: The safe-deploy gates this updater runs (C2337, C2339: the operator, 2026-11-03, "one deploy
+#: path"), read by the app (`modules/update_op.updater_gates`), which offers the in-app update
+#: only while the installed copy is this file and declares both: `sdn_loop`, the refusal while
+#: an SDN loop runs (the step `loops`, before anything moves), and `smoke`, the page smoke after
+#: the restart, rolling back on a red one (the step `smoke`). Both run the checkout's code AS
+#: THE SERVICE USER, in the app's own interpreter, never as root.
+GATES = ("sdn_loop", "smoke")
+
+#: The loops read's bound: measured on the host 2026-12-10 at 0.12 to 0.18 s (three runs, idle,
+#: the app's interpreter importing `modules.update_op`). 10 s is far above it on purpose: a
+#: bound that fires only refuses the update, saying so, and moves nothing.
+LOOPS_BOUND_S = 10
+#: The smoke's bound when the installed gate does not state its own `SMOKE_BOUND_S`.
+SMOKE_BOUND_FALLBACK_S = 150
 
 #: The ONE lock a terminal deploy (`nmas-deploy`) and this updater both take
 #: (C242): whoever holds it moves the checkout, and the other refuses by name.
@@ -330,6 +346,78 @@ def run_unit_restart(unit_name: str, run=subprocess.run):
                check=True, capture_output=True, text=True, timeout=120)
 
 
+def app_python(service: str, run=subprocess.run) -> str:
+    """The interpreter *service*'s ExecStart runs (the venv's link on the host), read from
+    systemd: the checkout's scripts run in it, as `modules/app_interpreter` has them run. Raises
+    `Refused` when it cannot be read or is not an absolute path: nothing has moved yet."""
+    try:
+        show = run([BINARIES["systemctl"], "show", "-p", "ExecStart", "--value", service],
+                   capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Refused(f"{service}'s interpreter could not be read ({type(exc).__name__}: {exc}), "
+                      "so the safe-deploy gates cannot run: nothing was moved")
+    m = re.search(r"\bpath=(\S+)", show or "")
+    if not m or not os.path.isabs(m.group(1)):
+        raise Refused(f"{service}'s ExecStart names no absolute interpreter, so the safe-deploy "
+                      "gates cannot run: nothing was moved")
+    return m.group(1)
+
+
+def user_env(user: str) -> dict:
+    """The environment the checkout's code runs in as *user*: that user's home, no root's."""
+    return {"HOME": pwd.getpwnam(user).pw_dir, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+            "USER": user, "LOGNAME": user}
+
+
+def loops_running_for(repo: str, user: str, python: str, run=subprocess.run):
+    """A `loops()` for `update`: `scripts/nmas-sdn-loops-running` AS *user* in *python*, bounded
+    by LOOPS_BOUND_S; the networks whose SDN loop runs. A read that fails raises `Refused`:
+    unread is never "not running"."""
+    def loops():
+        try:
+            out = run([BINARIES["runuser"], "-u", user, "--", python,
+                       os.path.join(repo, "scripts", "nmas-sdn-loops-running")],
+                      capture_output=True, text=True, env=user_env(user), cwd=repo,
+                      timeout=LOOPS_BOUND_S)
+        except subprocess.TimeoutExpired:
+            raise Refused(f"the SDN loops read did not finish within {LOOPS_BOUND_S} s, so no "
+                          "loop is known to be stopped: nothing was moved")
+        except OSError as exc:
+            raise Refused(f"the SDN loops read could not run ({exc}): nothing was moved")
+        try:
+            running = json.loads(out.stdout)["running"] if out.returncode == 0 else None
+        except (ValueError, KeyError, TypeError):
+            running = None
+        if not isinstance(running, list):
+            raise Refused(f"the SDN loops could not be read (exit {out.returncode}: "
+                          f"{(out.stderr or out.stdout).strip()[-300:]}), so no loop is known "
+                          "to be stopped: nothing was moved")
+        return [str(n) for n in running]
+    return loops
+
+
+def smoke_for(gate, repo: str, user: str, python: str):
+    """A `smoke(target)` for `update`: the gate's own `run_smoke` (the terminal deploy's, one
+    function), its smoke check run AS *user* in *python* (`runner`), as `nmas-deploy --wait`
+    runs it, with `--expect-local-account-off` (C4075). ``(ok, words)``.
+
+    Its `problem` is said before anything moves (`update` refuses on it): an installed gate
+    whose `run_smoke` cannot take a runner would run the check as root, or not at all."""
+    fn = getattr(gate, "run_smoke", None)
+    try:
+        takes = fn is not None and {"runner", "env"} <= set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        takes = False
+
+    def smoke(target):
+        return fn(repo, target, local_account_off=True,
+                  runner=[BINARIES["runuser"], "-u", user, "--", python], env=user_env(user))
+    smoke.problem = "" if takes else (
+        "the installed gate (the root-owned nmas-deploy) cannot run the page smoke as the "
+        "service user: re-install it from this release (docs/UPDATE.md)")
+    return smoke
+
+
 def load_gate(path: str = GATE_PATH):
     """The root-owned copy of `nmas-deploy`, loaded as a module. Refused unless
     root owns it and nobody else can write it: a gate someone else can edit is
@@ -359,13 +447,18 @@ def host_steps(git, repo: str, head: str, target: str) -> list:
 
 def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time.time,
            sleep=time.sleep, report=lambda step: None, venv=None, restart_unit=None,
-           unit_of=None) -> dict:
+           unit_of=None, loops=None, smoke=None) -> dict:
     """Run one request. Returns the outcome record. Nothing moves before every
     check has passed; after the checkout moves, any failure rolls back.
 
     *venv* (a `Venv`; main() always passes one) moves the venv link with the release when its
     identity differs (section 8.4): refused before the move when that venv is not built and
-    proved, swapped just before the restart, swapped back by a rollback."""
+    proved, swapped just before the restart, swapped back by a rollback.
+
+    *loops* and *smoke* are the safe-deploy gates (GATES; main() always passes both, C2339):
+    `loops()` names each network whose SDN loop runs, and any refuses before the move;
+    `smoke(target)` is the page smoke once the target runs and is ready, and a red one rolls
+    back to the commit it ran, as the terminal deploy reverts on one."""
     target, head_req = req["target"], req["from"]
     rec = {"id": req["id"], "from": head_req, "to": target, "requested_by": req["requested_by"],
            "requested_at": req["requested_at"], "started_at": iso(clock())}
@@ -411,6 +504,16 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
     rec["venv"] = plan
     if plan["state"] == "unbuilt":
         raise Refused(venv.refusal(plan, target) + ". Nothing was moved")
+    if smoke is not None and getattr(smoke, "problem", ""):
+        raise Refused(smoke.problem + ". Nothing was moved")
+    if loops is not None:
+        report("loops")
+        running = loops()
+        if running:
+            raise Refused(f"an SDN loop runs on {', '.join(running)}: the restart would stop it, "
+                          "and it does not resume by itself; a person stops it first. Nothing "
+                          "was moved")
+        rec["sdn_loops"] = "none running"
 
     before = unit()
     rec["pid_before"] = before["MainPID"]
@@ -477,10 +580,38 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
                         reason=f"{target[:10]} came up and is NOT READY: {ready.get('words')}. "
                                f"It was not rolled back: Needs attention offers the rollback "
                                f"to {head[:10]}. ({words})")
+        step = "ready"
+        if smoke is not None:
+            # The page smoke (C2339), the terminal deploy's own check: red rolls back.
+            report("smoke")
+            step = "smoke"
+            try:
+                smoked, said = smoke(target)
+            except Exception as exc:                     # noqa: BLE001
+                smoked, said = False, f"the smoke check raised {type(exc).__name__}: {exc}"
+            rec["smoke"] = {"ok": bool(smoked), "words": str(said)[-400:]}
+            if not smoked:
+                failed = (f"{target[:10]} came up, and its page smoke was RED: "
+                          + " / ".join(str(said).strip().splitlines()[-4:]))
+                out = rollback(rec, "", repo=repo, head=head, gate=gate, git=git,
+                               restart=restart, unit=unit, health=health, clock=clock,
+                               sleep=sleep, report=report,
+                               venv=venv if plan["state"] == "swap" else None, plan=plan,
+                               failed=failed, step="smoke")
+                if restart_unit is not None and units is not None \
+                        and out["outcome"] == "rolled_back":
+                    try:
+                        _ok, said = units(restart_unit, unit_of, clock, sleep)
+                        out["reason"] += ("; " + "; ".join(said)) if said else ""
+                    except Exception as exc:             # noqa: BLE001
+                        out["reason"] += (f"; the units' restart raised {type(exc).__name__}: "
+                                          f"{exc}")
+                return out
+            words += "; page smoke: OK"
         if partly:
-            return dict(rec, outcome="updated_partly", step="ready", ended_at=iso(clock()),
+            return dict(rec, outcome="updated_partly", step=step, ended_at=iso(clock()),
                         reason=words)
-        return dict(rec, outcome="updated", step="ready", ended_at=iso(clock()), reason=words)
+        return dict(rec, outcome="updated", step=step, ended_at=iso(clock()), reason=words)
     return rollback(rec, reason, repo=repo, head=head, gate=gate, git=git, restart=restart,
                     unit=unit, health=health, clock=clock, sleep=sleep, report=report,
                     venv=venv if plan["state"] == "swap" else None, plan=plan)
@@ -508,11 +639,12 @@ def wait_ready(gate, health, clock, sleep, report) -> dict:
 
 
 def rollback(rec: dict, reason: str, *, repo, head, gate, git, restart, unit, health, clock,
-             sleep, report, venv=None, plan=None) -> dict:
-    """The new version did not come up: put back the commit it ran (and the venv link it ran
-    with, when the update moved it), restart, and confirm THAT by identity too."""
-    report("wait")
-    failed = f"{rec['to'][:10]} did not come up within {UP_BOUND_S} s: {reason}"
+             sleep, report, venv=None, plan=None, failed=None, step="wait") -> dict:
+    """The new version did not come up, or (*failed* said, at *step* `smoke`) came up and its
+    page smoke was red: put back the commit it ran (and the venv link it ran with, when the
+    update moved it), restart, and confirm THAT by identity too."""
+    report(step)
+    failed = failed or f"{rec['to'][:10]} did not come up within {UP_BOUND_S} s: {reason}"
     try:
         git(repo, "reset", "--hard", "--quiet", head)
         if venv:
@@ -524,10 +656,10 @@ def rollback(rec: dict, reason: str, *, repo, head, gate, git, restart, unit, he
     except Exception as exc:                             # noqa: BLE001
         ok, why = False, f"{type(exc).__name__}: {exc}"
     if ok:
-        return dict(rec, outcome="rolled_back", step="wait", ended_at=iso(clock()),
+        return dict(rec, outcome="rolled_back", step=step, ended_at=iso(clock()),
                     reason=f"{failed}. Rolled back: {head[:10]} runs again"
                            + (f", on the venv {plan['from']}" if venv else ""))
-    return dict(rec, outcome="rollback_failed", step="wait", ended_at=iso(clock()),
+    return dict(rec, outcome="rollback_failed", step=step, ended_at=iso(clock()),
                 reason=f"{failed}. The rollback to {head[:10]} did not come up either: {why}")
 
 
@@ -616,7 +748,10 @@ def main(env=None) -> int:
         lock = take_lock(repo, uid)
         gate = load_gate()
         git = user_git_for(repo, user)
+        python = app_python(service)                     # the safe-deploy gates' interpreter
         rec = update(req, repo=repo, gate=gate, git=git,
+                     loops=loops_running_for(repo, user, python),
+                     smoke=smoke_for(gate, repo, user, python),
                      restart=lambda: restart_service(service),
                      unit=lambda: gate.unit_state(service, systemctl=BINARIES["systemctl"]),
                      health=gate._health, report=report, venv=Venv(gate, repo, user),

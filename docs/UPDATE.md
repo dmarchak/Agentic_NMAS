@@ -142,15 +142,38 @@ and for the updater's root-owned copy of it.
    rollback yet); for a release still warming, waiting too. It clears when
    the running process's `/health` says ready, or when another release runs
    (a rollback landed, or a later deploy by either route).
+
+   **The terminal deploy's gates (C2339; the operator, 2026-11-03: "one deploy
+   path").** The updater declares `GATES = ("sdn_loop", "smoke")`, and the app
+   offers the in-app update only while the installed copy is this file and
+   declares both (`update_op.updater_gates`); an older copy runs neither, so the
+   update is drawn held until the re-install below. Both run the checkout's code
+   as the SERVICE USER (`runuser`), in the interpreter the app's unit runs (read
+   from its ExecStart), never as root:
+   - `loops`, before anything moves: `scripts/nmas-sdn-loops-running` (the page's
+     own `update_op.sdn_loops_running`). A loop running, or a log that cannot be
+     read, refuses with nothing moved: the restart would stop the loop, and it
+     does not resume by itself. Measured on the host 2026-12-10 at 0.12 to
+     0.18 s; bounded at 10 s, since a bound that fires only refuses.
+   - `smoke`, once the target runs and is ready: the root-owned gate's own
+     `run_smoke` (`scripts/nmas-post-deploy-check`, with
+     `--expect-local-account-off`, as `nmas-deploy --wait` runs it), handed the
+     runner `runuser -u <user> -- <interpreter>`. A red smoke rolls back exactly
+     as a version that does not come up is rolled back, then restarts the
+     checkout's other units again; the update ends `rolled_back` at the step
+     `smoke`, naming the smoke's last lines. An installed gate whose `run_smoke`
+     cannot take a runner refuses before anything moves.
 7. **Every stage is visible, and the page waits on facts** (`/health`'s commit
    and the updater's record, never a timer). On click the button disables and
    reads "Sending the request…"; a refusal is shown on the page with its reason;
    once accepted, a STEPPER follows the updater's own steps (request written,
-   updater started, checkout checked, fetched, CI re-checked, checkout moved,
-   restarting, waiting for the new version with its seconds, waiting for it to
-   be ready with `/health`'s own reason, running the target), each named by the
-   key the updater's record carries. A target that answers and says it is not
-   ready is the `ready` step, never "Updated".
+   updater started, checkout checked, fetched, CI re-checked, no SDN loop
+   running, checkout moved, restarting, waiting for the new version with its
+   seconds, waiting for it to be ready with `/health`'s own reason, pages
+   checked, running the target), each named by the key the updater's record
+   carries. A target that answers and says it is not ready is the `ready` step,
+   never "Updated", and one that answers while its updater still runs (the
+   smoke) is that step, never "Updated".
 
    After a failure the stepper shows three states, never a bare list:
    - the completed steps are **done**;

@@ -869,7 +869,7 @@ def update_available():
             loops = U.sdn_loops_running()
             avail = dict(avail, held="; ".join(
                 (["the in-app update does not yet run " + ", ".join(held)
-                  + " (deploy through the safe-deploy script)"] if held else [])
+                  + " (install this release's updater, a host step)"] if held else [])
                 + ([f"an SDN loop runs on {', '.join(loops)}"] if loops else [])))
     except Exception as exc:                            # noqa: BLE001
         # News, never a problem: a failed read draws nothing here, and the

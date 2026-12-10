@@ -87,11 +87,12 @@ Each of these is a gate, and any failing refuses the update:
   naming each one.
 - no SDN loop is running. The restart would stop it, and it does not resume by itself; a
   person stops it first.
-- the update runs the safe-deploy script's gates: the refusal while an SDN loop runs, and the
-  page smoke after the restart, rolling back on a failure. It passes only while the installed
-  updater is the repository's and declares them. Until one that does is installed (a host
-  step), the update is not offered, the top bar's Update names the commit it would install
-  and is drawn held, saying why, and a deploy goes through the safe-deploy script.
+- the updater runs the terminal deploy's gates: the refusal while an SDN loop runs, and the
+  page smoke after the restart, rolling back on a failure (steps 6 and 11 below). It passes
+  only while the installed updater is the repository's and declares them. An older updater
+  is installed until this release's is (a host step: docs/UPDATE.md, "Re-install"); until
+  then the update is not offered, and the top bar's Update names the commit it would install
+  and is drawn held, saying why.
 
 An operation that a restart or a crash did cut off is a Needs attention row: what was
 running, on which devices, who started it and its last step. Read each device and compare
@@ -153,15 +154,20 @@ and the Update page draws each step as the updater records it:
    `requirements.lock` and `requirements-test.txt` name the virtualenv it needs. When that is
    not the one the app runs and it is not built and proved on the host, the update refuses
    with nothing moved, naming both and the host step that builds it.
-6. **Move** (`move`). Read: nothing. Sent: nothing. Recorded: the checkout fast-forwarded to
+6. **No SDN loop running** (`loops`). Read: each network's SDN loop log, by
+   `scripts/nmas-sdn-loops-running` run as the service user in the app's own interpreter
+   (never as root). Sent: nothing. Recorded: the step. A loop running refuses with nothing
+   moved, naming its network: the restart would stop it, and it does not resume by itself. A
+   log that cannot be read refuses too, since nothing then says the loop is stopped.
+7. **Move** (`move`). Read: nothing. Sent: nothing. Recorded: the checkout fast-forwarded to
    the target (`git merge --ff-only`), as the service user. Git always runs as the service
    user (`runuser`): a repository can name programs in its config, and root never runs them.
-7. **Restart** (`restart`). Read: systemd's MainPID for the app's unit. Sent: nothing.
+8. **Restart** (`restart`). Read: systemd's MainPID for the app's unit. Sent: nothing.
    Recorded: the step. When the target needs another venv, the link `/opt/mercury-venv` is
    moved to it first (the running one recorded as the previous), and a link that cannot move
    puts the checkout back with nothing restarted. Then `systemctl restart` of the app's unit.
    The link and the restart are the only things done as root.
-8. **Wait** (`wait`). Read: systemd's MainPID and `/health` on the host, every 2 seconds for
+9. **Wait** (`wait`). Read: systemd's MainPID and `/health` on the host, every 2 seconds for
    up to 120 s. Sent: nothing. Recorded: the step. Success is decided by identity, never by
    time: the MainPID changed, `/health` answers from that pid, and it reports the target
    commit. A version that does not come up within 120 s is rolled back: the checkout is reset
@@ -172,7 +178,7 @@ and the Update page draws each step as the updater records it:
    responder) is restarted with `systemctl try-restart` and confirmed by its new MainPID; one
    not running is left, and its next start loads the new code. A terminal `nmas-deploy` does
    the same (a responder that kept its old code once refused a device the new code serves).
-9. **Ready** (`ready`). Read: `/health` on the host, every 2 seconds for up to 100 s (about
+10. **Ready** (`ready`). Read: `/health` on the host, every 2 seconds for up to 100 s (about
    2.5x the 40 s the first pages after a restart waited on 2026-11-04). Sent: nothing.
    Recorded: the step, and the readiness the outcome carries (its state, the step, its
    error, the seconds waited). The new version runs; this asks whether it can serve: `/health`
@@ -189,15 +195,25 @@ and the Update page draws each step as the updater records it:
    for. While it warms, the stepper shows this step with `/health`'s own reason, never
    Updated. A terminal `nmas-deploy` waits the same way, with the same bound, and ends with
    exit 11 when it is not ready.
-10. **Running** (`running`). Read: `/health`. Sent: nothing. Recorded: the outcome (updated,
+11. **Pages checked** (`smoke`). Read: the terminal deploy's own page smoke
+   (`scripts/nmas-post-deploy-check`, through the root-owned copy of `nmas-deploy`'s
+   `run_smoke`), run as the service user in the app's interpreter, never as root, for up to
+   150 s: `/health` names the target, five pages answer 200, the app's journal since its
+   start holds no traceback, the local account is off behind the access proxy, and
+   self-healing's detection has read since the start. Sent: nothing. Recorded: the step and
+   the smoke's last lines. A red smoke rolls back, as step 9's rollback does: the checkout to
+   the commit it ran (and the venv link), restarted and confirmed by identity, then the
+   checkout's other units restarted again; the update ends **rolled back** at this step,
+   naming what failed. A terminal `nmas-deploy --wait` runs the same check.
+12. **Running** (`running`). Read: `/health`. Sent: nothing. Recorded: the outcome (updated,
    updated with a unit not restarted, which is a warning naming the unit and the command,
    not ready (FAILED, above), refused, rolled back, rollback failed, or failed) in
    `outcome.json` and appended to `history.jsonl`. This is the page's end state: the target
-   is running and ready.
+   is running and ready, and its pages passed.
 
 While the updater works, the page asks `/health` and the app's status route (which reads the
-updater's record) every 2 seconds and draws the step the record names; when the target is
-running it reloads. A rollback, and a rollback that failed, are said in words.
+updater's record) every 2 seconds and draws the step the record names; when the updater
+says the target is running and its pages passed, it reloads. A rollback, and a rollback that failed, are said in words.
 
 ## Update when CI passes
 

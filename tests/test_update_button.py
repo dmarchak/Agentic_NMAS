@@ -540,6 +540,7 @@ def _main(monkeypatch, repos, tmp_path, self_test=lambda: [], fail_at=None, refu
     gate.unit_state = lambda service, systemctl: {"MainPID": 100}
     monkeypatch.setattr(U, "load_gate", lambda *a: calls.append("gate") or gate)
     monkeypatch.setattr(U, "user_git_for", lambda repo, user: calls.append("git") or _local_git)
+    monkeypatch.setattr(U, "app_python", lambda service: "/opt/v/bin/python")   # C2339's read
     monkeypatch.setattr(U, "write_state", lambda rec, **kw: states.append(rec))
 
     def update(req, *, report, **kw):
@@ -744,7 +745,7 @@ class TestOneDeployPath:
         assert not p["selectable"] and not p.get("waitable"), p["why_not"]
         assert (f"{update_op.SAFE_DEPLOY_GATE}: the installed updater does not run the refusal "
                 "while an SDN loop runs, the page smoke after the restart") in p["why_not"]
-        assert "deploy through the safe-deploy script" in p["why_not"]
+        assert "install this release's updater, which runs them (a host step" in p["why_not"]
         p = update_op.plan(**dict(kw, gates_run=("sdn_loop",)))
         assert not p["selectable"] and "the page smoke after the restart" in p["why_not"]
         assert "the refusal while an SDN loop runs" not in p["why_not"]
@@ -767,12 +768,188 @@ class TestOneDeployPath:
         src.write_text("#!/usr/bin/env python3\n")
         assert update_op.updater_gates({"state": "ok"}, str(src)) == set()
 
-    def test_today_s_updater_runs_neither_so_the_in_app_update_is_held(self):
-        """The repository's updater declares no GATES yet: the interim the operator asked for
-        (held, saying why) holds until an updater that runs them is written and installed."""
+    def test_this_updater_declares_both_gates_so_installed_it_is_offered(self):
+        """C2339: the repository's updater runs both gates, so installed as this file the
+        in-app update passes the gate; an older copy (`differs`) runs none and stays held."""
         from modules import update_op
-        assert update_op.updater_gates({"state": "ok"}) & set(update_op.SAFE_DEPLOY_GATES) \
-            == set()
+        runs = update_op.updater_gates({"state": "ok"})
+        assert set(update_op.SAFE_DEPLOY_GATES) <= runs
+        assert set(_updater().GATES) == runs
+        kw = dict(_plan_kw(), gates_run=runs)
+        p = update_op.plan(**kw)
+        assert p["selectable"], p["why_not"]
+        assert update_op.updater_gates({"state": "differs"}) == set()
+
+
+def _gates_run(repos, monkeypatch, loops=None, smoke=None, up=None):
+    """`update` with the safe-deploy gates (C2339), *loops* and *smoke* the stand-ins main()'s
+    `loops_running_for` and `smoke_for` are; returns (record, steps, restarts, calls)."""
+    U = _updater()
+    steps, restarts, calls = [], [], []
+
+    def loops_fn():
+        calls.append(("loops", _g(repos["work"], "rev-parse", "HEAD")))
+        if isinstance(loops, str):
+            raise U.Refused(loops)
+        return list(loops or [])
+
+    def smoke_fn(target):
+        calls.append(("smoke", target, _g(repos["work"], "rev-parse", "HEAD")))
+        return smoke if smoke is not None else (True, "SMOKE OK")
+    smoke_fn.problem = ""
+    try:
+        rec = U.update(_request(repos), repo=str(repos["work"]), gate=_gate(up=up),
+                       git=_local_git, restart=lambda: restarts.append(1),
+                       unit=lambda: {"MainPID": 100}, health=lambda: (200, {}),
+                       sleep=lambda s: None, report=steps.append, loops=loops_fn,
+                       smoke=smoke_fn)
+    except U.Refused as exc:
+        rec = {"outcome": "refused", "reason": str(exc)}
+    return rec, steps, restarts, calls
+
+
+class TestTheUpdaterRunsTheSafeDeployGates:
+    """C2339 (the operator, 2026-11-03: "one deploy path"): the root-owned updater refuses
+    while an SDN loop runs, before anything moves, and runs the terminal deploy's page smoke
+    once the target runs, rolling back on a red one; both as the service user, never root."""
+
+    def test_a_running_loop_refuses_before_anything_moves(self, repos, monkeypatch):
+        rec, steps, restarts, calls = _gates_run(repos, monkeypatch, loops=["sdn_lab"])
+        assert rec["outcome"] == "refused" and restarts == []
+        assert "an SDN loop runs on sdn_lab: the restart would stop it" in rec["reason"]
+        assert _g(repos["work"], "rev-parse", "HEAD") == repos["shas"][0]
+        assert calls == [("loops", repos["shas"][0])]
+
+    def test_an_unread_loops_answer_refuses_too(self, repos, monkeypatch):
+        rec, _s, restarts, _c = _gates_run(
+            repos, monkeypatch, loops="the SDN loops could not be read (exit 3: x)")
+        assert rec["outcome"] == "refused" and restarts == []
+        assert _g(repos["work"], "rev-parse", "HEAD") == repos["shas"][0]
+
+    def test_no_loop_and_a_green_smoke_end_updated_at_the_smoke_step(self, repos, monkeypatch):
+        rec, steps, restarts, calls = _gates_run(repos, monkeypatch, loops=[])
+        assert rec["outcome"] == "updated" and rec["step"] == "smoke" and restarts == [1]
+        assert steps.index("loops") < steps.index("move") and steps[-1] == "smoke"
+        assert "page smoke: OK" in rec["reason"] and rec["sdn_loops"] == "none running"
+        target = repos["shas"][2]
+        assert calls == [("loops", repos["shas"][0]), ("smoke", target, target)]
+
+    def test_a_red_smoke_rolls_back_to_the_commit_it_ran(self, repos, monkeypatch):
+        rec, steps, restarts, _c = _gates_run(
+            repos, monkeypatch, loops=[], smoke=(False, "page /v2/ 500\nSMOKE FAILED"))
+        assert rec["outcome"] == "rolled_back" and rec["step"] == "smoke"
+        assert restarts == [1, 1] and steps[-1] == "smoke"
+        assert _g(repos["work"], "rev-parse", "HEAD") == repos["shas"][0]
+        assert "its page smoke was RED: page /v2/ 500 / SMOKE FAILED" in rec["reason"]
+        assert rec["smoke"] == {"ok": False, "words": "page /v2/ 500\nSMOKE FAILED"}
+        assert f"Rolled back: {repos['shas'][0][:10]} runs again" in rec["reason"]
+
+    def test_a_red_smoke_whose_rollback_does_not_come_up_says_so(self, repos, monkeypatch):
+        rec, *_ = _gates_run(repos, monkeypatch, loops=[], smoke=(False, "SMOKE FAILED"),
+                             up={repos["shas"][0]: False})
+        assert rec["outcome"] == "rollback_failed" and rec["step"] == "smoke"
+
+    def test_a_gate_that_cannot_run_the_smoke_as_the_user_refuses_before_the_move(self, repos):
+        U = _updater()
+        old = types.SimpleNamespace(run_smoke=lambda repo, target, local_account_off=False: 1)
+        smoke = U.smoke_for(old, str(repos["work"]), "svc", "/opt/v/bin/python")
+        assert "cannot run the page smoke as the service user" in smoke.problem
+        restarts = []
+        with pytest.raises(U.Refused, match="cannot run the page smoke"):
+            U.update(_request(repos), repo=str(repos["work"]), gate=_gate(), git=_local_git,
+                     restart=lambda: restarts.append(1), unit=lambda: {"MainPID": 100},
+                     health=lambda: (200, {}), smoke=smoke)
+        assert restarts == [] and _g(repos["work"], "rev-parse", "HEAD") == repos["shas"][0]
+
+    def test_the_smoke_is_the_gate_s_own_run_as_the_service_user(self, monkeypatch):
+        """The terminal deploy's `run_smoke`, one function, handed `runuser -u <user> --
+        <the app's interpreter>`: the argv it starts begins with runuser, never this
+        interpreter, so root never runs the checkout's code."""
+        U, D = _updater(), _deploy_gate()
+        monkeypatch.setattr(U, "user_env", lambda user: {"HOME": "/var/lib/svc", "USER": user})
+        seen = []
+
+        def run(argv, **kw):
+            seen.append((argv, kw))
+            return types.SimpleNamespace(returncode=0, stdout="SMOKE OK\n", stderr="")
+        monkeypatch.setattr(D.subprocess, "run", run)
+        smoke = U.smoke_for(D, "/srv/co", "svc", "/opt/v/bin/python")
+        assert smoke.problem == ""
+        assert smoke("t" * 40) == (True, "SMOKE OK")
+        argv, kw = seen[0]
+        assert argv[:5] == [U.BINARIES["runuser"], "-u", "svc", "--", "/opt/v/bin/python"]
+        assert argv[5:] == ["/srv/co/scripts/nmas-post-deploy-check", "t" * 40, "--checkout",
+                            "/srv/co", "--expect-local-account-off"]
+        assert kw["env"] == {"HOME": "/var/lib/svc", "USER": "svc"} and kw["cwd"] == "/srv/co"
+        assert kw["timeout"] == D.SMOKE_BOUND_S
+
+    def test_the_terminal_deploy_s_smoke_is_unchanged_without_a_runner(self, monkeypatch):
+        D = _deploy_gate()
+        seen = []
+        monkeypatch.setattr(D.subprocess, "run", lambda argv, **kw: seen.append((argv, kw)) or
+                            types.SimpleNamespace(returncode=1, stdout="SMOKE FAILED", stderr=""))
+        assert D.run_smoke("/srv/co", "t" * 40)[0] is False
+        assert seen[0][0][0] == sys.executable and seen[0][1]["env"] is None
+        assert seen[0][1]["cwd"] is None
+
+    def test_the_loops_read_runs_as_the_service_user_and_unread_refuses(self, monkeypatch):
+        U = _updater()
+        monkeypatch.setattr(U, "user_env", lambda user: {"HOME": "/var/lib/svc"})
+        seen, answers = [], iter([
+            types.SimpleNamespace(returncode=0, stdout='{"running": ["sdn_lab"]}\n', stderr=""),
+            types.SimpleNamespace(returncode=0, stdout='{"running": []}\n', stderr=""),
+            types.SimpleNamespace(returncode=3, stdout="", stderr="the SDN loops could not be "
+                                                                   "read: OSError: x"),
+            types.SimpleNamespace(returncode=0, stdout="not json", stderr="")])
+
+        def run(argv, **kw):
+            seen.append((argv, kw))
+            return next(answers)
+        loops = U.loops_running_for("/srv/co", "svc", "/opt/v/bin/python", run=run)
+        assert loops() == ["sdn_lab"] and loops() == []
+        for _ in range(2):
+            with pytest.raises(U.Refused, match="no loop is known to be stopped"):
+                loops()
+        argv, kw = seen[0]
+        assert argv == [U.BINARIES["runuser"], "-u", "svc", "--", "/opt/v/bin/python",
+                        "/srv/co/scripts/nmas-sdn-loops-running"]
+        assert kw["timeout"] == U.LOOPS_BOUND_S and kw["cwd"] == "/srv/co"
+
+    def test_the_app_s_interpreter_is_read_from_its_unit(self):
+        U = _updater()
+        show = ("{ path=/opt/mercury-venv/bin/python ; argv[]=/opt/mercury-venv/bin/python "
+                "app.py ; ignore_errors=no }\n")
+        run = lambda argv, **kw: types.SimpleNamespace(stdout=show)     # noqa: E731
+        assert U.app_python("flask-app.service", run=run) == "/opt/mercury-venv/bin/python"
+        with pytest.raises(U.Refused, match="names no absolute interpreter"):
+            U.app_python("flask-app.service",
+                         run=lambda argv, **kw: types.SimpleNamespace(stdout=""))
+
+    def test_main_hands_update_both_gates(self, monkeypatch, repos, tmp_path):
+        U = _updater()
+        me = __import__("pwd").getpwuid(os.getuid()).pw_name
+        reqdir = repos["work"] / "data" / "update" / "requests"
+        reqdir.mkdir(parents=True, exist_ok=True)
+        req = _request(repos)
+        (reqdir / f"{req['id']}.json").write_text(json.dumps(req))
+        gate = _gate()
+        gate._health = lambda: (200, {})
+        gate.unit_state = lambda service, systemctl: {"MainPID": 100}
+        monkeypatch.setattr(U, "self_test", lambda: [])
+        monkeypatch.setattr(U, "load_gate", lambda *a: gate)
+        monkeypatch.setattr(U, "user_git_for", lambda repo, user: _local_git)
+        monkeypatch.setattr(U, "app_python", lambda service: "/opt/v/bin/python")
+        monkeypatch.setattr(U, "write_state", lambda rec, **kw: None)
+        got = {}
+
+        def update(req, **kw):
+            got.update(kw)
+            return {"outcome": "updated", "id": req["id"], "step": "smoke"}
+        monkeypatch.setattr(U, "update", update)
+        assert U.main({"NMAS_UPDATE_REPO": str(repos["work"]), "NMAS_UPDATE_USER": me}) == 0
+        assert callable(got["loops"]) and callable(got["smoke"])
+        assert got["smoke"].problem.startswith("the installed gate"), \
+            "the stand-in gate has no run_smoke, so main's smoke says so before the move"
 
 
 @pytest.fixture
@@ -1160,7 +1337,8 @@ class TestThePage:
         assert r.status_code == 403 and not os.path.exists(tmp_path / "requests")
 
 
-KEYS = ["request", "started", "checkout", "fetch", "ci", "move", "restart", "wait", "ready", "running"]
+KEYS = ["request", "started", "checkout", "fetch", "ci", "loops", "move", "restart", "wait", "ready",
+        "smoke", "running"]
 
 
 class TestTheStepperFollowsTheUpdatersOwnSteps:
@@ -1183,18 +1361,35 @@ class TestTheStepperFollowsTheUpdatersOwnSteps:
     def test_the_updaters_step_is_current_and_everything_before_it_done(self):
         r = self._states({"commit": "a" * 40}, self._status("running", "ci"))
         s = {k: v["state"] for k, v in r["steps"].items()}
-        assert [s[k] for k in KEYS] == ["done", "done", "done", "done", "current",
-                                         "pending", "pending", "pending", "pending", "pending"]
+        assert [s[k] for k in KEYS] == ["done", "done", "done", "done", "current"] \
+            + ["pending"] * 7
         assert not r["done"] and not r["reload"]
 
     def test_waiting_for_the_new_version_counts_seconds_while_the_app_is_down(self):
         r = self._states(None, self._status("running", "wait"), elapsed=37)
         assert r["steps"]["wait"] == {"state": "current", "note": "the app is restarting, 37 s"}
 
-    def test_the_new_commit_answering_is_the_last_step_done_and_reloads(self):
-        r = self._states({"commit": "t" * 40}, self._status("running", "wait"))
-        assert r["steps"]["running"] == {"state": "done", "note": "running tttttttttt"}
-        assert r["done"] and r["reload"]
+    def test_the_new_commit_answering_ends_only_when_its_updater_has(self):
+        """C2339: the page smoke runs after the target answers and a red one rolls it back, so
+        the target answering while this request's updater still runs is its step, current;
+        the updater's own `updated`, or a record that is not this request's, is the end."""
+        r = self._states({"commit": "t" * 40}, self._status("running", "smoke"))
+        assert r["steps"]["smoke"]["state"] == "current"
+        assert r["steps"]["running"]["state"] == "pending"
+        assert not r["done"] and not r["reload"]
+        for status in (self._status("updated", "smoke"), self._status("running", "wait", "x")):
+            r = self._states({"commit": "t" * 40}, status)
+            assert r["steps"]["running"] == {"state": "done", "note": "running tttttttttt"}
+            assert r["done"] and r["reload"]
+
+    def test_a_red_smoke_is_a_failed_ending_at_its_step(self):
+        reason = "tttttttttt came up, and its page smoke was RED: page /v2/ 500. Rolled back"
+        r = self._states({"commit": "a" * 40},
+                         self._status("rolled_back", "smoke", reason=reason))
+        assert r["steps"]["smoke"] == {"state": "failed", "note": "failed: " + reason}
+        assert r["steps"]["ready"]["state"] == "done"
+        assert r["steps"]["running"]["state"] == "not_reached"
+        assert r["done"] and r["failed"] and not r["reload"]
 
     def test_a_refusal_marks_its_step_failed_with_the_reason(self):
         r = self._states({"commit": "a" * 40},
@@ -1211,7 +1406,7 @@ class TestTheStepperFollowsTheUpdatersOwnSteps:
         reason = "the updater raised FileNotFoundError: [Errno 2] No such file or directory: 'runuser'"
         r = self._states({"commit": "a" * 40}, self._status("failed", "checkout", reason=reason))
         s = {k: v["state"] for k, v in r["steps"].items()}
-        assert [s[k] for k in KEYS] == ["done", "done", "failed"] + ["not_reached"] * 7
+        assert [s[k] for k in KEYS] == ["done", "done", "failed"] + ["not_reached"] * 9
         assert r["steps"]["checkout"]["note"] == "failed: " + reason
         assert all(r["steps"][k]["note"] == "not reached" for k in KEYS[3:])
         assert r["failed"] and not r["reload"]

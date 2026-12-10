@@ -66,9 +66,11 @@
     // drawn by its outcome below, never as a plain Updated. C2514: nor is a target that runs
     // and says it is not ready yet (`ready: false`); a /health with no `ready` predates it.
     var warming = !!(health && health.commit === target && health.ready === false);
+    // C2339: nor while this request's updater still runs: its page smoke comes after the
+    // target answers, and a red one rolls the target back.
     if (health && health.commit === target && !warming &&
         (!mine || (o.outcome !== 'rolled_back' && o.outcome !== 'updated_partly' &&
-                   o.outcome !== 'not_ready'))) {
+                   o.outcome !== 'not_ready' && o.outcome !== 'running'))) {
       upTo('running', 'done', 'running ' + short);
       return {steps: st, done: true, reload: true, failed: false,
               words: 'Updated: the app runs ' + short + '. Reloading…'};
