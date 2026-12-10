@@ -465,6 +465,10 @@ class TestAlerts:
         assert inc["device"] == device, "one incident on the link"
         assert [m["device"] for m in inc["attached"]] == [far]
         assert "far end of the link" in inc["attached"][0]["why"]
+        # C3130: each trigger names the device its alert fired on, the near end, so the far
+        # end's is judged where the alert is (`act.judge`), never on the far end itself.
+        assert [t.get("alerted") for t in inc["triggers"]] == [device]
+        assert [t.get("alerted") for t in inc["attached"][0]["triggers"]] == [device]
 
     def test_far_ends_ignore_link_local_and_shut_interfaces(self):
         assert T.far_ends(INTENTS, "v6-d", "GigabitEthernet1") == ["leaf-c"]

@@ -278,6 +278,8 @@ class TestTheLikeliestCauseElsewhere:
 
 class TestTheProposalCard:
     def test_the_four_questions_in_order_and_the_record_collapsed(self, app_client, measured):
+        """C2817's order; the record last, under "For the record", never a second disclosure
+        inside the row's one Details (R5, C3856)."""
         d = proposed()
         base = f"/v2/network/Default/heal/proposal/{d['id']}"
         html = app_client.get(base, headers=HX).get_data(as_text=True)
@@ -286,10 +288,11 @@ class TestTheProposalCard:
             "<strong>The fix Mercury proposes.</strong>", "<strong>What it affects.</strong>",
             "<strong>How Mercury checks it worked.</strong>", "<strong>If you don't.</strong>",
             ">Approve and run on edge-b<", ">Decline<", ">Show the commands</summary>",
-            "<summary>Details for the record</summary>")]
+            "<h3>For the record</h3>")]
         assert order == sorted(order), order
-        record = html.split("<summary>Details for the record</summary>")[1]
-        main = re.sub(r"<[^>]+>", " ", html.split("<summary>Details for the record</summary>")[0])
+        assert "Details for the record" not in html and '<details class="heal-record"' not in html
+        record = html.split("<h3>For the record</h3>")[1]
+        main = re.sub(r"<[^>]+>", " ", html.split("<h3>For the record</h3>")[0])
         v = DS.find("Default", d["id"])
         assert v["program_hash"] in record and v["program_hash"] not in main
         assert d["id"] in record and d["id"] not in main, "drawn only for the record"
@@ -401,7 +404,9 @@ class TestTheDryRunRecord:
         card = _timeline(e, viewer=SOMEONE_ELSE).split(f'id="heal-mark-{d["id"]}"')[1].split("</div>\n</div>")[0]
         right = re.search(r'<button type="button"[^>]*"right": "yes"[^>]*>', card).group(0)
         assert 'aria-pressed="true"' in right
-        wrong = re.search(r'<summary class="btn btn-small btn-outline"[^>]*>', card).group(0)
+        # Premise corrected (C3545): Wrong… is the modal's opener, a button, not a summary.
+        wrong = re.search(r'<button type="button" class="btn btn-small btn-outline '
+                          r'heal-mark-wrong"[^>]*>', card).group(0)
         assert 'aria-pressed="false"' in wrong
         mark = DS.find("Default", d["id"])["mark"]
         # Board E2a: who marked it, by display name (the part before the "@"); the mark's

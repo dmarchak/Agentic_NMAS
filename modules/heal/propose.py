@@ -206,12 +206,11 @@ def _stops(network: str, decision: dict, now: float, src) -> str:
     # Round 2 (the operator, 2026-11-17): a kind the policy no longer proposes and a halt stop
     # nothing; the kill switch, Off and a planned window a person set still do. Another
     # operation holding the device is the act's wait, never a stop here.
+    from modules.heal.policy import mode_stop
     mode = src.mode(now)
-    if (mode.get("stopped") or {}).get("stopped"):
-        return f"self-healing is stopped everywhere: {mode['stopped'].get('words')}"
-    if mode.get("mode") not in ("dry_run", "auto"):
-        return (f"self-healing is off for {network} now ({mode.get('words')}), and a proposal "
-                "is applied only while it is on")
+    stop = mode_stop(mode, ("dry_run", "auto"), "applies a proposal")
+    if stop:
+        return stop
     # Each fix's own mode decides (the operator, 2026-11-17): a Tier 2 kind no longer in the
     # network's fix kinds to propose sends nothing (the security kinds always proposed, C2839).
     from modules.heal.policy import SECURITY_KINDS

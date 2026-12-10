@@ -190,8 +190,10 @@ the run ends. Its stages, in the order the code declares them:
    refused here. The rollback is not asked again: it puts back only what this run sent. Last,
    before anything is sent, **the links' planned window**: when the
    program changes an interface (any line in an `interface` section, or a `no interface` or
-   `default interface` line), Mercury records a planned window naming the device, those
-   interfaces and the far end of each link, the other device committed intent puts on the
+   `default interface` line), or a routing process's line moves an adjacency on one (a
+   `passive-interface`, a `network … area`, a `neighbor … shutdown` or removed neighbor, a
+   process shut or removed: the interfaces it runs on, from committed intent), Mercury records
+   a planned window naming the device, those interfaces and the far end of each link, the other device committed intent puts on the
    same IPv4 or global IPv6 network. Read: committed intent, and the device's hold (the
    window is recorded as the person running the operation). Recorded: the window, in the
    planned-restart record, for up to 10 minutes; it ends when the run ends, and History shows

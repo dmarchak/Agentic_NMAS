@@ -10,11 +10,15 @@
     button sends it by hx-include. C2809: a mark is drawn ON its control, the answer chosen
     shown selected (`aria-pressed`) with who and when beside it, however the record is drawn
     (a live refresh, a page load); pressing the other answer changes it, and every mark stays
-    in the record. -#}
+    in the record. C3545: Wrong… opens its reason in a modal anchored to it (`_modal.html`, the
+    operator's rule of 2026-11-12), and a refusal of a reason typed opens it again with the
+    refusal inside and the reason kept. -#}
+{%- from "v2/_modal.html" import modal -%}
 {%- set mid = 'heal-mark-' ~ decision_id -%}
 {%- set chose = mark.right if mark else none -%}
+{%- set again = refused and why -%}
 <div class="heal-mark" id="{{ mid }}">
-{%- if refused %}
+{%- if refused and not again %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not marked:</strong> {{ refused }}.</p></div>
 {%- endif %}
 {%- if marked %}
@@ -25,11 +29,16 @@
   <div class="att-action heal-mark-act">
     <span class="muted small">Was this the right fix?</span>
     <span class="op-act"><button type="button" class="btn btn-small" data-op="heal" aria-pressed="{{ 'true' if chose == true else 'false' }}" hx-post="{{ url_for('heal_proposal_v2.mark', list_name=list_name, decision_id=decision_id) }}" hx-vals='{"right": "yes"}' hx-target="#{{ mid }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Records that what self-healing would have done was right, with your name; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">{% if chose == true %}{{ icon('tick', 14) }} {% endif %}Right</span><span class="op-busy">Marking…</span></button>{{ how('heal', 'mark', compact=True, op='marking a dry-run record') }}</span>
-    <details class="heal-mark-wrong" data-keep="{{ mid }}-wrong"{% if refused and why %} open{% endif %}>
-      <summary class="btn btn-small btn-outline" aria-pressed="{{ 'true' if chose == false else 'false' }}">{% if chose == false %}{{ icon('tick', 14) }} {% endif %}Wrong…</summary>
-      <label class="heal-field" for="{{ mid }}-why">Why it was wrong<input id="{{ mid }}-why" name="why" type="text" autocomplete="off" placeholder="what it would have broken, or the fix that was right" value="{{ why or '' }}"></label>
-      <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="heal" hx-post="{{ url_for('heal_proposal_v2.mark', list_name=list_name, decision_id=decision_id) }}" hx-vals='{"right": "no"}' hx-include="#{{ mid }}-why" hx-target="#{{ mid }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Records that what self-healing would have done was wrong, with your reason and name; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">Mark it wrong</span><span class="op-busy">Marking…</span></button>{{ how('heal', 'mark', compact=True, op='marking a dry-run record') }}</span>
-    </details>
+    <button type="button" class="btn btn-small btn-outline heal-mark-wrong" data-modal-open="{{ mid }}-wrong" aria-haspopup="dialog" aria-controls="{{ mid }}-wrong" aria-pressed="{{ 'true' if chose == false else 'false' }}">{% if chose == false %}{{ icon('tick', 14) }} {% endif %}Wrong…</button>
+    {%- call modal(mid ~ '-wrong', 'Mark it wrong', reopen=again) %}
+      {%- if again %}
+      <p class="small set-result" role="alert">{{ icon('warn', 14) }} <strong>Not marked:</strong> {{ refused }}.</p>
+      {%- endif %}
+      <div class="fixit-form">
+      <label class="heal-field" for="{{ mid }}-why">Why it was wrong<input id="{{ mid }}-why" name="why" type="text" autocomplete="off" placeholder="what it would have broken, or the fix that was right" value="{{ why or '' }}" data-modal-focus></label>
+      <span class="modal-actions"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="heal" hx-post="{{ url_for('heal_proposal_v2.mark', list_name=list_name, decision_id=decision_id) }}" hx-vals='{"right": "no"}' hx-include="#{{ mid }}-why" hx-target="#{{ mid }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Records that what self-healing would have done was wrong, with your reason and name; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">Mark it wrong</span><span class="op-busy">Marking…</span></button>{{ how('heal', 'mark', compact=True, op='marking a dry-run record') }}</span> <button type="button" class="btn btn-small" data-modal-close>Cancel</button></span>
+      </div>
+    {%- endcall %}
     {%- if mark %}
     <span class="small heal-mark-said">Marked {{ 'right' if mark.right else 'wrong' }} by {{ 'you' if (marked or is_viewer(mark.by)) else ((mark.by or 'an unrecorded person') | people) }} at {{ clock(mark.at) }}{% if mark.why %}, “{{ mark.why }}”{% endif %}</span>
     {%- endif %}

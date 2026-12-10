@@ -125,6 +125,119 @@ def touched(commands) -> list:
     return sorted(out)
 
 
+#: A routing process's top-level line, removed or entered: ``(no, words, rest)``.
+_ROUTER = re.compile(r"^(no\s+)?(router ospfv3|ipv6 router ospf|router ospf|router bgp)\b(.*)$",
+                     re.I)
+
+
+def _process_kind(words: str) -> str:
+    words = " ".join(words.lower().split())
+    return {"router bgp": "bgp", "router ospf": "ospf"}.get(words, "ospfv3")
+
+
+def _bgp_ports(hv: dict, peer=None) -> set:
+    """The interfaces *hv*'s committed BGP sessions run over, each peer's (or *peer*'s alone):
+    its `update-source`, else the interface whose IPv4 or IPv6 subnet holds the peer."""
+    import ipaddress
+
+    from modules.neighbours import ipv6_links, _v4
+
+    lines = [(x or "").strip() for x in
+             (((hv.get("routing") or {}).get("bgp") or {}).get("neighbors") or [])]
+    sources = {}
+    peers = []
+    for line in lines:
+        m = re.match(r"^neighbor (\S+) (update-source|remote-as) (\S+)", line)
+        if m and m.group(2) == "update-source":
+            sources[m.group(1)] = m.group(3)
+        elif m:
+            peers.append(m.group(1))
+    out = set()
+    for addr in ([peer] if peer else peers):
+        if addr in sources:
+            out.add(sources[addr])
+            continue
+        try:
+            ip = ipaddress.ip_address(addr)
+        except ValueError:
+            continue
+        for iface in hv.get("interfaces") or []:
+            v4 = _v4(iface.get("ipv4", ""))
+            nets = ipv6_links(iface) | ({v4.network} if v4 is not None else set())
+            if any(ip.version == n.version and ip in n for n in nets):
+                out.add(iface.get("name", ""))
+    return out
+
+
+def routing_touched(commands, intents: dict, host: str) -> tuple:
+    """``(interfaces, sections)``: what a program's routing-process lines change the adjacencies
+    on, with no interface section of their own (C2797): in `router ospf`, a `passive-interface
+    X` (or `no`) names X, `passive-interface default` and `shutdown` every interface the process
+    could run on, a `network … area` (or `no`) each interface whose address it covers; the same
+    in `router ospfv3` (or `ipv6 router ospf`) but its networks; in `router bgp`, a `neighbor X
+    shutdown` or any `no neighbor X …` names X's interface (`_bgp_ports`); a removed process
+    (`no router …`) names every interface it runs on. Interfaces from *host*'s committed intent
+    (*intents*, every device's), sorted canonical names; *sections* names each process whose
+    lines did so, so a caller with no readable intent can still say what it cannot resolve."""
+    from modules import neighbours as N
+
+    hv = N._lines((intents or {}).get(host) or {})
+    ifaces = hv.get("interfaces") or []
+    procs = (hv.get("routing") or {}).get("ospf") or []
+    networks = [n for p in procs for n in p.get("networks") or []]
+
+    def could_run(kind) -> set:
+        if kind == "ospf":
+            return {i.get("name", "") for i in ifaces
+                    if not N._no_adjacency(i) and (N._v4(i.get("ipv4", "")) is not None)
+                    and any(N._covered(N._v4(i["ipv4"]).ip, n) for n in networks)}
+        if kind == "ospfv3":
+            return {i.get("name", "") for i in ifaces
+                    if i.get("ospfv3") and not N._no_adjacency(i)}
+        return _bgp_ports(hv)
+
+    out, sections, current = set(), set(), None
+    for raw in commands or []:
+        line = (raw or "").rstrip()
+        stripped = line.strip()
+        if not stripped or stripped == "!":
+            continue
+        if not line[0].isspace():
+            m = _ROUTER.match(stripped)
+            current = None
+            if m and m.group(1):
+                label = f"{' '.join(m.group(2).lower().split())}{m.group(3).rstrip()}"
+                sections.add(label)
+                out |= could_run(_process_kind(m.group(2)))
+            elif m:
+                current = (_process_kind(m.group(2)), " ".join(stripped.split()))
+            continue
+        if current is None:
+            continue
+        kind, label = current
+        hit = None
+        if kind in ("ospf", "ospfv3"):
+            passive = re.match(r"^(?:no\s+)?passive-interface\s+(\S+)$", stripped, re.I)
+            if passive:
+                name = passive.group(1)
+                hit = could_run(kind) if name.lower() == "default" else {name}
+            elif kind == "ospf" and re.match(r"^(?:no\s+)?network\s", stripped, re.I):
+                statement = re.sub(r"^no\s+", "", stripped, flags=re.I)
+                hit = {i.get("name", "") for i in ifaces
+                       if N._v4(i.get("ipv4", "")) is not None
+                       and N._covered(N._v4(i["ipv4"]).ip, statement)}
+            elif stripped.lower() in ("shutdown", "no shutdown"):
+                hit = could_run(kind)
+        else:
+            m = re.match(r"^(no\s+)?neighbor\s+(\S+)(.*)$", stripped, re.I)
+            if m and (m.group(1) or m.group(3).strip().lower() == "shutdown"):
+                hit = _bgp_ports(hv, m.group(2))
+        if hit is not None:
+            sections.add(label)
+            out |= hit
+    return sorted({canonical(n) for n in out if n}), sorted(sections)
+
+
 def _ospf_on(commands, interface: str) -> bool:
     """Whether the program enables OSPF on *interface* (`ip ospf N area A` in its section)."""
     current = None

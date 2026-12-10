@@ -394,7 +394,11 @@ AI. A can't-fix with no diagnosis says so.
 
 Collapsed. For a lost telemetry stream: whether the same loss was seen on this device before,
 when, how it ended and how long that held, with **Open that incident**. It is what the
-incident's Needs attention item holds, from the alerts reader's stored reading. It is drawn
+incident's Needs attention item holds, from the alerts reader's stored reading. How it ended
+names the {{product}} operation that ran during it on the device, or else on a device one hop
+from it (a neighbour's change put back clears a loss with nothing sent to the device); "it
+cleared by itself" is said only when the device's log and its neighbours' records were both
+read and hold nothing from then. It is drawn
 only when a past loss matches, or when the search could not be made, which is said: "couldn't
 be checked" is never read as "never seen".
 

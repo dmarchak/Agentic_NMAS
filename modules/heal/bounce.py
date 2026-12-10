@@ -1107,14 +1107,39 @@ class _Act:
         # Board E2a: *via*'s words name the policy's setter by display name; their identity
         # is kept beside them, in its own field, on the row and on the step that names them.
         self.policy_by = policy_by
+        #: step -> its polls' reads so far (`poll`), listed under it when it is noted.
+        self._polls = {}
         self.out = {"decision": decision.get("id"), "device": decision.get("device"),
                     "outcome": "refused", "words": "", "sent": False, "records": {},
                     "steps": [dict({"step": "take", "result": "ok", "words": f"taken by {via}"},
                                    **({"policy_by": policy_by} if policy_by else {}))]}
+        # C3125: the run's own list is what its card and the In progress list read while the
+        # heal's job runs it (`op_progress.attach`, as the act's `live_steps`); outside a job,
+        # nothing is kept.
+        from modules import op_progress, run_stepper
+        op_progress.attach(STEPS, self.out["steps"], run=str(decision.get("id") or ""),
+                           labels=run_stepper.labels_for(
+                               STEP_LABELS, device=decision.get("device") or ""))
+
+    def poll(self, step: str, command: str, result: str, words: str) -> None:
+        """One read a poll of *step* made on its own session (C3085: the watch's and the OSPF
+        verify's), kept until *step* is noted, then listed under it (`reads.keep_read`, in
+        order, bounded). It goes to no Show commands run: the read is the bounce's."""
+        from modules.nsot import reads
+        from modules.redact import redact_text
+
+        reads.keep_read(self._polls.setdefault(step, {}), reads.read_entry(
+            command, result, redact_text(words), at=utc(self.src.clock()),
+            device=self.decision.get("device") or ""))
 
     def note(self, step: str, result: str, words: str) -> None:
-        self.out["steps"].append({"step": step, "result": result, "words": words,
-                                  "at": utc(self.src.clock())})
+        from modules import op_progress
+        kept = self._polls.pop(step, {})
+        self.out["steps"].append(dict({"step": step, "result": result, "words": words,
+                                       "at": utc(self.src.clock())},
+                                      **{k: kept[k] for k in ("reads", "reads_dropped")
+                                         if k in kept}))
+        op_progress.moved()
 
     def finish(self, outcome: str, words: str) -> dict:
         self.out.update(outcome=outcome, words=words)
@@ -1325,18 +1350,28 @@ def _watch(run: _Act, s, t0: float, interface: str, times: dict) -> bool:
             conn = s.open()
         except Exception as exc:                      # noqa: BLE001 (the watch goes on)
             log.info("bounce: %s not back yet: %s", s.host, exc)
+            run.poll("watch", "a session", "unreadable",
+                     f"Mercury not back in: {type(exc).__name__}: {exc}")
             continue
         try:
             times.setdefault("t2", clock())
-            port = port_state(s.read(conn, f"show interfaces {interface}"))
+            show = f"show interfaces {interface}"
+            port = port_state(s.read(conn, show))
+            run.poll("watch", show, "pass" if port["up_up"] else "fail", port["line"])
             if port["up_up"] and times.get("t1") is None:
                 times["t1"] = clock()
             if not port["up_up"]:
                 continue
-            if not s.equal_to_before(s.read(conn, "show running-config"))["equal"]:
+            equal = s.equal_to_before(s.read(conn, "show running-config"))["equal"]
+            run.poll("watch", "show running-config", "pass" if equal else "fail",
+                     "equal to BEFORE" if equal else "not equal to BEFORE")
+            if not equal:
                 continue
             times.setdefault("t3", clock())
-            if not rollback_pending(s.read(conn, ROLLBACK_READ)):
+            pending = rollback_pending(s.read(conn, ROLLBACK_READ))
+            run.poll("watch", ROLLBACK_READ, "pass" if pending else "fail",
+                     "a revert is pending" if pending else "no revert is pending")
+            if not pending:
                 run.note("confirm", "not_sent", "the post-check passed when no revert was "
                                                 "pending any more: not confirmed")
                 return False
@@ -1355,6 +1390,8 @@ def _watch(run: _Act, s, t0: float, interface: str, times: dict) -> bool:
             return True
         except Exception as exc:                      # noqa: BLE001 (a session lost mid-read)
             log.info("bounce: %s lost during the watch: %s", s.host, exc)
+            run.poll("watch", "the session", "unreadable",
+                     f"lost mid-read: {type(exc).__name__}: {exc}")
         finally:
             _close(conn)
     run.note("watch", "failed", (f"{tried} session(s) tried in {SETTLE_BOUND_S} s: "
@@ -1374,19 +1411,25 @@ def _verify(run: _Act, s, kind: str, interface: str, times: dict) -> tuple:
     clock, sleep = run.src.clock, run.src.sleep
     start = times.get("t1") or clock()
     last = "not read"
+    show = f"show ip ospf neighbor {interface} detail"
     while clock() <= start + OSPF_FULL_S:
+        why = "its answer is not an OSPF neighbour table"
         try:
             conn = s.open()
             try:
-                rows = _ospf_rows(s.read(conn, f"show ip ospf neighbor {interface} detail"),
-                                  interface)
+                rows = _ospf_rows(s.read(conn, show), interface)
             finally:
                 _close(conn)
         except Exception as exc:                      # noqa: BLE001
             rows, last = None, f"{type(exc).__name__}: {exc}"
+            why = last
+        if rows is None:
+            run.poll("verify", show, "unreadable", why)
         if rows is not None:
             last = ", ".join(f"{r['router_id']} {r['state']}" for r in rows) or "no neighbour"
-            if len(rows) == 1 and (rows[0].get("state") or "").upper() == "FULL":
+            full = len(rows) == 1 and (rows[0].get("state") or "").upper() == "FULL"
+            run.poll("verify", show, "pass" if full else "fail", last)
+            if full:
                 return True, f"the OSPF adjacency on {interface} is FULL ({last})"
         sleep(POLL_S)
     run.note("verify", "failed", (f"the OSPF adjacency on {interface} did not reach FULL within "
@@ -1445,11 +1488,13 @@ def _record(network: str, decision: dict, out: dict, *, by: str, now: float,
             policy_by: str = "") -> dict:
     """``record``: what the bounce did, in the decisions store (no halt, whatever its end, since
     the operator's decision of 2026-11-17), the step log (History) and the announcement."""
+    from modules import op_progress
     from modules.heal import decisions, steplog
 
     out["steps"].append({"step": "record", "result": "ok",
                          "words": OUTCOME_WORDS.get(out["outcome"], out["outcome"]),
                          "at": utc(now)})
+    op_progress.moved()
     try:
         decisions.applied(network, decision["id"], out["outcome"], by=by, words=out["words"],
                           now=now)

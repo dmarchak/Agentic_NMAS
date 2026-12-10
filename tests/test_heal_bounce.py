@@ -564,6 +564,47 @@ class TestTheAct:
         assert rows.count("started") == 1 and rows.count("act") == 1
         assert dev.saves == [] and not any(SAVE.match(x) for x in dev.sent)
 
+    def test_the_watchs_polls_are_listed_under_its_step(self, act_world):
+        """C3085: every read the watch makes on its own sessions is kept under the watch
+        step (`reads.read_entry`, in order), ending with the reads that passed the post-check;
+        none is a Show commands run (no read id)."""
+        clock = Clock()
+        src = auto_src(FakeRouter(clock), clock)
+        out = B().apply(NET, taken(src), sources=src)
+        assert out["outcome"] == "bounced", out["steps"]
+        (watch,) = [s for s in out["steps"] if s["step"] == "watch"]
+        reads = watch["reads"]
+        assert [(r["command"], r["result"]) for r in reads[-3:]] == [
+            (f"show interfaces {GI4}", "pass"), ("show running-config", "pass"),
+            (B().ROLLBACK_READ, "pass")], reads
+        assert reads[-1]["words"] == "a revert is pending"
+        assert all(r["read_id"] == "" and r["device"] == "r3" and r["at"] for r in reads)
+        assert not [s for s in out["steps"] if s["step"] != "watch" and s.get("reads")], (
+            "a bounce with no OSPF reset makes no other step's polls")
+
+    def test_its_own_steps_draw_the_live_stepper_while_it_runs(self, act_world, monkeypatch):
+        """C3125: the bounce's own list is attached to its job (`op_progress.attach`, its
+        declared steps and short labels for the device), and the card is told at every step
+        it writes, so the stepper shows the run's real current step."""
+        attached, told = [], []
+        monkeypatch.setattr("modules.op_progress.attach",
+                            lambda declared, steps, **kw: attached.append(
+                                (declared, steps, kw)) or True)
+        monkeypatch.setattr("modules.op_progress.moved",
+                            lambda op_id=None: told.append(
+                                attached[-1][1][-1]["step"] if attached else None))
+        clock = Clock()
+        src = auto_src(FakeRouter(clock), clock)
+        d = taken(src)
+        out = B().apply(NET, d, sources=src)
+        assert out["outcome"] == "bounced", out["steps"]
+        ((declared, steps, kw),) = attached
+        assert declared == B().STEPS and kw["run"] == d["id"]
+        assert kw["labels"]["take"] == B().STEP_LABELS["take"]
+        assert [s["step"] for s in steps] == [s["step"] for s in out["steps"]], (
+            "the list attached is the run's own, every step it recorded")
+        assert told == [s["step"] for s in out["steps"]][1:], "told at every step after take"
+
     def test_its_rows_name_the_setter_by_display_name_and_keep_the_identity_beside(
             self, act_world):
         """Board E2a: the bounce's words name the policy's setter by display name (the part
@@ -725,6 +766,12 @@ class TestTheAct:
         src = auto_src(dev, clock, answers=answers)
         out = B().apply(NET, taken(src, OSPF_DIAGNOSIS), sources=src)
         assert out["outcome"] == outcome, out["steps"]
+        # C3085: each poll of the adjacency is listed under the verify step, the last its end.
+        (verify,) = [s for s in out["steps"] if s["step"] == "verify"]
+        polls = verify["reads"]
+        assert {r["command"] for r in polls} == {f"show ip ospf neighbor {GI4} detail"}
+        assert polls[-1]["result"] == ("pass" if after == "FULL" else "fail"), polls
+        assert after in polls[-1]["words"]
 
     def test_the_device_is_held_throughout(self, act_world):
         import threading

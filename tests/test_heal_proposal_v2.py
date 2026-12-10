@@ -267,10 +267,11 @@ def test_approve_pressed_starts_the_heal_as_the_person_and_the_row_clears(app_cl
     try:
         assert r.status_code == 200, out
         # C2817 (rule 4): Mercury applies it, recorded as approved by the person; the job and
-        # the hash are the record's, under its collapsed disclosure.
+        # the hash are the record's, under "For the record" (C3856: no second disclosure).
         assert "<strong>You approved it.</strong> Mercury is applying it on edge-b now, " \
                "recorded as approved by you" in out
-        rec = out.split("<summary>Details for the record</summary>")[1]
+        assert "<details class=\"heal-record\"" not in out, "the record is no second disclosure"
+        rec = out.split("<h3>For the record</h3>")[1]
         assert "j-1" in rec and "Approve and run" not in out
         assert "drift" in r.headers["X-NMAS-Invalidates"]
         (approval,) = app_client.started

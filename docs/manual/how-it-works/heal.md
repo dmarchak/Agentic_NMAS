@@ -432,8 +432,10 @@ right fix?** in place. The same question is under the record on the device's **H
 History, kind Self-healing):
 
 - **Right** records that what it would have done was right, with your name.
-- **Wrong…** opens a reason: type why it was wrong (what it would have broken, or the fix that
-  was right) and press **Mark it wrong**. Pressing Enter in the reason sends nothing.
+- **Wrong…** opens a reason in a box over the page beside it: type why it was wrong (what it
+  would have broken, or the fix that was right) and press **Mark it wrong**, or **Cancel**.
+  Pressing Enter in the reason sends nothing; a refusal opens the box again, saying why, with
+  what you typed.
 
 Each is a verified person's, sends nothing to a device, and is answered in place. A mark is
 drawn on its control wherever the record is drawn again: the answer chosen shown selected, with
@@ -577,7 +579,9 @@ down with its far end up, or the interface's one OSPF neighbour stuck, is a boun
    nothing.
 7. `send`: the one batch. A cut session cannot leave the port shut: the device receives the
    batch whole, and its timer reverts it if Mercury never comes back.
-8. `watch`: a new session every 10 seconds.
+8. `watch`: a new session every 10 seconds. Each try and each read it makes (the port, the
+   running configuration against before, the revert timer) is listed under the step with its
+   result, as the OSPF reset's reads of its adjacency are under `verify`.
 9. `confirm`: `configure confirm` is sent only once Mercury is back in and the port is up/up
    with the running configuration equal to before, line for line, within 98 seconds (2.5 times
    the slowest settle the trial measured, 39 s). Otherwise nothing more is sent, and the device

@@ -107,10 +107,18 @@ def lab(web):  # noqa: F811
 
 
 def _lines(lab):
+    """The lines an asking address draws. Premise corrected (C3204): the page asks Loki
+    nothing and its answer slot loads the region, as a browser does; so the slot is followed."""
     r = lab.client.get("/v2/history/query/ask/logs", query_string={"list": "Lab", "range": "1h",
                                                                    "ask": "1"})
     assert r.status_code == 200
-    return r.get_data(as_text=True)
+    html = r.get_data(as_text=True)
+    slot = re.search(r'<div id="lq-answer" class="lq-answer" hx-get="([^"]+)" '
+                     r'hx-trigger="load" hx-target="#lq"', html)
+    assert slot, "an address that asks draws the answer's slot"
+    region = lab.client.get(unescape(slot.group(1)))
+    assert region.status_code == 200
+    return region.get_data(as_text=True)
 
 
 def _form(html, ns):

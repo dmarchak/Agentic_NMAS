@@ -39,8 +39,8 @@ plain words:
 Then come who proposed it and when, and each reason it would be refused now (**Not
 confirmable**), such as a reset not yet measured, the kill switch, a halt or planned work.
 Approve is drawn disabled with that reason. **Show the commands** opens the exact lines inline,
-with the reset's command and where its prompt was measured. **Details for the record**, closed
-until you open it, holds the proposal's and the incident's ids, the proposal's hash that Approve
+with the reset's command and where its prompt was measured. **For the record**, last on the
+card inside the row's one Details, holds the proposal's and the incident's ids, the proposal's hash that Approve
 sends, the program's hash, the fix type and tier, the policy, the decision's words, what raised
 it and the steps approving runs.
 
@@ -66,7 +66,7 @@ Approving is refused, with nothing taken or sent, when:
 - a stop applies.
 
 Otherwise the card says "You approved it. Mercury is applying it on <device> now, recorded as
-approved by you", with the job under Details for the record, and the row leaves Needs
+approved by you", with the job under For the record, and the row leaves Needs
 attention. The job runs as you:
 
 1. `take`: the proposal is taken once; a second approval is refused by name.

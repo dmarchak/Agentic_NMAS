@@ -1131,21 +1131,35 @@ def send_clear(plan: dict, *, read, send, clock=time.time, sleep=time.sleep,
         out.update(state="rejected", why=next(ln for ln in out["printed"].splitlines()
                                               if ln.startswith("%")))
         return out
+    from modules.nsot import reads
+
     started = clock()
     deadline = started + float(plan.get("bound_s") or 0)
-    after = read(plan["read"])
-    sess = bgp_session(after)
-    v = clear_verify(plan, was, sess)
+    # C3085: each poll of the verify, kept for the step that lists it (`reads.keep_read`).
+    polls = {}
+
+    def poll():
+        text = read(plan["read"])
+        s = bgp_session(text)
+        got = clear_verify(plan, was, s)
+        reads.keep_read(polls, reads.read_entry(
+            plan["read"], "unreadable" if got["ok"] is None else
+            "pass" if got["ok"] else "fail",
+            _session_words(s) if s.get("read") else "not read as one neighbour's session",
+            at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock())),
+            device=plan.get("device") or ""))
+        return text, s, got
+
+    after, sess, v = poll()
     while v["ok"] is not True and not (plan.get("variant") == "soft" and v["reset"]) \
             and clock() < deadline:
         sleep(CLEAR_POLL_S)
-        after = read(plan["read"])
-        sess = bgp_session(after)
-        v = clear_verify(plan, was, sess)
+        after, sess, v = poll()
     state = ("done" if v["ok"] else "reset" if v["reset"] and plan.get("variant") == "soft"
              else "unverified" if v["ok"] is None else "not_back")
     out.update(after=after[:KEEP_BYTES], session_after=sess, verify=v,
-               waited_s=round(clock() - started, 1), state=state)
+               waited_s=round(clock() - started, 1), state=state,
+               polls=polls.get("reads") or [])
     return out
 
 

@@ -581,21 +581,13 @@ def neighbours_of(network: str, device: str) -> list:
     from modules import network_model as NM
 
     try:
-        model, err = NM.model_for(network)
-        if model is None:
-            log.info("fixit reads: %s's neighbours are not read: %s", device, err)
-            return []
-        _sid, seeds, err = NM._seeds(network, model, device)
-        if err:
-            log.info("fixit reads: %s's neighbours are not read: %s", device, err)
-            return []
-        reached = NM._walk(model, {}, seeds, 1)
+        return NM.one_hop(network, device)
+    except NM.NeighboursUnread as exc:
+        log.info("fixit reads: %s's neighbours are not read: %s", device, exc)
+        return []
     except Exception as exc:                          # noqa: BLE001 (the device alone, said)
         log.warning("fixit reads: %s's neighbours could not be read: %s", device, exc)
         return []
-    names = {str((model["nodes"].get(n) or {}).get("name") or "")
-             for n, (hop, _via) in reached.items() if hop == 1 and n in model["nodes"]}
-    return sorted(n for n in names if n and n != device)
 
 
 def scope_for(network: str, incident, *, actor: str, collector=None, series=None) -> dict:

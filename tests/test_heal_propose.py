@@ -450,7 +450,8 @@ class TestApproveRefuses:
     def test_self_healing_off_or_a_kind_no_longer_proposed_refuses(self, lab, measured):
         d = proposed()
         src = FakeApproved(R8, mode=lambda m: dict(m, mode="off", words="off"))
-        with pytest.raises(P.Refused, match="self-healing is off for Default"):
+        with pytest.raises(P.Refused, match=r"the mode is off now \(off\), and only dry run or "
+                                            "AUTO applies a proposal"):
             approve(d, FakeApproved(R8), sources=src)
         src = FakeApproved(R8, mode=lambda m: dict(m, kinds_propose=["qos_policy"]))
         with pytest.raises(P.Refused, match="process_reset is no longer proposed"):

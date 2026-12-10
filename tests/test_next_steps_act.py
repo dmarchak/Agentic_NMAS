@@ -97,7 +97,7 @@ OPENERS = {
     # A dry-run record's Was that right? (C2817, mock 2): its Right and Wrong… drawn in the
     # opened row (tests/test_heal_said.py renders it).
     "heal_mark": ("document.querySelector('.heal-mark button[hx-post]') && "
-                  "document.querySelector('.heal-mark-wrong summary')"),
+                  "document.querySelector('.heal-mark button[data-modal-open]')"),
     "heal_halt": ("document.querySelector('.heal-halt input[name=reason]') && "
                   "document.querySelector('.heal-halt button[hx-include]')"),
     # A lost telemetry stream's Re-subscribe… (C2838): its card drawn in place on the opened

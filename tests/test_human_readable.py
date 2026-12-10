@@ -514,7 +514,12 @@ def test_each_surface_is_drawn_with_the_heal_records(drawn):
     # The rows a person opens are drawn too: the proposal's card and the can't-fix's analysis.
     slots = [w for w, _b, _p in s["needs_attention"][1:]]
     assert f"/v2/network/Default/heal/proposal/{drawn[':proposal']['id']}" in slots
-    assert any(w.startswith("/v2/attention/heal-analysis/Default/hi-") for w in slots)
+    # Premise corrected (C3488, review item 1's rule: an incident's detail on its own page):
+    # a can't-fix whose incident has a page draws no analysis slot in its row; the row links
+    # its incident's page, which draws the analysis.
+    page = s["needs_attention"][0][1]
+    assert re.search(r'<a href="/v2/incident/hi-[0-9a-f]{12}\?list=Default" data-incident=', page)
+    assert not any(w.startswith("/v2/attention/heal-analysis/Default/hi-") for w in slots)
 
 
 def test_the_scan_finds_identifiers_on_every_surface(drawn):

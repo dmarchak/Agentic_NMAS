@@ -996,6 +996,29 @@ def _seeds(network: str, model: dict, subject: str) -> tuple:
     return sid, [sid], ""
 
 
+class NeighboursUnread(Exception):
+    """The network model, or a device's place in it, could not be read: its words say why."""
+
+
+def one_hop(network: str, device: str) -> list:
+    """The managed devices one hop from *device* in *network*'s model (its links and
+    adjacencies), by name, sorted; `NeighboursUnread` naming why when the model or the device
+    cannot be read. The one walk for "its neighbours": the AI troubleshooting scope's
+    (`fixit_reads.neighbours_of`, which takes the device alone instead of raising) and Seen
+    before's (C3070, which must say it could not read them). Outside peers and Mercury's host
+    are never devices of it."""
+    model, err = model_for(network)
+    if model is None:
+        raise NeighboursUnread(f"{network}'s network model could not be built: {err}")
+    _sid, seeds, err = _seeds(network, model, device)
+    if err:
+        raise NeighboursUnread(err)
+    reached = _walk(model, {}, seeds, 1)
+    names = {str((model["nodes"].get(n) or {}).get("name") or "")
+             for n, (hop, _via) in reached.items() if hop == 1 and n in model["nodes"]}
+    return sorted(n for n in names if n and n != device)
+
+
 def unread(why: str) -> dict:
     """An overlay that holds nothing, saying why (a pack built before overlays were captured,
     C1712): every item it would have overlaid says "could not read" with *why*."""

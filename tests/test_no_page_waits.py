@@ -40,10 +40,6 @@ import pytest
 #: row's part and Syslog by device's two (`LOGS_CONVERTED`); slice 3's first piece removed the
 #: header's badge, Devices' two and Neighbours (`HELD_CONVERTED`).
 NOT_YET_CONVERTED = {
-    # Slice 2 moved the builder's bounds and labels to the loki-labels reader; Ask's answer,
-    # in the same routes when the address carries ask=1, still reads Loki on the request.
-    "v2.history_ask_logs": "Loki for Ask's answer when the address asks (ask=1): a job, C3204",
-    "v2.history_ask_logs_region": "Loki for Ask's answer when the address asks: a job, C3204",
     # Slice 3: the rest. The page's header reads the drained reader (slice 3's first piece);
     # the tabs it draws inline still wait until each tab's own route is converted.
     "device_v2.device": ("the tabs it draws inline: Grafana (?tab=monitoring), NetBox "
@@ -111,6 +107,13 @@ PRESSES = {
                                      "live for the archive's value, its hash bound"),
     "v2.monitoring_recommended": ("Add to the N missing it…'s plan (C4471): `show file "
                                   "systems` read live on each device, its hash bound"),
+    # C3204: the logs builder's page asks Loki nothing (slice 2 moved its bounds and labels to
+    # the loki-labels reader; an address carrying ask=1 draws a slot that asks this region);
+    # the region asks Loki only for Ask's answer, a person's question: Ask, Older, Ask again,
+    # or the slot of a link that carries it, drawn in place, Ask busy on itself.
+    "v2.history_ask_logs_region": ("Ask's answer (ask=1), the person's question to Loki, "
+                                   "asked live in place while Ask is busy; its page waits on "
+                                   "nothing (C3204)"),
 }
 
 #: Needs attention's three routes, converted by slice 1: they read the background store. The

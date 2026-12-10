@@ -520,10 +520,17 @@ def _act(network: str, decision: dict, src, *, now: float, by: str, actor: str, 
            "sent": False, "records": {},
            "steps": [dict({"step": "take", "result": "ok", "words": taken or f"taken by {by}"},
                           **({"policy_by": policy_by} if policy_by else {}))]}
+    # C3125: the run's own list is what its card and the In progress list read while the
+    # heal's job runs it (`op_progress.attach`, as the act's `live_steps`); outside a job,
+    # nothing is kept.
+    from modules import op_progress, run_stepper
+    op_progress.attach(STEPS, out["steps"], run=str(decision.get("id") or ""),
+                       labels=run_stepper.labels_for(STEP_LABELS, device=device))
 
-    def note(step, result, words):
-        out["steps"].append({"step": step, "result": result, "words": redact_text(words),
-                             "at": _iso(src.clock())})
+    def note(step, result, words, **more):
+        out["steps"].append(dict({"step": step, "result": result, "words": redact_text(words),
+                                  "at": _iso(src.clock())}, **more))
+        op_progress.moved()
 
     def finish(outcome, words):
         out.update(outcome=outcome, words=words)
@@ -630,8 +637,10 @@ def _act(network: str, decision: dict, src, *, now: float, by: str, actor: str, 
                                             if got.get("answered") else "")
          + (f": {got.get('why')}" if outcome == "rejected" else ""))
     if outcome != "rejected":
+        # C3085: each poll of the session, under the step (`privileged.send_clear`'s polls).
         note("verify", "ok" if outcome == "cleared" else "failed",
-             f"{v}, after {got.get('waited_s')} s (bound {plan['bound_s']} s)")
+             f"{v}, after {got.get('waited_s')} s (bound {plan['bound_s']} s)",
+             **({"reads": list(got["polls"])} if got.get("polls") else {}))
     words = {"cleared": f"{device}'s BGP neighbour {plan['peer']} cleared ({plan['label']}); "
                         f"{v}; configuration unchanged",
              "not_back": f"{device}'s BGP neighbour {plan['peer']} cleared and not Established "
@@ -648,11 +657,13 @@ def _record(network: str, decision: dict, out: dict, *, by: str, now: float,
     """``record``: what the clear did, in the decisions store (no halt, whatever its end, since
     the operator's decision of 2026-11-17), its change record (H23), the step log (History) and
     the announcement."""
+    from modules import op_progress
     from modules.heal import change_record, decisions, steplog
 
     out["steps"].append({"step": "record", "result": "ok",
                          "words": OUTCOME_WORDS.get(out["outcome"], out["outcome"]),
                          "at": _iso(now)})
+    op_progress.moved()
     try:
         decisions.applied(network, decision["id"], out["outcome"], by=by, words=out["words"],
                           now=now)

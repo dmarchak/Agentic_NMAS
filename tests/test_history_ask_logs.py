@@ -295,10 +295,22 @@ def web(tmp_path, monkeypatch):
 
 
 def _page(web, **qs):
+    """The page at *qs*; with ask=1, the page and then the answer its slot loads, as a browser
+    does (C3204: the page asks Loki nothing; the slot asks the region, the Ask press's route),
+    the slot's loader replaced by the region it draws."""
     qs.setdefault("list", "Lab")
     r = web.get("/v2/history/query/ask/logs", query_string=qs)
     assert r.status_code == 200, r.status_code
-    return unescape(r.get_data(as_text=True))
+    html = unescape(r.get_data(as_text=True))
+    if qs.get("ask") != "1":
+        return html
+    slot = re.search(r'<div id="lq-answer" class="lq-answer" hx-get="([^"]+)" '
+                     r'hx-trigger="load" hx-target="#lq"', html)
+    assert slot, "an address that asks draws the answer's slot"
+    region = web.get(slot.group(1))
+    assert region.status_code == 200, region.status_code
+    start = html.index('<div id="lq" class="lq">')
+    return html[:start] + unescape(region.get_data(as_text=True))
 
 
 def _logs_asked(web):
@@ -485,6 +497,27 @@ class TestThePage:
         # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
         # Monitoring's tabs, Explore current, at the same address.
         assert 'aria-current="page">Explore</a>' in html
+
+    def test_an_address_that_asks_draws_the_page_without_asking_loki(self, web):
+        """C3204: a saved view, a count's drill-down or a copied link carrying ask=1 opened a
+        page that waited on Loki up to its query_timeout and 5 s. The page draws at once,
+        asking Loki nothing; its answer slot asks the region with the same address, Ask busy
+        on itself meanwhile, and the region (the Ask press) answers."""
+        qs = {"list": "Lab", "dev": "r1", "show": "lines", "ask": "1"}
+        r = web.get("/v2/history/query/ask/logs", query_string=qs)
+        html = unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and _logs_asked(web) == [], "the page asked Loki"
+        slot = re.search(r'<div id="lq-answer" class="lq-answer" hx-get="([^"]+)" '
+                         r'hx-trigger="load" hx-target="#lq" hx-swap="outerHTML" '
+                         r'hx-indicator="#lq-ask">', html)
+        assert slot and slot.group(1).startswith("/v2/history/query/ask/logs/region?"), html
+        assert "ask=1" in slot.group(1) and "dev=r1" in slot.group(1)
+        assert "Asking Loki…" in html and "answered in" not in html
+        region = unescape(web.get(slot.group(1)).get_data(as_text=True))
+        assert len(_logs_asked(web)) == 1 and "answered in" in region
+        assert 'hx-trigger="load"' not in region, "the region draws the answer, never a loader"
+        plain = _page(web, dev="r1", show="lines")
+        assert 'id="lq-answer"' not in plain and len(_logs_asked(web)) == 1
 
     def test_the_region_pushes_the_page_s_own_address(self, web):
         r = web.get("/v2/history/query/ask/logs/region",

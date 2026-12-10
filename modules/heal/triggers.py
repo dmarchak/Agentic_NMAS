@@ -594,8 +594,10 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
         at = (_epoch(inst.get("active_at")) or _epoch(inst.get("starts_at")) or now)
         on = f" on {iface}" if iface else ""
         silenced = " (silenced in Grafana)" if inst.get("silenced_by") else ""
+        # `alerted`: the device the alert fired on, whose interface `interface` is: a far
+        # end's trigger is judged on it (`act.judge`, C3130), never on the far end itself.
         base = {"kind": "alert", "epoch": at, "at": _iso(at), "source": store,
-                "rule": inst.get("rule") or "", "interface": iface}
+                "rule": inst.get("rule") or "", "interface": iface, "alerted": device}
         if placed_at:
             base["address"] = placed_at
         if inst.get("device_from") == "line":

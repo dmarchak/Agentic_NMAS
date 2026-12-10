@@ -675,6 +675,40 @@ class TestTheAct:
         assert run["actor"] == "op@example.invalid" and "under the policy fp-1" in run["reason"]
         assert run["before"] == down(), "the session before kept in the record"
 
+    def test_the_verifys_polls_are_listed_under_its_step(self, stores, measured):
+        """C3085: each read of the session after the clear is kept under the verify step,
+        in order, the last the one that passed; none is a Show commands run."""
+        src = auto(Conn([down(), down(state="Connect"), back()]))
+        out = S().apply(NET, taken(src), sources=src)
+        assert out["outcome"] == "cleared", out["steps"]
+        (verify,) = [s for s in out["steps"] if s["step"] == "verify"]
+        polls = verify["reads"]
+        assert [p["result"] for p in polls] == ["fail", "pass"], polls
+        assert "Connect" in polls[0]["words"] and "Established" in polls[-1]["words"]
+        assert all(p["read_id"] == "" and p["device"] == "r4" for p in polls)
+
+    def test_its_own_steps_draw_the_live_stepper_while_it_runs(self, stores, measured,
+                                                               monkeypatch):
+        """C3125: the clear's own list is attached to its job (`op_progress.attach`, its
+        declared steps and short labels for the device), and the card is told at every step
+        it writes."""
+        attached, told = [], []
+        monkeypatch.setattr("modules.op_progress.attach",
+                            lambda declared, steps, **kw: attached.append(
+                                (declared, steps, kw)) or True)
+        monkeypatch.setattr("modules.op_progress.moved",
+                            lambda op_id=None: told.append(
+                                attached[-1][1][-1]["step"] if attached else None))
+        src = auto(Conn([down(), down(state="Connect"), back()]))
+        d = taken(src)
+        out = S().apply(NET, d, sources=src)
+        assert out["outcome"] == "cleared", out["steps"]
+        ((declared, steps, kw),) = attached
+        assert declared == S().STEPS and kw["run"] == d["id"]
+        assert kw["labels"]["take"] == S().STEP_LABELS["take"]
+        assert [s["step"] for s in steps] == [s["step"] for s in out["steps"]]
+        assert told == [s["step"] for s in out["steps"]][1:], "told at every step after take"
+
     def test_its_rows_name_the_setter_by_display_name_and_keep_the_identity_beside(
             self, stores, measured):
         """Board E2a: the clear's words name the policy's setter by display name (the part of

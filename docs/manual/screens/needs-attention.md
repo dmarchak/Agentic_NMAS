@@ -311,7 +311,9 @@ credential health). When the cause was fixed outside {{product}} (a workflow re-
 NetBox back up), the row would stand until the check's next run. Open the item: the
 last line of its summary says when its reading was taken ("read 40 min ago"), and **Run the
 check again** sits at that line's right. The button never moves: whatever a press says is drawn
-below it, and it is as wide while **Checking…** as before. An item that a fresh reading cannot
+below it, and it is as wide while **Checking…** as before. An item saying a check **could not be
+read** (Grafana's alerts, say, when Grafana was not answering) offers it too: it asks that same
+check again, and another network's Grafana is asked as its own. An item that a fresh reading cannot
 clear (it leaves only by time or by your acknowledgement, such as a span self-healing could not
 scan) has no **Run the check again**: it would do nothing to the item.
 
@@ -712,10 +714,12 @@ hiding nothing now").
 ## Acknowledging an event {#acknowledging}
 
 An unplanned restart, or a line authorised again and again, is something that happened, and
-nothing will make it resolve. When you have looked into it, press **Acknowledge…** on the row,
-say in a few words why it needs nothing more (what you found, or why it was expected), and
-press **Acknowledge**. The reason is required (at least three words); it is recorded with your
-name, how your identity was established and the time, and the row leaves the page.
+nothing will make it resolve. When you have looked into it, press **Acknowledge…** on the row:
+a box opens over the page beside it. Say in a few words why it needs nothing more (what you
+found, or why it was expected), and press **Acknowledge**, or **Cancel** (or Escape) to leave
+it. The reason is required (at least three words); a refusal is said in the box with what you
+typed. Recorded with your name, how your identity was established and the time, the box closes,
+the row says "Acknowledged." and leaves the page.
 
 **What counts as authorised again.** The row counts, from the receipts, each change that sent
 the line to the device. A command plan's run (a saved fix, a built-in recovery such as the

@@ -37,8 +37,8 @@ naming why.
 
 The page is named **Activity** in the sidebar and its heading. It opens on **Last 14 days**: a
 bar for each day in your time zone, today last, its height the records the timeline holds for
-that day and, red at its foot, the part that went wrong (a deploy that rolled back, a restart
-that crashed, a heal that failed or was interrupted: the same rule that draws a row's kind red
+that day and, red at its foot, the part that went wrong (a deploy that rolled back, or that
+landed and whose verify did not pass, a restart that crashed, a heal that failed or was interrupted: the same rule that draws a row's kind red
 below). The bars count every kind, device and person; the filters narrow the list, not the
 bars. Hover a bar, or tab to it, for its day and counts. A bar opens the list at the end of its
 day, keeping the filters (the same as **Jump to** that day), and stays marked while the list
@@ -241,7 +241,10 @@ however old, with **Every AI call** and **Every record** beside it.
 
 **From an AI call to the device, both ways.** A change drafted in words and committed (Change
 it in words) is an intent change whose row links **Open the AI call that drafted it**; the
-call's row says it was committed. A deploy's row names the intent it deployed and links **Open
+call's row says it was committed. A deploy's row says how its verify ended, beside the lines
+it sent: verified, NOT verified (marked on the row and drawn red, each cause under Details), or
+verify not run and why; a run that sent nothing has no verify to say. A deploy's row names the
+intent it deployed and links **Open
 the intent change it deployed**, and an intent change's row links **Open its deploys**. Both
 open `?commit=<sha>`: that commit's row and every deploy that sent it, among the newest rows
 of each record, said as such. A deploy recorded before Mercury recorded this says "not
@@ -368,7 +371,8 @@ described below: the metrics builder (Metrics, Builder) and the logs builder (Lo
 A builder opened from here starts afresh: it does not read the query in the box back.
 
 **Saved views.** **Save this view…**, beside Copy the link on any answer (Syslog by device
-included), asks a title (at most 80 characters) and saves the question as you asked it (the question, its device and
+included), asks a title (at most 80 characters) in a box that opens over the page beside it,
+so nothing on the page moves, and saves the question as you asked it (the question, its device and
 interface, its range, your own query) for everyone on this network, with your name and the
 time. The Query tab lists them under **Saved by your team**, pinned first, then the newest:
 each opens its question as saved. **Pin** brings a view to the front for everyone and
@@ -384,7 +388,9 @@ Ask a question of the network's logs by choosing, not by writing LogQL. **Source
 between Metrics and Logs and **Mode** between Builder and Code (Code is the box where a query is
 written by hand; **Edit as code** hands it the query the builder formed). Each choice is in the
 address, so **Copy the link** carries the whole question, and **Save this view…** saves it for
-the network like any other view.
+the network like any other view. A link or a saved view that carries the answer opens with the
+builder drawn at once and **Asking Loki…** where the answer goes, **Ask** busy, until Loki
+answers; the page itself never waits on Loki.
 
 The rows run in the order a question depends on them: the scope first (**Range**, then
 **Kind**, then **Devices**), then the choices read over that scope (**Severity**,

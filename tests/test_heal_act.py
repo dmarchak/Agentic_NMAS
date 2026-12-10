@@ -639,6 +639,36 @@ class TestTheSymptom:
         assert "3 reads of" in reads.reads_words(got) and "about 30 s apart" in \
             reads.reads_words(got)
 
+    def test_each_read_is_listed_under_the_running_step_as_it_is_made(self, monkeypatch):
+        """C3086: while the act's symptom step runs (`live_steps`' `begin`), each read is
+        listed under it at once and the card told, so the stepper draws the reads so far, not
+        only once the step ends; the step's end keeps them all, and a read outside a running
+        step goes nowhere but its answer."""
+        told = []
+        monkeypatch.setattr("modules.op_progress.attach", lambda *a, **k: False)
+        monkeypatch.setattr("modules.op_progress.moved", lambda op_id=None: told.append(
+            [r["result"] for r in (steps[-1].get("reads") or [])]))
+        steps = []
+        step, begin = A.live_steps(steps, A.STEPS, "run-1", A.STEP_LABELS, "edge-b")
+        clock = {"t": 1000.0}
+        docs = [_adj_doc(900, self.DOWN4), _adj_doc(1010, self.DOWN4), _adj_doc(1040)]
+        begin("symptom", "reading the symptom again", wait_s=150, bound=True)
+        got = A.read_symptom("Default", "edge-b", [ADJ], since=1000,
+                             clock=lambda: clock["t"],
+                             sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
+                             read=lambda store: {"state": "ok", "doc": docs.pop(0)},
+                             request=lambda store: True)
+        assert told == [[], ["unreadable"], ["unreadable", "fail"],
+                        ["unreadable", "fail", "pass"]], "told at begin and at every read"
+        step("symptom", got["state"], got["words"], reads=list(got["reads"]))
+        assert [r["result"] for r in steps[-1]["reads"]] == ["unreadable", "fail", "pass"]
+        assert A._running_step() is None, "no step runs once it ended"
+        docs[:] = [_adj_doc(1040)]
+        again = A.read_symptom("Default", "edge-b", [ADJ], since=1000, clock=lambda: 2000.0,
+                               read=lambda store: {"state": "ok", "doc": docs.pop(0)},
+                               request=lambda store: True)
+        assert again["state"] == "gone" and len(steps[-1]["reads"]) == 3
+
     def test_still_down_at_the_bound_is_present(self):
         clock = {"t": 1000.0}
         got = A.read_symptom("Default", "edge-b", [ADJ], since=1000,
@@ -808,6 +838,31 @@ class TestTheJudge:
         assert t["interface"] == mine and elsewhere not in ("", mine)
         assert A.judge(t, doc, "Lab", "s1", since=1000) == "present"
         assert A.judge(dict(t, interface=elsewhere), doc, "Lab", "s1", since=1000) == "gone"
+
+    def test_a_far_ends_trigger_is_judged_on_the_device_the_alert_fired_on(self):
+        """C3130: a far end's trigger carries the near end's rule and interface. Judged on the
+        far end, it read "gone" while the alert still fired, so a far end promoted to its
+        incident's device could be verified healed. It is judged on the device the alert fired
+        on (``alerted``; a trigger kept before the field, by its key and its one related
+        device): present while the alert fires, gone once it resolves, and the near end's own
+        trigger as before."""
+        view = GR.load("rules_view")
+        alerts = GR.rule(view, "Interface error rate elevated")["alerts"]
+        alerts[0]["state"] = "Alerting"
+        doc = _alerts_doc(1010, view)
+        (inst,) = doc["last_good"]["value"]["instances"]
+        near = _alert_trigger(inst)
+        far = dict(near, key="alert:1:edge9", related=["s1"], alerted="s1",
+                   words="the alert fired on s1; edge9 is the far end committed intent names")
+        kept_before = {k: v for k, v in far.items() if k != "alerted"}
+        quiet = _alerts_doc(1010)
+        for t in (far, kept_before):
+            assert A.judge(t, doc, "Lab", "edge9", since=1000) == "present", t
+            assert A.judge(t, quiet, "Lab", "edge9", since=1000) == "gone", t
+        assert A.judge(dict(near, related=["edge9"], alerted="s1"), doc, "Lab", "s1",
+                       since=1000) == "present"
+        assert A.alerted_on(dict(near, related=["edge9"]), "s1") == "s1", \
+            "a near end's own trigger relating its far end is judged on itself"
 
     def test_an_alert_the_alertmanager_names_no_rule_for_is_its_own_triggers(self):
         """Edit: an Alertmanager entry carrying a real `Device unreachable (SNMP)` instance's

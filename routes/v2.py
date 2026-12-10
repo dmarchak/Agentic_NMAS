@@ -1365,8 +1365,29 @@ def _words_model(q: dict) -> None:
 @bp.route("/history/query/ask/logs", methods=["GET"])
 def history_ask_logs():
     """History › Query › Ask your own, logs (board F3): the builder, the query as the choices
-    form it, and the answer once asked. A read."""
-    return _page("v2/history_ask_logs.html", active_nav="history", **_ask_logs_ctx())
+    form it, and the answer once asked. A read.
+
+    The page never waits on Loki (C3204): an address carrying ask=1 (a saved view, a count's
+    drill-down, a copied link) draws the builder at once from the loki-labels reader, and its
+    answer slot asks the region with the same address, the Ask press's own route, drawn in
+    place while Ask is busy on itself."""
+    from urllib.parse import urlencode
+
+    from flask import url_for
+
+    from modules import history_logq
+    from modules.nsot import listref
+    from routes.list_param import named_list
+
+    args = [(k, v) for k, v in request.args.items(multi=True)]
+    pending = ""
+    if request.args.get("ask") == "1":
+        pending = url_for("v2.history_ask_logs_region") + "?" + urlencode(args)
+        args = [(k, v) for k, v in args if k != "ask"]
+    from werkzeug.datastructures import MultiDict
+    q = history_logq.view(named_list(request) or listref.active().name, MultiDict(args))
+    q["answer_pending"] = pending
+    return _page("v2/history_ask_logs.html", active_nav="history", **_ask_logs_ctx(q))
 
 
 @bp.route("/history/query/ask/logs/region", methods=["GET"])
@@ -1564,8 +1585,8 @@ def history_view_remove_form():
 
 @bp.route("/history/query/views/save", methods=["GET"])
 def history_view_save_form():
-    """Save this view…: a title asked, in place; nothing written. The form carries the page's
-    network, so the save lands on it (C838)."""
+    """Save this view…'s link without a script: the title asked, the modal drawn to open again;
+    nothing written. The form carries the page's network, so the save lands on it (C838)."""
     from modules.nsot import listref
     from routes.list_param import named_list
 
@@ -1592,7 +1613,7 @@ def history_view_save():
         return _save_slot(400, state="form", address=where, refused=got["error"],
                           title=request.form.get("title", ""), list_name=name)
     return _save_slot(state="saved", view=got["view"], record_error=got["record_error"],
-                      list_name=name)
+                      address=where, list_name=name)
 
 
 @bp.route("/history/query/views/<view_id>/pin", methods=["POST"])

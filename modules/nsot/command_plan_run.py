@@ -60,6 +60,11 @@ log = logging.getLogger(__name__)
 #: this, and the hold's operation is its words.
 KIND = "command_plan"
 OPERATION = "reviewed commands"
+#: How long an Automatic fix's run waits for its device while another operation holds it
+#: (`act.hold_device`): under the fire's own wait for this job (`saved_plans._run_as_job`,
+#: 900 s; the review of round 2): past it the fire would record a run that may still send, and
+#: a later trigger could fire a second, so the wait ends first, nothing sent, said.
+RUN_HOLD_BOUND_S = 840
 RECORD = "privileged"
 ANNOUNCER = "privileged"
 ANNOUNCE_KEYS = ("privileged",)
@@ -1330,36 +1335,22 @@ def run(network: str, key: str, values: dict, *, actor: str, actor_verified: str
     from modules.pipeline import lap
     lap(rec["laps"], "approve")
     dev = p["device_row"]
+    waited_hold = False
     if authority is not None:
         # An Automatic fix waits for another operation's hold on its device (the operator,
         # 2026-11-17, round 2: one operation per device is a wait, never a refusal), asking
-        # Stop everywhere and Off at each poll, as the heal's act does (`act.hold_device`).
-        from modules.heal.act import HOLD_POLL_S, stopped_now
-        # Bounded under the fire's own wait for this job (`saved_plans._run_as_job`, 900 s; the
-        # review of round 2): past it the fire would record a run that may still send, and a
-        # later trigger could fire a second; so the wait ends first, nothing sent, said.
-        waited_since = time.monotonic()
-        while True:
-            if time.monotonic() - waited_since > 840:
-                why = (f"{device} stayed held by another operation for 840 s while the run "
-                       "waited (under the fire's 900 s). Nothing was sent")
-                _step(rec, "hold", "refused", why)
-                return _finish(network, rec, "refused", why, t)
-            try:
-                busy = device_ops.holder(network, device)
-            except Exception as exc:                  # noqa: BLE001 (the hold below says it)
-                log.info("command plan: who holds %s could not be read: %s", device, exc)
-                busy = None
-            if not busy:
-                break
-            stopped = stopped_now(network)
-            if stopped:
-                why = (f"{stopped} while the run waited for {device}, held by "
-                       f"{busy.get('operation') or 'another operation'}. Nothing was sent")
-                _step(rec, "hold", "refused", why)
-                return _finish(network, rec, "refused", why, t)
-            time.sleep(HOLD_POLL_S)
-        # Judged again once the device is free (the correctness review's G2-H1, 2026-11-18): a
+        # Stop everywhere and Off at each poll: the heal act's one wait (`act.hold_device`,
+        # C3915), which HOLDS the device once free, so nothing can take it between the wait
+        # and the run's own hold below (re-entrant, this thread's).
+        from modules.heal.act import hold_device, stopped_now
+        busy = hold_device(network, device, dev.get("ip", ""), actor, p["title"], op=OPERATION,
+                           bound_s=RUN_HOLD_BOUND_S, waiter="the run",
+                           clock=time.monotonic, sleep=time.sleep)
+        if busy:
+            _step(rec, "hold", "refused", busy)
+            return _finish(network, rec, "refused", busy, t)
+        waited_hold = True
+        # Judged again once the device is held (the correctness review's G2-H1, 2026-11-18): a
         # person's window, a Delete… of the fix or an Off may have landed during the wait, and
         # the judgement the fire made before it no longer stands. The same three the fire asks:
         # the fix's own approval (`saved_plans.authority_refusal`), the heal's guards for the
@@ -1379,7 +1370,8 @@ def run(network: str, key: str, values: dict, *, actor: str, actor_verified: str
             # (the independent review of this re-judgement, 2026-11-18).
             again = f"its stops could not be judged again ({type(exc).__name__}: {exc})"
         if again:
-            why = f"{again}, judged again once {device} was free. Nothing was sent"
+            device_ops.release(network, device)
+            why = f"{again}, judged again once {device} was held. Nothing was sent"
             _step(rec, "hold", "refused", why)
             return _finish(network, rec, "refused", why, t)
     check_run = CheckRun(network, device, dev, p["derived"], incident, src)
@@ -1413,6 +1405,9 @@ def run(network: str, key: str, values: dict, *, actor: str, actor_verified: str
         log.exception("command plan: %s on %s failed", key, device)
         return _finish(network, rec, "failed" if rec["config_change"] else "refused",
                        f"{type(exc).__name__}: {exc}", t)
+    finally:
+        if waited_hold:                               # the wait's hold, held under the run's
+            device_ops.release(network, device)
     outcome, words = _outcome(ctx, rec)
     if rec.get("not_needed") and outcome == "refused" and not ctx.push_results:
         # Its precondition said there is nothing to do (`NOT_NEEDED`): the run passes, said.

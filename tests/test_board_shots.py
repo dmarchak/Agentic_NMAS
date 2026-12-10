@@ -4414,9 +4414,11 @@ def test_heal_mark(tmp_path, monkeypatch):
     def wrong(b):
         b.js("document.querySelector('details.tl-row[data-kind=heal]').open = true; return 1")
         b.wait_for(f"return !!document.querySelector('{card}')")
-        b.js(f"document.querySelector('{card} details.heal-mark-wrong').open = true; "
+        # Wrong…'s modal (C3545), opened by its button, the reason typed in it.
+        b.js(f"document.querySelector('{card} button.heal-mark-wrong').click(); "
              f"document.querySelector('{card} input[name=why]').value = "
              "'the route was a planned change'; return 1")
+        b.wait_for(f"return document.querySelector('{card} dialog.modal').open")
 
     import app as A
     with browser.Served(A.app) as served:

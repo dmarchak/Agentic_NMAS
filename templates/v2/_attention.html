@@ -1,5 +1,6 @@
 {%- from "v2/_macros.html" import icon, stamp, how, badge, clock, heal_cause, run_href -%}
 {%- from "v2/_attention_recheck.html" import recheck -%}
+{%- from "v2/_modal.html" import modal -%}
 {#- Needs attention's list: attention.needs_attention(), masked (routes/v2._attention).
     Re-fetched when any reader it draws from announces (nmas_v2.js relays each key).
     Board NA-R (PHASE8_PLAN 20.6, approved 2026-11-01): one collapsible section per severity,
@@ -92,27 +93,29 @@
     `data-editing="false"` and holds nothing, so the redraw that removes an acknowledged
     row happens (the operator, 2026-10-19: four rows sat on "Acknowledging…" for minutes,
     the redraw held by the sent reason). Cancel only on an open, unsent form. -#}
+{#- C3545: the reason is asked in a modal anchored to Acknowledge… (`_modal.html`, the
+    operator's rule of 2026-11-12); a refusal is said inside it, the reason kept; once recorded
+    the modal closes and "Acknowledged." is said in the button's place, so the held redraw that
+    removes the row happens (the component, static/js/nmas_v2.js `acknowledge`). -#}
 {%- macro ack_form(r) -%}
       <div class="att-ack" x-data="acknowledge" data-url="{{ url_for('attention.acknowledge') }}" data-row="{{ r.id }}" data-event="{{ r.event }}" x-bind:data-editing="editing">
-        <button type="button" class="btn btn-small btn-outline" id="att-ack-{{ r.id }}" x-show="closed" x-on:click="open">Acknowledge…</button>
-        <span class="att-ack-form" x-show="isOpen" x-cloak>
-          <label class="sr-only" for="ack-{{ r.id }}">Why this needs nothing more</label>
+        <button type="button" class="btn btn-small btn-outline" id="att-ack-{{ r.id }}" data-modal-open="att-ackm-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-ackm-{{ r.id }}" x-show="offered">Acknowledge…</button>
+        <span class="att-ack-note" x-show="note" x-text="note" role="status" x-cloak></span>
+        {%- call modal('att-ackm-' ~ r.id, 'Acknowledge') %}
+        <span class="att-ack-form">
           {%- if r.dispositions %}
-          <label class="sr-only" for="ackd-{{ r.id }}">What it was</label>
-          <select id="ackd-{{ r.id }}" name="disposition">{% for value, words in r.dispositions %}<option value="{{ value }}">{{ words }}</option>{% endfor %}</select>
+          <label class="heal-field" for="ackd-{{ r.id }}">What it was<select id="ackd-{{ r.id }}" name="disposition">{% for value, words in r.dispositions %}<option value="{{ value }}">{{ words }}</option>{% endfor %}</select></label>
           {%- endif %}
           {#- C2316: a band row's acknowledgement covers what came before it and the cycle then
               under way; a planned quiet period names its hours, its expiry drawn. -#}
           {%- if 'events' in (r.operands or {}) %}
-          <label class="sr-only" for="ackh-{{ r.id }}">How long it covers</label>
-          <select id="ackh-{{ r.id }}" name="hours"><option value="">Until something new happens</option>{% for h in (1, 2, 4, 8, 24) %}<option value="{{ h }}">A planned quiet period: {{ h }} hour{{ '' if h == 1 else 's' }}</option>{% endfor %}</select>
+          <label class="heal-field" for="ackh-{{ r.id }}">How long it covers<select id="ackh-{{ r.id }}" name="hours"><option value="">Until something new happens</option>{% for h in (1, 2, 4, 8, 24) %}<option value="{{ h }}">A planned quiet period: {{ h }} hour{{ '' if h == 1 else 's' }}</option>{% endfor %}</select></label>
           {%- endif %}
-          <input id="ack-{{ r.id }}" name="why" type="text" autocomplete="off" placeholder="{{ r.ack_placeholder or 'Why this needs nothing more (recorded with your name)' }}">
-          <button type="button" class="btn btn-small" data-op="needs-attention" x-on:click="send" x-bind:disabled="busy" x-text="label">Acknowledge</button>{{ how('needs-attention', 'acknowledging', compact=True, op='acknowledging') }}
-          <button type="button" class="btn btn-small btn-outline" x-show="cancellable" x-on:click="cancel">Cancel</button>
+          <label class="heal-field" for="ack-{{ r.id }}">Why this needs nothing more<input id="ack-{{ r.id }}" name="why" type="text" autocomplete="off" placeholder="{{ r.ack_placeholder or 'Why this needs nothing more (recorded with your name)' }}" data-modal-focus></label>
+          <span class="refusal" x-show="said" x-text="said" x-cloak></span>
+          <span class="modal-actions"><button type="button" class="btn btn-small btn-primary" data-op="needs-attention" x-on:click="send" x-bind:disabled="busy" x-text="label">Acknowledge</button>{{ how('needs-attention', 'acknowledging', op='acknowledging') }} <button type="button" class="btn btn-small" data-modal-close x-show="cancellable">Cancel</button></span>
         </span>
-        <span class="refusal" x-show="said" x-text="said" x-cloak></span>
-        <span class="att-ack-note" x-show="note" x-text="note" role="status" x-cloak></span>
+        {%- endcall %}
       </div>
 {%- endmacro -%}
 {#- C3166: the value the background store holds (`attention_store.read`), never computed for this
@@ -436,11 +439,17 @@
           the decision's facts and the steps Mercury took are that page's (What's wrong, What
           Mercury has done), so they are not drawn here. -#}
       {%- set own_why = (r.heal_cause or r.steps_taken) and not r.incident_page %}
-      {%- if fx or r.packs or own_why or r.heal_diagnosis or r.heal_analysis or ops.members or r.attached or record_keys %}
+      {#- C3488: the lost stream's facts, Mercury's diagnosis and the AI analysis are the
+          incident page's too (What's wrong, Seen before, What Mercury has done, Fixing it),
+          so a row with a page of its own draws none of them here. -#}
+      {%- set own_fx = fx if not r.incident_page else none %}
+      {%- set own_diag = r.heal_diagnosis if not r.incident_page else none %}
+      {%- set own_analysis = r.heal_analysis if not r.incident_page else none %}
+      {%- if fx or r.packs or own_why or own_diag or own_analysis or ops.members or r.attached or record_keys %}
       <details class="att-more" data-keep="att-more-{{ r.id }}">
       <summary>Details</summary>
       <div class="att-det">
-      {%- if fx %}
+      {%- if own_fx %}
       <div class="att-fix">
         {#- C2970: a lost stream is a warning while its device answers. Whether it does is
             the reachability reader's stored value (attention.device_answers), said here;
@@ -493,7 +502,7 @@
           the incident, read-only and deterministic, after Mercury's facts and before the AI
           analysis; an Alert incident's runs by itself before its notice, a Never incident's
           only by Diagnose…. -#}
-      {%- if r.heal_diagnosis %}
+      {%- if own_diag %}
       {%- set hd = r.heal_diagnosis %}
       <div class="att-why heal-diag">
         <h3>Mercury's diagnosis</h3>
@@ -524,7 +533,7 @@
       {%- endif %}
       {#- Board H, H8: a can't-fix's AI analysis, after Mercury's facts, read from what it kept
           when the item opens (never a call), advisory. -#}
-      {%- if r.heal_analysis %}
+      {%- if own_analysis %}
       <div class="att-why">
         <h3>AI analysis</h3>
         <div hx-get="{{ url_for('v2.attention_heal_analysis', network=r.heal_analysis.network, incident_id=r.heal_analysis.incident) }}" hx-trigger="toggle once from:closest details.att" hx-swap="innerHTML"><p class="small muted">Drawn when this item is open: the analysis kept with the incident, advisory.</p></div>

@@ -16,11 +16,12 @@ import pytest
 from tests.test_device_v2 import _get, _text, lab  # noqa: F401 (the fixture)
 
 
-def _receipt(outcome="deployed", at=None, reason=""):
+def _receipt(outcome="deployed", at=None, reason="", **more):
     from modules.nsot import receipts
     row = {"id": "r1", "at": at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 5)),
            "action": "deploy", "device": "r3", "actor": "operator@example.com",
-           "outcome": outcome, "program_lines": 3, "reason": reason, "golden_commit": "abc1234def"}
+           "outcome": outcome, "program_lines": 3, "reason": reason, "golden_commit": "abc1234def",
+           **more}
     assert receipts.write("Lab", [row])["ok"]
 
 
@@ -95,6 +96,42 @@ class TestTheTimeline:
         assert whats[:3] == ["Deployed: deployed", "Intent committed (extraction)",
                              "Saved config recorded (capture)"]
         assert "3 line(s) sent" in _text(html) and "abc1234def" in html
+
+    def test_a_deploy_whose_verify_did_not_pass_says_so_and_is_drawn_failed(self, lab):
+        """C1661: a deploy that landed and whose verify did not pass read "Deployed: deployed"
+        like one that passed; its row now says NOT verified on its line, is drawn failed, and
+        its record names each cause from the receipt's own decision."""
+        from modules.nsot import receipts
+        _receipt(checks={"ran": True, "ok": False,
+                         "issues": ["GigabitEthernet2 went down, which the program did not shut"]})
+        before = receipts.read("Lab", "r3")["rows"]
+        _r, html = _get(lab, "/v2/device/r3/history")
+        text = _text(html)
+        assert "3 line(s) sent; NOT verified" in text and "· NOT verified" in text, text
+        assert re.search(r'badge-danger[^>]*>[^<]*receipt', html)
+        # Each cause drawn is the one the receipt keeps, read from its store.
+        kept = receipts.read("Lab", "r3")["rows"]
+        drawn = re.search(r"Verify did NOT pass: (.+?) shut", text).group(1) + " shut"
+        assert drawn == "; ".join(kept[0]["checks"]["issues"]), (drawn, kept)
+        # Drawing it judged the receipt and wrote nothing back (a read writes nothing).
+        assert kept == before
+
+    @pytest.mark.parametrize("row, short, full", [
+        ({"outcome": "deployed", "checks": {"ran": True, "ok": True}}, "verified",
+         "Verify passed"),
+        ({"outcome": "deployed", "checks": {"ran": True, "ok": False}}, "NOT verified",
+         "Verify did NOT pass: its receipt records no cause for it"),
+        ({"outcome": "failed", "stage": "deploy"}, "verify not run",
+         "Verify not run: the run ended at its Send step"),
+        ({"outcome": "deployed"}, "verify not run",
+         "Verify not run: its receipt records no verify"),
+        ({"outcome": "refused", "stage": "config_diff"}, "", ""),
+    ], ids=["passed", "not-passed", "stopped-at-a-stage", "no-record", "nothing-sent"])
+    def test_every_deploy_row_says_verified_not_verified_or_not_run_and_why(self, row, short,
+                                                                            full):
+        from modules.history_sources import _verify_words
+        got = _verify_words({"action": "deploy", **row})
+        assert (got["short"], got["full"]) == (short, full), got
 
     def test_a_failed_deploy_is_drawn_as_one(self, lab):
         _receipt(outcome="rolled_back", reason="verify failed: OSPF neighbour lost")

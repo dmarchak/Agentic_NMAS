@@ -83,7 +83,7 @@ class TestTheWaitedHold:
 
     @pytest.mark.parametrize("press, said", [
         (_stop_everywhere, "self-healing is stopped everywhere"),
-        (_off, "self-healing is no longer in Auto")])
+        (_off, "only AUTO sends a heal")])
     def test_a_stop_during_the_wait_ends_it_nothing_sent(self, lab, busy, press, said):
         d = decided(RUNNING)
         busy.update(n=50, during=lambda n: press() if n == 1 else None)

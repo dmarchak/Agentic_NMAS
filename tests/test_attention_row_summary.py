@@ -116,7 +116,8 @@ def test_an_opened_row_is_a_summary_in_a_real_browser(client, monkeypatch, world
     """Each planted heal row, opened by its line at 1280 px: a summary within the limits, Open
     the incident its first link where it has a page (none for a halt), every disclosure
     closed and no card drawn; the facts and the steps not on the row. Then pressed: Details
-    shows a can't-fix's diagnosis and AI analysis, Details for the record its operands, Review
+    shows a can't-fix's diagnosis and AI analysis where it has no incident page (C3488), For
+    the record its operands, Review
     the fix… the proposal's card, and Open the incident the incident's own page, which holds
     the facts and the steps."""
     from tests import browser
@@ -178,8 +179,13 @@ def test_an_opened_row_is_a_summary_in_a_real_browser(client, monkeypatch, world
                     assert b.js(HEADS, more, "h3") == []
                     b.click(f"{more} > summary")
                     b.wait_for("return document.querySelector(arguments[0]).open", 10, more)
-                    assert b.js(HEADS, more, "h3") == ["Mercury's diagnosis", "AI analysis",
-                                                       "For the record"]
+                    # Premise corrected (C3488, review item 1's rule: an incident's detail on
+                    # its own page): a row with a page of its own leaves the diagnosis and the
+                    # AI analysis to the page (Mercury's diagnosis, Fixing it); a row with no
+                    # page keeps them here.
+                    assert b.js(HEADS, more, "h3") == (
+                        ["For the record"] if page else
+                        ["Mercury's diagnosis", "AI analysis", "For the record"])
                     assert b.js("return document.querySelector(arguments[0])"
                                 ".querySelectorAll('details').length", more) == 0
                 # For the record: closed, it shows nothing; opened, every operand of the row.
@@ -316,6 +322,22 @@ class Body(HTMLParser):
     @property
     def under(self):
         return " ".join(" ".join(self.hidden).split())
+
+
+def test_a_row_with_an_incident_page_leaves_the_streams_facts_to_it(stream_world,  # noqa: F811
+                                                                     loki):  # noqa: F811
+    """C3488: whether the device answers, what Mercury cannot see, Seen before and Mercury's
+    diagnosis are drawn on an incident's page (What's wrong, Seen before), so the same row
+    drawn with a page of its own carries none of them under Details; without one, it does."""
+    SBT.past_loss()
+    (row,) = SBT.rows_of(SBT.lost())
+    assert row.get("fix"), "the planted row carries the stream's facts"
+    alone = SBT.drawn([row])
+    paged = SBT.drawn([dict(row, incident_page={"id": "inc-1", "list": NET})])
+    # The Details' own parts (the row's summary has an `att-fix` lead of its own, kept).
+    for part in ('class="fix-seen', 'class="fix-diag"'):
+        assert part in alone, f"{part}: a row with no page keeps it"
+        assert part not in paged, f"{part}: drawn on the row and on its incident's page"
 
 
 def test_a_lost_stream_keeps_its_action_and_everything_else_under_details(stream_world,  # noqa: F811

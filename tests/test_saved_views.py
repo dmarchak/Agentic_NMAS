@@ -167,6 +167,37 @@ class TestTheRoutes:
         ask = web["client"].get("/v2/history/query/metric/ask").get_data(as_text=True)
         assert "Save this view…" not in ask, "nothing asked, nothing to save"
 
+    def test_the_title_is_asked_in_a_modal_and_every_answer_drawn_inside_it(self, web,
+                                                                             monkeypatch):
+        """C3482: the slot holds only Save this view…, which opens the title in a modal
+        anchored to it; a save and a refusal draw their answer inside the modal, drawn to open
+        again, never beside the button, so nothing in the title bar moves."""
+        _metric(monkeypatch)
+        c = web["client"]
+        html = c.get("/v2/history/query/metric/errors?d=s3&list=Lab").get_data(as_text=True)
+        slot = _slot(html)
+        outside, dlg = _parts(slot)
+        assert re.search(r'<a class="btn" href="/v2/history/query/views/save\?[^"]+" '
+                         r'data-modal-open="hq-save-dlg" aria-haspopup="dialog" '
+                         r'aria-controls="hq-save-dlg">Save this view…</a>', outside), outside
+        assert 'name="title"' not in outside and "data-modal-reopen" not in dlg
+        assert 'name="title"' in dlg and 'name="list" value="Lab"' in dlg
+        where = re.search(r'name="address" value="([^"]+)"', dlg).group(1).replace("&amp;", "&")
+        for data, status, said in (
+                ({"list": "Lab", "address": "/v2/devices", "title": "x"}, 400,
+                 "Not saved: /v2/devices is not a History › Query question"),
+                ({"list": "Lab", "address": where, "title": "s3 discards"}, 200,
+                 "Saved as &ldquo;s3 discards&rdquo;")):
+            r = c.post("/v2/history/query/views", data=data)
+            outside, dlg = _parts(r.get_data(as_text=True))
+            assert r.status_code == status, said
+            assert said in dlg and said not in outside, said
+            assert "data-modal-reopen" in dlg and ">Save this view…</a>" in outside, said
+            assert re.sub(r"<[^>]+>|\s", "", outside) == "Savethisview…", \
+                f"the slot draws more than its button beside the title: {outside}"
+        assert 'name="address" value="' + where.replace("&", "&amp;") + '"' in dlg, \
+            "after a save the modal no longer carries the page's address to save again"
+
     def test_history_lists_each_act(self, web, monkeypatch):
         from types import SimpleNamespace
         from modules import history_sources as HS
@@ -178,6 +209,74 @@ class TestTheRoutes:
         got = HS.saved_views(ctx)
         words = [e.get("what") or e.get("summary") or json.dumps(e) for e in got["events"]]
         assert len(words) == 2 and "removed" in json.dumps(got["events"][0])
+
+
+def _metric(monkeypatch):
+    """Board B's metric page answering from a test Grafana (as the board test above)."""
+    from tests.test_history_query import _Grafana
+    from modules import device_page
+    monkeypatch.setattr(device_page, "_cached", lambda name, list_name=None: (
+        {"datasources": [{"uid": "prom", "type": "prometheus", "isDefault": True}]},
+        "2026-10-11T09:00:00Z", ""))
+    monkeypatch.setattr(device_page, "grafana_client", lambda list_name: _Grafana())
+
+
+def _slot(html):
+    """The save slot `#hq-save`, to its closing span."""
+    start = html.index('<span id="hq-save"')
+    return html[start:html.index("</dialog>", start) + len("</dialog>\n</span>")]
+
+
+def _parts(slot):
+    """(what the slot draws in the title bar, its modal)."""
+    a, b = slot.index("<dialog"), slot.index("</dialog>") + len("</dialog>")
+    return slot[:a] + slot[b:], slot[a:b]
+
+
+def test_in_a_real_browser_save_this_view_moves_nothing_in_the_title_bar(web, monkeypatch):
+    """C3482, in Firefox (skipped naming why where none runs): on board B's metric page at
+    1280 px, Save this view… opens its modal with the focus in the title; the title bar's
+    controls stay where they were (each at the same x and width) when it opens and when the
+    save is answered; the answer is read in the modal, opened again with the focus on it, and
+    Escape gives the button the focus back."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the slot's own check above still runs")
+    _metric(monkeypatch)
+    import app as APP
+    places = ("var o = {}; document.querySelectorAll('.lg-head .lg-acts > *, .lg-head h2,"
+              " #hq-save > a').forEach(function (e, i) { var r = e.getBoundingClientRect();"
+              " o[i + '|' + e.tagName + '|' + (e.id || e.className)] = [Math.round(r.left),"
+              " Math.round(r.top), Math.round(r.width)]; }); return o")
+    with browser.Served(APP.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+            b.go(srv.url("/v2/history/query/metric/errors?d=s3&list=Lab"))
+            b.wait_for("return !!document.querySelector('#hq-save > a')")
+            before = b.js(places)
+            assert len(before) >= 3, before
+            b.click("#hq-save > a")
+            b.wait_for("return document.getElementById('hq-save-dlg').open")
+            assert b.js("return document.activeElement.id") == "hq-save-dlg-title"
+            assert b.js(places) == before, "a control moved when the title was asked"
+            b.type("#hq-save-dlg-title", "s3 discards")
+            b.click('#hq-save-dlg button[type="submit"]')
+            b.wait_for("var d = document.getElementById('hq-save-dlg'); return d && d.open &&"
+                       " /Saved as/.test(d.innerText)")
+            assert b.js("return document.activeElement.classList.contains('set-result')")
+            assert b.js(places) == before, "a control moved when the save was answered"
+            b._call("POST", f"/session/{b.session}/actions", {"actions": [{
+                "type": "key", "id": "k", "actions": [{"type": "keyDown", "value": ""},
+                                                     {"type": "keyUp", "value": ""}]}]})
+            b.wait_for("return !document.getElementById('hq-save-dlg').open")
+            assert b.js("return document.activeElement === document.querySelector("
+                        "'#hq-save > a')")
+            assert _titles("Lab") == ["s3 discards"]
+        finally:
+            # The page's live socket closed with it, as every browser test leaves its page.
+            b.go("about:blank")
+            browser.close_socketio_sessions()
 
 
 @pytest.fixture

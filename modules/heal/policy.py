@@ -406,6 +406,20 @@ def current(network: str, now: float = None, *, kill: dict = None) -> dict:
                        "step runs except the apply"))
 
 
+def mode_stop(mode: dict, sends: tuple = ("auto",), what: str = "sends a heal") -> str:
+    """Why nothing may be sent under *mode* (`current`'s answer): Stop everywhere, or a mode
+    not among *sends*; ``""`` otherwise. The one test of the two (C3915), for the act's stops
+    at apply (`act._stops`), its wait for a held device (`act.stopped_now`, and the Automatic
+    runner's through it) and a proposal's apply (`propose._stops`, *sends* dry run too)."""
+    if (mode.get("stopped") or {}).get("stopped"):
+        return f"self-healing is stopped everywhere: {mode['stopped'].get('words')}"
+    if mode.get("mode") not in sends:
+        return (f"the mode is {MODE_WORDS.get(mode.get('mode'), mode.get('mode'))} now "
+                f"({mode.get('words')}), and only "
+                f"{' or '.join(MODE_WORDS.get(s, s) for s in sends)} {what}")
+    return ""
+
+
 # ── A change: plan, then apply ──────────────────────────────────────────────────────────────
 
 def _proposed(before: dict, proposed: dict, now: float) -> dict:

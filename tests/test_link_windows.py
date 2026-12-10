@@ -215,6 +215,75 @@ class TestTheDeploysPorts:
                         "ipv6 route 2001:db8::/32 Null0"]) == []
 
 
+#: LINKS with core1's routing in committed intent: OSPF over both links' IPv4 /30s, OSPFv3 on
+#: Gi3, and two BGP sessions, one to edge2's IPv4 address, one to edge1's IPv6 address, and a
+#: third sourced from the loopback.
+ROUTED = {**LINKS, "core1": {
+    "interfaces": [dict(LINKS["core1"]["interfaces"][0]),
+                   {**LINKS["core1"]["interfaces"][1], "ospfv3": True},
+                   dict(LINKS["core1"]["interfaces"][2])],
+    "routing": {"ospf": [{"networks": ["network 192.0.2.0 0.0.0.3 area 0",
+                                       "network 192.0.2.4 0.0.0.3 area 0",
+                                       "network 192.0.2.101 0.0.0.0 area 0"], "settings": []}],
+                "bgp": {"neighbors": ["neighbor 192.0.2.6 remote-as 65002",
+                                      "neighbor 2001:DB8:12::2 remote-as 65001",
+                                      "neighbor 198.51.100.9 remote-as 65001",
+                                      "neighbor 198.51.100.9 update-source Loopback0"]}}}}
+
+
+class TestARoutingProcesssLines:
+    """C2797: a deploy's routing-process lines move adjacencies with no interface section of
+    their own; the interfaces they move are named from committed intent, so the deploy's
+    window covers those links' far ends."""
+
+    @pytest.mark.parametrize("program, ports", [
+        (["router ospf 1", " passive-interface GigabitEthernet2"], ["GigabitEthernet2"]),
+        (["router ospf 1", " no passive-interface Gi3"], ["GigabitEthernet3"]),
+        (["router ospf 1", " passive-interface default"],
+         ["GigabitEthernet2", "GigabitEthernet3"]),
+        (["router ospf 1", " no network 192.0.2.4 0.0.0.3 area 0"], ["GigabitEthernet3"]),
+        (["router ospf 1", " shutdown"], ["GigabitEthernet2", "GigabitEthernet3"]),
+        (["no router ospf 1"], ["GigabitEthernet2", "GigabitEthernet3"]),
+        (["router ospfv3 1", " passive-interface default"], ["GigabitEthernet3"]),
+        (["ipv6 router ospf 1", " passive-interface GigabitEthernet3"], ["GigabitEthernet3"]),
+        (["router bgp 65000", " neighbor 192.0.2.6 shutdown"], ["GigabitEthernet3"]),
+        (["router bgp 65000", " no neighbor 2001:DB8:12::2 remote-as 65001"],
+         ["GigabitEthernet2"]),
+        (["router bgp 65000", " address-family ipv4", "  neighbor 198.51.100.9 shutdown"],
+         ["Loopback0"]),
+        (["no router bgp 65000"], ["GigabitEthernet2", "GigabitEthernet3", "Loopback0"]),
+    ], ids=["passive", "no-passive", "passive-default", "no-network", "process-shutdown",
+            "no-router-ospf", "ospfv3-default", "ipv6-router-ospf", "bgp-v4-shutdown",
+            "bgp-v6-removed", "bgp-update-source", "no-router-bgp"])
+    def test_each_line_names_the_interfaces_whose_adjacencies_it_moves(self, program, ports):
+        from modules.nsot.expected_effects import routing_touched
+        moved, sections = routing_touched(program, ROUTED, "core1")
+        assert moved == ports and len(sections) == 1, (moved, sections)
+
+    def test_a_routing_line_that_moves_no_adjacency_names_none(self):
+        from modules.nsot.expected_effects import routing_touched
+        assert routing_touched(["router ospf 1", " router-id 192.0.2.101",
+                                " log-adjacency-changes", "router bgp 65000",
+                                " neighbor 192.0.2.6 description edge2",
+                                "interface GigabitEthernet2", " no passive-interface x"],
+                               ROUTED, "core1") == ([], [])
+
+    def test_the_deploys_window_names_them_and_their_far_ends(self):
+        from modules.pipeline import link_window
+        got = link_window("Lab", "core1", ["router ospf 1", " passive-interface Gi2",
+                                           "router bgp 65000", " neighbor 192.0.2.6 shutdown"],
+                          (ROUTED, ""))
+        assert got["interfaces"] == ["GigabitEthernet2", "GigabitEthernet3"], got
+        assert got["far_ends"] == [("edge1", "GigabitEthernet1"), ("edge2", "Gi1")], got
+
+    def test_unreadable_intent_names_the_process_so_the_window_is_refused(self):
+        from modules.pipeline import link_window
+        got = link_window("Lab", "core1", ["router ospf 1", " passive-interface Gi2"],
+                          ({}, "host_vars/core1.yml did not parse"))
+        assert got["interfaces"] == ["router ospf 1"] and got["far_ends"] == [], got
+        assert got["error"] == "host_vars/core1.yml did not parse"
+
+
 # ── A window that restarts nothing ──────────────────────────────────────────────────────────
 
 def _links_window(now: float) -> dict:

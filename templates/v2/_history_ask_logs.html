@@ -168,7 +168,13 @@
 </section>
 
 {%- set a = q.answer %}
-{%- if a %}
+{%- if q.answer_pending %}
+{#- C3204: an address that asks draws the builder at once; the answer is asked here, by the
+    Ask press's own route, while Ask is busy on itself. #}
+<div id="lq-answer" class="lq-answer" hx-get="{{ q.answer_pending }}" hx-trigger="load" hx-target="#lq" hx-swap="outerHTML" hx-indicator="#lq-ask">
+{%- call part.state('', 'Asking Loki…', 'status') %}<p>This address asks its question: Loki is asked now, and the answer is drawn here.</p>{% endcall %}
+</div>
+{%- elif a %}
 <div id="lq-answer" class="lq-answer">
 {%- if a.state == 'refused' %}
 {%- call part.state('warn', 'Refused' ~ (' by a bound' if a.refusals and a.refusals[0][1] else '')) %}

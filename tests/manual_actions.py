@@ -298,7 +298,13 @@ NOT_AN_OPERATION = {
                                        "it asks is untouched, recorded; no device",
     ("_history_views.html", "Keep"): "keeps the saved view and redraws the list, a read",
     ("_history_save.html", "Save this view…"): "asks a title for the view the page shows, in "
-                                               "place; nothing written",
+                                               "a modal anchored to it; nothing written",
+    ("_heal_mark.html", "Wrong…"): "opens why the dry-run record was wrong, in a modal anchored "
+                                   "to it; nothing recorded",
+    ("_heal_mark.html", "Cancel"): "closes Wrong…'s modal, marking nothing; the reason typed "
+                                   "stays for when it is opened again",
+    ("_history_save.html", "Cancel"): "closes the title's modal, saving nothing",
+    ("_history_save.html", "Close"): "closes the modal after a save; the view stays saved",
     ("_history_save.html", "Save"): "saves the view the page shows for the network, with its "
                                     "title, recorded; no device",
     ("_history_metric.html", "Run"): "asks your own query (the question's PromQL edited, or Ask "

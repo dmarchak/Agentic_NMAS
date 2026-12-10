@@ -982,9 +982,12 @@ def source_result(source: str, label: str, *, read_at: float, took_ms: int,
         # "could not be read: Approvals" cleared on the next read, and nothing
         # anywhere said which read failed or why.
         log.warning("attention: %s could not be read: %s", label, error)
+        # The reader the read was of stays on the result (C3068), so its row offers Run the
+        # check again (`assemble` gives each row its source's reader): an unreadable source
+        # is the one a person most needs to ask again.
         return {"source": source, "label": label, "state": "unreadable",
                 "read_at": _iso(read_at), "value_at": None, "took_ms": took_ms,
-                "checked": "nothing: the read failed",
+                "reader": reader, "checked": "nothing: the read failed",
                 "rows": [row(source=source, kind="unreadable", key="unreadable", level="unknown",
                              what=f"{label} could not be read",
                              cause=(f"{error}. This is not the same as nothing needing "
@@ -1284,6 +1287,7 @@ def job_health_source(health=None, now=None, cached=None, readers_now=None) -> d
                    "the job-health reader has never stored a value; its last attempt: "
                    + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
             return source_result("job_health", "Job health", read_at=started, took_ms=took,
+                                 reader=JOB_HEALTH_READER,
                                  error=f"not read yet: {why} (it runs in the app, every "
                                        f"{doc.get('interval_seconds') or 'few'} s)")
         try:
@@ -3133,12 +3137,17 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
     doc = got.get("doc") or {}
     good = doc.get("last_good") or {}
     took = int((time.time() - started) * 1000)
+    # The reader a row's Run the check again runs: another network's Grafana is its own store
+    # (`grafana-alerts@<id>`), never Default's (C3068).
+    from modules import integration_groups as IG
+    reader_name = (IG.store_name(GRAFANA_READER, configuration["id"]) if configuration
+                   else GRAFANA_READER)
     if got["state"] != "ok" or not good:
         why = (got.get("why") if got["state"] != "ok" else
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result(src_name, src_label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader=reader_name, error=f"not read yet: {why}")
     from modules.alert_bands import series_key
 
     v = good.get("value") or {}
@@ -3378,7 +3387,7 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
     return source_result(
         src_name, src_label, read_at=started, took_ms=took, rows=rows,
         value_at=_ts(good.get("value_at")), stale_after_seconds=doc.get("stale_after_seconds"),
-        reader=GRAFANA_READER, detail="read from " + ", ".join(doc.get("endpoints") or []),
+        reader=reader_name, detail="read from " + ", ".join(doc.get("endpoints") or []),
         held=held_for,
         checked=(f"{c.get('rules', 0)} rule(s); "
                  f"{c.get('condition', 0)} alerting, {c.get('no_data', 0)} no data, "
@@ -3500,7 +3509,7 @@ def integrations_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("integrations", "Integrations", read_at=started, took_ms=took,
-                             error=f"not probed yet: {why}")
+                             reader="integrations", error=f"not probed yet: {why}")
     v = good.get("value") or {}
     rows = []
     for i in v.get("integrations") or []:
@@ -3622,7 +3631,7 @@ def ci_source(cached=None, pushed=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("ci", "Running commit's CI", read_at=started, took_ms=took,
-                             error=f"not judged yet: {why}")
+                             reader="ci-verdict", error=f"not judged yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     commit = str(v.get("commit") or "")
@@ -3821,7 +3830,7 @@ def scheduled_jobs_source(cached=None, now: float = None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("scheduled_jobs", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader=SJ.NAME, error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     rows, said = [], []
@@ -3908,7 +3917,7 @@ def ci_agreement_source(cached=None, now: float = None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("ci_agreement", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader=CA.NAME, error=f"not read yet: {why}")
     v = good.get("value") or {}
     rows = []
     for r in CA.judge(v):
@@ -3994,7 +4003,7 @@ def reachability_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("reachability", "Reachability", read_at=started, took_ms=took,
-                             error=f"not probed yet: {why}")
+                             reader="reachability", error=f"not probed yet: {why}")
     v = good.get("value") or {}
     down = sorted((d for d in (v.get("devices") or {}).values() if not d.get("answering")),
                   key=lambda d: d.get("since") or "")
@@ -4096,7 +4105,8 @@ def credential_health_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("credential-health", "Credential expiry and age", read_at=started,
-                             took_ms=took, error=f"not read yet: {why}")
+                             took_ms=took, reader="credential-health",
+                             error=f"not read yet: {why}")
     v = good.get("value") or {}
     rows, waits = [], []
     w = reader_job.waiting(doc)
@@ -4265,7 +4275,7 @@ def netbox_secrets_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("netbox-secrets", "NetBox stored credentials", read_at=started,
-                             took_ms=took, error=f"not read yet: {why}")
+                             took_ms=took, reader="netbox-secrets", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     if not v.get("configured"):
@@ -4333,7 +4343,7 @@ def intent_format_source(cached=None, presence=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("intent-format", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="intent-format", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     rows, judged, files, failed, empty = [], 0, 0, [], []
@@ -4429,7 +4439,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("netbox-lag", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="netbox-lag", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     if not v.get("configured"):
@@ -4591,7 +4601,7 @@ def records_source(cached=None) -> dict:
     if got["state"] != "ok" or (not good and attempt.get("ok") is not False):
         why = got.get("why") if got["state"] != "ok" else "the reader has not run yet"
         return source_result("records", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="records-check", error=f"not read yet: {why}")
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     rows = []
     if attempt.get("ok") is False:
@@ -5629,7 +5639,7 @@ def pushed_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("pushed", label, read_at=started, took_ms=took,
-                             error=f"not compared yet: {why}")
+                             reader="app-pushed", error=f"not compared yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     running = str(v.get("running") or "")
@@ -5819,7 +5829,7 @@ def remote_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("remote", "Publication to the remote", read_at=started,
-                             took_ms=took, error=f"not read yet: {why}")
+                             took_ms=took, reader=P.READER.name, error=f"not read yet: {why}")
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     lists = (good.get("value") or {}).get("lists") or {}
     rows, fine = [], []
@@ -6078,7 +6088,7 @@ def restart_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("restarts", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="restarts", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     if not v.get("configured"):
@@ -6219,7 +6229,7 @@ def adjacency_source(cached=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("adjacencies", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="adjacencies", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     if not v.get("configured") and not v.get("adjacencies"):
@@ -6546,7 +6556,7 @@ def adjacency_log_source(cached=None, planned=None, receipts=None) -> dict:
                "the reader has never stored a value; its last attempt: "
                + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
         return source_result("adjacency_log", label, read_at=started, took_ms=took,
-                             error=f"not read yet: {why}")
+                             reader="adjacency-log", error=f"not read yet: {why}")
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     if v.get("configured") is False:

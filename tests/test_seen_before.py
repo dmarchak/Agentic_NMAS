@@ -121,13 +121,21 @@ class Src(SB.Sources):
     """Mercury's own stores as they are in this test's folder; the networks said (the labs'
     inventory answers every network with the same devices), the clock fixed."""
 
-    def __init__(self, now=NOW, nets=None):
+    def __init__(self, now=NOW, nets=None, near=None):
         super().__init__(clock=lambda: now)
         self.nets = {"r2": [NET], "r7": [NET]} if nets is None else nets
+        self.near = [] if near is None else near
         self.history_reads = 0
 
     def networks(self):
         return self.nets
+
+    def neighbours(self, network, device):
+        """The device's one-hop neighbours as the test says (none by default); an exception
+        given is raised, as an unreadable network model's is."""
+        if isinstance(self.near, Exception):
+            raise self.near
+        return list(self.near)
 
     def history(self):
         self.history_reads += 1
@@ -501,6 +509,68 @@ class TestHowItEnded:
             "log holds no configuration change from then.")
         assert "r2's log holds 6 line(s) from then, none a configuration change" \
             in seen["record"]
+
+    def test_an_operation_on_a_neighbour_during_it_is_said_never_by_itself(self, world, loki):
+        """C3070: a loss a neighbour's change caused clears when Mercury puts that change
+        back, with nothing sent to the device; the line names the neighbour's operation."""
+        loki["corpus"] = r2_log(None)
+        past_loss(device="r7")
+        rec = resubscribe(OpSrc(clock=Clock(e("2026-11-08T20:58:00Z"))))   # on r2
+        assert rec["outcome"] == "resubscribed", rec["why"]
+        end = answer(lost(device="r7"), Src(near=["r2"]), device="r7")["seen"]["ended"]
+        assert end == {"how": "neighbour", "list": NET, "at": "2026-11-08T20:58:00Z",
+                       "words": ("It cleared after a Mercury operation on its neighbour r2 "
+                                 "(re-subscribe r2's telemetry subscriptions 101 and 102 by "
+                                 f"{ACTOR}), with none on r7, at"),
+                       "tail": ("; its record says \"re-subscribed; the stream is back\", "
+                                "and no record says that operation cleared it.")}
+        # Not a neighbour: the same operation is no part of r7's answer.
+        SB.forget()
+        assert answer(lost(device="r7"), Src(near=[]), device="r7")["seen"]["ended"][
+            "how"] != "neighbour"
+
+    def test_by_itself_names_the_neighbours_it_read(self, world, loki):
+        loki["corpus"] = r2_log(None)
+        past_loss()
+        seen = answer(lost(), Src(near=["r1", "r7"]))["seen"]
+        assert seen["ended"]["how"] == "itself"
+        assert seen["ended"]["words"] == (
+            "It cleared by itself: no Mercury operation on r2 or its neighbours (r1 and r7) is "
+            "recorded during it, and r2's log holds no configuration change from then.")
+        assert "no operation on its neighbours r1 and r7 either" in seen["record"]
+
+    @pytest.mark.parametrize("near,why", [
+        (RuntimeError("Default's network model could not be built: no intent"),
+         "its neighbours could not be read (Default's network model could not be built: no "
+         "intent)"),
+        # one more neighbour than the walk searches, built in the body so the module's cap is
+        # read when the test runs, not when the file is collected
+        ("one past the cap", None)])
+    def test_neighbours_not_read_never_say_by_itself(self, world, loki, near, why):
+        if near == "one past the cap":
+            cap = SB.NEIGHBOURS_READ
+            near = [f"n{i}" for i in range(cap + 1)]
+            why = f"1 of its {cap + 1} neighbours were not searched (at most {cap} are)"
+        loki["corpus"] = r2_log(None)
+        past_loss()
+        end = answer(lost(), Src(near=near))["seen"]["ended"]
+        assert end["how"] == "no_operation"
+        assert end["words"] == (
+            "No Mercury operation on r2 is recorded during it, and r2's log holds no "
+            "configuration change from then; whether an operation on a neighbour cleared it "
+            f"is not known ({why}).")
+
+    def test_the_real_walk_names_one_hop_neighbours_or_raises_naming_why(self, monkeypatch):
+        """`Sources.neighbours` is the network model's one walk (`network_model.one_hop`), the
+        AI scope's too; a model that cannot be built is raised, naming why, never read as no
+        neighbours."""
+        from modules import network_model as NM
+        from modules.ai import fixit_reads as FR
+
+        monkeypatch.setattr(NM, "model_for", lambda network: (None, "no intent committed"))
+        with pytest.raises(NM.NeighboursUnread, match="no intent committed"):
+            SB.Sources().neighbours(NET, "r2")
+        assert FR.neighbours_of(NET, "r2") == [], "the AI's scope keeps the device alone"
 
     def test_a_log_that_holds_nothing_from_then_cannot_say_nothing_changed(self, world, loki):
         loki["corpus"] = []

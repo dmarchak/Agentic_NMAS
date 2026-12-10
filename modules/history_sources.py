@@ -490,6 +490,7 @@ def failed(e: dict) -> bool:
     kind, outcome, marks = e.get("kind"), e.get("outcome") or "", e.get("marks") or []
     return bool(
         (kind == "receipt" and outcome and outcome != "deployed")
+        or (kind == "receipt" and "NOT verified" in marks)       # never green over it (C1661)
         or (kind in _MARKED_KINDS and ("failed" in marks or "stopped" in marks))
         or (kind == "restart" and outcome == "crash")
         or (kind == "update" and outcome and outcome not in ("confirmed", "done", "ok"))
@@ -743,6 +744,28 @@ def _intent_words(r: dict) -> str:
     return sha[:12] if sha else "not read when the receipt was written"
 
 
+def _verify_words(row: dict) -> dict:
+    """How a receipt's verify ended, for its History row (C1661), from the receipt's own
+    decision (`preview_confirm.verify_verdict`, the one the cards draw): ``short`` for the
+    row's line ("verified", "NOT verified", "verify not run"), ``full`` for its record (each
+    cause, masked, or why it did not run), ``failed`` for its mark. A run that sent nothing
+    has no verify to say: all empty."""
+    from modules.nsot import receipts as R
+    from modules.pipeline import STAGE_WORDS
+    from modules.preview_confirm import verify_verdict
+
+    verdict = verify_verdict(row.get("checks") or {})
+    if verdict["ran"]:
+        return {"short": "verified" if verdict["ok"] else "NOT verified",
+                "full": "; ".join(verdict["lines"]), "failed": not verdict["ok"]}
+    if row.get("outcome") in R.NOTHING_SENT or R.skipped(row):
+        return {"short": "", "full": "", "failed": False}
+    stage = row.get("stage") or ""
+    why = (f"the run ended at its {STAGE_WORDS[stage][0]} step" if stage in STAGE_WORDS
+           else "its receipt records no verify")
+    return {"short": "verify not run", "full": f"Verify not run: {why}", "failed": False}
+
+
 def receipts(ctx):
     """The deploy and restore receipts. Each text a row carries (its reason, a removed line, an
     authorised line and its reason, its source ref) is masked again on the way out: the rows
@@ -766,6 +789,7 @@ def receipts(ctx):
         pending = R.is_pending(r)
         removals = r.get("removals") or []
         rb = r.get("rollback") or {}
+        verify = _verify_words(r)
         e = _event(r.get("at", ""), "receipt",
                    f"{R.past(r)}: "
                    f"{r.get('outcome', '?').replace('_', ' ')}"
@@ -777,12 +801,16 @@ def receipts(ctx):
                         if R.is_heal(r) else r.get("actor", "")),
                    detail=((f"{R.config_lines(r)} line(s) re-applied" if R.is_heal(r) else
                             f"{r.get('program_lines', 0)} line(s) sent")
+                           + (f"; {verify['short']}" if verify["short"] else "")
                            + (f"; {len(removals)} removed" if removals else "")
                            + (f"; {m(r['reason'])}" if r.get("reason") else "")),
                    sha=r.get("golden_commit", ""), outcome=r.get("outcome", ""),
-                   marks=(["lines removed"] if removals else []) + (["rolled back"] if rb.get("performed") else []),
+                   marks=(["NOT verified"] if verify["failed"] else [])
+                   + (["lines removed"] if removals else [])
+                   + (["rolled back"] if rb.get("performed") else []),
                    record=[("Program", f"{r.get('program_lines', 0)} line(s), hash "
                                        f"{(r.get('program_hash') or '')[:12]}"),
+                           ("Verify", verify["full"]),
                            ("Matches what was confirmed", {True: "yes", False: "NO"}.get(
                                r.get("matches_confirmed"))),
                            ("Removed", "; ".join(m(x.get("line")) for x in removals)),

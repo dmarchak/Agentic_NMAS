@@ -125,12 +125,17 @@ class TestRightWrong:
         html = _timeline(_event())
         card = html.split(f'id="heal-mark-{d["id"]}"')[1]
         assert "Was this the right fix?" in card
-        right, wrong = re.findall(r'<button type="button"[^>]*>', card)[:2]
+        right, wrong = re.findall(r'<button type="button"[^>]*hx-post[^>]*>', card)[:2]
         for b, value in ((right, "yes"), (wrong, "no")):
             assert f'hx-post="{_mark_url(d)}"' in b and f'"right": "{value}"' in b
             assert 'hx-disabled-elt="this"' in b and 'data-op="heal"' in b
         assert f'hx-include="#heal-mark-{d["id"]}-why"' in wrong
-        assert ">Right<" in card and ">Wrong…</summary>" in card and "Mark it wrong" in card
+        assert ">Right<" in card and ">Wrong…</button>" in card and "Mark it wrong" in card
+        # C3545: Wrong… opens its reason in a modal anchored to it; Mark it wrong is inside.
+        assert f'data-modal-open="heal-mark-{d["id"]}-wrong"' in card
+        modal = card.split(f'<dialog class="modal" id="heal-mark-{d["id"]}-wrong"')[1]
+        assert wrong in modal.split("</dialog>")[0] and "data-modal-reopen" not in \
+            modal.split(">")[0]
         assert "Marking…" in card and "<form" not in card
         assert 'data-manual="heal#mark"' in card
 
@@ -185,7 +190,11 @@ class TestRightWrong:
         assert r.status_code == 409
         assert "a mark is right=yes or right=no, and &#39;maybe&#39;" in out
         assert f'value="{WHY}"' in out
-        assert f'<details class="heal-mark-wrong" data-keep="heal-mark-{d["id"]}-wrong" open>' in out
+        # C3545: Wrong…'s modal drawn to open again, the refusal inside it with the reason.
+        modal = out.split(f'<dialog class="modal" id="heal-mark-{d["id"]}-wrong"')[1]
+        assert modal.split(">")[0].endswith("data-modal-reopen"), modal[:200]
+        inside = modal.split("</dialog>")[0]
+        assert "a mark is right=yes or right=no" in inside and f'value="{WHY}"' in inside
         # The refusal's effect: nothing was marked.
         assert DS.find("Default", d["id"]).get("mark") is None
 

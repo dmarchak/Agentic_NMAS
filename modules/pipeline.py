@@ -1257,7 +1257,8 @@ def _stage_deploy(ctx: PipelineContext) -> None:
 def link_window(list_name: str, hostname: str, commands, intents: tuple) -> dict:
     """What a run's planned window for *hostname*'s program names, for its caller to carry
     (:attr:`PipelineContext.link_window`, C2751): the interfaces the program changes
-    (`expected_effects.touched`), the far end of each in committed intent
+    (`expected_effects.touched`) and those its routing-process lines move an adjacency on
+    (`expected_effects.routing_touched`, C2797), the far end of each in committed intent
     (`neighbours.window_far_ends`, the one way far ends are found), and who holds the device
     and for what (the run's own hold, `device_ops.holder`: one operation per device, so its
     holder is the verified person accountable). *intents* is the network's ``(intents,
@@ -1266,16 +1267,19 @@ def link_window(list_name: str, hostname: str, commands, intents: tuple) -> dict
     no link goes down."""
     from modules.neighbours import window_far_ends
     from modules.nsot import device_ops
-    from modules.nsot.expected_effects import touched
+    from modules.nsot.expected_effects import routing_touched, touched
 
-    ports = touched(commands)
+    data, error = intents
+    # A routing process's own lines move adjacencies too (C2797): the interfaces they name,
+    # or, when committed intent cannot be read, the processes, so the window is refused by name.
+    moved, sections = routing_touched(commands, {} if error else (data or {}), hostname)
+    ports = sorted(set(touched(commands)) | set(sections if error else moved))
     if not ports:
         return {}
     try:
         hold = device_ops.holder(list_name, hostname) or {}
     except Exception:                                 # noqa: BLE001 (no person: it refuses)
         hold = {}
-    data, error = intents
     operation = hold.get("operation") or "deploy"
     return {"device": hostname, "interfaces": ports,
             "far_ends": [] if error else window_far_ends(data or {}, [hostname], ports),

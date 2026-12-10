@@ -73,6 +73,23 @@ def store(tmp_path, monkeypatch):
     E.refresh_saved_kinds()
 
 
+def _held_once(monkeypatch):
+    """Another operation (a person's Reload) holding the device at the run's first try and
+    free at the next: `device_ops.acquire` refusing once, as the one wait for a held device
+    (`act.hold_device`, C3915) meets it; its sleep is the run's `time.sleep`."""
+    from modules.nsot import device_ops
+
+    real, tries = device_ops.acquire, []
+
+    def acquire(*a, **k):
+        tries.append(a)
+        if len(tries) == 1:
+            raise device_ops.DeviceBusy({"operation": "reload", "actor": PERSON})
+        return real(*a, **k)
+    monkeypatch.setattr(device_ops, "acquire", acquire)
+    return tries
+
+
 def script(store, **over):
     """The card's Save of a verified run with its match. Saving a verified fix is the approval
     (6b91dc45, the operator, 2026-11-15): saved in Auto, promoted by the person saving it;
@@ -277,9 +294,7 @@ class TestFiring:
             "ok": True, "hash": "h", "values": dict(values), "refusals": [],
             "program": ["interface GigabitEthernet0/2"], "title": "Recover s1 Gi0/2",
             "device_row": {"hostname": "s1", "ip": "192.0.2.21"}, "derived": {}})
-        busy = [{"operation": "reload", "actor": PERSON}]
-        monkeypatch.setattr("modules.nsot.device_ops.holder",
-                            lambda network, device: busy.pop() if busy else None)
+        _held_once(monkeypatch)
         monkeypatch.setattr(CR.time, "sleep", lambda _s: None)
 
         def unreadable(*a, **kw):
@@ -299,6 +314,62 @@ class TestFiring:
         assert held == [] and rec["outcome"] == "refused", rec
         assert "could not be judged again" in rec["why"] and "Nothing was sent" in rec["why"]
         assert privileged.get(NET, rec["id"])["outcome"] == "refused", "the run is recorded"
+
+    def test_the_wait_ends_holding_the_device_and_lets_it_go(self, store, monkeypatch):
+        """C3915 (the review of round 2): the run polled who held its device, then judged its
+        stops again, then held it, so another operation could take the device in between.
+        The run waits through the heal act's one wait (`act.hold_device`), which ends HOLDING
+        the device: the stops are judged again while it is the run's, and a refusal there, or
+        the run's end, lets it go."""
+        from modules.nsot import command_plan_run as CR
+        from modules.nsot import device_ops
+
+        e = script(store, dry_run=True)
+        S.promote(e["key"], **WHO)
+        monkeypatch.setattr("modules.heal.policy.current", lambda network, now=None: {
+            "mode": "auto", "set": "auto", "words": "Auto"})
+        monkeypatch.setattr(CP, "preview", lambda network, key, values, **kw: {
+            "ok": True, "hash": "h", "values": dict(values), "refusals": [],
+            "program": ["interface GigabitEthernet0/2"], "title": "Recover s1 Gi0/2",
+            "device_row": {"hostname": "s1", "ip": "192.0.2.21"}, "derived": {}})
+        tries = _held_once(monkeypatch)
+        monkeypatch.setattr(CR.time, "sleep", lambda _s: None)
+        judged = []
+
+        def script_hold(network, incident, **kw):
+            judged.append((device_ops.held_here(network, incident["device"]),
+                           (device_ops.holder(network, incident["device"]) or {})
+                           .get("operation")))
+            return {"guard": 3, "name": "planned work", "words": "a test's planned window"}
+        monkeypatch.setattr("modules.heal.decide.script_hold", script_hold)
+        rec = CR.run(NET, e["key"], {"device": "s1", "interface": "Gi0/2",
+                                     "cause": "bpduguard"}, actor=PERSON, actor_verified="",
+                     person=False, confirmed="h", authority={"script": e["key"]},
+                     incident="hi-aaaaaa")
+        assert len(tries) == 2, "refused once, held at the second try"
+        assert judged == [(True, CR.OPERATION)], judged
+        assert rec["outcome"] == "refused" and "judged again once s1 was held" in rec["why"]
+        assert device_ops.holder(NET, "s1") is None, "the refusal let the device go"
+
+    def test_the_runs_wait_ends_at_its_bound_with_nothing_held(self, store, monkeypatch):
+        """The runner's wait ends at RUN_HOLD_BOUND_S, under the fire's own 900 s wait for its
+        job, nothing held or sent, naming the holder and the bound (the heal act's wait has
+        none: the operator's round 2)."""
+        from modules.heal import act
+        from modules.nsot import device_ops
+
+        def acquire(*a, **k):
+            raise device_ops.DeviceBusy({"operation": "reload", "actor": PERSON})
+        monkeypatch.setattr(device_ops, "acquire", acquire)
+        monkeypatch.setattr(act, "stopped_now", lambda network: "")
+        clock = {"t": 0.0}
+        why = act.hold_device(NET, "s1", "192.0.2.21", PERSON, "a test", op="reviewed commands",
+                              bound_s=840, waiter="the run", clock=lambda: clock["t"],
+                              sleep=lambda s: clock.__setitem__("t", clock["t"] + s))
+        assert why.startswith("s1 stayed held by another operation (") and \
+            "past its bound of 840 s; nothing was sent" in why, why
+        assert 840 < clock["t"] <= 840 + act.HOLD_POLL_S
+        assert device_ops.holder(NET, "s1") is None
 
     @pytest.mark.parametrize("meanwhile", ["nothing", "a person's planned window",
                                            "the fix deleted", "self-healing turned off"])
@@ -326,9 +397,7 @@ class TestFiring:
             "ok": True, "hash": "h", "values": dict(values), "refusals": [],
             "program": ["interface GigabitEthernet0/2"], "title": "Recover s1 Gi0/2",
             "device_row": {"hostname": "s1", "ip": "192.0.2.21"}, "derived": {}})
-        busy = [{"operation": "reload", "actor": PERSON}]
-        monkeypatch.setattr("modules.nsot.device_ops.holder",
-                            lambda network, device: busy.pop() if busy else None)
+        _held_once(monkeypatch)
 
         def meanwhile_happens(_s):
             now = _time.time()

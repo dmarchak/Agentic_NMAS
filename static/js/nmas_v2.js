@@ -2703,17 +2703,27 @@
     // the answer is drawn in place at once ("Acknowledged.", a refusal's reason, or no answer
     // in time), and the response invalidates `acknowledgements`, so the list redraws and the
     // row leaves it. Cancel is offered only on an open, unsent form: once sent it would
-    // suggest an undo that does not happen (the operator, 2026-10-19).
+    // suggest an undo that does not happen (the operator, 2026-10-19). C3545: the reason is
+    // asked in a modal anchored to Acknowledge… (templates/v2/_attention.html `ack_form`): the
+    // modal opening opens the form, its closing (Cancel, Escape) cancels it, and an answer
+    // that records closes it, so the redraw that removes the row is not held by the modal; a
+    // refusal, or no answer in time, is said inside it, open.
     A.data('acknowledge', function () {
       return {
         isOpen: false, busy: false, done: false, said: '', note: '',
-        get closed() { return !this.isOpen && !this.done; },
+        get offered() { return !this.done; },
         get label() { return ackLabel(this.busy); },
         get cancellable() { return this.isOpen && !this.busy; },
         // The hold's marker (C459): an open form, typing or in flight, holds the list's
         // redraw (in flight for at most ACK_BOUND_MS, so a redraw cannot take the answer's
         // place); an answered or closed one never does.
         get editing() { return this.isOpen ? 'true' : 'false'; },
+        init: function () {
+          var self = this, dlg = this.$root.querySelector('dialog.modal');
+          if (!dlg) return;
+          dlg.addEventListener('nmas:modal-open', function () { self.open(); });
+          dlg.addEventListener('close', function () { self.cancel(); });
+        },
         open: function () {
           var box = this.$root.querySelector('input[name="why"]');
           this.isOpen = true; this.said = ''; this.note = '';
@@ -2738,6 +2748,8 @@
             root.clearTimeout(timer);
             self.busy = next.busy; self.isOpen = next.isOpen; self.done = !!next.done;
             self.said = next.said; self.note = next.note;
+            var dlg = el.querySelector('dialog.modal');
+            if (!next.isOpen && !next.said && dlg && dlg.open) dlg.close();
           }
           self.busy = true;
           self.said = '';
@@ -3395,6 +3407,11 @@
         || (a.target && a.target !== '_self') || a.getAttribute('aria-disabled') === 'true') {
       return null;
     }
+    // A link that opens a modal on this page (its `href` only for a page without a script,
+    // C3482's Save this view…) replaces nothing: the modal's own handler may run after this one.
+    var mid = a.getAttribute('data-modal-open');
+    if (mid && root.document && root.document.getElementById
+        && root.document.getElementById(mid)) return null;
     var href = a.getAttribute('href') || '';
     if (href.charAt(0) === '#' || !loc || a.origin !== loc.origin) return null;
     if (a.pathname === loc.pathname && a.search === loc.search && a.hash) return null;

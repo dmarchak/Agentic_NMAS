@@ -1157,11 +1157,12 @@ a.att-filt.on b { color: var(--accent-ink); }
 /* "Clears when …" (attention.CLEARS) and a person acknowledging an event row. */
 .att-clears { margin: 0; font-size: 12px; color: var(--ink-2); }
 .att-ack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
-.att-ack-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; }
+/* C3545: the form is the Acknowledge modal's body, one field under another. */
+.att-ack-form { display: flex; flex-direction: column; gap: 8px; }
 .att-ack-note { flex: 1 1 100%; color: var(--ink-2); }
 .att-ack-form input { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: var(--r);
-  padding: 5px 8px; background: var(--surface); color: var(--ink); flex: 1 1 260px; min-width: 0; }
-.att-ack .refusal { color: var(--warn); flex: 1 1 100%; }
+  padding: 5px 8px; background: var(--surface); color: var(--ink); min-width: 260px; }
+.att-ack .refusal { color: var(--warn); }
 /* The note takes a line of its own by its WIDTH, never by a flex basis: in a row that wraps the
    two are the same, but a card is a column, where a basis of 100% is the card's whole height,
    so the note stood as an empty block above every preview and result and squeezed their
@@ -3482,8 +3483,6 @@ a.hq-q.hq-own { border-style: dashed; }
 .hq-view-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .hq-view-acts form { margin: 0; }
 .hq-save { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
-.hq-save-form { display: inline-flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 0; }
-.hq-save-form label { display: flex; flex-direction: column; gap: 2px; }
 
 /* History › Query › Ask your own, the logs builder (board F3, QueryBuilderLogs3 and its phone
    board): the head and its two switches, the builder's rows (a label column, then the control),

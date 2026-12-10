@@ -49,9 +49,12 @@ a finding only where the store that would hold it was read):
 **Not read, and why:** the acknowledgements hold nothing of a lost stream (its row is not one
 a person acknowledges); the heal incidents' own configuration-change triggers are kept only
 where self-healing is on and only the newest (`incidents.CLOSED_KEPT`), so their silence is
-no finding, and the device's log is asked instead; an operation on ANOTHER device (a
-neighbour's change put back) is not searched for, so "cleared by itself" speaks of this
-device's records alone, as its words say.
+no finding, and the device's log is asked instead. An operation on a one-hop NEIGHBOUR (its
+change put back) is searched in the same stores (C3070; `NEIGHBOURS_READ` of them, from the
+network model's walk the AI's scope uses): one found is said as that, and "cleared by itself"
+is said only when the neighbours were read too; a device two hops away is not searched.
+**A past loss while the device was drained** is still matched: the drained record keeps no
+history of when a device was drained.
 
 **Its bound** (CLAUDE.md, "Built for large fleets"): at most `MAX_DEVICES` devices per read
 (`context`'s *limit*, which the reader leaves at that),
@@ -87,6 +90,10 @@ HELD_S = 900.0
 RETRY_S = 120.0
 #: The answers held, at most (the oldest dropped).
 HELD_MAX = 200
+#: How many of a device's one-hop neighbours a past incident's operations are searched on
+#: (C3070): a router's links in the lab are 2 to 4; past this the rest are not searched, and
+#: the line never says "by itself" over neighbours it did not read.
+NEIGHBOURS_READ = 8
 #: Each cause class in plain words (`diagnose_stream.STREAM_RULES`' rules that make a finding;
 #: held equal by tests/test_seen_before.py).
 CAUSE_WORDS = {
@@ -325,6 +332,14 @@ class Sources:
 
         return attribution._rotations(network)
 
+    def neighbours(self, network: str, device: str) -> list:
+        """The managed devices one hop from *device* in *network*'s model, by name (the
+        network model's one walk, `network_model.one_hop`, the AI troubleshooting scope's too);
+        raises, naming why, when the model or the device's place in it cannot be read."""
+        from modules import network_model
+
+        return network_model.one_hop(network, device)
+
     def diagnoses(self, network: str, device: str) -> dict:
         """*network*'s recorded diagnoses of *device*, newest first (`steplog.diagnoses`): the
         ones that read it, and the ones asked of it and refused before any read (a refused
@@ -441,6 +456,29 @@ def _operations_during(network: str, device: str, inc: dict, src) -> tuple:
     return sorted(ops, key=lambda o: o["at"]), stores, unread
 
 
+def _neighbours_during(network: str, device: str, inc: dict, src) -> tuple:
+    """``(neighbours, operations, unread)``: *device*'s one-hop neighbours searched (at most
+    `NEIGHBOURS_READ`), each Mercury operation that sent something to one of them inside
+    *inc*, oldest first, as ``(neighbour, operation)`` (C3070: a loss a neighbour's change
+    caused clears when that change is put back, with nothing sent to the device), and each
+    store or neighbour that could not be read or was not searched."""
+    try:
+        near = list(src.neighbours(network, device) or [])
+    except Exception as exc:                          # noqa: BLE001 (said, never an absence)
+        return [], [], [f"its neighbours could not be read ({exc})"]
+    unread = []
+    if len(near) > NEIGHBOURS_READ:
+        unread.append(f"{len(near) - NEIGHBOURS_READ} of its {len(near)} neighbours were not "
+                      f"searched (at most {NEIGHBOURS_READ} are)")
+        near = near[:NEIGHBOURS_READ]
+    ops = []
+    for nb in near:
+        got, _stores, miss = _operations_during(network, nb, inc, src)
+        ops += [(nb, o) for o in got]
+        unread += [f"{nb}: {m}" for m in miss]
+    return near, sorted(ops, key=lambda p: p[1]["at"]), unread
+
+
 def _outside_changes(network: str, device: str, lines: list, stores: dict) -> list:
     """The configuration-change lines of *lines* that are not Mercury's own
     (`attribution.attribute`, over the stores already read; no hold is asked: these lines are
@@ -467,7 +505,8 @@ def _outside_changes(network: str, device: str, lines: list, stores: dict) -> li
 def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dict:
     """How *inc* ended, from what a record shows: ``{"how", "words", "at", "tail", "list",
     "record", "settled"}``. *how* is ``fixed`` (a re-subscribe or re-add whose verify read the
-    stream back), ``operation`` (another Mercury operation ran during it), ``console`` or
+    stream back), ``operation`` (another Mercury operation ran during it), ``neighbour`` (none
+    on the device, one on a one-hop neighbour during it, C3070), ``console`` or
     ``changed`` (no Mercury operation; a configuration change logged during it, on the console
     or elsewhere), ``itself`` (no operation, and the log holds lines from then and no change),
     ``no_operation`` (no operation; whether it was changed is not known, said) or ``unread``.
@@ -498,6 +537,19 @@ def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dic
     if unread:
         why = "; ".join(unread)
         return dict(out, words=f"How it ended could not be read: {why}.", record=why)
+    near, near_ops, near_unread = _neighbours_during(network, device, inc, src)
+    if near_ops:
+        nb, o = near_ops[-1]
+        return dict(out, how="neighbour", settled=not near_unread, list=network,
+                    at=_iso(o["at"]),
+                    words=(f"It cleared after a Mercury operation on its neighbour {nb} "
+                           f"({_operation_words(o)}), with none on {device}, at"),
+                    tail=(f"; its record says \"{o['outcome'] or 'no outcome'}\", and no record "
+                          "says that operation cleared it."),
+                    record=(f"{o['ref']} on {nb}; {len(near_ops)} Mercury operation(s) on "
+                            f"{_and(near)} during it, none on {device}"
+                            + (f"; not read: {'; '.join(near_unread)}" if near_unread
+                               else "")))
     try:
         got = src.change_log(device, inc["started"], inc["ended"])
     except Exception as exc:                          # noqa: BLE001 (said, never an absence)
@@ -527,11 +579,23 @@ def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dic
                     words=f"{none}. A configuration change was made on {device} at",
                     tail=f" ({person.get('words') or 'the line names nobody'}){more}.")
     held = got.get("held")
+    if held and got.get("whole") and near_unread:
+        # Nothing on the device, but a neighbour's operation is not ruled out (C3070).
+        why = "; ".join(near_unread)
+        return dict(out, how="no_operation", settled=False,
+                    record=(f"{device}'s log holds {held} line(s) from then, none a "
+                            f"configuration change; not read: {why}"),
+                    words=(f"No Mercury operation on {device} is recorded during it, and "
+                           f"{device}'s log holds no configuration change from then; whether "
+                           f"an operation on a neighbour cleared it is not known ({why})."))
     if held and got.get("whole"):
+        on = f"{device} or its neighbours ({_and(near)})" if near else device
         return dict(out, how="itself", settled=True,
                     record=(f"{device}'s log holds {held} line(s) from then, none a "
-                            "configuration change"),
-                    words=(f"It cleared by itself: no Mercury operation on {device} is "
+                            "configuration change; "
+                            + (f"no operation on its neighbours {_and(near)} either" if near
+                               else "it has no neighbour in its network's model")),
+                    words=(f"It cleared by itself: no Mercury operation on {on} is "
                            f"recorded during it, and {device}'s log holds no configuration "
                            "change from then."))
     why = (got.get("why") or ("its log holds nothing from then" if held == 0 else

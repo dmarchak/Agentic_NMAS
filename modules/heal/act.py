@@ -10,13 +10,14 @@ re-adds a removal's lines from the pre-change read. What a heal adds is said her
 
 **The steps, each the first that refuses ends it with nothing sent** (`STEPS`):
 1. **take** the decision once (`decisions.take`): a second take is refused by name;
-2. **stops** again at apply: the kill switch, the mode now AUTO (in dry run, or off, nothing
-   is sent), the network marked lab (C2009's guard), the policy's fingerprint the one the
-   decision was made under, every unit's kind still allowed AUTO, no halt in force, no planned
-   work, and a person who confirmed the policy (the setter is who is accountable);
+2. **stops** again at apply (`_stops`): the kill switch, the mode now AUTO (in dry run, or
+   off, nothing is sent; `policy.mode_stop`), the policy's fingerprint the one the decision was
+   made under, every unit's kind still allowed AUTO, no planned work a person set, and a person
+   who confirmed the policy (the setter is who is accountable); round 2 of the speed pass
+   (2026-11-17) took the lab stage and a halt out of the stops;
 3. **read** the device again (the capture path's one checked read), holding it from here to
    the end of its tail (`hold_device`: another operation's hold is a declared wait, never an
-   outcome); this read is the capture the deploy's stage 4 compares a read again before the
+   outcome, and the act's has no bound, the operator's round 2); this read is the capture the deploy's stage 4 compares a read again before the
    push with (`PipelineContext.pre_read`; C3967, the operator's decision 16, 2026-11-18: a
    change made from outside between the two is refused, nothing sent);
 4. **plan against that read**: its units classified again and the program recomputed
@@ -100,9 +101,20 @@ plans its own and reuses the parts: `apply_batch`'s ``capture``, ``after_verify`
 """
 
 import logging
+import threading
 import time
 
 log = logging.getLogger(__name__)
+
+#: The step `live_steps`' `begin` opened on this thread and its `step` has not ended (C3086):
+#: a read made while it runs (`read_symptom`'s) is listed under it at once, so the stepper
+#: draws a heal's reads while it waits, not only when the step ends.
+_running = threading.local()
+
+
+def _running_step():
+    step = getattr(_running, "step", None)
+    return step if isinstance(step, dict) and step.get("result") == "running" else None
 
 KIND = "heal"
 ANNOUNCER = "heal-act"
@@ -517,6 +529,18 @@ def _store_for(trigger: dict) -> str:
     return store
 
 
+def alerted_on(trigger: dict, device: str) -> str:
+    """The device an alert trigger's alert fired on (C3130): its ``alerted``; a trigger kept
+    before the field (an open incident's) is a far end's when its key is the near end's with
+    *device* after it and it relates one device, the near end; else *device*."""
+    if "alerted" in trigger:
+        return trigger.get("alerted") or device
+    related = list(trigger.get("related") or [])
+    if device and len(related) == 1 and str(trigger.get("key") or "").endswith(f":{device}"):
+        return related[0]
+    return device
+
+
 def judge(trigger: dict, doc: dict, network: str, device: str, since: float) -> str:
     """One trigger's symptom on its store's document: ``stale`` (not read since *since*; or
     a duplicate router-id that could not be looked for: no Loki read, or no id named),
@@ -537,9 +561,14 @@ def judge(trigger: dict, doc: dict, network: str, device: str, since: float) -> 
     if trigger["kind"] == HEARTBEAT_KIND:
         return heartbeat_seen(value, device, since)[0]
     if trigger["kind"] == "alert":
-        present = alert_firing(value, device, trigger.get("rule") or "",
+        # C3130: an alert's symptom is judged on the device it fired on, with its interface.
+        # A far end's trigger (`triggers.from_alerts`) carries the near end's rule and
+        # interface; judged on the far end it never matched, so it read "gone" while the alert
+        # fired, and a far end promoted to its incident's device could be verified healed.
+        on = alerted_on(trigger, device)
+        present = alert_firing(value, on, trigger.get("rule") or "",
                                trigger.get("interface") or "",
-                               addresses=lambda: device_addresses(trigger, device))
+                               addresses=lambda: device_addresses(trigger, on))
     elif trigger["kind"] == "duplicate_router_id":
         present = duplicate_logged(value, network, trigger.get("protocol") or "",
                                    trigger.get("router_id"), at, since)
@@ -654,14 +683,21 @@ def read_symptom(network: str, device: str, triggers: list, since: float, *, clo
                                 "state": state, "asked": asked[store]},
                                **({"detail": detail, "final": True} if t.get("refused") else
                                   {"detail": detail} if detail else {})))
-            reads_store.keep_read(kept, reads_store.read_entry(
+            entry = reads_store.read_entry(
                 f"the {store} reader's stored value", {"gone": "pass", "present": "fail"}.get(
                     state, "unreadable"),
                 f"{t.get('words') or t.get('kind')}: "
                 + {"gone": "gone", "present": "still there",
                    "stale": "not read since the change"}.get(state, state)
                 + (f": {detail}" if detail else ""),
-                at=_iso(clock())))
+                at=_iso(clock()))
+            reads_store.keep_read(kept, entry)
+            live = _running_step()
+            if live is not None:
+                # C3086: listed under the step it runs in now, and the card told.
+                from modules import op_progress
+                reads_store.keep_read(live, dict(entry))
+                op_progress.moved()
         states = {c["state"] for c in checks}
         if once:
             return _read_once(checks, kept["reads"], states, once)
@@ -840,11 +876,9 @@ def _stops(src, network: str, decision: dict, now: float, held: bool = False) ->
     from modules.heal import policy
 
     mode = src.mode(now)
-    if (mode.get("stopped") or {}).get("stopped"):
-        return f"self-healing is stopped everywhere: {mode['stopped'].get('words')}"
-    if mode.get("mode") != "auto":
-        return (f"the mode is {policy.MODE_WORDS.get(mode.get('mode'), mode.get('mode'))} now "
-                f"({mode.get('words')}), and only AUTO sends a heal")
+    stop = policy.mode_stop(mode)
+    if stop:
+        return stop
     # The policy's fingerprint judged again at act time (the operator's ruling 4, 2026-11-18,
     # C4043: "the act-time 'policy moved' check").
     decided_under = (decision.get("policy") or {}).get("fingerprint")
@@ -941,31 +975,31 @@ def stopped_now(network: str) -> str:
         mode = policy.current(network)
     except Exception as exc:                          # noqa: BLE001 (said; nothing is sent)
         return f"self-healing's policy could not be read ({type(exc).__name__}: {exc})"
-    if (mode.get("stopped") or {}).get("stopped"):
-        return f"self-healing is stopped everywhere: {mode['stopped'].get('words')}"
-    if mode.get("mode") != "auto":
-        return f"self-healing is no longer in Auto ({mode.get('words') or mode.get('mode')})"
-    return ""
+    return policy.mode_stop(mode)
 
 
 def hold_device(network: str, device: str, ip: str, actor: str, detail: str, *, begin=None,
-                clock=time.time, sleep=time.sleep) -> str:
+                clock=time.time, sleep=time.sleep, op: str = None, bound_s: float = None,
+                waiter: str = "the act") -> str:
     """Hold *device* for the act from its read to the end of its tail (one read for the act and
     the deploy's stage 4, `PipelineContext.pre_read`; the hold THE apply then takes is this
     thread's again, re-entrant). Another operation holding it is WAITED for, a declared wait
-    (`waits.WAITS`, `HOLD_WAIT_S`, tried every `HOLD_POLL_S`, drawn on the read step as
-    running with its bound, *begin*), never an outcome; past the bound, or a device Mercury
-    changes nothing on, ``why`` (nothing was sent), naming the holder. ``""`` once held."""
+    (`waits.WAITS`, tried every `HOLD_POLL_S`, drawn on the read step as running with
+    `HOLD_WAIT_S`, *begin*), never an outcome; a Stop everywhere or an Off during it, past
+    *bound_s* when one is given, or a device Mercury changes nothing on, ``why`` (nothing was
+    sent), naming the holder. ``""`` once held. The one wait for a held device: the Automatic
+    runner's too (`command_plan_run.run`, its *op*, *waiter* and its bound under the fire's)."""
     from modules.nsot import device_ops
     from modules.nsot.receipts import operation
 
-    # Round 2 of the speed pass (the operator, 2026-11-17): no bound refuses the wait. It waits
-    # until the device is free, asking Stop everywhere and Off at each poll (`stopped_now`);
-    # HOLD_WAIT_S is the bound the wait is drawn with, never a refusal.
+    # Round 2 of the speed pass (the operator, 2026-11-17): no bound refuses the act's wait. It
+    # waits until the device is free, asking Stop everywhere and Off at each poll
+    # (`stopped_now`); HOLD_WAIT_S is the bound the wait is drawn with, never a refusal.
     t0, said = clock(), False
     while True:
         try:
-            device_ops.acquire(network, device, operation(""), actor, detail=detail, ip=ip)
+            device_ops.acquire(network, device, op or operation(""), actor, detail=detail,
+                               ip=ip)
             return ""
         except device_ops.NotManaged as exc:
             return str(exc)
@@ -973,8 +1007,12 @@ def hold_device(network: str, device: str, ip: str, actor: str, detail: str, *, 
             waited = clock() - t0
             stopped = stopped_now(network)
             if stopped:
-                return (f"{stopped} while the act waited {round(waited)} s for {device}, held "
+                return (f"{stopped} while {waiter} waited {round(waited)} s for {device}, held "
                         f"by another operation ({exc}); nothing was sent")
+            if bound_s is not None and waited > bound_s:
+                return (f"{device} stayed held by another operation ({exc}) for "
+                        f"{round(waited)} s while {waiter} waited, past its bound of "
+                        f"{round(bound_s)} s; nothing was sent")
             if not said and begin is not None:
                 begin("read", f"waiting for {device}, held by another operation ({exc})",
                       wait_s=HOLD_WAIT_S, bound=True)
@@ -1531,9 +1569,9 @@ def tail_failed_step(tail: dict) -> str:
 
 #: A refusal that is a guard working as designed (R2: "a guard or hold working as designed is
 #: not a failure"): its step carries ``waits`` (`refuse`'s *waits*): the stops at apply (the
-#: kill switch, the mode, the stage, the policy moved, a halt, planned work), the device held
-#: past the wait's bound, the program moved since the decision, the device changed during the
-#: heal. Its incident stands and is retried by the policy; R1 does not count it.
+#: kill switch, the mode, the policy moved, a kind no longer allowed, planned work, nobody
+#: accountable), a stop during the wait for the device, the program moved since the decision,
+#: the device changed during the heal. Its incident stands and is retried by the policy; R1 does not count it.
 def confirm_copy(last: dict, result: str, said: str, at: float) -> dict:
     """The ``act`` row confirm-first's not-fixed path writes (`confirm_before_ai`): *last*'s
     outcome, words, send and records, its confirm step (*result*, *said*), and *last*'s own
@@ -2168,6 +2206,7 @@ def live_steps(steps: list, declared, run_id: str = "", labels: dict = None,
 
     op_progress.attach(declared, steps, run=run_id,
                        labels=run_stepper.labels_for(labels, device=device))
+    _running.step = None
 
     def begin(name, words, *, wait_s=None, bound=False, wait_for=""):
         at = _iso(time.time())
@@ -2175,9 +2214,11 @@ def live_steps(steps: list, declared, run_id: str = "", labels: dict = None,
                            "at": at, "began": at},
                           **({"wait_s": wait_s, "wait_bound": bool(bound)} if wait_s else {}),
                           **({"wait_for": wait_for} if wait_for else {})))
+        _running.step = steps[-1]
         op_progress.moved()
 
     def step(name, result, words, **more):
+        _running.step = None
         ended = dict({"step": name, "result": result, "words": redact_text(words),
                       "at": _iso(time.time())}, **more)
         last = steps[-1] if steps else {}

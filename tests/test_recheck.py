@@ -421,6 +421,78 @@ class TestWhereItSits:
         assert "reader" not in rows["job_health:reader:netbox-secrets"], (
             "a reader's liveness row is job health's judgement (C3241)")
 
+    def test_an_unreadable_source_s_row_carries_the_reader_it_could_not_read(self):
+        """C3068: the fix-it board's step 1 failure state, "Couldn't read Grafana's alerts:
+        <why>" [Read again]. A source whose reader holds no value is a row of its own, and it
+        is the row a person most needs to ask again, so it carries its reader as a read row
+        does; another network's Grafana carries its own store, never Default's."""
+        failed = {"state": "missing", "why": "the reader has not stored a value", "doc": {}}
+        default = A.grafana_source(cached=failed, configuration={"id": "default",
+                                                                 "lists": ["Default"]})
+        branch = A.grafana_source(cached=failed, configuration={"id": "branch",
+                                                                "lists": ["Branch"]})
+        assert default["state"] == branch["state"] == "unreadable"
+        assert default["reader"] == "grafana-alerts"
+        assert branch["reader"] == "grafana-alerts@branch"
+        page = A.needs_attention(sources=[lambda: branch])
+        (r,) = [r for r in page["rows"] + page["mercury"] if r["kind"] == "unreadable"]
+        assert r["reader"] == "grafana-alerts@branch", (
+            "the unreadable row offers Run the check again of the reader it could not read")
+
+    def test_a_read_configuration_s_rows_name_its_own_store(self):
+        """A row another network's Grafana raised runs that network's reader again, not
+        Default's (C3068)."""
+        good = {"state": "ok", "doc": {"last_good": {
+            "value_at": "2026-12-10T20:00:00Z",
+            "value": {"rules": [{"uid": "u1", "title": "Rule one", "health": "nodata"}],
+                      "alerting": [], "counts": {"rules": 1, "no_data": 1}}}}}
+        got = A.grafana_source(cached=good, configuration={"id": "branch", "lists": ["Branch"]})
+        assert got["state"] == "read" and got["reader"] == "grafana-alerts@branch"
+
+    def test_every_reader_backed_source_names_its_reader_when_it_holds_no_value(
+            self, monkeypatch):
+        """Each source that reads a reader's stored value (`reader_job.read_cached(<name>)`)
+        passes that reader on its unreadable result too (C3068's survey: 17 sources). The
+        population is every source in `A.SOURCES` whose body asks `read_cached`, found by
+        parsing; each is run with the cache answering nothing, and its result must name the
+        reader it asked."""
+        import ast
+        import inspect
+        import textwrap
+
+        asked = []
+
+        def missing(name):
+            asked.append(name)
+            return {"state": "missing", "why": "never read", "doc": {}}
+
+        monkeypatch.setattr(reader_job, "read_cached", missing)
+        readers_of = {}
+        for src in A.SOURCES:
+            fn = getattr(src, "func", src)
+            try:
+                tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+            except (OSError, TypeError):
+                continue
+            if any(isinstance(n, ast.Attribute) and n.attr == "read_cached"
+                   for n in ast.walk(tree)):
+                readers_of[fn.__name__] = src
+        assert len(readers_of) >= 15, f"the population shrank: {sorted(readers_of)}"
+        unnamed, judged = [], []
+        for name, src in sorted(readers_of.items()):
+            del asked[:]
+            try:
+                got = src()
+            except Exception:                       # noqa: BLE001 (its own test's concern)
+                continue
+            if got.get("state") != "unreadable" or not asked:
+                continue
+            judged.append(name)
+            if got.get("reader") not in asked:
+                unnamed.append(f"{name}: asked {asked}, named {got.get('reader')!r}")
+        assert len(judged) >= 12, f"too few sources reached their unreadable path: {judged}"
+        assert not unnamed, unnamed
+
     def test_a_row_from_a_live_source_carries_none(self):
         def src():
             return A.source_result("drift", "Drift", read_at=2_000_000_000.0, took_ms=1,
