@@ -38,15 +38,24 @@ log = logging.getLogger(__name__)
 LINE_CAP = 20
 
 
+#: *carried*'s default: the intent committed at HEAD.
+HEAD = object()
+
+
 def intent_match(repo: str, list_name: str, hostname: str, config_text: str,
-                 platform: str = "", *, cap: int = LINE_CAP) -> dict:
+                 platform: str = "", *, cap: int = LINE_CAP, carried=HEAD) -> dict:
     """``{"state", "adds", "removes", "reordered", "lines", "why"}``, *lines* the first
     *cap* differing lines, masked (every one with ``cap=None``: Restore intent's preview, which
-    draws every line its replace removes and gives)."""
+    draws every line its replace removes and gives).
+
+    *carried* is the intent text the commit recording this capture carries with it, or
+    ``None`` when that commit removes the device's intent (C2103: a restore commits the ref's
+    intent with the captures, so judging HEAD's judged the intent the restore replaced).
+    Omitted, the intent committed at HEAD."""
     from modules.nsot import normalize
     from modules.nsot.render_artifact import build_artifact
 
-    got = _prepared(repo, list_name, hostname, platform)
+    got = _prepared(repo, list_name, hostname, platform, carried=carried)
     if got.get("why"):
         return _unknown(got["why"])
     try:
@@ -78,15 +87,18 @@ def intent_match(repo: str, list_name: str, hostname: str, config_text: str,
             "classes": classes, "vtp_mode": mode}
 
 
-def _prepared(repo: str, list_name: str, hostname: str, platform: str = "") -> dict:
+def _prepared(repo: str, list_name: str, hostname: str, platform: str = "", *,
+              carried=HEAD) -> dict:
     """What *hostname* should be, ready to render: ``{"intent", "src", "platform"}``, its
     secrets hydrated, or ``{"why"}`` naming why not. One preparation for `intent_match` and
-    `intended_config`, so the two never render different intents."""
+    `intended_config`, so the two never render different intents. *carried*: as
+    `intent_match` says."""
     from modules.nsot import hostvars, templates_repo
     from modules.nsot import manifest as _manifest
 
     try:
-        committed = hostvars.read_committed(repo, hostname)
+        committed = hostvars.read_committed(repo, hostname) if carried is HEAD else \
+            (None if carried is None else hostvars.from_yaml(carried))
     except Exception as exc:
         return {"why": f"committed intent could not be read: {exc}"}
     if committed is None:

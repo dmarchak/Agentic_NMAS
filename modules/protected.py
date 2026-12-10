@@ -61,15 +61,20 @@ NetBox that cannot be read, is ``unreadable``. Its SHA-256 is the export's, so a
 
 **Who asks** (tests/test_every_write_asks_protected.py holds every sender to it): the flow
 operation core (`flow_ops.plan`, so SDN › Flows, the closed loop's responses and their re-apply
-share one guard; `flow_refusal`) and the OpenFlow render (`openflow_templates.render`, so every
-switch's OpenFlow configuration; `ports_refusal`).
+share one guard; `flow_refusal`), the OpenFlow render (`openflow_templates.render`, so every
+switch's OpenFlow configuration; `ports_refusal`), Restore intent's judge (`restore_intent.
+_protected_gate`) and the Cisco deploy pipeline's stage 5 (`pipeline._protected_refusals`, so
+every deploy, restore, batch apply and heal; `program_refusal`, C2782).
 """
 
+import contextlib
+import copy
 import hashlib
 import ipaddress
 import json
 import logging
 import re
+import threading
 
 log = logging.getLogger(__name__)
 
@@ -275,6 +280,132 @@ def ports_refusal(device: str, takes: list, objects: dict) -> str:
     if hits:
         return (f"{device}'s OpenFlow instance would take a protected port, and no write may "
                 f"take one (B, C2588, C2589): {'; '.join(hits)}. Nothing is rendered")
+    return ""
+
+
+def held_on(pset: dict, host: str) -> dict:
+    """*host*'s protected objects in *pset* (`for_network`'s answer), by the one rule every
+    write that asks B per device follows (Restore intent's gate, the deploy pipeline's stage
+    5): ``{"state": "none"|"ok"|"refused", "objects", "words"}``. ``none``: the network's
+    devices are not NetBox's, so it has no protected objects (*words* its source);
+    ``refused``: the set cannot be read, or *host* is not among its devices, so what is
+    protected on it cannot be judged (*words* why; an unreadable set refuses every write it
+    guards); ``ok``: *objects*, `device_objects`' answer for *host*."""
+    if pset.get("state") == "none":
+        return {"state": "none", "objects": {}, "words": pset.get("source")
+                or "no protected objects are derived"}
+    if pset.get("state") != "ok":
+        return {"state": "refused", "objects": {}, "words": (
+            f"the protected set could not be read ({pset.get('error') or 'no reason given'}), "
+            "and an unreadable set refuses every write it guards")}
+    objects = (pset.get("objects") or {}).get(host)
+    if objects is None:
+        return {"state": "refused", "objects": {}, "words": (
+            f"{host} is not among the protected set's devices ({pset.get('source')}), so what "
+            "is protected on it cannot be judged")}
+    return {"state": "ok", "objects": objects, "words": ""}
+
+
+def _vlans_named(header: str):
+    """The VLAN numbers a top-level ``vlan`` header names (``vlan 100``, ``vlan 2-4,100``,
+    ``vlan configuration 100``), or None for any other line."""
+    from modules.nsot.deploy import vlan_ids, vlan_list
+
+    words = header.split()
+    if words[:2] == ["vlan", "configuration"] and len(words) == 3:
+        return vlan_list(words[2])
+    return vlan_ids(header)
+
+
+def sections(objects: dict) -> list:
+    """``[(header words, why, header test)]``: each protected interface and VLAN of
+    *objects* (`device_objects`' answer for one device) as the top-level configuration
+    sections that hold it: an interface's own, a VLAN's ``vlan`` stanzas (a list or range
+    naming it, and ``vlan configuration``) and its ``interface Vlan<N>``. The one statement
+    of where a protected object lives in a configuration, for every write that asks B of one
+    (Restore intent's gate, the deploy pipeline's stage 5)."""
+    from modules.nsot import ifnames
+
+    def _iface(h, name):
+        return h.startswith("interface ") and ifnames.same_interface(h.split(None, 1)[1], name)
+
+    out = [(f"interface {i}", why, lambda h, i=i: _iface(h, i))
+           for i, why in (objects.get("interfaces") or {}).items()]
+    for vid, why in (objects.get("vlans") or {}).items():
+        out.append((f"vlan {vid}", why, lambda h, v=int(vid): v in (_vlans_named(h) or ())))
+        out.append((f"interface Vlan{vid}", why, lambda h, v=vid: _iface(h, f"Vlan{v}")))
+    return out
+
+
+def _held_lines(config: str, pick):
+    """``{(the chain below the header, line)}``: every line of *config*'s top-level section
+    *pick* chooses, canonical (`ifnames.canonicalise_line`) and nothing left out, so a line
+    is matched under its own parents; None when *config* has no such section."""
+    from modules.nsot.removal import _chains
+
+    out, found = set(), False
+    for line, chain in _chains(config):
+        if not chain:
+            found = found or pick(line.strip())
+            continue
+        if pick(chain[0].strip()):
+            out.add((tuple(c.strip() for c in chain[1:]), line.strip()))
+    return out if found else None
+
+
+def program_refusal(device: str, commands: list, running: str, objects: dict) -> str:
+    """Why a merge program, *commands* (the Cisco deploy pipeline's, `pipeline`'s stage 5,
+    C2782), may not be sent to *device*, or ``""``: each protected interface and VLAN
+    (*objects*, `held_on`'s for the device) whose section the program changes. A merge sends
+    only lines running lacks, so a line the program sends in a protected section changes
+    nothing only when running's section holds it already, under the same parents, as read
+    (no default is set aside: `merge_diff` sends a default only where running lacks it).
+    Every other line there, entering a protected section running lacks, a top-level ``no`` or
+    ``default`` naming one, and an ``interface range`` on a device with a protected interface
+    (which interfaces a range takes is not judged here) change it. With *running* unread,
+    nothing in a protected section can be judged, and it refuses."""
+    from modules.nsot import ifnames
+    from modules.nsot.deploy import program_leaves
+
+    picks = sections(objects or {})
+    if not picks:
+        return ""
+    protected_ifaces = sorted((objects or {}).get("interfaces") or {})
+    problems, held = [], {}
+    for leaf in program_leaves(commands or []):
+        top = (leaf.chain[0] if leaf.chain else leaf.line).strip()
+        words = top.split(None, 1)
+        negated = not leaf.chain and words[0] in ("no", "default") and len(words) == 2
+        header = ifnames.canonicalise_line(words[1] if negated else top).strip()
+        if header.startswith("interface range ") and protected_ifaces:
+            problems.append(f"{top!r} is an interface range, and {device} has protected "
+                            f"interfaces ({', '.join(protected_ifaces)}) a range is not judged "
+                            "against")
+            continue
+        for name, why, pick in picks:
+            if not pick(header):
+                continue
+            if name not in held:
+                held[name] = _held_lines(running or "", pick)
+            have = held[name]
+            if negated:
+                problems.append(f"{name} ({why}): the program sends {top!r}")
+            elif not (running or "").strip():
+                problems.append(f"{name} ({why}): running was not read, so the program's lines "
+                                "in it cannot be judged")
+            elif have is None:
+                problems.append(f"{name} ({why}) is not in what was read of running, and the "
+                                "program enters it")
+            elif leaf.chain:
+                below = tuple(ifnames.canonicalise_line(c).strip() for c in leaf.chain[1:])
+                if (below, ifnames.canonicalise_line(leaf.line).strip()) not in have:
+                    problems.append(f"{name} ({why}): the program sends "
+                                    f"{leaf.line.strip()!r}")
+    if problems:
+        shown = list(dict.fromkeys(problems))
+        return (f"{device}'s program changes a protected object, and no write may change one "
+                f"(B): {'; '.join(shown[:5])}" + (f"; and {len(shown) - 5} more" if len(shown) > 5
+                                                  else "") + ". Nothing is sent")
     return ""
 
 
@@ -747,11 +878,50 @@ def _digest(pset: dict) -> str:
                                      sort_keys=True).encode()).hexdigest()
 
 
+#: The sets `read_once` blocks hold, by network: ``[blocks open, the set or None]``.
+_once: dict = {}
+_once_mu = threading.Lock()
+
+
+@contextlib.contextmanager
+def read_once(network: str):
+    """``with read_once(network):`` every `for_network(network)` inside the block, on any
+    thread, answers the block's one reading of the set (C2782's review: a deploy batch runs
+    one pipeline per device, and each asked for the set, a whole NetBox read when no export
+    is committed, so 900 devices were 900 reads). One batch is judged against one reading,
+    as a plan binds one; the reading ends with the last open block."""
+    with _once_mu:
+        slot = _once.setdefault(network, [0, None])
+        slot[0] += 1
+    try:
+        yield
+    finally:
+        with _once_mu:
+            slot[0] -= 1
+            if slot[0] <= 0:
+                _once.pop(network, None)
+
+
 def for_network(network: str) -> dict:
     """*network*'s protected set: ``{"state": "ok"|"none"|"unreadable", "source", "sha256",
     "objects", "classes", "switches", "ports", "error"}``. From the committed NSOT export,
     else NetBox read now; ``none`` for a network whose devices are not NetBox's (said in
-    ``source``); ``unreadable`` with ``error`` naming why."""
+    ``source``); ``unreadable`` with ``error`` naming why. Inside `read_once` for *network*,
+    the block's one reading."""
+    with _once_mu:
+        slot = _once.get(network)
+        kept = slot[1] if slot else None
+    if kept is not None:
+        return copy.deepcopy(kept)
+    got = _for_network(network)
+    with _once_mu:
+        slot = _once.get(network)
+        if slot is not None and slot[1] is None:
+            slot[1] = copy.deepcopy(got)
+    return got
+
+
+def _for_network(network: str) -> dict:
     from modules.inventory import source_config
     from modules.nsot import export as X
 

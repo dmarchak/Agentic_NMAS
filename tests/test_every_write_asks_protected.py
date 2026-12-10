@@ -60,6 +60,13 @@ GUARDED = {
     # protected kind.
     ("modules/nsot/restore_intent.py", "send_wait"): (
         "judge", ("modules/nsot/restore_intent.py", "_protected_gate")),
+    # The Cisco deploy pipeline (C2782): every deploy, restore, batch apply and heal sends
+    # through `_push_via_netmiko` (directly, or by `_push_config`'s SSH path) from stage 6,
+    # `deploy`, which the run starts only after stage 5, `config_diff`, passed; stage 5 asks B
+    # of every device's program against this run's pre-change read (`_protected_refusals`,
+    # `protected.program_refusal`). The reach is the run's stage order (`_after_stage`).
+    ("modules/pipeline.py", "_push_via_netmiko"): (
+        "_stage_config_diff", ("modules/pipeline.py", "_protected_refusals")),
 }
 
 #: Sends that can change no protected kind (no interface, VLAN, prefix, address or flow), each
@@ -99,6 +106,13 @@ CHANGES_NO_PROTECTED_KIND = {
                                                    "responder): no configuration changes",
     # The probe's one home since board R's R8: Credentials' Probe… and its command line both run
     # it (the declaration moved with the code, its words unchanged but for where it runs).
+    # C2782: the pipeline's rollback sends the undo `deploy.rollback_commands` builds from this
+    # run's own pre-change read, of the lines this run's push sent (`_stage_rollback`), and that
+    # push asked B at stage 5: a section the push could not change, its undo does not either.
+    # It is never asked again, so a rollback is never refused while a device is half-changed.
+    ("modules/pipeline.py", "_restore_config"): "the undo of this run's own push, which asked B "
+                                                "at stage 5 (`_protected_refusals`): it puts "
+                                                "back only the sections that push changed",
     ("modules/read_account_probe.py", "run"): "a measured probe, a person's confirmed "
                                                    "operation: commands expected refused, "
                                                    "answered only `end` and `n`, nothing "
@@ -109,10 +123,6 @@ CHANGES_NO_PROTECTED_KIND = {
 #: wires it in (CLAUDE.md: a known-gap list only shrinks; tests/ratchet_lists.py). Each keeps
 #: its own older rule meanwhile, named.
 GUARD_GAPS = {
-    ("modules/pipeline.py", "_push_via_netmiko"): "C2782 (B for the Cisco pipeline; removal's "
-                                                  "management rule and the repair-path class "
-                                                  "stand meanwhile)",
-    ("modules/pipeline.py", "_restore_config"): "C2782 (B for the Cisco pipeline's rollback)",
     ("modules/heal/bounce.py", "send"): "C2783 (B for the port bounce; its path_refusal reads "
                                         "the device's management interface meanwhile)",
     ("modules/apps/transport.py", "send"): "C2784 (B for H: an app's owned classes against "
@@ -268,15 +278,79 @@ def _asks_protected(rel: str, func: str) -> bool:
 
 def _reaches(rel: str, sender: str, planner: str) -> list:
     """Why *sender* in *rel* does not run after *planner*, or ``[]``: it calls the planner,
-    or every function of its module calling it does."""
+    or every function of its module calling it does, or (a staged run's) every way to it
+    starts at a stage its run puts after the planner's (`_after_stage`)."""
     funcs = _functions(_parse(rel))
     if planner in _calls(funcs[sender]):
         return []
     callers = [n for n, f in funcs.items() if n != sender and sender in _calls(f)]
     if not callers:
         return [f"{rel}:{sender} calls no {planner} and nothing in its module calls it"]
-    return [f"{rel}:{c} calls {sender} without calling {planner}" for c in callers
-            if planner not in _calls(funcs[c])]
+    why = [f"{rel}:{c} calls {sender} without calling {planner}" for c in callers
+           if planner not in _calls(funcs[c])]
+    if not why:
+        return []
+    after = _after_stage(rel, sender, planner)
+    return why + after if after else []
+
+
+def _stages(tree) -> list:
+    """The stage functions a run's ``_handlers`` list names, in the order the run calls them
+    (the deploy pipeline's `Pipeline.run`), or ``[]`` when the module has none."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.List) and any(
+                isinstance(t, ast.Name) and t.id == "_handlers" for t in node.targets):
+            return [e.id for e in node.value.elts if isinstance(e, ast.Name)]
+    return []
+
+
+def _on_failure(tree) -> dict:
+    """``{stage name: what the run does when it fails}`` from the module's ``_STAGE_TABLE``
+    (the deploy pipeline's ``[("config_diff", "abort"), ...]``), or ``{}``."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(
+                getattr(node, "value", None), ast.List) and any(
+                isinstance(t, ast.Name) and t.id == "_STAGE_TABLE"
+                for t in (node.targets if isinstance(node, ast.Assign) else [node.target])):
+            return {e.elts[0].value: e.elts[1].value for e in node.value.elts
+                    if isinstance(e, ast.Tuple) and len(e.elts) == 2
+                    and all(isinstance(x, ast.Constant) for x in e.elts)}
+    return {}
+
+
+def _after_stage(rel: str, sender: str, planner: str, tree=None) -> list:
+    """Why *sender* is not reached only through stages after *planner*, or ``[]``: *planner*
+    is a stage of the module's run (`_stages`) whose failure aborts it (``_STAGE_TABLE``, the
+    stage's name without ``_stage_``), every module function reaching *sender* (calling it,
+    or calling one that does) is reached only from stages the run puts after the planner, and
+    no other code of the module (a class's method, the module's own statements) calls any of
+    them. *tree*: the module parsed, for a planted module (`_parse(rel)` by default)."""
+    tree = tree or _parse(rel)
+    funcs, order = _functions(tree), _stages(tree)
+    if planner not in order:
+        return [f"{rel}:{planner} is not a stage of the module's run"]
+    stage = planner.removeprefix("_stage_")
+    if _on_failure(tree).get(stage) != "abort":
+        return [f"{rel}: the run does not stop when {stage} fails "
+                f"({_on_failure(tree).get(stage)!r} in _STAGE_TABLE)"]
+    reach, todo = set(), [sender]
+    while todo:
+        name = todo.pop()
+        for n, f in funcs.items():
+            if n not in reach and n != sender and name in _calls(f):
+                reach.add(n)
+                todo.append(n)
+    roots = sorted(n for n in reach if not any(n in _calls(f) for m, f in funcs.items()
+                                               if m != n))
+    why = [f"{rel}:{r} reaches {sender} and is not a stage after {planner}" for r in roots
+           if r not in order or order.index(r) <= order.index(planner)]
+    outside = set(reach | {sender})
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        called = _calls(node) & outside
+        why += [f"{rel}: code outside its functions calls {c}" for c in sorted(called)]
+    return why or ([] if roots else [f"{rel}:{sender} is reached from no stage"])
 
 
 # --------------------------------------------------------------------------- the scan
@@ -323,6 +397,51 @@ def test_each_guarded_send_runs_after_a_planner_that_asks_b(sender):
     assert guard_file == sender[0] and guard == planner or guard in chain, (
         f"{sender[0]}:{planner} does not call {guard_file}:{guard}")
     assert _asks_protected(guard_file, guard), f"{guard_file}:{guard} asks nothing of B"
+
+
+#: A staged run, planted: stage `_stage_plan` asks first, `_stage_send` sends after it.
+_RUN = '''
+_STAGE_TABLE: list = [("plan", "{on_failure}"), ("send", "rollback")]
+
+def _stage_plan(ctx):
+    ask(ctx)
+
+def _stage_send(ctx):
+    _push(ctx)
+
+def _push(ctx):
+    conn.send_config_set(ctx)
+
+{extra}
+
+class Runner:
+    def run(self):
+        _handlers = [{handlers}]
+        {method}
+'''
+
+
+@pytest.mark.parametrize("on_failure, handlers, extra, method, said", [
+    ("continue", "_stage_plan, _stage_send", "", "pass", "does not stop when plan fails"),
+    ("abort", "_stage_send, _stage_plan", "", "pass", "is not a stage after _stage_plan"),
+    ("abort", "_stage_plan, _stage_send", "def later(ctx):\n    _push(ctx)", "pass",
+     "planted.py:later reaches _push"),
+    ("abort", "_stage_plan, _stage_send", "", "_push(self)", "code outside its functions"),
+    ("abort", "_stage_send", "", "pass", "_stage_plan is not a stage"),
+], ids=["no-abort", "before", "another-root", "a-method", "no-planner"])
+def test_a_staged_reach_that_does_not_hold_is_found(on_failure, handlers, extra, method, said):
+    """C2782's stage-order reach (`_after_stage`) shown able to fail: each way a send could be
+    reached other than after an aborting planner stage is named."""
+    tree = ast.parse(_RUN.format(on_failure=on_failure, handlers=handlers, extra=extra,
+                                 method=method))
+    why = _after_stage("planted.py", "_push", "_stage_plan", tree=tree)
+    assert any(said in w for w in why), why
+
+
+def test_a_staged_reach_that_holds_passes():
+    tree = ast.parse(_RUN.format(on_failure="abort", handlers="_stage_plan, _stage_send",
+                                 extra="", method="pass"))
+    assert _after_stage("planted.py", "_push", "_stage_plan", tree=tree) == []
 
 
 def test_each_gap_names_its_row():

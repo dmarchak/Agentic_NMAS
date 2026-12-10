@@ -671,6 +671,11 @@ def netbox_lab(monkeypatch):
             raise OSError(held["error"])
         return [dict(d) for d in held["devices"]]
     monkeypatch.setattr("modules.device.load_saved_devices", devices)
+    # A NetBox network's deploy asks its protected set at stage 5 (C2782), before the windows:
+    # this lab's protects nothing on its three devices, so the windows are what is judged.
+    monkeypatch.setattr("modules.protected.for_network", lambda network: {
+        "state": "ok", "source": "the test's protected set", "error": "",
+        "objects": {d["hostname"]: {} for d in held["devices"]}})
     return held
 
 

@@ -751,32 +751,18 @@ def _protected_gate(list_name: str, host: str, running: str, text: str, platform
     that cannot be read refuses; a network whose devices are not NetBox's has no protected
     objects (said), its management path the check above."""
     from modules import protected
-    from modules.nsot import ifnames
 
     name = "Nothing protected changes"
     pset = protected.for_network(list_name)
-    if pset.get("state") == "none":
-        return _gate("protected", name, "pass", (
-            f"{pset.get('source') or 'no protected objects are derived'}; the management path "
-            "is checked above"))
-    if pset.get("state") != "ok":
-        return _gate("protected", name, "fail", (
-            f"the protected set could not be read ({pset.get('error') or 'no reason given'}), "
-            "and an unreadable set refuses every write it guards"))
-    objects = (pset.get("objects") or {}).get(host)
-    if objects is None:
-        return _gate("protected", name, "fail", (
-            f"{host} is not among the protected set's devices ({pset.get('source')}), so what "
-            "is protected on it cannot be judged"))
-    checks = [(f"interface {i}", why, lambda h, i=i: h.startswith("interface ")
-               and ifnames.same_interface(h.split(None, 1)[1], i))
-              for i, why in objects.get("interfaces", {}).items()]
-    for vid, why in objects.get("vlans", {}).items():
-        checks.append((f"vlan {vid}", why, lambda h, v=vid: h == f"vlan {v}"))
-        checks.append((f"interface Vlan{vid}", why, lambda h, v=vid: h.startswith("interface ")
-                       and ifnames.same_interface(h.split(None, 1)[1], f"Vlan{v}")))
+    on = protected.held_on(pset, host)
+    if on["state"] == "none":
+        return _gate("protected", name, "pass", f"{on['words']}; the management path is "
+                                                "checked above")
+    if on["state"] != "ok":
+        return _gate("protected", name, "fail", on["words"])
+    objects = on["objects"]
     problems = []
-    for header, why, pick in checks:
+    for header, why, pick in protected.sections(objects):
         have, got = _section(running, pick, platform), _section(text, pick, platform)
         if have == got:
             continue

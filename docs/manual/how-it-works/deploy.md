@@ -175,7 +175,20 @@ the run ends. Its stages, in the order the code declares them:
    Recorded: the counts, in the audit entry. It compares each program line's text with the
    running configuration's lines (by text, not by section) and refuses a program whose every
    line is already present, or one adding more than 200 lines. With no running configuration
-   it is skipped. Last, before anything is sent, **the links' planned window**: when the
+   it is skipped. Then **the protected set**: on a network whose devices come from NetBox, no
+   program may change an interface or VLAN NetBox marks as protected (the interface holding
+   the device's management address, anything tagged `mercury-protected`, and what derives
+   from them). Read: the network's committed NetBox export (NetBox itself when none is
+   committed) and the running configuration read before the change. A line the program sends
+   in a protected interface's or VLAN's section is refused unless that section already holds
+   it, under the same parents (a default too: the program sends one only where the device
+   holds something else), and so is a `no` or `default` naming one, and an `interface range`
+   on a device with a protected interface; the refusal names the object, why it is protected
+   and the line, and nothing is sent. A set that cannot be read refuses, and so does a device
+   the export does not hold yet (export NetBox again). A batch reads the set once for all its
+   devices. A network whose devices are not NetBox's has no protected objects, and nothing is
+   refused here. The rollback is not asked again: it puts back only what this run sent. Last,
+   before anything is sent, **the links' planned window**: when the
    program changes an interface (any line in an `interface` section, or a `no interface` or
    `default interface` line), Mercury records a planned window naming the device, those
    interfaces and the far end of each link, the other device committed intent puts on the

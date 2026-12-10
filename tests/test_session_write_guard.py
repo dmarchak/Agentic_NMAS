@@ -171,6 +171,63 @@ class TestTheGuardAtTheOpener:
         assert "clear counters" not in FakeConn.sent
 
 
+class TestABatchOnWorkerThreads:
+    """C2101: with `deploy_max_workers` above 1, `deploy.run_batch` runs each device on a worker
+    thread while the batch's thread holds them all. Each worker writes with its device lent to
+    it for its turn (`device_ops.lent`), so the guard passes it, the device never unheld, and
+    the hold is the batch's again afterwards; a worker writing to another batch device is still
+    refused."""
+
+    DEVICES = {"r1": "192.0.2.11", "r2": "192.0.2.12"}
+
+    def _batch(self, monkeypatch, write):
+        from types import SimpleNamespace
+
+        from modules.nsot import deploy as DP
+        monkeypatch.setattr(DP, "max_workers", lambda list_name: 2)
+        plan = {"to_deploy": [{"artifact": SimpleNamespace(device=h)} for h in self.DEVICES],
+                "skipped": []}
+        threads, holders = set(), []
+
+        def deploy_one(entry):
+            host = entry["artifact"].device
+            threads.add(threading.get_ident())
+            try:
+                write(host)
+            except C.UnheldDeviceWrite as exc:
+                return {"device": host, "outcome": DP.FAILED, "reason": str(exc)}
+            return {"device": host, "outcome": DP.DEPLOYED}
+
+        with D.hold(LIST, "r1", "deploy", "me", ip=self.DEVICES["r1"]), \
+                D.hold(LIST, "r2", "deploy", "me", ip=self.DEVICES["r2"]):
+            report = DP.run_batch(plan, deploy_one, list_name=LIST)
+            holders = [D.held_here(LIST, h) for h in self.DEVICES]
+        return report, threads, holders
+
+    def test_each_worker_writes_its_own_device_and_the_batch_holds_it_after(self, monkeypatch):
+        def write(host):
+            C.open_ssh(_params(self.DEVICES[host]), owner="test").send_config_set(
+                [f"hostname {host}"])
+
+        report, threads, holders = self._batch(monkeypatch, write)
+        outcomes = {r["device"]: r["outcome"] for r in report["results"]}
+        assert outcomes == {"r1": "deployed", "r2": "deployed"}, report["results"]
+        assert threading.get_ident() not in threads, "the devices ran on worker threads"
+        assert sorted(FakeConn.sent) == ["hostname r1", "hostname r2"]
+        assert holders == [True, True], "each hold is the batch thread's again"
+
+    def test_a_worker_writing_another_batch_device_is_refused(self, monkeypatch):
+        other = {"r1": "r2", "r2": "r1"}
+
+        def write(host):
+            C.open_ssh(_params(self.DEVICES[other[host]]), owner="test").send_config_set(
+                ["hostname wrong"])
+
+        report, _threads, _holders = self._batch(monkeypatch, write)
+        assert {r["outcome"] for r in report["results"]} == {"failed"}, report["results"]
+        assert FakeConn.sent == []
+
+
 class TestTheRefusalSaysHowLongAndWhetherItMoves:
     BASE = {"device": "r2", "operation": "onboard", "actor": "operator@example.com",
             "detail": "phase two", "started": 1000.0, "pid": 4242,

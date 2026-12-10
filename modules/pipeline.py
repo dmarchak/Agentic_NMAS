@@ -1159,12 +1159,49 @@ def _stage_config_diff(ctx: PipelineContext) -> None:
             f"Config diff check failed for {len(errors)} device(s):\n"
             + "\n".join(errors)
         )
+    refused = _protected_refusals(ctx)
+    if refused:
+        raise PipelineStageError(
+            f"Protected objects: {len(refused)} device(s) refused:\n" + "\n".join(refused))
     # The last thing before the send (CLAUDE.md, "declares its planned-restart window BEFORE
     # it acts"; C2751): the far end of every link the programs touch is in a planned window,
     # or the run stops here, at a stage before the send, so it reads as nothing sent
     # (`receipts.was_sent`).
     _declare_link_windows(ctx, ([ctx.canary_ip()] if ctx.canary_ip() else [])
                           + ctx.fleet_ips())
+
+
+def _protected_refusals(ctx: PipelineContext) -> list:
+    """B, the protected set (`modules/protected.py`), asked of every device's program at stage
+    5, before anything is sent (C2782): ``["<host>: why"]``, one per device whose program
+    changes a protected interface or VLAN (`protected.program_refusal`, against this run's own
+    pre-change read). The set is read once for the run's network: a network whose devices are
+    not NetBox's has none (nothing refused, as Restore intent says it), and a set that cannot
+    be read refuses every device with a program, since an unreadable set refuses every write
+    it guards, and so does a device the set does not hold (`protected.held_on`, Restore
+    intent's rule). A batch reads the set once for all its devices (`protected.read_once`,
+    held by `routes/deploy`'s batches). Rollback sends only the undo of what this push sent,
+    so it is not asked again."""
+    from modules import protected
+
+    programs = {ip: cmds for ip, cmds in ctx.rendered_commands.items() if cmds}
+    if not programs:
+        return []
+    pset = protected.for_network(_list_of(ctx))
+    out = []
+    for ip, cmds in programs.items():
+        dev = next((d for d in ctx.selected_devices if d["ip"] == ip), {})
+        hostname = dev.get("hostname", ip)
+        on = protected.held_on(pset, hostname)
+        if on["state"] == "none":
+            continue
+        why = (protected.program_refusal(
+            hostname, cmds, ctx.pre_snapshots.get(ip, {}).get("running_config", ""),
+            on["objects"]) if on["state"] == "ok" else f"{on['words']}. Nothing is sent")
+        if why:
+            out.append(f"{hostname}: {why}" + (f" ({pset.get('source')})"
+                                               if on["state"] == "ok" else ""))
+    return out
 
 
 # ---------------------------------------------------------------------------

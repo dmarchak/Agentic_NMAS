@@ -1112,11 +1112,14 @@ def apply_batch(list_name: str, confirmations: dict, command_hashes: dict, *,
         # Coverage's combined deploy stops at its FIRST failure of any kind, one device at a
         # time (artboard A2); every other scope keeps the setting's limit on failed devices.
         templates = scope == profile_apply.TEMPLATES
-        report = run_batch(batch, _one,
-                           paired_deploy.breaker() if pair
-                           else CircuitBreaker(limit=1) if templates or stop_at_first
-                           else CircuitBreaker(list_name=list_name),
-                           sequential=templates or bool(pair), list_name=list_name)
+        # One reading of the protected set for every device's stage 5 (C2782).
+        from modules import protected
+        with protected.read_once(list_name):
+            report = run_batch(batch, _one,
+                               paired_deploy.breaker() if pair
+                               else CircuitBreaker(limit=1) if templates or stop_at_first
+                               else CircuitBreaker(list_name=list_name),
+                               sequential=templates or bool(pair), list_name=list_name)
         if refused:
             _merge_refusals(report, refused)
         if pair:
@@ -1428,10 +1431,12 @@ def run_targets(list_name: str, targets: list, data: dict,
         batch = plan_batch(accepted, confirmations, fresh_captures)
         record, pending = _pending_receipts(list_name, action, confirmations, command_hashes,
                                             source_ref, actor=actor, actor_kind=actor_kind)
-        report = run_batch(batch,
-                           lambda entry: record(_deploy_one(entry, list_name, device_rows,
-                                                            authorise, source_ref)),
-                           CircuitBreaker(list_name=list_name), list_name=list_name)
+        from modules import protected
+        with protected.read_once(list_name):      # one reading for the batch (C2782)
+            report = run_batch(batch,
+                               lambda entry: record(_deploy_one(entry, list_name, device_rows,
+                                                                authorise, source_ref)),
+                               CircuitBreaker(list_name=list_name), list_name=list_name)
         if refused:
             # Same helper as the deploy path: the restore path merged refusals
             # the same way and had the same disagreement between its count

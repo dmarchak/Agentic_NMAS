@@ -818,6 +818,31 @@ def hand_over(list_name: str, hostname: str, to_thread: int) -> None:
         mine["thread"] = to_thread
 
 
+@contextlib.contextmanager
+def lent(list_name: str, hostname: str, owner: int):
+    """``with lent(...)``: *hostname*'s hold, *owner*'s (a thread of this process), is THIS
+    thread's for the block, then *owner*'s again, with no moment unheld (the `flock` is the
+    process's; only who may write moves, as `hand_over` moves it). A batch on worker threads
+    (`deploy.run_batch` with `deploy_max_workers` above 1, C2101): its thread holds every
+    device, and a session write needs the device held by the thread that writes (`may_write`),
+    so each worker borrows its own device for its turn. A device *owner* does not hold is left
+    as it is, and the worker's writes to it are refused as before, loudly."""
+    key = (_list_key(list_name), hostname)
+    me = threading.get_ident()
+    with _mu:
+        mine = _held.get(key)
+        borrowed = bool(mine) and mine["thread"] == owner and owner != me
+        if borrowed:
+            mine["thread"] = me
+    try:
+        yield
+    finally:
+        if borrowed:
+            with _mu:
+                if _held.get(key) is mine and mine["thread"] == me:
+                    mine["thread"] = owner
+
+
 def _announce_released() -> None:
     """Tell open pages a device's hold ended (`device_holds`), so a card refused because
     another operation held its device reads again (the device-actions mockup, signed off

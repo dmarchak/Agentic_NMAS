@@ -2177,15 +2177,19 @@ def run_batch(plan: dict, deploy_one, breaker: CircuitBreaker = None,
 
     # EACH device's own state on the in-flight panel and its stepper (C446): waiting its
     # turn, its own steps while it runs (`working_on`), then done with its outcome. The
-    # holds belong to this thread, so a worker thread names it as the owner.
+    # holds belong to this thread; a worker borrows its device's for its turn (`lent`).
     owner = threading.get_ident()
     for entry in queue:
         device_ops.note(device_ops.WAITING, device=entry["artifact"].device)
 
     def _one(entry):
         device = entry["artifact"].device
-        with device_ops.working_on(device, owner):
-            return deploy_one(entry)
+        # On a worker thread the device is lent to it for its turn (C2101): its session writes
+        # need it held by the writing thread, and its progress is then this thread's own.
+        with device_ops.lent(list_name, device, owner):
+            with device_ops.working_on(device, threading.get_ident()
+                                       if device_ops.held_here(list_name, device) else owner):
+                return deploy_one(entry)
 
     def _record(entry, outcome):
         results.append(outcome)

@@ -135,6 +135,37 @@ class TestTheTrailerAndTheBaseline:
         assert "Intent-Match: yes (1 of 1)" in self._message(repo)
         assert out["baseline"].startswith("baseline/") and out["baseline_denied"] == []
 
+    def test_a_restore_is_judged_against_the_intent_its_commit_carries(self, lab):
+        """C2103: a restore writes the ref's intent and commits it WITH the captures
+        (routes/deploy.py `_write_restored_intent`, `extra_paths`). The device is at the ref,
+        so its capture matches the ref's intent and departs from HEAD's."""
+        from modules.nsot import hostvars
+        from modules.nsot.parsers import get_parser
+
+        repo, captured = lab
+        restored = _broken(captured)
+        hostvars.write_committed(repo, get_parser("cisco_iosxe").parse(restored))
+        out = self._save(restored, extra_paths=[hostvars.committed_rel("r2")])
+        message = self._message(repo)
+        assert out["ok"] and "Intent-Match: yes (1 of 1)" in message, message
+        assert out["intent"]["r2"]["state"] == "match"
+        # The same capture with the intent left as committed departs, as before.
+        assert im.intent_match(repo, "Lab", "r2", captured)["state"] == "differs"
+
+    def test_a_commit_removing_the_intent_judges_no_intent(self, lab):
+        """C2103's other half: an un-onboarding restore removes host_vars in the same
+        commit; the capture has no intent to match, so no baseline rests on the old one."""
+        import os as _os
+
+        from modules.nsot import hostvars
+
+        repo, captured = lab
+        _os.remove(hostvars.committed_path(repo, "r2"))
+        out = self._save(captured, extra_paths=[hostvars.committed_rel("r2")])
+        assert out["intent"]["r2"]["state"] == "unknown", out["intent"]
+        assert "no committed intent" in out["intent"]["r2"]["why"]
+        assert not out["baseline"]
+
     def test_a_device_another_operation_holds_earns_no_baseline_naming_it(self, lab):
         """C2030 (3): a baseline judgement reads committed intent and Mercury's stored
         secrets as of one moment. On 2026-10-28 r3's rotation had stored its new secret and not

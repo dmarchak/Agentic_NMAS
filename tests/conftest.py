@@ -1224,7 +1224,7 @@ def intent_matches(monkeypatch):
     from modules.nsot import intent_match as im
 
     monkeypatch.setattr(im, "intent_match",
-                        lambda repo, list_name, hostname, config_text, platform="": {
+                        lambda repo, list_name, hostname, config_text, platform="", **_kw: {
                             "state": "match", "adds": 0, "removes": 0, "reordered": 0,
                             "lines": [], "why": ""})
 

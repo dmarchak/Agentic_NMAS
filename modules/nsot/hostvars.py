@@ -312,6 +312,18 @@ def read_committed(repo: str, hostname: str):
 _INTENT_WORKTREE_WARNED: set = set()
 
 
+def read_pending(repo: str, hostname: str):
+    """The intent text a commit about to be made carries for *hostname*: the file as its
+    writer left it, which the commit's `git add` takes, or ``None`` when the commit removes it
+    (C2103). Only for the commit that names the file; every other reader takes HEAD's
+    (`read_committed`)."""
+    try:
+        with open(committed_path(repo, hostname), encoding="utf-8", newline="") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return None
+
+
 def list_committed(repo: str) -> list:
     directory = os.path.join(repo, COMMITTED_REL)
     if not os.path.isdir(directory):
@@ -1617,17 +1629,20 @@ def intent_commits(repo: str, hostname: str, limit: int = 20) -> list:
 
     rel = os.path.join(COMMITTED_REL, os.path.basename(committed_path(repo, hostname)))
     # Who and by which path, from the commit's own trailers (History drew every intent commit
-    # with nobody named, C359's survey, 2026-10-03).
+    # with nobody named, C359's survey, 2026-10-03). Each record ends in a field of its own,
+    # ".", because `git()` strips its output and Python counts \x1e and \x1f as whitespace: a
+    # last record whose trailers were empty lost its separators and was dropped (C1962), so a
+    # `limit=1` read of a newest commit with no Source: answered no commit at all.
     rc, out, _ = git(repo, "log", f"-{limit}",
                      "--format=%H\x1f%s\x1f%aI\x1f%(trailers:key=Actor,valueonly,separator=%x2c)"
-                     "\x1f%(trailers:key=Source,valueonly,separator=%x2c)\x1e",
+                     "\x1f%(trailers:key=Source,valueonly,separator=%x2c)\x1f.\x1e",
                      "--", rel)
     if rc != 0 or not out:
         return []
     entries = []
     for record in out.split("\x1e"):
         parts = record.strip("\n").split("\x1f")
-        if len(parts) == 5:
+        if len(parts) == 6 and parts[5] == ".":
             entries.append({"sha": parts[0], "subject": parts[1], "date": parts[2],
                             "actor": parts[3].strip(), "source": parts[4].strip()})
     return entries

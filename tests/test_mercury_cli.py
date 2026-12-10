@@ -110,22 +110,38 @@ def test_a_failed_check_prints_its_details_and_the_action_that_clears_it(tmp_pat
     assert out.count("To clear it:") == 1, "a passed check names no action"
 
 
+def _answered(monkeypatch, module) -> list:
+    """*module*'s `check`, each verdict it answers kept: what the CLI printed is compared with
+    the verdict the CLI's own call computed, never with a second run (CI #2573: the mutation
+    check is bounded by time, and a second run under load stopped a mutant the first killed)."""
+    real, kept = module.check, []
+
+    def check(*a, **kw):
+        kept.append(real(*a, **kw))
+        return kept[-1]
+    monkeypatch.setattr(module, "check", check)
+    return kept
+
+
 @pytest.mark.parametrize("name", FIXTURE_JOBS)
-def test_t24_the_cli_json_is_the_gates_verdict_whole(tmp_path, capsys, name):
+def test_t24_the_cli_json_is_the_gates_verdict_whole(tmp_path, capsys, name, monkeypatch):
     """One home: the CLI's JSON is `gate.check(folder).as_dict()`, check by check, the
     timings aside (they are measured, and differ run to run)."""
     folder = copy(tmp_path, os.path.join(JOBS, name))
+    kept = _answered(monkeypatch, G)
     _code, out, _err = run(capsys, "job", "check", folder, "--json")
     printed = json.loads(out)
     assert set(printed["timings"]) >= {"run_seconds", "run_bound", "tests"}
-    assert without_timings(printed) == without_timings(G.check(folder).as_dict())
+    assert len(kept) == 1, "the CLI asks the gate once"
+    assert without_timings(printed) == without_timings(kept[0].as_dict())
 
 
-def test_t24_the_app_cli_json_is_the_app_gates_verdict_whole(tmp_path, capsys):
+def test_t24_the_app_cli_json_is_the_app_gates_verdict_whole(tmp_path, capsys, monkeypatch):
     folder = copy(tmp_path, os.path.join(APPS, APP))
+    kept = _answered(monkeypatch, app_gate)
     code, out, _err = run(capsys, "app", "check", folder, "--json")
-    assert code == 1
-    assert without_timings(json.loads(out)) == without_timings(app_gate.check(folder).as_dict())
+    assert code == 1 and len(kept) == 1
+    assert without_timings(json.loads(out)) == without_timings(kept[0].as_dict())
 
 
 def test_check_refuses_what_is_not_a_folder(tmp_path, capsys):

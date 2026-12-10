@@ -1595,6 +1595,9 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             # run from before C2319 recorded only its diff's length, and says that.
             operands={**({"changed_lines": d["changed_lines"]} if "changed_lines" in d
                          else {"diff_lines": d.get("diff_lines")}), "coverage": coverage})
+        # C2849: the case, for the page's pass that reads the other sources' rows about the
+        # device (`_drift_broke_unseen`), which takes it off the row.
+        rows[-1]["_drift_case"] = dict(case)
     for d in last.get("skipped") or []:
         no_golden = d.get("reason") in ("no saved config yet", "no golden saved")
         add(f"skipped:{d['hostname']}", f"{d['hostname']} was not checked for drift",
@@ -9524,6 +9527,77 @@ def badge_of(rows: list, results: list, acknowledged: list = ()) -> dict:
 HEAL_LEADS = ("proposal", "cant_fix", "held")
 
 
+#: C2849: the rows that say something is wrong WITH a device now, from outside self-healing
+#: (its symptom kinds' counterparts, `incidents.SYMPTOM_KINDS`: an alert, an adjacency down, a
+#: logged flap or duplicate router-id; and the device not answering). A drift row whose change
+#: self-healing never saw reads these to tell whether something broke with it.
+DRIFT_SYMPTOMS = (("grafana", "incident"), ("grafana", "series"),
+                  ("reachability", "not-answering"), ("adjacencies", "link"),
+                  ("adjacency_log", "flap"), ("adjacency_log", "duplicate_router_id"))
+
+
+def drift_symptoms(rows: list) -> dict:
+    """``{device: [what, ...]}``: each device a row of `DRIFT_SYMPTOMS` names among *rows*
+    (each row's own and its folded and attached rows), with each such row's title once. A row
+    naming several devices (reachability's one row) counts for each."""
+    out = {}
+    for top in rows:
+        for r in [top] + list(top.get("folded") or []) + list(top.get("attached") or []):
+            if (str(r.get("source") or "").split("@", 1)[0], r.get("kind")) in DRIFT_SYMPTOMS:
+                for d in r.get("devices") or []:
+                    if r.get("what") not in out.setdefault(d, []):
+                        out[d].append(r.get("what"))
+    return out
+
+
+def broke_unseen(host: str, whats: list) -> dict:
+    """C2849's case for *host*'s drift that self-healing holds no incident for, while Needs
+    attention says something is wrong with it (*whats*, `drift_symptoms`' titles): as C2824's
+    ``broke``, no Capture."""
+    return {"case": "broke_unseen", "capture": False,
+            "words": (f"self-healing holds no incident for {host}'s change, but Needs attention "
+                      f"says something is wrong with {host} now ({'; '.join(whats)}). Capturing "
+                      f"it could record a fault as {host}'s approved state, so Save running "
+                      "config is not offered: put it back to intent, or keep it by adding it to "
+                      "intent")}
+
+
+def _drift_broke_unseen(rows: list) -> list:
+    """C2849: C2824's rule (the card never offers Capture when a change from outside Mercury
+    broke something) saw a symptom only through self-healing's incidents, so on a network with
+    self-healing off (no incidents) or with a change it never sighted, a drift whose change
+    broke something was offered Capture. A drift row of the ``unknown`` case (`drift_case`)
+    whose device another source names now in a row of `DRIFT_SYMPTOMS` takes C2824's two
+    actions and no Capture, its words naming those rows (`broke_unseen`). Every row's
+    ``_drift_case`` is read here and left off what is returned: each row is a COPY, so the
+    held source results keep theirs for the next assembly."""
+    def bare(r):
+        out = {k: v for k, v in r.items() if k != "_drift_case"}
+        for key in ("folded", "attached"):
+            if r.get(key):
+                out[key] = [bare(x) for x in r[key]]
+        return out
+
+    symptoms = drift_symptoms(rows)
+    out = []
+    for r in rows:
+        case, r = r.get("_drift_case"), bare(r)
+        out.append(r)
+        if not case or case.get("case") != "unknown" or len(r["devices"]) != 1:
+            continue
+        host = r["devices"][0]
+        if host not in symptoms:
+            continue
+        new = broke_unseen(host, symptoms[host])
+        r["what"] = (f"{host} was changed from outside Mercury, and something is wrong with it "
+                     "now")
+        if r["cause"].startswith(case.get("words") or "\0"):
+            r["cause"] = new["words"] + r["cause"][len(case["words"]):]
+        r["action"] = {"known": True, **_drift_back_action(
+            host, (r.get("operands") or {}).get("list") or "")}
+    return out
+
+
 def _fold_drift_into_heal(rows: list) -> list:
     """One change, one row (C2806; the operator, H11 W1: "link them as one event"): where
     self-healing holds a device's change as a proposal, a can't-fix or a hold, the item with
@@ -10283,9 +10357,10 @@ def assemble(results: list) -> dict:
                     "job_health:reader:") and "resolves" in (r.get("clears") or {}).get(
                         "ways", ("resolves",)):
                 r["reader"] = res["reader"]
-    rows = _with_networks(_attach(_fold_drift_into_heal(_fold_known_unmonitored(_fold_one_cause(
-        [r for res in results for r in res["rows"]]
-        + _past_promise_rows(results, time.time()))))))
+    rows = _with_networks(_attach(_fold_drift_into_heal(_drift_broke_unseen(
+        _fold_known_unmonitored(_fold_one_cause(
+            [r for res in results for r in res["rows"]]
+            + _past_promise_rows(results, time.time())))))))
     for r in rows:
         if r.get("folded"):
             r["folded"] = _with_networks(r["folded"])

@@ -469,6 +469,22 @@ def _epoch(iso: str):
         return None
 
 
+def _broke_unseen(lst: str, host: str):
+    """C2849's case for *host*'s drift card when self-healing holds no incident for its change:
+    `attention.broke_unseen` when Needs attention's held page (`attention_store.read`, never a
+    computation here) names something wrong with *host* now (`attention.drift_symptoms`), else
+    None. A page not held yet names nothing."""
+    from modules import attention, attention_store
+
+    try:
+        page = attention_store.read(lst) or {}
+    except Exception as exc:                          # noqa: BLE001 (the card says unknown)
+        log.warning("device_page: %s's Needs attention could not be read: %s", lst, exc)
+        return None
+    whats = attention.drift_symptoms(page.get("rows") or []).get(host)
+    return attention.broke_unseen(host, whats) if whats else None
+
+
 def drift_detail(ref, dev: dict, now: float = None) -> dict:
     """What the Drift row opens onto (C342, board C342Drift): the lines the drift run kept
     for the device (masked), what its own log says about when and how it changed since its
@@ -494,6 +510,10 @@ def drift_detail(ref, dev: dict, now: float = None) -> dict:
                      for line in logs["lines"]]
     # C2824: whether a change from outside Mercury broke something, so Capture is not offered.
     case = attention.drift_case(host, ref.name, attention._drift_cases(ref.name))
+    if case["case"] == "unknown":
+        # C2849: with no incident for the change, what Needs attention holds about the device
+        # now decides (its held page, as its row reads the same rows).
+        case = _broke_unseen(ref.name, host) or case
     return {"host": host, "list": ref.name, "run_at": last.get("timestamp"),
             "diff": _kept_diff(ref, host, run_lines),
             "golden": {"sha": golden.get("sha", ""), "at": golden.get("at", "")},

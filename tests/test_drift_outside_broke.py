@@ -18,7 +18,9 @@ world (core-b changed by a CONFIG_I from outside Mercury, its blast radius leaf-
 - **quiet** (changed from outside Mercury, nothing broke): Capture is offered, as before, and
   the words say so;
 - **unknown** (self-healing holds no incident for it): Capture is offered, the words saying who
-  made it and whether anything broke are not known here;
+  made it and whether anything broke are not known here; unless another source's row says
+  something is wrong with the device now (C2849: the device not answering), which is the broke
+  case on the row and on the drift card, read from the held page;
 - **unread** (the incidents cannot be read): Capture is not offered until they can be.
 
 C2807: the row's Details and the queued item's words count the lines that differ, the count the
@@ -174,6 +176,74 @@ class TestCaptureStaysWhereNothingBroke:
         alerted("core-b", T0 + 30)
         I.close("Default", inc["id"], "a test closes it", now=T0 + 60)
         assert _row()["action"]["open"] == "drift"
+
+
+def _not_answering(host):
+    """Reachability's one row, as its source draws it, naming *host*."""
+    from modules import attention as A
+
+    r = A.row(source="reachability", kind="not-answering", key="not-answering",
+              what=f"{host} is not answering", cause=f"{host} missed 3 probes",
+              action={"label": "Check the path from Mercury, then the device"},
+              level="danger", devices=[host])
+    return A.source_result("reachability", "Reachability", read_at=T0 + 300, took_ms=1,
+                           rows=[r], checked=f"probed {host}: no answer")
+
+
+class TestBrokeWithNoIncident:
+    """C2849: with no incident for the change (self-healing off on the network, or a change it
+    never sighted), another source's row saying something is wrong with the device now
+    (`attention.DRIFT_SYMPTOMS`) is the broke case: C2824's two actions, never Capture, on the
+    row (through the page's real assembly) and on the device page's drift card."""
+
+    def _page(self, host):
+        from modules import attention as A
+
+        page = A.assemble([A.drift_source(_status(), now=T0 + 310), _not_answering(host)])
+        rows = [x for top in page["rows"] for x in [top] + (top.get("folded") or [])
+                + (top.get("attached") or [])]
+        assert not [x for x in rows if "_drift_case" in x], "the case is taken off every row"
+        (r,) = [x for x in rows if x["id"] == "drift:Default:drifted:core-b"]
+        return r
+
+    def test_the_device_not_answering_takes_capture_away(self, fold):
+        r = self._page("core-b")
+        assert r["action"]["open"] == "drift_back", r["action"]
+        assert r["what"] == ("core-b was changed from outside Mercury, and something is wrong "
+                             "with it now")
+        assert r["cause"].startswith(
+            "self-healing holds no incident for core-b's change, but Needs attention says "
+            "something is wrong with core-b now (core-b is not answering). Capturing it could "
+            "record a fault"), r["cause"]
+        assert "The running config differs from the committed saved config by 4 changed" \
+            in r["cause"]
+
+    def test_a_second_assembly_over_the_same_results_judges_the_same(self, fold):
+        """The held source results are assembled again on every event; the pass works on
+        copies, so the drift result keeps its case for the next assembly."""
+        from modules import attention as A
+
+        results = [A.drift_source(_status(), now=T0 + 310), _not_answering("core-b")]
+        first, second = A.assemble(results), A.assemble(results)
+        pick = lambda page: [x for x in page["rows"]                      # noqa: E731
+                             if x["id"] == "drift:Default:drifted:core-b"][0]
+        assert pick(first)["action"]["open"] == pick(second)["action"]["open"] == "drift_back"
+        assert any("_drift_case" in r for r in results[0]["rows"])
+
+    def test_another_device_not_answering_leaves_capture(self, fold):
+        r = self._page("leaf-c")
+        assert r["action"]["open"] == "drift", r["action"]
+        assert r["what"] == "core-b has drifted from its saved config"
+
+    def test_the_drift_card_reads_the_held_page_the_same_way(self, fold, monkeypatch):
+        from modules import attention_store, device_page
+
+        held = {"rows": _not_answering("core-b")["rows"]}
+        monkeypatch.setattr(attention_store, "read", lambda lst=None: held)
+        case = device_page._broke_unseen("Default", "core-b")
+        assert case["capture"] is False and case["case"] == "broke_unseen"
+        assert "(core-b is not answering)" in case["words"]
+        assert device_page._broke_unseen("Default", "leaf-c") is None
 
 
 class TestUnread:

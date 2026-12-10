@@ -327,6 +327,22 @@ class TestEveryPushedLineIsAttributed:
         assert [c["subject"] for c in commits] == [
             "host_vars: s1 jumbo frames", "host_vars: s1 initial"]
 
+    def test_a_commit_with_no_trailers_is_read_as_the_newest_and_the_oldest(self, lab):
+        """C1962: an intent commit made outside `repo.commit()` (no Actor:, no Source:) is still
+        a commit: read alone (`limit=1`, as the pipeline and the paired deploy read it) and as
+        the last of a window, never dropped because its empty trailers were stripped."""
+        repo, hostvars, R = lab
+        hostvars.write_committed_text(repo, "s1", "hostname: s1\nmtu: 1500\n")
+        R.git(repo, "add", "host_vars/s1.yml")
+        assert R.git(repo, "commit", "-q", "-m", "host_vars: s1 by hand")[0] == 0
+        newest = hostvars.intent_commits(repo, "s1", limit=1)
+        assert [(c["subject"], c["actor"], c["source"]) for c in newest] == [
+            ("host_vars: s1 by hand", "", "")]
+        self._commit(R, repo, hostvars, "hostname: s1\nmtu: 9000\n", "jumbo frames")
+        both = hostvars.intent_commits(repo, "s1")
+        assert [(c["subject"], c["source"]) for c in both] == [
+            ("host_vars: s1 jumbo frames", "test"), ("host_vars: s1 by hand", "")]
+
     def test_a_device_with_no_intent_has_no_history(self, lab):
         repo, hostvars, _R = lab
         assert hostvars.intent_commits(repo, "nosuchdevice") == []

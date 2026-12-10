@@ -1207,6 +1207,17 @@ def _platforms(repo: str, list_name: str, items: list) -> tuple:
     return dialects, unknown
 
 
+def _carried_intent(repo: str, hostname: str, extra_paths) -> dict:
+    """`intent_match`'s *carried* for *hostname*: ``{}`` (HEAD's intent) unless the commit
+    names the device's host_vars in *extra_paths*, then the text it commits, or ``None`` when
+    it removes the file (C2103). The file as written is what `git add` takes into the commit."""
+    from modules.nsot import hostvars
+
+    if hostvars.committed_rel(hostname) not in (extra_paths or []):
+        return {}
+    return {"carried": hostvars.read_pending(repo, hostname)}
+
+
 def save_golden(list_name: str, items: list, source: str = "manual",
                 actor: str = "nmas", message: str = "", allow_new: bool = False,
                 pipeline_id: str = None, baseline: bool = None,
@@ -1297,9 +1308,13 @@ def save_golden(list_name: str, items: list, source: str = "manual",
         #
         # Every capture in this save against its COMMITTED INTENT, computed
         # once, read by the guard, the trailer and the baseline decision (C89).
+        # A device whose intent THIS commit carries (a restore names its host_vars in
+        # extra_paths) is judged against that intent, as written, not HEAD's (C2103).
         from modules.nsot.intent_match import intent_match, trailer as _intent_trailer
         intent = {item.hostname: intent_match(repo, list_name, item.hostname,
-                                               item.config_text, item.platform or "")
+                                               item.config_text, item.platform or "",
+                                               **_carried_intent(repo, item.hostname,
+                                                                 extra_paths))
                   for item in items}
         acks = acknowledge_structural_change
         refused = [{"device": host, "kind": "platform", "lost": {},
