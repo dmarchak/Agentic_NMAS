@@ -704,7 +704,9 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
         except Exception as exc:
             log.error("heal: %s's reset record for %s was not written: %s", network, device, exc)
             record["reset"]["run"] = f"not written: {type(exc).__name__}: {exc}"
-        step("reset", RESET_RESULT.get(got.get("state"), "failed"), f"{plan['command']}: {said}")
+        # C3085: each poll of the adjacencies after the reset, under the step.
+        step("reset", RESET_RESULT.get(got.get("state"), "failed"), f"{plan['command']}: {said}",
+             **({"reads": list(got["polls"])} if got.get("polls") else {}))
         if got.get("state") in ("refused", "rejected"):
             return {"rollback": (f"the process reset was not made ({said}), so the change that "
                                  "takes effect only through it was put back: nothing is left "

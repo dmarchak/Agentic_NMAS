@@ -449,15 +449,25 @@ def apply(list_name: str, hostname: str, key: str, arg: str, *, actor: str,
             out.update(state="failed", why=next(ln for ln in out["printed"].splitlines()
                                                 if ln.startswith("%")))
             return out
-        after = read(conn, p["read"])
+        def read_after():
+            # C3085: each read after the send, kept with what it found (`reads.keep_read`):
+            # an ARP clear's settle reads are listed, not only the last.
+            text = read(conn, p["read"])
+            got = verify(key, before, text)
+            reads.keep_read(out, reads.read_entry(
+                p["read"], "unreadable" if got["ok"] is None else
+                "pass" if got["ok"] else "fail", got.get("words") or "",
+                at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), device=hostname))
+            return text, got
+
+        after, v = read_after()
         waited = 0
         if key == "clear-arp":
             while _arp_entries(after) < _arp_entries(before) and waited < ARP_SETTLE:
                 time.sleep(1)
                 waited += 1
-                after = read(conn, p["read"])
+                after, v = read_after()
         out["after"] = after[:KEEP_BYTES]
-        v = verify(key, before, after)
         out.update(verify=v, state=("done" if v["ok"] else "unverified" if v["ok"] is None
                                     else "failed"))
         if key == "clear-arp":
@@ -740,16 +750,30 @@ def send_reset(plan: dict, *, read, send, clock=time.time, sleep=time.sleep) -> 
         out.update(state="rejected", why=next(ln for ln in out["printed"].splitlines()
                                               if ln.startswith("%")))
         return out
+    from modules.nsot import reads
+
     started = clock()
     deadline = started + float(plan.get("bound_s") or 0)
-    after = read(plan["read"])
-    v = reset_verify(before, after)
+    # C3085: each poll of the verify, kept for the step that lists it (`reads.keep_read`).
+    polls = {}
+
+    def poll():
+        text = read(plan["read"])
+        got = reset_verify(before, text)
+        reads.keep_read(polls, reads.read_entry(
+            plan["read"], "unreadable" if got["ok"] is None else
+            "pass" if got["ok"] else "fail", got["words"],
+            at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock())),
+            device=plan.get("device") or ""))
+        return text, got
+
+    after, v = poll()
     while v["ok"] is not True and clock() < deadline:
         sleep(RESET_POLL_S)
-        after = read(plan["read"])
-        v = reset_verify(before, after)
+        after, v = poll()
     out.update(after=after[:KEEP_BYTES], verify=v, waited_s=round(clock() - started, 1),
-               state="done" if v["ok"] else "unverified" if v["ok"] is None else "not_back")
+               state="done" if v["ok"] else "unverified" if v["ok"] is None else "not_back",
+               polls=polls.get("reads") or [])
     return out
 
 

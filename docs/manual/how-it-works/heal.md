@@ -280,10 +280,13 @@ with why, in one line ("Apply failed: …"), the whole of why on its step's line
 is opened; a later stage that failed too says only that it failed ("Check intent failed"), so
 the failure is said once. Done is never green over a partial or a failure. What a step that did not pass read sits under that step alone, closed, as **What it
 read** (its checks, one line saying its reads, and every read one level further down); a step
-that passed shows no checks. The card is kept for 30 minutes in the running app's memory; after
-that, or after Mercury restarts, the run's row on the device's History (or on History, kind
-Self-healing) has **Open the card**, which opens the same card on the device's page, drawn
-from the step log: the same five stages, its outcome and who it was by.
+that passed shows no checks. The run's job is kept for 30 minutes in the running app's memory;
+after that, or after Mercury restarts (a deploy is one), the run stays under **Finished, not
+opened yet** for a day from its end, read from the step log, until each person opens or
+dismisses it, and its Open the result draws the same card from that record. At any age, the
+run's row on the device's History (or on History, kind Self-healing) has **Open the card**,
+which opens the same card on the device's page: the same five stages, its outcome and who it
+was by.
 
 A **can't-fix** is a decision, not a run: nothing ran, so nothing is listed as finished. Its
 outcome is its Needs attention row, which stays until a person acknowledges it or a later heal

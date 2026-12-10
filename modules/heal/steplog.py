@@ -516,6 +516,36 @@ def incidents(network: str, device: str = "") -> dict:
     return {"state": got["state"], "entries": entries, "error": ""}
 
 
+#: Rows are appended in the order their ``at`` was stamped to within a lock's wait; a windowed
+#: read stops this far before its window (`records_migrate.store_rows_since`'s slack).
+ORDER_SLACK_S = 600.0
+
+
+def ended_since(network: str, since: float) -> dict:
+    """*network*'s heal runs whose act ENDED at or after *since* (an epoch): ``{"state",
+    "entries", "error"}``, each entry as `incidents` folds it from the rows inside the window
+    alone (read from the store's end, never the whole log: `records_migrate.
+    store_rows_since`), kept only when one of those rows ended its act (``act`` or
+    ``interrupted``). What In progress's Finished lists of a heal once its job is gone (C3080);
+    the card it opens reads the whole record (`run_card.named_heal`)."""
+    import datetime
+
+    from modules import records_migrate
+
+    if not network:
+        return {"state": "unreadable", "entries": [], "error": "no network was named"}
+    got = records_migrate.store_rows_since(
+        STORE, _path(network), datetime.datetime.fromtimestamp(since, datetime.timezone.utc),
+        ORDER_SLACK_S, network=_network(network))
+    if got["state"] == "unreadable":
+        return {"state": "unreadable", "entries": [], "error": got["error"]}
+    ended = {r.get("incident") or r.get("decision") or r.get("id") for r in got["rows"]
+             if r.get("row") in ("act", "interrupted")}
+    entries = [e for e in _fold(got["rows"]) if e["state"] in ("done", "interrupted")
+               and (e["incident"] or (e["decisions"] or [""])[0]) in ended]
+    return {"state": got["state"], "entries": entries, "error": ""}
+
+
 def incident(network: str, incident_id: str) -> dict:
     """One incident's entry (**H8's seam**: what Mercury tried, in its own words), or ``{}``.
     Raises when the store cannot be read: an analysis of what is unread is never made."""

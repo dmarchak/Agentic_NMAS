@@ -649,6 +649,47 @@ class TestAHealsOutcome:
         heal.state["viewer"] = "b@example.invalid"
         assert "Open the result" in bar(heal), "a run nobody started is everybody's to read"
 
+    def test_after_a_restart_it_is_listed_from_its_record_until_opened(self, heal,
+                                                                         monkeypatch):
+        """C3080: a heal's Finished row was its job's, kept 30 minutes in memory, so a
+        restart (a deploy is one) took its outcome off the list. Its record lists it now, one
+        row, opening its card from the record, and opened it stays off."""
+        from tests.test_seen_runs import entries
+
+        job, _src, d = heal_one(heal)
+        assert len(entries(bar(heal))) == 1, "the premise: its job's row, one"
+        heal.state["jobs"].remove(job)                # ended (heal_one waited); then forgotten
+        restarted(monkeypatch)
+        html = bar(heal)
+        (entry,) = entries(html)
+        assert entry["job"] == "" and entry["run"] in (d["incident"], d["id"]), entry
+        assert "<strong>edge-b</strong> · Self-healing" in html and "healed" in html
+        assert 'class="ip-chip ip-ok"' in html
+        r = heal.post("/v2/operations/seen", data=dict(entry, how="opened"), headers=HX)
+        assert r.status_code == 204, r.get_data(as_text=True)
+        opened = r.headers["HX-Redirect"]
+        assert opened == f"/v2/device/edge-b?list=Default&result={entry['run']}", opened
+        body = heal.get(opened).get_data(as_text=True)
+        assert "Self-healing on edge-b" in body and 'data-outcome="healed"' in body
+        assert "ip-chip" not in bar(heal), "opened, it leaves the list"
+        restarted(monkeypatch)
+        assert "ip-chip" not in bar(heal), "and stays off after another restart"
+
+    def test_its_job_and_its_record_are_one_row_opened_or_not(self, heal):
+        """C3080: while its job is kept, the record's row is the job's, never a second; opened
+        on its device's page, neither is listed."""
+        from tests.test_seen_runs import entries
+
+        from modules.nsot import capture_job
+
+        job, _src, _d = heal_one(heal)
+        (entry,) = entries(bar(heal))
+        assert entry["job"] == job
+        page(heal, "edge-b", "Default")
+        (kept,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert kept["opened"] == {TEST_PERSON}, "the premise: its job is the one opened"
+        assert "ip-chip" not in bar(heal), "opened: no second row from its record"
+
 
 # ── A can't-fix: a decision, its steps on its row and in its notice ─────────────────────────
 

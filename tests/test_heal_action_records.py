@@ -125,6 +125,36 @@ class TestTheMarks:
 
 # ── The change record ──────────────────────────────────────────────────────────────────────
 
+class TestTheRunsThatEnded:
+    def test_only_runs_whose_act_ended_inside_the_window_are_read(self, networks):  # noqa: F811
+        """C3080: In progress's Finished lists a heal from its record once its job is gone
+        (`steplog.ended_since`): a run whose act ended inside the window, done or
+        interrupted; never one still applying, a decision that ran nothing, or one that ended
+        before the window."""
+        from modules.heal import steplog
+
+        now = time.time()
+        write(bounce_decision("hd-1", incident="hi-1"), act_result("bounced"),
+              now=now - 3 * 86400)
+        write(bounce_decision("hd-2", incident="hi-2"), act_result("bounced"), now=now - 60)
+        write(clear_decision("hd-3", incident="hi-3"), None, now=now - 60)
+        steplog.record_started(NET, clear_decision("hd-4", incident="hi-4"), [], [], "",
+                               by="self-healing", now=now - 30)
+        stopped = clear_decision("hd-5", incident="hi-5")
+        steplog.record_decision(NET, stopped, now - 40)
+        steplog.record_interrupted(NET, stopped, "stopped by the halt", halted=True,
+                                   by="self-healing", now=now - 20)
+        got = steplog.ended_since(NET, now - 86400)
+        assert got["state"] == "ok", got
+        assert [(e["incident"], e["state"], e["outcome"]) for e in got["entries"]] == [
+            ("hi-2", "done", "bounced"), ("hi-5", "interrupted", "interrupted")]
+
+    def test_an_unnamed_network_is_unreadable_never_nothing(self):
+        from modules.heal import steplog
+        got = steplog.ended_since("", time.time() - 60)
+        assert got["state"] == "unreadable" and got["error"]
+
+
 class TestTheChangeRecord:
     def test_board_crs_sections_in_order_the_program_masked(self):
         from modules.heal import change_record as CR

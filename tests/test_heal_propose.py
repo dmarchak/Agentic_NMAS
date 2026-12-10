@@ -327,6 +327,28 @@ class TestTheSend:
         assert got["waited_s"] == 2 * priv().RESET_POLL_S
         assert set(s.read_cmds) == {"show ip ospf neighbor"}
 
+    def test_each_poll_of_the_verify_is_kept_with_its_result(self, measured):
+        """C3085: the reset's verify polls are kept, each with what it found, so the step lists
+        them as they were made, not only the last."""
+        s = _Session([NB4_DOWN, NB4_DOWN, NB4_DOWN, NB4],
+                     {"clear ip ospf 1 process": PROMPT, ANSWER: "edge-b#"})
+        clock = _Clock()
+        got = priv().send_reset(self._plan(measured), read=s.read, send=s.send, clock=clock,
+                                sleep=clock.sleep)
+        polls = got["polls"]
+        assert [p["result"] for p in polls] == ["fail", "fail", "pass"], polls
+        assert {p["command"] for p in polls} == {"show ip ospf neighbor"}
+        assert {p["device"] for p in polls} == {"edge-b"}
+        assert all(p["words"] for p in polls), "each says what it found"
+
+    def test_an_unreadable_poll_is_kept_as_unreadable(self, measured):
+        s = _Session([NB4, "garbled"], {"clear ip ospf 1 process": PROMPT, ANSWER: "edge-b#"})
+        clock = _Clock()
+        got = priv().send_reset(self._plan(measured), read=s.read, send=s.send, clock=clock,
+                                sleep=clock.sleep)
+        assert got["state"] == "unverified"
+        assert got["polls"] and {p["result"] for p in got["polls"]} == {"unreadable"}
+
     def test_the_ipv6_reset_reads_its_own_table(self, measured):
         s = _Session([NB6], {"clear ipv6 ospf 1 process": PROMPT, ANSWER: "edge-b#"})
         got = priv().send_reset(self._plan(measured, "clear-ipv6-ospf-process"), read=s.read,
@@ -490,6 +512,20 @@ class TestTheApprovedAct:
         assert applied(d["id"])["by"] == PERSON
         (inc,) = I.read("Default")["incidents"]
         assert inc["state"] == "closed" and d["id"] in inc["closed_why"]
+
+    def test_the_resets_polls_are_listed_under_its_step(self, lab, measured):
+        """C3085: the reset step lists each poll of the adjacencies its send made."""
+        polls = [{"at": "2026-12-10T21:00:00Z", "command": "show ip ospf neighbor",
+                  "result": "fail", "words": "1 of 2 formed", "read_id": ""},
+                 {"at": "2026-12-10T21:00:10Z", "command": "show ip ospf neighbor",
+                  "result": "pass", "words": "2 of 2 formed", "read_id": ""}]
+        src = FakeApproved(R8, reset={
+            "state": "done", "before": NB4_DOWN, "after": NB4, "printed": "", "waited_s": 10.0,
+            "verify": priv().reset_verify(NB4_DOWN, NB4), "polls": polls})
+        got, _approval, _v = run_approved(proposed(), src)
+        assert got["outcome"] == "healed", got["words"]
+        (reset,) = [s for s in got["steps"] if s["step"] == "reset"]
+        assert [r["result"] for r in reset.get("reads") or []] == ["fail", "pass"], reset
 
     def test_its_close_keeps_the_verify_as_its_proof(self, lab, measured):
         """39cd02c8 (the operator, 2026-11-16): an approved proposal that verifies closes its

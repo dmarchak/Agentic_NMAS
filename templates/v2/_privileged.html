@@ -78,6 +78,7 @@
        {%- elif r.state == 'unverified' %}Sent; not verified: {{ r.verify.words }}.
        {%- elif r.state == 'refused' %}Not sent: {{ r.why }}
        {%- else %}Failed: {{ r.why or (r.verify or {}).get('words', '') }}{% endif %}</p>
+    {%- if c.reads_said %}<p class="muted">{{ c.reads_said }}</p>{% endif %}
     {%- if r.changed_nothing %}<p class="muted">No debug was on before it ran: it changed nothing.</p>{% endif %}</div></div>
   {%- if r.before or r.after %}
   <div class="op-part"><h3>Before and after</h3><div class="sc-two">

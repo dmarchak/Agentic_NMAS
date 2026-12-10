@@ -522,7 +522,10 @@ def heal_card(network: str, host: str, job_id: str, got="unread") -> dict:
     level = level_of(outcome)
     facts.update(outcome=outcome, act_kind=result.get("kind") or facts.get("act_kind") or "",
                  waited=waited(steps))
+    # Its run (C3080): its decision's id, which its record's row under Finished also answers
+    # to (`finished_records`), so opening either marks both seen.
     return dict(card, state="result", level=level, outcome=outcome,
+                run=result.get("decision") or "",
                 words=steplog.mark(outcome, result.get("kind") or ""),
                 steps=heal_stages(
                     run_stepper.record_card(host, f"Self-healing on {host}", phases,
@@ -918,6 +921,58 @@ def finished_records(network: str, viewer: str, now: float = None, have=()) -> l
                     "outcome": in_flight.OUTCOMES[o["level"]], "words": o["words"],
                     "at": in_flight._clock(at), "who": "you", "run": run, "job": "",
                     "steps": len(rec.get("steps") or []), "href": href})
+    return out + finished_heals(network, viewer, now, have)
+
+
+def kept_heal_runs(jobs: list) -> set:
+    """The decisions of the heal jobs this server still keeps (*jobs*, `capture_job.card_jobs`'
+    rows), opened or not: each run its job's row answers for, so its record's row is never a
+    second (`finished_heals`)."""
+    from modules.nsot import capture_job
+
+    out = set()
+    for j in jobs:
+        if j.get("card") != HEAL_CARD:
+            continue
+        got = capture_job.get(j.get("job") or "") or {}
+        decision = ((got.get("payload") or {}).get("result") or {}).get("decision")
+        if decision:
+            out.add(decision)
+    return out
+
+
+def finished_heals(network: str, viewer: str, now: float = None, have=()) -> list:
+    """*network*'s heal runs that ended inside `FINISHED_KEEP_S` and *viewer* has not opened,
+    from their RECORD (`steplog.ended_since`), as Finished rows (C3080: a heal's row was its
+    job's, kept 30 minutes in memory, so a restart, which a deploy is, or half an hour took it
+    off the list). Listed for every verified person, as a heal job's row is (a self-heal is
+    Mercury's, started by nobody looking). A run answers to its incident's id and each of its
+    decisions' (a heal job's row names its decision, `heal_card`): one a kept job already
+    lists (*have*) or *viewer* opened by any of them is not listed again. Raises when the
+    step log cannot be read (In progress says so, never "nothing finished")."""
+    from modules import in_flight
+    from modules.heal import steplog
+
+    now = time.time() if now is None else now
+    if not viewer:
+        return []
+    got = steplog.ended_since(network, now - FINISHED_KEEP_S)
+    if got["state"] == "unreadable":
+        raise RuntimeError(f"the heal step log: {got['error']}")
+    out = []
+    for e in reversed(got["entries"]):
+        ids = [i for i in [e.get("incident")] + list(e.get("decisions") or []) if i]
+        if not ids or any(i in have or opened(i, viewer) for i in ids):
+            continue
+        level = level_of(e.get("outcome") or "")
+        acted = [s for s in e.get("steps") or [] if isinstance(s, dict)
+                 and s.get("row") in ("started", "act", "interrupted")]
+        out.append({"device": e.get("device") or "", "list": network, "card": HEAL_CARD,
+                    "name": in_flight.OPERATION_NAMES[HEAL_CARD], "level": level,
+                    "outcome": in_flight.OUTCOMES[level],
+                    "words": steplog.mark(e.get("outcome") or "", e.get("kind") or ""),
+                    "at": in_flight._clock(e.get("at") or ""), "who": by_words(*entry_by(e)),
+                    "run": ids[0], "job": "", "steps": len(acted), "href": ""})
     return out
 
 

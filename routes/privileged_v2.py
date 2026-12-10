@@ -44,7 +44,9 @@ def card(ref, dev, args, back="overview") -> dict:
         if rec is None or (rec.get("state") == "running" and j and j["state"] == "running"):
             c.update(state="running", run=args["result"])
         else:
-            c.update(state="result", record=rec, run=args["result"])
+            # C3085: the reads after the send, counted in one line (`reads.reads_words`).
+            c.update(state="result", record=rec, run=args["result"],
+                     reads_said=reads.reads_words(rec))
         return c
     if args.get("run"):
         rec = reads.get(ref.name, args["run"])

@@ -494,7 +494,8 @@ def chip(networks, viewer: str, now: float = None) -> dict:
     from modules import seen_runs
     from modules.heal import run_card
     finished = [f for f in finished if not (f.get("run") and run_card.opened(f["run"], viewer))]
-    have = {f["run"] for f in finished if f.get("run")}
+    # A heal job's run, opened or not, is its job's (C3080): its record is never a second row.
+    have = {f["run"] for f in finished if f.get("run")} | run_card.kept_heal_runs(jobs)
     # One run, one row: a step's record whose home a kept job's row already opens (an
     # incident's approved plan, both its incident's card) is that job's row, not a second.
     homes = {f["href"] for f in finished if f.get("href")}

@@ -80,8 +80,8 @@ attention. The job runs as you:
    stages.
 7. `intent`: each fixed unit is checked at intent, or what landed is undone.
 8. `reset`: the measured process reset is sent on the same session, only its measured prompt
-   answered, and the neighbour table read until the adjacencies form again. A reset not made
-   puts the change back.
+   answered, and the neighbour table read until the adjacencies form again. Each of those
+   reads is listed under the step, with what it found. A reset not made puts the change back.
 9. `saved`: saved to startup once verified, the device released.
 10. `golden`: the device is read again against its new saved config.
 11. `symptom`: the symptom is read again.

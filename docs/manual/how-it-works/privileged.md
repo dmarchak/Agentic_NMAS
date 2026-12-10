@@ -38,7 +38,9 @@ Mercury reaches it on is never offered.
    is sent once. Only its measured prompt is answered, with Enter; any other question is not
    answered and the session is closed, which abandons the command.
 5. `verify`: the after-state is read back and judged by the measured rule above. A read Mercury
-   cannot judge says "not verified", never "done".
+   cannot judge says "not verified", never "done". Each read is kept with what it found (an
+   ARP clear reads again for a few seconds while its entries come back), and the card counts
+   them in one line under What happened.
 6. `record`: the run is written, with who, when, why, the kept before-state, what the device
    printed and the verdict. History shows it under Privileged commands.
 

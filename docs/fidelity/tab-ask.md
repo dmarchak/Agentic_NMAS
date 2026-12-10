@@ -34,7 +34,8 @@ Templates compared: templates/v2/_ask.html, templates/v2/_ask_check.html, templa
 Compared again 2026-11-26 (Stage 5 step 6): the command box's label says "A read or diagnostic command" with the policy's tier on its hover, and its help line opens "Reads and diagnostics only", the tier on hover, where both led with "Tier 1" (the operator's rule for tiers, item 27). Every verdict unchanged. Templates sha256 before:
 `6ba9db4cb7cd06790999d7a1b1d720596c531ebfe4edc92b14328ca50bb500a1`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `4ce9070932590665b3163fcce441b0418c9351da66265aeec927529d09bc384b`.
-Templates sha256: `9fac83fe82e327d342dbae16a1d4c9c941fd531c2bf3a5a8232d663fc5bb0a48`
+Compared again 2026-12-10 (C3085): T2-C's What happened gains one muted line under its verdict counting the reads after the send ("1 read of `show interfaces Gi2`: 1 pass; the last: …"; an ARP clear's settle reads counted together), a line the board does not draw; a deviation in content, logged (docs/STANDING_APPROVAL_LOG.md, "C3085: a Tier 2 result counts its reads"). No control or region moves; every other verdict stands. Templates sha256 before: `9fac83fe82e327d342dbae16a1d4c9c941fd531c2bf3a5a8232d663fc5bb0a48`.
+Templates sha256: `baf1b733cbd8df550502c8f2b0f6482b5704470a35eeb3e39b7f9a8c585a1270`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_ask.html` and `_privileged.html`, each place that draws

@@ -207,6 +207,22 @@ class TestApply:
         assert rec["state"] == "done" and rec["changed_nothing"] is True, rec
         assert s.sent == ["undebug all"], "no prompt, so nothing answered"
 
+    def test_each_read_after_the_send_is_kept_with_what_it_found(self, t2):
+        """C3085: an ARP clear's settle reads are each kept, with pass or fail and what they
+        found, not only the last one's words."""
+        row = "Internet  198.51.100.{n}   1   5254.0000.000{n}  ARPA   GigabitEthernet2\n"
+        two, one = row.format(n=1) + row.format(n=2), row.format(n=1)
+        s = t2["session"]
+        s.reads["show ip arp GigabitEthernet2"] = [two, one, two]
+        rec = self._apply(t2, key="clear-arp")
+        assert rec["state"] == "done", rec
+        kept = rec.get("reads") or []
+        assert [k["result"] for k in kept] == ["fail", "pass"], kept
+        assert [k["words"] for k in kept] == ["1 of 2 ARP entries back",
+                                              "2 of 2 ARP entries back"]
+        assert {k["command"] for k in kept} == {"show ip arp GigabitEthernet2"}
+        assert P.get("Lab", rec["id"])["reads"] == kept, "kept in the run's record"
+
     def test_a_device_error_is_a_failure(self, t2):
         s = t2["session"]
         s.reads["show ip arp GigabitEthernet2"] = ""
@@ -293,6 +309,8 @@ class TestTheCard:
                                  f"&arg=GigabitEthernet2&result={result}")
         assert "done, verified" in html and REASON in html, html[:300]
         assert "cleared 5 s ago" in html
+        assert "1 read of `show interfaces GigabitEthernet2`: 1 pass" in html, \
+            "C3085: the reads after the send, counted on the card"
 
     def test_history_shows_the_run(self, t2):
         s = t2["session"]
