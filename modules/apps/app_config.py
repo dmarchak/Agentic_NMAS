@@ -176,6 +176,21 @@ def egress_targets(manifest, config) -> tuple:
     return targets, problems
 
 
+def config_words(manifest) -> str:
+    """What `compile_config` compiles for *manifest*'s app at each deploy, in words, for the app's
+    card on SDN › Apps: each `compiled` key with its per-switch roles, and its egress
+    destinations' addresses; or that it declares neither, so it gets a file only from its
+    network's own config."""
+    parts = [f"{c.key} (per switch: {', '.join(c.per_switch)})" for c in manifest.compiled]
+    if manifest.egress:
+        parts.append("its egress destinations' addresses")
+    if not parts:
+        return ("nothing: it declares no compiled key and no egress, so it gets a start-time "
+                "config file only from its network's own config")
+    return ("compiled at each deploy from the platform profiles: " + "; ".join(parts)
+            + ". The file is staged beside the version, and its hash is in the request")
+
+
 def compile_config(manifest, given=None, switches=()) -> dict:
     """``{"ok", "config" (a JSON object, or None: no file), "notes": [words], "problems":
     [words]}`` for *manifest*'s app, from *given* (the network's own config, or None) and the

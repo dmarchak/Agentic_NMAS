@@ -142,6 +142,19 @@ def test_nothing_compiled_and_no_config_gets_no_file():
         == {"settle_s": 2}
 
 
+def test_the_apps_card_says_what_is_compiled_from_the_manifest():
+    """C2920's review (2026-12-10): the card said "the compiler is not built yet" after C2760
+    built it; it now says what `compile_config` compiles for this app, from its manifest."""
+    words = app_config.config_words(manifest())
+    assert words.startswith("compiled at each deploy from the platform profiles: switches "
+                            "(per switch: forward_table, punt_table, meter_table)")
+    assert "staged beside the version, and its hash is in the request" in words
+    assert "not built" not in words
+    none = app_config.config_words(manifest(compiled=""))
+    assert none.startswith("nothing: it declares no compiled key and no egress")
+    assert app_config.compile_config(manifest(compiled=""), None, [HP])["config"] is None
+
+
 def test_a_dpid_that_is_not_a_whole_number_and_a_schema_refusal_are_named():
     got = app_config.compile_config(manifest(), None, [dict(OVS, dpid="0x3")])
     assert got["problems"] == ["quirky 1.0.0's switches: sw-ovs's DPID '0x3' is not a whole "

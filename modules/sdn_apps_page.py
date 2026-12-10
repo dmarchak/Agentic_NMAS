@@ -182,7 +182,7 @@ def app_page(network: str, ctl: dict, registered: dict, app: str, chosen: str = 
     one action, the preview of deploying the chosen Published version (the record's set with
     that one change)."""
     from modules import controller_deploy_receipts as deploy_receipts
-    from modules.apps import deploy_op
+    from modules.apps import app_config, deploy_op
 
     rec = deploy_receipts.record(network, ctl["name"])
     running = deploy_op.record_set(rec).get(app)
@@ -216,6 +216,7 @@ def app_page(network: str, ctl: dict, registered: dict, app: str, chosen: str = 
                                 if m.owns_flows.classes else "; no protected class"))
                     if m.owns_flows else "no flows of its own declared",
                     "egress": "; ".join(e.words() for e in m.egress) or "none",
+                    "config": app_config.config_words(m),
                     "summary": m.summary}
     chosen_set = deploy_op.chosen_set(rec, app, pick) if pick else {}
     return {"name": app, "controller": ctl["name"], "running": running, "versions": rows,
