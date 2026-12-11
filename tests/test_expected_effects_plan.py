@@ -90,6 +90,109 @@ R5 = {
     "r4": {"hostname": "r4", "interfaces": [
         {"name": "GigabitEthernet1", "ipv4": "203.0.113.6 255.255.255.252"}]},
 }
+def _s1():
+    """s1's real committed intent (tests/fixtures/committed/s1.yml: RIP on, Gi0/2 at
+    10.255.2.11/31), with one edit: Gi0/2's RIPng in the feature pack's field, `RCN` enabled,
+    as its capture shows it hearing a next hop there (the fixture predates the field)."""
+    import os
+
+    import yaml
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "committed",
+                        "s1.yml")
+    with open(path, encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh)
+    for i in doc["interfaces"]:
+        if i["name"] == "GigabitEthernet0/2":
+            i["ripng_interface"] = [{"name": "RCN", "enable": True, "default_information": ""}]
+    return doc
+
+
+def _operational(name):
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "operational",
+                        name)
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _s1_heard():
+    """s1's real RIP and RIPng reads, as verify's snapshot holds them."""
+    sources = pipeline._parse_rip_sources(_operational("s1__show_ip_protocols.txt"))
+    hops = pipeline._parse_ripng_next_hops(_operational("s1__show_ipv6_rip_next_hops.txt"))
+    return {"protocols": {"rip": {"count": len(sources), "sources": sources},
+                          "ripng": {"count": len(hops), "next_hops": hops}}}
+
+
+SHUT_GI02 = ["interface GigabitEthernet0/2", " shutdown", "exit"]
+
+
+class TestRipAndRipng:
+    """C2244: R5 shut r1's Gi3, which carried RIP and RIPng to s1, and the plan named neither;
+    verify counts RIP's sources and RIPng's next hops, so their loss failed it."""
+
+    def test_shutting_an_interface_drops_the_rip_sources_and_ripng_hops_on_it(self):
+        got = fx.for_device({"s1": _s1()}, "s1", SHUT_GI02, host_networks=["192.0.2.0/24"])
+        rip = [d for d in got["adjacencies_drop"] if d["proto"] in ("rip", "ripng")]
+        assert [(d["proto"], d["via"], d.get("subnet")) for d in rip] == [
+            ("rip", "GigabitEthernet0/2", "10.255.2.10/31"),
+            ("ripng", "GigabitEthernet0/2", None)]
+        from modules.preview_confirm import expected_part
+        words = expected_part(got)["derived"]
+        assert ("RIP to every source on GigabitEthernet0/2's subnet 10.255.2.10/31 drops: RIP "
+                "hears its sources on GigabitEthernet0/2, which the program shuts.") in words
+        assert ("RIPng to every next hop on GigabitEthernet0/2 drops: RIPng (RCN) runs on "
+                "GigabitEthernet0/2, which the program shuts.") in words
+
+    def test_a_device_whose_intent_runs_neither_has_no_rip_drop(self):
+        got = fx.for_device(INTENTS, "r3", ["interface GigabitEthernet3", " shutdown", "exit"])
+        assert [d for d in got["adjacencies_drop"] if d["proto"] in ("rip", "ripng")] == []
+        other = fx.for_device({"s1": _s1()}, "s1", ["interface Vlan30", " shutdown", "exit"],
+                              host_networks=["192.0.2.0/24"])
+        assert [d for d in other["adjacencies_drop"] if d["proto"] in ("rip", "ripng")] == [], \
+            "Vlan30 has no IPv4 address and no RIPng"
+
+    def test_what_is_expected_gone_is_read_from_the_real_reads(self):
+        drops = fx.for_device({"s1": _s1()}, "s1", SHUT_GI02,
+                              host_networks=["192.0.2.0/24"])["adjacencies_drop"]
+        heard = _s1_heard()
+        assert fx.expected_gone(drops, "rip", heard) == {"10.255.2.10"}
+        assert fx.expected_gone(drops, "ripng", heard) == {
+            "fe80::a8c1:abff:fe56:b966@GigabitEthernet0/2"}
+        vlan = [dict(d, via="Vlan10", subnet="10.10.10.0/24") for d in drops]
+        assert fx.expected_gone(vlan, "rip", heard) == set(), "not on that subnet"
+        assert fx.expected_gone(vlan, "ripng", heard) == {
+            "fe80::e00:66ff:fe09:800a@Vlan10"}
+
+    def _rip_world(self, world, monkeypatch, expected):  # noqa: F811
+        ctx, _clock = world(_summary())
+        healthy = ctx.pre_snapshots["x"]["routing_neighbors"]
+        heard = dict(healthy, protocols=dict(healthy["protocols"],
+                                             rip=_s1_heard()["protocols"]["rip"]))
+        quiet = dict(healthy, protocols=dict(healthy["protocols"],
+                                             rip={"count": 0, "sources": []}))
+        ctx.pre_snapshots["x"]["routing_neighbors"] = heard
+        ctx.post_snapshots["x"]["routing_neighbors"] = quiet
+        monkeypatch.setattr(pipeline, "_detect_routing_neighbors", lambda _c: quiet)
+        ctx.rendered_commands = {"x": SHUT_GI02}
+        landed(ctx)
+        if expected:
+            ctx.expected_effects = {"x": {"adjacencies_drop": fx.for_device(
+                {"s1": _s1()}, "s1", SHUT_GI02,
+                host_networks=["192.0.2.0/24"])["adjacencies_drop"]}}
+        return ctx
+
+    def test_verify_passes_when_the_rip_source_the_plan_expected_goes(
+            self, world, monkeypatch):  # noqa: F811
+        ctx = self._rip_world(world, monkeypatch, expected=True)
+        pipeline._stage_verify(ctx)
+        assert ctx.verify_result["x"]["ok"] is True, ctx.verify_result["x"]["issues"]
+
+    def test_the_same_loss_not_expected_still_fails(self, world, monkeypatch):  # noqa: F811
+        ctx = self._rip_world(world, monkeypatch, expected=False)
+        with pytest.raises(pipeline.PipelineStageError):
+            pipeline._stage_verify(ctx)
+
+
 MERCURY = ["198.51.100.0/24"]
 
 

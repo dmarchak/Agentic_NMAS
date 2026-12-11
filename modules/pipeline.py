@@ -2057,9 +2057,8 @@ def _stage_verify(ctx: PipelineContext) -> None:
                       if (d["proto"], d.get("rid") or d.get("address")) not in known]
         expected_gone: dict = {}
         for pre_proto in pre_counts:
-            expect = _fx.expected_ids(adj_drops, pre_proto)
-            pre_ids = _fx.neighbour_ids(pre_nbr, pre_proto)
-            expected_gone[pre_proto] = len(expect & pre_ids)
+            # RIP's sources and RIPng's next hops by the shut interface (C2244).
+            expected_gone[pre_proto] = len(_fx.expected_gone(adj_drops, pre_proto, pre_nbr))
         record["adjacencies_expected_down"] = adj_drops
         # The paired deploy (C1964): the link's own adjacency (the far end's router ID on the
         # link's interface), where the link's verify judges it, left out of BOTH sides of each protocol's comparison, so

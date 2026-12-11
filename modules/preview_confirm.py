@@ -444,7 +444,8 @@ def expected_part(effects) -> dict:
                        f"{lost.get('why', '')}.")
     for d in fx.get("adjacencies_drop") or []:
         who = d.get("peer") or d.get("address") or d.get("rid") or "a peer"
-        derived.append(f"{d.get('proto', '').upper()} to {who} drops: {d.get('why', '')}.")
+        proto = {"ripng": "RIPng"}.get(d.get("proto", ""), d.get("proto", "").upper())
+        derived.append(f"{proto} to {who} drops: {d.get('why', '')}.")
     derived += [f"{n} comes up: the program brings it up (no shutdown)." for n in fx.get("up")
                 or []]
     derived += [f"An OSPF adjacency may form on {m.get('via')}: OSPF is enabled on it. Not "

@@ -269,6 +269,36 @@ def _interface_networks(hv: dict) -> dict:
     return out
 
 
+def _rip_drops(hv: dict, down: set) -> list:
+    """C2244: what RIP and RIPng lose on the interfaces the program shuts, from committed
+    intent. RIP has no adjacency table: verify counts the sources `show ip protocols` lists
+    (`pipeline._parse_rip_sources`), so every source on a shut interface's IPv4 subnet is
+    expected to go quiet, when intent runs RIP (``routing.rip``). RIPng's are the next hops
+    `show ipv6 rip next-hops` lists by interface, so every next hop on a shut interface that
+    intent enables RIPng on (``ripng_interface``) is expected to go."""
+    drops = []
+    routing = hv.get("routing") or {}
+    if routing.get("rip"):
+        nets = _interface_networks(hv)
+        for name in sorted(down):
+            if name in nets:
+                drops.append({"proto": "rip", "peer": f"every source on {name}'s subnet "
+                                                      f"{nets[name]}",
+                              "rid": "", "address": "", "via": name,
+                              "subnet": str(nets[name]),
+                              "why": f"RIP hears its sources on {name}, which the program "
+                                     "shuts"})
+    for iface in hv.get("interfaces") or []:
+        name = canonical(iface.get("name", ""))
+        enabled = [r for r in iface.get("ripng_interface") or [] if r.get("enable")]
+        if name in down and enabled:
+            drops.append({"proto": "ripng", "peer": f"every next hop on {name}", "rid": "",
+                          "address": "", "via": name,
+                          "why": f"RIPng ({', '.join(r.get('name', '') for r in enabled)}) "
+                                 f"runs on {name}, which the program shuts"})
+    return drops
+
+
 def for_device(intents: dict, host: str, commands, host_networks=None) -> dict:
     """Every effect the program implies on *host*, derived, never declared (C506 phase 2):
 
@@ -298,6 +328,7 @@ def for_device(intents: dict, host: str, commands, host_networks=None) -> dict:
                           "via": canonical(adj["via"]),
                           "why": f"its adjacency is on {canonical(adj['via'])}, which the "
                                  "program shuts"})
+    drops += _rip_drops(hv, down)
     bgp_lines = (((hv.get("routing") or {}).get("bgp") or {}).get("neighbors") or [])
     sources = {}
     for line in bgp_lines:
@@ -375,7 +406,45 @@ def neighbour_ids(snapshot: dict, proto: str) -> set:
     if proto == "bgp":
         return {_addr(p.get("neighbor")) for p in info.get("peers") or []
                 if p.get("established")}
+    if proto == "rip":
+        # C2244: RIP's sources by gateway (`pipeline._parse_rip_sources`).
+        return {_addr(s.get("gateway")) for s in info.get("sources") or [] if s.get("gateway")}
+    if proto == "ripng":
+        # RIPng's next hops, each with the interface it is heard on (`_parse_ripng_next_hops`).
+        return {f"{_addr(h.get('address'))}@{canonical(h.get('interface', ''))}"
+                for h in info.get("next_hops") or [] if h.get("address")}
     return set(info.get("neighbors") or [])
+
+
+def expected_gone(drops, proto: str, snapshot: dict) -> set:
+    """The identities in *snapshot*'s read of *proto* that *drops* expect to go: OSPF's and
+    BGP's by identity (`expected_ids`); RIP's sources by a shut interface's subnet, and RIPng's
+    next hops by the shut interface they are heard on (C2244: neither has an identity intent
+    gives)."""
+    import ipaddress
+
+    have = neighbour_ids(snapshot, proto)
+    mine = [d for d in drops or [] if d.get("proto") == proto]
+    if proto == "rip":
+        nets = []
+        for d in mine:
+            try:
+                nets.append(ipaddress.ip_network(d.get("subnet", ""), strict=False))
+            except ValueError:
+                continue
+        out = set()
+        for gateway in have:
+            try:
+                addr = ipaddress.ip_address(gateway)
+            except ValueError:
+                continue
+            if any(addr.version == n.version and addr in n for n in nets):
+                out.add(gateway)
+        return out
+    if proto == "ripng":
+        vias = {canonical(d.get("via", "")) for d in mine}
+        return {h for h in have if h.rsplit("@", 1)[-1] in vias}
+    return expected_ids(drops, proto) & have
 
 
 # ---------------------------------------------------------------------------

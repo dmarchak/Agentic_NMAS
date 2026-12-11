@@ -845,6 +845,83 @@ class TestRevertUndoesOneCommitNotASnapshot:
         assert outcome["ok"] is False
         assert "first intent commit" in outcome["error"]
 
+    # (d) C2194: a removed or added list item, and a removed or added block -----------------
+    def _yaml(self, **doc):
+        import yaml
+        return yaml.safe_dump(dict({"hostname": "s4"}, **doc), sort_keys=True)
+
+    def _reverted(self, repo, hv, R, *docs, sha_of=-1):
+        """Commit each of *docs* in turn, revert the one at *sha_of* (counted from the first
+        doc), commit the revert as its route does, and return the intent read back."""
+        shas = []
+        for n, doc in enumerate(docs):
+            self._commit(repo, hv, R, doc, f"step {n}")
+            shas.append(hv.intent_commits(repo, "s4")[0]["sha"])
+        outcome = hv.revert_intent_change(repo, "s4", sha=shas[sha_of])
+        assert outcome["ok"] is True, outcome
+        R.save_host_vars("Lab", ["s4"], message="host_vars: s4 revert", source="test")
+        return hv.read_committed(repo, "s4"), outcome
+
+    @pytest.mark.parametrize("emptied", [{"vlans": []}, {}])
+    def test_reverting_the_removal_of_the_only_named_vlan_puts_it_back(self, lab, emptied):
+        """r2's case: its only named VLAN taken off, the list left empty or the key gone."""
+        repo, hv, R = lab
+        guests = {"id": "40", "name": "GUESTS"}
+        got, outcome = self._reverted(repo, hv, R, self._yaml(vlans=[guests]),
+                                      self._yaml(**emptied))
+        assert got["vlans"] == [guests]
+        assert outcome["reverted_paths"] == ["vlans.GUESTS"]
+
+    def test_reverting_one_removed_interface_puts_it_back_where_it_stood(self, lab):
+        repo, hv, R = lab
+        ports = [{"name": f"GigabitEthernet0/{n}", "description": f"port {n}"} for n in (1, 2, 3)]
+        got, _ = self._reverted(
+            repo, hv, R, self._yaml(interfaces=ports),
+            self._yaml(interfaces=[ports[0], ports[2]]),
+            self._yaml(interfaces=[ports[0], dict(ports[2], description="uplink")]),
+            sha_of=1)
+        assert got["interfaces"] == [ports[0], ports[1], dict(ports[2], description="uplink")]
+
+    def test_reverting_an_added_interface_takes_it_off_whole(self, lab):
+        repo, hv, R = lab
+        one = {"name": "GigabitEthernet0/1", "shutdown": False}
+        two = {"name": "GigabitEthernet0/2", "description": "new", "shutdown": True}
+        got, outcome = self._reverted(repo, hv, R, self._yaml(interfaces=[one]),
+                                      self._yaml(interfaces=[one, two]))
+        assert got["interfaces"] == [one]
+        assert outcome["reverted_paths"] == ["interfaces.GigabitEthernet0/2"]
+
+    def test_reverting_a_block_removed_whole_puts_it_back(self, lab):
+        repo, hv, R = lab
+        ntp = {"servers": ["192.0.2.1", "2001:db8::1"], "source": "Loopback0"}
+        got, _ = self._reverted(repo, hv, R, self._yaml(ntp=ntp), self._yaml())
+        assert got["ntp"] == ntp
+
+    def test_reverting_an_added_block_leaves_no_empty_one_behind(self, lab):
+        repo, hv, R = lab
+        got, _ = self._reverted(repo, hv, R, self._yaml(),
+                                self._yaml(ntp={"source": "Loopback0", "auth": {"key": 1}}))
+        assert "ntp" not in got
+
+    def test_an_item_re_added_or_edited_since_is_a_conflict_naming_it(self, lab):
+        repo, hv, R = lab
+        guests = {"id": "40", "name": "GUESTS"}
+        self._commit(repo, hv, R, self._yaml(vlans=[guests]), "baseline")
+        self._commit(repo, hv, R, self._yaml(vlans=[]), "take GUESTS off")
+        removal = hv.intent_commits(repo, "s4")[0]["sha"]
+        self._commit(repo, hv, R, self._yaml(vlans=[dict(guests, id="41")]), "GUESTS again")
+        with pytest.raises(hv.RevertConflict) as again:
+            hv.revert_intent_change(repo, "s4", sha=removal)
+        assert "vlans.GUESTS" in str(again.value)
+        self._commit(repo, hv, R, self._yaml(vlans=[guests, {"id": "50", "name": "LAB"}]),
+                     "LAB added")
+        added = hv.intent_commits(repo, "s4")[0]["sha"]
+        self._commit(repo, hv, R, self._yaml(vlans=[guests, {"id": "51", "name": "LAB"}]),
+                     "LAB edited")
+        with pytest.raises(hv.RevertConflict) as edited:
+            hv.revert_intent_change(repo, "s4", sha=added)
+        assert "vlans.LAB" in str(edited.value)
+
     def test_the_revert_is_a_forward_commit(self, lab):
         from modules.nsot import repo as R2
         repo, hv, R = lab

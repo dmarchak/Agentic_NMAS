@@ -39,7 +39,7 @@ GUESTS = {"extra": [], "id": "40", "name": "GUESTS"}
 #: VLAN 40 with no name, in the shape of s1's committed VLAN 10 (tests/fixtures/committed/
 #: s1.yml): a `vlans` list holding an unnamed VLAN is one leaf to `hostvars.plan_revert`, so a
 #: revert of its removal puts the whole list back (C2062's case; a named VLAN alone is keyed
-#: by its name, and a revert of its removal does not put it back: found building C2062).
+#: by its name, and since C2194 a revert of its removal puts that item back: GUESTS below).
 BARE = {"extra": [], "id": "40", "name": ""}
 #: r2 as the router it is, its NetBox device type the one the platform table declares.
 R2_DECLARED = dict(DEVICES["r2"], _model="C8000V")
@@ -706,6 +706,18 @@ class TestTheRevert:
             "measured: a VLAN database (s1's answer to `show vlan id 1` at ")
         assert out["outcome"] == "reverted", out
         assert BARE in hostvars.read_committed(host["repo"], "s1")["vlans"]
+
+    def test_a_measured_device_takes_its_only_named_vlan_back(self, host):  # noqa: F811
+        """C2194: r2's only VLAN, named, taken off and reverted: the revert asks the check and
+        puts the VLAN back (it used to set GUESTS's fields into a list that no longer held it,
+        skip them in silence, and delete `vlans`)."""
+        from modules.nsot import hostvars
+        measure("Lab", "r2", SWITCH_ANSWERS[0])
+        removal = _history(host, "r2", GUESTS)
+        entry, out = _revert("r2", removal)
+        assert entry["selectable"] and entry["vlan_database"]["ok"] is True, entry
+        assert out["outcome"] == "reverted", out
+        assert hostvars.read_committed(host["repo"], "r2")["vlans"] == [GUESTS]
 
     def test_a_revert_taking_a_vlan_off_is_never_asked(self, host, monkeypatch):  # noqa: F811
         """Reverting the commit that ADDED the VLAN takes it off: nothing is read (a read

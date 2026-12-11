@@ -1351,19 +1351,64 @@ def _walk(doc, path=()):
     return {path: doc}
 
 
-def _set_path(doc, path, value):
-    """Set *path* in *doc*, mirroring :func:`_walk`'s keying. Deletes on _MISSING."""
+def _keyed(value) -> bool:
+    """Whether *value* is a list :func:`_walk` keys by name."""
+    return isinstance(value, list) and bool(value) and all(
+        isinstance(i, dict) and i.get("name") for i in value)
+
+
+def _items(doc, path=()) -> dict:
+    """``{path: item}`` for every item of a name-keyed list in *doc*, at the path
+    :func:`_walk` gives its fields under (the list's path and the item's name)."""
+    out = {}
+    if isinstance(doc, dict):
+        for key, value in doc.items():
+            out.update(_items(value, path + (key,)))
+    elif _keyed(doc):
+        for item in doc:
+            out[path + (item["name"],)] = item
+            out.update(_items(item, path + (item["name"],)))
+    return out
+
+
+def _resolve(doc, path):
+    """The node at *path* in *doc*, keyed as :func:`_walk` keys it, or ``_MISSING``."""
     node = doc
-    for index, key in enumerate(path[:-1]):
+    for key in path:
         if isinstance(node, dict):
             if key not in node:
-                return False
+                return _MISSING
+            node = node[key]
+        elif isinstance(node, list):
+            node = next((i for i in node if isinstance(i, dict) and i.get("name") == key),
+                        _MISSING)
+            if node is _MISSING:
+                return _MISSING
+        else:
+            return _MISSING
+    return node
+
+
+def _set_path(doc, path, value):
+    """Set *path* in *doc*, mirroring :func:`_walk`'s keying. Deletes on _MISSING.
+
+    C2194: a dict missing on the way to a value being set is made (a revert putting back a
+    block a commit removed whole), and a path ending at a keyed list's item sets or removes
+    that item. False when the path cannot be reached: the caller refuses, naming it, never
+    skips it in silence."""
+    node = doc
+    for key in path[:-1]:
+        if isinstance(node, dict):
+            if key not in node:
+                if value is _MISSING:
+                    return True
+                node[key] = {}
             node = node[key]
         elif isinstance(node, list):
             match = next((i for i in node
                           if isinstance(i, dict) and i.get("name") == key), None)
             if match is None:
-                return False
+                return value is _MISSING
             node = match
         else:
             return False
@@ -1376,12 +1421,34 @@ def _set_path(doc, path, value):
             node[leaf] = value
         return True
     if isinstance(node, list):
-        match = next((i for i in node
-                      if isinstance(i, dict) and i.get("name") == leaf), None)
-        if match is None:
+        at = next((n for n, i in enumerate(node)
+                   if isinstance(i, dict) and i.get("name") == leaf), None)
+        if value is _MISSING:
+            if at is not None:
+                node.pop(at)
+            return True
+        if not (isinstance(value, dict) and value.get("name") == leaf):
             return False
+        if at is None:
+            node.append(value)
+        else:
+            node[at] = value
         return True
     return False
+
+
+def _prune(doc, path, before_flat: dict) -> None:
+    """After a removal at *path*: each container on its way that is now empty, and that the
+    intent before the reverted commit did not hold, is removed too, so a revert of an added
+    block leaves no empty husk behind (C2194)."""
+    for end in range(len(path) - 1, 0, -1):
+        prefix = path[:end]
+        node = _resolve(doc, prefix)
+        if node is _MISSING or node not in ({}, []):
+            return
+        if any(k[:end] == prefix for k in before_flat):
+            return
+        _set_path(doc, prefix, _MISSING)
 
 
 def put_back_committed(repo: str, paths: list) -> None:
@@ -1454,14 +1521,37 @@ def plan_revert(repo: str, hostname: str, sha: str = "") -> dict:
     flat_before, flat_after = _walk(before), _walk(after)
     flat_current = _walk(current)
 
+    # C2194: an item a commit added to or removed from a name-keyed list (a named VLAN, an
+    # interface) is undone as the item, never field by field: its fields have no list item to
+    # be set into, and the list's own path, empty after the commit, is no leaf to undo.
+    items_before, items_after, items_current = _items(before), _items(after), _items(current)
+
+    def outermost(paths):
+        held = set(paths)
+        return sorted(p for p in held if not any(p[:k] in held for k in range(1, len(p))))
+
+    removed = outermost(p for p in items_before if p not in items_after)
+    added = outermost(p for p in items_after if p not in items_before)
+    whole = removed + added
+    lists = {p[:-1] for p in set(items_before) | set(items_after)}
+
+    def by_item(path) -> bool:
+        if any(path[:len(w)] == w for w in whole):
+            return True
+        return path in lists and all(v is _MISSING or v == [] for v in (
+            flat_before.get(path, _MISSING), flat_after.get(path, _MISSING)))
+
     changed = [p for p in set(flat_before) | set(flat_after)
-               if flat_before.get(p, _MISSING) != flat_after.get(p, _MISSING)]
-    if not changed:
+               if flat_before.get(p, _MISSING) != flat_after.get(p, _MISSING)
+               and not by_item(p)]
+    if not changed and not whole:
         return {"ok": False, "target": target, "subject": subject,
                 "error": f"{target[:8]} changed nothing to undo"}
 
     conflicts = [p for p in changed
                  if flat_current.get(p, _MISSING) != flat_after.get(p, _MISSING)]
+    conflicts += [p for p in removed if p in items_current]
+    conflicts += [p for p in added if items_current.get(p, _MISSING) != items_after[p]]
     if conflicts:
         named = [".".join(str(part) for part in p) for p in sorted(conflicts)]
         return {"ok": False, "conflict": True, "target": target, "subject": subject,
@@ -1470,13 +1560,54 @@ def plan_revert(repo: str, hostname: str, sha: str = "") -> dict:
                     f"setting(s) — {', '.join(named[:5])}. Decide which edit should win "
                     "and make that edit explicitly.")}
 
-    reverted, changes = [], []
+    reverted, changes, unreached = [], [], []
+
+    def done(path, now, then):
+        dotted = ".".join(str(part) for part in path)
+        reverted.append(dotted)
+        changes.append({"path": dotted, "now": _shown(now), "after": _shown(then)})
+
     for path in sorted(changed):
-        if _set_path(current, path, flat_before.get(path, _MISSING)):
-            dotted = ".".join(str(part) for part in path)
-            reverted.append(dotted)
-            changes.append({"path": dotted, "now": _shown(flat_current.get(path, _MISSING)),
-                            "after": _shown(flat_before.get(path, _MISSING))})
+        value = flat_before.get(path, _MISSING)
+        # Never a copy of the sentinel: a deepcopy of `_MISSING` is a new object, which
+        # `_set_path` would write into the document as a value.
+        if _set_path(current, path, value if value is _MISSING else copy.deepcopy(value)):
+            if value is _MISSING:
+                _prune(current, path, flat_before)
+            done(path, flat_current.get(path, _MISSING), value)
+        else:
+            unreached.append(path)
+    for path in added:
+        if _set_path(current, path, _MISSING):
+            _prune(current, path, flat_before)
+            done(path, items_current.get(path, _MISSING), _MISSING)
+        else:
+            unreached.append(path)
+    for path in removed:
+        item = copy.deepcopy(items_before[path])
+        where = _resolve(current, path[:-1])
+        if isinstance(where, list) and (not where or _keyed(where)):
+            # Back where it stood among the items before the commit.
+            held = _resolve(before, path[:-1])
+            names = [i.get("name") for i in held] if isinstance(held, list) else []
+            earlier = set(names[:names.index(path[-1])]) if path[-1] in names else set()
+            at = sum(1 for i in where if i.get("name") in earlier)
+            where.insert(at, item)
+            put = True
+        elif where is _MISSING:
+            put = _set_path(current, path[:-1], [item])
+        else:
+            put = False
+        if put:
+            done(path, _MISSING, item)
+        else:
+            unreached.append(path)
+    if unreached:
+        named = [".".join(str(part) for part in p) for p in sorted(unreached)]
+        return {"ok": False, "target": target, "subject": subject, "error": (
+            f"refusing to revert {target[:8]}: {', '.join(named[:5])} cannot be put back as "
+            "it was in today's intent, so the revert would not be whole. Edit the intent "
+            "instead.")}
     return {"ok": True, "target": target, "subject": subject, "reverted_paths": reverted,
             "changes": changes, "kept_later_commits": [c["sha"] for c in commits[:position]],
             "kept_subjects": [c["subject"] for c in commits[:position]],
