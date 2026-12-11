@@ -247,6 +247,12 @@ class Reader:
     #: A page where what this reader holds is drawn with its age: its rows' action opens it
     #: (C3330: the Logs pages say when the logs-tail's lines are held past its promise).
     remedy_href: str = ""
+    #: C2241: a reader of an outside service Mercury only optionally uses (GitHub, the
+    #: operator's 2026-10-30 order: "it shouldn't trigger a critical notification, just an
+    #: informational one"). A read of it that could not ask is said under What was checked
+    #: ("not asked", with when it last answered), never a Needs attention row; a problem the
+    #: service answered with stays its own source's row.
+    optional_outside: bool = False
 
 
 #: The units drawn live from `health_rows` (never from the job-health reader's stored copy).
@@ -1108,6 +1114,19 @@ def health_rows(now: float = None, population: list = None) -> list:
                                     "past the grace it is a row. "
                                     + (f"The value shown is from {good['value_at']}"
                                        if good else "It has never read a value"))})
+            continue
+        if not attempt.get("ok") and r.optional_outside:
+            # C2241: an optional outside service that could not be asked: a line of its own
+            # under What was checked, never a row.
+            rows.append({**base, "state": "not_asked",
+                         "since": _parse_iso(doc.get("failing_since")),
+                         "headline": (f"not asked: {attempt.get('error', '?')}; "
+                                      + (f"last answered {good['value_at']}" if good else
+                                         "it has never answered")),
+                         "detail": (f"its last read of {', '.join(doc.get('endpoints') or [])} "
+                                    f"at {attempt.get('at')} could not ask: "
+                                    f"{attempt.get('error', '?')}. An optional outside service: "
+                                    "said here, never a Needs attention row")})
             continue
         if not attempt.get("ok"):
             state = "failing" if good else "never_succeeded"

@@ -321,6 +321,7 @@ READER = reader_job.register(reader_job.Reader(
     remedy="Read the error above: it names what could not be asked",
     window="origin/main's tip at the read, against the commit this process loaded",
     after_store=lambda: _release_waiting_update(),
+    optional_outside=True,            # GitHub, optional (C2241)
 ))
 
 

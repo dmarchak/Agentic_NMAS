@@ -286,4 +286,5 @@ READER = reader_job.register(reader_job.Reader(
     invalidates=("ci_agreement",),
     remedy="Read the error above: it names what GitHub answered",
     window=f"main's last {PER_PAGE} push runs at the read",
+    optional_outside=True,            # GitHub, optional (C2241)
 ))

@@ -761,3 +761,59 @@ class TestScheduler:
                 R._threads.pop(name, None)
         assert not alive, f"threads still running after stop() and a 10 s join: {alive}"
         assert R.read_cached("t-reader")["state"] == "ok"
+
+
+class TestAnOptionalOutsideService:
+    """C2241: a read of an outside service Mercury only optionally uses (GitHub) that could not
+    ask it is a line under What was checked, "not asked" with when it last answered, never a
+    Needs attention row (the operator, 2026-10-30: "it shouldn't trigger a critical
+    notification, just an informational one"); any other reader's failure stays its row."""
+
+    def _failing(self, clock, optional):
+        answers = iter([{"n": 1}])
+
+        def read():
+            try:
+                return next(answers)
+            except StopIteration:
+                raise ConnectionRefusedError(111, "Connection refused") from None
+        r = make(read, optional_outside=optional)
+        R.run_once(r, clock=clock)                  # it answered once
+        clock.t += 60
+        R.run_once(r, clock=clock)                  # then it could not be asked
+        return r
+
+    def test_it_could_not_be_asked_is_a_line_never_a_row(self):
+        from modules import attention as A
+        clock = Clock(time.time())
+        r = self._failing(clock, optional=True)
+        (job,) = R.health_rows(now=clock.t + 1, population=[r])
+        assert job["state"] == "not_asked"
+        assert job["headline"].startswith("not asked: ") and "last answered " in job["headline"]
+        res = A.job_health_source(health=lambda: {"jobs": [job]})
+        assert res["rows"] == []
+        (line,) = [x for x in A._checked_lines([res]) if x["state"] == A.WAITING]
+        assert line["label"] == "Job health › reader:t-reader"
+        assert line["checked"] == job["headline"]
+
+    def test_any_other_readers_failure_stays_its_row(self):
+        from modules import attention as A
+        clock = Clock(time.time())
+        r = self._failing(clock, optional=False)
+        (job,) = R.health_rows(now=clock.t + 1, population=[r])
+        res = A.job_health_source(health=lambda: {"jobs": [job]})
+        assert job["state"] == "failing" and [x["level"] for x in res["rows"]] == ["danger"]
+
+    def test_every_reader_that_asks_github_is_declared_optional(self):
+        """By the property: a registered reader whose endpoints ask GitHub or the application
+        repository's origin (a network's own remote is not GitHub's: remote-publication reads
+        the repository on the host too, and says a remote not asked in its value); the floor
+        is the four known on 2026-12-11."""
+        import importlib
+        declared = [getattr(importlib.import_module(m), "READER", None)
+                    for m in R.DECLARED_MODULES]
+        asks = [r for r in declared if isinstance(r, R.Reader)
+                and any("GitHub" in e or "application repository's origin" in e
+                       for e in r.endpoints)]
+        assert len(asks) >= 4, [r.name for r in asks]
+        assert [r.name for r in asks if not r.optional_outside] == []

@@ -254,6 +254,12 @@ failed on the incident is not offered again: the row names the incident's next a
   row clears at the next answered read. An HTTP error, a certificate refused or a wrong answer
   is NetBox answering, and is a row at once. The checks it covers: NetBox's stored
   credentials, NetBox against the committed saved configs, and the NetBox API token's expiry.
+- **GitHub not answering is a line, never a row.** GitHub is optional: Mercury works offline
+  with only its own files and repository. When a read that asks GitHub (whether the running
+  commit is pushed, its CI verdict, CI's agreement with the gate, the scheduled jobs) cannot
+  ask it, the check is one line under *What was checked*, saying it was not asked, why, and
+  when GitHub last answered, marked like a source that could not be read. A problem GitHub answered with, such as a red
+  CI run, is still its row.
 - **Recent changes**: the last deploys and restores, from their receipts. It reads itself again
   when a deploy or restore finishes, so a page left open shows the new one without a reload.
   Each change starts with its outcome in colour: green only when it landed as confirmed and

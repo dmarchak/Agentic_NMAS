@@ -286,4 +286,5 @@ READER = reader_job.register(reader_job.Reader(
     invalidates=("scheduled_jobs",),
     remedy="Read the error above: it names the workflow and what GitHub answered",
     window="the newest scheduled runs at the read, up to 10 per workflow",
+    optional_outside=True,            # GitHub, optional (C2241)
 ))

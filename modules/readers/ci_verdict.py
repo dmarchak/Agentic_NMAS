@@ -293,4 +293,5 @@ READER = reader_job.register(reader_job.Reader(
     invalidates=("ci_verdict",),
     remedy="Read the error above: it names what could not be asked",
     window="the verdict at the read, for the commit named in the value",
+    optional_outside=True,            # GitHub, optional (C2241)
 ))

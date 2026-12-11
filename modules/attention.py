@@ -1105,6 +1105,8 @@ _JOB_STATES = {
     # C2568 (reader_job rule 14): inside its dependency's start grace, drawn as its own line
     # under What was checked (WAITING_JOB_STATES), never a row; past the grace it is failing.
     "waiting": ("is waiting for its dependency to answer", "unknown"),
+    # C2241: an optional outside service not asked, its own line too (WAITING_JOB_STATES).
+    "not_asked": ("could not ask its optional outside service", "unknown"),
     "not_installed": ("is not installed", "danger"),
     "stale": ("has not succeeded recently", "warning"),
     # C3330: self-healing's own syslog read cannot read (its row names the network and since
@@ -1217,8 +1219,9 @@ JOB_HEALTH_READER = "job-health"
 #: Abandon clears it, and the pending device's own page names both.
 EXPECTED_JOB_STATES = ("unread", "shared", "onboarding_staged")
 #: Job-health states drawn as a line of their own under What was checked, marked as not ok
-#: and never a row (C2568): a reader inside its dependency's start grace.
-WAITING_JOB_STATES = ("waiting",)
+#: and never a row (C2568): a reader inside its dependency's start grace; and (C2241) a reader
+#: of an optional outside service, GitHub, that could not ask it (`Reader.optional_outside`).
+WAITING_JOB_STATES = ("waiting", "not_asked")
 
 
 def _install_rows_asked_again(jobs: list) -> list:
