@@ -51,10 +51,14 @@ def lab(tmp_path, monkeypatch):
              "platform": "cisco_ios"}]
     device.write_devices_csv(rows, str(list_dir / "devices.csv"))
     records = []
-    monkeypatch.setattr("modules.nsot.onboard._record_native_persist",
-                        lambda host, out, actor, via, **_k: records.append(
-                            {"device": host, "state": out.get("state"), "actor": actor,
-                             "via": via}))
+
+    def record(host, out, actor, via, **_k):
+        from modules.nsot import device_ops
+        # C2100: which operation held the device while its record was written.
+        held = device_ops.holder(_k.get("list_name") or "Lab", host)
+        records.append({"device": host, "state": out.get("state"), "actor": actor,
+                        "via": via, "held_by": (held or {}).get("operation")})
+    monkeypatch.setattr("modules.nsot.onboard._record_native_persist", record)
     sent = []
 
     def persist(ip, username, password, secret, device_type):
@@ -253,6 +257,14 @@ class TestTheApply:
         assert rec["via"] == "device page" and rec["actor"]
         assert result["targets"][0]["sent"]["lines"] == ["write memory (the device's own save)"]
         assert "r2 is persisted" in lab["result_html"]
+
+    def test_its_record_is_written_before_the_hold_goes(self, lab):
+        """C2100: the persist row is written while the device is still held, so the next
+        operation on the device, which waits for the hold, cannot record before it."""
+        _apply(lab, _preview(lab))
+        (rec,) = lab["records"]
+        assert rec["held_by"] == "persist", (
+            f"the persist row was written with the device held by {rec['held_by']!r}")
 
     def test_a_read_back_that_does_not_match_leads_with_it(self, lab):
         lab["state"]["answer"] = {"ok": False, "state": "not_persisted",

@@ -283,11 +283,13 @@ def apply(list_name: str, hostname: str, *, actor: str, confirmed_hash: str,
             trail = list((((device_ops.holder(list_name, hostname) or {}).get("progress"))
                           or {}).get("trail") or [])
             ended = time.time()
+            # Recorded before the hold goes (C2100): the device's next operation waits for
+            # the hold, so it cannot record before this row lands.
+            (record or onboard._record_native_persist)(hostname, out, actor,
+                                                       via="device page", list_name=list_name)
     except device_ops.DeviceBusy as exc:
         return {"ok": False, "state": "refused", "plan": p,
                 "detail": f"{exc}. Nothing was sent."}
-    (record or onboard._record_native_persist)(hostname, out, actor, via="device page",
-                                               list_name=list_name)
     log.info("persist: %s/%s by %s: %s", list_name, hostname, actor, out.get("state"))
     return {"ok": bool(out.get("ok")), "state": out.get("state", "unknown"),
             "detail": out.get("detail", ""), "plan": p, "trail": trail, "ended": ended}

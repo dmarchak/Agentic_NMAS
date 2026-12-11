@@ -47,6 +47,15 @@
     return JSON.stringify(b);
   }
 
+  /* PURE. The heartbeat page's confirm, naming the devices its write will carry: exactly
+     the boxes ticked now (C1581: a write meant for one device carried three). */
+  function tickedWords(names) {
+    if (!names || !names.length) return 'Nothing is ticked: nothing will be written.';
+    var list = names.length === 1 ? names[0]
+      : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    return 'Writes the new window' + (names.length === 1 ? '' : 's') + ' of ' + list + ', and no other.';
+  }
+
   /* PURE. What the IP SLA page does with an answer: go to the scoped batch
      Apply the server names, redraw (a policy committed), or say why not. */
   function ipslaOutcome(status, body) {
@@ -555,11 +564,20 @@
     });
     root.Alpine.data('ipslaPost', function () {
       return {
-        busy: false, error: '',
+        busy: false, error: '', ticked: [],
         get hasError() { return !!this.error; },
         get label() {
           return this.busy ? this.$root.getAttribute('data-busy')
                            : this.$root.getAttribute('data-label');
+        },
+        get tickedText() { return tickedWords(this.ticked); },
+        init: function () { this.retick(); },
+        /* The ticked boxes' names, read again on every change (the heartbeat page's
+           x-on:change), so the confirm says what the press will carry. */
+        retick: function () {
+          var boxes = this.$root.querySelectorAll('input[name=pick]'), names = [];
+          for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) names.push(boxes[i].value);
+          this.ticked = names;
         },
         post: function () {
           var self = this, el = self.$root;
@@ -606,7 +624,7 @@
     root.document.addEventListener('pointerup', onGripUp);
     root.document.addEventListener('pointercancel', onGripCancel);
   }
-  root.NMAS_APPLY = {startedBatch: startedBatch, ipslaBody: ipslaBody,
+  root.NMAS_APPLY = {startedBatch: startedBatch, ipslaBody: ipslaBody, tickedWords: tickedWords,
                      ipslaOutcome: ipslaOutcome, coverageWords: coverageWords,
                      deviceWords: deviceWords, lockNote: lockNote, moved: moved,
                      slotFor: slotFor, confirmOrder: confirmOrder, movedWords: movedWords,

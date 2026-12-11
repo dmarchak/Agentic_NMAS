@@ -337,6 +337,22 @@ class TestEveryChangingPathHoldsIt:
         assert sp.run(["git", "-C", lab["repo"], "rev-parse", "HEAD"],
                       capture_output=True, text=True).stdout == before
 
+    def test_a_rotation_and_its_persist_record_while_they_still_hold_the_device(
+            self, monkeypatch):
+        """C2100: the host-shell rotation and persistence write their rows before their holds
+        go, so the device's next operation, waiting for the hold, cannot record first."""
+        from modules.nsot import credential_rotation as cr
+
+        held = []
+        monkeypatch.setattr(cr, "_rotate", lambda *a, **k: {"state": "rotated"})
+        monkeypatch.setattr(cr, "_persist", lambda result, **k: dict(result, state="safe"))
+        monkeypatch.setattr(cr, "record_outcome", lambda kind, result, **k: held.append(
+            (kind, (D.holder("Lab", "r2") or {}).get("operation"))))
+        cr.rotate("Lab", "r2", confirmed_fingerprint="x", actor="me")
+        cr.persist({"device": "r2"}, list_name="Lab", hostname="r2", actor="me")
+        assert held == [("rotate", "rotate"), ("persist", "persist")], held
+        assert D.holder("Lab", "r2") is None
+
     def test_a_rotation_of_a_held_device_is_refused_before_anything(self, monkeypatch):
         from modules.nsot import credential_rotation as cr
 

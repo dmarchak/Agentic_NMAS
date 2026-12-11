@@ -2054,18 +2054,22 @@ def rotate(list_name: str, hostname: str, **kw) -> dict:
 
     actor = kw.get("actor") or host_actor()
     via = kw.pop("via", "") or "rotate(), caller not named"
+
+    def recorded(result):
+        result.setdefault("device", hostname)
+        result.setdefault("via", via)
+        record_outcome("rotate", result, list_name=list_name)
+        return result
     try:
         with device_ops.hold(list_name, hostname, "rotate", actor):
-            result = _rotate(list_name, hostname, **kw)
+            # Recorded before the hold goes (C2100): the device's next operation waits for
+            # the hold, so it cannot record before this row lands.
+            return recorded(_rotate(list_name, hostname, **kw))
     except device_ops.DeviceBusy as exc:
-        result = {"device": hostname, "state": NOT_STARTED,
-                  "actor": kw.get("actor", ""), "actor_kind": kw.get("actor_kind", ""),
-                  "steps": [{"name": "device free", "ok": False, "detail": str(exc)}],
-                  "preflight_checks": [], "reason": str(exc)}
-    result.setdefault("device", hostname)
-    result.setdefault("via", via)
-    record_outcome("rotate", result, list_name=list_name)
-    return result
+        return recorded({"device": hostname, "state": NOT_STARTED,
+                         "actor": kw.get("actor", ""), "actor_kind": kw.get("actor_kind", ""),
+                         "steps": [{"name": "device free", "ok": False, "detail": str(exc)}],
+                         "preflight_checks": [], "reason": str(exc)})
 
 
 @_functools.wraps(_persist)
@@ -2091,20 +2095,24 @@ def persist(result: dict, **kw) -> dict:
         raise TypeError("persist() needs list_name and hostname: it holds the device "
                         "while it saves (C203), and a hold names both")
     actor = kw.get("actor") or host_actor()
+
+    def recorded(out):
+        out.setdefault("device", kw.get("hostname", ""))
+        out["via"] = via
+        record_outcome("persist", out, list_name=list_name)
+        return out
     try:
         with device_ops.hold(list_name, hostname, "persist", actor,
                              ip=kw.get("mgmt_ip", "")):
-            out = _persist(result, **kw)
+            # Recorded before the hold goes (C2100), as rotate() records.
+            return recorded(_persist(result, **kw))
     except device_ops.DeviceBusy as exc:
         # The device IS rotated and its boot copy is now behind: attempted and
         # unfinished, so job health keeps it in front of a person.
         out = result
         out["state"] = ROTATED_UNVERIFIED
         out["persistence"] = [{"name": "device_free", "ok": False, "error": str(exc)}]
-    out.setdefault("device", kw.get("hostname", ""))
-    out["via"] = via
-    record_outcome("persist", out, list_name=list_name)
-    return out
+        return recorded(out)
 
 
 # ---------------------------------------------------------------------------

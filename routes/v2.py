@@ -3394,9 +3394,15 @@ def _heartbeat_ctx() -> dict:
 @bp.route("/monitoring/heartbeat", methods=["GET"])
 def heartbeat():
     """Each device's heartbeat window: installed against measured now, the
-    check's own verdict, and the re-measure's confirm."""
-    return _page("v2/heartbeat.html", active_nav="attention",
-                 **_heartbeat_ctx())
+    check's own verdict, and the re-measure's confirm. The windows are the installation's
+    (every network's devices told to heartbeat, Default's log store, one rules file), so the
+    page says so under any network's header, naming the chosen one (C1993)."""
+    from modules import list_settings
+    from modules.nsot import listref
+
+    name = listref.active_name()
+    return _page("v2/heartbeat.html", active_nav="attention", chosen=name,
+                 chosen_is_default=list_settings.is_default(name), **_heartbeat_ctx())
 
 
 @bp.route("/monitoring/heartbeat/apply", methods=["POST"])

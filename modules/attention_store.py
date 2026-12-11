@@ -515,6 +515,7 @@ def refresh(network: str, names=None, *, publish: bool = True, compute: bool = T
                         res["read_at"] = _iso(checked[k])
                 timed = {k: _clears_at(n.results[k]) for k in keys if k in n.results}
             page = A.assemble(results)
+        _keep_first_since(page)
         now = _clock()
         for line in page["sources"]:
             if line["source"] in failed:
@@ -548,6 +549,28 @@ def refresh(network: str, names=None, *, publish: bool = True, compute: bool = T
     if compute:
         _sight(network, page, now)
     return page
+
+
+def _keep_first_since(page: dict) -> None:
+    """C2028: a row whose ``since`` is its source's latest read (`attention.SINCE_IS_A_READ`)
+    takes its open life's first sighting from Needs attention's record, so a standing
+    condition keeps its age. The record is read only when the page holds such a row, outside
+    the computation's hold; a read writes nothing, and a failure is logged and leaves the
+    rows' own."""
+    from modules import attention as A
+
+    if not any((str(x.get("source") or "").split("@", 1)[0], x.get("kind")) in A.SINCE_IS_A_READ
+               for r in (page.get("rows") or []) + (page.get("mercury") or [])
+               for x in [r] + list(r.get("attached") or [])):
+        return
+    try:
+        from modules import attention_record
+        got = attention_record.read()
+        lives = ((got.get("doc") or {}).get("open") or {}) if got["state"] == "read" else {}
+        A.keep_first_since(page, {rid: life.get("first_seen") for rid, life in lives.items()
+                                  if isinstance(life, dict)})
+    except Exception as exc:                          # noqa: BLE001 (the rows keep their own)
+        log.error("attention store: the record's first sightings were not read: %s", exc)
 
 
 def _sight(network: str, page: dict, now: float) -> None:

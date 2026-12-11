@@ -34,6 +34,19 @@ and the next session unblocks the item and moves the entry to Answered.
   change to nmas-local-ci."; (b) change the design. **Recommendation:** (a). BLOCKED until
   then; nothing else waits on it.
 
+### repo-history-read
+
+- **Asked (2026-12-11 ~06:0x UTC, 23:0x Denver on the 10th):** C1458 (whether a golden-state
+  tag was ever earned from a partial read: commit trailers) and C977 (how often a template
+  commit reaches devices it does not render: commit paths over 30 days) each need a read of a
+  network's repository HISTORY, names and counts only, no file content. The agent's hook
+  (scripts/hooks/claude-no-raw-config-reads) refuses any host script naming that repository,
+  and nmas-config-read reads files, not history; rewording around the hook is a bypass.
+  **Options:** (a) an `nmas-config-read --log` mode (commit subjects, trailers and paths, no
+  content), a hook-adjacent change needing your words; (b) you run the two reads; (c) leave
+  both UNKNOWN. **Recommendation:** (a). C2916's read of the kit's analyst store is refused the
+  same way. BLOCKED; nothing else waits on it.
+
 ### kind-field-widen
 
 - **Asked (2026-12-09 ~03:5x UTC, 20:5x Denver on the 8th):** the host's NetBox validates

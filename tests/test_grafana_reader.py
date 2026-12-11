@@ -333,6 +333,35 @@ class TestThePanelDrawsMembers:
         assert "minus the rule" in html and "[object Object]" not in html
 
 
+class TestAStoppedStreamsOnset:
+    """C2188: a telemetry absence fires its rule's `detect_seconds` after the stream stopped
+    (Telegraf's exporter keeps the series that long past the device's last sample, then the
+    rule's window passes; measured 2026-12-11 on the NMAS host over 61 recorded firings: the
+    rule fired 115 to 145 s after Prometheus's last sample, the exporter's 90 s before that), so
+    its onset is the alert's start less that label, as a heartbeat's is less its window."""
+
+    START = "2026-11-08T20:04:00Z"
+
+    def test_its_onset_is_the_alert_s_start_less_its_detection_time(self):
+        inst = {"active_at": self.START, "window_seconds": None,
+                "labels": {"nmas": "telemetry", "device": "r7", "subscription": "101",
+                           "detect_seconds": "180"}}
+        onset, basis = A._onset(inst)
+        assert onset == A._ts(self.START) - 180, (onset, basis)
+        assert "180 s" in basis and "stopped stream" in basis, basis
+
+    def test_a_rule_without_the_label_keeps_when_its_condition_first_held(self):
+        inst = {"active_at": self.START, "window_seconds": None,
+                "labels": {"nmas": "telemetry", "device": "r7", "subscription": "101"}}
+        assert A._onset(inst) == (A._ts(self.START), "when the condition first held")
+
+    def test_a_heartbeat_s_window_still_wins(self):
+        inst = {"active_at": self.START, "window_seconds": 600,
+                "labels": {"window_seconds": "600", "detect_seconds": "180"}}
+        onset, basis = A._onset(inst)
+        assert onset == A._ts(self.START) - 600 and "600 s window" in basis, (onset, basis)
+
+
 # ---------------------------------------------------------------------------
 # Silences set in Grafana: who and until when (the operator, 2026-09-30)
 # ---------------------------------------------------------------------------

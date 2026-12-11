@@ -130,8 +130,10 @@ class TestTheConfirm:
         out = _confirm(lab, _card(lab)).get_data(as_text=True)
         assert lab["sent"] == [{"ip": "192.0.2.12", "held": True, "type": "cisco_xe",
                                 "password_ok": True}]
+        # C2100: recorded while the device is still held by the persist.
         assert lab["records"] == [{"device": "r2", "state": "persisted",
-                                   "actor": "test-person@example.invalid", "via": "device page"}]
+                                   "actor": "test-person@example.invalid", "via": "device page",
+                                   "held_by": "persist"}]
         assert "op-card op-ok" in out and "Persisted" in out and "r2 is persisted" in out
         assert "test-person@example.invalid" in out[out.index("Recorded"):]
         assert "hourly startup check" in out[out.index("Still true"):]

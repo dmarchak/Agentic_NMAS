@@ -186,7 +186,7 @@ class TestEveryHelpLinkRenders:
                 assert b.js("return location.pathname + location.search") == page, page
                 clicked.append(f"{page}: {want}")
                 b.click('.help-panel-head button[aria-label="Close the help"]')   # as a person would
-                b.wait_for("return !document.querySelector('.help-panel').offsetParent", 3)
+                b.wait_for("var h = document.querySelector('.help-panel'); return !h || h.getClientRects().length === 0", 3)
         assert not failed, "help links whose panel stayed empty or showed another section:\n" + \
             "\n".join(failed)
         assert len(clicked) >= 30, clicked          # the measured count is the floor's basis
@@ -239,7 +239,7 @@ class TestEveryHelpLinkRenders:
                              "h=document.querySelector('.help-panel');"
                              "return {text: p ? p.innerText.trim().length : -1, "
                              "href: o ? o.getAttribute('href') : null, "
-                             "open: !!(h && h.offsetParent), popover: !!document.querySelector("
+                             "open: !!(h && h.getClientRects().length), popover: !!document.querySelector("
                              "'.topbar details[open]'), link: !!document.querySelector("
                              f"'[data-top=\"{i}\"]'), busy: document.querySelectorAll("
                              "'.htmx-request').length}")

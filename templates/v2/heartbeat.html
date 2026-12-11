@@ -23,6 +23,10 @@
 </section>
 {%- endif %}
 <section class="card" id="hb-windows">
+  {#- C1993: the rows are every network's devices told to heartbeat, measured from Default's
+      log store and written to the installation's one rules file, whichever network is chosen;
+      said once, naming the chosen network when it is not Default. -#}
+  <p class="muted" data-installation-wide>The installation's windows: every network's devices told to heartbeat{% if not chosen_is_default %}, not only {{ chosen }}'s{% endif %}, measured from Default's log store and written to the one rules file Grafana loads.</p>
   {%- if error and no_store %}
   {#- A setup step, not a failure (Stage 5 step 6, the survey's Heartbeat line): said first, in
       words, with where to make it. -#}
@@ -32,7 +36,7 @@
   {%- else %}
   <div x-data="ipslaPost" data-url="{{ url_for('v2.heartbeat_apply') }}"
        data-body='{{ {"fingerprint": plan.fingerprint, "bound": plan.bound} | tojson }}'
-       data-label="Write the ticked windows" data-busy="Measuring again and writing…">
+       data-label="Write the ticked windows" data-busy="Measuring again and writing…" x-on:change="retick">
   <p>{% if plan.needs %}{{ plan.needs }} of {{ plan.rows | length }} device(s) need a new window: the hourly check fails for them.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts }}.</p>
   <div class="table-wrap">
     <table class="table hb-table">
@@ -53,7 +57,7 @@
           <td>{{ r.check }}</td>
           {#- C1489: an INSEPARABLE device needs a window no window can satisfy, so it is never
               ticked by default; its tick stays for a person who chooses it. -#}
-          <td>{% if r.new %}<input type="checkbox" name="pick" value="{{ r.device }}" id="hb-pick-{{ r.device }}" aria-label="Write {{ r.device }}'s new window"{% if r.needs and r.new.basis != 'inseparable' %} checked{% endif %}>{% if r.new.basis == 'inseparable' %} <span class="muted">not ticked: its gaps overlap one miss and two, so no window is right; the cause is the device's clock (C1318)</span>{% endif %}{% else %}<span class="muted">its rule goes</span>{% endif %}</td>
+          <td>{% if r.new %}<input type="checkbox" name="pick" value="{{ r.device }}" id="hb-pick-{{ r.device }}" aria-label="Write {{ r.device }}'s new window" autocomplete="off"{% if r.needs and r.new.basis != 'inseparable' %} checked{% endif %}>{% if r.new.basis == 'inseparable' %} <span class="muted">not ticked: its gaps overlap one miss and two, so no window is right; the cause is the device's clock (C1318)</span>{% endif %}{% else %}<span class="muted">its rule goes</span>{% endif %}</td>
         </tr>
         {%- endfor %}
       </tbody>
@@ -63,6 +67,9 @@
   <div class="confirm">
     <p>Only the ticked devices' windows are written; every other device keeps the rule Grafana runs now. Each ticked window is measured again at the confirm, and one that moved since this preview writes nothing. Writing changes no alert until the file is installed on the host, which this page then names.</p>
     {%- if plan.needs %}
+    {#- C1581: the press carries exactly the boxes ticked now, named here as they change; a
+        reload never restores a tick the page did not draw (autocomplete off). -#}
+    <p id="hb-writes" x-text="tickedText"></p>
     <button type="button" class="btn btn-primary" id="hb-confirm" data-op="monitoring-templates" x-on:click="post" x-bind:disabled="busy" x-text="label">Write the ticked windows</button>{{ how('monitoring-templates', 'the-heartbeat') }}
     {%- else %}
     <p class="muted">Nothing to write: a re-measure would move windows by seconds and cost a Grafana restart for nothing.</p>

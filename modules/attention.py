@@ -2626,6 +2626,17 @@ def _onset(inst: dict):
     window = inst.get("window_seconds")
     if window and (starts or active):
         return (starts or active) - window, f"the alert's start minus the rule's {window} s window"
+    # A telemetry absence (C2188): its rule fires `detect_seconds` after the stream stopped
+    # (the exporter keeps the series that long, then the rule's window passes), written on the
+    # rule by scripts/nmas-telemetry-rules from Telegraf's own configuration.
+    try:
+        detect = int((inst.get("labels") or {}).get("detect_seconds") or 0)
+    except (TypeError, ValueError):
+        detect = 0
+    if detect > 0 and (starts or active):
+        return ((starts or active) - detect,
+                f"the alert's start minus the {detect} s its rule takes to see a stopped stream "
+                "(the exporter's expiry, then the rule's window)")
     if active:
         return active, "when the condition first held"
     if starts:
@@ -4611,7 +4622,8 @@ def records_source(cached=None) -> dict:
                         cause=f"{', '.join(moved)} {'is' if len(moved) == 1 else 'are'} on the "
                               f"records database, and its last check could not ask it: "
                               f"{attempt.get('error') or 'no error recorded'}",
-                        since=_ts(attempt.get("at")),
+                        # C2028: since its reader's first failing read, kept across reads.
+                        since=_ts(doc.get("failing_since") or attempt.get("at")),
                         action={"label": "Test the records database on Settings › Installation "
                                          "› Connections: its failing check names why"}))
     value = good.get("value") or {}
@@ -10343,6 +10355,35 @@ def about_mercury(r: dict) -> bool:
         unit = str(r.get("id") or "").split(":", 1)[1] if ":" in str(r.get("id") or "") else ""
         return unit in MERCURY_UNIT_NAMES or unit.startswith(MERCURY_UNITS)
     return False
+
+
+#: C2028: the row kinds whose ``since`` is their source's latest read or attempt, not when the
+#: condition began: a fleet snapshot judged unusable at each read of its reader, a network's
+#: NetBox refresh failing at each try, a drift run failing at each run. Each takes its life's
+#: first sighting in Needs attention's record when that is earlier (`keep_first_since`), so a
+#: standing condition keeps its age across reads. (The records database's unreachable row
+#: takes its reader's own `failing_since`, `records_source`.)
+SINCE_IS_A_READ = frozenset({("baseline", "unusable"), ("netbox_inventory", "unreadable"),
+                             ("drift", "failed")})
+
+
+def keep_first_since(page: dict, first_seen: dict) -> int:
+    """*page*'s rows of a `SINCE_IS_A_READ` kind, each attached row among them, given the first
+    sighting of their open life (*first_seen*: ``{row id: ISO time}``, `attention_record`'s
+    open lives) as their ``since`` where that is earlier; in place. Returns how many moved.
+    A row with no open life keeps its own: the record is the installation's network's alone,
+    and as fine as the store's passes."""
+    moved = 0
+    for r in (page.get("rows") or []) + (page.get("mercury") or []):
+        for x in [r] + list(r.get("attached") or []):
+            base = str(x.get("source") or "").split("@", 1)[0]
+            if (base, x.get("kind")) not in SINCE_IS_A_READ:
+                continue
+            first = first_seen.get(x.get("id")) or ""
+            if first and (not x.get("since") or first < x["since"]):
+                x["since"] = first
+                moved += 1
+    return moved
 
 
 def assemble(results: list) -> dict:

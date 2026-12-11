@@ -489,3 +489,61 @@ class TestTheLiveConnection:
         world.now += S.SLOW_S
         S.step()
         assert len(world.pushed) == sent
+
+
+def _unusable(since):
+    return A.row(source="baseline", kind="unusable", key="Lab:unusable", level="warning",
+                 what="No stored fleet snapshot can be re-applied", cause="a test's snapshots",
+                 action={"label": "Take a current fleet snapshot"}, since=since)
+
+
+class TestASinceKeptAcrossReads:
+    """C2028: a row whose ``since`` was its source's latest read (a fleet snapshot judged
+    unusable at each read, a NetBox refresh or a drift run failing at each try, the records
+    database failing at each check) looked minutes old while it stood. It now keeps when its
+    condition began: the first sighting in Needs attention's record, or the reader's own
+    first failing read."""
+
+    def test_a_standing_condition_keeps_its_first_since_over_three_reads(self, world,
+                                                                         monkeypatch, tmp_path):
+        from modules import attention_record
+        monkeypatch.setattr(attention_record, "path", lambda: str(tmp_path / "record.json"))
+        seen = []
+        for _ in range(3):
+            world.now += S.SLOW_S
+            world.rows["baseline_source"] = [_unusable(world.now)]   # each read's own time
+            S.step()
+            (r,) = [r for r in S.read()["rows"] if r["id"] == "baseline:Lab:unusable"]
+            seen.append(r["since"])
+            attention_record.observe(S.read(), now=world.now)   # the worker's sighting
+        first = A._iso(T0 + S.SLOW_S)
+        assert seen == [first, first, first], seen
+
+    def test_only_a_declared_kind_moves_and_only_to_an_earlier_time(self):
+        early, late = "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"
+        later = A._iso(A._ts("2026-12-03T00:00:00Z"))
+        moved = _unusable(A._ts(late))
+        kept = A.row(source="drift", kind="failed", key="Lab:failed", level="unknown",
+                     what="The last drift check for Lab failed", cause="a test's run",
+                     action={"label": "Check now"}, since=A._ts(early))
+        other = _row("q9", since=A._ts(late))
+        attached = dict(_unusable(A._ts(late)), id="baseline:Other:unusable")
+        other["attached"] = [attached]
+        page = {"rows": [moved, kept, other], "mercury": []}
+        n = A.keep_first_since(page, {moved["id"]: early, kept["id"]: later, other["id"]: early,
+                                      attached["id"]: early})
+        assert (moved["since"], kept["since"], other["since"], attached["since"]) == \
+            (early, early, late, early)
+        assert n == 2
+
+    def test_the_records_databases_row_is_since_its_readers_first_failing_read(self,
+                                                                             monkeypatch):
+        from modules import records_db
+        monkeypatch.setattr(records_db, "stores", lambda: ["receipts"])
+        first, last = "2026-12-10T01:00:00Z", "2026-12-10T03:00:00Z"
+        cached = {"state": "ok", "doc": {
+            "failing_since": first, "stale_after_seconds": 3600,
+            "last_attempt": {"at": last, "ok": False, "error": "connection refused"},
+            "last_good": {"value_at": "2026-12-10T00:30:00Z", "value": {}}}}
+        (r,) = [r for r in A.records_source(cached)["rows"] if r["kind"] == "unreachable"]
+        assert r["since"] == first

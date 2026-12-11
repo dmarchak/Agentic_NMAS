@@ -167,6 +167,31 @@ class TestThePage:
         assert re.search(r'class="nav-item active" href="/v2/\?list=Default"', page), \
             "drawn under Needs attention, where it is reached"
 
+    def test_under_another_network_the_page_says_its_rows_are_every_networks(self, lab, tmp_path,
+                                                                            monkeypatch):
+        """C1993: opened as ?list=Branch, the page draws the installation's windows (every
+        network's devices told to heartbeat, Default's log store, one rules file) and says so,
+        naming Branch, never as if the rows were Branch's; under Default it names none."""
+        import app as A
+        from tests.test_sdn_connections import make_networks
+        make_networks(tmp_path, monkeypatch)
+        client = A.app.test_client()
+        page = client.get("/v2/monitoring/heartbeat?list=Branch").get_data(as_text=True)
+        line = re.search(r"<p class=\"muted\" data-installation-wide>(.*?)</p>", page, re.S)
+        assert line, page[:2000]
+        assert "every network's devices" in line.group(1) and "not only Branch's" in line.group(1)
+        assert "Default's log store" in line.group(1)
+        assert 'id="hb-s3"' in page, "the rows are drawn, named as the installation's"
+        # Pressed from Branch's page, Write writes the installation's one rules file, as said.
+        body = json.loads(re.search(r"data-body='([^']*)'", page).group(1).replace("&#34;", '"'))
+        r = client.post("/v2/monitoring/heartbeat/apply?list=Branch", json=dict(body,
+                                                                               picked=["s9"]))
+        assert r.status_code == 200, r.get_json()
+        assert set(TestATickedWrite._rules(lab["written"].read_text())) == {"s3", "s9"}
+        home = client.get("/v2/monitoring/heartbeat?list=Default").get_data(as_text=True)
+        line = re.search(r"<p class=\"muted\" data-installation-wide>(.*?)</p>", home, re.S)
+        assert line and "not only" not in line.group(1), line
+
     def test_no_log_store_is_a_setup_step_with_its_link_not_a_red_failure(self, lab,
                                                                           monkeypatch):
         """Stage 5 step 6 (the survey's Heartbeat line: "Lead with 'Not measured: no log store

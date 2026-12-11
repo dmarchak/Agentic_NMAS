@@ -1665,9 +1665,10 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 .iw-pick .iw-text { flex: 1 1 20rem; }
 .iw-pair { border: 1px solid var(--line-2); border-radius: var(--r); }
 .iw-decided { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-/* An AI call opened (15.14): its own full line under the row's links, never wider than the
-   row (a flex item grows to its content, and one long line of a prompt widened the page to
-   10,634 px); the prompt's prose wraps, the bytes unchanged. */
+/* An AI call or a commit's change opened (15.14, C1759): its own full line under the row's
+   links, never wider than the row (a flex item grows to its content, and one long line of a
+   prompt widened the page to 10,634 px); the prompt's prose wraps, the bytes unchanged; a
+   change's diff keeps its lines whole and scrolls inside its box. */
 .tl-window { flex: 1 1 100%; min-width: 0; max-width: 100%; }
 .hist-ai .hist-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
 .hist-ai-head { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
