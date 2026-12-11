@@ -14,8 +14,8 @@
   next pushed commit again (C2339, e95dc2bd, installed and walked as root on the host). **Its
   first full run is a verified person's press: yours.**
 - **The register review (the second ask):** 123 rows closed or merged, 217 corrected; 2026
-  open became 1901. **Then findings worked (the third ask): 1810 open now (A 5, B 339,
-  UNKNOWN 165, C 1301).**
+  open became 1901. **Then findings worked (the third ask): 1808 open now (A 5, B 339,
+  UNKNOWN 163, C 1301).**
 - **Commits, each gated (14 steps, full scope) and pushed; every product commit deployed with
   SMOKE OK.** In order (details in the session's report):
   - e95dc2bd (C2339, the Update button), e718f948 (the register review), 5916422f, 844c74b4
@@ -34,10 +34,11 @@
     with stays its row.
   - 40549798: C1765 closed as measured (the test order it measured to fail passes; the store
     is put back after every test).
-  - 1e744d6c, 76c466ed and the session's last commit: the handoff, C2229's flake entry, C2879
-    closed as overtaken (the backlog list its failure needed is empty since C2820), and C2408
-    closed as measured (the Self-healing tab's Auto preview draws in 0.13 to 0.21 s at every
-    width, against its 10 s wait).
+  - 1e744d6c, 76c466ed, c50db0cc and the session's last commit: the handoff, C2229's flake
+    entry, C2879 closed as overtaken (the backlog list its failure needed is empty since
+    C2820), C2408 closed as measured (the Self-healing tab's Auto preview draws in 0.13 to
+    0.21 s at every width, against its 10 s wait), and C2226 and C1937 merged into C2229's
+    flake log (one failure each, none since in six weeks).
 - **GitHub CI:** green through 81e6b43f (#2586); #2573's red (5916422f) was fixed forward by
   844c74b4. #2585 (8c49d940) failed once in browser2 on
   `test_show_commands.py::test_boards_c2_and_f_in_a_real_browser_stay_inside_their_cards[f-1366]`
