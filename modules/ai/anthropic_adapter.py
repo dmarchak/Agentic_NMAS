@@ -253,11 +253,19 @@ def _retry_after(headers):
 
 
 def _error_words(resp) -> str:
-    """The provider's own error type and message, masked, cut (never the request)."""
+    """The provider's own error type and message, masked, cut (never the request). A body
+    that is not an object, or an ``error`` that is not one, is said as its own text, never
+    raised (C2088: an ``"error"`` string raised AttributeError out of the adapter)."""
     try:
-        err = (resp.json() or {}).get("error") or {}
-        text = f"{err.get('type', '')}: {err.get('message', '')}".strip(": ")
+        body = resp.json()
     except ValueError:
+        body = None
+    err = body.get("error") if isinstance(body, dict) else None
+    if isinstance(err, dict):
+        text = f"{err.get('type', '')}: {err.get('message', '')}".strip(": ")
+    elif isinstance(body, dict):
+        text = str(err or "")[:200]
+    else:
         text = (resp.text or "")[:200]
     from modules.redact import redact_egress
     return redact_egress(text, values={})[:300] or f"HTTP {resp.status_code}"

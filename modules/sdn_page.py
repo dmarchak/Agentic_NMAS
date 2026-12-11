@@ -351,7 +351,7 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
     # The declared external flow owners the reader judged by (C3930): each entry NetBox holds
     # that was refused is said with why, since its flows are then drawn as unauthorised.
     ext = (got.get("value") or {}).get("external") or {}
-    out["external"] = {"refused": [{"error": r.get("error", "")}
+    out["external"] = {"refused": [{"error": r.get("error", ""), "app": r.get("kind") == "app"}
                                    for r in ext.get("refused") or []],
                        "error": ext.get("error", "") if ext.get("state") == "unreadable" else ""}
     counts = {"switches": 0, "flows": 0, "mercury": 0, "mercury_differs": 0,

@@ -709,6 +709,15 @@ def version_record(network: str, name: str, version: str) -> dict:
             "path": row.get("path", ""), "digest": digest, "error": ""}
 
 
+def run_not_passed(test: dict) -> str:
+    """Why a kept test run *test* is not a pass, in words: its counts, or that the app, its
+    tests passing, did not start as ryu-manager starts it (C3926)."""
+    if test.get("started") is False:
+        return (f"its {test.get('passed')} tests passed and it did not start as ryu-manager "
+                f"starts it ({test.get('start_words') or 'no words kept'})")
+    return f"{test.get('failed')} failed, {test.get('errors')} errors"
+
+
 def record_test(network: str, name: str, version: str, run: dict, *, actor: str,
                 actor_verified: str) -> dict:
     """Keep *run* (`modules/apps/test_run.run`'s answer) with the version's record, as *actor*,
@@ -732,7 +741,8 @@ def record_test(network: str, name: str, version: str, run: dict, *, actor: str,
         entry = {"id": uuid.uuid4().hex[:12], "at": _now(), "by": actor,
                  "actor_verified": actor_verified,
                  **{k: run.get(k) for k in ("ok", "passed", "failed", "errors", "python",
-                                            "content_sha256", "output", "error")}}
+                                            "content_sha256", "output", "started", "start_words",
+                                            "error")}}
         row["tests"] = ((row.get("tests") or []) + [entry])[-TESTS_KEPT:]
         _write_record(network, rec)
     _announce(network)
@@ -779,8 +789,8 @@ def publish(network: str, name: str, version: str, *, content_sha256: str, test_
             raise Refused(f"no test run {test_id or '(none)'} of {name} {version} at "
                           f"{digest[:12]} is recorded: run its tests first")
         if test.get("ok") is not True:
-            raise Refused(f"its test run {test_id} did not pass ({test.get('failed')} failed, "
-                          f"{test.get('errors')} errors): nothing was published")
+            raise Refused(f"its test run {test_id} did not pass ({run_not_passed(test)}): "
+                          "nothing was published")
         draft = Version(kind="app", name=name, version=version,
                         author=row.get("author") or "unknown", state=DRAFT,
                         content_sha256=digest)

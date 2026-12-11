@@ -788,6 +788,18 @@ class TestTheAct:
         assert out["outcome"] == "refused" and conn.sent == [] and src.windows == []
         assert [s["step"] for s in out["steps"]][-2] == "hold", out["steps"]
 
+    def test_a_switch_its_controller_manages_is_refused_by_the_authority_rule(
+            self, stores, measured, monkeypatch):
+        """C4047: the session clear asks the SDN authority as the command-plan runner does
+        (C4005), naming the controller, before any hold, window or send."""
+        conn = Conn([down()])
+        src = auto(conn)
+        d = taken(src)
+        monkeypatch.setitem(DEV, "platform", "openflow via lab-controller")
+        out = S().apply(NET, d, sources=src)
+        assert out["outcome"] == "refused" and conn.sent == [] and src.windows == []
+        assert "r4 is managed by its controller, lab-controller" in out["words"], out["words"]
+
     def test_a_session_lost_after_the_send_is_never_nothing_sent(self, stores, measured):
         conn = Conn([down()])
         src = auto(conn)

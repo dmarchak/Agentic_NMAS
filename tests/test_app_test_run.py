@@ -449,3 +449,158 @@ def test_the_harness_s_test_path_imports_nothing_outside_the_standard_library():
     assert "tests/test_of_versions_logic.py" in got.stdout
     assert re.search(r"[0-9a-f]{64}", got.stdout), "the folder's hash, from channel, on stdlib"
     assert "<redacted:snmp_community>" in got.stdout and "4471" not in got.stdout
+
+
+# ── C3926: Mercury's own start step, after the listed tests pass ─────────────────────────────
+#
+# The boot container's answers are real captures (tests/fixtures/app_test_runs/boot-<case>-
+# py<python>.stdout and .stderr, 2026-12-10 on the laptop, each unedited): Lab 9's
+# switch_quirks as it is ("started"), a copy setting `self.reply_to_request = None`
+# ("replaced"), and a copy setting `self.start = {}`, 1.0.0's fault ("raised").
+
+def boot_capture(case, python="3.5"):
+    out = []
+    for stream in ("stdout", "stderr"):
+        with open(os.path.join(CAPTURES, f"boot-{case}-py{python}.{stream}"), "rb") as fh:
+            out.append(fh.read())
+    return tuple(out)
+
+
+BOOT_RC = {"started": 0, "replaced": 3, "raised": 1}
+
+
+class FakeBoot(FakeDocker):
+    """`FakeDocker`, whose `docker run` of the start step (the one that is not pytest)
+    answers *boot* (returncode, stdout, stderr) or raises *boot_raises*."""
+
+    def __init__(self, boot=None, boot_raises=None, **kw):
+        super().__init__(**kw)
+        self.boot, self.boot_raises = boot, boot_raises
+
+    def __call__(self, argv, timeout_s):
+        if argv[1] == "run" and "pytest" not in argv:
+            self.calls.append((list(argv), timeout_s))
+            if self.boot_raises:
+                raise self.boot_raises
+            rc, out, err = self.boot
+            return types.SimpleNamespace(returncode=rc, stdout=out, stderr=err)
+        return super().__call__(argv, timeout_s)
+
+
+def ryu_app(tmp_path):
+    folder = app(tmp_path)
+    (tmp_path / "app" / "quirks.py").write_text("class Quirks(object):\n    pass\n")
+    return folder
+
+
+def boot_go(folder, fake, python="3.5", boot="quirks.py"):
+    return test_run.run(folder, python, tests=["tests/test_logic.py"], timeout_s=7.0,
+                        runner=fake, boot=boot)
+
+
+def test_the_start_runs_mercury_s_script_in_the_same_isolation_after_the_tests(tmp_path):
+    folder = ryu_app(tmp_path)
+    fake = FakeBoot(stdout=capture("pass"), boot=(0,) + boot_capture("started"))
+    got = boot_go(folder, fake)
+    tests_argv, boot_argv = fake.ran()
+    assert "pytest" in tests_argv, "the listed tests run first"
+    name = boot_argv[boot_argv.index("--name") + 1]
+    assert name.startswith("mercury-appboot-") and len(name) == len("mercury-appboot-") + 12
+    tests_name = tests_argv[tests_argv.index("--name") + 1]
+    cut = tests_argv.index("mercury-harness-apptest:4.34-py3.5") + 1
+    assert boot_argv[:cut] == [name if a == tests_name else a for a in tests_argv[:cut]], (
+        "every isolation flag of the tests' container, its own name")
+    assert boot_argv[cut:] == ["-B", "-c", test_run.BOOT_SCRIPT, "/app/quirks.py"]
+    assert fake.calls[-1][1] == 7.0, "the caller's bound is the start's"
+    assert got["command"] == tests_argv
+
+
+@pytest.mark.parametrize("python", ["3.5", "3.9"])
+def test_an_app_that_starts_is_ok_and_names_what_started(tmp_path, python):
+    fake = FakeBoot(stdout=capture("pass", python),
+                    boot=(BOOT_RC["started"],) + boot_capture("started", python))
+    got = boot_go(ryu_app(tmp_path), fake, python=python)
+    assert got["ok"] is True and got["error"] == ""
+    assert got["started"] is True and got["start_words"] == "SwitchQuirks"
+
+
+@pytest.mark.parametrize("python", ["3.5", "3.9"])
+def test_an_attribute_over_a_ryu_method_is_not_ok_naming_it(tmp_path, python):
+    fake = FakeBoot(stdout=capture("pass", python),
+                    boot=(BOOT_RC["replaced"],) + boot_capture("replaced", python))
+    got = boot_go(ryu_app(tmp_path), fake, python=python)
+    assert got["ok"] is False and got["started"] is False
+    assert got["start_words"] == ("attributes replacing a RyuApp method: "
+                                  "SwitchQuirks.reply_to_request")
+    assert got["passed"] >= 1 and got["error"] == (
+        f"its {got['passed']} tests passed, and it did not start as ryu-manager starts it: "
+        "attributes replacing a RyuApp method: SwitchQuirks.reply_to_request")
+    assert "MERCURY-BOOT replaced" in got["output"], "the start's own output, not pytest's"
+
+
+@pytest.mark.parametrize("python", ["3.5", "3.9"])
+def test_an_app_whose_start_raises_is_not_ok_with_the_exception_s_line(tmp_path, python):
+    fake = FakeBoot(stdout=capture("pass", python),
+                    boot=(BOOT_RC["raised"],) + boot_capture("raised", python))
+    got = boot_go(ryu_app(tmp_path), fake, python=python)
+    assert got["ok"] is False and got["started"] is False
+    assert got["start_words"] == "TypeError: 'dict' object is not callable"
+    assert "in instantiate_apps" in got["output"]
+
+
+def test_a_start_line_with_a_nonzero_exit_is_not_a_start(tmp_path):
+    out, err = boot_capture("started")
+    got = boot_go(ryu_app(tmp_path), FakeBoot(stdout=capture("pass"), boot=(1, out, err)))
+    assert got["ok"] is False and got["started"] is False
+
+
+def test_failing_tests_start_nothing(tmp_path):
+    fake = FakeBoot(stdout=capture("fail"), returncode=1, boot=(0,) + boot_capture("started"))
+    got = boot_go(ryu_app(tmp_path), fake)
+    assert len(fake.ran()) == 1 and got["ok"] is False and got["started"] is None
+
+
+def test_unasked_the_run_starts_nothing_and_says_none(tmp_path):
+    fake = FakeBoot(stdout=capture("pass"), boot=(0,) + boot_capture("started"))
+    got = boot_go(ryu_app(tmp_path), fake, boot="")
+    assert len(fake.ran()) == 1 and got["ok"] is True
+    assert got["started"] is None and got["start_words"] == ""
+
+
+def test_a_start_past_its_bound_kills_its_container_by_name(tmp_path):
+    fake = FakeBoot(stdout=capture("pass"),
+                    boot_raises=subprocess.TimeoutExpired(["docker"], 7.0,
+                                                          output=b"loading app /app/quirks.py\n"))
+    got = boot_go(ryu_app(tmp_path), fake)
+    boot_argv = fake.ran()[1]
+    name = boot_argv[boot_argv.index("--name") + 1]
+    assert fake.calls[-1] == (["docker", "kill", name], test_run.DOCKER_BOUND_S)
+    assert got["ok"] is False and got["started"] is False
+    assert got["start_words"] == f"its start passed the bound of 7 s: container {name} killed"
+
+
+@pytest.mark.parametrize("boot, words", [
+    ("../quirks.py", "a file name such as app.py"),
+    ("quirks", "a file name such as app.py"),
+    ("absent.py", "is not in")], ids=["a-path", "not-a-py", "absent"])
+def test_an_entry_that_is_not_a_file_of_the_folder_runs_nothing(tmp_path, boot, words):
+    fake = FakeBoot(stdout=capture("pass"), boot=(0,) + boot_capture("started"))
+    got = boot_go(ryu_app(tmp_path), fake, boot=boot)
+    assert fake.calls == [] and got["ok"] is False and words in got["error"]
+
+
+def test_the_entry_is_the_manifest_s_name_as_the_controller_runs_it():
+    from modules.apps.manifest import load_manifest
+
+    folders = _app_folders()
+    assert len(folders) >= 5, f"the floor on app folders read: {folders}"
+    for folder in folders:
+        entry, problem = test_run.entry_of(folder)
+        assert problem == "" and entry == load_manifest(folder).name + ".py", folder
+
+
+def test_a_manifest_with_no_name_has_no_entry(tmp_path):
+    (tmp_path / "manifest.yml").write_text("tests: [test_a.py]\n")
+    entry, problem = test_run.entry_of(str(tmp_path))
+    assert entry == "" and "names no app" in problem
+

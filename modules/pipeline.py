@@ -3432,8 +3432,11 @@ def _stage_audit_log(ctx: PipelineContext) -> None:
         }
 
         path = os.path.join(_audit_dir(), f"{ctx.config_id}.json")
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(entry, fh, indent=2)
+        # Owner-only from creation and replaced whole (C1326): a run's audit names its
+        # devices and carries each push's error words, so it is never left readable by the
+        # group or the world, nor half-written by a run that stops mid-write.
+        from modules.filestore import write_atomic
+        write_atomic(path, json.dumps(entry, indent=2))
 
         log.info("pipeline[9/audit_log]: written → %s  (status=%s)", path, ctx.final_status)
 

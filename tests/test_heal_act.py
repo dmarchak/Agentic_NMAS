@@ -376,6 +376,20 @@ class TestTheStops:
         assert got["outcome"] == "refused" and "timed out" in got["words"]
         assert src.apply_kw is None
 
+    def test_a_switch_its_controller_manages_is_refused_by_the_authority_rule(self, lab):
+        """C4047: the restore asks the SDN authority as the command-plan runner does (C4005),
+        naming the controller, and sends nothing."""
+        d = decided(GOLDEN + ROUTE4)
+
+        class Managed(FakeAct):
+            def device(self, device):
+                return dict(self.d.device(device), platform="openflow via lab-controller")
+        src = Managed(GOLDEN + ROUTE4)
+        got = A.act_one("Default", d["id"], now=T0 + 5, sources=src)
+        assert got["outcome"] == "refused" and src.apply_kw is None, got["words"]
+        assert "is managed by its controller, lab-controller" in got["words"], got["words"]
+        assert got["words"].endswith("Nothing was sent")
+
 
 # ── The program, against the heal's own read ────────────────────────────────────────────────
 

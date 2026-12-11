@@ -1197,6 +1197,10 @@ def apply(network: str, decision: dict, *, now: float = None, sources=None) -> d
     dev = src.device(device) or {}
     if not dev:
         return run.refuse("hold", f"{device} is not a device of {network}")
+    from modules.heal.act import managed_by_controller
+    why = managed_by_controller(network, dev, device)
+    if why:
+        return run.refuse("hold", why)
     s = src.session(network, dev, interface, setter or ACTOR, src.values())
     try:
         with device_ops.hold(network, device, OPERATION, setter or ACTOR,

@@ -393,8 +393,12 @@ class TestSdnFlows:
 # --------------------------------------------------------------------------- where it is read
 
 class TestWhereItIsRead:
-    def test_the_committed_export_only_never_netbox_now(self, monkeypatch):
+    def test_the_committed_export_only_never_netbox_now(self, monkeypatch, tmp_path):
         from modules.nsot import export as X
+        # The deployed apps' owners are read too (`app_owners`, C3930), through the list's
+        # inventory, whose resolver makes the list's folder: held to this test's own folder.
+        monkeypatch.setattr("modules.config.get_list_data_dir",
+                            lambda name: str(tmp_path / name))
         monkeypatch.setattr("modules.inventory.source_config.load",
                             lambda name: {"source": "netbox"})
         monkeypatch.setattr(X, "build", lambda *a, **k: pytest.fail("NetBox read now"))
@@ -413,3 +417,172 @@ class TestWhereItIsRead:
         monkeypatch.setattr("modules.inventory.source_config.load",
                             lambda name: {"source": "local"})
         assert P.external_for_network("Default")["state"] == "none"
+
+
+# ------------------------------------------------- a deployed app's own flows (C3930's rest)
+#
+# A Mercury-deployed app declares the cookies its flows carry in its manifest's owns_flows
+# (Lab 9's switch_quirks: 0x5351 in the high 16 bits). Which apps run where is Mercury's deploy
+# record (`controller_deploy_receipts.record`), each version's manifest the registry's; both
+# faked here, the manifest the real one from lab/lab9/apps.
+
+QUIRKS = 0x5351000000000002
+
+
+def _manifest(app="switch_quirks", **owns):
+    import os
+    from modules.apps.manifest import load_manifest
+    m = load_manifest(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   "lab", "lab9", "apps", app))
+    if owns:
+        m = m.model_copy(update={"owns_flows": m.owns_flows.model_copy(update=owns)})
+    return m
+
+
+class _Sources:
+    """The two reads `app_owners` asks of its sources, counted."""
+
+    def __init__(self, versions, controllers=("ctl-a",)):
+        self.versions, self.ctls, self.asked = versions, controllers, []
+
+    def controllers(self, network):
+        self.asked.append("controllers")
+        return {"state": "ok", "controllers": [{"name": c} for c in self.ctls]}
+
+    def registered(self, network):
+        import types
+        self.asked.append("registered")
+        apps = {}
+        for (name, version), m in self.versions.items():
+            apps.setdefault(name, []).append({"version": types.SimpleNamespace(version=version),
+                                              "manifest": m})
+        return {"state": "ok", "apps": [{"name": n, "versions": v} for n, v in apps.items()]}
+
+
+def _runs(monkeypatch, by_controller):
+    monkeypatch.setattr("modules.controller_deploy_receipts.record", lambda network, ctl: {
+        "state": "ok", "request": {"apps": [{"name": n, "version": v}
+                                            for n, v in by_controller.get(ctl, [])]}})
+
+
+class TestADeployedAppsFlows:
+    def test_a_running_version_s_manifest_range_owns_its_flows(self, monkeypatch):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.3")]})
+        got = P.app_owners("lab9", _Sources({("switch_quirks", "1.0.3"): _manifest()}))
+        assert got["refused"] == [] and got["error"] == ""
+        [o] = got["owners"]
+        assert (o["name"], o["kind"], o["cookie"], o["mask"], o["switches"]) == (
+            "switch_quirks", "app", 0x5351000000000000, 0xFFFF000000000000, None)
+        flows = [dict(TEAM_FLOW, cookie=QUIRKS, dpid=1)]
+        conn = {"name": "lab", "own_cookies": [0]}
+        intent = {"state": "ok", "flows": [], "withdrawn": {}}
+        before = F.classify(flows, conn, intent)
+        assert before["flows"][0]["owner"] == "unauthorised", "without it, the defect"
+        row = F.classify(flows, conn, intent, external=got["owners"])["flows"][0]
+        assert row["owner"] == "external"
+        assert row["words"] == ("the app switch_quirks 1.0.3, deployed by Mercury (its "
+                                "manifest's owns_flows, run on ctl-a; cookies "
+                                "0x5351000000000000 under 0xffff000000000000, from "
+                                "switch_quirks 1.0.3's manifest owns_flows)")
+        reported = D.unauthorised(_collected([dict(flows[0], id="f0")]), intent,
+                                  now=time.time(), external=got["owners"])
+        assert reported["detections"] == [], "the loop's B3 never proposes removing it"
+
+    def test_no_record_running_an_app_reads_no_registry(self, monkeypatch):
+        _runs(monkeypatch, {})
+        src = _Sources({})
+        assert P.app_owners("lab9", src) == {"owners": [], "refused": [], "error": ""}
+        assert src.asked == ["controllers"]
+
+    def test_a_version_not_registered_is_refused_and_owns_nothing(self, monkeypatch):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "9.9.9")]})
+        got = P.app_owners("lab9", _Sources({("switch_quirks", "1.0.3"): _manifest()}))
+        assert got["owners"] == []
+        [r] = got["refused"]
+        assert r["kind"] == "app" and "has no registered version 9.9.9" in r["error"]
+
+    def test_versions_sharing_a_range_are_one_owner_and_differing_ones_each_refused(
+            self, monkeypatch):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.2")],
+                            "ctl-b": [("switch_quirks", "1.0.3")]})
+        both = {("switch_quirks", "1.0.2"): _manifest(), ("switch_quirks", "1.0.3"): _manifest()}
+        [o] = P.app_owners("lab9", _Sources(both, ("ctl-a", "ctl-b")))["owners"]
+        assert o["owner"] == "the app switch_quirks 1.0.2, 1.0.3, deployed by Mercury"
+        assert o["reason"] == "its manifest's owns_flows, run on ctl-a, ctl-b"
+        both[("switch_quirks", "1.0.2")] = _manifest(cookie_prefix="0x5352000000000000")
+        got = P.app_owners("lab9", _Sources(both, ("ctl-a", "ctl-b")))
+        assert got["owners"] == [] and len(got["refused"]) == 2
+        assert all("declare 2 ranges" in r["error"] for r in got["refused"])
+
+    @pytest.mark.parametrize("owns, said", [
+        ({"cookie_mask": "0x0"}, "a mask of 0 would claim every flow"),
+        ({"cookie_prefix": "0x4d45000000000000"}, "meets Mercury's own")],
+        ids=["mask-0", "mercury-s-prefix"])
+    def test_a_range_a_declared_owner_could_not_hold_is_refused(self, monkeypatch, owns, said):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.3")]})
+        got = P.app_owners("lab9", _Sources({("switch_quirks", "1.0.3"): _manifest(**owns)}))
+        assert got["owners"] == [] and said in got["refused"][0]["error"]
+
+    def test_an_app_range_meeting_a_declared_owner_s_leaves_the_declared_one(self, monkeypatch):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.3")]})
+        apps = P.app_owners("lab9", _Sources({("switch_quirks", "1.0.3"): _manifest(
+            cookie_prefix="0x9a01000000000000")}))
+        got = P.with_app_owners(P.external_owners(devices(seed())), apps)
+        assert "switch_quirks" not in [o["name"] for o in got["owners"]]
+        assert "lab9-forwarding" in [o["name"] for o in got["owners"]]
+        [r] = [r for r in got["refused"] if r.get("kind") == "app"]
+        assert "meets lab9-forwarding's (0x9a01000000000000 under" in r["error"]
+        assert r["error"].endswith("the declared owner stands")
+
+    def test_a_deploy_record_that_cannot_be_read_is_said_and_raises_nothing(self, monkeypatch):
+        def broken(network, ctl):
+            raise OSError("the receipts file is unreadable")
+        monkeypatch.setattr("modules.controller_deploy_receipts.record", broken)
+        got = P.app_owners("lab9", _Sources({}))
+        assert got["owners"] == [] and "the receipts file is unreadable" in got["error"]
+        merged = P.with_app_owners({"owners": [], "refused": []}, got)
+        assert merged["refused"][0]["kind"] == "app"
+
+    def test_both_reads_of_the_owners_carry_the_apps(self, monkeypatch):
+        from modules.nsot import export as X
+        monkeypatch.setattr("modules.inventory.source_config.load",
+                            lambda name: {"source": "netbox"})
+        monkeypatch.setattr(X, "read", lambda network: {
+            "ok": True, "sha256": "ab" * 32, "error": "",
+            "export": {"body": {"devices": devices(seed())}}})
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.3")]})
+        apps = P.app_owners("lab9", _Sources({("switch_quirks", "1.0.3"): _manifest()}))
+        monkeypatch.setattr(P, "app_owners", lambda network: apps)
+        drawn = P.external_for_network("lab9")
+        assert "switch_quirks" in [o["name"] for o in drawn["owners"]], "Flows and the loop"
+        guard = P.for_network("lab9")
+        assert "switch_quirks" in [o["name"] for o in guard["external"]["owners"]], \
+            "every writer's guard"
+
+    def test_flows_draws_an_app_s_flow_as_its_own_and_its_refusal_names_the_manifest(
+            self, declared, monkeypatch):
+        _runs(monkeypatch, {"ctl-a": [("switch_quirks", "1.0.3"), ("dns_blacklist", "0.1.3")]})
+        apps = P.app_owners("lab9", _Sources({
+            ("switch_quirks", "1.0.3"): _manifest(),
+            ("dns_blacklist", "0.1.3"): _manifest("dns_blacklist", cookie_mask="0x0")}))
+        got = P.with_app_owners({"owners": [], "refused": []}, apps)
+        pset = {"state": "none", "source": "planted", "sha256": "", "error": "", "classes": [],
+                "objects": {}, "switches": {}, "ports": {}, "external": got}
+        monkeypatch.setattr(P, "for_network", lambda network: pset)
+        monkeypatch.setattr(P, "external_for_network", lambda network: dict(
+            got, state="ok", source="planted", error=""))
+        app_flow = dict(TEAM_FLOW, cookie=QUIRKS, priority=1002)
+        declared["lab"]["fake"].table[1].append(app_flow)
+        html = _flows_page(declared)
+        row = _row(html, f"{QUIRKS:#018x}")
+        assert "the app switch_quirks 1.0.3, deployed by Mercury" in row
+        assert "Remove…" not in row
+        assert "An app's range comes from its manifest's owns_flows" in html
+        assert "Correct the config context in NetBox" not in html, "no NetBox entry was refused"
+        # Pressed anyway (a hand-made request): the app's own flow is refused at the preview,
+        # and the switch is sent nothing.
+        r = declared["lab"]["client"].post("/v2/sdn/flow/preview", data={
+            "list": "Default", "do": "remove", "connection": "lab-controller", "dpid": SW1,
+            "target": json.dumps(_target(app_flow), sort_keys=True)})
+        assert r.status_code == 409 and declared["lab"]["fake"].writes == []
+        assert any(f["cookie"] == QUIRKS for f in declared["lab"]["fake"].table[1])

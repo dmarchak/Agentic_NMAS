@@ -746,6 +746,94 @@ def external_owners(devices) -> dict:
     return {"owners": [o for o in owners if o["name"] not in clash], "refused": refused}
 
 
+def app_owners(network: str, src=None) -> dict:
+    """The flow owners of the app versions Mercury's record runs on *network*'s controllers
+    (C3930: a deployed app's flows were drawn unauthorised, and the loop's unauthorised rule
+    proposed removing them): each running version's manifest ``owns_flows``, held to a declared
+    owner's rules (`_external_entry`: a non-zero mask, no bit outside it, never cookie 0 or
+    Mercury's prefix), ``{"owners", "refused", "error"}``, each owner's ``kind`` "app". One app
+    run at several versions with one range is one owner naming each. Reads Mercury's deploy
+    records, and the registry only when a record runs an app; never raises."""
+    from modules import controller_deploy_receipts as receipts
+    from modules.apps import deploy_op
+
+    out = {"owners": [], "refused": [], "error": ""}
+    try:
+        if src is None:
+            from modules.apps import sources
+            src = sources.Wired()
+        listed = src.controllers(network)
+        running: dict = {}
+        for ctl in listed.get("controllers") or []:
+            for name, version in deploy_op.record_set(receipts.record(network, ctl["name"])).items():
+                running.setdefault((name, version), []).append(ctl["name"])
+        registered = src.registered(network) if running else {}
+    except Exception as exc:                          # noqa: BLE001 (said, never raised)
+        out["error"] = (f"the apps Mercury deployed on {network} could not be read "
+                        f"({type(exc).__name__}: {exc})")[:300]
+        return out
+    ranges: dict = {}
+    for (name, version), ctls in sorted(running.items()):
+        entry, why = deploy_op._version_entry(registered, name, version)
+        where = f"{name} {version}'s manifest"
+        if why:
+            out["refused"].append({"where": where, "name": name, "error": why, "kind": "app"})
+            continue
+        owns = getattr(entry["manifest"], "owns_flows", None)
+        if owns is None:
+            continue
+        ranges.setdefault((name, owns.cookie_prefix, owns.cookie_mask), []).append(
+            (version, ctls))
+    by_name: dict = {}
+    for (name, cookie, mask), runs in sorted(ranges.items()):
+        versions = ", ".join(v for v, _c in runs)
+        ctls = ", ".join(sorted({c for _v, cs in runs for c in cs}))
+        where = f"{name} {versions}'s manifest owns_flows"
+        try:
+            owner = _external_entry({"name": name, "owner": (f"the app {name} {versions}, "
+                                                             "deployed by Mercury")[:100],
+                                     "reason": f"its manifest's owns_flows, run on {ctls}"[:300],
+                                     "cookie": cookie, "mask": mask}, where, {})
+        except Unreadable as exc:
+            out["refused"].append({"where": where, "name": name, "error": str(exc),
+                                   "kind": "app"})
+            continue
+        by_name.setdefault(name, []).append(dict(owner, kind="app", source=where))
+    for name, got in sorted(by_name.items()):
+        if len(got) > 1:
+            for o in got:
+                out["refused"].append({"where": o["source"], "name": name, "kind": "app",
+                                       "error": (f"{name}'s running versions declare "
+                                                 f"{len(got)} ranges, so which flows are its "
+                                                 "is not known: each is refused")})
+            continue
+        out["owners"].append(got[0])
+    return out
+
+
+def with_app_owners(external: dict, apps: dict) -> dict:
+    """*external* (`external_owners`' answer) with *apps*' (`app_owners`') owners added; an app's
+    range that meets a declared owner's (on a switch they share) is refused, naming both, and
+    the declared owner stands (C3930)."""
+    owners = list((external or {}).get("owners") or [])
+    refused = list((external or {}).get("refused") or []) + list(apps.get("refused") or [])
+    for a in apps.get("owners") or []:
+        met = next((d for d in owners if (d["switches"] is None or a["switches"] is None
+                                          or set(d["switches"]) & set(a["switches"]))
+                    and _ranges_meet(a["cookie"], a["mask"], d["cookie"], d["mask"])), None)
+        if met is not None:
+            refused.append({"where": a["source"], "name": a["name"], "kind": "app", "error": (
+                f"{a['name']}'s range ({a['cookie_hex']} under {a['mask_hex']}) meets "
+                f"{met['name']}'s ({met['cookie_hex']} under {met['mask_hex']}), declared in "
+                f"{met['source']}: the declared owner stands")})
+            continue
+        owners.append(a)
+    if apps.get("error"):
+        refused.append({"where": "Mercury's deploy records", "name": "", "kind": "app",
+                        "error": apps["error"]})
+    return dict(external or {}, owners=owners, refused=refused)
+
+
 def external_owner_of(owners, cookie, dpid=None):
     """The declared external owner (`external_owners`' entry) of a flow carrying *cookie* on
     switch *dpid*, or None. A cookie that is not a number has none."""
@@ -763,7 +851,11 @@ def external_owner_of(owners, cookie, dpid=None):
 
 
 def external_words(owner: dict) -> str:
-    """How a flow of a declared external owner is said: its owner, then its declaration."""
+    """How a flow of a declared external owner is said: its owner, then its declaration; a
+    deployed app's (`app_owners`, C3930) as that app's, from its manifest."""
+    if owner.get("kind") == "app":
+        return (f"{owner['owner']} ({owner['reason']}; cookies {owner['cookie_hex']} under "
+                f"{owner['mask_hex']}, from {owner['source']})")
     return (f"external: {owner['owner']} ({owner['name']}: {owner['reason']}; cookies "
             f"{owner['cookie_hex']} under {owner['mask_hex']}, declared in {owner['source']})")
 
@@ -958,6 +1050,7 @@ def _for_network(network: str) -> dict:
     except Unreadable as exc:
         out["error"] = f"{network}'s protected set is not of its shape: {exc}"
         return out
+    out["external"] = with_app_owners(out["external"], app_owners(network))
     out["state"], out["sha256"] = "ok", str(doc.get("sha256") or "")
     return out
 
@@ -989,7 +1082,9 @@ def external_for_network(network: str) -> dict:
     if not got["ok"]:
         out["error"] = f"{network}'s committed NSOT export cannot be used: {got['error']}"
         return out
-    found = external_owners(list((got["export"].get("body") or {}).get("devices") or []))
+    found = with_app_owners(
+        external_owners(list((got["export"].get("body") or {}).get("devices") or [])),
+        app_owners(network))
     out.update(state="ok", owners=found["owners"], refused=found["refused"],
                source=f"the committed NSOT export {got['sha256'][:12]}")
     return out

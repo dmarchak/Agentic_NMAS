@@ -821,6 +821,18 @@ class TestTheAct:
         t.join()
         assert out["outcome"] == "refused" and dev.batches == []
 
+    def test_a_switch_its_controller_manages_is_refused_by_the_authority_rule(
+            self, act_world, monkeypatch):
+        """C4047: the bounce asks the SDN authority as the command-plan runner does (C4005)."""
+        clock = Clock()
+        dev = FakeRouter(clock)
+        src = auto_src(dev, clock)
+        d = taken(src)
+        monkeypatch.setitem(DEV, "platform", "openflow via lab-controller")
+        out = B().apply(NET, d, sources=src)
+        assert out["outcome"] == "refused" and dev.batches == []
+        assert "r3 is managed by its controller, lab-controller" in out["words"], out["words"]
+
     def test_a_policy_with_no_confirming_person_bounces_nothing(self, act_world):
         """The operator's ruling 4 (2026-11-18, C4043): "an accountable person on the policy".
         The bounce stands on `act._stops` as the restore does; the independent review of

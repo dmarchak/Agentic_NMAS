@@ -18,8 +18,15 @@ in the container harness, on the Python the network's controller runs apps on:
 - the folder is read-only and has no network;
 - the app's code never runs inside Mercury.
 
-The answer is drawn on the page: how many passed, and, when any failed, the output's last
-lines, masked. The run is kept with the version's record by its content hash, so a later commit
+When its tests pass, Mercury starts the app the way the controller's ryu-manager starts it, in
+a second container held the same way: it loads the app's `<name>.py`, creates its contexts,
+starts it, and stops it again. An app can pass its own tests and still fail to start, for
+example when it sets an attribute that replaces one of Ryu's own methods (`self.start`), so a
+version that did not start has not passed: the page says **It did not start** and why, in
+ryu-manager's own words.
+
+The answer is drawn on the page: how many passed, whether it started, and, when any failed or
+it did not start, the output's last lines, masked. The run is kept with the version's record by its content hash, so a later commit
 of the same version number is a new pin, with no run yet. A network whose controller Python is
 not recorded cannot run them, and says so.
 

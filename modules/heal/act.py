@@ -978,6 +978,18 @@ def stopped_now(network: str) -> str:
     return policy.mode_stop(mode)
 
 
+def managed_by_controller(network: str, dev: dict, device: str) -> str:
+    """``""`` when Mercury configures *device* directly, else the authority rule's refusal
+    naming the controller that manages it (`modules.sdn.authority.of`, from its inventory row
+    *dev*). Every act that sends to a device asks it before anything is sent: the restore, the
+    port bounce, the session clear (C4047) and the command-plan runner (C4005), one code path,
+    so a controller-managed switch is kept from each by the rule, never by its resemblance."""
+    from modules.sdn import authority
+
+    managed = authority.of(dict(dev or {}, hostname=device), network)
+    return "" if managed["kind"] == "direct" else managed["words"].rstrip(".")
+
+
 def hold_device(network: str, device: str, ip: str, actor: str, detail: str, *, begin=None,
                 clock=time.time, sleep=time.sleep, op: str = None, bound_s: float = None,
                 waiter: str = "the act") -> str:
@@ -1173,6 +1185,9 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
     step("stops", "ok", "AUTO, not stopped everywhere, no planned work a person declared")
 
     dev = src.device(device)
+    why = managed_by_controller(network, dev, device)
+    if why:
+        return refuse("read", why)
     # Held from this read to the end of the tail (item 4): the read is the deploy's stage-4
     # read too, and nothing of Mercury's changes the device between them. Another operation
     # holding it is a declared wait, never an outcome (item 1).

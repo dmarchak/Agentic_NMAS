@@ -3942,11 +3942,15 @@ def _nsot_export_and_code_repo(client, _lab, _mp):
         from modules.apps import channel, publish_op, test_run
         passing = {"ok": False}
 
-        def fake_run(folder, python, *, tests, timeout_s, runner=None):
+        def fake_run(folder, python, *, tests, timeout_s, runner=None, boot=""):
+            # As `test_run.run` answers: asked to start the app (*boot*, C3926), *started* says
+            # whether it did; unasked, None.
             sha = channel.script().folder_hash(folder)
             return {"ok": passing["ok"], "passed": 1, "failed": 0 if passing["ok"] else 1,
                     "errors": 0, "skipped": 0, "python": python, "content_sha256": sha,
-                    "output": "1 failed" if not passing["ok"] else "1 passed", "error": ""}
+                    "output": "1 failed" if not passing["ok"] else "1 passed", "error": "",
+                    "started": (passing["ok"] if boot else None),
+                    "start_words": ("OfVersions" if boot and passing["ok"] else "")}
         mp.setattr(test_run, "run", fake_run)
         mp.setattr(publish_op, "_python", lambda network: ("3.5", "recorded"))
         with open(os.path.join(code, "apps", "of_versions", "manifest.yml"), "a") as fh:

@@ -415,6 +415,17 @@ claim every flow), a cookie with bits outside its mask, a range claiming cookie 
 controller's own flows), a range meeting Mercury's own (its cookies' high 16 bits are 4d45), two
 entries of one name that differ, and two entries whose ranges meet on a switch (each refused).
 
+**An app Mercury deployed owns its flows the same way, with nothing to declare.** Its manifest's
+`owns_flows` names the cookies its flows carry (`cookie_prefix` under `cookie_mask`), and
+Mercury's own record of each controller's apps says which version runs where. Each running
+version's flows are drawn **the app <name> <version>, deployed by Mercury** on SDN › Flows,
+with no **Remove…**. The unauthorised-flow rule does not report them, and no Mercury writer
+removes, changes or replaces them. The same rules as a declared entry apply, and a range that
+breaks one is refused and said on SDN › Flows: a version Mercury's record runs and the registry
+does not hold, versions of one app declaring different ranges, and an app's range meeting a
+declared owner's (the declared owner stands). An app's range is corrected in the app's code
+and deployed as a new version on SDN › Apps.
+
 ## Re-apply a lost response {#reapply}
 
 A switch that restarts or reboots drops its flows and meters before their hard timeout, so a

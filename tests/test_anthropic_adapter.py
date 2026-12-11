@@ -163,6 +163,25 @@ def test_the_error_words_are_the_providers_type_and_message(body, words):
     assert A._error_words(_Resp(500, body)) == words
 
 
+@pytest.mark.parametrize("body, text, words", [
+    ({"error": "Overloaded"}, '{"error": "Overloaded"}', "Overloaded"),
+    ({"error": ["a", "b"]}, '{"error": ["a", "b"]}', "['a', 'b']"),
+    ({"error": 7}, '{"error": 7}', "7"),
+    (["not", "an", "object"], '["not", "an", "object"]', '["not", "an", "object"]'),
+    ("a string", '"a string"', '"a string"'),
+    ({"error": None}, '{"error": null}', "HTTP 500"),
+], ids=["error-a-string", "error-a-list", "error-a-number", "body-a-list", "body-a-string",
+        "error-null"])
+def test_an_error_of_any_shape_is_said_as_its_text_and_never_raises(body, text, words):
+    """C2088: an ``error`` that is not an object, or a body that is not one, raised
+    AttributeError out of the adapter, so the gateway recorded a non-adapter failure."""
+    assert A._error_words(_Resp(500, body, text=text)) == words
+
+
+def test_an_error_string_is_its_first_200_characters():
+    assert A._error_words(_Resp(500, {"error": "e" * 250}, text="")) == "e" * 200
+
+
 def test_a_body_that_is_not_json_is_its_first_200_characters():
     assert A._error_words(_Resp(502, None, text="x" * 250)) == "x" * 200
     assert A._error_words(_Resp(502, None, text="")) == "HTTP 502"

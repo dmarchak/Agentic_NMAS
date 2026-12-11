@@ -615,6 +615,10 @@ def _act(network: str, decision: dict, src, *, now: float, by: str, actor: str, 
 
     if not dev:
         return refuse("hold", f"{device} is not a device of {network}")
+    from modules.heal.act import managed_by_controller
+    why = managed_by_controller(network, dev, device)
+    if why:
+        return refuse("hold", why)
     # The one held send (`privileged.run_clear`): the hold, the session, *prepare* above, then
     # `send_clear` (the session read again and kept, the command once, the verify).
     got = privileged.run_clear(network, dev, plan, actor=actor, operation=OPERATION,

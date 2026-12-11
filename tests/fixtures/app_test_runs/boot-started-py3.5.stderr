@@ -1,0 +1,21 @@
+loading app /app/switch_quirks.py
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app /app/switch_quirks.py of SwitchQuirks
+switch_quirks: its start-time config was not read: no start-time config at /opt/ryu-apps/switch_quirks/1.0.3.config.json: the deploy staged none for switch_quirks 1.0.3; no switch is served
+instantiating app ryu.controller.ofp_handler of OFPHandler
+BRICK ofp_event
+  PROVIDES EventOFPStateChange TO {'SwitchQuirks': {'dead', 'main'}}
+  PROVIDES EventOFPErrorMsg TO {'SwitchQuirks': {'main'}}
+  PROVIDES EventOFPFlowStatsReply TO {'SwitchQuirks': {'main'}}
+  CONSUMES EventOFPEchoRequest
+  CONSUMES EventOFPErrorMsg
+  CONSUMES EventOFPPortDescStatsReply
+  CONSUMES EventOFPSwitchFeatures
+  CONSUMES EventOFPHello
+  CONSUMES EventOFPEchoReply
+  CONSUMES EventOFPPortStatus
+BRICK SwitchQuirks
+  CONSUMES EventOFPStateChange
+  CONSUMES EventOFPErrorMsg
+  CONSUMES EventOFPFlowStatsReply

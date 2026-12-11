@@ -1325,10 +1325,10 @@ def run(network: str, key: str, values: dict, *, actor: str, actor_verified: str
     # controller, whatever its row's dialect lets the raw-line rule pass (the correctness
     # review's G3-H1, 2026-11-18): every path to this runner (a saved fix's press, its Automatic
     # fire, an AI plan's step) asks it here, once.
-    from modules.sdn import authority as _authority
-    managed = _authority.of(dict(p.get("device_row") or {}, hostname=device), network)
-    if managed["kind"] != "direct":
-        why = f"{managed['words']} Nothing was sent"
+    from modules.heal.act import managed_by_controller
+    managed = managed_by_controller(network, p.get("device_row") or {}, device)
+    if managed:
+        why = f"{managed}. Nothing was sent"
         _step(rec, "approve", "refused", why)
         return _finish(network, rec, "refused", why)
     _step(rec, "approve", "ok", f"the plan is the one approved ({p['hash']})")

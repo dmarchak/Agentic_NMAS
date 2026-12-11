@@ -98,8 +98,8 @@ def preview(network: str, name: str, version: str, *, viewer: str) -> dict:
     if test is None:
         reasons.append("its tests have not been run at this hash: Run its tests first")
     elif test.get("ok") is not True:
-        reasons.append(f"its last test run did not pass ({test.get('failed')} failed, "
-                       f"{test.get('errors')} errors): a new commit, fetched, is a new pin")
+        reasons.append(f"its last test run did not pass ({coderepo.run_not_passed(test)}): a "
+                       "new commit, fetched, is a new pin")
     self_review = same_person(viewer, v.author)
     if self_review and policy["value"] != "self_recorded":
         reasons.append(f"you are its author ({v.author}), and {network}'s review policy is "
@@ -144,7 +144,7 @@ def run_tests(network: str, name: str, version: str, *, actor: str, actor_verifi
             return {"ok": False, "run": None, "entry": None,
                     "error": (f"{name} {version} stages as {staged['sha256'][:12]}, and is "
                               f"registered at {entry['version'].content_sha256[:12]}")}
-        kw = {"tests": tests, "timeout_s": test_run.BOUND_S}
+        kw = {"tests": tests, "timeout_s": test_run.BOUND_S, "boot": f"{name}.py"}
         if runner is not None:
             kw["runner"] = runner
         got = test_run.run(staged["folder"], python, **kw)

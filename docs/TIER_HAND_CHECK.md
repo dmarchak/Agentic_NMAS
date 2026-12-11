@@ -6160,3 +6160,32 @@ in CI's interpreter, 2026-12-08 ~17:5x UTC. The baseline: 12 passed.
 On the first run, M8 survived: no test sent a service token through `as_sent`. The service
 token's test was added, and every mutant was run again.
 **The result: 9 mutants with the canary; every one killed.**
+
+## 2026-12-10: a provider error of any shape is said (C2088), by hand
+
+**The change.** The AI adapter's send, whose error words leave the provider's answer for the
+record and the screen. `anthropic_adapter._error_words` raised AttributeError on an error body
+whose `error` is a string, so the failure escaped the adapter and the gateway recorded the
+call at its worst case. It now says an error of any shape and never raises: an `error` object
+as its type and message (as before), any other `error` as its own text cut at 200 characters,
+and a body that is not an object as the response's text cut at 200. Every form is still masked
+by `redact_egress` and cut at 300, as before.
+
+**The method.** Each mutant was one exact replacement, counted to occur once
+(`c2088_hand.py`). All ran in one `scripts/nmas-control` throwaway worktree, the working tree
+untouched, with the file put back from its copy, and compared byte for byte, before the next.
+Then tests/test_anthropic_adapter.py (46 tests) ran in CI's interpreter, 2026-12-11 ~00:2x
+UTC. The baseline: 46 passed.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: `_error_words` raises first | killed (34 failed) | every refusal's words, `test_each_refusal_is_its_kind_with_its_words_status_attempts_and_headers[...]` and more |
+| M1 an `error` object never read as one | killed (16 failed) | the same refusals' words |
+| M2 an object body's other `error` never said | killed (5 failed) | `test_an_error_of_any_shape_is_said_as_its_text_and_never_raises[error-a-string]`, `[error-a-list]`, `[error-a-number]` and more |
+| M3 a null `error` said as "None" | killed (2 failed) | `test_the_error_words_are_the_providers_type_and_message[...]`, `[error-null]` |
+| M4 the body's shape not asked before `.get` | killed (3 failed) | `[body-a-list]`, `[body-a-string]`, `test_a_body_that_is_not_json_is_its_first_200_characters` |
+| M5 an `error` string not cut at 200 | killed (1 failed) | `test_an_error_string_is_its_first_200_characters` |
+| M6 a body that is not JSON read as an empty object | killed (1 failed) | `test_a_body_that_is_not_json_is_its_first_200_characters` |
+| M7 a non-object body's text not cut at 200 | killed (1 failed) | `test_a_body_that_is_not_json_is_its_first_200_characters` |
+
+**The result: 7 mutants with the canary; every one killed.**

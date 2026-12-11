@@ -17,6 +17,7 @@ its hash the staged folder's own, so a run over another folder is another hash.
   folder's hash makes it a Draft again, the publication staying with the hash it was made for.
 """
 
+import os
 import re
 from html import unescape
 
@@ -51,16 +52,25 @@ def world(lab, code, monkeypatch):  # noqa: F811
     commit_tested(code)
     set_to(code)
     assert fetch()["ok"]
-    state = {"ok": True, "runs": []}
+    state = {"ok": True, "started": True, "runs": []}
 
-    def fake_run(folder, python, *, tests, timeout_s, runner=None):
+    def fake_run(folder, python, *, tests, timeout_s, runner=None, boot=""):
         sha = channel.script().folder_hash(folder)
         state["runs"].append({"folder": folder, "python": python, "tests": list(tests),
-                              "timeout_s": timeout_s, "sha": sha})
-        if state["ok"]:
+                              "timeout_s": timeout_s, "sha": sha, "boot": boot,
+                              "entry_there": os.path.isfile(os.path.join(folder, boot))})
+        if state["ok"] and state["started"]:
             return {"ok": True, "passed": 3, "failed": 0, "errors": 0, "skipped": 0,
                     "python": python, "content_sha256": sha, "output": "3 passed",
-                    "error": ""}
+                    "started": True, "start_words": "OfVersions", "error": ""}
+        if state["ok"]:
+            # C3926: the words and output are the start step's, as test_run answers them.
+            return {"ok": False, "passed": 3, "failed": 0, "errors": 0, "skipped": 0,
+                    "python": python, "content_sha256": sha,
+                    "output": "TypeError: 'dict' object is not callable", "started": False,
+                    "start_words": "TypeError: 'dict' object is not callable",
+                    "error": "its 3 tests passed, and it did not start as ryu-manager starts "
+                             "it: TypeError: 'dict' object is not callable"}
         return {"ok": False, "passed": 2, "failed": 1, "errors": 0, "skipped": 0,
                 "python": python, "content_sha256": sha,
                 "output": "FAILED tests/test_logic.py::test_one", "error": "pytest exited 1"}
@@ -92,6 +102,30 @@ def test_the_tests_run_from_the_pinned_blobs_on_the_controller_python_and_are_ke
     assert run["tests"] == ["tests/test_logic.py"] and run["timeout_s"] == test_run.BOUND_S
     assert got["entry"]["content_sha256"] == sha and got["entry"]["by"] == ACTOR
     assert _entry()["test"]["id"] == got["entry"]["id"] and _entry()["test"]["passed"] == 3
+
+
+def test_the_run_starts_the_version_s_own_entry_file_and_keeps_whether_it_started(world):
+    """C3926: Run its tests asks the run to start `<name>.py`, the file the controller's
+    ryu-manager is given, from the staged folder; the record keeps whether it started."""
+    got = _tested()
+    [run] = world["runs"]
+    assert run["boot"] == "of_versions.py" and run["entry_there"] is True
+    assert got["entry"]["started"] is True and got["entry"]["start_words"] == "OfVersions"
+
+
+def test_a_version_that_did_not_start_is_kept_and_publish_says_so(world):
+    world["started"] = False
+    got = P.run_tests(NET, "of_versions", "1.0.0", actor=ACTOR, actor_verified=VERIFIED)
+    assert got["ok"] is False and got["entry"]["started"] is False
+    assert "did not start as ryu-manager starts it" in got["error"]
+    p = P.preview(NET, "of_versions", "1.0.0", viewer=ACTOR)
+    assert p["may"] is False and ("its last test run did not pass (its 3 tests passed and it "
+                                  "did not start as ryu-manager starts it (TypeError: 'dict' "
+                                  "object is not callable))") in p["why"]
+    with pytest.raises(R.Refused, match="its 3 tests passed and it did not start"):
+        R.publish(NET, "of_versions", "1.0.0", content_sha256=got["entry"]["content_sha256"],
+                  test_id=got["entry"]["id"], reviewer="another@example.invalid",
+                  reviewer_verified="access", reason="read it")
 
 
 def test_a_failing_run_is_kept_and_publish_says_why_it_may_not(world):
@@ -291,6 +325,27 @@ def test_run_its_tests_then_review_and_publish_through_the_routes(client):
     assert _entry()["version"].state == "published"
     assert _entry()["version"].reviewer == "test-person@example.invalid"
     assert client.heard[-1] == (R.ANNOUNCE_KEYS, R.ANNOUNCER), "every page listing it redraws"
+
+
+def test_a_run_that_did_not_start_is_drawn_as_such_with_its_words(client, world):
+    world["started"] = False
+    html = unescape(client.post("/v2/sdn/apps/version/test", data=_form()).get_data(
+        as_text=True))
+    assert ("<strong>It did not start</strong>: its 3 tests passed on Python 3.5, and "
+            "ryu-manager could not start it: TypeError: 'dict' object is not callable.") in html
+    assert "Its tests did not pass" not in html, "its tests passed: only the start failed"
+    assert "The output's last lines" in html
+    html = publish_preview(client).get_data(as_text=True)
+    assert "3 passed, did not start on Python 3.5" in html
+
+
+def test_a_run_that_started_says_so_beside_its_count(client):
+    html = unescape(client.post("/v2/sdn/apps/version/test", data=_form()).get_data(
+        as_text=True))
+    assert "It started as ryu-manager starts it: OfVersions." in html
+    # The effect of the press: the version's record keeps that it started, and how.
+    kept = _entry()["test"]
+    assert kept["started"] is True and kept["start_words"] == "OfVersions", kept
 
 
 def test_a_confirm_with_no_hash_or_a_stale_one_publishes_nothing(client):

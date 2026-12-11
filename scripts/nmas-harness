@@ -307,8 +307,10 @@ def build_test_image(python: str) -> str:
     return image
 
 
-def test_app(folder: str, python: str) -> dict:
-    """The app at *folder*'s listed tests on *python*: `test_run.run`'s answer."""
+def test_app(folder: str, python: str, boot: bool = True) -> dict:
+    """The app at *folder*'s listed tests on *python*, then its start as ryu-manager starts it
+    (C3926; *boot* False for the worked app, which is logic and no RyuApp): `test_run.run`'s
+    answer."""
     # The standard library alone: CI's harness job runs this script on a bare Python, so the
     # manifest's test list is read by `test_run.listed_tests`, held equal to the manifest
     # parser's own answer by tests/test_app_test_run.py (59fa89ba's CI: "No module named
@@ -318,10 +320,12 @@ def test_app(folder: str, python: str) -> dict:
     if not os.path.isdir(folder):
         raise Stop(f"--app {folder} is not a folder")
     tests, problem = test_run.listed_tests(folder)
-    if problem:
-        raise Stop(f"the app's manifest: {problem}")
+    entry, why = test_run.entry_of(folder)
+    if problem or why:
+        raise Stop(f"the app's manifest: {problem or why}")
     build_test_image(python)
-    return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S)
+    return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S,
+                        boot=entry if boot else "")
 
 
 def test_recorded(folder: str, python: str) -> dict:
@@ -338,7 +342,7 @@ def app_test_selfcheck(python: str) -> list:
     import shutil
     import tempfile
 
-    passed = test_app(WORKED_APP, python)
+    passed = test_app(WORKED_APP, python, boot=False)
     if not passed["ok"]:
         raise Stop(f"the worked app's tests did not pass on Python {python}: "
                    f"{passed['error']}\n{passed['output']}")
@@ -353,7 +357,7 @@ def app_test_selfcheck(python: str) -> list:
             raise Stop(f"the worked app's test_app.py no longer holds {WORKED_ASSERT!r} once")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text.replace(WORKED_ASSERT, WORKED_ASSERT.replace('"block"', '"allow"')))
-        broken = test_app(copy, python)
+        broken = test_app(copy, python, boot=False)
         # C2726: a test asking for the SDK's `ryu` fixture reads its recording in the
         # container, where the repository is not (the run mounts the two recordings).
         recorded = os.path.join(scratch, "recorded")
@@ -376,12 +380,13 @@ def app_test_selfcheck(python: str) -> list:
             f"({broken['error']}); a test reading the recorded Ryu passed in {read['seconds']} s"]
 
 
-def run_listed(folder: str, python: str, tests: tuple) -> dict:
-    """*tests* (paths in *folder*) on *python* in the app test container: `test_run.run`'s
-    answer (the Ryu checks' seam, as `test_app` is the listed tests')."""
+def run_listed(folder: str, python: str, tests: tuple, boot: str = "") -> dict:
+    """*tests* (paths in *folder*) on *python* in the app test container, then, given *boot*
+    (the entry file), Mercury's own start step (C3926): `test_run.run`'s answer (the Ryu
+    checks' seam, as `test_app` is the listed tests')."""
     from modules.apps import test_run
 
-    return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S)
+    return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S, boot=boot)
 
 
 def _with_checks(app: str, scratch: str, plant: bool = False) -> tuple:
@@ -417,8 +422,10 @@ def lab9_ryu_checks(python: str) -> list:
     sender's request, never taking over another owner's flow. They reach what an app's own
     tests may not (Ryu's command line, AppManager's private instance: the app gate refuses
     both in an app's folder), so they live outside it and run here, where Ryu is. Each must
-    pass, and a copy of the planted app (`RYU_CHECK_APP`) holding the 1.0.0 fault must fail
-    its boot check; Stop naming whichever did not."""
+    pass, each run ending in Mercury's own start step (C3926) which must start it, and a copy
+    of the planted app (`RYU_CHECK_APP`) holding the 1.0.0 fault must fail its boot check and,
+    its own tests passing, Mercury's start step; Stop naming whichever did not."""
+    from modules.apps import test_run
     import tempfile
 
     out = []
@@ -429,21 +436,30 @@ def lab9_ryu_checks(python: str) -> list:
     with tempfile.TemporaryDirectory(prefix="nmas-harness-ryu-") as scratch:
         for app in apps:
             folder, tests = _with_checks(app, os.path.join(scratch, "ok"))
-            got = run_listed(folder, python, tests)
-            if not got["ok"]:
+            got = run_listed(folder, python, tests, boot=f"{app}.py")
+            if not got["ok"] or got.get("started") is not True:
                 raise Stop(f"{app}'s Ryu checks did not pass on Python {python}: "
                            f"{got['error']}\n{got['output']}")
             out.append(f"Ryu checks: {app} passed {got['passed']} on Python "
-                       f"{got['python_seen']} in {got['seconds']} s")
+                       f"{got['python_seen']} in {got['seconds']} s, and started "
+                       f"({got.get('start_words')})")
         folder, tests = _with_checks(RYU_CHECK_APP, os.path.join(scratch, "planted"), plant=True)
         boot = tuple(t for t in tests if t.endswith("test_boots_under_ryu.py"))
         broken = run_listed(folder, python, boot)
+        own, problem = test_run.listed_tests(folder)
+        if problem:
+            raise Stop(f"{RYU_CHECK_APP}'s manifest: {problem}")
+        unstarted = run_listed(folder, python, own, boot=f"{RYU_CHECK_APP}.py")
     if broken["ok"] or broken["failed"] < 1:
         raise Stop(f"a copy of {RYU_CHECK_APP} holding the 1.0.0 fault did not fail its boot "
                    f"check on Python {python}: ok {broken['ok']}, failed {broken['failed']}, "
                    f"{broken['error']}")
+    if unstarted["ok"] or unstarted.get("started") is not False:
+        raise Stop(f"a copy of {RYU_CHECK_APP} holding the 1.0.0 fault was not refused by "
+                   f"Mercury's start step on Python {python}: ok {unstarted['ok']}, started "
+                   f"{unstarted.get('started')}, {unstarted['error']}")
     out.append(f"Ryu checks: a copy of {RYU_CHECK_APP} holding the 1.0.0 fault failed its boot "
-               f"check ({broken['error']})")
+               f"check ({broken['error']}) and Mercury's start step ({unstarted['error']})")
     return out
 
 

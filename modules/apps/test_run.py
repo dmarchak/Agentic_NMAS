@@ -18,8 +18,8 @@ ini file of the app's (`-c /dev/null`: the app's listed tests are collected by p
 rules, never the app's), and exactly the manifest's listed test files.
 
 **The answer** is ``{"ok", "passed", "failed", "errors", "skipped", "python", "python_seen",
-"seconds", "content_sha256", "output", "error", "command"}`` (``seconds``: the `docker run`'s
-wall time, None when it did not finish). ``ok`` only when pytest exited 0, at least
+"seconds", "content_sha256", "output", "started", "start_words", "error", "command"}``
+(``seconds``: the `docker run`'s wall time, None when it did not finish). ``ok`` only when pytest exited 0, at least
 one test ran, the summary's counts parsed, nothing was skipped (an app's tests may not skip: the
 app allowlist takes pytest's `raises` alone), the interpreter pytest reported is the one asked
 for, and the folder's content hash after the run is the hash before it. ``content_sha256`` is
@@ -30,6 +30,16 @@ what the container printed, masked by `modules.redact.redact_text` before it is 
 (the container killed by its name), docker absent, docker not answering, the image not built,
 a folder or test list refused: each is ``ok: False`` with ``error`` naming which, never an
 exception.
+
+**The start (C3926).** An app's own tests can pass while the app cannot start: Lab 9's three
+apps each shadowed a Ryu method (`self.start`, `reply_to_request`) and stopped ryu-manager at
+its first line, which no test of theirs reached. When the caller names the app's entry file
+(*boot*), a second container under the same conditions runs Mercury's own `BOOT_SCRIPT`, which
+loads the entry as ryu-manager does (`AppManager.load_apps`, `create_contexts`,
+`instantiate_apps`), refuses an app attribute that replaces one of RyuApp's methods, and closes
+the manager; ``started`` is True only on its "started" line and exit 0, and ``start_words`` is
+that line's words, or what stopped it. Unasked, ``started`` is None. Measured 2026-12-10 on the
+laptop: Lab 9's four apps started on 3.5 and 3.9 in 0.76 to 0.93 s, inside `BOUND_S`.
 
 **The docker seam.** Every docker invocation goes through *runner(argv, timeout_s)*, which
 returns an object with ``returncode``, ``stdout`` and ``stderr`` (bytes or text) and may raise
@@ -127,6 +137,25 @@ def listed_tests(folder: str) -> tuple:
     return (), f"{path} lists no tests"
 
 
+_NAME_KEY = re.compile(r"^name:[ \t]*['\"]?(?P<name>[a-z][a-z0-9_]{0,40})['\"]?[ \t]*(#.*)?$",
+                       re.M)
+
+
+def entry_of(folder: str) -> tuple:
+    """``(entry, problem)``: the app's entry file, ``<name>.py`` as the controller's
+    ryu-manager names it (`post_check.running_apps`), from *folder*'s ``manifest.yml`` read on
+    the standard library alone, as `listed_tests` reads it."""
+    path = os.path.join(folder, "manifest.yml")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            found = _NAME_KEY.search(fh.read())
+    except OSError as exc:
+        return "", f"{path} cannot be read ({exc.strerror or exc})"
+    if not found:
+        return "", f"{path} names no app (a top-level `name:` of the app-name shape)"
+    return f"{found.group('name')}.py", ""
+
+
 def default_runner(argv, timeout_s):
     """`subprocess.run` over the argv list, output captured, bounded by *timeout_s*."""
     return subprocess.run(argv, capture_output=True, timeout=timeout_s, check=False)
@@ -136,9 +165,10 @@ def image(python: str) -> str:
     return IMAGE.format(python=python)
 
 
-def docker_command(folder: str, python: str, tests, name: str) -> list:
-    """The `docker run` argv for *tests* (paths relative to *folder*) on *python*, in a
-    container named *name* (its identity, for `docker kill` at the bound)."""
+def _container(folder: str, python: str, name: str) -> list:
+    """The `docker run` argv up to the interpreter's own arguments: a fresh container of the app
+    test image held to the module docstring's conditions, *folder* and the SDK read-only, named
+    *name* (its identity, for `docker kill` at the bound)."""
     from modules.apps.sdk.mercury_app import testing as sdk_testing
     # The SDK's two recordings (`ryu()`'s capture and the harness's), each read-only by its
     # own name in one folder the SDK is told of: it is mounted without the repository (C2726).
@@ -153,9 +183,64 @@ def docker_command(folder: str, python: str, tests, name: str) -> list:
             "--mount", f"type=bind,src={SDK},dst={SDK_MOUNT},readonly", *recordings,
             "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", f"PYTHONPATH={APP_MOUNT}:{SDK_MOUNT}",
             "-e", f"{sdk_testing.RECORDINGS_ENV}={RECORDINGS_MOUNT}",
-            "-e", "HOME=/tmp", "-w", APP_MOUNT, "--entrypoint", "python", image(python),
-            "-B", "-m", "pytest", "-p", "no:cacheprovider", "-c", "/dev/null",
-            "--rootdir", APP_MOUNT, "--color=no", "-rfE", "--", *tests]
+            "-e", "HOME=/tmp", "-w", APP_MOUNT, "--entrypoint", "python", image(python)]
+
+
+def docker_command(folder: str, python: str, tests, name: str) -> list:
+    """The `docker run` argv for *tests* (paths relative to *folder*) on *python*, in a
+    container named *name* (its identity, for `docker kill` at the bound)."""
+    return _container(folder, python, name) + [
+        "-B", "-m", "pytest", "-p", "no:cacheprovider", "-c", "/dev/null",
+        "--rootdir", APP_MOUNT, "--color=no", "-rfE", "--", *tests]
+
+
+#: Mercury's own step after an app's listed tests pass (C3926; the Lab 9 hardware session,
+#: 2026-11-17: switch_quirks 1.0.0's nine tests passed and its deploy crash-looped Ryu, C3925).
+#: The app's entry file, `<name>.py` as the controller's ryu-manager names it, is loaded and
+#: started as ryu-manager starts it (`AppManager.load_apps`, `create_contexts`,
+#: `instantiate_apps`, which calls each app's `start()`), with no start-time config staged (the
+#: SDK then answers ok false, which an app is to say in its /health, never crash on); and no
+#: attribute of a started app from the folder may replace a RyuApp method (1.0.0's `self.start`
+#: was a dict over `RyuApp.start`). Python 3.5's syntax; its last line, ``MERCURY-BOOT <state>:
+#: <words>``, is what `_boot` reads.
+BOOT_SCRIPT = """\
+import os
+import sys
+from ryu import cfg
+from ryu.cmd import manager as _ryu_manager  # what ryu-manager registers before it parses
+from ryu.base import app_manager
+
+entry = sys.argv[1]
+cfg.CONF(args=[], project="ryu")
+manager = app_manager.AppManager.get_instance()
+manager.load_apps([entry])
+manager.instantiate_apps(**manager.create_contexts())
+here = os.path.dirname(os.path.abspath(entry)) + os.sep
+methods = set(n for n in dir(app_manager.RyuApp)
+              if not n.startswith("__") and callable(getattr(app_manager.RyuApp, n)))
+mine = [(name, app) for name, app in sorted(manager.applications.items())
+        if (getattr(sys.modules.get(type(app).__module__), "__file__", "") or "")
+        .startswith(here)]
+replaced = sorted("%s.%s" % (name, n) for name, app in mine for n in vars(app) if n in methods)
+manager.close()
+if not mine:
+    print("MERCURY-BOOT none: no app class in %s was started" % entry)
+    sys.exit(4)
+if replaced:
+    print("MERCURY-BOOT replaced: attributes replacing a RyuApp method: " + ", ".join(replaced))
+    sys.exit(3)
+print("MERCURY-BOOT started: " + ", ".join(name for name, _app in mine))
+"""
+#: The app's entry file: a module name and `.py`, in the folder's top level, as the apply
+#: script lays out `/opt/ryu-apps/<name>/<version>/<name>.py`.
+ENTRY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\.py$")
+_BOOT_LINE = re.compile(r"^MERCURY-BOOT (?P<state>[a-z]+): (?P<words>.*)$", re.M)
+
+
+def boot_command(folder: str, python: str, entry: str, name: str) -> list:
+    """The `docker run` argv starting *entry* (a file in *folder*) as ryu-manager would
+    (`BOOT_SCRIPT`), in a container named *name*, held to the tests' own conditions."""
+    return _container(folder, python, name) + ["-B", "-c", BOOT_SCRIPT, f"{APP_MOUNT}/{entry}"]
 
 
 def _text(value) -> str:
@@ -243,7 +328,7 @@ def _hash(folder: str):
 def _answer(python, sha, command, **fields) -> dict:
     out = {"ok": False, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
            "python": python, "python_seen": "", "seconds": None, "content_sha256": sha,
-           "output": "",
+           "output": "", "started": None, "start_words": "",
            "error": "", "command": list(command)}
     out.update(fields)
     if not out["ok"]:
@@ -256,10 +341,63 @@ def _docker_error(said, what: str) -> str:
     return f"docker could not {what} (exit {said.returncode}): {text[-800:] or 'it said nothing'}"
 
 
-def run(folder, python, *, tests, timeout_s, runner=None) -> dict:
+def _kill(name: str, runner) -> str:
+    """How `docker kill` of container *name* went, in words."""
+    try:
+        killed = runner(["docker", "kill", name], DOCKER_BOUND_S)
+        return ("killed" if killed.returncode == 0 else
+                f"not killed: `docker kill {name}` exited {killed.returncode}, "
+                f"{_mask(_text(killed.stderr).strip())[-300:]}")
+    except (OSError, subprocess.TimeoutExpired) as kill_exc:
+        return f"not killed: `docker kill {name}` raised {kill_exc}"
+
+
+def _boot(folder: str, python: str, entry: str, runner, timeout_s) -> dict:
+    """*entry* started as ryu-manager starts it (`BOOT_SCRIPT`), bounded by *timeout_s*:
+    ``{"started": bool, "start_words", "output", "seconds", "command"}``; *start_words* is the
+    script's own last line, or what stopped it (the exception's line), or why it did not run."""
+    name = f"mercury-appboot-{secrets.token_hex(6)}"
+    command = boot_command(folder, python, entry, name)
+    out = {"started": False, "start_words": "", "output": "", "seconds": None,
+           "command": command}
+    try:
+        began = time.monotonic()
+        said = runner(command, timeout_s)
+        out["seconds"] = round(time.monotonic() - began, 2)
+    except subprocess.TimeoutExpired as exc:
+        out["output"] = _mask(_text(exc.stdout) + _text(exc.stderr))[-OUTPUT_TAIL:]
+        out["start_words"] = (f"its start passed the bound of {timeout_s:g} s: container "
+                              f"{name} {_kill(name, runner)}")
+        return out
+    except OSError as exc:
+        out["start_words"] = f"docker could not be started: {exc}"
+        return out
+    stdout, stderr = _text(said.stdout), _text(said.stderr)
+    out["output"] = _mask(stdout + (("\n" + stderr) if stderr.strip() else ""))[-OUTPUT_TAIL:]
+    if said.returncode in (125, 126, 127):
+        out["start_words"] = _docker_error(said, f"run the container of {image(python)}")
+        return out
+    lines = _BOOT_LINE.findall(stdout)
+    if said.returncode == 0 and lines and lines[-1][0] == "started":
+        out.update(started=True, start_words=_mask(lines[-1][1]))
+        return out
+    if lines:
+        out["start_words"] = _mask(lines[-1][1])
+    else:
+        said_last = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
+        out["start_words"] = (_mask(said_last[-1])[-300:] if said_last else
+                              f"python exited {said.returncode} and said nothing")
+    return out
+
+
+def run(folder, python, *, tests, timeout_s, runner=None, boot="") -> dict:
     """Run exactly *tests* (the manifest's list, relative to *folder*) from the staged *folder*
     on the controller Python *python* (major.minor) in a fresh container, bounded by
-    *timeout_s* seconds; the answer is in the module's docstring."""
+    *timeout_s* seconds; the answer is in the module's docstring. *boot*, the app's entry file
+    (``<name>.py``): once the tests pass, Mercury's own step starts it as ryu-manager would
+    (`BOOT_SCRIPT`, C3926), in a second container bounded the same, and the run is ok only
+    when it started (*started* True, *start_words* naming what started); unasked, *started* is
+    None."""
     runner = runner or default_runner
     python = str(python or "")
     if not VERSION.match(python):
@@ -273,6 +411,11 @@ def run(folder, python, *, tests, timeout_s, runner=None) -> dict:
                                              "cannot take in a path")
     tests = list(tests or [])
     why = _tests_problem(folder, tests)
+    boot = str(boot or "")
+    if not why and boot and not ENTRY.match(boot):
+        why = f"the app's entry file is a file name such as app.py, not {boot!r}"
+    elif not why and boot and not os.path.isfile(os.path.join(folder, boot)):
+        why = f"the app's entry file {boot} is not in {folder}"
     if why:
         return _answer(python, "", [], error=why)
     sha, why = _hash(folder)
@@ -310,13 +453,7 @@ def run(folder, python, *, tests, timeout_s, runner=None) -> dict:
         seconds = round(time.monotonic() - started, 2)
     except subprocess.TimeoutExpired as exc:
         partial = _text(exc.stdout) + _text(exc.stderr)
-        try:
-            killed = runner(["docker", "kill", name], DOCKER_BOUND_S)
-            how = ("killed" if killed.returncode == 0 else
-                   f"not killed: `docker kill {name}` exited {killed.returncode}, "
-                   f"{_mask(_text(killed.stderr).strip())[-300:]}")
-        except (OSError, subprocess.TimeoutExpired) as kill_exc:
-            how = f"not killed: `docker kill {name}` raised {kill_exc}"
+        how = _kill(name, runner)
         return _answer(python, sha, command, output=_mask(partial)[-OUTPUT_TAIL:], error=(
             f"the test run passed its bound of {timeout_s:g} s: container {name} {how}"))
     except FileNotFoundError:
@@ -359,6 +496,14 @@ def run(folder, python, *, tests, timeout_s, runner=None) -> dict:
     elif said.returncode != 0 or counts["failed"] or counts["errors"]:
         error = (f"pytest exited {said.returncode}: {counts['failed']} failed, "
                  f"{counts['errors']} errors, {counts['passed']} passed")
-    else:
+    elif not boot:
         return _answer(python, sha, command, ok=True, **fields)
+    else:
+        start = _boot(folder, python, boot, runner, timeout_s)
+        fields.update(started=start["started"], start_words=start["start_words"])
+        if start["started"]:
+            return _answer(python, sha, command, ok=True, **fields)
+        fields["output"] = start["output"] or output
+        error = (f"its {counts['passed']} tests passed, and it did not start as ryu-manager "
+                 f"starts it: {start['start_words']}")
     return _answer(python, sha, command, error=error, **fields)

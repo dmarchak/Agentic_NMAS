@@ -103,6 +103,28 @@ class TestEveryStoreCreatesItsFileOwnerOnly:
         assert _mode(data_dir / "user_settings.json") == 0o600
 
 
+    def test_the_pipeline_s_run_audit(self, data_dir):
+        """C1326: the per-run audit was written in place with the umask's mode."""
+        import types
+
+        from modules import pipeline
+
+        old = os.umask(0o022)
+        try:
+            ctx = types.SimpleNamespace(
+                device_ips=[], pre_snapshots={}, post_snapshots={}, verify_result={},
+                config_id="c1326", started_at=0, config_type="t", selected_devices=[],
+                stages_completed=[], stages_failed=[], final_status="ok", error="",
+                rollback_performed=False, ci_passed=True, intended_config={},
+                push_results={}, diff_summary={})
+            pipeline._stage_audit_log(ctx)
+        finally:
+            os.umask(old)
+        path = data_dir / "pipeline_audit" / "c1326.json"
+        assert _mode(path) == 0o600
+        assert json.loads(path.read_text())["config_id"] == "c1326"
+        assert [p.name for p in path.parent.iterdir()] == ["c1326.json"], "no temp left"
+
     def test_the_mode_is_applied_before_the_write(self, tmp_path):
         """Creating 0644 and chmod-ing after leaves a window in which the
         secret is on disk and world-readable -- the defect in miniature."""
