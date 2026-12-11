@@ -2,7 +2,11 @@
 
 ## The session of 2026-12-10 16:42 UTC to 2026-12-11 09:30 UTC: read this first
 
-- **CRITICAL, read on the host at 07:5x UTC:** none, on any network. C4484's false s1 row has
+- **CRITICAL, read on the host at 09:00 UTC:** none, on any network. Default holds 3
+  warnings and one of Mercury's own: AI troubleshooting at 405% of its estimate, s1 (10
+  times) and s2 (24 times) raising alerts Mercury has not classified, mutation-nightly #124
+  (C4481); #2585's CI warning and s1's "matches intent" row have cleared. **Read at 07:5x
+  UTC:** none either. C4484's false s1 row has
   cleared. Default holds 4 warnings and one of Mercury's own: background AI troubleshooting at
   405% of its estimate; s1 (9 times since 12-10 16:03 UTC) and s2 (22 times since 16:41)
   raising alerts Mercury has not classified; s1 "something is wrong, and its configuration
@@ -39,13 +43,14 @@
     C2820), C2408 closed as measured (the Self-healing tab's Auto preview draws in 0.13 to
     0.21 s at every width, against its 10 s wait), and C2226 and C1937 merged into C2229's
     flake log (one failure each, none since in six weeks).
-- **GitHub CI:** green through 81e6b43f (#2586); #2573's red (5916422f) was fixed forward by
+- **GitHub CI:** green through 76c466ed (#2589, read 09:00 UTC); #2573's red (5916422f) was fixed forward by
   844c74b4. #2585 (8c49d940) failed once in browser2 on
   `test_show_commands.py::test_boards_c2_and_f_in_a_real_browser_stay_inside_their_cards[f-1366]`
   ("assert 0 >= 3", no cells drawn; 12 of 12 locally, its first failure, logged in C2229); its
   rerun passed (attempt 2, green). The host's "GitHub's CI failed 8c49d9405f" warning,
-  read at 08:3x UTC, clears on its 15-minute read of that green. Check #2587 (40549798),
-  #2588 (1e744d6c) and the last commit's run first.
+  read at 08:3x UTC, had cleared by 09:00 UTC. Check #2590 (c50db0cc), #2591 (77b26f5c) and
+  the last commit's run first; every commit after 8c49d940 is docs only, so the host runs
+  8c49d940 and nothing waits to deploy.
 - **A CRITICAL came and went:** "Critical syslog received is alerting on s2" was held on
   Default from 08:32:50 UTC and gone by the next read at 08:3x UTC; not investigated further
   in the session's last hour (its alert history is under Monitoring › Alerts).
