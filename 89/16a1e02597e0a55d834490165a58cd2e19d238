@@ -1,0 +1,85 @@
+{
+ "at": "2026-12-11T00:19:24Z",
+ "base": "8fb2be8e019b71cc927f3b7c582a155b7039ab3c",
+ "gate": "8fb2be8e019b71cc927f3b7c582a155b7039ab3c",
+ "host": "workstation",
+ "python": "3.12.3",
+ "schema": 1,
+ "scope": "full",
+ "sha": "8916a1e02597e0a55d834490165a58cd2e19d238",
+ "state": "passed",
+ "steps": [
+  {
+   "name": "the staged tree, as staged",
+   "number": "1",
+   "result": "staged; nothing staged by the gate"
+  },
+  {
+   "name": "the stage guard",
+   "number": "2",
+   "result": "passed"
+  },
+  {
+   "name": "the snapshot",
+   "number": "2b",
+   "result": "tree b6f7c6e6faad3aa0305748f1eb230fb25e1d8362 of 8fb2be8e019b71cc927f3b7c582a155b7039ab3c"
+  },
+  {
+   "name": "CI's interpreter holds what CI installs",
+   "number": "3",
+   "result": "it does"
+  },
+  {
+   "name": "the suite",
+   "number": "4",
+   "result": "browser1: 2350 passed in 312.00s (0:05:11); browser2: 3093 passed, 84 skipped in 275.35s (0:04:35); browser3: 2797 passed in 304.20s (0:05:04); a: 2927 passed in 328.23s (0:05:28); b: 3564 passed in 311.90s (0:05:11); c: 3737 passed in 348.54s (0:05:48); d: 5130 passed in 387.22s (0:06:27); e: 4107 passed in 348.36s (0:05:48); f: 3915 passed in 322.61s (0:05:22); g: 3334 passed in 265.21s (0:04:25)"
+  },
+  {
+   "name": "the tests of root's real files",
+   "number": "4c",
+   "result": "3 passed, 155 deselected in 2.15s"
+  },
+  {
+   "name": "every skip declared",
+   "number": "4d",
+   "result": "nmas-skip-check: 84 skip(s) in 11 file(s), 0 undeclared for gate"
+  },
+  {
+   "name": "the coverage ratchet",
+   "number": "4b",
+   "result": "holds"
+  },
+  {
+   "name": "the browser tests, unconfined",
+   "number": "5",
+   "result": "433 passed in 403.91s (0:06:43)"
+  },
+  {
+   "name": "the container harness on Python 3.5",
+   "number": "4e",
+   "result": "passed in 47 s: nmas-harness: Ryu checks: a copy of switch_quirks holding the 1.0.0 fault failed its boot check (pytest exited 1: 1 failed, 0 errors, 0 passed)"
+  },
+  {
+   "name": "the container harness on Python 3.9",
+   "number": "4e",
+   "result": "passed in 48 s: nmas-harness: Ryu checks: a copy of switch_quirks holding the 1.0.0 fault failed its boot check (pytest exited 1: 1 failed, 0 errors, 0 passed)"
+  },
+  {
+   "name": "the message",
+   "number": "6",
+   "result": "its first line starts with --expect"
+  },
+  {
+   "name": "commit, judged by the parent commit's hooks",
+   "number": "7",
+   "result": "committed 8916a1e02597e0a55d834490165a58cd2e19d238"
+  },
+  {
+   "name": "push",
+   "number": "8",
+   "result": "pushed 8916a1e02597e0a55d834490165a58cd2e19d238"
+  }
+ ],
+ "tree": "b6f7c6e6faad3aa0305748f1eb230fb25e1d8362",
+ "workers": 2
+}
