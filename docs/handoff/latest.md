@@ -14,7 +14,7 @@
   next pushed commit again (C2339, e95dc2bd, installed and walked as root on the host). **Its
   first full run is a verified person's press: yours.**
 - **The register review (the second ask):** 123 rows closed or merged, 217 corrected; 2026
-  open became 1901. **Then findings worked (the third ask): 1813 open now (A 5, B 340,
+  open became 1901. **Then findings worked (the third ask): 1812 open now (A 5, B 339,
   UNKNOWN 167, C 1301).**
 - **Commits, each gated (14 steps, full scope) and pushed; every product commit deployed with
   SMOKE OK.** In order (details in the session's report):
@@ -32,9 +32,14 @@
   - da4b7c38 and 8c49d940 (the host runs 8c49d940, deployed 08:15 UTC): C2241 closed: GitHub, or a network's own remote, not answering is
     a line under What was checked, never a Needs attention row; an error either answered
     with stays its row.
+  - 40549798: C1765 closed as measured (the test order it measured to fail passes; the store
+    is put back after every test).
 - **GitHub CI:** green through da4b7c38 (#2584); #2573's red (5916422f) was fixed forward by
-  844c74b4. Check the runs for 8c49d940 (#2585, running at 08:2x UTC) and the handoff commit
-  first.
+  844c74b4. #2585 (8c49d940) failed once in browser2 on
+  `test_show_commands.py::test_boards_c2_and_f_in_a_real_browser_stay_inside_their_cards[f-1366]`
+  ("assert 0 >= 3", no cells drawn; 12 of 12 locally, its first failure, logged in C2229); the
+  failed job was rerun. Check #2585's rerun, #2586 (81e6b43f), #2587 (40549798) and the
+  handoff commit first.
 - **Waiting on the operator (docs/handoff/OPERATOR.md):** repo-history-read (C1458, C977 and
   C2916 need a read of a repository's history that the agent's hook refuses by name;
   recommended: an `nmas-config-read --log` mode), c3006-gate-local-files and
