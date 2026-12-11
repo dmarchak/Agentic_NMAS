@@ -1,6 +1,54 @@
-# Handoff: CI's order reds closed, the blast radius over IPv6, the host restarted (2026-12-09, 09:30 UTC)
+# Handoff: Update offered again, the register reviewed, findings worked (2026-12-11, 09:30 UTC)
 
-## The session of 2026-12-08 09:3x UTC to 2026-12-09 09:30 UTC: read this first
+## The session of 2026-12-10 16:42 UTC to 2026-12-11 09:30 UTC: read this first
+
+- **CRITICAL, read on the host at 07:5x UTC:** none, on any network. C4484's false s1 row has
+  cleared. Default holds 4 warnings and one of Mercury's own: background AI troubleshooting at
+  405% of its estimate; s1 (9 times since 12-10 16:03 UTC) and s2 (22 times since 16:41)
+  raising alerts Mercury has not classified; s1 "something is wrong, and its configuration
+  matches intent" (since 07:44 UTC); mutation-nightly #124 (C4481).
+- **Scheduled failures:** only mutation-nightly #124, already C4481; no new row.
+- **The deploy fix (the operator's first ask):** the in-app Update was held by design until
+  the root-owned updater ran the terminal deploy's gates. It now runs both (the SDN-loop
+  refusal and the page smoke with its rollback) as the service user, and Update offers the
+  next pushed commit again (C2339, e95dc2bd, installed and walked as root on the host). **Its
+  first full run is a verified person's press: yours.**
+- **The register review (the second ask):** 123 rows closed or merged, 217 corrected; 2026
+  open became 1901. **Then findings worked (the third ask): 1813 open now (A 5, B 340,
+  UNKNOWN 167, C 1301).**
+- **Commits, each gated (14 steps, full scope) and pushed; every product commit deployed with
+  SMOKE OK.** In order (details in the session's report):
+  - e95dc2bd (C2339, the Update button), e718f948 (the register review), 5916422f, 844c74b4
+    (C2782, C2101, C1962, C2849, C2103), f7221ee0 (C3915 and ten more), 8fb2be8e (C3085,
+    C3080), 8916a1e0 (Lab 9's three Ryu apps: C3925, C3929, C3938, C3936), 7b74d1eb
+    (C3926 and seven more), 3d3292b8 (C4274, C2564, C2521, C3060, C2055, C3231), 5317f64e
+    (C1705 and eight more), 5e18796d (C3145 and six more; its updater host step run),
+    c03d1ec7 (C1811).
+  - 476ee330: C1759 (a long diff line no longer widens History), C2100 (persist and rotation
+    record inside their holds), C2188 (a stopped stream's onset is when it stopped), C1581
+    (the heartbeat page writes exactly the ticks it shows, named at the confirm), C2028 (a
+    standing Needs attention row keeps when it began), C3547, C3105, C2222, C2060, C4517
+    closed; C1993 and C2916 narrowed.
+  - da4b7c38 and 8c49d940 (the host runs 8c49d940, deployed 08:15 UTC): C2241 closed: GitHub, or a network's own remote, not answering is
+    a line under What was checked, never a Needs attention row; an error either answered
+    with stays its row.
+- **GitHub CI:** green through da4b7c38 (#2584); #2573's red (5916422f) was fixed forward by
+  844c74b4. Check the runs for 8c49d940 (#2585, running at 08:2x UTC) and the handoff commit
+  first.
+- **Waiting on the operator (docs/handoff/OPERATOR.md):** repo-history-read (C1458, C977 and
+  C2916 need a read of a repository's history that the agent's hook refuses by name;
+  recommended: an `nmas-config-read --log` mode), c3006-gate-local-files and
+  c2516-local-ci-refs (each changes a protected guard: your words in `Approved-By:`), and the
+  rest of the queue. Still yours from before: the 59 pending package upgrades, C2518's second
+  layer, C3424's third fix, C4026's CLAUDE.md lines, the Lab 9 apps not on the kit, C3060's
+  kit fix, the kit's OOB address note (C2564), the device dashboard import (C2125), C4516's
+  device measurement, a waiting proposal for C2499. Heal mode reads auto on Default and off on
+  SDN lab (state only).
+- **Uncommitted, by design:** scripts/nmas-gate, tests/test_nmas_gate.py, scripts/nmas-worktree
+  and docs/TESTING.md's test_nmas_gate.py row (C3006), scripts/nmas-local-ci and
+  tests/test_local_ci.py (C2516): protected guards, waiting on your words.
+
+## The session of 2026-12-08 09:3x UTC to 2026-12-09 09:30 UTC
 
 - **CRITICAL, read on the host at 08:30 UTC:** one danger row, C4484's false one ("The last
   restore intent to s1: done, and its verify did not pass", since 2026-12-07 02:21 UTC). Its
