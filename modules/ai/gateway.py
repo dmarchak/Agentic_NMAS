@@ -1436,7 +1436,8 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
             out = refuse(exc.kind, provider_limit.said(hold)["words"], attempts=exc.attempts,
                          ratelimit=exc.headers, **_limit_fields(hold))
         except anthropic_adapter.AdapterError as exc:
-            out = refuse(exc.kind, str(exc), attempts=exc.attempts, ratelimit=exc.headers)
+            out = refuse(exc.kind, str(exc), attempts=exc.attempts, ratelimit=exc.headers,
+                         **_retried(exc))
         else:
             out = _received(row, reply, model, max_tokens, schema_model)
             # The provider answered, so its workspace limit (if one was held from before this
@@ -1470,6 +1471,16 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
         else:
             reservations.hold_unrecorded(row["id"], [reservations.late_row(
                 row, verdict=counted[0], cost_usd=counted[1])], ttl)
+
+
+def _retried(source) -> dict:
+    """C1987: the adapter's retries before this answer or error (``[{"why", "wait_s"}]``), and
+    whether one of them resent a request the provider may have taken (a read timeout), so the
+    call may be billed twice; nothing when the first attempt was the last."""
+    retries = list(getattr(source, "retries", None) or [])
+    if not retries:
+        return {}
+    return {"retries": retries, "may_bill_twice": bool(getattr(source, "may_bill_twice", False))}
 
 
 def _broken(row, exc, model, prompt_usd, rate, state) -> dict:
@@ -1512,7 +1523,7 @@ def _broken(row, exc, model, prompt_usd, rate, state) -> dict:
            f"{_usd(cost)} recorded; nothing of the answer was parsed)")
     extra = {"partial": True, "partial_reason": kind, "cost_usd": round(cost, 6),
              "cost_estimated": estimated, "tokens": tokens, "stream": stream,
-             "attempts": exc.attempts, "ratelimit": exc.headers}
+             "attempts": exc.attempts, "ratelimit": exc.headers, **_retried(exc)}
     if stopped:
         extra["cap_kind"] = stopped.get("cap_kind")
         extra["stopped_at"] = {k: stopped.get(k) for k in ("name", "cap", "remaining",
@@ -1570,7 +1581,7 @@ def _received(row, reply, model, max_tokens, schema_model, batch: bool = False) 
     text = _text_of(reply.body)
     sent = dict(row, cost_usd=cost, price=charged, tokens=tokens, **extra,
                 latency_s=round(reply.latency_s, 3),
-                attempts=reply.attempts, ratelimit=reply.headers,
+                attempts=reply.attempts, ratelimit=reply.headers, **_retried(reply),
                 stop_reason=reply.body.get("stop_reason", ""),
                 response=redact.redact_egress(text),
                 **({"stream": dict(reply.stream)} if getattr(reply, "stream", None) else {}))

@@ -6189,3 +6189,53 @@ UTC. The baseline: 46 passed.
 | M7 a non-object body's text not cut at 200 | killed (1 failed) | `test_a_body_that_is_not_json_is_its_first_200_characters` |
 
 **The result: 7 mutants with the canary; every one killed.**
+
+## 2026-12-11: a provider failure that processed nothing is retried, a read timeout once and said (C1987), by hand
+
+**The change.** The AI adapter's send, which reaches the provider. It retried only a 429 and a
+529. Now, as the operator ordered (2026-10-27):
+
+- A 500, 502, 503 or 504 is retried the way a 429 is (`RETRIED_STATUSES`), with the same
+  `MAX_RETRIES`, `retry-after` and 20 s ceiling.
+- A connection error, a connect timeout among them, is retried, waiting 1 s and then 2 s.
+- A read timeout is sent once more at most (`READ_TIMEOUT_RETRIES`), since the provider may
+  have taken the request.
+- Every reply and every error carries its `retries`, and `may_bill_twice` when a request was
+  sent again after a read timeout. The gateway writes both into the call's record (`_retried`)
+  for an answer, a refusal and a broken stream.
+- `send_bound_s` is unchanged: it was always `MAX_RETRIES + 1` attempts.
+
+**The method.** Each mutant was one exact replacement, counted to occur once
+(`c1987_hand.py`). All ran in one `scripts/nmas-control` throwaway worktree, the working tree
+untouched. Each file was put back from its copy and compared byte for byte before the next
+mutant. tests/test_anthropic_adapter.py and tests/test_ai_gateway.py (121 tests) ran in CI's
+interpreter, 2026-12-11 ~17:3x UTC. The baseline: 121 passed.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: `send` raises first | killed (51 failed) | `test_one_request_carries_the_body_its_three_headers_and_the_timeout` and more |
+| M1 only 429 and 529 retried | killed (8 failed) | `test_a_provider_failure_that_processed_nothing_is_retried_as_a_429_is[500]`, `[502]`, `[503]` and more |
+| M2 504 left out | killed (1 failed) | `…retried_as_a_429_is[504]` |
+| M3 two read timeouts retried | killed (2 failed) | `test_a_second_read_timeout_is_not_sent_again`, `test_no_answer_and_no_route_say_which[...]` |
+| M4 no read timeout retried | killed (6 failed) | `test_a_read_timeout_is_sent_once_more_and_says_it_may_be_billed_twice` and more |
+| M5 the read-timeout limit not asked | killed (2 failed) | `test_a_second_read_timeout_is_not_sent_again` and more |
+| M6 a connect timeout said to bill twice | killed (1 failed) | `test_a_connection_error_is_retried_and_bills_nothing_twice[...ConnectTimeout]` |
+| M7 a connection error not retried | killed (3 failed) | `…bills_nothing_twice[...ConnectionError]` and more |
+| M8 a read timeout's resend not said | killed (5 failed) | `test_a_read_timeout_is_sent_once_more_and_says_it_may_be_billed_twice` and more |
+| M9 an error's wait fixed at 1 s | killed (2 failed) | `test_a_connection_error_is_retried_and_bills_nothing_twice[...]` |
+| M10 an error says "may bill twice" for any read timeout, resent or not | killed (1 failed) | `test_a_read_timeout_never_resent_bills_nothing_twice` |
+| M11 a reply never says it may bill twice | killed (2 failed) | the adapter's and the gateway's read-timeout tests |
+| M12 a reply drops its retries | killed (8 failed) | `…retried_as_a_429_is[...]` and more |
+| M13 an error drops its retries | killed (6 failed) | `test_a_503_waits_what_retry_after_says_and_its_last_says_its_attempts` and more |
+| M14 a 5xx raised as an overload | killed (2 failed) | the 503 test, `test_a_failure_after_retries_says_them_and_a_first_answer_says_none` |
+| M15 a status retry not kept | killed (8 failed) | `…retried_as_a_429_is[...]` and more |
+| M16 the last failure never says its attempts | killed (4 failed) | `test_no_answer_and_no_route_say_which[...]` |
+| M17 a workspace limit drops its retries | killed (1 failed) | `test_a_workspace_limit_and_a_broken_stream_after_a_retry_carry_the_retries` |
+| M18 a broken stream drops its retries | killed (2 failed) | the same, `test_a_broken_stream_after_a_retry_says_the_retry_in_its_record` |
+| M19 the record says retries on a first answer | killed (1 failed) | `test_a_failure_after_retries_says_them_and_a_first_answer_says_none` |
+| M20 the record always says it may bill twice | killed (1 failed) | the same |
+| M21 a refusal's record drops its retries | killed (1 failed) | the same |
+| M22 an answer's record drops its retries | killed (1 failed) | `test_a_retried_answer_says_its_retries_and_may_be_billed_twice_in_its_record` |
+| M23 a broken stream's record drops its retries | killed (1 failed) | `test_a_broken_stream_after_a_retry_says_the_retry_in_its_record` |
+
+**The result: 23 mutants with the canary; every one killed.**

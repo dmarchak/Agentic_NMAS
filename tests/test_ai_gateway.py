@@ -109,12 +109,13 @@ def test_a_wait_over_the_bound_is_raised_not_slept():
      A.KeyRefused),
     (_Resp(403, {"error": {"type": "permission_error", "message": "no"}}), A.KeyRefused),
     (_Resp(400, {"error": {"type": "invalid_request_error", "message": "bad"}}), A.BadRequest),
-    (_Resp(500, {"error": {"type": "api_error", "message": "oops"}}), A.ProviderDown),
+    # C1987: a 500, 502, 503 and 504, a timeout and a connection error are retried
+    # (tests/test_anthropic_adapter.py); a 501 and a request that cannot be made are not.
+    (_Resp(501, {"error": {"type": "api_error", "message": "oops"}}), A.ProviderDown),
     # A 200 that is no stream (an HTML page from a proxy) is a broken stream (7b0bb884: every
     # send is streamed, `_read_stream`), never parsed and never retried.
     (_Resp(200, None, text="<html>"), A.StreamFailed),
-    (requests.Timeout("t"), A.ProviderDown),
-    (requests.ConnectionError("c"), A.ProviderDown),
+    (requests.exceptions.InvalidURL("u"), A.ProviderDown),
 ])
 def test_every_other_failure_is_its_own_kind_and_never_retried(item, cls):
     s = _Session(item)
@@ -534,6 +535,58 @@ def test_a_provider_failure_is_recorded_by_its_kind(world):
                           actor="operator@example.com",
                           trigger=triggers.person("operator@example.com"), send=down, today="2026-10-25")
     assert got["error"] == "overloaded" and _rows()[0]["attempts"] == 3
+
+
+def _through_the_adapter(*responses):
+    """The gateway's send through the real adapter over a fake session (C1987)."""
+    def send(body, key):
+        return A.send(body, key, session=_Session(*responses), sleep=lambda s: None)
+    return send
+
+
+def test_a_retried_answer_says_its_retries_and_may_be_billed_twice_in_its_record(world):
+    with pressed_by("operator@example.com"):
+        got = gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
+                          actor="operator@example.com",
+                          trigger=triggers.person("operator@example.com"),
+                          send=_through_the_adapter(requests.ReadTimeout("r"),
+                                                    _Resp(200, OK_BODY)),
+                          today="2026-10-25")
+    row = _rows()[0]
+    assert got["ok"] is True and row["attempts"] == 2
+    assert row["retries"] == [{"why": "ReadTimeout", "wait_s": 1.0, "may_bill_twice": True}]
+    assert row["may_bill_twice"] is True
+
+
+def test_a_failure_after_retries_says_them_and_a_first_answer_says_none(world):
+    with pressed_by("operator@example.com"):
+        got = gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
+                          actor="operator@example.com",
+                          trigger=triggers.person("operator@example.com"),
+                          send=_through_the_adapter(*[_Resp(503, {"error": {
+                              "type": "api_error", "message": "down"}})] * 3),
+                          today="2026-10-25")
+    row = _rows()[0]
+    assert got["error"] == "provider_down" and row["attempts"] == 3
+    assert [r["why"] for r in row["retries"]] == ["HTTP 503", "HTTP 503"]
+    assert row["may_bill_twice"] is False
+    world.answer = OK_BODY
+    assert _ask(world)["ok"] is True
+    assert "retries" not in _rows()[0] and "may_bill_twice" not in _rows()[0]
+
+
+def test_a_broken_stream_after_a_retry_says_the_retry_in_its_record(world):
+    with pressed_by("operator@example.com"):
+        got = gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
+                          actor="operator@example.com",
+                          trigger=triggers.person("operator@example.com"),
+                          send=_through_the_adapter(requests.ReadTimeout("r"),
+                                                    _Resp(200, None, text="<html>")),
+                          today="2026-10-25")
+    row = _rows()[0]
+    assert got["ok"] is False and row["partial"] is True and row["attempts"] == 2
+    assert row["retries"] == [{"why": "ReadTimeout", "wait_s": 1.0, "may_bill_twice": True}]
+    assert row["may_bill_twice"] is True
 
 
 def test_the_connection_check_wants_its_own_word_back(world):

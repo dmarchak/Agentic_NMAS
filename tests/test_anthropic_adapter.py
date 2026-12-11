@@ -61,7 +61,7 @@ def test_no_key_refuses_in_its_words():
 @pytest.mark.parametrize("status,cls", [(401, A.KeyRefused), (403, A.KeyRefused),
                                         (400, A.BadRequest), (404, A.BadRequest),
                                         (413, A.BadRequest), (405, A.ProviderDown),
-                                        (414, A.ProviderDown), (500, A.ProviderDown)])
+                                        (414, A.ProviderDown), (501, A.ProviderDown)])
 def test_each_refusal_is_its_kind_with_its_words_status_attempts_and_headers(status, cls):
     got = _raised(_err(status, "some_error", "it said why"))
     assert type(got) is cls, (status, type(got))
@@ -83,13 +83,107 @@ def test_a_200_that_is_not_json_is_the_provider_down_with_its_fields():
     assert (got.partial, got.output_began, got.usage) == (False, False, {})
 
 
-@pytest.mark.parametrize("exc,words", [
-    (requests.Timeout("t"), "no answer within 60 s (Timeout)"),
-    (requests.ConnectionError("c"), f"could not reach {A.URL} (ConnectionError)"),
+@pytest.mark.parametrize("exc,words,attempts", [
+    # C1987: a read timeout is sent once more at most, a connection error up to MAX_RETRIES.
+    (requests.Timeout("t"), "no answer within 60 s (Timeout) after 2 attempts", 2),
+    (requests.ConnectionError("c"),
+     f"could not reach {A.URL} (ConnectionError) after 3 attempts", 3),
+    (requests.ConnectTimeout("c"), "could not connect within 5 s (ConnectTimeout) after 3 "
+                                   "attempts", 3),
 ])
-def test_no_answer_and_no_route_say_which(exc, words):
-    got = _raised(exc)
-    assert type(got) is A.ProviderDown and str(got) == words and got.attempts == 1
+def test_no_answer_and_no_route_say_which(exc, words, attempts):
+    got = _raised(*[exc] * attempts, sleep=lambda s: None)
+    assert type(got) is A.ProviderDown and str(got) == words and got.attempts == attempts
+
+
+def test_a_request_that_cannot_be_made_is_never_retried():
+    got = _raised(requests.exceptions.InvalidURL("u"))
+    assert type(got) is A.ProviderDown and got.attempts == 1 and got.retries == []
+    assert str(got) == f"could not reach {A.URL} (InvalidURL)"
+
+
+# ---------------------------------------------------------------------------- C1987's retries
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+def test_a_provider_failure_that_processed_nothing_is_retried_as_a_429_is(status):
+    slept = []
+    s = _Session(_err(status), _Resp(200, OK_BODY, {}))
+    reply = A.send(BODY, KEY, session=s, sleep=slept.append)
+    assert (reply.attempts, slept, len(s.sent)) == (2, [1.0], 2)
+    assert reply.retries == [{"why": f"HTTP {status}", "wait_s": 1.0}]
+    assert reply.may_bill_twice is False
+
+
+def test_a_503_waits_what_retry_after_says_and_its_last_says_its_attempts():
+    slept = []
+    A.send(BODY, KEY, session=_Session(_err(503, headers={"retry-after": "3"}),
+                                       _Resp(200, OK_BODY, {})), sleep=slept.append)
+    assert slept == [3.0]
+    got = _raised(*[_err(503, "api_error", "down")] * 3, sleep=lambda s: None)
+    assert type(got) is A.ProviderDown
+    assert str(got) == "HTTP 503 after 3 attempts: api_error: down"
+    assert (got.status, got.attempts) == (503, 3)
+    assert got.retries == [{"why": "HTTP 503", "wait_s": 1.0}, {"why": "HTTP 503", "wait_s": 2.0}]
+    over = _raised(_err(502, headers={"retry-after": "21"}))
+    assert type(over) is A.ProviderDown and "asks for 21 s, over the 20 s" in str(over)
+
+
+@pytest.mark.parametrize("exc,why", [(requests.ConnectionError("c"), "ConnectionError"),
+                                     (requests.ConnectTimeout("c"), "ConnectTimeout")])
+def test_a_connection_error_is_retried_and_bills_nothing_twice(exc, why):
+    slept = []
+    reply = A.send(BODY, KEY, session=_Session(exc, exc, _Resp(200, OK_BODY, {})),
+                   sleep=slept.append)
+    assert (reply.attempts, slept) == (3, [1.0, 2.0])
+    assert reply.retries == [{"why": why, "wait_s": 1.0}, {"why": why, "wait_s": 2.0}]
+    assert reply.may_bill_twice is False
+
+
+def test_a_read_timeout_is_sent_once_more_and_says_it_may_be_billed_twice():
+    slept = []
+    s = _Session(requests.ReadTimeout("r"), _Resp(200, OK_BODY, {}))
+    reply = A.send(BODY, KEY, session=s, sleep=slept.append)
+    assert (reply.attempts, slept, len(s.sent)) == (2, [1.0], 2)
+    assert reply.retries == [{"why": "ReadTimeout", "wait_s": 1.0, "may_bill_twice": True}]
+    assert reply.may_bill_twice is True
+
+
+def test_a_second_read_timeout_is_not_sent_again():
+    s = _Session(requests.ReadTimeout("r"), requests.ReadTimeout("r"), _Resp(200, OK_BODY, {}))
+    with pytest.raises(A.ProviderDown) as got:
+        A.send(BODY, KEY, session=s, sleep=lambda w: None)
+    assert len(s.sent) == 2 and got.value.attempts == 2
+    assert str(got.value) == "no answer within 60 s (ReadTimeout) after 2 attempts"
+    assert got.value.may_bill_twice is True
+
+
+def test_a_read_timeout_never_resent_bills_nothing_twice():
+    """The flag says a request was SENT again after a read timeout: a timeout on the last
+    attempt, resent by nobody, leaves it False."""
+    got = _raised(_err(503), _err(503), requests.ReadTimeout("r"), sleep=lambda s: None)
+    assert type(got) is A.ProviderDown and got.attempts == 3
+    assert [r["why"] for r in got.retries] == ["HTTP 503", "HTTP 503"]
+    assert got.may_bill_twice is False
+
+
+def test_a_workspace_limit_and_a_broken_stream_after_a_retry_carry_the_retries():
+    limit = _err(400, "invalid_request_error",
+                 "You have reached your specified workspace API usage limits.")
+    got = _raised(_err(503), limit, sleep=lambda s: None)
+    assert type(got) is A.WorkspaceLimit and got.attempts == 2
+    assert got.retries == [{"why": "HTTP 503", "wait_s": 1.0}]
+    broken = _raised(requests.ConnectionError("c"), _Resp(200, None, {}, text="<html>"),
+                     sleep=lambda s: None)
+    assert type(broken) is A.StreamFailed and broken.attempts == 2
+    assert broken.retries == [{"why": "ConnectionError", "wait_s": 1.0}]
+
+
+def test_an_error_after_a_retry_carries_the_retries_before_it():
+    got = _raised(requests.ReadTimeout("r"), _err(401, "authentication_error", "no"),
+                  sleep=lambda s: None)
+    assert type(got) is A.KeyRefused and got.attempts == 2
+    assert got.retries == [{"why": "ReadTimeout", "wait_s": 1.0, "may_bill_twice": True}]
+    assert got.may_bill_twice is True
 
 
 # ---------------------------------------------------------------------------- the waits
@@ -121,9 +215,11 @@ def test_the_last_retry_says_its_attempts_and_keeps_its_fields():
 
 
 @pytest.mark.parametrize("second,cls", [
-    (_err(401), A.KeyRefused), (_err(400), A.BadRequest), (_err(503), A.ProviderDown),
+    (_err(401), A.KeyRefused), (_err(400), A.BadRequest), (_err(501), A.ProviderDown),
     (_Resp(200, None, {}, text="<html>"), A.StreamFailed),  # no stream: broken (7b0bb884)
-    (requests.Timeout("t"), A.ProviderDown), (requests.ConnectionError("c"), A.ProviderDown),
+    # C1987: a timeout and a connection error are retried now (their own tests above); a
+    # request that cannot be made is not.
+    (requests.exceptions.InvalidURL("u"), A.ProviderDown),
     (_err(529, headers={"retry-after": "60"}), A.Overloaded),
 ])
 def test_an_error_after_a_retry_counts_both_attempts(second, cls):

@@ -5,9 +5,16 @@ so taking the SDK later changes one module").
 Its contract with the gateway: `send(body, api_key)` returns a `Reply` or raises one
 `AdapterError` subclass, each a kind the gateway records by name:
 
-- `RateLimited` (429) and `Overloaded` (529): retried only these, up to `MAX_RETRIES`,
-  waiting what `retry-after` says (seconds), else 1, 2, 4 s; a wait longer than
-  `MAX_WAIT_S` is not slept but raised, naming it (a person is waiting on the call);
+- `RateLimited` (429) and `Overloaded` (529), and `ProviderDown` for a 500, 502, 503 or 504
+  (`RETRIED_STATUSES`, C1987: the provider processed nothing, so a retry bills nothing twice):
+  retried up to `MAX_RETRIES` (2, so at most 3 attempts), waiting what `retry-after` says
+  (seconds), else 1 s and then 2 s; a wait longer than `MAX_WAIT_S` is not slept but raised,
+  naming it (a person is waiting on the call);
+- a connection error (nothing reached the provider) is retried the same way, waiting 1, 2 s;
+  **a read timeout** (no answer's first byte within `STREAM_IDLE_S`: the provider may have
+  taken the request) **is retried at most once**, since it may be billed twice, and the reply
+  or the error says so (``may_bill_twice``); every retry is kept in ``retries`` (why, and
+  the seconds waited), which the gateway writes into the call's record (C1987);
 - `KeyRefused` (401, 403): the key, never retried;
 - `WorkspaceLimit` (C2084): the provider's workspace has reached the usage limit its admin
   set. The provider answers HTTP 400, ``invalid_request_error``, "You have reached your
@@ -18,7 +25,9 @@ Its contract with the gateway: `send(body, api_key)` returns a `Reply` or raises
   (``YYYY-MM-DDTHH:MM:SSZ``), or None when it names none. Never retried: it is not transient,
   and no request is answered before that moment unless an admin raises the limit;
 - `BadRequest` (400, 404, 413, but the workspace's limit): the request, never retried;
-- `ProviderDown` (any other status, a connection error, a timeout): never retried here.
+- `ProviderDown` (any other status, or a request that could not be made at all): never
+  retried here; a 500, 502, 503 or 504, a connection error or a read timeout is
+  `ProviderDown` once its retries are spent.
 
 Never logs or returns the key, the request or the response body (the gateway records the
 masked request and the masked answer). The wire shape is Anthropic's reference, read
@@ -84,6 +93,12 @@ STREAM_IDLE_S = 60.0
 TIMEOUT = (5.0, STREAM_IDLE_S)
 MAX_RETRIES = 2
 MAX_WAIT_S = 20.0
+#: The statuses retried (C1987, the operator's order of 2026-10-27): the rate limit and the
+#: overload, and the provider's own failures that processed nothing.
+RETRIED_STATUSES = (429, 500, 502, 503, 504, 529)
+#: How many read timeouts are retried: one, since the provider may have taken the request and
+#: a second send may bill it twice (C1987).
+READ_TIMEOUT_RETRIES = 1
 #: The token count's endpoint and the fields its body takes (the pages read 2026-10-28, the
 #: module's docstring): every other key of a send's body is left out of the count's.
 COUNT_URL = "https://api.anthropic.com/v1/messages/count_tokens"
@@ -106,6 +121,10 @@ class AdapterError(Exception):
         self.status = status
         self.attempts = attempts
         self.headers = headers or {}
+        #: The send's retries before this error (`send`, C1987): ``[{"why", "wait_s"}]``, and
+        #: whether one of them followed a read timeout, so the call may be billed twice.
+        self.retries = []
+        self.may_bill_twice = False
 
 
 class RateLimited(AdapterError):
@@ -233,6 +252,10 @@ class Reply:
     #: What a streamed answer's stream measured (`_read_stream`): its events, its longest gap
     #: between two events and whether output began; ``{}`` for an answer read whole.
     stream: dict = field(default_factory=dict)
+    #: The send's retries before this answer (C1987): ``[{"why", "wait_s"}]``, and whether one
+    #: followed a read timeout, so the call may have been billed twice.
+    retries: list = field(default_factory=list)
+    may_bill_twice: bool = False
 
 
 def ratelimit_headers(headers) -> dict:
@@ -457,16 +480,53 @@ def send(body: dict, api_key: str, *, session=None, sleep=time.sleep, clock=time
     streamed = dict(body, stream=True)
     started = clock()
     attempt = 0
+    retries, read_timeouts = [], 0
+
+    def resent_after_a_timeout() -> bool:
+        return any(r.get("may_bill_twice") for r in retries)
+
+    def told(exc):
+        # Every error leaves with the retries before it (C1987).
+        exc.retries = list(retries)
+        exc.may_bill_twice = resent_after_a_timeout()
+        return exc
+
     while True:
         attempt += 1
         try:
             resp = http.post(URL, json=streamed, headers=headers, timeout=timeout, stream=True)
+        except requests.ConnectTimeout as exc:
+            # Never connected, so nothing was sent: retried as a connection error.
+            failed, why = (f"could not connect within {timeout[0]:.0f} s "
+                           f"({type(exc).__name__})"), type(exc).__name__
+            again, bills = attempt <= MAX_RETRIES, False
         except requests.Timeout as exc:
-            raise ProviderDown(f"no answer within {timeout[1]:.0f} s ({type(exc).__name__})",
-                               attempts=attempt)
+            # No answer's first byte in time: the provider may have taken the request, so it
+            # is sent once more at most, and said (C1987).
+            failed, why = (f"no answer within {timeout[1]:.0f} s ({type(exc).__name__})",
+                           type(exc).__name__)
+            read_timeouts += 1
+            again = attempt <= MAX_RETRIES and read_timeouts <= READ_TIMEOUT_RETRIES
+            bills = True
+        except requests.ConnectionError as exc:
+            failed, why = f"could not reach {URL} ({type(exc).__name__})", type(exc).__name__
+            again, bills = attempt <= MAX_RETRIES, False
         except requests.RequestException as exc:
-            raise ProviderDown(f"could not reach {URL} ({type(exc).__name__})",
-                               attempts=attempt)
+            raise told(ProviderDown(f"could not reach {URL} ({type(exc).__name__})",
+                                    attempts=attempt))
+        else:
+            failed = None
+        if failed is not None:
+            if not again:
+                raise told(ProviderDown(failed if attempt == 1 else
+                                        f"{failed} after {attempt} attempts",
+                                        attempts=attempt))
+            wait = float(2 ** (attempt - 1))
+            log.info("anthropic: %s, attempt %s, waiting %.1f s", why, attempt, wait)
+            retries.append(dict({"why": why, "wait_s": wait},
+                                **({"may_bill_twice": True} if bills else {})))
+            sleep(wait)
+            continue
         kept = ratelimit_headers(resp.headers)
         status = resp.status_code
         early = None
@@ -477,10 +537,12 @@ def send(body: dict, api_key: str, *, session=None, sleep=time.sleep, clock=time
                 early = exc
             except StreamFailed as exc:
                 exc.attempts, exc.headers, exc.status = attempt, kept, status
-                raise
+                raise told(exc)
             else:
                 return Reply(status=status, body=parsed, headers=kept, attempts=attempt,
-                             latency_s=clock() - started, stream=stream)
+                             latency_s=clock() - started, stream=stream,
+                             retries=list(retries),
+                             may_bill_twice=resent_after_a_timeout())
             finally:
                 close = getattr(resp, "close", None)
                 if callable(close):
@@ -492,31 +554,32 @@ def send(body: dict, api_key: str, *, session=None, sleep=time.sleep, clock=time
             words = _error_words(resp)
             limited = _limit_error(resp, status, words, attempt, kept)
             if limited is not None:
-                raise limited
-        if status in (429, 529):
+                raise told(limited)
+        if status in RETRIED_STATUSES:
             if early is None:
-                cls = RateLimited if status == 429 else Overloaded
+                cls = {429: RateLimited, 529: Overloaded}.get(status, ProviderDown)
                 wait = _retry_after(resp.headers)
                 if wait is None:
                     wait = float(2 ** (attempt - 1))
             if attempt > MAX_RETRIES:
-                raise cls(f"HTTP {status} after {attempt} attempts: {words}", status=status,
-                          attempts=attempt, headers=kept)
+                raise told(cls(f"HTTP {status} after {attempt} attempts: {words}",
+                               status=status, attempts=attempt, headers=kept))
             if wait > MAX_WAIT_S:
-                raise cls(f"HTTP {status}: the provider asks for {wait:.0f} s, over the "
-                          f"{MAX_WAIT_S:.0f} s a waiting call allows: {words}",
-                          status=status, attempts=attempt, headers=kept)
+                raise told(cls(f"HTTP {status}: the provider asks for {wait:.0f} s, over the "
+                               f"{MAX_WAIT_S:.0f} s a waiting call allows: {words}",
+                               status=status, attempts=attempt, headers=kept))
             log.info("anthropic: HTTP %s, attempt %s, waiting %.1f s", status, attempt, wait)
+            retries.append({"why": f"HTTP {status}", "wait_s": wait})
             sleep(wait)
             continue
         if status in (401, 403):
-            raise KeyRefused(f"HTTP {status}: {words}", status=status, attempts=attempt,
-                             headers=kept)
+            raise told(KeyRefused(f"HTTP {status}: {words}", status=status, attempts=attempt,
+                                  headers=kept))
         if status in (400, 404, 413):
-            raise BadRequest(f"HTTP {status}: {words}", status=status, attempts=attempt,
-                             headers=kept)
-        raise ProviderDown(f"HTTP {status}: {words}", status=status, attempts=attempt,
-                           headers=kept)
+            raise told(BadRequest(f"HTTP {status}: {words}", status=status, attempts=attempt,
+                                  headers=kept))
+        raise told(ProviderDown(f"HTTP {status}: {words}", status=status, attempts=attempt,
+                                headers=kept))
 
 
 @dataclass
