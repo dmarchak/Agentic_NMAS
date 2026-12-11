@@ -14,8 +14,8 @@
   next pushed commit again (C2339, e95dc2bd, installed and walked as root on the host). **Its
   first full run is a verified person's press: yours.**
 - **The register review (the second ask):** 123 rows closed or merged, 217 corrected; 2026
-  open became 1901. **Then findings worked (the third ask): 1812 open now (A 5, B 339,
-  UNKNOWN 167, C 1301).**
+  open became 1901. **Then findings worked (the third ask): 1811 open now (A 5, B 339,
+  UNKNOWN 166, C 1301).**
 - **Commits, each gated (14 steps, full scope) and pushed; every product commit deployed with
   SMOKE OK.** In order (details in the session's report):
   - e95dc2bd (C2339, the Update button), e718f948 (the register review), 5916422f, 844c74b4
@@ -34,12 +34,18 @@
     with stays its row.
   - 40549798: C1765 closed as measured (the test order it measured to fail passes; the store
     is put back after every test).
-- **GitHub CI:** green through da4b7c38 (#2584); #2573's red (5916422f) was fixed forward by
+  - 1e744d6c and the session's last commit: the handoff, C2229's flake entry, and C2879
+    closed as overtaken (the backlog list its failure needed is empty since C2820).
+- **GitHub CI:** green through 81e6b43f (#2586); #2573's red (5916422f) was fixed forward by
   844c74b4. #2585 (8c49d940) failed once in browser2 on
   `test_show_commands.py::test_boards_c2_and_f_in_a_real_browser_stay_inside_their_cards[f-1366]`
-  ("assert 0 >= 3", no cells drawn; 12 of 12 locally, its first failure, logged in C2229); the
-  failed job was rerun. Check #2585's rerun, #2586 (81e6b43f), #2587 (40549798) and the
-  handoff commit first.
+  ("assert 0 >= 3", no cells drawn; 12 of 12 locally, its first failure, logged in C2229); its
+  rerun passed (attempt 2, green). The host's "GitHub's CI failed 8c49d9405f" warning,
+  read at 08:3x UTC, clears on its 15-minute read of that green. Check #2587 (40549798),
+  #2588 (1e744d6c) and the last commit's run first.
+- **A CRITICAL came and went:** "Critical syslog received is alerting on s2" was held on
+  Default from 08:32:50 UTC and gone by the next read at 08:3x UTC; not investigated further
+  in the session's last hour (its alert history is under Monitoring › Alerts).
 - **Waiting on the operator (docs/handoff/OPERATOR.md):** repo-history-read (C1458, C977 and
   C2916 need a read of a repository's history that the agent's hook refuses by name;
   recommended: an `nmas-config-read --log` mode), c3006-gate-local-files and
