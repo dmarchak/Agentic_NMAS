@@ -8,6 +8,32 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3006-gate-local-files
+
+- **Asked (2026-12-11 ~01:0x UTC, 18:0x Denver on the 10th):** C3006's fix, your design of
+  2026-11-10, is built and uncommitted in the working tree: `scripts/nmas-worktree` (new: makes
+  a worktree outside the checkout and links the local files in), `scripts/nmas-gate`
+  (`local_files_lacking`, which refuses before the stage guard, naming each local file the main
+  checkout holds and this one lacks; +28 lines, nothing removed) and tests/test_nmas_gate.py
+  (`TestAWorktreeLackingTheLocalFiles`, +51). nmas-gate and its test are protected guards.
+  **Options:** (a) your words, for example: "c3006-gate-local-files: (a). I authorise adding
+  local_files_lacking and its refusal to scripts/nmas-gate, its tests, and scripts/nmas-worktree.
+  No other change to nmas-gate."; (b) change the design. **Recommendation:** (a).
+
+### c2516-local-ci-refs
+
+- **Asked (2026-12-11 ~03:00 UTC, 20:00 Denver on the 10th):** C2516's fix is built and held
+  out of the commits, uncommitted in the working tree: local CI's run clone held every ref
+  packed, so act's files-only copy left `.git/refs` empty and git in every job said "not a git
+  repository" (a false red on every code commit). `scripts/nmas-local-ci` (+22 lines, nothing
+  removed) writes the push's branch as a loose ref after the clone and refuses, before act, a
+  clone whose refs hold no file (`refs_without_a_file`); tests/test_local_ci.py (+54). The file
+  is guarded (scripts/nmas-guard-check), so the commit needs your words in its Approved-By.
+  **Options:** (a) your words, for example: "c2516-local-ci-refs: (a). I authorise the loose
+  ref and the refs_without_a_file refusal in scripts/nmas-local-ci, and its tests. No other
+  change to nmas-local-ci."; (b) change the design. **Recommendation:** (a). BLOCKED until
+  then; nothing else waits on it.
+
 ### kind-field-widen
 
 - **Asked (2026-12-09 ~03:5x UTC, 20:5x Denver on the 8th):** the host's NetBox validates

@@ -508,7 +508,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({job=~\"$syslog_job\"} |~ `\\d+: $device: ` |~ `%[A-Z0-9_]+-[0-2]-` [24h])) or vector(0)",
+          "expr": "sum(count_over_time({job=~\"$syslog_job\"} |~ `\\d+: $device: ` |~ `%[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-2]-` [24h])) or vector(0)",
           "legendFormat": "via syslog",
           "queryType": "range"
         }
@@ -1687,7 +1687,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (sev) (count_over_time({job=~\"$syslog_job\"} |~ `\\d+: $device: ` | regexp `%[A-Z0-9_]+-(?P<sev>[0-7])-` [$__interval]))",
+          "expr": "sum by (sev) (count_over_time({job=~\"$syslog_job\"} |~ `\\d+: $device: ` | regexp `%[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-(?P<sev>[0-7])-` [$__interval]))",
           "legendFormat": "severity {{sev}} (via syslog)",
           "queryType": "range"
         }

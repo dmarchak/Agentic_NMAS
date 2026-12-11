@@ -724,6 +724,10 @@ class TestTheShippedScripts:
                                                     # Board R: a probe's card while it runs.
                                                     "/v2/credentials/profiles/read-account/"
                                                     "probe/job/x?network=Lab&device=r3",
+                                                    # C2664: a profile's Test card while it
+                                                    # runs (profile_test).
+                                                    "/v2/credentials/profiles/test/job/x?"
+                                                    "list=Lab&name=default",
                                                     "/v2/topology?list=Lab",
                                                     # A path trace shown (board D, C693).
                                                     "/v2/topology?list=Lab&trace=" + "e" * 32,
@@ -860,7 +864,9 @@ class TestTheShippedScripts:
         # +1 -2 2026-12-08: history (C2406: History's timelines read again on it, sent beside
         # any write landing one of their records), and reveals and heal_decisions, heard by
         # those timelines alone, which now hear `history` in their place.
-        assert len(keys) == 62
+        # +1 2026-12-11: profile_test (C2664: a credential profile's Test card reads its job
+        # when the test ends; heard above).
+        assert len(keys) == 63
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

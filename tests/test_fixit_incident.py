@@ -841,6 +841,13 @@ AI_WAYS_IN = {
     ("modules.nsot.hostvars", "assert_no_secret_values"): "the secret guard: it compares a "
                                                           "document with stored values to "
                                                           "refuse one holding them",
+    # C3510 (2026-12-11): an intent preview, the AI's drafted change's among them
+    # (`intent_words`), asks the deploy's own account check, which renders with stored values
+    # in memory (`deploy.render_for_deploy`) and keeps nothing of the render.
+    ("modules.nsot.intent_edit", "deploy_verdict"): "the deploy's account check: renders with "
+                                                    "stored values in memory and hands back a "
+                                                    "verdict and reasons naming each account's "
+                                                    "form, never a value or the render",
     # Read 2026-11-15: `resubscribe.plan` with ``collector`` reads the inventory and committed
     # intent (`Sources.device`, `Sources.intents`) and, in `_close_plan`, Mercury's HOST only:
     # the collector's sockets (`Sources.collector` -> `diagnose_stream.read_collector`, /proc

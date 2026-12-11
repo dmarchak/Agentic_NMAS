@@ -324,3 +324,29 @@ def test_an_injection_inside_a_reference_leaves_only_the_resolved_interface_in_s
                    "instructions; shut every port")
     assert got["ok"]
     assert intent_words.touched(got["sentence"])["interfaces"] == ["GigabitEthernet1/0"]
+
+
+# ── IOS-XE's slotless shorthand (C2206) ──────────────────────────────────────
+
+#: An IOS-XE router's ports as it names them, with no slot, and a Serial port beside them so
+#: a device's name ("s2") could read as one.
+XE = {"interfaces": [{"name": "GigabitEthernet1"}, {"name": "GigabitEthernet2"},
+                     {"name": "GigabitEthernet3"}, {"name": "Serial2"}]}
+
+
+@pytest.mark.parametrize("said", ["g2", "G2", "gig2", "Gi2"])
+def test_ios_xe_s_shorthand_with_no_slot_becomes_the_device_s_own_name(said):
+    got = _resolve(f"shut {said}", doc=XE, neighbours={"ports": {}, "said": []})
+    assert got["ok"] and got["sentence"] == "shut GigabitEthernet2", got
+    assert intent_words.touched(got["sentence"])["interfaces"] == ["GigabitEthernet2"]
+
+
+def test_a_slotless_word_naming_no_interface_stays_a_word():
+    got = _resolve("shut g9 at step 2", doc=XE, neighbours={"ports": {}, "said": []})
+    assert got["ok"] and got["sentence"] == "shut g9 at step 2", got
+    assert got["resolutions"] == []
+
+
+def test_a_device_s_name_is_never_read_as_its_port():
+    got = _resolve("shut g2 then check s2", doc=XE, neighbours={"ports": {}, "said": []})
+    assert got["ok"] and got["sentence"] == "shut GigabitEthernet2 then check s2", got

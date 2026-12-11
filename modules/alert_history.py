@@ -662,6 +662,11 @@ def episodes(rows, firing_now=frozenset()) -> list:
                         else "error" if "error" in kinds else "pending_only")
         e["sources"] = sorted(e["sources"])
         e["id"] = episode_id(e["identity"], epoch(e["started_at"]))
+        # An SDN detection is of a controller's switch, never a device (C1867, C2139): named by
+        # its labels, as the Alerts tab names it (`evidence_pack.card`'s switch).
+        lab = e["labels"]
+        e["switch"] = ({"dpid": lab.get("dpid") or "", "connection": lab.get("connection") or ""}
+                       if e["store"] == "sdn" else None)
         start, end = epoch(e["started_at"]), epoch(e["resolved_at"])
         e["duration_s"] = (end - start) if start is not None and end is not None else None
         e["duration_words"] = duration_words(e["duration_s"])

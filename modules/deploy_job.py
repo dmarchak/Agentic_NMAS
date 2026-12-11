@@ -42,11 +42,12 @@ KIND = SCOPES["profile"][0]
 #: apply"). The receipt's noun and the hold's operation are the same words.
 KINDS = {**{scope: words[0] for scope, words in SCOPES.items()}, "": "deploy"}
 ANNOUNCER = "deploy-job"
-#: Announced as each device finishes: the page's progress moved.
-PROGRESS_KEYS = ("deploy_job",)
-#: What the engine's other runs (a change, the read-only account's rollout) announce as each
-#: device or wave moves: a run's step written (`op_progress.STEP_KEYS`, by its announcer),
-#: which every running card and In progress listen for and no reader wakes on.
+#: What every run over THE apply (the batch deploy, a change, the read-only account's
+#: rollout) announces as each device or wave moves: a run's step written
+#: (`op_progress.STEP_KEYS`, by its announcer), which every running card and In progress
+#: listen for and no reader wakes on (C4233: the batch deploy announced `deploy_job` at each
+#: device's start and finish, which wakes the `rip` and `endpoints` readers, and they open a
+#: session to every device, the one being sent to included). Its end announces DONE_KEYS.
 ENGINE_PROGRESS = {"keys": op_progress.STEP_KEYS, "by": op_progress.STEP_ANNOUNCER}
 #: Announced at the end: what a deploy changes (today's `/deploy/apply` declared these).
 DONE_KEYS = ("deploy_job", "device_state", "baselines", "drift", "rolled_back",
@@ -193,8 +194,7 @@ def start_restore(list_name: str, ref: str, confirmations: dict, command_hashes:
     return job
 
 
-def track(job_id: str, list_name: str, order: list, *, scope: str = "", waves: list = None,
-          keys: tuple = PROGRESS_KEYS, by: str = ANNOUNCER):
+def track(job_id: str, list_name: str, order: list, *, scope: str = "", waves: list = None):
     """Record a run's devices for THE stepper (`state`, `run_card`, `waves_card`) and return THE
     apply's *on_device* (`routes.deploy.apply_batch`): each device's start, and its finish with
     its outcome and its steps' trail, kept while the run still holds it so its finished row
@@ -202,11 +202,10 @@ def track(job_id: str, list_name: str, order: list, *, scope: str = "", waves: l
     over THE apply: the batch deploy (`start`), a layer's or a selection's change
     (`fleet_change._run`) and the read-only account's rollout (`read_account._run`). *waves*
     (``[(words, devices)]``, the engine's runs): each wave's name on its card, *order* its
-    devices in wave order. Display only: what it records is never read by the run. *keys*,
-    announced *by*, are what each move announces: the batch deploy's own by default; the
-    engine's runs pass `ENGINE_PROGRESS`, which wakes no reader (the device-write review of
-    2026-11-24, MEDIUM: `deploy_job` wakes the `rip` and `endpoints` readers, which open a
-    session to every device, the one being sent to included)."""
+    devices in wave order. Display only: what it records is never read by the run. Each move
+    announces `ENGINE_PROGRESS`, for every run alike, which wakes no reader (C4233; the
+    device-write review of 2026-11-24, MEDIUM: `deploy_job` wakes the `rip` and `endpoints`
+    readers, which open a session to every device, the one being sent to included)."""
     with _lock:
         _progress[job_id] = {"order": list(order), "done": {}, "current": "", "started": {},
                              "scope": scope, "waves": [(w, list(d)) for w, d in waves or []],
@@ -233,30 +232,29 @@ def track(job_id: str, list_name: str, order: list, *, scope: str = "", waves: l
                                    # it, so its finished row keeps each step's time (the
                                    # one stepper, 2026-10-12).
                                    "trail": _trail(list_name, name), "at": time.time()}
-        _announce_progress(job_id, keys, by)
+        _announce_progress(job_id)
     return on_device
 
 
-def track_wave(job_id: str, *, keys: tuple = PROGRESS_KEYS, by: str = ANNOUNCER):
+def track_wave(job_id: str):
     """The engine's *on_wave* (`fleet_change.run_waves`) for a run `track` records: the wave it
-    is on and whether it is settling before it, announced (*keys* by *by*, as `track`'s).
-    Display only."""
+    is on and whether it is settling before it, announced as `track`'s are. Display only."""
     def on_wave(n, state):
         with _lock:
             p = _progress.get(job_id)
             if p is None:
                 return
             p["wave"], p["wave_state"] = n, state
-        _announce_progress(job_id, keys, by)
+        _announce_progress(job_id)
     return on_wave
 
 
-def _announce_progress(job_id: str, keys: tuple = PROGRESS_KEYS, by: str = ANNOUNCER) -> None:
+def _announce_progress(job_id: str) -> None:
     """The run's progress moved: its card redraws (never raises: a run is never stopped by
     its page)."""
     try:
         from modules import invalidation
-        invalidation.announce(keys, by=by)
+        invalidation.announce(ENGINE_PROGRESS["keys"], by=ENGINE_PROGRESS["by"])
     except Exception as exc:                          # noqa: BLE001
         log.info("deploy job %s: progress not announced (%s); the page asks "
                  "when Check now is pressed", job_id, exc)

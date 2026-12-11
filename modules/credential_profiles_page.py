@@ -416,3 +416,77 @@ def delete(name: str, *, actor: str, verified: str) -> dict:
     return {"ok": True, "error": "", "profile": name, "recorded": rec["ok"],
             "record_error": rec["error"],
             "read_account_removed": bool((got or {}).get("read_account_removed"))}
+
+
+# ---------------------------------------------------------------- a profile's Test (C2664)
+
+#: What a profile's Test announces when it ends (`invalidation.ANNOUNCERS`): its card redraws.
+TEST_KEYS = ("profile_test",)
+TEST_ANNOUNCER = "profile-test"
+
+
+def test_target(name: str, lists=None) -> dict:
+    """The device a profile's Test signs in to: the first device, by network and then name,
+    whose login the resolver gives from *name* now (its loaded row's ``_cred_source``, the
+    resolver's own answer, `credentials.resolve`), never one whose own login or network list
+    comes first. ``{"network", "device", "row", "covered"}`` (*covered*: how many devices it
+    gives its login to now), or ``{"refused": why}``. Reads the loaded inventories; touches no
+    device. *lists*: ``[(network, rows)]`` in place of every network's (a test's)."""
+    from modules.inventory import is_netbox_sourced, load_devices_for_list
+
+    if lists is None:
+        from modules.device import get_device_lists
+        lists = []
+        for entry in get_device_lists():
+            if is_netbox_sourced(entry["name"]):
+                try:
+                    lists.append((entry["name"], load_devices_for_list(entry["name"])))
+                except Exception as exc:              # noqa: BLE001 (said, never raised)
+                    log.warning("profile test: %s's inventory not read: %s", entry["name"], exc)
+    source = f"profile:{name}"
+    covered = [(net, row) for net, rows in sorted(lists, key=lambda x: x[0].lower())
+               for row in sorted(rows or [], key=lambda r: str(r.get("hostname") or ""))
+               if row.get("_cred_source") == source]
+    if not covered:
+        return {"refused": (f"no device takes its login from {name} now: each device a NetBox "
+                            "inventory loads gets the first login in the order below, and none "
+                            "reaches this profile")}
+    net, row = covered[0]
+    return {"network": net, "device": row.get("hostname") or "", "row": row,
+            "covered": len(covered)}
+
+
+def start_test(name: str, actor: str) -> str:
+    """A profile's Test, as a job: sign in to the one device `test_target` names with the
+    profile's own login, from scratch, read-only, and say which device and whether it signed
+    in (`credential_rotation.verify_new_credential`, the rotation's own proof of a login,
+    which reads the device's username lines and keeps none of them here). Nothing is written
+    to the device or to Mercury's stores; the job announces `TEST_KEYS` when it ends."""
+    from modules import credentials
+    from modules.nsot import capture_job
+    from modules.nsot.credential_rotation import enable_secret, verify_new_credential
+    from modules.outbound import mask_payload
+
+    def work(_job):
+        got = test_target(name)
+        if got.get("refused"):
+            return {"state": "refused", "profile": name, "error": got["refused"]}
+        login = credentials.profile_login(name)
+        if not login:
+            return {"state": "refused", "profile": name,
+                    "error": f"{name} holds no login now: nothing connected"}
+        row = got["row"]
+        out = verify_new_credential(row, login[0], login[1],
+                                    secret=login[2] or enable_secret(row))
+        words = ({"refused": "the device refused the login",
+                  "timeout": "the device did not answer the login in time"}
+                 .get(out.get("kind") or "", out.get("error") or ""))
+        return mask_payload({"state": "done", "profile": name, "network": got["network"],
+                             "device": got["device"], "username": login[0],
+                             "covered": got["covered"], "ok": bool(out.get("ok")),
+                             "stage": out.get("stage") or "",
+                             "attempted": bool(out.get("attempted")),
+                             "words": "" if out.get("ok") else words or "it did not sign in"})
+
+    return capture_job.start("", f"Test {name}", actor, work, kind="profile test",
+                             announce_keys=TEST_KEYS, announcer=TEST_ANNOUNCER)

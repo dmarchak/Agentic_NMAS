@@ -210,6 +210,46 @@ class TestEveryBatchDeployUsesTheEngine:
             assert out["stopped"] == "" and told == []
             assert [r["outcome"] for r in out["results"]] == [DEPLOYED, "refused", DEPLOYED]
 
+    def test_a_batch_deploy_s_device_moves_wake_no_reader(self, monkeypatch):
+        """C4233: each device's start and finish in `deploy_job.start` announced `deploy_job`,
+        which wakes the `rip` and `endpoints` readers, and they open a session to every device
+        while the batch holds one; each move now announces the run's step, as the engine's
+        other runs do, and only the batch's end announces what a deploy changes."""
+        import routes.deploy as rd
+        from modules import deploy_job, identity, invalidation, reader_wakes
+        from modules.nsot import capture_job
+        from modules.nsot.deploy import DEPLOYED
+
+        heard, real = [], invalidation.announce
+
+        def announce(keys, by=None, *a, **k):
+            heard.append((tuple(keys), by))
+            return real(keys, by, *a, **k)
+        monkeypatch.setattr(invalidation, "announce", announce)
+        during = []
+
+        def apply_batch(list_name, confirmations, command_hashes, **kw):
+            rows = []
+            for d in confirmations:
+                kw["on_device"]("start", d, None)
+                rows.append({"device": d, "outcome": DEPLOYED, "verify": {"ok": True}})
+                kw["on_device"]("done", d, rows[-1])
+            during.extend(heard)
+            return {"results": rows, "refused": []}
+        monkeypatch.setattr(rd, "apply_batch", apply_batch)
+        order = ["r1", "r2"]
+        job = deploy_job.start("Lab", order, {d: "c" for d in order}, {d: "h" for d in order},
+                               authorise={}, remove={}, scope="intent", actor="op",
+                               actor_kind="person", ident=identity.request_identity())
+        assert capture_job.wait(job, 10)
+        # The job's own start (`capture_job`'s in-progress line) is heard too; the moves are the
+        # engine's step, each device's start and end.
+        moves = [h for h in during if h[1] == deploy_job.ENGINE_PROGRESS["by"]]
+        assert len(moves) == 4, during
+        woken = {k for keys in reader_wakes.WOKEN_BY.values() for k in keys}
+        assert not any(set(keys) & woken for keys, _by in during), during
+        assert any("deploy_job" in keys for keys, _by in heard[len(during):]), heard
+
     def test_each_batch_caller_reaches_run_waves(self):
         assert _calls_of("modules/deploy_job.py", "run_waves"), "deploy_job.start"
         runs = {fn for fn, _l in _calls_of("modules/nsot/fleet_change.py", "run_waves")}

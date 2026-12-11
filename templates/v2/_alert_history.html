@@ -56,7 +56,7 @@
     {%- for e in g.episodes %}
     {%- set p = e.pack %}
     <details class="pack-card ah-row" data-keep="ah-{{ e.id }}"{% if p %} hx-get="{{ url_for('v2.monitoring_alert_pack', pack_id=p.id) }}" hx-trigger="toggle once" hx-target="find .pack-body" hx-swap="innerHTML" data-what="the evidence pack"{% endif %}>
-      <summary><strong>{{ e.device or e.address or 'no one device' }}</strong>{% if e.networks %} <span class="muted">in {{ e.networks|join(', ') }}</span>{% endif %}
+      <summary>{% if e.switch %}<strong>switch <span class="mono">{{ e.switch.dpid }}</span></strong> <span class="muted">on <span class="mono">{{ e.switch.connection }}</span></span>{% else %}<strong>{{ e.device or e.address or 'no one device' }}</strong>{% endif %}{% if e.networks %} <span class="muted">in {{ e.networks|join(', ') }}</span>{% endif %}
         · {% if e.fired_at %}fired {{ stamp(e.fired_at, note="Grafana's time") }}{% else %}began {{ stamp(e.started_at, note="Grafana's time") }}{% endif %}
         · {% if e.resolved_at %}cleared {{ stamp(e.resolved_at, note="Grafana's time; " ~ e.resolved_state) }}{% if e.duration_words %} ({{ e.duration_words }}){% endif %}{% else %}<span title="no normal state was recorded after it, and the alerts reader no longer holds it">ended, its clear not recorded</span>{% endif %}
         {%- if e.outcome != 'fired' %} {{ badge(h.outcome_words[e.outcome], OK[e.outcome]) }}{% endif %}
@@ -68,7 +68,7 @@
       </summary>
       <div class="pack-body">
         <p class="pack-source">{% for s in e.states %}{{ s.state }} at {{ clock(s.at, 'seconds') }}{{ '; ' if not loop.last }}{% endfor %}{% if e.resolved_at %}; {{ e.resolved_state }} at {{ clock(e.resolved_at, 'seconds') }}{% endif %}.</p>
-        {%- if p %}<p class="muted small">Reading the pack for {{ p.rule }} on {{ p.device or 'no one device' }}, built {{ stamp(p.built_at) }}…</p>
+        {%- if p %}<p class="muted small">Reading the pack for {{ p.rule }} on {{ ('switch ' ~ e.switch.dpid) if e.switch else (p.device or 'no one device') }}, built {{ stamp(p.built_at) }}…</p>
         {%- else %}
         <p class="pack-source">No evidence was captured when this alert fired. <strong>Build evidence</strong> rebuilds its pack as of {{ clock(e.fired_at or e.started_at, 'date') }}: History up to then, the Intent check at the commit current then, the health figures and log lines over its window. The neighbours, the network as observed and the endpoints cannot be rebuilt, and will say so.</p>
         {%- set aic = ai_control('explain') %}

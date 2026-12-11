@@ -118,6 +118,39 @@ def delete():
     return _region(op=dict(got, state="deleted", actor=actor))
 
 
+@bp.route("/test", methods=["POST"])
+def test():
+    """Test on a profile's row (C2664): one job signs in to one device the profile gives its
+    login to now, with the profile's own login, read-only, and says which device and whether
+    it signed in. Answers at once with the run's card in the tab's place."""
+    from modules import credential_profiles_page as P
+    from modules import identity
+
+    name = (request.form.get("name") or "").strip()
+    job = P.start_test(name, identity.request_actor())
+    return _region(202, op={"state": "test_running", "job": job, "name": name})
+
+
+@bp.route("/test/job/<job>", methods=["GET"])
+def test_job(job):
+    """A profile's Test card for its job: running, its answer (which device, and whether it
+    signed in), refused with why, or that the job is not known here."""
+    from modules.nsot import capture_job
+
+    name = (request.args.get("name") or "").strip()
+    got = capture_job.get(job)
+    if got is None:
+        return _region(op={"state": "test_unknown", "name": name})
+    if got["state"] == "running":
+        return _region(op={"state": "test_running", "job": job, "name": name})
+    run = got.get("payload") or {}
+    if got["state"] == "failed" or run.get("state") != "done":
+        return _region(op={"state": "test_refused", "name": name,
+                           "error": got.get("error") or run.get("error") or
+                           "the test did not finish"})
+    return _region(op=dict(run, state="test_done", name=name))
+
+
 # ---------------------------------------------------------------- the read-only account (H28)
 
 def _read_region(code: int = 200, **op):

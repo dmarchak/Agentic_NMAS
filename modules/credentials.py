@@ -264,6 +264,13 @@ def _from_profile(profiles: dict, name: str):
             decrypt_value(p.get("secret", "")))
 
 
+def profile_login(name: str):
+    """A profile's own login, plaintext ``(username, password, secret)``, or None when it holds
+    none: only for the one session that signs in with it (a profile's Test, C2664); never
+    returned, logged or printed."""
+    return _from_profile(_load()["profiles"], name)
+
+
 def _from_credential_list(credential_list: str, mgmt_ip: str):
     """Credentials for *mgmt_ip* from the designated local list (amendment 2).
 

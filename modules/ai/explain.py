@@ -78,6 +78,7 @@ beside the summary; none exist yet.
 """
 import json
 import logging
+import re
 from enum import Enum
 
 from modules.ai import calls, gateway
@@ -413,7 +414,8 @@ def topology(pack: dict) -> dict:
     if not device:
         return dict(out, why="the alert is not one device's, so no part of the network is "
                              "picked out")
-    overlay = EP.overlay_of(pack)
+    model, _err = NM.model_for(network)
+    overlay = rekey_overlay(EP.overlay_of(pack), pack, (model or {}).get("names") or {})
     as_now = as_now_of(pack)
     got = NM.context_for(network, device, hops=HOPS, overlay=overlay, carried=carried_layers(pack),
                          as_now=as_now)
@@ -425,6 +427,58 @@ def topology(pack: dict) -> dict:
     return dict(out, sent=True, summary=got["summary"], yaml=got["yaml"], ids=got["ids"],
                 reached=got["reached"], version=got["version"], observed=observed,
                 names=got.get("names") or {}, as_now=as_now)
+
+
+#: An adjacency's id as `network_model._adj_id` builds it: ``adj:<proto>:<x>~<y>:<where>``, each
+#: end one id (``<kind>:<value>``, no ``~`` or ``:`` in its value), *where* anything after.
+ADJ_ID = re.compile(r"adj:(?P<proto>[^:]+):(?P<x>[a-z]+:[^~:]+)~(?P<y>[a-z]+:[^~:]+):"
+                    r"(?P<where>.*)", re.S)
+
+
+def rekey_overlay(overlay: dict, pack: dict, names: dict) -> dict:
+    """The pack's observed *overlay* with each device the model now knows by another id
+    (*names*, the model's ids by name) under that id (C1884): a pack kept before a network's
+    ids moved (Default to NetBox: ``dev:u<hex>`` to ``dev:<NetBox id>``) holds its adjacencies
+    and cables under the old ids, which the model then reads as not in the read. Which old id
+    is which device comes from the pack's own pieces that name both (``dev`` and ``device``:
+    the health figures, the other alerts, the neighbour events), the translation `one_id`
+    makes; an adjacency's or cable's id is built again from its ends, as the model builds it.
+    A copy; the stored pack is frozen and hashed."""
+    from modules import network_model as NM
+
+    if overlay.get("state") != "read" or not names:
+        return overlay
+    moved = {}
+    for s in pack.get("sections") or []:
+        for p in s.get("pieces") or []:
+            have, want = p.get("dev") or "", names.get(p.get("device") or "")
+            if have and want and want != have:
+                moved[have] = want
+    if not moved:
+        return overlay
+    routing = {}
+    for aid, o in (overlay.get("routing") or {}).items():
+        # The ends are read from the id itself, as `network_model._adj_id` builds it: an
+        # adjacency intent names carries no ``between`` of its own (`network_model.observed`).
+        m = ADJ_ID.fullmatch(aid)
+        if m and (m["x"] in moved or m["y"] in moved):
+            x, y = moved.get(m["x"], m["x"]), moved.get(m["y"], m["y"])
+            aid = NM._adj_id(m["proto"], x, y, m["where"])                  # noqa: SLF001
+            if isinstance(o.get("between"), list):
+                o = dict(o, between=[moved.get(e, e) for e in o["between"]])
+        routing[aid] = o
+    cables = {}
+    for cid, c in (overlay.get("cables") or {}).items():
+        ends = c.get("ends") or []
+        if len(ends) == 2 and any(e.get("dev") in moved for e in ends):
+            ends = sorted((dict(e, dev=moved.get(e.get("dev"), e.get("dev"))) for e in ends),
+                          key=lambda e: (e["dev"], e.get("port") or ""))
+            cid = "cable:" + "~".join(f"{e['dev']}/{e.get('port') or ''}" for e in ends)
+            c = dict(c, ends=ends)
+            if isinstance(c.get("down_at"), list):
+                c["down_at"] = [moved.get(d, d) for d in c["down_at"]]
+        cables[cid] = c
+    return dict(overlay, routing=routing, cables=cables)
 
 
 def as_now_of(pack: dict) -> str:

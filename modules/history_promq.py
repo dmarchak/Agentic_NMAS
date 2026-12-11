@@ -808,11 +808,17 @@ def refusals(spec: dict, built: dict, rng: dict, step: int, lim: dict, jobs: lis
     per = max(1, win // longest) if win and longest else 1
     most = (lim.get("query.max-samples") or {}).get("n")
     sel = counts.get("selector")
-    if most and sel is not None and sel * points * per > most:
+    # What Prometheus holds at its peak is every series' points plus ONE series' window, the
+    # window it is reading now, never a window per point (C1705, measured on the lab's
+    # Prometheus 2026-12-11 with `stats=all`: changes over 1 d, 7 d and 30 d of one switch's
+    # ifOperStatus, peakSamples 9,371, 17,481 and 51,851, each series × points plus a window's
+    # samples; all three answered under a query.max-samples of 50,000,000).
+    load = sel * points + per if sel is not None else 0
+    if most and sel is not None and load > most:
         out.append((f"Refused: one ask loads at most {most:,} samples (Prometheus's "
-                    f"query.max-samples). This ask loads at least {sel * points * per:,} "
+                    f"query.max-samples). This ask loads at least {load:,} "
                     f"({sel:,} series × {points:,} points"
-                    + (f" × {per} samples a window" if per > 1 else "") + ").",
+                    + (f", and the {per:,} samples of a window" if per > 1 else "") + ").",
                     [("Narrow to the last 24 h", {"range": "24h", "within": "", "from": "",
                                                   "to": ""})]
                     if rng["seconds"] > 86400 else []))

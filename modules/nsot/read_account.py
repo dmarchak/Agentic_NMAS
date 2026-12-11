@@ -1110,9 +1110,8 @@ def _run(network: str, plan: dict, start_at: int, before: list, *, actor: str,
     if job:
         on_device = deploy_job.track(
             job, network, [d for b in batches[start_at:] for d in b],
-            waves=[(wave_words(plan, n), b) for n, b in enumerate(batches)],
-            **deploy_job.ENGINE_PROGRESS)
-        on_wave = deploy_job.track_wave(job, **deploy_job.ENGINE_PROGRESS)
+            waves=[(wave_words(plan, n), b) for n, b in enumerate(batches)])
+        on_wave = deploy_job.track_wave(job)
 
     got = fleet_change.run_waves(
         network, plan["batches"], fleet_change.plan_waves(

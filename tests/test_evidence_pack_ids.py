@@ -249,6 +249,25 @@ class TestOneIdPerDevice:
         # What was not sent is not citable, so a citation of the pack's own form is refused.
         assert "as sent" in _citable(stored, topo, sections, "health:dev:@r1:cpu")
 
+    def test_a_pack_kept_before_the_ids_moved_sends_what_it_observed(self, kinds):
+        """C1884: a pack kept before its network's ids moved (Default to NetBox, ``dev:u<hex>``
+        to ``dev:<NetBox id>``) holds its observed adjacencies and cables under the old ids;
+        the topology sent with it overlays them on the model's own, exactly as the same pack
+        kept under the model's ids does, never "not in the read"."""
+        live = kinds.packs["live"]
+        observed = _section(live, "observed")
+        assert observed["state"] == "ok" and any(p["kind"] == "adjacency" for p in
+                                                 observed["pieces"]), observed
+        assert any(p["kind"] == "cable" for p in observed["pieces"]), observed
+        old = json.loads(re.sub(r'dev:(\d+)(?!\d)', r'dev:u0ld\1', json.dumps(live)))
+        assert old != live and kinds.ids["r1"] not in json.dumps(old)
+        before = copy.deepcopy(old)
+        want, got = explain.topology(live), explain.topology(old)
+        assert want["sent"] and got["sent"], (want["why"], got["why"])
+        assert "not in the read" not in want["yaml"], want["yaml"]
+        assert got["yaml"] == want["yaml"]
+        assert old == before, "the kept pack was rewritten"
+
     def test_explain_takes_the_walk_s_citation_and_links_it_to_the_pack_s_piece(self, kinds):
         from tests.test_ai_explain import _answer
         stored = kinds.packs["stored"]

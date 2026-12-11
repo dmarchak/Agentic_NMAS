@@ -45,7 +45,9 @@ what the pair adds to it, in the order the steps run (`STEPS`):
   (`hostvars.record_rolled_back`), so the next plan does not offer it again; an end never sent
   is marked the same way, so its half is never offered alone: never attempted, or attempted
   and stopped before the send (found changed since its capture at its own pre-snapshot, C1967;
-  `receipts.was_sent`), and never said rolled back, since nothing was sent to undo.
+  `receipts.was_sent`), and never said rolled back, since nothing was sent to undo; and an end
+  sent whose own rollback sent no undo (its session refused, C2207) is marked the same way,
+  naming what its rollback achieved, whenever no standing note already blocks its program.
 - ``save_both``: when nothing failed, the held saves run, both ends.
 - ``record``: each device's receipt says what it achieved, and the link's verify and why it was
   rolled back (``pair`` on its row, `receipts.rows_for`).
@@ -775,10 +777,23 @@ def roll_back_end(list_name: str, host: str, result: dict, ctx, reason: str,
         log.warning("paired deploy: %s's parked capture was not cleared (%s)", host, exc)
 
 
+def _blocked(list_name: str, host: str, program) -> bool:
+    """Whether a standing note already blocks *host*'s *program* (`hostvars.rolled_back_note`,
+    the one answer a plan asks); an unreadable record blocks, as it does a plan."""
+    from modules.nsot import hostvars
+
+    try:
+        return hostvars.rolled_back_note(_repo(list_name), host, list(program or [])) is not None
+    except Exception as exc:                            # noqa: BLE001 (logged; marked again)
+        log.warning("paired deploy: %s's rolled-back note was not read (%s)", host, exc)
+        return False
+
+
 def _note_unsent(list_name: str, host: str, program: list, reason: str, run_id: str) -> None:
-    """An end never sent, because its pair failed: its intent marked rolled back as a rolled-back
-    end's is (`hostvars.record_rolled_back`, keyed on the program), so its half of the link
-    change is never offered alone; Revert and Retry lift it as they lift any."""
+    """An end whose half did not land, because its pair failed: never sent, or sent with its own
+    rollback incomplete (C2207). Its intent marked rolled back as a rolled-back end's is
+    (`hostvars.record_rolled_back`, keyed on the program), so its half of the link change is
+    never offered alone; Revert and Retry lift it as they lift any."""
     from modules.nsot import hostvars
 
     if not program:
@@ -884,6 +899,17 @@ def settle(report: dict, link: dict, order: list, *, contexts: dict, devices: di
                 "not sent: " + (f"{r.get('stage')}: " if r.get("stage") else "")
                 + f"{r.get('reason') or r.get('outcome', '')}; both ends of the link {words} "
                 "change together or neither does"), run_id)
+        elif reason and r.get("outcome") != DEPLOYED and not _blocked(list_name, host,
+                                                                       programs.get(host)):
+            # Sent, failed, and its own rollback sent no undo (C2207: its session refused, or
+            # no undo could be built), so the pipeline left its intent unmarked and the next
+            # plan would offer its half alone. Marked as an end never sent is, by property:
+            # whatever no standing note already blocks.
+            ro = r.get("rollback_outcome") or {}
+            _note_unsent(list_name, host, programs.get(host) or [], (
+                "sent, and its rollback did not complete ("
+                + (ro.get("detail") or ro.get("state") or "no undo was sent")
+                + f"); both ends of the link {words} change together or neither does"), run_id)
         elif not reason and r.get("outcome") == DEPLOYED and contexts.get(host) is not None:
             ctx = contexts[host]
             try:

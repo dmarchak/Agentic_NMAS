@@ -43,8 +43,8 @@ def test_every_setting_has_one_home_or_says_why_none():
     # The gaps, named exactly (C4266): a setting a person cannot set in Mercury joins this
     # test's own words, never the index's alone. The others are set by no screen by design.
     gaps = {g for g, why in X.NO_SCREEN.items() if why.startswith("not yet:")}
-    assert gaps == {"ai_read_account", "no_change_windows"}, gaps
-    assert len(none) <= 8, none
+    assert gaps == {"no_change_windows"}, gaps
+    assert len(none) <= 7, none
 
 
 def test_each_home_draws_its_section(networks):  # noqa: F811

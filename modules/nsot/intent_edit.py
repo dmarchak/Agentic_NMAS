@@ -339,6 +339,26 @@ def vlan_check(list_name: str, hostname: str, committed, parsed, capability=None
             else got["error"]}
 
 
+def deploy_verdict(artifact) -> dict:
+    """``{"deployable", "blocking_reasons"}`` for the edit's *artifact*, as the deploy plan
+    would judge it: the artifact's own reasons, and, when it has none, the deploy's own
+    preparation (`deploy.prepare_device`, the one code path), whose change-of-account guard
+    refuses a render that rewrites an account the device already holds (C3510: the preview
+    said deployable where the plan then refused, `CredentialWouldChange`). The refusal names
+    each account's form, never its value. Renders in memory and writes nothing."""
+    from modules.nsot.deploy import prepare_device
+    from modules.nsot.render_artifact import CredentialWouldChange
+
+    if not artifact.deployable:
+        return {"deployable": False, "blocking_reasons": list(artifact.blocking_reasons)}
+    try:
+        prepare_device(artifact)
+    except CredentialWouldChange as exc:
+        return {"deployable": False,
+                "blocking_reasons": list(artifact.blocking_reasons) + [str(exc)]}
+    return {"deployable": True, "blocking_reasons": list(artifact.blocking_reasons)}
+
+
 def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = None) -> dict:
     """Validate an edit and say what it would DO. Writes nothing.
 
@@ -394,6 +414,7 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
                 "error": f"{type(exc).__name__}: {exc}"}
 
     document_changed = committed_raw is not None and committed_raw != text
+    verdict = deploy_verdict(edited)
 
     from modules.nsot import intent_normalise
     if committed_raw is not None and intent_normalise.formatting_only(committed_raw, text):
@@ -402,8 +423,7 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
         return {"status": 200, "ok": True, "canonical": True,
                 "proof": intent_normalise.proof(list_name, hostname, text, committed_raw,
                                                 ctx=ctx),
-                "deployable": edited.deployable,
-                "blocking_reasons": list(edited.blocking_reasons),
+                **verdict,
                 "template": template, "unmodelled": lines, **checks}
 
     vs_intent, intent_note, current_render = "", None, None
@@ -420,10 +440,13 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
     vs_device, masked = roundtrip.canonical_diff(
         capture, edited.rendered_masked, fromfile=f"device ({hostname})",
         tofile=f"edited ({hostname})", report_masked=True)
+    # The device's side is its golden, verbatim: masked on the way out, as `diffs`' rows are
+    # (C4515: a `username … secret 5 <hash>` the golden holds left in the preview's answer).
+    from modules.redact import redact_text
+    vs_device = redact_text(vs_device)
     return {"status": 200, "ok": True, "valid": True, "hostname": hostname,
             "canonical": hostvars.round_trips(text if text.endswith("\n") else text + "\n"),
-            "deployable": edited.deployable,
-            "blocking_reasons": list(edited.blocking_reasons),
+            **verdict,
             "vs_intent": vs_intent, "vs_intent_changed": bool(vs_intent),
             "intent_state": intent_state, "intent_note": intent_note,
             "document_changed": document_changed,

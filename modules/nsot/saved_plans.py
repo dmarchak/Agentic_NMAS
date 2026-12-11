@@ -1519,13 +1519,19 @@ def _stands(row: dict, incident: str, mode: str, retry: str = "") -> bool:
     trigger on one incident, `modules/heal/retry.py`; the operator, 2026-11-16: a failed fix is
     tried once more per trigger), only a row in flight, a run that verified (never a fix that
     worked run again, even when its close was refused) or that retry's own row stands, so the
-    retry fires each script once and never twice."""
+    retry fires each script once and never twice. A run whose port tripped again
+    (``retripped``, its row's ``outcome``) stands under every retry too (C4105, decided
+    2026-12-11): the device that tripped it is still connected, so a retry would only bounce
+    the port into err-disable again each day; it waits for a person."""
+    from modules.nsot.command_plan_run import RETRIPPED
+
     if row.get("incident") != incident or row.get("mode") != mode:
         return False
     if row.get("state") == "firing":
         return True
     if retry:
-        return row.get("retry") == retry or (mode == "auto" and bool(row.get("ok")))
+        return (row.get("retry") == retry or (mode == "auto" and bool(row.get("ok")))
+                or row.get("outcome") == RETRIPPED)
     return mode == "dry_run" or bool(row.get("sent"))
 
 
@@ -1629,6 +1635,11 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
     else:
         row, before = _claim(key, incident, mode, retry)
         if before is not None:
+            if retry and before.get("outcome") == CR.RETRIPPED and before.get("retry") != retry:
+                # C4105: a re-trip waits for a person; this retry sent nothing.
+                return dict(before, already=True, sent=False, ok=False,
+                            words=("not run again: its port tripped again on its last run, "
+                                   "so it waits for a person"))
             return dict(before, already=True)
     out = {"mode": mode, "ok": False, "sent": False, "hash": "", "values": {}, "run": ""}
     try:
@@ -1658,7 +1669,9 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
             # A run that sent nothing (``not_needed``) is never a verified fix, and closes
             # nothing (C3, `run_verified`): said as not needed, with why.
             nothing = rec.get("outcome") in ("refused", CR.NOT_NEEDED)
+            # The run's outcome is kept on its row: a re-trip stands for every retry (C4105).
             out.update(run=rec.get("id") or "", ok=run_verified(rec), sent=not nothing,
+                       outcome=rec.get("outcome") or "",
                        words=(f"not needed: {rec.get('not_needed') or rec.get('why') or ''}"
                               .rstrip(": ") if rec.get("outcome") == CR.NOT_NEEDED else
                               CR.OUTCOME_WORDS.get(rec.get("outcome") or "", "")
@@ -1671,7 +1684,7 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
                                                 "interface": values.get("interface")},
                             e, e.get("promoted_by") or "")
     _settle(key, row["id"], ok=out["ok"], sent=out["sent"], hash=out["hash"],
-            run=out["run"], words=out["words"][:300])
+            run=out["run"], words=out["words"][:300], outcome=out.get("outcome") or "")
     return dict(out, state="done")
 
 

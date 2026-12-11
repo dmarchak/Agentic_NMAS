@@ -256,7 +256,11 @@ def _interface_shaped(token: str, names: list) -> bool:
     canonical = ifnames.canonical(token).lower()
     if any(canonical.startswith(full.lower()) for full, _a in ifnames.INTERFACE_PREFIXES):
         return True
-    return "/" in numbers and any(_parts(n)[0].lower().startswith(word.lower()) for n in names)
+    if "/" in numbers:
+        return any(_parts(n)[0].lower().startswith(word.lower()) for n in names)
+    # No slot, as IOS-XE names its ports ("g2" for GigabitEthernet2, C2206): only a token naming
+    # exactly one interface the device holds, so a word with a number it lacks stays a word.
+    return bool(_shorthand(token, names))
 
 
 def resolve(network: str, device: str, doc: dict, sentence: str, picks: dict = None,
@@ -334,6 +338,8 @@ def resolve(network: str, device: str, doc: dict, sentence: str, picks: dict = N
         token = m.group(0)
         if sentence[max(0, a - 5):a].lower().strip().endswith("vlan"):
             continue
+        if token.lower() in {d.lower() for d in devices}:
+            continue                      # a device of the network ("edge1"), never its port
         if not _interface_shaped(token, names):
             continue
         chosen = picks.get(token.lower())

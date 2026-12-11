@@ -93,6 +93,14 @@ keeps. **Cancel** closes either card with nothing changed. Each needs a verified
 each is recorded on History (Credential profiles): who, which profile, and the fields set,
 never a value.
 
+**Test** on a profile's row signs in to one device the profile gives its login to now (the
+first, by network and then name, whose login the order above takes from it), with the
+profile's own login, from a new session, and reads its username lines, which it keeps nowhere;
+nothing is sent to change the device. Its card says which device and network, whom it signed in
+as, and how many devices the profile covers; or that the device refused the login, did not
+answer in time, or that no device takes its login from the profile now. It needs a verified
+person, as Save does, and **Close** puts the tab back.
+
 **Rotation policy…** on a profile's row sets how its devices' credentials are rotated on a
 schedule: off, or every N days inside a preferred window of UTC hours, at most K devices a run.
 It can name only some devices (a pilot), and says **why** the policy is as it is, one line

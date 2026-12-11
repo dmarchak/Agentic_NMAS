@@ -1068,6 +1068,41 @@ def landed_between(pre_config: str, post_config: str) -> list:
     return out
 
 
+def _family(line: str) -> str:
+    """The setting family a configuration line belongs to, for the read-back's lost lines
+    (`lost_between`): its first word, and its second when that is a keyword (it starts with a
+    letter), a `no` dropped. So `ip access-group A in` and `ip access-group B in` are one family,
+    `exec-timeout 5 0` and `exec-timeout 10 0` one, and `ntp server …` and `ntp clock-period …`
+    two. Wider than a setting's key on purpose: it only ever makes a read-back say "not back"."""
+    words = line.strip().split()
+    if words[:1] == ["no"]:
+        words = words[1:]
+    if not words:
+        return ""
+    return " ".join(words[:2]) if len(words) > 1 and words[1][:1].isalpha() else words[0]
+
+
+def lost_between(pre_config: str, post_config: str, pushed: list) -> list:
+    """``[(chain, line)]``: each line *pre_config* held under the headers of a line the
+    program *pushed* and in that line's family (`_family`) that *post_config* no longer holds,
+    as *pre_config* prints them (C2216: a rollback's read-back saw only lines added since the
+    snapshot, so a held value the push displaced, `ip access-group A in` under a pushed
+    `ip access-group B in`, and the undo negated rather than put back read `restored`)."""
+    touched = {}
+    for leaf in program_leaves(pushed):
+        chain, line = landed_key(leaf.chain, leaf.line)
+        touched.setdefault(chain, set()).add(_family(line))
+    if not touched:
+        return []
+    post = {landed_key(chain, line) for line, chain in _section_chains(post_config or "")}
+    out = []
+    for line, chain in _section_chains(pre_config or ""):
+        key = landed_key(chain, line)
+        if _family(key[1]) in touched.get(key[0], ()) and key not in post:
+            out.append((tuple(chain), line))
+    return out
+
+
 def _landed_set(landed):
     """*landed* as a set of `landed_key`s, or None. Bare text is refused: a line without its
     chain is the C501 defect."""

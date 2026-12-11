@@ -12,7 +12,7 @@ moment it is declared:
 
 The groups drawn by their own templates are declared in `OWN_HOMES`, each by the section id
 its template gives it, and a key inside one may name a closer section (`KEY_HOMES`). A group
-with no screen is in `NO_SCREEN` with why: four by design, and C4266's two gaps, which the
+with no screen is in `NO_SCREEN` with why: four by design, and C4266's one gap, which the
 test names exactly so that a third cannot join unseen. tests/test_settings_index.py holds that
 every declared setting has exactly one of them, and that each home's page, fetched, draws its
 section.
@@ -73,7 +73,6 @@ NO_SCREEN = {
                                "applicable, written by each group's switch",
     "installation_kind": "written by the laptop kit's init, never by a screen",
     "lab_demo": "lab tooling's script path, set by the lab's own setup",
-    "ai_read_account": "not yet: no screen sets whether AI reads may ping and traceroute",
     "no_change_windows": "not yet: no screen sets the no-change windows",
 }
 

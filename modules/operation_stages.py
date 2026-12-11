@@ -750,6 +750,9 @@ HISTORY = {
     "topology_v2.positions_reset": ("topology_layout",),
     "credential_profiles_v2.save": ("credential_profiles",),
     "credential_profiles_v2.delete": ("credential_profiles",),
+    "credential_profiles_v2.test": "n/a: a sign-in to one device with a profile's login, "
+                                   "read-only; its answer is drawn on the profile's row and "
+                                   "nothing is kept",
     "credential_profiles_v2.policy_save": ("credential_profiles",),
     "credential_profiles_v2.read_account_save": ("credential_profiles",),
     "v2.credentials_intact": ("breakglass",),

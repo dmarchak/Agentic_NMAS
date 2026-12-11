@@ -292,6 +292,52 @@ class TestTheSecretGuardsApplyInTheEDITOR:
         assert body["ok"] is False
 
 
+class TestAnAccountChangeIsRefusedAtPreview:
+    """C3510: the Intent tab's preview said an edit was deployable where the deploy plan then
+    refused it, `CredentialWouldChange`: an account the device holds, rendered another way. The
+    preview asks the deploy's own preparation (`intent_edit.deploy_verdict`), so the two agree,
+    and the refusal names the account's form, never its value."""
+
+    HASH = "$1$aB3x$NotARealHashNotReal0"
+
+    def _edit(self, world, tmp_path, monkeypatch, privilege):
+        from modules import credentials as C
+        from modules.nsot import hostvars, repo as _repo
+        from modules.nsot.parsers import get_parser
+
+        monkeypatch.setattr(C, "_FILE", str(tmp_path / "credential_profiles.json"))
+        monkeypatch.setattr("modules.nsot.approval.is_approved",
+                            lambda repo, template, host_vars=None: True)
+        held = CONFIG.replace("hostname s4\n", "hostname s4\nusername admin privilege 15 "
+                              f"secret 5 {self.HASH}\n")
+        _repo.save_golden("lab", [_repo.GoldenItem("s4", held, "192.0.2.14")],
+                          source="test", actor="test")
+        doc = get_parser("cisco_ios").parse(held)
+        for ref, value in (doc.get("secrets") or {}).items():
+            C.set_template_secret(C.template_secret_key("lab", "s4", ref), value,
+                                  list_name="lab")
+        doc = hostvars.from_yaml(hostvars.to_yaml(doc))
+        doc["hostname"] = "s4"
+        (user,) = [u for u in doc["users"] if u.get("name") == "admin"]
+        user["privilege"] = privilege
+        return _preview(world, hostvars.to_yaml(doc)).get_json()
+
+    def test_an_account_rendered_otherwise_is_not_deployable_and_says_why(
+            self, world, tmp_path, monkeypatch):
+        body = self._edit(world, tmp_path, monkeypatch, 1)
+        assert body["ok"] is True and body["deployable"] is False, body
+        (why,) = [r for r in body["blocking_reasons"] if "credential" in r]
+        assert "would rewrite 1 credential(s) the device already holds" in why
+        assert "username:admin" in why
+        assert self.HASH not in json.dumps(body)
+
+    def test_the_account_as_the_device_holds_it_is_not_refused(
+            self, world, tmp_path, monkeypatch):
+        body = self._edit(world, tmp_path, monkeypatch, 15)
+        assert body["ok"] is True, body
+        assert not [r for r in body["blocking_reasons"] if "credential" in r], body
+
+
 class TestTheRenderDiffIsShownBeforeCommitting:
     def test_an_edit_reports_what_it_changes(self, world):
         text = open(os.path.join(world["repo"], "host_vars", "s4.yml")).read()

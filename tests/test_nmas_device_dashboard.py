@@ -70,6 +70,24 @@ class TestNoCollectorsJobIsNamed:
         assert len(exprs) >= 29
         assert [e for e in exprs if names_a_job(e)] == []
 
+    def test_its_syslog_severity_reads_mercurys_own_facility(self):
+        """C2125: both Loki queries read a mnemonic's severity through Mercury's own facility
+        pattern (`device_logs.FACILITY`, mixed case, C1813), so OSPFv3's lines count beside
+        OSPF's; the upper-case pattern they held read `%OSPFv3-5-ADJCHG` as no severity."""
+        import re
+
+        from modules import device_logs
+        loki = [p["targets"][0]["expr"] for p in _content()
+                if p["datasource"]["type"] == "loki"]
+        assert len(loki) == 2
+        for expr in loki:
+            (mnemonic,) = re.findall(r"`(%[^`]+)`", expr)
+            assert mnemonic.startswith(f"%{device_logs.FACILITY}-"), (expr, mnemonic)
+            rx = re.compile(mnemonic)
+            for line in ("%OSPFv3-2-ADJCHG: Process 1", "%OSPF-2-ADJCHG: Process 1",
+                         "%SYS-SP-2-MALLOCFAIL: no memory"):
+                assert rx.search(line), (mnemonic, line)
+
     def test_the_syslog_job_is_lokis_every_job_by_default(self):
         v = self._variable("syslog_job")
         assert v["datasource"]["type"] == "loki" and v["type"] == "query"

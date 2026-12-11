@@ -801,8 +801,8 @@ def _run(list_name: str, plan: dict, commit: str, batches: list, *, after_canary
     if job:
         names = [(batch_words(n), b) for n, b in enumerate(batches)]
         on_device = deploy_job.track(job, list_name, [d for b in batches[start_at:] for d in b],
-                                     waves=names, **deploy_job.ENGINE_PROGRESS)
-        on_wave = deploy_job.track_wave(job, **deploy_job.ENGINE_PROGRESS)
+                                     waves=names)
+        on_wave = deploy_job.track_wave(job)
     got = run_waves(list_name, batches, plan_waves(list_name, plan, actor=actor,
                                                    actor_kind=actor_kind, on_device=on_device),
                     options={"pause_after_canary": after_canary == "pause"},

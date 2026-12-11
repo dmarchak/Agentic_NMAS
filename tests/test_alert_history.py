@@ -636,3 +636,40 @@ class TestRetention:
     def test_dropping_moved_rows_from_the_store_is_refused_with_its_reason(self):
         with pytest.raises(H.Refused, match="append-only"):
             H.compact()
+
+
+class TestAnSdnEpisodeNamesItsSwitch:
+    """C2139: every SDN detection's episode on the host (170) held no device and no address, so
+    History's row read "no one device"; it names its switch by its labels, as the Alerts tab's
+    card does (C1867), and a Grafana alert's episode still names its device."""
+
+    @staticmethod
+    def _rows(store, labels, device=""):
+        base = {"kind": "transition", "identity": f"{store}-1", "store": store,
+                "rule": "SDN scan" if store == "sdn" else "Interface down", "labels": labels,
+                "device": device, "address": "", "networks": ["SDN lab"]}
+        return [dict(base, key="a", at="2026-12-01T01:00:00Z", state="Alerting", to="condition"),
+                dict(base, key="b", at="2026-12-01T01:05:00Z", state="Normal", to="normal")]
+
+    def test_its_episode_carries_the_switch_and_the_row_draws_it(self, store, monkeypatch):
+        from flask import render_template
+
+        import app as A
+        from modules import evidence_pack as EP
+        labels = {"alertname": "SDN scan", "dpid": "0000000000000001",
+                  "connection": "ryu-a", "network": "SDN lab", "source": "192.0.2.9"}
+        rows = self._rows("sdn", labels)
+        (e,) = H.episodes(rows)
+        assert e["switch"] == {"dpid": "0000000000000001", "connection": "ryu-a"}
+        H.record(rows)                                    # the history as the store holds it
+        monkeypatch.setattr(EP, "read", lambda: {"state": "ok", "rows": [], "error": ""})
+        t = H.tab({"range": "all", "show": "all"}, now=H.epoch("2026-12-02T00:00:00Z"))
+        from modules import alert_backfill
+        with A.app.test_request_context("/v2/monitoring/alerts/history/list"):
+            html = render_template("v2/_alert_history.html", h=t, bf=alert_backfill.summary(""))
+        assert "switch <span class=\"mono\">0000000000000001</span>" in html, html[-2000:]
+        assert "no one device" not in html
+
+    def test_a_grafana_episode_names_its_device_as_before(self):
+        (e,) = H.episodes(self._rows("lab", {"alertname": "Interface down"}, device="r1"))
+        assert e["switch"] is None and e["device"] == "r1"

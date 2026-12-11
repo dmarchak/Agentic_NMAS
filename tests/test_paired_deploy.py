@@ -514,6 +514,42 @@ class TestTheSecondEndsLinkVerifyFails:
             assert note["commands"] == PROGRAM and "the link's verify failed" in note["reason"]
 
 
+class TestAnEndWhoseOwnRollbackFailedIsMarked:
+    """C2207: an end that was sent, failed, and whose own rollback did not complete (its undo
+    never reached the device) carried no mark, since the pipeline marks only an end it sent an
+    undo to, so the next plan offered its half of the link change alone. The pair marks it as
+    it marks an end never sent, keyed on its program, naming what its rollback achieved."""
+
+    def test_its_intent_is_marked_and_its_rollback_is_said_failed(self, pair, monkeypatch):
+        import modules.connection as C
+
+        def refused(dev, pool, lock):
+            raise OSError(f"{dev['hostname']}: the session was refused")
+        monkeypatch.setattr(C, "get_persistent_connection", refused)
+        pair["push_fails"].add("r4")
+        report = pair["apply"]()
+        by = {r["device"]: r for r in report["results"]}
+        assert by["r4"]["outcome"] == "failed", by["r4"]
+        assert pair["devices"]["r4"].running != pair["devices"]["r4"].before, \
+            "r4's rollback undid its push: this is not the case"
+        notes = _notes(pair)
+        assert "r4" in notes, ("r4 was sent its half and not rolled back, and its intent is "
+                               f"unmarked, so its half would be offered alone: {notes}")
+        assert notes["r4"]["intent_commit"] == pair["sha"]
+        assert notes["r4"]["commands"] == PROGRAM, notes["r4"]
+        assert "its rollback did not complete" in notes["r4"]["reason"], notes["r4"]
+        assert "change together or neither does" in notes["r4"]["reason"], notes["r4"]
+        assert "r4" not in report["pair"]["rolled_back"], report["pair"]
+
+    def test_an_end_its_own_rollback_restored_keeps_the_pipelines_mark(self, pair):
+        """The control: an end whose own undo was sent keeps the pipeline's mark, never the
+        pair's words."""
+        pair["push_fails"].add("r4")
+        pair["apply"]()
+        notes = _notes(pair)
+        assert "r4" in notes and "its rollback did not complete" not in notes["r4"]["reason"]
+
+
 class TestTheJobCard:
     """The batch's card drawn from the pair's own result (`routes.v2._apply_answer`): the link's
     verify, what each end achieved, and a failed pair's plan again, never a retry of one end."""

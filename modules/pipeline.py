@@ -2674,6 +2674,14 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
         if off:
             remaining = remaining + undo_program(
                 [u for u in recreated if u["number"] in off], pre_cfg)
+    # A held line the push displaced and the undo did not put back (C2216): the lines added
+    # say nothing of it, so the device is not back until it is there again.
+    from modules.nsot.deploy import lost_between
+    said = {r.strip() for r in remaining}
+    lost = [(c, ln) for c, ln in lost_between(pre_cfg, post or "", pushed)
+            if ln.strip() not in said]
+    for chain, line in lost:
+        remaining = remaining + list(chain) + [line] + ["exit"] * len(chain)
     if remaining:
         detail = f"{len(remaining)} line(s) of undo still needed after the rollback"
         if unsure:
@@ -2684,6 +2692,11 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
                 for u in unsure)
         if kept:
             detail += "; " + _kept_words(kept)
+        if lost:
+            detail += "; " + "; ".join(
+                f"`{line.strip()}`{' under `' + chain[-1].strip() + '`' if chain else ''} was "
+                "held before the change and is not on the device after the rollback"
+                for chain, line in lost)
         return {"state": "incomplete", "remaining": remaining, "detail": detail}
     if kept:
         # Left on purpose (C2763): its only undo is measured to leave the device somewhere

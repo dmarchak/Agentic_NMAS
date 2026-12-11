@@ -52,6 +52,10 @@ LOKI = {"type": "loki", "uid": "${DS_LOKI}"}
 #: list lets a person narrow it. Measured on the lab's Loki (2026-10-16): one job, the same
 #: under both questions; `{job=~".+"}` with r3's pattern read 417 lines over 24 h in 0.17 s.
 SYSLOG = '{job=~"$syslog_job"}'
+#: A syslog mnemonic's facility, Mercury's own (`modules.device_logs.FACILITY`, C1813), mixed
+#: case and hyphenated, so OSPFv3's `%OSPFv3-5-ADJCHG` is counted beside OSPF's (C2125: these
+#: queries took an upper-case facility alone).
+FACILITY = r"[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*"
 #: The SNMP platform jobs are the jobs holding this device's own `sysUpTime` (SNMPv2-MIB's
 #: system group, which a platform module walks and a routing, LLDP or IP SLA module does not):
 #: a property of the data, joined in the query, so it is exact in Grafana and in the NMAS
@@ -176,7 +180,7 @@ def build() -> dict:
                     f"or (cbgpPeer2State{{{D}}} != 6 and on(device, cbgpPeer2RemoteAddr) "
                     f"cbgpPeer2AdminStatus{{{D}}} == 2)) or vector(0)")
     syslog_crit = (f'sum(count_over_time({SYSLOG} |~ `\\d+: $device: ` '
-                   '|~ `%[A-Z0-9_]+-[0-2]-` [24h])) or vector(0)')
+                   f'|~ `%{FACILITY}-[0-2]-` [24h])) or vector(0)')
 
     # ---- at a glance ------------------------------------------------------
     row("At a glance", 0)
@@ -361,7 +365,7 @@ def build() -> dict:
     row("Detail", 52)
     panel("timeseries", "Syslog lines by severity", (0, 53, 12, 7),
           [{"expr": (f'sum by (sev) (count_over_time({SYSLOG} |~ `\\d+: $device: ` '
-                     '| regexp `%[A-Z0-9_]+-(?P<sev>[0-7])-` [$__interval]))'),
+                     f'| regexp `%{FACILITY}-(?P<sev>[0-7])-` [$__interval]))'),
             "legendFormat": "severity {{sev}} (via syslog)", "datasource": LOKI, "queryType": "range"}],
           unit="none", no_value="No syslog line from this device in the range.",
           description="Syslog lines per interval by severity (0 emergency to 7 debug). The lines "

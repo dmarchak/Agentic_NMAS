@@ -402,6 +402,16 @@ class TestTheProgram:
         assert "the departure (decided" in got["words"] and "the units (decided 1" in got[
             "words"]
 
+    def test_a_program_moved_since_the_decision_waits_for_the_next_read(self, lab):
+        """C4116, decided 2026-12-11 (STANDING_APPROVAL_LOG): the heal's own moved program is
+        a guard that waits, never a failure R1 starts on, unlike the batch's (ruling 17): no
+        person confirmed the heal's program, and its next read decides again from the
+        device as it is."""
+        d = decided(GOLDEN + ROUTE4)
+        got, _src, _d = act(GOLDEN + ROUTE6, decision=d)
+        assert got["outcome"] == "refused" and "a later read starts over" in got["words"]
+        assert A.refusal_waits(got), got.get("steps")
+
     def test_the_plan_not_deployable(self, lab):
         got, src, _d = act(GOLDEN + ROUTE4, plan=lambda e: dict(
             e, deployable=False, blocking_reasons=["template 'x' is not approved"]))

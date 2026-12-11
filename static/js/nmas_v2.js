@@ -102,6 +102,8 @@
               'ai_calls',
               // A running AI investigation's step (board R5's screen 3): its status line.
               'ai_step',
+              // A credential profile's Test ended (C2664): its card on Profiles redraws.
+              'profile_test',
               // A person's assistant question moved a step or ended, or their conversation
               // changed (the chat): its turn in the open panel re-reads.
               'assistant',
@@ -1938,6 +1940,8 @@
   function relayAiCalls() { relay('ai_calls'); }
   // Board R5's screen 3: an incident's status line redraws its investigation's live step.
   function relayAiStep() { relay('ai_step'); }
+  // Credentials › Profiles: a profile's Test ended, so its card draws the answer (C2664).
+  function relayProfileTest() { relay('profile_test'); }
   // The assistant's chat: a question's step or end redraws its turn in the open panel.
   function relayAssistant() { relay('assistant'); }
 
@@ -2243,6 +2247,7 @@
     NMAS.subscribe('path_trace', 'v2PathTrace', relayPathTrace);
     NMAS.subscribe('ai_calls', 'v2AiCalls', relayAiCalls);
     NMAS.subscribe('ai_step', 'v2AiStep', relayAiStep);
+    NMAS.subscribe('profile_test', 'v2ProfileTest', relayProfileTest);
     NMAS.subscribe('assistant', 'v2Assistant', relayAssistant);
     NMAS.subscribe('ai_feedback', 'v2AiFeedback', relayAiFeedback);
     NMAS.subscribe('notifications', 'v2Notifications', relayNotifications);

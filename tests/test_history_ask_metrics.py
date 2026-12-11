@@ -488,9 +488,21 @@ class TestChanges:
             "scrapes, 2 min." in got[0][0], got
         assert got[0][1] == [("Changes over 5 minutes", {"op": ["changes:5m"]})]
         day = P.ask({"m": GAUGE, "op": ["changes:1d"], "range": "24h"})[0]
-        most = dict(lim, **{"query.max-samples": {"n": 10_000_000}})
+        # Prometheus holds every series' points and ONE series' window at a time, never a
+        # window per point (C1705, measured: 7 d of changes over 7 d answered at a peak of
+        # 17,481 samples, where series × points × window was 74 million): 100 series × 289
+        # points + 1,440 samples of a day's window at a 1 min scrape is 30,340.
+        most = dict(lim, **{"query.max-samples": {"n": 30_339}})
         got = P.refusals(day, {}, rng, 300, most, ["snmp"], {"selector": 100})
-        assert "× 1440 samples a window" in got[0][0], got
+        assert got[0][0].endswith("This ask loads at least 30,340 (100 series × 289 points, "
+                                  "and the 1,440 samples of a window)."), got
+        most = dict(lim, **{"query.max-samples": {"n": 30_340}})
+        assert P.refusals(day, {}, rng, 300, most, ["snmp"], {"selector": 100}) == []
+        # The measured ask itself: 11 series, changes over 7 d across 7 d at a 15 min step.
+        week = P.ask({"m": GAUGE, "op": ["changes:7d"], "range": "7d"})[0]
+        most = dict(lim, **{"query.max-samples": {"n": 50_000_000}})
+        assert P.refusals(week, {}, P.window(week, NOW), 900, most, ["snmp"],
+                          {"selector": 11}) == []
 
 
 # ---------------------------------------------------------------------------- the answer
@@ -576,13 +588,16 @@ class TestTheAnswer:
         assert "Rate over 5 minutes" in html and not _ranges(web)
 
     def test_more_samples_than_prometheus_loads_is_refused_naming_both(self, web):
-        web.prom.flags["data"]["query.max-samples"] = "10000"
-        html = _page(web, ask="1", **BOARD)
         sel = len([s for s in SERIES if s["ifDescr"] != "Null0"])
-        assert "Refused: one ask loads at most 10,000 samples (Prometheus&#39;s query.max-samples)" \
-            in html or "Refused: one ask loads at most 10,000 samples (Prometheus's " \
-            "query.max-samples)" in html
-        assert f"({sel} series × 865 points" in html and not _ranges(web)
+        # The ask holds at least every series' 865 points (C1705: and one window's samples),
+        # so a bound of exactly that many is passed.
+        web.prom.flags["data"]["query.max-samples"] = str(sel * 865)
+        html = _page(web, ask="1", **BOARD)
+        most = f"{sel * 865:,}"
+        assert f"Refused: one ask loads at most {most} samples (Prometheus&#39;s " \
+            "query.max-samples)" in html or f"Refused: one ask loads at most {most} samples " \
+            "(Prometheus's query.max-samples)" in html
+        assert f"({sel} series × 865 points, and the " in html and not _ranges(web)
 
     def test_more_series_than_an_answer_holds_is_refused_naming_both(self, web, monkeypatch):
         monkeypatch.setattr("modules.panels.MAX_SERIES", 50)

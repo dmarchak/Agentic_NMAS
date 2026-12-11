@@ -290,3 +290,91 @@ class TestTheCardNeverSaysRejectedForACompletedPush:
         out = operation_result(self._rows("deploy"), {}, {"ok": True}, "deploy")
         assert any(d["kind"] == "not_undone" and "never applied" in d["text"]
                    for d in out["did_not"]["items"])
+
+
+class TestAHeldLineTheUndoDidNotPutBackIsNamed:
+    """C2216: the read-back computed the undo again from the lines ADDED since the snapshot,
+    so a held line the push displaced and the undo did not put back read `restored`. IOS keeps
+    one access group per direction: `ip access-group B in` replaces a held `A in`, and the
+    undo `no ip access-group B in` leaves the interface with neither."""
+
+    PRE = ("hostname tw-a\n"
+           "interface GigabitEthernet2\n ip address 192.0.2.1 255.255.255.0\n"
+           " ip access-group A in\n ip ospf cost 10\n")
+
+    def _run(self, monkeypatch, pushed, after_push, after_undo):
+        import modules.connection as C
+        import modules.pipeline as P
+        from modules.pipeline import _capture_failure_state, _stage_rollback
+
+        state = {"running": after_push, "sent": []}
+
+        def fresh(_dev, func):
+            class _Conn:
+                def send_command(self, _cmd, read_timeout=None):
+                    return state["running"]
+            return func(_Conn())
+
+        def restore(_conn, cmds):
+            state["sent"].extend(cmds)
+            state["running"] = after_undo
+
+        monkeypatch.setattr(P, "_pre_change", lambda _ctx, ip: self.PRE)
+        monkeypatch.setattr(C, "with_temp_connection", fresh)
+        monkeypatch.setattr(C, "get_persistent_connection", lambda dev, pool, lock: object())
+        monkeypatch.setattr(P, "_restore_config", restore)
+        monkeypatch.setattr(P, "_note_rolled_back_intent", lambda ctx: None)
+        monkeypatch.setattr("modules.list_settings.value", lambda _l, _k, d=None: d)
+        ctx = _ctx()
+        ctx.rendered_commands = {IP: list(pushed)}
+        ctx.push_results = {IP: {"ok": True, "output": ""}}
+        _capture_failure_state(ctx)
+        _stage_rollback(ctx)
+        return ctx.rollback_outcome[IP], state["sent"]
+
+    def test_a_displaced_access_group_the_undo_negated_is_not_back(self, monkeypatch):
+        pushed = ["interface GigabitEthernet2", " ip access-group B in", "exit"]
+        after_push = self.PRE.replace(" ip access-group A in", " ip access-group B in")
+        after_undo = self.PRE.replace(" ip access-group A in\n", "")
+        out, sent = self._run(monkeypatch, pushed, after_push, after_undo)
+        assert " no ip access-group B in" in sent
+        assert out["state"] == "incomplete", out
+        assert " ip access-group A in" in out["remaining"], out
+        assert "`ip access-group A in` under `interface GigabitEthernet2` was held before the " \
+               "change and is not on the device after the rollback" in out["detail"], out
+
+    def test_a_displaced_value_the_undo_put_back_reads_restored(self, monkeypatch):
+        pushed = ["interface GigabitEthernet2", " ip ospf cost 20", "exit"]
+        after_push = self.PRE.replace(" ip ospf cost 10", " ip ospf cost 20")
+        out, sent = self._run(monkeypatch, pushed, after_push, self.PRE)
+        assert " ip ospf cost 10" in sent
+        assert out["state"] == "restored", out
+
+
+class TestTheLostLinesAreTheTouchedFamiliesOnly:
+    """C2216's read-back counts a held line lost only under a pushed line's headers and in its
+    family (`deploy._family`), so a value the device rewrites itself is never called lost."""
+
+    def test_a_line_of_another_family_that_moved_is_not_lost(self):
+        from modules.nsot.deploy import lost_between
+
+        pre = "ntp clock-period 17179861\nntp server 192.0.2.5\n"
+        post = "ntp clock-period 17179870\nntp server 192.0.2.5\n"
+        assert lost_between(pre, post, ["ntp server 192.0.2.6"]) == []
+
+    def test_a_held_line_of_the_pushed_family_gone_is_lost(self):
+        from modules.nsot.deploy import lost_between
+
+        pre = "line vty 0 4\n exec-timeout 5 0\n transport input ssh\n"
+        post = "line vty 0 4\n transport input ssh\n"
+        assert lost_between(pre, post, ["line vty 0 4", " exec-timeout 10 0", "exit"]) == [
+            (("line vty 0 4",), " exec-timeout 5 0")]
+
+    def test_an_ipv6_traffic_filter_displaced_is_lost(self):
+        from modules.nsot.deploy import lost_between
+
+        pre = "interface GigabitEthernet2\n ipv6 address 2001:db8::1/64\n ipv6 traffic-filter V6A in\n"
+        post = "interface GigabitEthernet2\n ipv6 address 2001:db8::1/64\n"
+        pushed = ["interface GigabitEthernet2", " ipv6 traffic-filter V6B in", "exit"]
+        assert [ln.strip() for _c, ln in lost_between(pre, post, pushed)] == [
+            "ipv6 traffic-filter V6A in"]

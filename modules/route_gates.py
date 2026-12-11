@@ -464,6 +464,10 @@ GATES = {
                                          "Profiles, recorded (who, which, the fields set)"),
     "credential_profiles_v2.delete": _g(K, "deletes a credential profile from Credentials › "
                                            "Profiles, recorded"),
+    "credential_profiles_v2.test": _g(K, "tests a credential profile from Credentials › "
+                                         "Profiles (C2664): signs in to one device it gives "
+                                         "its login to, read-only, and says which; changes "
+                                         "nothing"),
     "credential_profiles_v2.read_account_save": _g(K, "sets a credential profile's read-only "
                                                     "account (H28: its name once, its password "
                                                     "typed by a verified person, sealed), "

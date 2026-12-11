@@ -262,6 +262,27 @@ class TestFiring:
         assert kw["authority"] == {"script": e["key"]} and kw["confirmed"] == "h1"
         assert kw["person"] is False and kw["actor"] == PERSON
 
+    @pytest.mark.parametrize("outcome,again", [("retripped", False), ("rolled_back", True)])
+    def test_a_re_trip_is_never_fired_again_by_a_retry(self, store, monkeypatch, outcome,
+                                                        again):
+        """C4105, decided 2026-12-11: a run whose port tripped again (``retripped``) needs a
+        person; the daily retry fired it again each day while its incident stood, bouncing
+        the port into err-disable again. Its row keeps the run's outcome and stands for every
+        retry; a run that failed otherwise is still tried once more per retry."""
+        e = script(store, dry_run=True)
+        S.promote(e["key"], **WHO)
+        seen = self._seams(monkeypatch)
+        seen["outcome"] = outcome
+        first = S.fire(NET, e["key"], BPDU, "hi-aaaaaa", retry="daily:2026-12-10")
+        assert first["sent"] and not first["ok"] and len(seen["run"]) == 1, first
+        (row,) = S.scripts(NET)[e["key"]]["track"]
+        assert row["outcome"] == outcome, row
+        got = S.fire(NET, e["key"], BPDU, "hi-aaaaaa", retry="daily:2026-12-11")
+        assert len(seen["run"]) == (2 if again else 1), (got, seen["run"])
+        assert got.get("already") is (None if again else True), got
+        if not again:
+            assert got["sent"] is False and "not run again" in got["words"], got
+
     def test_the_runner_refuses_an_authority_that_does_not_stand(self, store):
         from modules.nsot import command_plan_run as CR
         e = script(store, dry_run=True)
