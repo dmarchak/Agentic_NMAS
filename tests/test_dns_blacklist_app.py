@@ -35,7 +35,8 @@ OWNER = "app:dns_blacklist"
 PROCURVE = 56298109234905574
 MAKER_DRIVER = {"Arista Networks": "arista_eos", "HP": "hp_procurve",
                 "Nicira, Inc.": "ovs_linux"}
-OWN = ("blacklist_logic", "blacklist_wire", "test_blacklist_logic", "test_blacklist_wire")
+OWN = ("blacklist_logic", "blacklist_wire", "test_blacklist_logic", "test_blacklist_wire",
+       "test_owners_and_errors")
 
 
 @pytest.fixture
@@ -85,7 +86,7 @@ def test_the_manifest_names_the_codes_versions_routes_cookie_and_start_config(lo
                           for c in ast.walk(node) if isinstance(c, ast.Call)
                           and isinstance(c.func, ast.Attribute)]
     assert (facts["NAME"], facts["VERSION"]) == (manifest.name, manifest.version) == \
-        ("dns_blacklist", "0.1.0")
+        ("dns_blacklist", "0.1.3")
     assert facts["versions"] == ["ofproto_v1_3"] and manifest.openflow_versions == ("1.3",)
     assert routes == {e.path: list(e.methods) for e in manifest.rest.endpoints}
     assert int(manifest.owns_flows.cookie_prefix, 16) == logic.COOKIE_PREFIX
@@ -159,7 +160,10 @@ def test_the_apps_own_tests_pass_on_mercurys_python():
             mod = importlib.import_module(module)
             found = [f for n, f in sorted(vars(mod).items())
                      if n.startswith("test_") and callable(f)]
-            assert len(found) >= 8, test
+            if test == "tests/test_owners_and_errors.py":
+                assert len(found) >= 4, test        # its population when 0.1.2 listed it
+            else:
+                assert len(found) >= 8, test
             for f in found:
                 f()
         finally:

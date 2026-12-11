@@ -1,3 +1,42 @@
+# 0.3.4 (2026-12-10): a flow-stats, description or port-description reply is taken only when it answers a read the
+# app sent (its xid, kept until the reply's last part; register C3938): Ryu hands every app every reply, and 0.3.3
+# rebuilt a switch's flows from each of Mercury's REST reads and sent again, on every read, what the switch had
+# refused; another sender's reply is counted in /health's counters (replies_of_others). A switch that refuses a flow
+# matching an address field with OFPET_BAD_MATCH (both Aristas refuse ipv6_dst with type 4 code 0, register C3936)
+# is sent no flow matching that field again: /health's cannot_match names it, never a problem, since that traffic
+# still reaches its hosts by the controller. Tests: tests/test_unmatched_fields.py,
+# lab/lab9/ryu_checks/fabric_forwarding/test_replies_and_matches.py (on Ryu, in scripts/nmas-harness check).
+# Also (C3931's correction): the record keeps only flows installed at the switch's start; table 100's goto, installed
+# 2026-11-17 20:16:11 UTC by the team's switch_quirks, is no longer recorded (below).
+# 0.3.3 (2026-11-17): one narrow exception to "never take over" (the operator's decision, register C3931, option 2:
+# a proof kept with the app, since Mercury's platform profiles record no flow yet). A cookie-0 flow EXACTLY equal to a
+# factory flow recorded for the switch's own identity (table, priority, match, actions, cookie 0) is the switch's own,
+# and the app's flow replaces it; /health names each under replaced_default (table, priority, match, words), never
+# silently. Every other cookie-0 or foreign flow stays protected as in 0.3.2. The identity is the switch's own
+# OFPDescStats reply, read first on connect: mfr_desc "HP" exactly, hw_desc beginning "Switch 3500yl-", sw_desc in
+# train K.16.02 ("K.16.02." then the build: not KB., WB. or K.16.03); a description refused or not yet answered applies
+# no record (/health's identity_unread for a refusal), and one answered after the flows reconciles the switch again.
+#
+# THE RECORD (factory_defaults.RECORDED, which the app loads; the same two flows here). Measured on HPSW, dpid
+# 56295116374350528 (HP | Switch 3500yl-24G | K.16.02.0020), by Ryu's REST GET /stats/flow/56295116374350528 and
+# /stats/desc/56295116374350528, 2026-11-17 21:11 UTC, the Lab 9 hardware session; all cookie 0x0, each installed at
+# the switch's start, 2026-11-06 02:30:57 UTC (by the read's duration_sec):
+#   table 0   priority 0  match {}  goto table 100
+#   table 200 priority 0  match {}  no actions (a drop)
+# Of these the app wants only table 200 priority 0 (the punt table's miss, to the controller): it replaces the drop.
+# Table 0's goto is no key this app wants. The same read's table 100 priority 0 {} goto 200 was installed at
+# 2026-11-17 20:16:11 UTC by the team's switch_quirks (switch_quirks' MISS_GOTO, in place there), not at the switch's
+# start, so it is not recorded (0.3.3 recorded it: harmless, since the app wants no such key).
+# Tests: tests/test_recorded_defaults.py, lab/lab9/ryu_checks/fabric_forwarding/test_replaces_recorded_default.py (on Ryu, in scripts/nmas-harness check).
+# 0.3.2 (2026-11-17): an OpenFlow error is the app's only when it answers a request the app sent (its xid);
+# others are counted apart in /health's foreign_errors, never a problem (switch_quirks 1.0.1 booked an Arista's
+# BAD_MULTIPART for Mercury's own meter reads as its refusal, and this app's handler was the same). Another owner's
+# flow on a key the app wants, doing exactly what the app would install, is in place (/health's in_place); doing
+# anything else it stays a conflict, left as it is, whatever its cookie. Tests: tests/test_owners_and_errors.py,
+# lab/lab9/ryu_checks/fabric_forwarding/test_errors_are_its_own.py (on Ryu, in scripts/nmas-harness check), lab/lab9/ryu_checks/fabric_forwarding/test_never_takes_over.py (on Ryu, in scripts/nmas-harness check).
+# 0.3.1 (2026-11-17): the start-time config's state is kept as self.start_read. 0.3.0 kept it as self.start, which
+# replaced RyuApp.start(): ryu-manager's instantiate_apps called it and stopped with "TypeError: 'dict' object
+# is not callable" (crash-looping the controller). lab/lab9/ryu_checks/fabric_forwarding/test_boots_under_ryu.py (on Ryu, in scripts/nmas-harness check) now starts the app as ryu-manager does.
 kind: app
 name: fabric_forwarding
 summary: Forwards between hosts on shortest paths, rerouting on link down, loop-safe on a ring.

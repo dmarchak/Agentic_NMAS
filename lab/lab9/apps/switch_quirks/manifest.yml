@@ -3,7 +3,7 @@
 # of_versions. Its tables are compiled by Mercury from each switch's platform profile into its
 # start-time config (`compiled`), so the app never branches on a vendor.
 name: switch_quirks
-version: 1.0.0
+version: 1.0.3
 summary: Sets each switch's pipeline flows (miss to the punt table, LLDP to the controller) from its compiled tables.
 controllers:
   ryu: ">=4.34"
@@ -57,3 +57,4 @@ compiled:
     per_switch: [forward_table, punt_table, meter_table]
 tests:
   - tests/test_quirks_logic.py
+  - tests/test_owners_and_errors.py

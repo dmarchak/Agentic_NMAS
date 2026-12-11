@@ -252,15 +252,67 @@ def desired_flows(table, ports):
     return out
 
 
-def difference(desired, current):
+def difference(desired, current, others=None):
     """``{"add": [(key, actions, cookie)], "delete": [(key, cookie)]}``, each sorted: what
     makes *current* (the app's own flows as read, ``{key: (actions, cookie)}``) *desired*. A
-    flow already right is not sent again; only the app's own cookie is ever removed."""
-    add = [(k, desired[k][0], desired[k][1]) for k in sorted(desired)
-           if current.get(k) != desired[k]]
+    flow already right is not sent again; only the app's own cookie is ever removed.
+
+    *others* (0.1.2), the other owners' flows as read, ``{key: (actions, cookie)}``: an ADD on a
+    key another owner holds would replace that owner's flow, so it is never sent (the rule
+    "match by effect"): doing exactly what the app would install, the key is IN PLACE; doing
+    anything else, it is a CONFLICT, named and left as it is, whatever its cookie (cookie 0
+    does not say who installed a flow). With *others* the answer also carries ``"conflicts"``
+    and ``"in_place"`` (words)."""
+    held = others or {}
+    add, conflicts, in_place = [], [], []
+    for k in sorted(desired):
+        if k in held:
+            actions, owner = held[k]
+            if tuple(actions) == tuple(desired[k][0]):
+                in_place.append("table %d priority %d %s is in place, held by another owner "
+                                "(cookie %#x) with the same actions" % (k[0], k[1], dict(k[2]),
+                                                                       owner))
+            else:
+                conflicts.append("table %d priority %d %s is held by another owner (cookie "
+                                 "%#x): left as it is" % (k[0], k[1], dict(k[2]), owner))
+            continue
+        if current.get(k) != desired[k]:
+            add.append((k, desired[k][0], desired[k][1]))
     delete = [(k, current[k][1]) for k in sorted(current)
               if k not in desired and is_ours(current[k][1])]
-    return {"add": add, "delete": delete}
+    out = {"add": add, "delete": delete}
+    if others is not None:
+        out.update(conflicts=conflicts, in_place=in_place)
+    return out
+
+
+#: The xids a switch's own requests are remembered by, per switch (the newest kept).
+OWN_XIDS_KEPT = 256
+
+
+class OwnRequests(object):
+    """The xids of the messages the app itself sent each switch (0.1.2): an OpenFlow error
+    names the xid of the request it answers, so only an error answering one of these is the
+    app's refusal. Every other error on the switch (Mercury's own reads through Ryu's REST: a
+    meter read an Arista refuses with BAD_MULTIPART, measured 2026-11-17) is another sender's,
+    counted apart and never the app's problem."""
+
+    def __init__(self, kept=OWN_XIDS_KEPT):
+        self.kept = kept
+        self.by_switch = {}
+
+    def sent(self, dpid, xid):
+        if xid is None:
+            return
+        xids = self.by_switch.setdefault(dpid, [])
+        xids.append(xid)
+        del xids[:-self.kept]
+
+    def ours(self, dpid, xid):
+        return xid in self.by_switch.get(dpid, ())
+
+    def forget(self, dpid):
+        self.by_switch.pop(dpid, None)
 
 
 # ── the verdict ─────────────────────────────────────────────────────────────────────────────

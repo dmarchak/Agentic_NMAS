@@ -34,7 +34,7 @@ except ImportError:                     # the SDK is not deployed beside the app
     HAVE_SDK = False
 
 NAME = "switch_quirks"
-VERSION = "1.0.0"
+VERSION = "1.0.3"
 PREFIX = "/" + NAME
 #: How many refusals a switch keeps for /health.
 ERRORS_KEPT = 10
@@ -52,19 +52,24 @@ class SwitchQuirks(app_manager.RyuApp):
         self.reading = {}               # dpid -> flows read so far, while a read is in parts
         self.reconciled = set()         # the switches reconciled since they connected
         self.problems = {}              # dpid -> [words]
-        self.errors = {}                # dpid -> [words]
-        self.counters = {"flows_added": 0, "flows_removed": 0, "conflicts": 0}
+        self.errors = {}                # dpid -> [words]: what it refused of OUR requests
+        self.own = logic.OwnRequests()  # the xids of the messages this app sent each switch
+        self.read_xid = {}              # dpid -> the xid of our flow read in progress
+        self.foreign = {}               # dpid -> errors answering another sender's requests
+        self.in_place = {}              # dpid -> [words]: another owner's flow, our actions
+        self.counters = {"flows_added": 0, "flows_removed": 0, "conflicts": 0,
+                         "replies_of_others": 0}
         kwargs["wsgi"].register(QuirksRest, {"quirks_app": self})
         answer = mercury_app.start_config(NAME, VERSION) if HAVE_SDK else None
         self.config, self.start_error = logic.from_start_config(answer)
-        self.start = {"read": self.config is not None, "error": self.start_error,
-                      "path": (answer or {}).get("path", ""),
-                      "sha256": (answer or {}).get("sha256", "")}
+        self.start_read = {"read": self.config is not None, "error": self.start_error,
+                           "path": (answer or {}).get("path", ""),
+                           "sha256": (answer or {}).get("sha256", "")}
         if self.config is None:
             self.logger.warning("%s: %s; no switch is served", NAME, self.start_error)
         else:
             self.logger.info("%s: config read from %s: %d switches named", NAME,
-                             self.start["path"], len(self.config["switches"]))
+                             self.start_read["path"], len(self.config["switches"]))
 
     # ── switches ────────────────────────────────────────────────────────────────────────────
 
@@ -88,25 +93,37 @@ class SwitchQuirks(app_manager.RyuApp):
                 return
             parser = dp.ofproto_parser
             self.reading[dp.id] = []
-            dp.send_msg(parser.OFPFlowStatsRequest(dp, 0, dp.ofproto.OFPTT_ALL,
-                                                   dp.ofproto.OFPP_ANY, dp.ofproto.OFPG_ANY,
-                                                   0, 0, parser.OFPMatch()))
+            msg = parser.OFPFlowStatsRequest(dp, 0, dp.ofproto.OFPTT_ALL, dp.ofproto.OFPP_ANY,
+                                             dp.ofproto.OFPG_ANY, 0, 0, parser.OFPMatch())
+            dp.send_msg(msg)                    # sets msg.xid (Ryu's Datapath.send_msg)
+            self.own.sent(dp.id, msg.xid)
+            self.read_xid[dp.id] = msg.xid
         elif ev.state == DEAD_DISPATCHER and self.datapaths.get(dp.id) is dp:
             del self.datapaths[dp.id]
             self.reconciled.discard(dp.id)
             self.reading.pop(dp.id, None)
+            self.read_xid.pop(dp.id, None)
             self.problems.pop(dp.id, None)
+            self.in_place.pop(dp.id, None)
+            self.own.forget(dp.id)
 
     @set_ev_cls(ofp_event.EventOFPFlowStatsReply, MAIN_DISPATCHER)
     def _flow_stats(self, ev):
         dp = ev.msg.datapath
         if dp.id not in self.reading:
             return
+        if ev.msg.xid != self.read_xid.get(dp.id):
+            # 1.0.3 (C3938): Ryu hands every app every reply; one answering another sender's
+            # read (Mercury's `GET /stats/flow/<dpid>`) while the app's own is in flight was
+            # mixed into it. Counted and left.
+            self.counters["replies_of_others"] += 1
+            return
         for stat in ev.msg.body:
             self.reading[dp.id].append(self._flow_of(dp, stat))
         if ev.msg.flags & dp.ofproto.OFPMPF_REPLY_MORE:
             return
         current = self.reading.pop(dp.id)
+        self.read_xid.pop(dp.id, None)
         tables = logic.tables_for(self.config, dp.id)
         flows, problems = logic.desired_flows(tables, dp.ofproto.OFP_VERSION)
         diff = logic.difference(flows, current)
@@ -116,6 +133,7 @@ class SwitchQuirks(app_manager.RyuApp):
             self._send(dp, key, (), value, dp.ofproto.OFPFC_DELETE_STRICT)
         self.counters["conflicts"] += len(diff["conflicts"])
         self.problems[dp.id] = problems + diff["conflicts"]
+        self.in_place[dp.id] = diff["in_place"]
         self.reconciled.add(dp.id)
         self.logger.info("%s: switch %d reconciled: %d added, %d removed, %d conflicts", NAME,
                          dp.id, len(diff["add"]), len(diff["delete"]), len(diff["conflicts"]))
@@ -147,10 +165,11 @@ class SwitchQuirks(app_manager.RyuApp):
         table, priority, match = key
         fields = dict(match)
         if command == ofp.OFPFC_DELETE_STRICT:
-            dp.send_msg(parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT, table_id=table,
-                                          command=command, priority=priority,
-                                          out_port=ofp.OFPP_ANY, out_group=ofp.OFPG_ANY,
-                                          match=parser.OFPMatch(**fields)))
+            msg = parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT, table_id=table,
+                                    command=command, priority=priority, out_port=ofp.OFPP_ANY,
+                                    out_group=ofp.OFPG_ANY, match=parser.OFPMatch(**fields))
+            dp.send_msg(msg)
+            self.own.sent(dp.id, msg.xid)
             self.counters["flows_removed"] += 1
             return
         inst = []
@@ -160,28 +179,53 @@ class SwitchQuirks(app_manager.RyuApp):
             else:
                 inst.append(parser.OFPInstructionActions(ofp.OFPIT_APPLY_ACTIONS, [
                     parser.OFPActionOutput(ofp.OFPP_CONTROLLER, ofp.OFPCML_NO_BUFFER)]))
-        dp.send_msg(parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
-                                      priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
-                                      match=parser.OFPMatch(**fields), instructions=inst))
+        msg = parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
+                                priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
+                                match=parser.OFPMatch(**fields), instructions=inst)
+        dp.send_msg(msg)
+        self.own.sent(dp.id, msg.xid)
         self.counters["flows_added"] += 1
         self.logger.info("%s: switch %d: sent table %d priority %d %s -> %s", NAME, dp.id,
                          table, priority, fields, list(actions))
 
     @set_ev_cls(ofp_event.EventOFPErrorMsg, MAIN_DISPATCHER)
     def _error(self, ev):
+        """An OpenFlow error: the app's own only when it answers a request this app sent (its
+        xid, `logic.OwnRequests`); any other is another sender's, counted apart (1.0.2: an
+        Arista's BAD_MULTIPART for Mercury's meter reads through Ryu's REST was booked as this
+        app's refusal and failed its /health). Our own flow read refused: the switch falls back
+        to its compiled tables (`logic.read_refused`)."""
         msg = ev.msg
-        kept = self.errors.setdefault(msg.datapath.id, [])
-        kept.append("type %d code %d" % (msg.type, msg.code))
+        dpid = msg.datapath.id
+        words = "type %d code %d" % (msg.type, msg.code)
+        if not self.own.ours(dpid, msg.xid):
+            self.foreign[dpid] = self.foreign.get(dpid, 0) + 1
+            self.logger.debug("%s: switch %d sent an error for another sender's request "
+                              "(xid %s): %s", NAME, dpid, msg.xid, words)
+            return
+        if msg.xid == self.read_xid.get(dpid) and dpid in self.reading:
+            self.reading.pop(dpid, None)
+            self.read_xid.pop(dpid, None)
+            tables = logic.tables_for(self.config, dpid)
+            dp = self.datapaths.get(dpid)
+            version = dp.ofproto.OFP_VERSION if dp is not None else None
+            self.problems[dpid] = logic.read_refused(tables, version, words)
+            self.reconciled.add(dpid)
+            self.logger.warning("%s: switch %d refused the flow read (%s): its compiled "
+                                "tables decide", NAME, dpid, words)
+            return
+        kept = self.errors.setdefault(dpid, [])
+        kept.append(words)
         del kept[:-ERRORS_KEPT]
-        self.logger.warning("%s: switch %d refused a message: type %d code %d", NAME,
-                            msg.datapath.id, msg.type, msg.code)
+        self.logger.warning("%s: switch %d refused a message: %s", NAME, dpid, words)
 
     # ── what REST shows ─────────────────────────────────────────────────────────────────────
 
     def health(self):
         out = logic.health(self.config, self.start_error, sorted(self.datapaths),
-                           self.reconciled, self.problems, self.errors)
-        out.update({"app": NAME, "version": VERSION, "start_config": dict(self.start),
+                           self.reconciled, self.problems, self.errors, self.foreign,
+                           self.in_place)
+        out.update({"app": NAME, "version": VERSION, "start_config": dict(self.start_read),
                     "counters": dict(self.counters)})
         return out
 

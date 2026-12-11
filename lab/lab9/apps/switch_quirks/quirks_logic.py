@@ -149,40 +149,102 @@ def desired_flows(tables, wire_version):
 
 
 def difference(desired, current):
-    """`{"add": [(key, actions, cookie)], "delete": [(key, cookie)], "conflicts": [words]}`:
-    what to send so a switch holding *current* (`[(table, priority, match, actions, cookie)]`,
-    as read) holds *desired*. Only the app's own cookie is added or removed; another owner's
-    flow on a key the app wants is a conflict, left as it is."""
+    """`{"add": [(key, actions, cookie)], "delete": [(key, cookie)], "conflicts": [words],
+    "in_place": [words]}`: what to send so a switch holding *current* (`[(table, priority,
+    match, actions, cookie)]`, as read) holds *desired*. Only the app's own cookie is added or
+    removed; another owner's flow is never overwritten (1.0.2, the rule "match by effect"):
+    - on a key the app wants, doing exactly what the app would install there (the same
+      actions), it is IN PLACE: nothing is sent and the switch is not held up by it, named in
+      `in_place` with its cookie (the ProCurve's own Standard Match miss, table 100 priority 0
+      goto 200 under cookie 0, read 2026-11-17, is the app's MISS_GOTO already);
+    - doing anything else, it is a CONFLICT, named and left as it is, whatever its cookie:
+      cookie 0 does not say who installed a flow (the switch's own pipeline, Ryu, or an app
+      loaded by hand), so the app never takes it over."""
     mine, others = {}, {}
     for (table, priority, match, actions, value) in current:
         key = (table, priority, tuple(sorted(match)))
         if is_ours(value):
             mine[key] = (tuple(actions), value)
         else:
-            others[key] = value
-    add, delete, conflicts = [], [], []
+            others[key] = (tuple(actions), value)
+    add, delete, conflicts, in_place = [], [], [], []
     for key in sorted(desired):
         actions, value = desired[key]
         if key in others:
-            conflicts.append("table %d priority %d %s is held by another owner (cookie %#x): "
-                             "left as it is" % (key[0], key[1], dict(key[2]), others[key]))
+            held, owner = others[key]
+            if held == tuple(actions):
+                in_place.append("table %d priority %d %s is in place, held by another owner "
+                                "(cookie %#x) with the same actions" % (key[0], key[1],
+                                                                       dict(key[2]), owner))
+            else:
+                conflicts.append("table %d priority %d %s is held by another owner (cookie "
+                                 "%#x): left as it is" % (key[0], key[1], dict(key[2]), owner))
             continue
         if mine.get(key) != (tuple(actions), value):
             add.append((key, tuple(actions), value))
     for key in sorted(mine):
         if key not in desired:
             delete.append((key, mine[key][1]))
-    return {"add": add, "delete": delete, "conflicts": conflicts}
+    return {"add": add, "delete": delete, "conflicts": conflicts, "in_place": in_place}
+
+
+#: The xids a switch's own requests are remembered by, per switch (the newest kept).
+OWN_XIDS_KEPT = 256
+
+
+class OwnRequests(object):
+    """The xids of the messages the app itself sent each switch (1.0.2): an OpenFlow error
+    names the xid of the request it answers, so only an error answering one of these is the
+    app's refusal. Every other error on the switch (Mercury's own reads through Ryu's REST: a
+    meter read an Arista refuses with BAD_MULTIPART; Ryu's topology LLDP flow a ProCurve
+    refuses in table 0) is another sender's, counted apart and never the app's problem."""
+
+    def __init__(self, kept=OWN_XIDS_KEPT):
+        self.kept = kept
+        self.by_switch = {}
+
+    def sent(self, dpid, xid):
+        if xid is None:
+            return
+        xids = self.by_switch.setdefault(dpid, [])
+        xids.append(xid)
+        del xids[:-self.kept]
+
+    def ours(self, dpid, xid):
+        return xid in self.by_switch.get(dpid, ())
+
+    def forget(self, dpid):
+        self.by_switch.pop(dpid, None)
+
+
+def read_refused(tables, wire_version, words):
+    """`problems` for a switch that refused the app's own flow read (*words*, "type T code
+    C"), the switch then counted reconciled: with compiled tables that need no flow (every role
+    on table 0: the Aristas, Open vSwitch) there is nothing to install and no problem; with
+    tables that need flows nothing is installed blind (an unread switch may hold another
+    owner's flow on the same key), and that is its problem, named. A switch the config does not
+    name (*tables* None) is not served, which `health` already says."""
+    if tables is None:
+        return []
+    flows, problems = desired_flows(tables, wire_version)
+    if problems or not flows:
+        return problems
+    return ["its flows could not be read (it refused the read: %s), so none of its %d "
+            "pipeline flows was installed" % (words, len(flows))]
 
 
 # ── what /health says ───────────────────────────────────────────────────────────────────────
 
-def health(config, start_error, connected, reconciled, problems_by_switch, errors_by_switch):
-    """`/health`'s ``{"ok", "configured", "switches", "served", "problems"}``: *connected* the
-    connected switches' DPIDs, *reconciled* those whose flows were read and reconciled,
-    *problems_by_switch* and *errors_by_switch* `{dpid: [words]}` (a config the switch cannot
-    take, a conflict; what the switch refused). Not ok while no config is in force (naming
-    why), while a connected switch is not named, not yet reconciled, or has a problem."""
+def health(config, start_error, connected, reconciled, problems_by_switch, errors_by_switch,
+           foreign_by_switch=None, in_place_by_switch=None):
+    """`/health`'s ``{"ok", "configured", "switches", "served", "problems", "foreign_errors",
+    "in_place"}``: *connected* the connected switches' DPIDs, *reconciled* those whose flows
+    were read and reconciled, *problems_by_switch* and *errors_by_switch* `{dpid: [words]}` (a
+    config the switch cannot take, a conflict; what the switch refused of the app's OWN
+    requests). Not ok while no config is in force (naming why), while a connected switch is
+    not named, not yet reconciled, or has a problem. *foreign_by_switch* `{dpid: count}`, the
+    errors answering another sender's requests, and *in_place_by_switch* `{dpid: [words]}`,
+    the flows another owner holds with the app's own actions, are said and never problems."""
     problems = []
     if config is None:
         problems.append("%s: no switch is served" % start_error)
@@ -197,8 +259,16 @@ def health(config, start_error, connected, reconciled, problems_by_switch, error
     for dpid in sorted(errors_by_switch):
         if errors_by_switch[dpid]:
             problems.append("switch %d refused: %s" % (dpid, ", ".join(errors_by_switch[dpid])))
-    return {"ok": not problems, "configured": config is not None,
-            "switches": len(connected), "served": len(served), "problems": problems}
+    out = {"ok": not problems, "configured": config is not None,
+           "switches": len(connected), "served": len(served), "problems": problems}
+    foreign = dict((str(d), n) for d, n in sorted((foreign_by_switch or {}).items()) if n)
+    in_place = dict((str(d), list(w)) for d, w in sorted((in_place_by_switch or {}).items())
+                    if w)
+    if foreign:
+        out["foreign_errors"] = foreign             # said only when there is one
+    if in_place:
+        out["in_place"] = in_place
+    return out
 
 
 def tables_view(config):

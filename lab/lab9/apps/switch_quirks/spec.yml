@@ -1,3 +1,16 @@
+# 1.0.3 (2026-12-10): a flow-stats reply is taken only when it answers the app's own read in flight (its xid; register
+# C3938): Ryu hands every app every reply, and 1.0.2 mixed another sender's (Mercury's REST read of the switch) into
+# its own read when it arrived in that window; it is counted in /health's counters (replies_of_others). Tests:
+# lab/lab9/ryu_checks/switch_quirks/test_replies_are_its_own.py (on Ryu, in scripts/nmas-harness check).
+# 1.0.2 (2026-11-17): an OpenFlow error is the app's only when it answers a request the app sent (its xid);
+# others are counted apart in /health's foreign_errors, never a problem (1.0.1 booked an Arista's BAD_MULTIPART
+# for Mercury's own meter reads as its refusal, and its deploy was rolled back). Its own flow read refused: the
+# compiled tables decide (healthy where they need no flow). Another owner's flow doing exactly what the app would
+# install is in place (/health's in_place: the ProCurve's own table 100 miss, cookie 0); doing anything else it
+# stays a conflict, left as it is. Tests: tests/test_owners_and_errors.py, lab/lab9/ryu_checks/switch_quirks/test_errors_are_its_own.py (on Ryu, in scripts/nmas-harness check).
+# 1.0.1 (2026-11-17): the start-time config's state is kept as self.start_read. 1.0.0 kept it as self.start, which
+# replaced RyuApp.start(): ryu-manager's instantiate_apps called it and stopped with "TypeError: 'dict' object
+# is not callable" (crash-looping the controller). lab/lab9/ryu_checks/switch_quirks/test_boots_under_ryu.py (on Ryu, in scripts/nmas-harness check) now starts the app as ryu-manager does.
 kind: app
 name: switch_quirks
 summary: Sets each switch's pipeline flows (miss to the punt table, LLDP to the controller) from its compiled tables.

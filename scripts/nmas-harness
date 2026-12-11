@@ -76,6 +76,13 @@ APPTEST = os.path.join(HERE, "apptest")
 WORKED_APP = os.path.join(ROOT, "tests", "fixtures", "apps", "dns_overrides")
 #: The one assert the self-check breaks in its copy of the worked app (test_app.py).
 WORKED_ASSERT = 'assert decide(BOTH, "blocked.example.invalid") == "block"'
+#: The Lab 9 apps and their Ryu checks, which `check` runs on a copy of each app (C3925).
+LAB9_APPS = os.path.join(ROOT, "lab", "lab9", "apps")
+RYU_CHECKS = os.path.join(ROOT, "lab", "lab9", "ryu_checks")
+#: The app whose copy holds the fault the boot check exists for, and the fault: 1.0.0 kept its
+#: start-time config's state as `self.start`, over RyuApp.start() (C3925).
+RYU_CHECK_APP = "switch_quirks"
+RYU_CHECK_PLANT = ("        self.start_read = {", "        self.start = self.start_read = {")
 BRIDGES = os.path.join(HERE, "ovs", "bridges.conf")
 DEFAULT_APPS = os.path.join(HERE, "ryu", "apps")
 PROJECT = "mercury-harness"
@@ -281,6 +288,8 @@ def check(args) -> int:
         down()
     for line in app_test_selfcheck(args.python):
         say(line)
+    for line in lab9_ryu_checks(args.python):
+        say(line)
     return checks
 
 
@@ -365,6 +374,77 @@ def app_test_selfcheck(python: str) -> list:
             f"{passed['python_seen']} in {passed['seconds']} s ({passed['content_sha256'][:12]}); "
             f"with one assert broken it failed {broken['failed']} in {broken['seconds']} s "
             f"({broken['error']}); a test reading the recorded Ryu passed in {read['seconds']} s"]
+
+
+def run_listed(folder: str, python: str, tests: tuple) -> dict:
+    """*tests* (paths in *folder*) on *python* in the app test container: `test_run.run`'s
+    answer (the Ryu checks' seam, as `test_app` is the listed tests')."""
+    from modules.apps import test_run
+
+    return test_run.run(folder, python, tests=tests, timeout_s=test_run.BOUND_S)
+
+
+def _with_checks(app: str, scratch: str, plant: bool = False) -> tuple:
+    """A copy of Lab 9 app *app* in *scratch* with its Ryu checks in its tests folder:
+    ``(folder, tests)``. *plant*: the copy holds the 1.0.0 fault the boot check exists for
+    (`RYU_CHECK_PLANT`), so that check is seen to fail."""
+    import shutil
+
+    copy = os.path.join(scratch, app)
+    shutil.copytree(os.path.join(LAB9_APPS, app), copy, ignore=shutil.ignore_patterns(
+        "__pycache__"))
+    os.chmod(copy, 0o755)
+    names = sorted(n for n in os.listdir(os.path.join(RYU_CHECKS, app))
+                   if n.startswith("test_") and n.endswith(".py"))
+    for name in names:
+        shutil.copy(os.path.join(RYU_CHECKS, app, name), os.path.join(copy, "tests", name))
+    if plant:
+        path = os.path.join(copy, app + ".py")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        old, new = RYU_CHECK_PLANT
+        if text.count(old) != 1:
+            raise Stop(f"{app}.py no longer holds {old!r} once, so the Ryu checks' planted "
+                       "fault cannot be made")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(old, new))
+    return copy, tuple("tests/" + n for n in names)
+
+
+def lab9_ryu_checks(python: str) -> list:
+    """Each Lab 9 app's Ryu checks (lab/lab9/ryu_checks/<app>/, C3925, C3929) on a copy of the
+    app with them added, on *python*: ryu-manager's own start, an error answering another
+    sender's request, never taking over another owner's flow. They reach what an app's own
+    tests may not (Ryu's command line, AppManager's private instance: the app gate refuses
+    both in an app's folder), so they live outside it and run here, where Ryu is. Each must
+    pass, and a copy of the planted app (`RYU_CHECK_APP`) holding the 1.0.0 fault must fail
+    its boot check; Stop naming whichever did not."""
+    import tempfile
+
+    out = []
+    apps = sorted(n for n in os.listdir(RYU_CHECKS) if os.path.isdir(os.path.join(RYU_CHECKS, n)))
+    if RYU_CHECK_APP not in apps:
+        raise Stop(f"{RYU_CHECKS} holds no checks for {RYU_CHECK_APP}, whose planted fault "
+                   "shows them able to fail")
+    with tempfile.TemporaryDirectory(prefix="nmas-harness-ryu-") as scratch:
+        for app in apps:
+            folder, tests = _with_checks(app, os.path.join(scratch, "ok"))
+            got = run_listed(folder, python, tests)
+            if not got["ok"]:
+                raise Stop(f"{app}'s Ryu checks did not pass on Python {python}: "
+                           f"{got['error']}\n{got['output']}")
+            out.append(f"Ryu checks: {app} passed {got['passed']} on Python "
+                       f"{got['python_seen']} in {got['seconds']} s")
+        folder, tests = _with_checks(RYU_CHECK_APP, os.path.join(scratch, "planted"), plant=True)
+        boot = tuple(t for t in tests if t.endswith("test_boots_under_ryu.py"))
+        broken = run_listed(folder, python, boot)
+    if broken["ok"] or broken["failed"] < 1:
+        raise Stop(f"a copy of {RYU_CHECK_APP} holding the 1.0.0 fault did not fail its boot "
+                   f"check on Python {python}: ok {broken['ok']}, failed {broken['failed']}, "
+                   f"{broken['error']}")
+    out.append(f"Ryu checks: a copy of {RYU_CHECK_APP} holding the 1.0.0 fault failed its boot "
+               f"check ({broken['error']})")
+    return out
 
 
 def test(args) -> int:

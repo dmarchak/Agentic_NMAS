@@ -4,7 +4,7 @@
 # the owner of the protected classes `dns` and `dns-ipv6` (docs/LAB9_NETBOX_STEPS.md section 9:
 # owners ["app:dns_blacklist"]), so its UDP 53 flows are the ones Mercury lets through.
 name: dns_blacklist
-version: 0.1.0
+version: 0.1.3
 summary: Steers DNS queries to the controller and blocks each name the verdict service calls bad.
 controllers:
   ryu: ">=4.34"
@@ -149,3 +149,4 @@ egress:
 tests:
   - tests/test_blacklist_wire.py
   - tests/test_blacklist_logic.py
+  - tests/test_owners_and_errors.py

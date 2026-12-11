@@ -61,7 +61,7 @@ except ImportError:                     # the SDK is not deployed beside the app
     HAVE_SDK = False
 
 NAME = "fabric_forwarding"
-VERSION = "0.3.0"
+VERSION = "0.3.4"
 PREFIX = "/" + NAME
 #: How often the settle timer looks (it acts only through an event, on the app's own thread).
 TICK_S = 0.25
@@ -89,10 +89,19 @@ class FabricForwarding(app_manager.RyuApp):
         self.links = set()              # (src_dpid, src_port, dst_dpid, dst_port)
         self.hosts = {}                 # address -> (dpid, port)
         self.flows = {}                 # dpid -> {key: (actions, cookie)}: the app's own, as sent
-        self.others = {}                # dpid -> {key: cookie}: other owners', as read
+        self.others = {}                # dpid -> {key: (actions, cookie)}: other owners', as read
         self.reading = {}               # dpid -> flows read so far, while a read is in parts
         self.read_done = set()          # the switches whose flows were read since they connected
-        self.errors = {}                # dpid -> [words]
+        self.errors = {}                # dpid -> [words]: what it refused of OUR requests
+        self.own = logic.OwnRequests()  # the xids of the messages this app sent each switch
+        self.foreign = {}               # dpid -> errors answering another sender's requests
+        self.in_place = {}              # dpid -> [words]: another owner's flow, our actions
+        self.desc = {}                  # dpid -> (mfr, hw, sw) as the switch describes itself
+        self.desc_xid = {}              # dpid -> the xid of the description read in flight
+        self.desc_unread = {}           # dpid -> why its description is not known
+        self.replaced = {}              # dpid -> {key: words}: recorded defaults it replaced
+        self.read_xids = {}             # dpid -> {xid}: its own reads awaiting replies (0.3.4)
+        self.unmatched = {}             # dpid -> {field: words}: a match it refused (0.3.4)
         self.problems = []
         self.last_topology_change = time.time()
         self.held = 0                   # changes and removals waiting for the topology to settle
@@ -100,16 +109,17 @@ class FabricForwarding(app_manager.RyuApp):
         self.counters = {"packet_in": 0, "packet_in_others": 0, "relayed": 0,
                          "relay_dropped_repeat": 0,
                          "relay_refused_not_edge": 0, "delivered": 0, "flows_added": 0,
-                         "flows_removed": 0, "recomputes": 0, "reroutes": 0}
+                         "flows_removed": 0, "recomputes": 0, "reroutes": 0,
+                         "replies_of_others": 0}
         kwargs["wsgi"].register(FabricRest, {"fabric_app": self})
         # The start-time config, read once at load (C2729): no switch has connected yet.
         answer = mercury_app.start_config(NAME, VERSION) if HAVE_SDK else None
         config, self.start_error = logic.from_start_config(answer)
-        self.start = {"read": config is not None, "error": self.start_error,
-                      "path": (answer or {}).get("path", ""),
-                      "sha256": (answer or {}).get("sha256", "")}
+        self.start_read = {"read": config is not None, "error": self.start_error,
+                           "path": (answer or {}).get("path", ""),
+                           "sha256": (answer or {}).get("sha256", "")}
         if config is not None:
-            self._take_config(config, "its start-time config %s" % self.start["path"])
+            self._take_config(config, "its start-time config %s" % self.start_read["path"])
         else:
             self.logger.warning("%s: %s; no switch is served until a config is pushed", NAME,
                                 self.start_error)
@@ -157,19 +167,76 @@ class FabricForwarding(app_manager.RyuApp):
             self.up_ports.pop(dp.id, None)
             self.flows.pop(dp.id, None)
             self.others.pop(dp.id, None)
+            self.in_place.pop(dp.id, None)
+            for held in (self.desc, self.desc_xid, self.desc_unread, self.replaced,
+                         self.read_xids, self.unmatched):
+                held.pop(dp.id, None)
+            self.own.forget(dp.id)
             self.links = set(l for l in self.links if dp.id not in (l[0], l[2]))
             self.hosts = dict((a, h) for a, h in self.hosts.items() if h[0] != dp.id)
             self._recompute("switch %d left" % dp.id, reroute=True)
 
+    def _sent(self, dp, msg, what=None, read=False):
+        """*msg* sent to *dp*, its xid kept as this app's (Ryu's send_msg sets it) with *what*
+        it carried (a flow's key: 0.3.4, C3936); a *read*'s xid is also kept until its reply's
+        last part arrives, the one reply the app takes (0.3.4, C3938)."""
+        dp.send_msg(msg)
+        self.own.sent(dp.id, msg.xid, what)
+        if read:
+            self.read_xids.setdefault(dp.id, set()).add(msg.xid)
+
+    def _answers_own_read(self, msg):
+        """Whether the reply *msg* answers a read this app sent (0.3.4, C3938): Ryu hands every
+        app every reply, Mercury's REST reads of the switch included (`GET /stats/flow/<dpid>`,
+        `/stats/desc/<dpid>`, `/stats/portdesc/<dpid>`), and 0.3.3 took each as its own, rebuilt
+        the switch's flows from it and recomputed, so a flow the switch had refused was sent
+        again on every read. Another sender's is counted and left; the app's own read is done
+        with its last part."""
+        dp = msg.datapath
+        xids = self.read_xids.get(dp.id, set())
+        if msg.xid not in xids:
+            self.counters["replies_of_others"] += 1
+            return False
+        if not msg.flags & dp.ofproto.OFPMPF_REPLY_MORE:
+            xids.discard(msg.xid)
+        return True
+
     def _read(self, dp):
         parser = dp.ofproto_parser
-        dp.send_msg(parser.OFPPortDescStatsRequest(dp, 0))
+        # 0.3.4: a read asked again supersedes any still in flight, whose reply is then left.
+        self.read_xids[dp.id] = set()
+        # 0.3.3: the switch's own description first, so its recorded factory flows (if any)
+        # are known when its flows arrive; unread or refused, none applies.
+        self.desc.pop(dp.id, None)
+        self.desc_unread.pop(dp.id, None)
+        ask = parser.OFPDescStatsRequest(dp, 0)
+        self._sent(dp, ask, read=True)
+        self.desc_xid[dp.id] = ask.xid
+        self._sent(dp, parser.OFPPortDescStatsRequest(dp, 0), read=True)
         self.reading[dp.id] = []
-        dp.send_msg(parser.OFPFlowStatsRequest(dp, 0, dp.ofproto.OFPTT_ALL, dp.ofproto.OFPP_ANY,
-                                               dp.ofproto.OFPG_ANY, 0, 0, parser.OFPMatch()))
+        self._sent(dp, parser.OFPFlowStatsRequest(dp, 0, dp.ofproto.OFPTT_ALL,
+                                                  dp.ofproto.OFPP_ANY, dp.ofproto.OFPG_ANY,
+                                                  0, 0, parser.OFPMatch()), read=True)
+
+    @set_ev_cls(ofp_event.EventOFPDescStatsReply, MAIN_DISPATCHER)
+    def _desc(self, ev):
+        """The switch's description (mfr, hw, sw), by which `logic.recorded_defaults` finds
+        its recorded factory flows; a switch already read is reconciled again with them."""
+        if not self._answers_own_read(ev.msg):
+            return
+        dp, body = ev.msg.datapath, ev.msg.body
+        self.desc_xid.pop(dp.id, None)
+        self.desc[dp.id] = (logic.desc_text(body.mfr_desc), logic.desc_text(body.hw_desc),
+                            logic.desc_text(body.sw_desc))
+        self.logger.info("%s: switch %d describes itself: %s | %s | %s", NAME, dp.id,
+                         *self.desc[dp.id])
+        if dp.id in self.read_done:
+            self._recompute("switch %d's description was read" % dp.id)
 
     @set_ev_cls(ofp_event.EventOFPPortDescStatsReply, MAIN_DISPATCHER)
     def _port_desc(self, ev):
+        if not self._answers_own_read(ev.msg):
+            return
         dp = ev.msg.datapath
         now = time.time()
         up = set()
@@ -230,6 +297,8 @@ class FabricForwarding(app_manager.RyuApp):
 
     @set_ev_cls(ofp_event.EventOFPFlowStatsReply, MAIN_DISPATCHER)
     def _flow_stats(self, ev):
+        if not self._answers_own_read(ev.msg):
+            return
         dp = ev.msg.datapath
         got = self.reading.setdefault(dp.id, [])
         for stat in ev.msg.body:
@@ -239,7 +308,7 @@ class FabricForwarding(app_manager.RyuApp):
         current = self.reading.pop(dp.id)
         self.flows[dp.id] = dict(((t, p, m), (a, c)) for (t, p, m, a, c) in current
                                  if logic.is_ours(c))
-        self.others[dp.id] = dict(((t, p, m), c) for (t, p, m, a, c) in current
+        self.others[dp.id] = dict(((t, p, m), (a, c)) for (t, p, m, a, c) in current
                                   if not logic.is_ours(c))
         for address, at in sorted(logic.hosts_from_flows(dp.id, current).items()):
             self.hosts.setdefault(address, at)
@@ -295,8 +364,25 @@ class FabricForwarding(app_manager.RyuApp):
         for dpid in served:
             mine = self.flows.get(dpid, {})
             current = [k + v for k, v in mine.items()]
-            current += [k + ((), c) for k, c in self.others.get(dpid, {}).items()]
-            diff = logic.difference(desired.get(dpid, {}), current)
+            current += [k + v for k, v in self.others.get(dpid, {}).items()]
+            # 0.3.3 (C3931): the switch's recorded factory flows, by its own description, are
+            # the one cookie-0 flows the app may replace; none when the description is unread.
+            recorded = logic.recorded_defaults(self.desc.get(dpid))
+            # 0.3.4 (C3936): a switch that refused a match on an address field is sent no flow
+            # matching it; that traffic reaches its hosts by the controller.
+            want = logic.without_fields(desired.get(dpid, {}), self.unmatched.get(dpid, {}))
+            diff = logic.difference(want, current, recorded)
+            self.in_place[dpid] = diff["in_place"]
+            replacing = dict(diff["replaced"])
+            replaced = self.replaced.setdefault(dpid, {})
+            for key in sorted(recorded):
+                if key in mine and key not in replaced:
+                    replaced[key] = ("table %d priority %d match %s: the switch's recorded "
+                                     "factory default (cookie 0x0, %s) is held by this app's "
+                                     "flow, replaced before this read; the record: %s"
+                                     % (key[0], key[1], dict(key[2]),
+                                        logic.actions_words(recorded[key][0]),
+                                        recorded[key][1]))
             dp = self.datapaths[dpid]
             for key, actions, value in diff["add"]:
                 # A TRANSIT flow (the one kind a path decides) is added or changed once the
@@ -308,6 +394,10 @@ class FabricForwarding(app_manager.RyuApp):
                     held += 1
                     continue
                 self._send(dp, key, actions, value, dp.ofproto.OFPFC_ADD)
+                if key in replacing:            # the ADD replaced the switch's recorded default
+                    self.others.get(dpid, {}).pop(key, None)
+                    replaced[key] = replacing[key]
+                    self.logger.warning("%s: switch %d: %s", NAME, dpid, replacing[key])
             if settled:
                 for key, value in diff["delete"]:
                     self._send(dp, key, (), value, dp.ofproto.OFPFC_DELETE_STRICT)
@@ -325,11 +415,11 @@ class FabricForwarding(app_manager.RyuApp):
         table, priority, match = key
         fields = dict(match)
         if command == ofp.OFPFC_DELETE_STRICT:
-            dp.send_msg(parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT, table_id=table,
-                                          command=command, priority=priority,
-                                          out_port=ofp.OFPP_ANY,
-                                          out_group=ofp.OFPG_ANY,
-                                          match=parser.OFPMatch(**fields)))
+            self._sent(dp, parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT,
+                                             table_id=table, command=command,
+                                             priority=priority, out_port=ofp.OFPP_ANY,
+                                             out_group=ofp.OFPG_ANY,
+                                             match=parser.OFPMatch(**fields)))
             self.flows.get(dp.id, {}).pop(key, None)
             self.counters["flows_removed"] += 1
             self.logger.info("%s: switch %d: removed table %d priority %d %s", NAME, dp.id,
@@ -345,9 +435,10 @@ class FabricForwarding(app_manager.RyuApp):
             else:
                 inst.append(parser.OFPInstructionActions(ofp.OFPIT_APPLY_ACTIONS, [
                     parser.OFPActionOutput(act[1])]))
-        dp.send_msg(parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
-                                      priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
-                                      match=parser.OFPMatch(**fields), instructions=inst))
+        self._sent(dp, parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
+                                         priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
+                                         match=parser.OFPMatch(**fields), instructions=inst),
+                   what=key)
         self.flows.setdefault(dp.id, {})[key] = (tuple(actions), value)
         self.counters["flows_added"] += 1
         self.logger.info("%s: switch %d: sent table %d priority %d %s -> %s", NAME, dp.id,
@@ -370,12 +461,45 @@ class FabricForwarding(app_manager.RyuApp):
 
     @set_ev_cls(ofp_event.EventOFPErrorMsg, MAIN_DISPATCHER)
     def _error(self, ev):
+        """An OpenFlow error: the app's own only when it answers a request this app sent (its
+        xid, `logic.OwnRequests`); any other is another sender's, counted apart in /health's
+        foreign_errors (0.3.2: an Arista's BAD_MULTIPART for Mercury's own meter reads would
+        have failed /health, as it did switch_quirks 1.0.1's)."""
         msg = ev.msg
-        kept = self.errors.setdefault(msg.datapath.id, [])
+        dpid = msg.datapath.id
+        if not self.own.ours(dpid, msg.xid):
+            self.foreign[dpid] = self.foreign.get(dpid, 0) + 1
+            self.logger.debug("%s: switch %d sent an error for another sender's request "
+                              "(xid %s): type %d code %d", NAME, dpid, msg.xid, msg.type,
+                              msg.code)
+            return
+        self.read_xids.get(dpid, set()).discard(msg.xid)   # a read refused: no reply follows
+        key = self.own.what(dpid, msg.xid)
+        field = logic.refused_field(msg.type, key)
+        if field is not None:
+            # 0.3.4 (C3936): the switch cannot match this field; the flow is not on it, and
+            # none matching the field is sent again (`_recompute`); /health says so.
+            self.flows.get(dpid, {}).pop(key, None)
+            if field not in self.unmatched.get(dpid, {}):
+                self.unmatched.setdefault(dpid, {})[field] = logic.unmatched_words(
+                    field, msg.type, msg.code)
+                self.logger.warning("%s: switch %d: %s", NAME, dpid,
+                                    self.unmatched[dpid][field])
+            return
+        if msg.xid is not None and self.desc_xid.get(dpid) == msg.xid:
+            # 0.3.3: its description read refused: no recorded default applies to it, said in
+            # /health's identity_unread; the switch is still served.
+            del self.desc_xid[dpid]
+            self.desc.pop(dpid, None)
+            self.desc_unread[dpid] = ("its description read was refused (type %d code %d): no "
+                                      "recorded factory default applies" % (msg.type, msg.code))
+            self.logger.warning("%s: switch %d: %s", NAME, dpid, self.desc_unread[dpid])
+            return
+        kept = self.errors.setdefault(dpid, [])
         kept.append("type %d code %d" % (msg.type, msg.code))
         del kept[:-ERRORS_KEPT]
         self.logger.warning("%s: switch %d refused a message: type %d code %d", NAME,
-                            msg.datapath.id, msg.type, msg.code)
+                            dpid, msg.type, msg.code)
 
     # ── packets ─────────────────────────────────────────────────────────────────────────────
 
@@ -438,12 +562,11 @@ class FabricForwarding(app_manager.RyuApp):
                 return found.src, found.dst
         return None, None
 
-    @staticmethod
-    def _packet_out(dp, port, data):
+    def _packet_out(self, dp, port, data):
         parser, ofp = dp.ofproto_parser, dp.ofproto
-        dp.send_msg(parser.OFPPacketOut(dp, buffer_id=ofp.OFP_NO_BUFFER,
-                                        in_port=ofp.OFPP_CONTROLLER,
-                                        actions=[parser.OFPActionOutput(port)], data=data))
+        self._sent(dp, parser.OFPPacketOut(dp, buffer_id=ofp.OFP_NO_BUFFER,
+                                           in_port=ofp.OFPP_CONTROLLER,
+                                           actions=[parser.OFPActionOutput(port)], data=data))
 
     # ── what REST shows ─────────────────────────────────────────────────────────────────────
 
@@ -458,12 +581,36 @@ class FabricForwarding(app_manager.RyuApp):
                      "served" % d for d in unserved]
         problems += ["switch %d refused: %s" % (d, ", ".join(e)) for d, e in
                      sorted(self.errors.items()) if e]
-        return {"ok": not problems, "app": NAME, "version": VERSION,
-                "configured": self.config is not None, "start_config": dict(self.start),
-                "switches": len(self.datapaths),
-                "served": len(served), "links": len(self.links), "hosts": len(self.hosts),
-                "held_until_settled": self.held, "problems": problems,
-                "counters": dict(self.counters)}
+        out = {"ok": not problems, "app": NAME, "version": VERSION,
+               "configured": self.config is not None, "start_config": dict(self.start_read),
+               "switches": len(self.datapaths),
+               "served": len(served), "links": len(self.links), "hosts": len(self.hosts),
+               "held_until_settled": self.held, "problems": problems,
+               "counters": dict(self.counters)}
+        # 0.3.2: said, never problems: errors answering another sender's requests, and the
+        # flows another owner holds with this app's own actions.
+        foreign = dict((str(d), n) for d, n in sorted(self.foreign.items()) if n)
+        in_place = dict((str(d), list(w)) for d, w in sorted(self.in_place.items()) if w)
+        if foreign:
+            out["foreign_errors"] = foreign
+        if in_place:
+            out["in_place"] = in_place
+        # 0.3.3 (C3931): every recorded factory default the app replaced, never silently.
+        replaced = dict((str(d), [{"table": k[0], "priority": k[1], "match": dict(k[2]),
+                                   "words": w} for k, w in sorted(r.items())])
+                        for d, r in sorted(self.replaced.items()) if r)
+        if replaced:
+            out["replaced_default"] = replaced
+        unread = dict((str(d), w) for d, w in sorted(self.desc_unread.items()))
+        if unread:
+            out["identity_unread"] = unread
+        # 0.3.4 (C3936): a switch that cannot match an address field, said, never a problem:
+        # its traffic to those hosts still reaches them, by the controller.
+        unmatched = dict((str(d), [w for _f, w in sorted(u.items())])
+                         for d, u in sorted(self.unmatched.items()) if u)
+        if unmatched:
+            out["cannot_match"] = unmatched
+        return out
 
     def state(self):
         now = time.time()

@@ -392,9 +392,50 @@ def test_check_runs_the_app_test_run_after_the_harness_is_down(tmp_path):
     harness.compose = lambda env, *a: order.append("checks") or 0
     harness.down = lambda: order.append("down")
     harness.app_test_selfcheck = lambda python: order.append(("app", python)) or []
+    harness.lab9_ryu_checks = lambda python: order.append(("ryu", python)) or []
     args = types.SimpleNamespace(python="3.9", apps=str(tmp_path), pytest=[])
     assert harness.check(args) == 0
-    assert order == ["up", "checks", "down", ("app", "3.9")]
+    assert order == ["up", "checks", "down", ("app", "3.9"), ("ryu", "3.9")]
+
+
+def test_the_lab9_ryu_checks_pass_only_when_each_app_passes_and_the_planted_copy_fails():
+    """C3925: each Lab 9 app's Ryu checks run on a copy of it with them added, and a copy of
+    switch_quirks holding the 1.0.0 fault (`self.start` over RyuApp.start()) must fail its
+    boot check, so the step is seen able to fail. The run is faked: no container."""
+    harness = _script()
+    seen = []
+
+    def runs(*verdicts):
+        it = iter(verdicts)
+
+        def run_listed(folder, python, tests):
+            app = os.path.basename(folder)
+            with open(os.path.join(folder, app + ".py"), encoding="utf-8") as fh:
+                planted = harness.RYU_CHECK_PLANT[1] in fh.read()
+            present = all(os.path.isfile(os.path.join(folder, *t.split("/"))) for t in tests)
+            seen.append((app, planted, present, tests))
+            return next(it)
+        return run_listed
+
+    apps = sorted(os.listdir(harness.RYU_CHECKS))
+    assert set(apps) == {"dns_blacklist", "fabric_forwarding", "switch_quirks"}
+    harness.run_listed = runs(*([_verdict(True)] * len(apps)), _verdict(False, 1, "exited 1"))
+    lines = harness.lab9_ryu_checks("3.9")
+    assert [s[0] for s in seen] == apps + ["switch_quirks"]
+    assert [s[1] for s in seen] == [False] * len(apps) + [True], "only the last copy is planted"
+    assert all(s[2] for s in seen), "each check is in the copy's tests folder"
+    assert "tests/test_boots_under_ryu.py" in seen[0][3]
+    assert seen[-1][3] == ("tests/test_boots_under_ryu.py",), "the planted copy runs its boot check"
+    assert lines[-1].startswith("Ryu checks: a copy of switch_quirks holding the 1.0.0 fault "
+                                "failed its boot check")
+    seen.clear()
+    harness.run_listed = runs(_verdict(True), _verdict(False, 1, "exited 1"))
+    with pytest.raises(harness.Stop, match="fabric_forwarding's Ryu checks did not pass on "
+                                           "Python 3.9: exited 1"):
+        harness.lab9_ryu_checks("3.9")
+    harness.run_listed = runs(*([_verdict(True)] * (len(apps) + 1)))
+    with pytest.raises(harness.Stop, match="holding the 1.0.0 fault did not fail its boot check"):
+        harness.lab9_ryu_checks("3.9")
 
 
 def _verdict(ok, failed=0, error=""):

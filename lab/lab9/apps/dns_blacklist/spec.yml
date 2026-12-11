@@ -44,6 +44,21 @@
 #
 # The card's `fixture` field takes ryu_recorded or netbox_export only; the verdict examples'
 # data are the two measured answers, in the tests themselves.
+# 0.1.3 (2026-12-10): a port-description or flow-stats reply is taken only when it answers a read the app sent (its
+# xid, kept until the reply's last part; register C3938): Ryu hands every app every reply, and 0.1.2 reconciled a
+# switch from each of Mercury's REST reads of it; another sender's reply is counted in /health's counters
+# (replies_of_others). Tests: lab/lab9/ryu_checks/dns_blacklist/test_replies_are_its_own.py (on Ryu, in
+# scripts/nmas-harness check).
+# 0.1.2 (2026-11-17): an OpenFlow error is the app's only when it answers a request the app sent (its xid);
+# others are counted apart in /health's foreign_errors, never a problem (switch_quirks 1.0.1 booked an Arista's
+# BAD_MULTIPART for Mercury's own meter reads as its refusal, and this app's handler was the same). The flow read
+# now reads every cookie: 0.1.1 read only its own, so its ADD would have replaced another owner's flow on the
+# same key. Another owner's flow doing exactly what the app would install is in place (/health's in_place); doing
+# anything else it is a conflict, left as it is and a /health problem. Tests: tests/test_owners_and_errors.py,
+# lab/lab9/ryu_checks/dns_blacklist/test_errors_are_its_own.py (on Ryu, in scripts/nmas-harness check), lab/lab9/ryu_checks/dns_blacklist/test_never_takes_over.py (on Ryu, in scripts/nmas-harness check).
+# 0.1.1 (2026-11-17): the start-time config's state is kept as self.start_read. 0.1.0 kept it as self.start, which
+# replaced RyuApp.start(): ryu-manager's instantiate_apps called it and stopped with "TypeError: 'dict' object
+# is not callable" (crash-looping the controller). lab/lab9/ryu_checks/dns_blacklist/test_boots_under_ryu.py (on Ryu, in scripts/nmas-harness check) now starts the app as ryu-manager does.
 kind: app
 name: dns_blacklist
 summary: Steers DNS queries to the controller and blocks each name the verdict service calls bad.

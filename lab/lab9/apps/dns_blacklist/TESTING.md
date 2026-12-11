@@ -1,7 +1,9 @@
 # dns_blacklist at the lab: the operator's test list
 
-Lab 9 Objective 3. Run these once dns_blacklist 0.1.0 is Published and deployed through
-Mercury (**SDN › Apps**, the app's row, choose **0.1.0**, **Preview deploying 0.1.0…**, then
+Lab 9 Objective 3. Run these once dns_blacklist 0.1.3 is Published and deployed through
+Mercury, after fabric_forwarding 0.3.4 is deployed and its /health is ok (an allowed query is
+sent back into the switch's tables, and only fabric_forwarding's flows carry it on) (**SDN ›
+Apps**, the app's row, choose **0.1.3**, **Preview deploying 0.1.3…**, then
 confirm by hash; [Deploy apps to an SDN controller](../../../../docs/manual/how-it-works/controller-app-deploy.md)).
 The deploy restarts the controller, so it declares its planned-restart window first. Keep
 every step outside the nightly backup window (02:30 to 03:30 America/Denver), and run nothing
@@ -13,14 +15,13 @@ always bad) and `example.com` (always good).
 ## Before you start: two things that must hold, or the results mislead
 
 1. **fabric_forwarding must leave this app's queries alone.** Both apps receive every
-   packet-in. fabric_forwarding 0.3.0 and later handle only a packet-in raised by their own
-   flows (the punt table's miss and ARP: `fabric_logic.handles_packet_in`, by the packet-in's
-   cookie), so a DNS query this app's steering flow punts (cookie `0x444e…`) is never
-   forwarded by it too. (0.2.0 forwarded every packet-in, so a blocked name could resolve,
-   racing the block; this item was first written for it, C2974.) Check before reading any
-   result below: SDN › Apps lists fabric_forwarding 0.3.0 or later beside this app, and after
-   check 3 its `/health` counter `packet_in_others` has risen (the queries it left to this
-   app).
+   packet-in. fabric_forwarding 0.3.x handles only a packet-in raised by its own flows (its
+   punt table's miss and ARP: `fabric_logic.handles_packet_in`, by the packet-in's cookie), so
+   a DNS query this app's steering flow punts (cookie `0x444e…`) is never forwarded by it too.
+   (0.2.0 forwarded every packet-in, so a blocked name could resolve, racing the block; this
+   item was written for it, C2974.) Check before reading any result below: SDN › Apps lists
+   fabric_forwarding 0.3.4, and after check 3 its `/health` counter `packet_in_others` has
+   risen (the queries it left to this app).
 2. **The bonus needs its config and a page.** The block page's address comes from the
    network's config for this app (`block_page.ipv4`, and `block_page.ipv6` for IPv6 hosts).
    No Mercury screen sets an app's network config yet; with none, a blocked name is
@@ -36,9 +37,14 @@ management network: Mercury does not draw them yet, and that is a gap, not the i
 
 1. **The app is up and configured.**
    - Do: open **SDN › Apps** after the deploy's post-check finishes.
-   - PASS: dns_blacklist is under **Running as recorded**, version 0.1.0, its /health ok.
+   - PASS: dns_blacklist is under **Running as recorded**, version 0.1.3, its /health ok.
      `/health` reads `"configured": true`, `"fail_mode": "open"`, `"served"` equal to
-     `"switches"`, and `"problems": []`.
+     `"switches"`, and `"problems": []`. A `foreign_errors` count is expected on the Aristas
+     (errors answering Mercury's own meter reads, never this app's: 0.1.2) and is not a fail,
+     nor is a rising `replies_of_others` counter (Mercury's own reads of the switches: 0.1.3);
+     an `in_place` entry names another owner's flow already doing what this app would
+     install, also not a fail. A `"... is held by another owner (cookie ...): left as it is"`
+     problem is a fail: send it whole.
 2. **DNS is steered on every switch, and only DNS.**
    - Do: **SDN › Flows**, each switch in turn.
    - PASS: on each switch, two flows per edge port with cookie `0x444e000000000001` (IPv4)

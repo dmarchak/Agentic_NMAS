@@ -60,7 +60,7 @@ except ImportError:                     # the SDK is not deployed beside the app
     HAVE_SDK = False
 
 NAME = "dns_blacklist"
-VERSION = "0.1.0"
+VERSION = "0.1.3"
 PREFIX = "/" + NAME
 #: How often the deadline sweep looks (it acts only through an event, on the app's own thread).
 TICK_S = 0.25
@@ -95,9 +95,15 @@ class DnsBlacklist(app_manager.RyuApp):
         self.up_ports = {}              # dpid -> set of ports up
         self.links = set()              # (src_dpid, src_port, dst_dpid, dst_port)
         self.flows = {}                 # dpid -> {key: (actions, cookie)}: the app's own
+        self.others = {}                # dpid -> {key: (actions, cookie)}: other owners', as read
         self.reading = {}               # dpid -> flows read so far, while a read is in parts
         self.ports_read, self.flows_read = set(), set()
-        self.errors = {}                # dpid -> [words]
+        self.errors = {}                # dpid -> [words]: what it refused of OUR requests
+        self.own = logic.OwnRequests()  # the xids of the messages this app sent each switch
+        self.read_xids = {}             # dpid -> {xid}: its own reads awaiting replies (0.1.3)
+        self.foreign = {}               # dpid -> errors answering another sender's requests
+        self.in_place = {}              # dpid -> [words]: another owner's flow, our actions
+        self.conflicts = {}             # dpid -> [words]: another owner's flow on our key
         self.cache = logic.Cache(logic.DEFAULTS["max_entries"], logic.DEFAULTS["ttl_cap_s"])
         self.pending = logic.Pending()
         self.recent = logic.Recent()
@@ -108,16 +114,16 @@ class DnsBlacklist(app_manager.RyuApp):
         self.counters = dict((k, 0) for k in (
             "queries", "allowed", "blocked", "verdict_errors", "cache_hits", "lookups",
             "timeouts", "overflow", "unparsed", "answered", "dropped", "fail_open",
-            "fail_closed", "transit", "flows_added", "flows_removed"))
+            "fail_closed", "transit", "flows_added", "flows_removed", "replies_of_others"))
         kwargs["wsgi"].register(BlacklistRest, {"blacklist_app": self})
         # The start-time config, read once at load (C2729): no switch has connected yet.
         answer = mercury_app.start_config(NAME, VERSION) if HAVE_SDK else None
         config, self.start_error = logic.from_start_config(answer)
-        self.start = {"read": config is not None, "error": self.start_error,
-                      "path": (answer or {}).get("path", ""),
-                      "sha256": (answer or {}).get("sha256", "")}
+        self.start_read = {"read": config is not None, "error": self.start_error,
+                           "path": (answer or {}).get("path", ""),
+                           "sha256": (answer or {}).get("sha256", "")}
         if config is not None:
-            self._take_config(config, "its start-time config %s" % self.start["path"])
+            self._take_config(config, "its start-time config %s" % self.start_read["path"])
         else:
             self.logger.warning("%s: %s; no switch is served until a config is pushed", NAME,
                                 self.start_error)
@@ -159,8 +165,10 @@ class DnsBlacklist(app_manager.RyuApp):
             self._read(dp)
         elif ev.state == DEAD_DISPATCHER and self.datapaths.get(dp.id) is dp:
             del self.datapaths[dp.id]
-            for held in (self.up_ports, self.flows, self.reading):
+            for held in (self.up_ports, self.flows, self.others, self.reading, self.in_place,
+                         self.conflicts, self.read_xids):
                 held.pop(dp.id, None)
+            self.own.forget(dp.id)
             self.ports_read.discard(dp.id)
             self.flows_read.discard(dp.id)
             self.links = set(l for l in self.links if dp.id not in (l[0], l[2]))
@@ -169,11 +177,39 @@ class DnsBlacklist(app_manager.RyuApp):
         parser, ofp = dp.ofproto_parser, dp.ofproto
         self.ports_read.discard(dp.id)
         self.flows_read.discard(dp.id)
-        dp.send_msg(parser.OFPPortDescStatsRequest(dp, 0))
+        # 0.1.3: a read asked again supersedes any still in flight, whose reply is then left.
+        self.read_xids[dp.id] = set()
+        self._sent(dp, parser.OFPPortDescStatsRequest(dp, 0), read=True)
         self.reading[dp.id] = []
-        dp.send_msg(parser.OFPFlowStatsRequest(dp, 0, ofp.OFPTT_ALL, ofp.OFPP_ANY, ofp.OFPG_ANY,
-                                               logic.COOKIE_PREFIX, logic.COOKIE_MASK,
-                                               parser.OFPMatch()))
+        # Every owner's flows (0.1.2): an ADD on a key another owner holds would replace its
+        # flow, so the read takes them all, and reconcile leaves another owner's key alone.
+        self._sent(dp, parser.OFPFlowStatsRequest(dp, 0, ofp.OFPTT_ALL, ofp.OFPP_ANY,
+                                                  ofp.OFPG_ANY, 0, 0, parser.OFPMatch()),
+                   read=True)
+
+    def _sent(self, dp, msg, read=False):
+        """*msg* sent to *dp*, its xid kept as this app's (Ryu's send_msg sets it); a *read*'s
+        xid is also kept until its reply's last part arrives, the one reply the app takes
+        (0.1.3, C3938)."""
+        dp.send_msg(msg)
+        self.own.sent(dp.id, msg.xid)
+        if read:
+            self.read_xids.setdefault(dp.id, set()).add(msg.xid)
+
+    def _answers_own_read(self, msg):
+        """Whether the reply *msg* answers a read this app sent (0.1.3, C3938): Ryu hands every
+        app every reply, Mercury's REST reads of the switch included (`GET /stats/flow/<dpid>`,
+        `/stats/portdesc/<dpid>`), and 0.1.2 took each as its own read and reconciled the
+        switch from it. Another sender's is counted and left; the app's own read is done with
+        its last part."""
+        dp = msg.datapath
+        xids = self.read_xids.get(dp.id, set())
+        if msg.xid not in xids:
+            self.counters["replies_of_others"] += 1
+            return False
+        if not msg.flags & dp.ofproto.OFPMPF_REPLY_MORE:
+            xids.discard(msg.xid)
+        return True
 
     @staticmethod
     def _port_is_up(dp, port):
@@ -182,6 +218,8 @@ class DnsBlacklist(app_manager.RyuApp):
 
     @set_ev_cls(ofp_event.EventOFPPortDescStatsReply, MAIN_DISPATCHER)
     def _port_desc(self, ev):
+        if not self._answers_own_read(ev.msg):
+            return
         dp = ev.msg.datapath
         self.up_ports[dp.id] = set(p.port_no for p in ev.msg.body
                                    if p.port_no <= dp.ofproto.OFPP_MAX
@@ -222,14 +260,17 @@ class DnsBlacklist(app_manager.RyuApp):
 
     @set_ev_cls(ofp_event.EventOFPFlowStatsReply, MAIN_DISPATCHER)
     def _flow_stats(self, ev):
+        if not self._answers_own_read(ev.msg):
+            return
         dp = ev.msg.datapath
         got = self.reading.setdefault(dp.id, [])
         for stat in ev.msg.body:
-            if logic.is_ours(stat.cookie):
-                got.append(self._flow_of(dp, stat))
+            got.append(self._flow_of(dp, stat))
         if ev.msg.flags & dp.ofproto.OFPMPF_REPLY_MORE:
             return
-        self.flows[dp.id] = dict((k, (a, c)) for (k, a, c) in self.reading.pop(dp.id))
+        current = self.reading.pop(dp.id)
+        self.flows[dp.id] = dict((k, (a, c)) for (k, a, c) in current if logic.is_ours(c))
+        self.others[dp.id] = dict((k, (a, c)) for (k, a, c) in current if not logic.is_ours(c))
         self.flows_read.add(dp.id)
         self._reconcile(dp.id, "its flows were read")
 
@@ -261,7 +302,9 @@ class DnsBlacklist(app_manager.RyuApp):
                 or dpid not in self.flows_read:
             return
         ports = logic.edge_ports(self.up_ports, self.links, dpid)
-        diff = logic.difference(logic.desired_flows(table, ports), self.flows.get(dpid, {}))
+        diff = logic.difference(logic.desired_flows(table, ports), self.flows.get(dpid, {}),
+                                self.others.get(dpid, {}))
+        self.in_place[dpid], self.conflicts[dpid] = diff["in_place"], diff["conflicts"]
         for key, actions, value in diff["add"]:
             self._send(dp, key, actions, value, dp.ofproto.OFPFC_ADD)
         for key, value in diff["delete"]:
@@ -276,29 +319,42 @@ class DnsBlacklist(app_manager.RyuApp):
         table, priority, match = key
         fields = dict(match)
         if command == ofp.OFPFC_DELETE_STRICT:
-            dp.send_msg(parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT, table_id=table,
-                                          command=command, priority=priority,
-                                          out_port=ofp.OFPP_ANY, out_group=ofp.OFPG_ANY,
-                                          match=parser.OFPMatch(**fields)))
+            self._sent(dp, parser.OFPFlowMod(dp, cookie=value, cookie_mask=EXACT,
+                                             table_id=table, command=command,
+                                             priority=priority, out_port=ofp.OFPP_ANY,
+                                             out_group=ofp.OFPG_ANY,
+                                             match=parser.OFPMatch(**fields)))
             self.flows.get(dp.id, {}).pop(key, None)
             self.counters["flows_removed"] += 1
             return
         inst = [parser.OFPInstructionActions(ofp.OFPIT_APPLY_ACTIONS, [
             parser.OFPActionOutput(ofp.OFPP_CONTROLLER, ofp.OFPCML_NO_BUFFER)])]
-        dp.send_msg(parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
-                                      priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
-                                      match=parser.OFPMatch(**fields), instructions=inst))
+        self._sent(dp, parser.OFPFlowMod(dp, cookie=value, table_id=table, command=command,
+                                         priority=priority, buffer_id=ofp.OFP_NO_BUFFER,
+                                         match=parser.OFPMatch(**fields), instructions=inst))
         self.flows.setdefault(dp.id, {})[key] = (tuple(actions), value)
         self.counters["flows_added"] += 1
 
     @set_ev_cls(ofp_event.EventOFPErrorMsg, MAIN_DISPATCHER)
     def _error(self, ev):
+        """An OpenFlow error: the app's own only when it answers a request this app sent (its
+        xid, `logic.OwnRequests`); any other is another sender's, counted apart in /health's
+        foreign_errors (0.1.2: an Arista's BAD_MULTIPART for Mercury's own meter reads would
+        have failed /health, as it did switch_quirks 1.0.1's)."""
         msg = ev.msg
-        kept = self.errors.setdefault(msg.datapath.id, [])
+        dpid = msg.datapath.id
+        if not self.own.ours(dpid, msg.xid):
+            self.foreign[dpid] = self.foreign.get(dpid, 0) + 1
+            self.logger.debug("%s: switch %d sent an error for another sender's request "
+                              "(xid %s): type %d code %d", NAME, dpid, msg.xid, msg.type,
+                              msg.code)
+            return
+        self.read_xids.get(dpid, set()).discard(msg.xid)   # a read refused: no reply follows
+        kept = self.errors.setdefault(dpid, [])
         kept.append("type %d code %d" % (msg.type, msg.code))
         del kept[:-ERRORS_KEPT]
         self.logger.warning("%s: switch %d refused a message: type %d code %d", NAME,
-                            msg.datapath.id, msg.type, msg.code)
+                            dpid, msg.type, msg.code)
 
     # ── queries ─────────────────────────────────────────────────────────────────────────────
 
@@ -438,12 +494,11 @@ class DnsBlacklist(app_manager.RyuApp):
             return
         self._packet_out(dp, dp.ofproto.OFPP_TABLE, data)
 
-    @staticmethod
-    def _packet_out(dp, port, data):
+    def _packet_out(self, dp, port, data):
         parser, ofp = dp.ofproto_parser, dp.ofproto
-        dp.send_msg(parser.OFPPacketOut(dp, buffer_id=ofp.OFP_NO_BUFFER,
-                                        in_port=ofp.OFPP_CONTROLLER,
-                                        actions=[parser.OFPActionOutput(port)], data=data))
+        self._sent(dp, parser.OFPPacketOut(dp, buffer_id=ofp.OFP_NO_BUFFER,
+                                           in_port=ofp.OFPP_CONTROLLER,
+                                           actions=[parser.OFPActionOutput(port)], data=data))
 
     # ── what REST shows ─────────────────────────────────────────────────────────────────────
 
@@ -467,15 +522,26 @@ class DnsBlacklist(app_manager.RyuApp):
         if upstream is not None and upstream[0] not in self.datapaths:
             problems.append("the upstream switch %d is not connected: allowed queries are "
                             "re-injected where they came in" % upstream[0])
+        problems += ["switch %d: %s" % (d, c) for d, cs in sorted(self.conflicts.items())
+                     for c in cs]
         problems += ["switch %d refused: %s" % (d, ", ".join(e)) for d, e in
                      sorted(self.errors.items()) if e]
-        return {"ok": not problems, "app": NAME, "version": VERSION,
-                "configured": self.config is not None, "start_config": dict(self.start),
-                "fail_mode": self._fail_mode(),
-                "verdict_service": dict(self.service, lookup_seconds=dict(self.lookup_s)),
-                "switches": len(self.datapaths), "served": len(served),
-                "cache_entries": self.cache.size(), "lookups_in_flight": self.pending.size(),
-                "problems": problems, "counters": dict(self.counters)}
+        out = {"ok": not problems, "app": NAME, "version": VERSION,
+               "configured": self.config is not None, "start_config": dict(self.start_read),
+               "fail_mode": self._fail_mode(),
+               "verdict_service": dict(self.service, lookup_seconds=dict(self.lookup_s)),
+               "switches": len(self.datapaths), "served": len(served),
+               "cache_entries": self.cache.size(), "lookups_in_flight": self.pending.size(),
+               "problems": problems, "counters": dict(self.counters)}
+        # 0.1.2: said, never problems: errors answering another sender's requests, and the
+        # flows another owner holds with this app's own actions.
+        foreign = dict((str(d), n) for d, n in sorted(self.foreign.items()) if n)
+        in_place = dict((str(d), list(w)) for d, w in sorted(self.in_place.items()) if w)
+        if foreign:
+            out["foreign_errors"] = foreign
+        if in_place:
+            out["in_place"] = in_place
+        return out
 
     def state(self):
         return {"switches": sorted(self.datapaths), "served": self.served(),

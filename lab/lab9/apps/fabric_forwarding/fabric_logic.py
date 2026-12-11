@@ -37,6 +37,7 @@ CONFLICT, named and never overwritten.
 
 import ipaddress
 
+import factory_defaults
 from fabric_paths import shortest_path
 
 #: The app's cookie (the manifest's owns_flows: "0x4646000000000000" under
@@ -325,26 +326,87 @@ def desired_flows(config, graph, hosts):
     return out, problems
 
 
-def difference(desired, current):
+def desc_text(value):
+    """One OFPDescStats string as text: Ryu 4.34 hands each over as bytes, NULs stripped."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    return value if isinstance(value, str) else ""
+
+
+def identity_matches(identity, desc):
+    """Whether the switch whose OFPDescStats reply is *desc*, `(mfr_desc, hw_desc, sw_desc)`,
+    is *identity* (`factory_defaults.RECORDED`'s): the manufacturer exactly, the hardware by
+    its class's prefix, the software in the train (the train, then a dot). An unread
+    description (None) is no identity."""
+    if not desc or len(desc) != 3:
+        return False
+    mfr, hw, sw = desc
+    return (mfr == identity["mfr_desc"] and hw.startswith(identity["hw_desc_prefix"])
+            and sw.startswith(identity["sw_train"] + "."))
+
+
+def recorded_defaults(desc, recorded=None):
+    """The recorded factory flows of the switch whose description is *desc*, as `{key:
+    (actions, source)}` (0.3.3, the operator's decision of 2026-11-17, C3931): the one proof
+    by which `difference` may replace a cookie-0 flow. {} when the description was not read or
+    names no recorded identity, so no exception applies."""
+    out = {}
+    for entry in factory_defaults.RECORDED if recorded is None else recorded:
+        if identity_matches(entry["identity"], desc):
+            for (table, priority, match, actions) in entry["flows"]:
+                out[(table, priority, tuple(sorted(match)))] = (tuple(actions),
+                                                                entry["source"])
+    return out
+
+
+def actions_words(actions):
+    """A flow's actions in words, in this module's terms."""
+    if not actions:
+        return "no actions (a drop)"
+    return ", ".join(" ".join(str(part) for part in a) for a in actions)
+
+
+def difference(desired, current, replaceable=None):
     """What reconcile does on one switch: *desired* is `desired_flows`' entry for it, *current*
     its flows as read, each `(table, priority, match, actions, cookie)`. Answers `{"add":
-    [(key, actions, cookie)], "delete": [(key, cookie)], "conflicts": [words], "kept": n}`:
-    only the app's own cookie is added or removed, a key another owner holds is a conflict, and
-    a flow already as desired is kept (counted, never sent again)."""
+    [(key, actions, cookie)], "delete": [(key, cookie)], "conflicts": [words], "in_place":
+    [words], "replaced": [(key, words)], "kept": n}`: only the app's own cookie is added or
+    removed, and a flow already as desired is kept (counted, never sent again). Another owner's
+    flow is never overwritten (0.3.2, the rule "match by effect"): on a key the app wants,
+    doing exactly what the app would install there (the same actions), it is IN PLACE, nothing
+    sent; doing anything else it is a CONFLICT, named and left as it is, whatever its cookie
+    (cookie 0 does not say who installed a flow: a switch's own pipeline, Ryu, or an app loaded
+    by hand). The one exception (0.3.3, C3931): a cookie-0 flow EXACTLY equal to one of
+    *replaceable* (`recorded_defaults` for this switch: its table, priority, match and actions)
+    is the switch's own factory flow, and the app's flow replaces it, named in "replaced"."""
+    replaceable = replaceable or {}
     ours, others = {}, {}
     for (table, priority, match, actions, value) in current:
         key = (table, priority, tuple(sorted(match)))
         if is_ours(value):
             ours[key] = (tuple(actions), value)
         else:
-            others[key] = value
-    add, delete, conflicts, kept = [], [], [], 0
+            others[key] = (tuple(actions), value)
+    add, delete, conflicts, in_place, replaced, kept = [], [], [], [], [], 0
     for key in sorted(desired):
         actions, value = desired[key]
         if key in others:
-            conflicts.append("table %d priority %d match %s is held by cookie %#x, another "
-                             "owner's: not overwritten" % (key[0], key[1], dict(key[2]),
-                                                           others[key]))
+            held, owner = others[key]
+            if held == tuple(actions):
+                in_place.append("table %d priority %d match %s is in place, held by cookie %#x, "
+                                "another owner's, with the same actions"
+                                % (key[0], key[1], dict(key[2]), owner))
+            elif owner == 0 and key in replaceable and replaceable[key][0] == held:
+                add.append((key, actions, value))
+                replaced.append((key, "table %d priority %d match %s was the switch's recorded "
+                                      "factory default (cookie 0x0, %s): replaced by this "
+                                      "app's flow; the record: %s"
+                                 % (key[0], key[1], dict(key[2]), actions_words(held),
+                                    replaceable[key][1])))
+            else:
+                conflicts.append("table %d priority %d match %s is held by cookie %#x, another "
+                                 "owner's: not overwritten" % (key[0], key[1], dict(key[2]),
+                                                               owner))
             continue
         if ours.get(key) == (actions, value):
             kept += 1
@@ -353,7 +415,85 @@ def difference(desired, current):
     for key in sorted(ours):
         if key not in desired:
             delete.append((key, ours[key][1]))
-    return {"add": add, "delete": delete, "conflicts": conflicts, "kept": kept}
+    return {"add": add, "delete": delete, "conflicts": conflicts, "in_place": in_place,
+            "replaced": replaced, "kept": kept}
+
+
+#: The xids a switch's own requests are remembered by, per switch (the newest kept).
+OWN_XIDS_KEPT = 256
+
+
+class OwnRequests(object):
+    """The xids of the messages the app itself sent each switch (0.3.2): an OpenFlow error
+    names the xid of the request it answers, so only an error answering one of these is the
+    app's refusal. Every other error on the switch (Mercury's own reads through Ryu's REST: a
+    meter read an Arista refuses with BAD_MULTIPART, measured 2026-11-17) is another sender's,
+    counted apart and never the app's problem."""
+
+    def __init__(self, kept=OWN_XIDS_KEPT):
+        self.kept = kept
+        self.by_switch = {}
+        self.carried = {}               # (dpid, xid) -> what the message carried (0.3.4)
+
+    def sent(self, dpid, xid, what=None):
+        """*xid* sent to *dpid*, with *what* it carried (a flow's key, so an error answering
+        it names the flow it refused: 0.3.4, C3936)."""
+        if xid is None:
+            return
+        xids = self.by_switch.setdefault(dpid, [])
+        xids.append(xid)
+        for gone in xids[:-self.kept]:
+            self.carried.pop((dpid, gone), None)
+        del xids[:-self.kept]
+        if what is not None:
+            self.carried[(dpid, xid)] = what
+
+    def ours(self, dpid, xid):
+        return xid in self.by_switch.get(dpid, ())
+
+    def what(self, dpid, xid):
+        """What the app's own message *xid* to *dpid* carried, or None."""
+        return self.carried.get((dpid, xid)) if self.ours(dpid, xid) else None
+
+    def forget(self, dpid):
+        self.by_switch.pop(dpid, None)
+        for key in [k for k in self.carried if k[0] == dpid]:
+            del self.carried[key]
+
+
+#: OpenFlow 1.3's OFPET_BAD_MATCH: a switch that cannot match a field refuses the flow with it.
+BAD_MATCH = 4
+#: The destination fields a host's flows match (`address_match`'s).
+ADDRESS_FIELDS = ("ipv4_dst", "ipv6_dst")
+
+
+def refused_field(error_type, key):
+    """The address field a switch cannot match, when an error of *error_type* answers the
+    app's flow *key* (`(table, priority, match)`; None for any other message): OFPET_BAD_MATCH
+    answering a flow that matches one destination field (0.3.4, C3936: both Aristas refuse
+    `ipv6_dst` with type 4 code 0 and take `ipv4_dst`, measured 2026-11-17). None otherwise:
+    any other refusal stays a refusal, a problem in /health."""
+    if error_type != BAD_MATCH or not key:
+        return None
+    fields = [f for f, _v in key[2] if f in ADDRESS_FIELDS]
+    return fields[0] if len(fields) == 1 else None
+
+
+def without_fields(flows, fields):
+    """*flows* (`{(table, priority, match): value}`) less every flow whose match carries one of
+    *fields*: what is sent to a switch that refused a match on them (0.3.4, C3936), so a flow
+    it cannot take is never sent again on every reconcile."""
+    if not fields:
+        return flows
+    return dict((k, v) for k, v in flows.items() if not any(f in fields for f, _v in k[2]))
+
+
+def unmatched_words(field, error_type, error_code):
+    """/health's words for a switch that cannot match *field*: said, never a problem, since
+    the app still forwards that traffic, by the controller."""
+    return ("it refused a match on %s (type %d code %d): no flow matching %s is installed "
+            "there, so its traffic to those hosts goes by the controller (a packet-in, sent out "
+            "of the host's own port)" % (field, error_type, error_code, field))
 
 
 def hosts_from_flows(dpid, current):

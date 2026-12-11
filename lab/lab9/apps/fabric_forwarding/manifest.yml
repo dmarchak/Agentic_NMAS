@@ -7,7 +7,7 @@ name: fabric_forwarding
 # stages (mercury_app.start_config), so the app serves after the deploy's restart.
 # 0.3.0 (Lab 9 Objective 3): a packet-in another app's flow raised (dns_blacklist's DNS
 # steering) is left to that app, never forwarded too (fabric_logic.handles_packet_in).
-version: 0.3.0
+version: 0.3.4
 summary: Forwards between hosts on shortest paths, rerouting on link down, loop-safe on a ring.
 controllers:
   ryu: ">=4.34"
@@ -83,3 +83,6 @@ compiled:
 tests:
   - tests/test_fabric_paths.py
   - tests/test_fabric_logic.py
+  - tests/test_owners_and_errors.py
+  - tests/test_recorded_defaults.py
+  - tests/test_unmatched_fields.py
