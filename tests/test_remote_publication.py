@@ -132,6 +132,7 @@ class TestEachStateFromRealRepositories:
         _g(lab["repo"], "remote", "set-url", "origin", str(lab["tmp"] / "absent.git"))
         out = P.judge(lab["repo"], lab["dir"])
         assert out["state"] == "not_asked" and "ls-remote failed" in out["reason"]
+        assert not out.get("unanswered"), "an error the remote answered with stays a row"
         assert P.describe(out)["clause"].startswith("whether it is pushed is unknown")
 
     def test_a_remote_that_does_not_answer_in_time_is_not_asked(self, lab, monkeypatch):
@@ -146,6 +147,7 @@ class TestEachStateFromRealRepositories:
         monkeypatch.setattr(P, "_git", slow)
         out = P.judge(lab["repo"], lab["dir"])
         assert out["state"] == "not_asked" and f"within {P.LS_REMOTE_TIMEOUT_S} s" in out["reason"]
+        assert out["unanswered"] is True, "no answer at all: C2241's line, never a row"
 
     def test_an_unreadable_record_still_compares_through_origin_and_says_so(self, lab):
         _commit(lab["repo"], "a")
@@ -245,6 +247,25 @@ class TestNeedsAttention:
         if r["action"].get("href") is not None or "History" in label:
             assert r["action"].get("href") == "/v2/history?list=Default", (case, r["action"])
         assert "History" in label or "by hand on the host" in label, (case, label)
+
+    def test_a_remote_that_did_not_answer_is_a_line_and_an_error_it_answered_a_row(self):
+        """C2241: a remote is optional, so one that did not answer at all (the reader's
+        `unanswered`, its ls-remote timing out) is a line under What was checked, never a
+        row; an error the remote answered with is still the row it was."""
+        from modules import attention as A
+
+        reason = f"the remote did not answer within {P.LS_REMOTE_TIMEOUT_S} s"
+        out = A.remote_source(cached=self._cached({"Default": {
+            "state": "not_asked", "unanswered": True, "reason": reason, "remote": "acct/nsot",
+            "record": "ok"}}))
+        assert out["rows"] == []
+        (line,) = [x for x in A._checked_lines([out]) if x["state"] == A.WAITING]
+        assert line["checked"] == f"not asked: {reason}"
+        out = A.remote_source(cached=self._cached({"Default": {
+            "state": "not_asked", "reason": "git ls-remote failed: Permission denied",
+            "remote": "acct/nsot", "record": "ok"}}))
+        (r,) = out["rows"]
+        assert r["level"] == "warning" and "is not known" in r["what"]
 
     def test_published_lists_are_counted_not_rows(self):
         from modules.attention import remote_source

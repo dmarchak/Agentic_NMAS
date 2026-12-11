@@ -134,8 +134,10 @@ def _judge_heads(repo: str, list_dir: str) -> dict:
         rc, line, err = _git(repo, "ls-remote", target, f"refs/heads/{branch}",
                              timeout=LS_REMOTE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
-        out.update(state="not_asked", reason=f"the remote did not answer within "
-                                             f"{LS_REMOTE_TIMEOUT_S} s")
+        # C2241: no answer at all, the one case Needs attention draws as a line, never a
+        # row (an optional remote); an error the remote answered with stays a row.
+        out.update(state="not_asked", unanswered=True,
+                   reason=f"the remote did not answer within {LS_REMOTE_TIMEOUT_S} s")
         return out
     out["asked_at"] = time.time()
     if rc != 0:

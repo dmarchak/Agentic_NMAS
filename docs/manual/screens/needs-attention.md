@@ -258,8 +258,10 @@ failed on the incident is not offered again: the row names the incident's next a
   with only its own files and repository. When a read that asks GitHub (whether the running
   commit is pushed, its CI verdict, CI's agreement with the gate, the scheduled jobs) cannot
   ask it, the check is one line under *What was checked*, saying it was not asked, why, and
-  when GitHub last answered, marked like a source that could not be read. A problem GitHub answered with, such as a red
-  CI run, is still its row.
+  when GitHub last answered, marked like a source that could not be read. A network's own
+  remote is optional too: one that does not answer at all is a line under *Publication to the
+  remote*. A problem GitHub or the remote answered with, such as a red CI run or a refused
+  sign-in, is still its row.
 - **Recent changes**: the last deploys and restores, from their receipts. It reads itself again
   when a deploy or restore finishes, so a page left open shows the new one without a reload.
   Each change starts with its outcome in colour: green only when it landed as confirmed and
