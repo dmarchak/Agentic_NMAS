@@ -2053,8 +2053,12 @@ def _commit_batch_golden(list_name: str, report: dict, label: str = "",
                   ".nsot/staging/post_deploy/%s", result.get("error"),
                   " and restored intent in .nsot/staging/restored_intent/"
                   if intent else "")
+    # `intent` here is the restored intent this commit carries; the save's own `intent`, each
+    # capture judged against committed intent, is kept as `intent_match` (C3586), so the result
+    # can name a device whose saved config departs from its intent.
     return {**result, "batch_id": batch_id, "devices": succeeded,
-            "failed_devices": failed, "intent": intent, **earned}
+            "failed_devices": failed, "intent": intent,
+            "intent_match": dict(result.get("intent") or {}), **earned}
 
 
 def _reach_cut(report: dict) -> list:

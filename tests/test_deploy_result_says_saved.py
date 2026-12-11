@@ -87,6 +87,35 @@ class TestTheResult:
         assert "NOT saved to startup" in item["text"] and "timed out" in item["text"]
         assert "Persist" in item["text"]
 
+    def test_a_device_saved_away_from_its_intent_is_said_and_never_green(self):
+        """C3586: the save judges each capture against committed intent (`save_golden`'s
+        ``intent``, kept by the batch as ``intent_match``); a device recorded at a config that
+        departs is a thing not done, in `intent_match.explain`'s words, and the result is not
+        green. One recorded at its intent, or judged unknown, adds nothing."""
+        from modules.preview_confirm import operation_result
+        from tests.test_read_account_fleet import DEPARTS
+
+        def result(match):
+            golden = {"ok": True, "commit": "c0ffee1234567", "devices": ["r2"],
+                      "intent_match": {"r2": match}}
+            return operation_result([_row()], {"golden": golden},
+                                    {"ok": True, "written": 1}, "deploy")
+
+        out = result(DEPARTS)
+        assert out["level"] == "partial"
+        (item,) = [i for i in out["did_not"]["items"] if i["kind"] == "departs_intent"]
+        assert item["target"] == "r2"
+        assert item["text"] == (
+            "Not at its intent: what was sent is on the device, and its saved config differs "
+            "from its committed intent: 1 line(s) on the device that intent does not have "
+            "(`logging host 192.0.2.10`). Its Intent tab shows the lines and the ways to bring "
+            "the two together.")
+        for fine in (dict(DEPARTS, state="match", removes=0, lines=[]),
+                     {"state": "unknown", "why": "no committed intent"}):
+            out = result(fine)
+            assert out["level"] == "success", out["level"]
+            assert not [i for i in out["did_not"]["items"] if i["kind"] == "departs_intent"]
+
     def test_a_receipt_from_before_says_so(self):
         from modules.preview_confirm import operation_result
         row = _row()

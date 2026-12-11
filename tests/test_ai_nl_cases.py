@@ -24,6 +24,7 @@ from modules import history_promq as pq
 from modules.ai import cases, profiles
 from tests.test_ai_nl_query import world, web  # noqa: F401 (the fixtures)
 from tests.test_history_ask_metrics import web as _web  # noqa: F401
+from tests.evaluation_record import evaluation_record  # noqa: F401 (autouse, C2954)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES_DIR = os.path.join(ROOT, "tests", "fixtures", "ai_cases")
@@ -353,6 +354,34 @@ def test_the_recorder_records_each_case_and_judges_it(world, tmp_path, capsys, m
     assert recs[2]["misses"] and recs[2]["misses"][0].startswith("outcome "), \
         "case 3 expects a question back: an answer, or a metric not offered, misses"
     assert "case  1: pass" in capsys.readouterr().out
+
+
+def test_each_missed_case_is_kept_in_the_network_s_record(world, tmp_path, capsys, monkeypatch):
+    """C2954: each recorded case the judge found a miss in is kept in the network's record of
+    evaluation runs (modules/sdn/evaluations.py), which History › Export reads, with the case,
+    its question, the case file's expectation, what was got, the misses and the call; a case
+    that passed is not."""
+    from modules.ai import anthropic_adapter
+    from modules.sdn import evaluations
+    from tests.test_ai_nl_query import _choices
+    monkeypatch.setattr(anthropic_adapter, "send", world.send)
+    world.answer = _choices(metric="cpmCPUTotal5minRev", devices=["r1"], operations=[],
+                            top="none", range="1h")
+    out = tmp_path / "rec.json"
+    assert _recorder().record(ROOT, "Lab", "evaluation:test-run", str(out)) == 0
+    recs = json.loads(out.read_text())["recordings"]
+    missed = [r for r in recs if r["misses"]]
+    assert missed and len(missed) < len(recs), "the state: some cases missed, some passed"
+    rows = [r for r in evaluations.read("Lab")["rows"] if r["script"] == evaluations.NL_CASES]
+    assert [(r["case_n"], r["misses"], r["call_id"]) for r in rows] == [
+        (r["n"], r["misses"], r["call_id"]) for r in missed]
+    by_n = {c["n"]: c for c in SET["cases"]}
+    for r in rows:
+        assert r["run_id"].startswith("nc-") and r["network"] == "Lab"
+        assert r["question"] == by_n[r["case_n"]]["question"]
+        assert r["expect"] == by_n[r["case_n"]]["expect"]
+        assert "cpmCPUTotal5minRev" in r["got"] and r["outcome"] == "answer"
+    assert f"{len(missed)} missed run(s) kept in Lab's record" in capsys.readouterr().out
 
 
 def test_a_comparison_on_another_model_asks_it_and_leaves_the_pin(world, tmp_path, capsys,

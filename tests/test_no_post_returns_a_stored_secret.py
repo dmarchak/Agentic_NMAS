@@ -715,6 +715,23 @@ class TestNoPostReturnsAStoredSecret:
 #: v2's Check now starts the run in the background and writes nothing in the request.
 MAY_WRITE: dict = {}
 
+#: `not_device` previews whose one write is a verified person's refusal by the protected set
+#: (C2944, `flow_intent.record_refusal`, called where the press is answered by each route's
+#: `_refusal_kept`). The sweep drives each only to its first refusal, before any plan (C3046),
+#: so each one's plan, refused and passing, is driven where its controller fixture is:
+#: tests/test_sdn_refusals.py (`TestWhoIsRecorded`, `TestAPassingPressWritesNothing`) and,
+#: for Watch its ports…, tests/test_sdn_tripwire_route.py (`TestWhoIsRecorded`). There a
+#: refused press writes the network's flow intent file and nothing else, and a passing one
+#: nothing; the set is every route calling `_refusal_kept` (the test below parses them).
+RECORDS_A_REFUSAL = {
+    "sdn_v2.flow_preview": "tests/test_sdn_refusals.py",
+    "sdn_v2.response_preview": "tests/test_sdn_refusals.py",
+    "sdn_v2.reapply_preview": "tests/test_sdn_refusals.py",
+    "sdn_v2.watch_tripwire": "tests/test_sdn_tripwire_route.py",
+    "sdn_policies_v2.check": "tests/test_sdn_refusals.py",
+    "sdn_policies_v2.preview": "tests/test_sdn_refusals.py",
+}
+
 
 class TestNoPreviewWritesTheStore:
     """C134, and the class the operator named (2026-09-28): A PREVIEW RUNS THE
@@ -742,6 +759,36 @@ class TestNoPreviewWritesTheStore:
         assert undeclared == {}, (
             f"these wrote our own stores and are not declared writers: {undeclared}. "
             "A preview must change nothing; declare a genuine writer with its reason.")
+
+    def test_every_recording_preview_is_declared_and_driven_where_its_plan_is(self):
+        """C3046: the routes whose press keeps a refusal are found by parsing each blueprint
+        for a view calling `_refusal_kept`, never typed from memory; each is in the population
+        (driven here to its first refusal) and names a test file holding its plan."""
+        import ast
+        import inspect
+
+        import app as A
+
+        found = set()
+        for rule in A.app.url_map.iter_rules():
+            view = inspect.unwrap(A.app.view_functions.get(rule.endpoint))
+            source = getattr(getattr(view, "__code__", None), "co_filename", "")
+            if not source.endswith(".py") or "routes" not in source:
+                continue
+            with open(source, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for node in tree.body:
+                if isinstance(node, ast.FunctionDef) and node.name == view.__name__ and any(
+                        isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_refusal_kept"
+                        for c in ast.walk(node)):
+                    found.add(rule.endpoint)
+        assert found == set(RECORDS_A_REFUSAL), (found ^ set(RECORDS_A_REFUSAL))
+        assert len(found) >= 6  # measured 2026-12-11; a floor
+        assert set(RECORDS_A_REFUSAL) <= set(_population())
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for endpoint, held in RECORDS_A_REFUSAL.items():
+            with open(os.path.join(root, held), encoding="utf-8") as fh:
+                assert "TestWhoIsRecorded" in fh.read(), (endpoint, held)
 
     def test_the_instrument_sees_a_write(self, swept):
         """The floor: a store hash that saw nothing would pass the test above. The known

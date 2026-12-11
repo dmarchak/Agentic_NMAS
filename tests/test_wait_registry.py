@@ -298,7 +298,7 @@ class TestR3sWaits:
 
     def test_the_resubscribe_verify_ends_early_on_its_direct_checks(self):
         from modules.waits import WAITS
-        w = WAITS["modules/heal/resubscribe.py::verify"]
+        w = WAITS["modules/heal/resubscribe.py::_verifying"]
         assert w["early"] is True and "DIRECT_POLL_S" in w["constants"]
 
     def test_a_cosmetic_heal_does_not_wait_on_its_symptom(self):

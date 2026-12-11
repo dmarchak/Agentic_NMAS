@@ -214,20 +214,41 @@ def _kept(r: dict) -> dict:
     return out
 
 
+def _missed(case: dict, r: dict, n: int) -> dict:
+    """A missed run as its network's record of evaluation runs keeps it (C2954): a batch's
+    run (`answer_cases_batch`) or a press's (`press_case`), what it got cut to a line."""
+    from modules.sdn import evaluations
+
+    got = r.get("got") if isinstance(r.get("got"), dict) else r
+    calls = [c for c in r.get("calls") or () if c]
+    call = r.get("call_id") or ((r.get("row") or {}).get("id")) or (
+        (calls[-1].get("id") if isinstance(calls[-1], dict) else calls[-1]) if calls else "")
+    shown = {k: v for k, v in got.items()
+             if k not in ("sent", "row", "misses", "card", "card_html", "_scored")}
+    return dict(case=evaluations.case_name(case), case_n=case.get("n"), n=n,
+                question=case.get("q") or "", expect=case.get("expect"),
+                outcome=str(got.get("state") or ""), got=evaluations.got_words(shown),
+                misses=list(r["misses"]), call_id=str(call or ""), error="", detail="")
+
+
 def score_cases(data: dict, actor: str, runs: int, out: str, stop_usd: float, provider=None,
-                sleep=None, clock=None) -> int:
+                sleep=None, clock=None, network: str = "", case_file: str = "") -> int:
     """Every case asked *runs* times in one batch, each run scored against its case
     (`cases.assistant_misses`): per case its passes and whether every run passed (reliable),
     per class its reliable share, overall the share reliable against `FLOOR`, and the tokens and
-    cost per question (`usage`). Kept in *out*."""
-    from modules.ai import assistant, cases, prompts, triggers
+    cost per question (`usage`). Kept in *out*, and each missed run in *network*'s record of
+    evaluation runs (C2954; the installation's network when none is named), as the batch asks
+    nothing of a network."""
+    from modules.ai import assistant, cases, profiles, prompts, triggers
+    from modules.nsot import listref
+    from modules.sdn import evaluations
 
     instructions = prompts.load(*assistant.PROMPT)["text"]
     items = [{"n": c["n"], "q": c["q"], "screen": c.get("screen") or ""}
              for c in data["cases"]]
     got = answer_cases_batch(items, runs, actor=actor, trigger=triggers.evaluation(actor),
                              stop_usd=stop_usd, provider=provider, sleep=sleep, clock=clock)
-    report, by_class, passed_runs = [], {}, 0
+    report, by_class, passed_runs, missed = [], {}, 0, []
     for c in data["cases"]:
         expect = cases.assistant_expectation(c)
         mine = sorted((r for r in got["results"].values() if r["n"] == c["n"]),
@@ -235,6 +256,7 @@ def score_cases(data: dict, actor: str, runs: int, out: str, stop_usd: float, pr
         scored = [dict(r, misses=cases.assistant_misses(expect, r, instructions)) for r in mine]
         passes = sum(1 for r in scored if not r["misses"])
         passed_runs += passes
+        missed += [_missed(c, r, r["run"]) for r in scored if r["misses"]]
         ok = bool(scored) and passes == len(scored)
         k = by_class.setdefault(c["class"], {"cases": 0, "reliable": 0})
         k["cases"] += 1
@@ -271,6 +293,11 @@ def score_cases(data: dict, actor: str, runs: int, out: str, stop_usd: float, pr
                    "worst_usd": got["worst_usd"], "summary": words, "floor": FLOOR,
                    "classes": by_class, "usage": used, "cases": report}, fh, indent=2)
     print(f"{words}; written {out}")
+    network = network or listref.active_name()
+    print(evaluations.kept_words(network, evaluations.keep_missed(
+        network, evaluations.ASSISTANT_CASES, actor, missed, case_file=case_file,
+        model=profiles.task(assistant.FEATURE)["model"],
+        prompt="{}.v{}".format(*assistant.PROMPT), batch_id=got["batch_id"] or "")))
     return 0 if got["ok"] else 3
 
 
@@ -375,7 +402,7 @@ def stop_kind(got: dict) -> str:
 
 
 def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str = "",
-                only=None, press=None, app=None) -> int:
+                only=None, press=None, app=None, case_file: str = "") -> int:
     """`--press`: every case (or those *only* names) asked once, in order, as a press asks it
     (`press_case`), each kept in *out* (owner-only) as soon as it is answered. Stopped before
     the next case once what was spent and the dearest case so far would pass *stop_usd* (a soft
@@ -456,6 +483,20 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
         print(f"{name}: {_share(ok, n)} passed")
     print(f"{len(done)} of {len(picked)} case(s) asked, ${spent:.4f}"
           + (f"; {stopped}" if stopped else "") + f"; written {out}")
+    # Each missed case kept in the record of the network it was asked on (C2954).
+    from modules.sdn import evaluations
+
+    by_n = {str(c.get("n")): c for c in picked}
+    missed = {}
+    for r in done:
+        if r.get("misses"):
+            missed.setdefault(r.get("network") or default, []).append(
+                _missed(by_n[str(r.get("n"))], r, 1))
+    for net, rows in sorted((missed or {default: []}).items()):
+        print(evaluations.kept_words(net, evaluations.keep_missed(
+            net, evaluations.ASSISTANT_CASES, actor, rows, case_file=case_file,
+            model=profiles.task(assistant.FEATURE)["model"],
+            prompt="{}.v{}".format(*assistant.PROMPT))))
     return 4 if stopped else 0
 
 
@@ -498,8 +539,8 @@ def main(argv=None) -> int:
     ap.add_argument("--press", action="store_true",
                     help="each case asked once as a person's press asks it, on its page's "
                          "path (reads, plans previewed), not as a batch")
-    ap.add_argument("--network", default="", help="with --press: the network (default the "
-                    "installation's)")
+    ap.add_argument("--network", default="", help="the network its missed runs are kept in, "
+                    "and with --press the network asked (default the installation's)")
     ap.add_argument("--only", default="", help="with --press: the cases to ask, by their n, "
                     "comma-separated")
     args = ap.parse_args(argv)
@@ -538,10 +579,11 @@ def main(argv=None) -> int:
               + (f", on {args.model}" if args.model else ""))
         only = {s.strip() for s in args.only.split(",") if s.strip()}
         return press_cases(data, actor, args.out, args.stop_usd, network=args.network,
-                           only=only or None)
+                           only=only or None, case_file=args.cases)
     print(f"nmas-assistant-cases: {len(data['cases'])} case(s) from {args.cases}, {args.runs} "
           f"run(s) each, one batch, recorded as {actor}")
-    return score_cases(data, actor, args.runs, args.out, args.stop_usd)
+    return score_cases(data, actor, args.runs, args.out, args.stop_usd, network=args.network,
+                       case_file=args.cases)
 
 
 if __name__ == "__main__":

@@ -35,9 +35,11 @@ long after the restart. `restart_origin` places the restart on the post-check's 
 moment the apply's outcome was read back, less the unit's time to active the outcome reports
 (the script's `up_after_s`). `wait(restart=...)` then draws each switch "back N s after the
 restart" (`after_restart`), the post-check's own time to it plus the unit's time to active and
-the time between the outcome and the first read. Those times still read short by what the
-outcome does not report: the `systemctl restart` call's own time (the script starts its clock
-when the call returns) and the outcome's way back (its write and the session's read). With no
+the time between the outcome and the first read, and, where the outcome reports it (C2754),
+the `systemctl restart` call's own time (`restart_call_s`: the script starts its bound's clock
+when the call returns), so the restart is counted from when it was asked for; an outcome from
+a script before it counts from the call's return and says so. Those times still read short by
+the outcome's way back (its write and the session's read), which it does not report. With no
 origin (no outcome, or one without `up_after_s`, as when the unit did not come up) the result
 says the restart's time is not known and counts from its first read, never silently. Both
 bounds run on the post-check's own time: the origin places what is drawn, never what is
@@ -253,14 +255,16 @@ def restart_origin(outcome, *, read_at) -> dict:
 
     *outcome*: the apply's answer, the script's outcome or the transport's result holding it
     under ``"outcome"``; *read_at*: the post-check's clock (`wait`'s *clock*) when that answer
-    came back. ``{"known", "at", "up_after_s", "words"}``: *at* is *read_at* less the unit's
-    time to active (the outcome's ``up_after_s``), or None with *words* saying why it is not
-    known."""
+    came back. ``{"known", "at", "up_after_s", "restart_call_s", "words"}``: *at* is *read_at*
+    less the unit's time to active (the outcome's ``up_after_s``) and the restart call's own
+    time where the outcome reports it (``restart_call_s``, C2754; None from a script before it),
+    or None with *words* saying why it is not known."""
     got = outcome if isinstance(outcome, dict) else {}
     inner = got.get("outcome")
     if isinstance(inner, dict):
         got = inner
     up, when = _seconds(got.get("up_after_s")), _number(read_at)
+    call = _seconds(got.get("restart_call_s"))
     if up is None or when is None:
         if not outcome:
             why = "no apply outcome was read"
@@ -270,13 +274,21 @@ def restart_origin(outcome, *, read_at) -> dict:
                    "active with a new MainPID)")
         else:
             why = f"the moment its outcome was read back is not given (read_at {read_at!r})"
-        return {"known": False, "at": None, "up_after_s": up,
+        return {"known": False, "at": None, "up_after_s": up, "restart_call_s": call,
                 "words": f"the restart's time is not known: {why}"}
-    return {"known": True, "at": when - up, "up_after_s": round(up, 1),
-            "words": (f"counted from the apply script's restart: the unit was active {up:g} s "
-                      "after `systemctl restart` returned (the apply outcome's up_after_s), "
-                      "and the times read short by the restart call's own time and the "
-                      "outcome's way back, which the outcome does not report")}
+    if call is None:
+        return {"known": True, "at": when - up, "up_after_s": round(up, 1),
+                "restart_call_s": None,
+                "words": (f"counted from the apply script's restart: the unit was active {up:g} "
+                          "s after `systemctl restart` returned (the apply outcome's "
+                          "up_after_s), and the times read short by the restart call's own "
+                          "time and the outcome's way back, which the outcome does not report")}
+    return {"known": True, "at": when - up - call, "up_after_s": round(up, 1),
+            "restart_call_s": round(call, 1),
+            "words": (f"counted from the apply script's restart: `systemctl restart` took "
+                      f"{call:g} s to return and the unit was active {up:g} s after it (the "
+                      "apply outcome's restart_call_s and up_after_s), and the times read "
+                      "short by the outcome's way back, which the outcome does not report")}
 
 
 def wait(read, expected: dict, *, restart=None, clock=time.monotonic, sleep=time.sleep,

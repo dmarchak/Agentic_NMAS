@@ -600,6 +600,15 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
                 "rule": inst.get("rule") or "", "interface": iface, "alerted": device}
         if placed_at:
             base["address"] = placed_at
+        if inst.get("absence"):
+            # An alert on its data's absence fires once its rule's whole window has held no
+            # data, so its condition began about that window before it fired (C2869: a
+            # heartbeat rule looks back 750 s): the fold judges it by that start
+            # (`incidents._fold_target`), never by when it was seen.
+            window = int((rule_by_uid.get(inst.get("rule_uid")) or {}).get(
+                "query_window_seconds") or inst.get("window_seconds") or 0)
+            if window > 0:
+                base["began_epoch"], base["began_window_s"] = at - window, window
         if inst.get("device_from") == "line":
             # A rule that reads the device's log lines (its device taken from the message,
             # `grafana_alerts.device_source`): the window it read when it started firing, so

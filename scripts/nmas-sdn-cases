@@ -55,7 +55,6 @@ import os
 import statistics
 import sys
 import time
-import uuid
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -294,20 +293,14 @@ def keep(network: str, data: dict, prompt: tuple, case_file: str, actor: str, by
     ``{"run_id", "missed"}``."""
     from modules.sdn import evaluations
 
-    now = time.time() if now is None else now
-    run_id = "sc-" + uuid.uuid4().hex[:16]
-    base = {"script": evaluations.SDN_CASES, "kind": "case_missed", "run_id": run_id,
-            "run": actor.split(":", 1)[1] if ":" in actor else actor, "actor": actor,
-            "network": network, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
-            "case_file": case_file, "model": data["model"],
-            "prompt": "{}.v{}".format(*prompt), "batch_id": batch_id}
-    rows = [dict(base, case=c["key"], case_n=c["n"], name=c.get("name") or c["key"],
-                 n=r["run"], expect=c["expect"], outcome=r["outcome"], action=r["action"],
-                 params=r["params"], answer=r["answer"], misses=r["misses"],
-                 call_id=r["call_id"], error=r["error"], detail=r["detail"])
-            for c in data["cases"] for r in by_case.get(c["n"]) or [] if r["misses"]]
-    evaluations.keep(network, rows)
-    return {"run_id": run_id, "missed": len(rows)}
+    missed = [dict(case=c["key"], case_n=c["n"], name=c.get("name") or c["key"],
+                   n=r["run"], expect=c["expect"], outcome=r["outcome"], action=r["action"],
+                   params=r["params"], answer=r["answer"], misses=r["misses"],
+                   call_id=r["call_id"], error=r["error"], detail=r["detail"])
+              for c in data["cases"] for r in by_case.get(c["n"]) or [] if r["misses"]]
+    return evaluations.keep_missed(network, evaluations.SDN_CASES, actor, missed, now=now,
+                                   case_file=case_file, model=data["model"],
+                                   prompt="{}.v{}".format(*prompt), batch_id=batch_id)
 
 
 def written(data: dict, prompt: tuple, case_file: str, actor: str, runs: int, spent: float,
@@ -340,9 +333,10 @@ def written(data: dict, prompt: tuple, case_file: str, actor: str, runs: int, sp
           + f"; ${spent:.4f} spent"
           + (f", ${spent / answered:.6f} a successful answer" if answered else "")
           + f"; written {out}")
+    from modules.sdn import evaluations
+
     kept = keep(network, data, prompt, case_file, actor, by_case, batch_id=batch_id)
-    print(f"{kept['missed']} missed run(s) kept in {network}'s record of evaluation runs"
-          + (f" as {kept['run_id']}" if kept["missed"] else ""))
+    print(evaluations.kept_words(network, kept))
     return status
 
 

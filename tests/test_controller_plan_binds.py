@@ -211,6 +211,27 @@ def test_each_switch_s_time_is_counted_from_the_restart():
                                    "post-check's own)")
 
 
+def test_the_restart_is_counted_from_its_call_when_the_outcome_reports_the_call_s_time():
+    """C2754: an outcome reporting the `systemctl restart` call's own time (`restart_call_s`)
+    places the restart that much earlier, so each switch's time counts from when the restart
+    was asked for; an outcome from a script before it counts from the call's return, said."""
+    got = post_check.restart_origin({"ok": True, "up_after_s": 19.4, "restart_call_s": 4.2},
+                                    read_at=100.0)
+    assert got["known"] is True and got["at"] == pytest.approx(76.4)
+    assert got["restart_call_s"] == 4.2 and got["up_after_s"] == 19.4
+    assert "`systemctl restart` took 4.2 s to return and the unit was active 19.4 s after " \
+           "it" in got["words"]
+    assert "the restart call's own time" not in got["words"]
+    clock = Clock()
+    clock.t = 102.0
+    waited = post_check.wait(lambda: ALL_BACK, EXPECTED, restart=got, clock=clock,
+                             sleep=clock.sleep)
+    assert waited["after_restart_s"] == pytest.approx(25.6)
+    old = post_check.restart_origin({"ok": True, "up_after_s": 19.4}, read_at=100.0)
+    assert old["at"] == pytest.approx(80.6) and old["restart_call_s"] is None
+    assert "read short by the restart call's own time" in old["words"]
+
+
 def test_the_transport_s_result_carries_the_outcome_the_origin_reads():
     got = post_check.restart_origin({"ok": True, "outcome": {"ok": True, "up_after_s": 3}},
                                     read_at=10.0)

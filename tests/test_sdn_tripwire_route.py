@@ -95,6 +95,45 @@ def test_watch_its_ports_previews_sixteen_tripwires_and_the_flow_confirm_sends_t
     assert {f["cookie"] for f in added} <= recorded
 
 
+#: A protected class the watched source's tripwires meet (tests/test_protected.py's shape):
+#: every IPv4 packet from the subnet NetBox records H1 in.
+WATCHED = {"name": "monitored hosts", "invariant": "untouchable", "owners": [],
+           "source": "NetBox: w", "reason": "r",
+           "match": [{"eth_type": 0x0800, "ipv4_src": "198.51.100.0/24"}]}
+
+
+@pytest.mark.real_identity
+class TestWhoIsRecorded:
+    """Watch its ports… is a recording route like a flow's preview (`routes/sdn_v2.py`,
+    `_refusal_kept`; C3046): a press the protected set refuses is a verified person's record
+    and the one write it makes, held by tests/test_sdn_refusals.py's own helpers; one it lets
+    through writes nothing."""
+
+    def press(self, w):
+        return lambda c: c.post(f"/v2/sdn/watch/{w['id']}/tripwire", data={"list": NET})
+
+    def test_a_refused_press_is_a_verified_person_s_record_and_nothing_else(self, world,
+                                                                             monkeypatch):
+        from modules import protected as PR
+        from tests.test_protected import _pset
+        from tests.test_sdn_refusals import _unverified_then_verified
+
+        w = watched(rate())
+        monkeypatch.setattr(PR, "for_network", lambda network: _pset([WATCHED]))
+        row = _unverified_then_verified(self.press(w), NET, monkeypatch, what="flow",
+                                        stage="preview")
+        assert row["refused_by"][0]["name"] == "monitored hosts"
+        assert world["fake"].writes == []
+
+    def test_a_passing_press_writes_nothing(self, world, monkeypatch):
+        from tests.test_sdn_refusals import _passes_and_writes_nothing
+
+        w = watched(rate())
+        card = _passes_and_writes_nothing(self.press(w), monkeypatch)
+        assert "16 tripwires on switch 0000000000000001 (" in card
+        assert world["fake"].writes == []
+
+
 def test_a_row_naming_no_source_draws_it_disabled_saying_why(world):
     w = watched(rate(source=None))
     html = page(world)

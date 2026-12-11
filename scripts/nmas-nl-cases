@@ -199,6 +199,21 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
                    "recordings": got_all}, fh, indent=2)
     passed = sum(1 for r in got_all if not r["misses"])
     print(f"{passed} of {len(got_all)} recorded cases pass; ${spent:.4f} spent; written {out}")
+    # The misses kept where History › Export reads them too (C2954).
+    from modules.sdn import evaluations
+
+    by_n = {c["n"]: c for c in data["cases"]}
+    missed = [dict(case=evaluations.case_name(by_n[r["n"]]), case_n=r["n"], n=1,
+                   question=by_n[r["n"]].get("question") or "", expect=by_n[r["n"]]["expect"],
+                   outcome=(r.get("choices") or {}).get("outcome") or (
+                       "error" if r["error"] else ""),
+                   got=evaluations.got_words(r.get("answered") or r["choices"]),
+                   misses=r["misses"], call_id=r["call_id"], error=r["error"], detail="")
+              for r in got_all if r["misses"]]
+    print(evaluations.kept_words(list_name, evaluations.keep_missed(
+        list_name, evaluations.NL_CASES, actor, missed, case_file=case_file,
+        model=data["model"], prompt="{}.v{}".format(*(got_all[0]["prompt"] if got_all
+                                                      else (feature_prompt, "?"))))))
     return 0
 
 

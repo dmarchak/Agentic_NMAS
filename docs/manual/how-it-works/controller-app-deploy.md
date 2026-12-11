@@ -47,7 +47,9 @@ back and, if they don't, puts the set before back. You start it on [SDN › Apps
    every expected switch (by its DPID in the controller's switch list), every link NetBox
    cables between OpenFlow ports, and every enabled app's /health, within 55 s of Ryu's first
    answer. Both run on Mercury's own clock ([the bounds](#bounds)). Each switch's time is
-   counted from the restart.
+   counted from the restart: from when the apply script called `systemctl restart`, the
+   call's own time being in its outcome, or, from a script that does not report it, from the
+   call's return, which the result says.
 8. `rollback`: on a miss, or an apply that failed after the new drop-in was written, Mercury
    applies the request the controller ran before by its record, staged again from its pins, and
    checks again. On a first deploy it sends the second request kind instead, which puts the

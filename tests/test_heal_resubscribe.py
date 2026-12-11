@@ -1122,6 +1122,48 @@ def verify_step(rec, sub="101"):
     return step
 
 
+class TestEveryStreamAtOnce:
+    """C3831: r7's two streams were verified one after the other, each for up to 290 s, so a
+    run that did not bring them back said so after about 10 minutes (read on the host,
+    2026-11-16: subscription 101's verify failed after 292 s, and only then did 102's start).
+    The operator: "the two streams must be checked in parallel". Every subscription's verify
+    now starts together and ends at one bound from that start, each ending the moment its own
+    checks pass."""
+
+    @staticmethod
+    def took(rec, sub):
+        import re
+        step = verify_step(rec, sub)
+        return step, int(re.match(rf"subscription {sub}, (\d+) s, ", step["words"]).group(1))
+
+    def test_two_streams_that_never_come_back_end_together_at_one_bound(self, lab):
+        from modules.heal import resubscribe as R
+        src = Src(series=seq([ABSENT]))
+        rec = run(src)
+        assert rec["outcome"] == "not_back", rec["why"]
+        (a, took_a), (b, took_b) = self.took(rec, "101"), self.took(rec, "102")
+        assert (a["result"], b["result"]) == ("failed", "failed")
+        assert a["began"] == b["began"], "one start for both"
+        assert took_a == took_b == R.VERIFY_BOUND_S, (took_a, took_b)
+        # Their reads interleave, round by round, rather than all of 101's before 102's.
+        order = [s.get("sub") for s in rec["steps"] if s["step"] == "verify"]
+        assert order == ["101", "102"]
+        assert len(a["reads"]) == len(b["reads"]) > 3
+
+    def test_a_stream_that_is_back_ends_at_once_while_the_other_is_read_on(self, lab):
+        from modules.heal import resubscribe as R
+        src = Src(series=lambda device, sub: PRESENT if sub == "101" else ABSENT,
+                  collector=seq([coll(OLD), coll(OLD), coll(OLD, NEW)]))
+        rec = run(src)
+        (a, took_a), (b, took_b) = self.took(rec, "101"), self.took(rec, "102")
+        assert (a["result"], took_a) == ("ok", 0), a["words"]
+        assert (b["result"], took_b) == ("failed", R.VERIFY_BOUND_S), b["words"]
+        assert a["began"] == b["began"]
+        got = {g["sub"]: g["outcome"] for g in stored(rec)["subscriptions"]}
+        assert got == {"101": "resubscribed", "102": "not_back"}
+        assert rec["outcome"] == "not_back", "the run's outcome is its worst subscription's"
+
+
 class TestTheRunsOwnReads:
     #: The receiver before, three reads still on the old connection, then the new one: the
     #: verify reads the device four times.
@@ -1501,7 +1543,7 @@ class TestTheDeclarations:
             assert st.hash == {"resubscribe_v2.confirm": "program",
                                "resubscribe_v2.close_confirm": "program",
                                "resubscribe_v2.readd": "hash"}[e]
-            assert st.verify == "modules.heal.resubscribe.verify"
+            assert st.verify == "modules.heal.resubscribe.verify_each"
             assert st.rollback == "modules.heal.resubscribe.put_back"
             assert st.record == "modules.heal.resubscribe._record"
             assert HISTORY[e] == ("privileged",)

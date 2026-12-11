@@ -65,7 +65,8 @@ job by the one job starter (`capture_job.start`, `identity.carried`); anything e
 service, ``none``, an empty kind, a kind this table does not hold) is refused before the plan
 is read, with nothing sent, by `start` and again by `apply`.
 
-**The verify, per subscription, within `VERIFY_BOUND_S`** (2.5 times the 116 s measured on
+**The verify, per subscription, every one at once (`verify_each`, C3831), within
+`VERIFY_BOUND_S` of its start** (2.5 times the 116 s measured on
 2026-11-08: the receiver re-added at 20:59:41 UTC, the stream's data at 21:01:37), three checks,
 each ``pass``, ``fail`` or ``cant_tell`` (an unreadable read neither passes nor fails, named):
 (a) the device: `show telemetry ietf subscription <id> receiver` through the reads engine
@@ -979,18 +980,22 @@ class _Run:
         _moved()
         return got
 
-    def step(self, name: str, result: str, words: str, **more) -> dict:
-        """A step's record, returned. One `begin` opened (the newest record, of this name,
-        still ``running``, with ``began``) is ended in place: it keeps when it began, its
-        wait, and whatever it kept while it ran (its reads, its ``sub``); any other is
-        appended, as before."""
+    def step(self, name: str, result: str, words: str, *, begun: dict = None,
+             **more) -> dict:
+        """A step's record, returned. One `begin` opened (*begun*, the record `begin`
+        returned, or else the newest record, of this name, still ``running``, with
+        ``began``) is ended in place: it keeps when it began, its wait, and whatever it kept
+        while it ran (its reads, its ``sub``); any other is appended, as before. *begun*
+        names the one to end where several run at once (`verify_each`'s)."""
         ended = dict({"step": name, "result": result, "words": self.mask(words),
                       "at": _iso(self.src.clock())}, **more)
         steps = self.rec["steps"]
-        last = steps[-1] if steps else {}
+        at = (next((i for i, s in enumerate(steps) if s is begun), None)
+              if begun is not None else (len(steps) - 1 if steps else None))
+        last = steps[at] if at is not None else {}
         if last.get("step") == name and last.get("result") == "running" and last.get("began"):
             ended = dict({k: v for k, v in last.items() if k not in ended}, **ended)
-            steps[-1] = ended
+            steps[at] = ended
         else:
             steps.append(ended)
         _moved()
@@ -1272,12 +1277,13 @@ def _held(run: _Run, p: dict, actor: str, readd: bool) -> dict:
     back = [u for u in put if gots[u["sub"]]["landed"]]
     if back:
         _as_before(run, s, p, put, gots, after, why, readd)
-    for u in back:
-        g = gots[u["sub"]]
-        if g["outcome"]:                              # the configuration is not as before
-            continue
-        _verified(run, p, u, g, before[u["sub"]], addresses, actor, readd)
-        _record(run.network, rec)
+    # Every subscription whose configuration is as before is verified at once (C3831).
+    todo = [u for u in back if not gots[u["sub"]]["outcome"]]
+    verified = verify_each(run, p, todo, {u["sub"]: before[u["sub"]] for u in todo},
+                           addresses, actor) if todo else {}
+    for u in todo:
+        _verified(run, p, u, gots[u["sub"]], verified[u["sub"]], readd)
+    _record(run.network, rec)
     outcome, words = _overall(list(gots.values()), bool(put), readd)
     return run.finish(outcome, words)
 
@@ -1403,11 +1409,9 @@ def _subs(units: list) -> str:
         u["sub"] for u in units)
 
 
-def _verified(run: _Run, p: dict, u: dict, g: dict, before: dict, addresses: list,
-              actor: str, readd: bool) -> None:
-    """One subscription whose receiver is back: its verify, and its outcome from it."""
+def _verified(run: _Run, p: dict, u: dict, g: dict, v: dict, readd: bool) -> None:
+    """One subscription whose receiver is back: its outcome from its verify, *v*."""
     device, sub = p["device"], u["sub"]
-    v = verify(run, p, u, before, addresses, actor)
     g["verify"], g["stale"] = v["checks"], v["stale"]
     stale = (f"; flagged: {'; '.join(v['stale'])}" if v["stale"] else "")
     unread = g.get("unread_after")
@@ -1695,6 +1699,47 @@ def _holds(running: str, sub: str, line: str) -> bool:
 # ── Verify ──────────────────────────────────────────────────────────────────────────────────
 
 def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: str) -> dict:
+    """One subscription's verify: `verify_each` with it alone."""
+    return verify_each(run, p, [u], {u["sub"]: before}, addresses, actor)[u["sub"]]
+
+
+def verify_each(run: _Run, p: dict, units: list, befores: dict, addresses: list,
+                actor: str) -> dict:
+    """Every subscription in *units* verified at once (C3831; the operator, 2026-11-16: "the
+    two streams must be checked in parallel"): ``{sub: its answer}``, each `_verifying`'s.
+    All share one start and one `VERIFY_BOUND_S` from it, and each makes its reads when its
+    own cadence falls due, so a run of two streams ends when its slower one does, never after
+    the two bounds one after the other (a router's two, about 10 minutes, measured 2026-11-16). Each
+    ends the moment its own checks pass (R3). Between rounds the record is written and the
+    run's card told, once for all of them."""
+    src = run.src
+    start = src.clock()
+    run.part["step"] = "verify"
+    going = {u["sub"]: _verifying(run, p, u, befores[u["sub"]], addresses, actor, start)
+             for u in units}
+    due = dict.fromkeys(going, start)
+    out = {}
+    while going:
+        now = src.clock()
+        for sub in [s for s in going if due[s] <= now]:
+            try:
+                due[sub] = now + next(going[sub])
+            except StopIteration as done:
+                out[sub] = done.value
+                del going[sub], due[sub]
+        if not going:
+            break
+        # The reads so far: kept in the record (a page opened later, or served by another
+        # process, reads them there) and the run's card told, by the one path every step's
+        # change takes (`_moved`).
+        _record(run.network, run.rec)
+        _moved()
+        src.sleep(max(0.0, min(due.values()) - src.clock()))
+    return out
+
+
+def _verifying(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: str,
+               start: float):
     """The three checks of one subscription, read until each passes or `VERIFY_BOUND_S` ends:
     ``{"outcome": "pass"|"fail"|"cant_tell", "words", "checks", "stale"}``. A check whose last
     read could not be read is ``cant_tell``; one read and not passing at the bound is ``fail``.
@@ -1715,9 +1760,11 @@ def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: st
     collector's write lag the bytes), and the reads are every `DIRECT_POLL_S`. While no
     session carries its bytes (`ss` not read, the collector elsewhere, a host whose `ss` does
     not print them), the verify is today's three checks every `POLL_S`, which never pass on
-    less evidence, and its words say the bytes were not read."""
+    less evidence, and its words say the bytes were not read.
+
+    A generator, stepped by `verify_each`: each round's reads made, it yields how long until
+    its next round, and returns its answer."""
     src, device, sub = run.src, p["device"], u["sub"]
-    start = src.clock()
     deadline = start + VERIFY_BOUND_S
     checks = {k: {"state": "cant_tell", "words": "not read"} for k in
               ("device", "stream", "collector")}
@@ -1726,7 +1773,6 @@ def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: st
     # Only the device's one subscription to its receiver may pass on the collector's bytes:
     # subscriptions to one receiver share one connection, so its bytes are any of theirs.
     alone = sub in (p.get("alone") or [])
-    run.part["step"] = "verify"
     step = run.begin("verify", (
         f"subscription {sub}: reading the device and the collector every {DIRECT_POLL_S} s "
         f"while the collector's bytes are read (every {POLL_S} s with the stream's series "
@@ -1753,13 +1799,7 @@ def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: st
             break
         if all(c["state"] == "pass" for c in checks.values()) or src.clock() >= deadline:
             break
-        # The reads so far: kept in the record (a page opened later, or served by another
-        # process, reads them there) and the run's card told, by the one path every step's
-        # change takes (`_moved`).
-        _record(run.network, run.rec)
-        _moved()
-        src.sleep(min(DIRECT_POLL_S if bytes_read else POLL_S,
-                      max(0.0, deadline - src.clock())))
+        yield min(DIRECT_POLL_S if bytes_read else POLL_S, max(0.0, deadline - src.clock()))
     took = round(src.clock() - start)
     if checks["device"]["state"] == "pass" and direct and direct["state"] == "pass":
         checks["collector"] = direct
@@ -1769,7 +1809,7 @@ def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: st
                 "first (the series follows the collector's write)")}
         words = "; ".join(f"{name}: {c['words']}" for name, c in checks.items())
         run.step("verify", "ok", f"subscription {sub}, {took} s, on the direct checks: {words}",
-                 checks=checks, stale=stale, basis="direct")
+                 checks=checks, stale=stale, basis="direct", begun=step)
         return {"outcome": "pass", "checks": checks, "stale": stale, "basis": "direct",
                 "words": (f"the device and the collector each say it is back, on the direct "
                           f"checks ({took} s)")}
@@ -1789,7 +1829,7 @@ def verify(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor: st
              f"({_bytes_unread(last)})")
     run.step("verify", {"pass": "ok", "fail": "failed", "cant_tell": "unknown"}[outcome],
              f"subscription {sub}, {took} s, on {basis}: {words}", checks=checks, stale=stale,
-             basis=basis)
+             basis=basis, begun=step)
     return {"outcome": outcome, "words": words if outcome != "pass" else
             f"the device, the stream and the collector each say it is back ({took} s)",
             "checks": checks, "stale": stale, "basis": basis}

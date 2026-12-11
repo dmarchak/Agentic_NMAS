@@ -562,17 +562,57 @@ def test_each_missed_classification_case_is_a_row_in_the_csv_and_the_json(world,
             if r["kind"] == "eval_case_missed"] == rows
 
 
-def test_the_failure_files_no_longer_say_nmas_sdn_cases_is_not_recorded(world):  # noqa: F811
-    """C2954: Not recorded names only the four case scripts still outside the record, in both
-    files and on the view."""
-    assert "nmas-sdn-cases" not in X.NOT_RECORDED.split(". ")[0]
-    for name in ("nmas-intent-cases", "nmas-heal-cases", "nmas-nl-cases",
+def test_the_failure_files_say_every_case_script_s_misses_are_here(world):  # noqa: F811
+    """C2954: no case script is said to be outside the record any more: Not recorded says all
+    five scripts' misses are here, and that a recording made before its script's misses were
+    kept is only in its own report; in both files and on the view."""
+    first = X.NOT_RECORDED.split("; ")[0]
+    for name in ("nmas-sdn-cases", "nmas-intent-cases", "nmas-heal-cases", "nmas-nl-cases",
                  "nmas-assistant-cases"):
-        assert name in X.NOT_RECORDED.split(". ")[0], name
+        assert name in first, name
+    assert "are here from the release that began keeping each script's" in first
+    assert "only in its own --out report" in X.NOT_RECORDED
     doc = json.loads(X.download("failures", "json", NET, YESTERDAY, TODAY, by=PERSON,
                                 default=NET)["body"])
     assert doc["not_recorded"] == X.NOT_RECORDED
     assert X.view(NET, YESTERDAY, TODAY, default=NET)["not_recorded"] == X.NOT_RECORDED
+
+
+@pytest.mark.parametrize("script", ["nmas-intent-cases", "nmas-heal-cases", "nmas-nl-cases",
+                                    "nmas-assistant-cases"])
+def test_each_ai_task_case_a_recording_missed_is_a_row(world, script):  # noqa: F811
+    """C2954: each missed run another AI task's recording kept (`evaluations.keep_missed`) is
+    one row of its own kind in both files, with the script, case, run, the expectation and
+    what was got, the misses, the run's id and who, and its call's link; IPv4 and IPv6 whole;
+    another network's log empty."""
+    from modules.sdn import evaluations
+
+    expect = {"outcome": ["answer"], "source": "2001:db8::66", "via": "192.0.2.1"}
+    kept = evaluations.keep_missed(NET, script, "evaluation:ai-export", [
+        dict(case="k1", case_n=1, n=2, expect=expect, outcome="answer",
+             got=evaluations.got_words({"source": "2001:db8::66"}),
+             misses=["source 2001:db8::66, expected 192.0.2.1"], call_id=CASE_V6_CALL,
+             error="", detail="")], case_file="tests/fixtures/x/held_out.json",
+        model="m", prompt="task.v3")
+    got = X.failures(NET, YESTERDAY, TODAY)
+    assert got["errors"] == []
+    rows = [r for r in got["rows"] if r["kind"] == "ai_case_missed"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["what"] == f"{script}: case k1 (held_out), run 2"
+    assert row["who"] == f"run {kept['run_id']} (evaluation:ai-export)"
+    assert row["reason"] == "source 2001:db8::66, expected 192.0.2.1"
+    assert "2001:db8::66" in row["expected"] and "192.0.2.1" in row["expected"]
+    assert row["got"] == 'answer: {"source": "2001:db8::66"}'
+    assert row["outcome"] == "counted as a miss in the recording's report (task.v3)"
+    assert row["record"] == f"/v2/history?call={CASE_V6_CALL}&since="
+    assert row["kind_words"] == "AI task case a recording missed"
+    assert "1 AI task case a recording missed" in X.failures_words(got)
+    doc = json.loads(X.download("failures", "json", NET, YESTERDAY, TODAY, by=PERSON,
+                                default=NET)["body"])
+    assert [r for r in doc["rows"] if r["kind"] == "ai_case_missed"] == rows
+    assert doc["counts"]["ai_case_missed"] == 1
+    assert X.failures("Branch", YESTERDAY, TODAY)["rows"] == [], "another network's rows"
 
 
 def test_a_store_that_cannot_be_read_is_said_never_a_shorter_log(world):  # noqa: F811

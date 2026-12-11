@@ -393,6 +393,13 @@ class TestTheOrder:
         assert batches == [["a"], ["b"]] and confirm_at == [1]
 
 
+#: A saved config that departs from its committed intent, as `intent_match` answers it (the
+#: shape the read-only account's rollout recorded for six routers: one line on the device
+#: intent does not have; C3580, C3586).
+DEPARTS = {"state": "differs", "adds": 0, "removes": 1, "reordered": 0,
+           "lines": ["- logging host 192.0.2.10"], "why": "", "classes": [], "vtp_mode": ""}
+
+
 @pytest.fixture
 def planned(monkeypatch):
     """`plan_devices` gives each device a program (a moved one when asked), the Topology read
@@ -406,7 +413,8 @@ def planned(monkeypatch):
     from modules.nsot.deploy import DEPLOYED
 
     state = {"moved": set(), "calls": [], "fail": set(), "no_probe": set(),
-             "probe_moves": set(), "verdict": {}, "probed": [], "rolled_back": []}
+             "probe_moves": set(), "verdict": {}, "probed": [], "rolled_back": [],
+             "departs": set()}
 
     def probe_plan(network, d):
         if d in state["no_probe"]:
@@ -442,7 +450,10 @@ def planned(monkeypatch):
                     r.update(outcome="failed", reason=why, stage="after_verify")
                     state["rolled_back"].append(d)
             results.append(r)
-        return {"results": results}
+        # Each device in ``departs`` saved at a config that departs from its intent, as the
+        # batch's golden commit judges it (`intent_match`, C3586).
+        return {"results": results, "golden": {"intent_match": {
+            d: DEPARTS for d in confirmations if d in state["departs"]}}}
     # `raising=False`: the fixture plants the probe's plan whether or not the module under test
     # has one yet, so a test of the probe in verify fails in its own body where it is missing.
     monkeypatch.setattr(RA, "_probe_plan", probe_plan, raising=False)
@@ -791,6 +802,47 @@ class TestTheRolloutOnTheStepper:
                                                  ("c", "not_reached")], rows
         assert 'run-step-done" data-step="verify"' in rows[0][2], rows[0][2]
         assert "gave FAIL" in rows[1][2], rows[1][2]
+
+    def test_a_device_saved_away_from_its_intent_is_said_and_never_green(
+            self, lab, planned, monkeypatch):
+        """C3586: the read-only account's rollout recorded six routers whose saved configs
+        departed from intent and finished green. Each such device's row names it, the
+        heading counts them, and the card is not drawn green; a rollout with none is."""
+        from html import unescape
+
+        from modules.nsot import capture_job
+        from tests.test_fleet_run_v2 import stepping
+
+        import routes.deploy as rd
+
+        def finished(departs):
+            planned["departs"] = set(departs)
+            p = RA.rollout_plan("Lab", ["a", "b", "c"], "b", 4)
+            _at, go = stepping(monkeypatch, self._one, block_at="")
+            stepped = rd.apply_batch
+
+            def judged(list_name, confirmations, command_hashes, **kw):
+                # The stepping apply answers each device; the batch's save judges each one
+                # against its intent (`intent_match`), as the fixture's own apply does.
+                got = stepped(list_name, confirmations, command_hashes, **kw)
+                return dict(got, golden={"intent_match": {
+                    d: DEPARTS for d in confirmations if d in planned["departs"]}})
+            monkeypatch.setattr(rd, "apply_batch", judged)
+            go.set()
+            job = self._press(lab, p)
+            assert capture_job.wait(job, 10)
+            return unescape(lab["client"].get(self.CARD.format(job=job)).get_data(as_text=True))
+
+        html = finished({"a"})
+        head = html.split('aria-labelledby="ra-ran-h"', 1)
+        assert 'op-card op-warn" aria-labelledby="ra-ran-h"' in html, head[0][-200:]
+        assert "Rolling out to Lab · done, 1 not at its intent</h2>" in html, html
+        (said,) = re.findall(r"<span class=\"small\" data-ra-departs>([^<]*)</span>", html)
+        assert said == ("its saved config differs from its committed intent: 1 line(s) on the "
+                        "device that intent does not have (`logging host 192.0.2.10`)"), said
+        clean = finished(set())
+        assert 'op-card op-ok" aria-labelledby="ra-ran-h"' in clean
+        assert "data-ra-departs" not in clean and "not at its intent" not in clean
 
 
 # ── C3427, its first part: Replace its password… refused while a device holds it ──────────────

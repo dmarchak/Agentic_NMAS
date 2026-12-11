@@ -607,6 +607,16 @@ def run_batches(list_name: str, plan: dict, batches: list, *, actor: str, actor_
                              actor_kind=actor_kind, on_device=on_device, stop_at_first=True,
                              after_verify=after_verify)
         results = report.get("results") or []
+        # C3586: each device whose saved config departs from its committed intent says so on
+        # its own row (the batch's save judged it, `intent_match`), so a rollout never
+        # finishes green over it: the read-only account's rollout recorded six such routers
+        # and said nothing.
+        from modules.nsot.intent_match import explain
+        matched = (report.get("golden") or {}).get("intent_match") or {}
+        for r in results:
+            m = matched.get(r.get("device")) or {}
+            if m.get("state") == "differs":
+                r["departs_intent"] = f"its saved config {explain(m)}"
         out["results"] += results
         out["done"].append(n)
         failed = [r["device"] for r in results

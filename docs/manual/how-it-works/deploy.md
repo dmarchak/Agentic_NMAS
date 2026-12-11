@@ -351,7 +351,10 @@ After the last device, in this order:
    committed intent by its saved config and the last drift run), every capture matches its committed
    intent, and no program cut Mercury's path to a device: a device Mercury can no longer reach
    is not shown at its intent, so that deploy's `Baseline:` says it was denied and why. When no
-   device succeeded, nothing is committed.
+   device succeeded, nothing is committed. A device whose saved config departs from its
+   committed intent is named in the result's What it did not do ("Not at its intent", with the
+   lines on the device that intent lacks and the lines intent has that the device lacks), and
+   the result is not drawn green: what was sent landed, and the device is still not at intent.
 2. **Publish.** Sent: the commit to the list's remote, by `git push` where a remote is set, and
    each changed saved config, masked, to the S3 archive where one is configured. Recorded: the push's outcome, which the Remote
    card and Needs attention read. The post-commit hooks run in the background and never hold

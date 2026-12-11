@@ -20,6 +20,7 @@ import os
 import pytest
 
 from modules.ai import cases, intent_words, profiles
+from tests.evaluation_record import evaluation_record  # noqa: F401 (autouse, C2954)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, "tests", "fixtures", "ai_cases", "intent_patch")
@@ -217,6 +218,48 @@ def test_the_recorder_reports_passes_consistency_cost_and_latency(monkeypatch, t
     assert all(s["consistent"] for s in rec["report"])
     assert rec["spent_usd"] == pytest.approx(0.02 * n)
     assert all(s["reliable"] for s in rec["report"])
+
+
+def test_each_missed_run_is_kept_in_the_network_s_record_and_a_pass_keeps_nothing(monkeypatch,
+                                                                                  tmp_path):
+    """C2954: a recording's missed runs are kept in its network's record of evaluation runs
+    (modules/sdn/evaluations.py), which History › Export reads, one row each, with the case,
+    its run, the case file's expectation, what was got, the judge's misses and the call; a
+    recording that missed nothing keeps nothing."""
+    from modules.sdn import evaluations
+
+    mod = _script()
+    case_file = os.path.join("tests", "fixtures", "ai_cases", "intent_patch", "recorded.json")
+    _planted(monkeypatch, lambda s: {"ok": False, "error": "unanswerable", "detail": "planted"})
+    out = tmp_path / "rec.json"
+    assert mod.record(ROOT, "default", "evaluation:test-run", str(out), case_file, 2) == 0
+    recorded = json.loads(out.read_text())["recordings"]
+    want = [(int(n), r["run"], r["misses"]) for n, rs in recorded.items() for r in rs
+            if r["misses"]]
+    assert want, "the state: runs that missed"
+    rows = [r for r in evaluations.read("default")["rows"]
+            if r["script"] == evaluations.INTENT_CASES]
+    assert sorted((r["case_n"], r["n"], r["misses"]) for r in rows) == sorted(want)
+    by_n = {c["n"]: c for c in RECORDED["cases"]}
+    for r in rows:
+        assert r["kind"] == "case_missed" and r["run_id"].startswith("ic-")
+        assert r["actor"] == "evaluation:test-run" and r["network"] == "default"
+        assert r["case"] == by_n[r["case_n"]]["name"] and r["expect"] == by_n[r["case_n"]]["expect"]
+        assert r["case_file"] == case_file and r["call_id"] == "ai-0000000000000001"
+        assert r["outcome"] in r["got"]
+    assert len({r["run_id"] for r in rows}) == 1, "one recording, one run id"
+
+    before = len(evaluations.read("default")["rows"])
+    passing = [c for c in RECORDED["cases"] if c["expect"]["outcome"][0] == "refuse"]
+    assert passing, "the state: a case the planted refusal answers rightly"
+    _planted(monkeypatch, lambda s: {"ok": False, "error": "unanswerable", "detail": "planted"})
+    one = dict(RECORDED, cases=passing[:1])
+    path = tmp_path / "one.json"
+    path.write_text(json.dumps(one))
+    assert mod.record(ROOT, "default", "evaluation:test-run", str(tmp_path / "p.json"),
+                      str(path), 1) == 0
+    assert json.loads((tmp_path / "p.json").read_text())["report"][0]["passed"] == 1
+    assert len(evaluations.read("default")["rows"]) == before, "a pass keeps nothing"
 
 
 def test_a_case_wrong_in_every_run_is_consistent_and_never_reliable():

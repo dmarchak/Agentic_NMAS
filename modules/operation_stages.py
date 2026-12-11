@@ -107,11 +107,11 @@ STAGES = {
     # operations' record History reads.
     "resubscribe_v2.confirm": Stages(
         "resubscribe_v2.preview", "program",
-        "modules.heal.resubscribe.verify", "modules.heal.resubscribe.put_back",
+        "modules.heal.resubscribe.verify_each", "modules.heal.resubscribe.put_back",
         "modules.heal.resubscribe._record"),
     "resubscribe_v2.readd": Stages(
         "resubscribe_v2.preview", "hash",
-        "modules.heal.resubscribe.verify", "modules.heal.resubscribe.put_back",
+        "modules.heal.resubscribe.verify_each", "modules.heal.resubscribe.put_back",
         "modules.heal.resubscribe._record"),
     # C3078: the re-subscribe with the collector step. The preview is the same card drawn with
     # the step on: the close helper's dry run names the one session it would close, beside the
@@ -134,7 +134,7 @@ STAGES = {
     # The view times `_approve`, which reads the hash (5a808325).
     "fixit_v2.approve": Stages(
         "incident_v2.incident", "hash in routes.fixit_v2._approve",
-        "modules.heal.resubscribe.verify",
+        "modules.heal.resubscribe.verify_each",
         "modules.heal.resubscribe.put_back", "modules.plan_engine._record"),
     "plans_v2.approve": Stages(
         "plans_v2.preview", "hash", "modules.plan_engine.run",
@@ -199,7 +199,7 @@ STAGES = {
         "Automatic…, its risk stated again", "modules.nsot.saved_plans.lower"),
     "resubscribe_v2.close_confirm": Stages(
         "resubscribe_v2.preview", "program",
-        "modules.heal.resubscribe.verify", "modules.heal.resubscribe.put_back",
+        "modules.heal.resubscribe.verify_each", "modules.heal.resubscribe.put_back",
         "modules.heal.resubscribe._record"),
     # Heal to intent's Tier 2 (board H, parts H5 and H9, artboard E; routes/heal_proposal_v2):
     # a self-healing proposal approved by its hash on its Needs attention card. The preview is

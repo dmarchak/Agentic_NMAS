@@ -1218,6 +1218,18 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
                                 + ". Save its running config from its device page to record it.",
                         "lines": []})
     recorded_devices = [d for d in golden.get("devices") or [] if d not in golden_refused]
+    # C3586: a device recorded at a saved config that departs from its committed intent is on
+    # the screen, never under a green finish (the read-only account's rollout recorded six
+    # routers departing, each saved with `Intent-Match: no`, and said nothing). The save judged
+    # each capture (`repo.save_golden`'s `intent`, kept by the batch as `intent_match`).
+    departs = {d: m for d, m in (golden.get("intent_match") or {}).items()
+               if d in recorded_devices and (m or {}).get("state") == "differs"}
+    from modules.nsot.intent_match import explain as _explain_departure
+    for name, m in sorted(departs.items()):
+        did_not.append({"target": name, "kind": "departs_intent", "text": (
+            f"Not at its intent: what was sent is on the device, and its saved config "
+            f"{_explain_departure(m)}. Its Intent tab shows the lines and the ways to bring "
+            "the two together."), "lines": []})
     statement = (f"Saved config commit {commit[:12]} records the captures of "
                  f"{', '.join(recorded_devices) or 'no device'}."
                  if commit and recorded_devices else
@@ -1243,7 +1255,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
     summary = (f"{done} of {len(rows)} device(s) {verb}. {len(rows)} device(s) accounted "
                "for: every device in the batch appears here.")
     level = result_level(rows, receipt_ok, bool(report.get("breaker_tripped")))
-    if golden_refused and level == "success":
+    if (golden_refused or departs) and level == "success":
         level = "partial"
     if paired and paired.get("verify") != "passed" and level == "success":
         level = "partial"

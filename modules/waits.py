@@ -172,7 +172,17 @@ WAITS = {
         "WAIT_S, the operator's sequence: 13 s on the hand run that brought subscription 102 "
         "back, \"about 10 s\" (2026-11-08, C2838's amendment)",
         "measured", False, ("WAIT_S",)),
-    "modules/heal/resubscribe.py::verify": _w(
+    # C3831: every chosen subscription's verify at once. `verify_each` sleeps until the next
+    # one's round falls due; each `_verifying` keeps its own cadence and the one bound.
+    "modules/heal/resubscribe.py::verify_each": _w(
+        "every re-subscribed stream to be back, all verified at once: the sleep until the "
+        "next subscription's round falls due (its DIRECT_POLL_S with the collector's bytes, "
+        "else POLL_S)",
+        "the earliest round due among the subscriptions still verifying; each ends as soon as "
+        "its own checks pass, and all within the one VERIFY_BOUND_S from their shared start "
+        "(2.5 times the 116 s measured from the re-add to the stream's data, 2026-11-08)",
+        "measured", True, ("POLL_S", "DIRECT_POLL_S")),
+    "modules/heal/resubscribe.py::_verifying": _w(
         "a re-subscribed stream to be back: the device's new connection and the collector's "
         "bytes growing on a new session (every DIRECT_POLL_S), or without the bytes today's "
         "three checks (every POLL_S)",

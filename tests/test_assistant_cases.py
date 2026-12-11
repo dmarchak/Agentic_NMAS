@@ -29,6 +29,7 @@ import pytest
 from modules.ai import assistant, calls, cases, manual_index, profiles, triggers
 from tests.ai_person import PERSON, pressed_by
 from tests.test_ai_assistant import world  # noqa: F401 (the fixture)
+from tests.evaluation_record import evaluation_record  # noqa: F401 (autouse, C2954)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = os.path.join(ROOT, "tests", "fixtures", "ai_cases", "assistant", "recorded.json")
@@ -290,6 +291,33 @@ def test_each_run_is_scored_and_the_tokens_and_cost_are_the_calls_records(world,
                                     "no count or size bound (the operator, 2026-11-16)"}
     assert kept["spent_usd"] == round(sum(costs), 6)
     assert {r["actor"] for r in calls.read()["rows"]} == {EVAL}
+
+
+def test_each_missed_run_is_kept_in_the_named_network_s_record(world, tmp_path, capsys):
+    """C2954: each run the judge found a miss in is kept in the named network's record of
+    evaluation runs (modules/sdn/evaluations.py), which History › Export reads, with the case,
+    its question and expectation, what was got, the misses and the call; a run that passed is
+    not."""
+    from modules.sdn import evaluations
+
+    def make(cid, links, p):
+        bad = cid.endswith("-r1")
+        return _words(cites=[next(lk for lk in links if lk.startswith("/v2/help/reload") != bad)])
+    data = {"cases": [_case(2, "how-to", Q, SCREEN, "answered", ["reload"])]}
+    assert _script().score_cases(data, EVAL, 2, str(tmp_path / "round.json"), 1.0,
+                                 provider=_fake(make), sleep=lambda s: None,
+                                 network="Lab", case_file="cases.json") == 0
+    scored = json.loads((tmp_path / "round.json").read_text())["cases"][0]["runs_scored"]
+    missed = [r for r in scored if r["misses"]]
+    assert len(missed) == 1 and len(scored) == 2, "the state: one run missed, one passed"
+    rows = [r for r in evaluations.read("Lab")["rows"]
+            if r["script"] == evaluations.ASSISTANT_CASES]
+    assert [(r["case_n"], r["n"], r["misses"]) for r in rows] == [
+        (2, missed[0]["run"], missed[0]["misses"])]
+    row = rows[0]
+    assert row["run_id"].startswith("ac-") and row["question"] == Q and row["network"] == "Lab"
+    assert row["case_file"] == "cases.json" and row["actor"] == EVAL and row["got"]
+    assert "1 missed run(s) kept in Lab's record" in capsys.readouterr().out
 
 
 # ── the case file ────────────────────────────────────────────────────────────────────────────

@@ -38,6 +38,7 @@ from tests.test_ai_assistant import world  # noqa: F401 (the fixture)
 from tests.test_ai_assistant_stage2 import (  # noqa: F401 (`lab`, the fixture)
     ask, lab, post, reads_on, show, words)
 from tests.test_committed_before_p1 import host  # noqa: F401 (the fixture)
+from tests.evaluation_record import evaluation_record  # noqa: F401 (autouse, C2954)
 
 REASON = "the link is described at both ends"
 #: The plan a change is, and the operations its steps may be: the operator's decision of

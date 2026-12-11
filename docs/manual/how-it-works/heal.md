@@ -168,7 +168,10 @@ one incident however long it takes a person to deal with it:
   telemetry a minute later, is attached to the changed router's incident, not a can't-fix of
   its own, and the team is told once. This holds for about four minutes after the decision
   (250 seconds); a symptom on another device later than that is judged on its own, so a
-  decision that has stood for days never hides an unrelated fault. An alert rule whose pending
+  decision that has stood for days never hides an unrelated fault. A symptom is timed by when
+  it began: an alert on missing data, such as a missing heartbeat, fires only once its rule's
+  whole window (750 seconds for the heartbeat) has passed with no data, so its time is its
+  firing less that window. An alert rule whose pending
   period plus its group's evaluation interval is longer than that can fire too late to fold:
   while self-healing is on, Needs attention names each such rule with both numbers, and says
   so too when the alert reader's last read does not hold them.

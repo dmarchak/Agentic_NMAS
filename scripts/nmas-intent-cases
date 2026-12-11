@@ -154,6 +154,19 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str,
           f"in every run); {consistent} of {len(report)} cases consistent; "
           f"latency p50 {statistics.median(lat) if lat else 0:.1f} s; ${spent:.4f} spent; "
           f"written {out}")
+    # The misses kept where History › Export reads them too (C2954).
+    from modules.sdn import evaluations
+
+    missed = [dict(case=evaluations.case_name(c), case_n=c["n"], n=r["run"], expect=c["expect"],
+                   outcome=r["outcome"], got=evaluations.got_words(
+                       {"outcome": r["outcome"], "ops": r["ops"]}),
+                   misses=r["misses"], call_id=r["call_id"], error=r["error"],
+                   detail=r["detail"])
+              for c in data["cases"] for r in by_case.get(c["n"]) or [] if r["misses"]]
+    kept = evaluations.keep_missed(
+        list_name, evaluations.INTENT_CASES, actor, missed, case_file=case_file, model=data["model"],
+        prompt=f"{intent_words.PROMPT[0]}.v{intent_words.PROMPT[1]}")
+    print(evaluations.kept_words(list_name, kept))
     return status
 
 

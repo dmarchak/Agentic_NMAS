@@ -23,8 +23,10 @@ Where it is drawn: one Needs attention row of the self-healing source (`attentio
 screen, naming each rule, both numbers and the window, and how it clears; with self-healing
 off nothing folds, so nothing is checked, and the source says so. It is read on every page and
 count (a startup included), from the reader's last read, never from Grafana.
-Not counted: an absence rule's query window (a heartbeat rule looks back 750 s before its
-condition holds), which the operator's formula leaves out (registered, C2869).
+Not counted, and needing no count: an absence rule's query window (a heartbeat rule looks back
+750 s before its condition holds). Such an alert is folded by when its condition began, its
+firing less that window (`incidents._fold_target`, C2869), so only its pending period and
+interval stand between that start and its firing, as for any rule.
 """
 
 import logging

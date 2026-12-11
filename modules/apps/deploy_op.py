@@ -628,7 +628,8 @@ def receipt_from(plan: dict, done: dict, *, actor: str, actor_verified: str, con
                    "words": channel.window()["words"]},
         "apply": {k: (done.get("apply") or {}).get(k) for k in
                   ("step", "error", "refused", "main_pid_before", "main_pid_after",
-                   "up_after_s", "started", "finished")} if done.get("apply") else None,
+                   "up_after_s", "restart_call_s", "started", "finished")}
+                  if done.get("apply") else None,
         "steps": done.get("steps") or [],
         "post_check": _summary(done.get("post_check")),
         "rollback_target": done.get("rollback_target", ""),

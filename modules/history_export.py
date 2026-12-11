@@ -104,6 +104,7 @@ KINDS = (
      "benign cases analyst evaluations answered as a threat"),
     ("eval_case_missed", "classification case a recording missed",
      "classification cases recordings missed"),
+    ("ai_case_missed", "AI task case a recording missed", "AI task cases recordings missed"),
     ("answer_wrong", "AI answer said wrong", "AI answers said wrong"),
 )
 KIND_WORDS = {k: one for k, one, _many in KINDS}
@@ -130,11 +131,11 @@ USE_DETAIL_CUT = 200
 USE_DETAIL_CUT_WORDS = (f"[{USE_DETAIL_CUT} characters: as long as the cut made when this "
                         "was recorded, so its end may be missing]")
 #: What no store Mercury reads holds, said in each failure file and on the page.
-NOT_RECORDED = ("the per-case misses of nmas-intent-cases, nmas-heal-cases, nmas-nl-cases and "
-                "nmas-assistant-cases are written only to each script's own --out report, so "
-                "they are not here; attach that report beside this file. B3's false-positive "
-                "runs, B4's analyst evaluations and nmas-sdn-cases' classification misses are "
-                "here. A person's flow change or policy that the protected set refused is "
+NOT_RECORDED = ("a case recording's misses (nmas-sdn-cases, nmas-intent-cases, "
+                "nmas-heal-cases, nmas-nl-cases and nmas-assistant-cases) are here from the "
+                "release that began keeping each script's; one recorded before it is only in its "
+                "own --out report, to attach beside this file. B3's false-positive runs and "
+                "B4's analyst evaluations are here. A person's flow change or policy that the protected set refused is "
                 "here from the release that began keeping a record of each one; a refusal "
                 "made before it was kept nowhere, and is here only as its AI call where it "
                 "made one")
@@ -797,6 +798,30 @@ def _sdn_case_row(network: str, row: dict) -> dict:
                     source="sdn_evaluations")
 
 
+def _ai_case_row(network: str, row: dict) -> dict:
+    """One run of one case of another AI task's recording that missed (`nmas-intent-cases`,
+    `nmas-heal-cases`, `nmas-nl-cases`, `nmas-assistant-cases`; C2954): its script, case and
+    run, the case file's expectation and what was got, each cut to a line, the judge's misses,
+    the run's id and who, linking its call where it made one."""
+    from modules.sdn import evaluations
+
+    stem = str(row.get("case_file") or "").rsplit("/", 1)[-1].rsplit(".", 1)[0] or "?"
+    batch = f", batch {row['batch_id']}" if row.get("batch_id") else ""
+    return _failure(row.get("at"), "ai_case_missed", network,
+                    f"{row.get('script')}: case {row.get('case')} ({stem}), "
+                    f"run {row.get('n')}",
+                    reason="; ".join(row.get("misses") or []),
+                    who=f"run {row.get('run_id')} ({row.get('actor')})",
+                    outcome=f"counted as a miss in the recording's report ({row.get('prompt')}"
+                            f"{batch})",
+                    case=row.get("case") or "",
+                    expected=evaluations.got_words(row.get("expect")),
+                    got=(f"{row['outcome']}: " if row.get("outcome") else "")
+                        + str(row.get("got") or ""),
+                    link=history_call_link(row.get("call_id") or ""),
+                    source="sdn_evaluations")
+
+
 def _from_evaluation_runs(network: str, rng: dict, ctx: dict) -> dict:
     """The network's record of SDN evaluation runs (modules/sdn/evaluations.py): each false
     positive a normal-traffic run found (B3, C2946), each B4 run that missed, kept a false
@@ -830,6 +855,8 @@ def _from_evaluation_runs(network: str, rng: dict, ctx: dict) -> dict:
             out += _b4_rows(network, r)
         elif r.get("script") == evaluations.SDN_CASES and r.get("kind") == "case_missed":
             out.append(_sdn_case_row(network, r))
+        elif r.get("script") in evaluations.AI_CASES and r.get("kind") == "case_missed":
+            out.append(_ai_case_row(network, r))
     return {"rows": out, "errors": []}
 
 

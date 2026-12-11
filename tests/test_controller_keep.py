@@ -322,6 +322,30 @@ def test_the_restart_bound_is_counted_on_the_monotonic_clock(tmp_path):
     assert out["up_after_s"] < 1, "a duration on the monotonic clock, not ten years"
 
 
+def test_the_restart_call_s_own_time_is_reported_beside_the_time_to_active(tmp_path):
+    """C2754: `systemctl restart` returning 4.2 s after it was called (the old process's stop)
+    is the outcome's ``restart_call_s``, beside ``up_after_s`` counted from its return, so a
+    reader can count from the moment the restart was asked for."""
+    m = load(tmp_path)
+    put_dropin(m)
+    sha = stage_app(m)
+    put_request(m, [{"name": "of_versions", "version": "1.0.0", "sha256": sha}])
+    m.time = SteppingTime(m.time)
+    real = m.systemctl
+
+    def slow_restart(*args):
+        got = real(*args)
+        if args[0] == "restart":
+            m.time.mono += 4.2
+        return got
+    slow_restart.calls = real.calls
+    m.systemctl = slow_restart
+    out = run(m)
+    assert out["ok"] is True and out["step"] == "running", out
+    assert out["restart_call_s"] == 4.2
+    assert out["up_after_s"] < 1, "counted from the call's return, as before"
+
+
 def test_the_script_s_restart_bound_is_2_5_times_the_measured_start():
     s = channel.script()
     assert s.UP_BOUND_S == 75 == 2.5 * 30

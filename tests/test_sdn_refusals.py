@@ -518,6 +518,27 @@ def _store():
     return out
 
 
+def _written(before):
+    """The files of the data folder a press changed, added or removed since *before*."""
+    after = _store()
+    return sorted(os.path.realpath(k) for k in set(before) | set(after)
+                  if before.get(k) != after.get(k))
+
+
+def _passes_and_writes_nothing(press, monkeypatch):
+    """*press*, a press of one recording route the protected set lets through, made signed
+    in: answered with its plan, and the data folder byte for byte what it was (C3046: the
+    preview sweep reaches these routes only to their first refusal, so their plans are
+    driven here, as a verified person, the one person whose refusal is written)."""
+    me, _nobody = _people(monkeypatch)
+    before = _store()
+    mine = press(me)
+    card = unescape(mine.get_data(as_text=True))
+    assert mine.status_code == 200 and "Refused" not in card, card[:400]
+    assert _written(before) == [] and before, "a preview that passes writes nothing"
+    return card
+
+
 def _unverified_then_verified(press, network, monkeypatch, *, what, stage):
     """*press*, a refused press of one recording route, made signed out and then signed in:
     signed out it is answered with the same refusal, the store byte for byte what it was, the
@@ -535,6 +556,10 @@ def _unverified_then_verified(press, network, monkeypatch, *, what, stage):
     mine = press(me)
     card = unescape(mine.get_data(as_text=True))
     assert mine.status_code == 409 and RECORDED in card and "not recorded" not in card
+    # The one write a preview makes (C3046): the record (with its store's lock file beside it,
+    # made by the lock taken to append), and nothing else in the data folder.
+    record = os.path.realpath(F._path(network))
+    assert record in _written(before) and set(_written(before)) <= {record, record + ".lock"}
     (row,) = F.refusals(network)["rows"]
     assert (row["actor"], row["actor_verified"]) == (ACCOUNT, "local-account")
     assert (row["what"], row["stage"]) == (what, stage)
@@ -660,6 +685,54 @@ class TestWhoIsRecorded:
         (row,) = F.refusals("Default")["rows"]
         assert (row["actor"], row["actor_verified"], row["stage"]) == (
             ACCOUNT, "local-account", "confirm")
+
+
+@pytest.mark.real_identity
+class TestAPassingPressWritesNothing:
+    """Each recording route TestWhoIsRecorded refuses, pressed by the same verified person
+    where the protected set lets it through: its plan, and nothing written (C3046)."""
+
+    def test_a_flow_s_preview(self, ops, planted, monkeypatch):  # noqa: F811
+        planted["set"] = _pset([])
+        card = _passes_and_writes_nothing(
+            lambda c: _flow(c, "eth_type=0x86dd, ipv6_dst=2001:db8::9", network="Default",
+                            dpid="0000000000000001"), monkeypatch)
+        assert "2001:db8::9" in card and ops["fake"].writes == []
+
+    def test_a_response_s_preview(self, ops, planted, monkeypatch):  # noqa: F811
+        one = _a_response_awaiting(time.time() - 60)
+        planted["set"] = _pset([])
+        _passes_and_writes_nothing(
+            lambda c: c.post(f"/v2/sdn/response/{one['id']}/preview", data={"list": "Default"}),
+            monkeypatch)
+        assert ops["fake"].writes == []
+
+    def test_a_re_apply_s_preview(self, ops, planted, monkeypatch):  # noqa: F811
+        key = _a_lost_response(ops, planted)
+        writes = list(ops["fake"].writes)
+        planted["set"] = _pset([])
+        _passes_and_writes_nothing(
+            lambda c: c.post("/v2/sdn/reapply/preview", data={
+                "list": "Default", "connection": CONN, "dpid": "0000000000000001", "key": key}),
+            monkeypatch)
+        assert ops["fake"].writes == writes
+
+    def test_a_policy_s_check_again(self, ui, monkeypatch):  # noqa: F811
+        policy = json.dumps({"id": "pol-x", "words": "limit h1 to web-2 on udp 5001",
+                             "rules": [rule("rate_limit", "h1", "web-2", "udp", 5001,
+                                            rate=1000)]})
+        card = _passes_and_writes_nothing(
+            lambda c: c.post("/v2/sdn/policies/check", data={
+                "list": NET, "policy": policy, "instead_kind": "block"}), monkeypatch)
+        assert "made a drop instead" in card and ui.sent == [] and ui.fake.writes == []
+
+    def test_a_policy_s_preview(self, ui, monkeypatch):  # noqa: F811
+        policy = json.dumps({"id": "pol-y", "words": "block h1 from web-2 on udp 5001",
+                             "rules": [rule("block", "h1", "web-2", "udp", 5001)]})
+        _passes_and_writes_nothing(
+            lambda c: c.post("/v2/sdn/policies/preview", data={"list": NET, "policy": policy}),
+            monkeypatch)
+        assert ui.sent == [] and ui.fake.writes == []
 
 
 def _draft_as(client):

@@ -10,7 +10,8 @@ tests/test_board_shots.py has no file for it yet. A shot comparison at 1440, 128
 operator's review's.
 Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`.
-Templates sha256: `14c027babb8abec77995dd8d50e88ef34070ce59318ebae1c653cd72f0564b79`
+Compared again 2026-12-11 (C3586): `_read_account_op.html`'s ended rollout says each device saved away from its committed intent: its row's badge "not at its intent" and the saved config's difference in words beside it, the heading's count ("done, N not at its intent"), and the card drawn as a warning, never green, over it. The board drew no such state; an addition in words and colour, no region or control moves (log: "C3586: a rollout that saves a device away from its intent says so and is not green"). Compared by the template's diff and tests/test_read_account_fleet.py, not by new shots. Templates sha256 before: `14c027babb8abec77995dd8d50e88ef34070ce59318ebae1c653cd72f0564b79`.
+Templates sha256: `fa295e49c23ad304615f977cf4bd268c91a2451703577a95f1b1ace20392c61f`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

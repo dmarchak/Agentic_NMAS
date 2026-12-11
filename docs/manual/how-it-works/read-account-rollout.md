@@ -84,7 +84,9 @@ reopens this card where you left it.
    and the team is told once, through the network's Who is told. **Preview the rollout
    again…** starts a new preview.
 7. `record`. Each device's receipt, whatever happened, and its saved config committed after its
-   save, both on its History. The coverage reads again when the saved configs are committed.
+   save, both on its History. The coverage reads again when the saved configs are committed. A
+   device whose saved config departs from its committed intent says so on its row ("not at its
+   intent", with the lines), the heading counts them, and the card is not drawn green.
 
 Every press needs a verified person: the confirm and a Continue are deploys. A server restart
 loses a running or paused run's place (it is held in this server's memory): what it did is in

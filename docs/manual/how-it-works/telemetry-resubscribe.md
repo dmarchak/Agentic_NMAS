@@ -139,8 +139,10 @@ why.
    that did not land is sent once more; the others are still added. The running configuration
    must then read as before, line for line (or differ only by a receiver that did not come
    back, which is said).
-9. `verify`: for each subscription whose receiver is back, for up to 290 s (2.5 times the
-   116 s measured from a re-add to the stream's data), three checks, each passed, failed or
+9. `verify`: for each subscription whose receiver is back, all of them at once, for up to
+   290 s from the verify's start (2.5 times the 116 s measured from a re-add to the stream's
+   data), so two streams take as long as the slower one, never the two waits one after the
+   other. Each subscription has its own step and three checks, each passed, failed or
    "can't tell" (a read that could not be made decides nothing, and says why):
    - **the device:** its receiver reads Connected on a connection that is not the one that
      subscription read before the run. Connected alone is not proof: a stuck device reads

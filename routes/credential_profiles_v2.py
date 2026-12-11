@@ -558,6 +558,8 @@ def _run_view(run: dict) -> dict:
                 if outcome == "deployed" and (r.get("verify") or {}).get("ok") is False:
                     outcome = "verify failed"
             rows.append({"device": d, "outcome": outcome, "why": why,
+                         # C3586: saved at a config that departs from its intent.
+                         "departs": (r or {}).get("departs_intent") or "",
                          "probe": (r or {}).get("probe") or {},
                          "carries": len((plan.get("carries") or {}).get(d) or [])})
         waves.append({"n": n, "kind": ("canary" if n == 0 else "management"
@@ -565,6 +567,7 @@ def _run_view(run: dict) -> dict:
                       "rows": rows})
     return {"state": run.get("state", ""), "network": run.get("network", ""),
             "stopped": run.get("stopped", ""), "waves": waves,
+            "departs": [x["device"] for w in waves for x in w["rows"] if x["departs"]],
             "not_started": run.get("not_started") or [], "told": run.get("told") or {},
             "hash": plan.get("hash", ""),
             "carries": {d: len(v) for d, v in (plan.get("carries") or {}).items()}}

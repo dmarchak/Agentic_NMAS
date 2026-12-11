@@ -337,8 +337,13 @@ def _too_late(inc: dict, now: float) -> str:
 def _fold_target(doc: dict, device: str, trigger: dict, radius_of, now: float = None) -> tuple:
     """``(incident, why)``: the open incident a symptom on *device* folds into, or ``(None,
     why)``. A standing incident takes a symptom on another device only within
-    `FOLD_STANDING_S` of its decision (`_too_late`)."""
+    `FOLD_STANDING_S` of its decision (`_too_late`), judged by when the symptom began: an
+    alert on its data's absence carries ``began_epoch``, its firing less its rule's window
+    (C2869), and any other symptom began when it is seen."""
     now = time.time() if now is None else float(now)
+    began = trigger.get("began_epoch")
+    if isinstance(began, (int, float)) and not isinstance(began, bool):
+        now = min(now, float(began))
     related = set(trigger.get("related") or [])
     whys = []
     for inc in _open(doc):

@@ -968,14 +968,18 @@ def restart(before):
     systemctl does not answer during the wait is a poll that read nothing, never a refusal:
     the drop-in is written and the unit restarted by then. The bound and ``up_after_s`` are
     counted on the monotonic clock from the moment `systemctl restart` returned (C2983): the
-    wall clock steps when NTP corrects it, and a bound on it would then read years."""
+    wall clock steps when NTP corrects it, and a bound on it would then read years. The call's
+    own time, the old process's stop included, is reported beside it as ``restart_call_s``
+    (C2754), so a reader can count from the moment the restart was asked for."""
     rc, _, err = systemctl("daemon-reload")
     if rc != 0:
         return {"ok": False, "step": "daemon-reload", "error": "systemctl daemon-reload "
                 "answered {} ({})".format(rc, (err or "").strip()[:200]), "main_pid_before":
                 before}
+    called = time.monotonic()
     rc, _, err = systemctl("restart", RYU_UNIT)
     started = time.monotonic()
+    call_s = round(started - called, 1)
     if rc != 0:
         return {"ok": False, "step": "restart", "error": "systemctl restart {} answered {} ({})"
                 .format(RYU_UNIT, rc, (err or "").strip()[:200]), "main_pid_before": before}
@@ -991,11 +995,12 @@ def restart(before):
                 and props.get("User") == RYU_USER:
             return {"ok": True, "step": "running", "main_pid_before": before,
                     "main_pid_after": pid, "active_state": "active", "user": RYU_USER,
-                    "up_after_s": round(time.monotonic() - started, 1)}
+                    "up_after_s": round(time.monotonic() - started, 1),
+                    "restart_call_s": call_s}
         if time.monotonic() - started >= UP_BOUND_S:
             return {"ok": False, "step": "wait", "main_pid_before": before,
                     "main_pid_after": pid, "active_state": props.get("ActiveState", ""),
-                    "user": props.get("User", ""),
+                    "user": props.get("User", ""), "restart_call_s": call_s,
                     "error": "{} was not active with a new MainPID and User={} within {} s of "
                              "`systemctl restart` returning ({}); `systemctl show` read {} "
                              "times: MainPID {} (before {}), ActiveState {}, User {}"

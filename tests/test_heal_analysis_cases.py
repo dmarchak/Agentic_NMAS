@@ -20,6 +20,7 @@ import os
 import pytest
 
 from modules.ai import cases
+from tests.evaluation_record import evaluation_record  # noqa: F401 (autouse, C2954)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE = os.path.join(ROOT, "tests", "fixtures", "ai_cases", "heal_analysis", "recorded.json")
@@ -90,6 +91,36 @@ class TestNotReady:
     def test_out_inside_the_checkout_is_refused(self):
         assert _script().record(ROOT, "Default", "", os.path.join(ROOT, "x.json"), 1, 2.0,
                                 yes=True) == 2
+
+    def test_each_missed_run_is_kept_in_the_network_s_record(self, tmp_path, monkeypatch):
+        """C2954: each run the judge found a miss in is kept in the network's record of
+        evaluation runs (modules/sdn/evaluations.py), which History › Export reads: its case,
+        run, the case file's expectation, what was got, the judge's misses and the call."""
+        import json
+
+        from modules.ai import heal_analysis as HA
+        from modules.sdn import evaluations
+
+        case_file = tmp_path / "cases.json"
+        case_file.write_text(json.dumps(dict(SET, cases=[dict(BY["C4"], pack=PACK)])))
+        monkeypatch.setattr(HA, "request_of", lambda pack: {"pack": pack})
+        monkeypatch.setattr(HA, "ask_prepared", lambda prep, **k: {
+            "state": "unanswerable", "detail": "nothing bears on it",
+            "call_id": "ai-0000000000000002", "cost_usd": 0.01})
+        s = _script()
+        monkeypatch.setattr(s, "estimate", lambda n, runs: {"calls": n * runs, "usd": 0.02,
+                                                            "basis": "planted"})
+        assert s.record(ROOT, "Default", "evaluation:heal-run", str(tmp_path / "out.json"), 2,
+                        2.0, yes=True, case_file=str(case_file)) == 0
+        rows = [r for r in evaluations.read("Default")["rows"]
+                if r["script"] == evaluations.HEAL_CASES]
+        assert [(r["case"], r["n"]) for r in rows] == [("C4", 1), ("C4", 2)]
+        for r in rows:
+            assert r["misses"] == ["outcome refuse, expected one of ['answer']"]
+            assert r["run_id"].startswith("hc-") and r["call_id"] == "ai-0000000000000002"
+            assert r["outcome"] == "unanswerable" and '"refuse"' in r["got"]
+            assert r["expect"] == BY["C4"]["expect"] and r["network"] == "Default"
+            assert r["prompt"] == "{}.v{}".format(*HA.PROMPT) and r["actor"] == "evaluation:heal-run"
 
 
 class TestTheJudge:

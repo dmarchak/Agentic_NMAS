@@ -1243,6 +1243,18 @@ class TestABatchCommitsOnceAndLeavesABaseline:
         assert len([t for t in tags if t.startswith("golden/")]) == 3
         assert len([t for t in tags if t.startswith("baseline/")]) == 1
 
+    def test_the_saves_judgement_against_intent_is_kept_for_the_result(self, lab):
+        """C3586: the save judges each capture against committed intent (`save_golden`'s
+        ``intent``); the batch's answer kept only the restored intent under that key, so no
+        result could name a device saved away from its intent. It is kept as
+        ``intent_match``, one judgement per device recorded."""
+        outcome = self._commit(lab, [self._result("r2"), self._result("s3"),
+                                     self._result("s4", outcome="failed")])
+        assert outcome["ok"] is True
+        assert set(outcome["intent_match"]) == {"r2", "s3"}, outcome["intent_match"]
+        assert all(m.get("state") in ("match", "differs", "unknown")
+                   for m in outcome["intent_match"].values()), outcome["intent_match"]
+
     def test_two_of_three_names_the_subset_in_subject_and_trailers(self, lab):
         from modules.nsot import repo as R
 

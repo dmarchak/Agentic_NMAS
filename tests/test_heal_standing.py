@@ -83,9 +83,11 @@ def change(device, ts):
     return T.from_syslog("logs-tail", {"lines": [line(dev=device, ts=ts)]}, now=ts)
 
 
-def alerted(device, ts, *, by="label", rule="IP SLA probe failing"):
+def alerted(device, ts, *, by="label", rule="IP SLA probe failing", absent_for=0):
     """A firing alert on *device* at *ts*, placed by its label, or by its polled IPv4 or IPv6
-    address (`triggers.from_alerts`)."""
+    address (`triggers.from_alerts`). With *absent_for*, an alert on its data's absence whose
+    rule looks back that many seconds (the reader's ``absence`` and its rule's
+    ``query_window_seconds``, as `grafana_alerts.parse` gives them)."""
     if by == "label":
         inst = alert(rule=rule, labels={"device": device, "n": str(ts)}, device=device,
                      active_at=iso(ts))
@@ -93,7 +95,11 @@ def alerted(device, ts, *, by="label", rule="IP SLA probe failing"):
         addr = DEVICES[device] if by == "ipv4" else V6[device]
         inst = alert(rule=rule, labels={"instance": addr, "n": str(ts)}, device=None,
                      address=addr, device_from="address", active_at=iso(ts))
-    return T.from_alerts("grafana-alerts", {"instances": [inst]}, now=ts)
+    value = {"instances": [inst]}
+    if absent_for:
+        inst["absence"] = f"no heartbeat received for {absent_for} s from {device}"
+        value["rules"] = [{"uid": inst["rule_uid"], "query_window_seconds": absent_for}]
+    return T.from_alerts("grafana-alerts", value, now=ts)
 
 
 def drifted(device, ts, departure):
@@ -204,6 +210,27 @@ class TestTheWalks:
         assert "more than 250 s before this symptom" in mine["fold"]["why"], mine["fold"]
         assert alerted("core-b", T0 + 9000)["incidents"][0]["action"] == "added", \
             "its own device's symptom still joins it"
+
+    @pytest.mark.parametrize("by", ["label", "ipv4", "ipv6"])
+    def test_a_missing_heartbeat_is_timed_by_when_its_silence_began(self, fold, by):
+        """C2869, measured on the NMAS host 2026-12-11: a switch's heartbeat alert landed 954 s
+        after the decision of the incident naming it, past the 250 s window, so it was judged
+        on its own. Its rule looks back 750 s, so its silence began 204 s after the decision:
+        timed by that start, it folds."""
+        change("core-b", T0)
+        decide("core-b", R8, T0 + 150)
+        alerted("leaf-c", T0 + 150 + 954, by=by, rule="NMAS heartbeat missing", absent_for=750)
+        assert [m["device"] for m in the("core-b")["attached"]] == ["leaf-c"]
+        assert open_devices() == ["core-b", "leaf-c"]
+
+    @pytest.mark.parametrize("by", ["label", "ipv4", "ipv6"])
+    def test_a_silence_that_began_past_the_window_is_judged_on_its_own(self, fold, by):
+        change("core-b", T0)
+        decide("core-b", R8, T0 + 150)
+        alerted("leaf-c", T0 + 150 + 251 + 750, by=by, rule="NMAS heartbeat missing",
+                absent_for=750)
+        assert the("core-b")["attached"] == []
+        assert "more than 250 s before this symptom" in the("leaf-c")["fold"]["why"]
 
 
 # ── C2813 and C2840: a revert, and what judges a standing incident again ───────────────────
