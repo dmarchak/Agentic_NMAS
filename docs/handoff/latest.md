@@ -19,7 +19,7 @@
   first full run is a verified person's press: yours.**
 - **The register review (the second ask):** 123 rows closed or merged, 217 corrected; 2026
   open became 1901. **Then findings worked (the third ask): 1808 open now (A 5, B 339,
-  UNKNOWN 163, C 1301).**
+  UNKNOWN 162, C 1302; C2213 moved from UNKNOWN to C by reading).**
 - **Commits, each gated (14 steps, full scope) and pushed; every product commit deployed with
   SMOKE OK.** In order (details in the session's report):
   - e95dc2bd (C2339, the Update button), e718f948 (the register review), 5916422f, 844c74b4
