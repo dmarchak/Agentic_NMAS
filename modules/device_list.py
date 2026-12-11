@@ -376,7 +376,8 @@ def _after(a: dict, b: dict, order: dict) -> bool:
     return a["at"] >= b["at"]
 
 
-def intent_state(host: str, got: dict, drift: dict = None) -> dict:
+def intent_state(host: str, got: dict, drift: dict = None, stale_after: float = None,
+                 now: float = None) -> dict:
     """THE intent state of *host* (C532), from *got* (`reads`): what the Devices list draws
     in its row and the device page beside its live comparison. ``{"state", "words"}``, with
     ``"why"`` for the hover where there is one; `STATES` lists the states.
@@ -387,7 +388,10 @@ def intent_state(host: str, got: dict, drift: dict = None) -> dict:
     and when, because the recorded "departs" or "at intent" may no longer be true. With
     *drift*, the network's last drift run (the Devices list and the device page pass it), a
     device that run found differing from its saved config after the measurement is
-    ``changed_since_measured`` (C1811), for the same reason."""
+    ``changed_since_measured`` (C1811), for the same reason. With *stale_after* (seconds;
+    `stale_after()`), an "at intent" whose newest evidence (the measurement, or a later clean
+    drift read) is older than that is ``at_intent_old``: drawn grey, never green, as what was
+    true when it was last read (C1811's age half)."""
     if got["error"]:
         return {"state": "unknown", "words": "unknown: the history could not be read"}
     if got["intent_error"]:
@@ -430,7 +434,37 @@ def intent_state(host: str, got: dict, drift: dict = None) -> dict:
                         f"{found['lines']} against its saved config, after its last "
                         f"measurement ({m['sha']}, {_iso(m['at'])}). Its device page compares "
                         "it now; a capture or Save all configs measures it again")}
+    if recorded.get("state") == "at_intent" and stale_after:
+        seen, how = _newest_evidence(host, m, drift)
+        if (time.time() if now is None else now) - seen > stale_after:
+            return {"state": "at_intent_old", "words": "at intent when last read",
+                    "since": _iso(seen), "recorded": recorded,
+                    "why": (f"its newest evidence is {how} at {_iso(seen)}, older than 2.5 "
+                            f"times the drift check's schedule ({stale_after / 2.5 / 3600:g} h), "
+                            "so whether it still runs its intent is not established since; the "
+                            "next drift check, a capture or Save all configs reads it again")}
     return recorded
+
+
+def stale_after() -> float:
+    """How old an "at intent" may be before it is drawn as old (C1811): 2.5 times the drift
+    check's schedule, the read that would have found a change (CLAUDE.md's bounds from a
+    measured time; no setting of its own)."""
+    from modules import drift_check
+    return 2.5 * float(drift_check._get_interval())              # noqa: SLF001
+
+
+def _newest_evidence(host: str, m: dict, drift) -> tuple:
+    """``(epoch, words)``: the newest read that found *host* as measurement *m* recorded it,
+    the measurement itself or a later drift read that found it unchanged from its saved
+    config (its saved config being the one *m* judged)."""
+    seen, how = float(m["at"]), "its last measurement"
+    for d in (drift or {}).get("clean_devices") or []:
+        if isinstance(d, dict) and d.get("hostname") == host:
+            read_at = d.get("read_at")
+            if isinstance(read_at, (int, float)) and read_at > seen:
+                seen, how = float(read_at), "the drift check's read finding it unchanged"
+    return seen, how
 
 
 def _drifted_after(host: str, m: dict, drift) -> dict:
@@ -480,8 +514,8 @@ def _iso(ts) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
 
-STATES = ("at_intent", "departs", "intent_moved", "changed_since_measured", "unrecorded",
-          "no_intent", "no_golden", "pending", "unknown")
+STATES = ("at_intent", "departs", "intent_moved", "changed_since_measured", "at_intent_old",
+          "unrecorded", "no_intent", "no_golden", "pending", "unknown")
 
 
 #: The Startup column (C593, board A: "Startup is the hourly startup check's last reading").
@@ -555,6 +589,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         errors.append(f"{drift['_error']}: whether a device changed since it was measured "
                       "is unknown")
         drift = {}
+    stale = stale_after()
     reach, _at, _why = _cached("reachability")
     try:
         pending = manifest.pending_devices(ref.repo_dir)
@@ -593,7 +628,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         host = dev.get("hostname", "")
         h = history.get(host)
         m = newest_measurement(host, got)
-        intent = intent_state(host, got, drift)   # THE state, the device page's too (C532)
+        intent = intent_state(host, got, drift, stale, now)    # THE state, the page's too
         status = status_of(reach, dev.get("ip", ""), host, planned_ctx, ref.name, now)
         if dev.get("_login"):
             # C2607: listed by NetBox, unreadable by Mercury: the state, never a probe's
@@ -692,6 +727,9 @@ def sentence(d: dict) -> dict:
                   and status(r) != "danger")
     if changed:
         counted.append(f"{changed} changed on the device since measured")
+    old = sum(1 for r in rows if intent(r) == "at_intent_old" and status(r) != "danger")
+    if old:
+        counted.append(f"{old} at intent when last read, not read since")
     if look:
         lead = shown + " and ".join(look) + "."
         rest = ("Besides: " + ", ".join(counted) + ".") if counted else ""

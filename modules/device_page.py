@@ -188,8 +188,10 @@ def records(ref, dev: dict) -> dict:
                           "words": device_list.measured_words(m)} if m and not err else None),
             "measured_error": err,
             # C1811: the network's last drift run, read only when there is a measurement it
-            # could postdate.
-            "intent_state": device_list.intent_state(host, got, _drift_or_none(ref) if m else None)}
+            # could postdate, and how old an "at intent" may be.
+            "intent_state": device_list.intent_state(
+                host, got, _drift_or_none(ref) if m else None,
+                device_list.stale_after() if m else None)}
 
 
 def _drift_or_none(ref) -> dict:

@@ -11,6 +11,7 @@ All that found it unchanged included), and says which and when.
 
 import os
 import re
+import time
 
 import pytest
 
@@ -664,7 +665,9 @@ class TestOneIntentState:
     def test_commits_in_one_second_are_ordered_by_history(self, inv, monkeypatch):
         """An intent edit and the capture after it often share a commit time: their place in
         history decides, never the conservative tie."""
-        monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-10-16T12:00:00+0000")
+        # One second for all three, and now (C1811: a measurement days old is drawn as old).
+        monkeypatch.setenv("GIT_COMMITTER_DATE",
+                           time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()))
         texts = self._texts(inv)
         _capture("r2", texts["r2"])
         _ntp_into_intent(inv)
@@ -752,6 +755,40 @@ class TestOneIntentState:
         with inv["client"].application.app_context():
             assert get_template_attribute("v2/_macros.html", "INTENT_KIND")[
                 "changed_since_measured"] == "warn", "never green over a device that moved"
+
+    def test_an_old_at_intent_is_drawn_old_and_a_clean_drift_read_renews_it(self, inv):
+        """C1811's age half (the operator's Walk 3: "at intent" in green, Last measured 34 h
+        ago, on 11 devices): an "at intent" whose newest evidence is older than 2.5 times the
+        drift check's schedule is "at intent when last read", grey; a drift read after the
+        measurement that found the device unchanged is newer evidence and renews it."""
+        from flask import get_template_attribute
+
+        from modules import drift_check
+        from modules.device_list import listing, stale_after
+
+        def row(now):
+            return {r["name"]: r for r in listing(_ref(), now=now)["rows"]}["r2"]["intent"]
+
+        _ntp_into_intent(inv)
+        _save_all(inv, self._texts(inv))
+        at = int(_git(inv["repo"], "log", "-1", "--format=%ct", "--", "golden/r2.cfg").strip())
+        stale = stale_after()
+        assert stale == 2.5 * drift_check._get_interval() and stale > 0
+        assert row(at + stale - 60) == {"state": "at_intent", "words": "at intent"}
+        old = row(at + stale + 60)
+        assert old["state"] == "at_intent_old" and old["words"] == "at intent when last read"
+        assert old["recorded"]["state"] == "at_intent", old
+        assert old["why"].startswith("its newest evidence is its last measurement at "), old
+        drift_check._save_state({"last_check_ts": at + stale, "last_result": {
+            "drifted_devices": [], "clean_devices": [{"hostname": "r2", "read_at": at + stale}]}},
+            "Lab")
+        assert row(at + stale + 60)["state"] == "at_intent"
+        again = row(at + 2 * stale + 60)
+        assert again["state"] == "at_intent_old" and again["why"].startswith(
+            "its newest evidence is the drift check's read finding it unchanged at "), again
+        with inv["client"].application.app_context():
+            assert get_template_attribute("v2/_macros.html", "INTENT_KIND")[
+                "at_intent_old"] == "muted", "never green over a read this old"
 
     def test_after_orders_by_history_then_by_time(self):
         from modules.device_list import _after
