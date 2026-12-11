@@ -1754,7 +1754,12 @@ a person's allowlist. A request is run only when it passes both checks:
 - Their commands are code templates whose arguments come from intent, never typed.
 - A test (H14's) renders every command every runbook can produce, for each platform, and holds
   each to `AI_READS`' matcher with `SAFE_MODIFIERS`' five modifiers. The only exceptions are the reads the AI
-  set leaves out on purpose, which the runbooks never use.
+  set leaves out on purpose and the runbooks use for Mercury's own diagnosis, each named with
+  why in the test (`RUNBOOK_ONLY`: an access list's counters, the don't-fragment ping, and the
+  telemetry subscription's brief, receiver and connections; C2680). Their answers reach the AI
+  analysis's pack only by kind, as the diagnosis section's hypotheses and ruled-out checks in
+  Mercury's words, never the values read or an access list's entries
+  (`evidence_pack.diagnosis_section`, N23).
 - **Cost:** one test. **Prevents:** a runbook template gaining `| count` or a writing modifier
   unseen.
 

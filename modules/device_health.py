@@ -32,7 +32,8 @@ _CONFIG = {"at_intent": ("runs its intent", ""),
            "departs": ("departs from its intent", "warning"),
            "no_golden": ("no saved config to compare", "warning"),
            "no_intent": ("no intent committed", ""),
-           "intent_moved": ("intent changed since measured", "")}
+           "intent_moved": ("intent changed since measured", ""),
+           "changed_since_measured": ("changed on the device since measured", "warning")}
 
 
 def _reachable(dev: dict, answer: dict, now: float) -> dict:

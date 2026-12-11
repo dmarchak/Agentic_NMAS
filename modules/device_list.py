@@ -376,7 +376,7 @@ def _after(a: dict, b: dict, order: dict) -> bool:
     return a["at"] >= b["at"]
 
 
-def intent_state(host: str, got: dict) -> dict:
+def intent_state(host: str, got: dict, drift: dict = None) -> dict:
     """THE intent state of *host* (C532), from *got* (`reads`): what the Devices list draws
     in its row and the device page beside its live comparison. ``{"state", "words"}``, with
     ``"why"`` for the hover where there is one; `STATES` lists the states.
@@ -384,7 +384,10 @@ def intent_state(host: str, got: dict) -> dict:
     The state its newest measurement recorded (`Intent-Match:`), only while nothing that
     measurement judged against has moved since: a commit after it to the device's intent,
     the monitoring profile or the template library makes it ``intent_moved``, naming what
-    and when, because the recorded "departs" or "at intent" may no longer be true."""
+    and when, because the recorded "departs" or "at intent" may no longer be true. With
+    *drift*, the network's last drift run (the Devices list and the device page pass it), a
+    device that run found differing from its saved config after the measurement is
+    ``changed_since_measured`` (C1811), for the same reason."""
     if got["error"]:
         return {"state": "unknown", "words": "unknown: the history could not be read"}
     if got["intent_error"]:
@@ -419,7 +422,32 @@ def intent_state(host: str, got: dict) -> dict:
                         f"is not established: the read of intent commits reaches back "
                         f"{INTENT_BOUND} commits, to {_iso(reach)}; it recorded "
                         f"{recorded['words']}")}
+    found = _drifted_after(host, m, drift)
+    if found:
+        return {"state": "changed_since_measured", "words": "changed since measured",
+                "since": _iso(found["read_at"]), "recorded": recorded,
+                "why": (f"the drift check read it at {_iso(found['read_at'])} and found "
+                        f"{found['lines']} against its saved config, after its last "
+                        f"measurement ({m['sha']}, {_iso(m['at'])}). Its device page compares "
+                        "it now; a capture or Save all configs measures it again")}
     return recorded
+
+
+def _drifted_after(host: str, m: dict, drift) -> dict:
+    """*host*'s entry in *drift* (the network's last drift run, `drift_check`'s
+    ``last_result``) when that run read the device AFTER measurement *m* and found its running
+    config differs from its saved one (C1811): what was measured may no longer be what runs.
+    A capture after the read takes the change in, so a read before *m* says nothing. An entry
+    without its read time (a run before C2319) is not dated, so it claims nothing."""
+    for d in (drift or {}).get("drifted_devices") or []:
+        if not isinstance(d, dict) or d.get("hostname") != host:
+            continue
+        read_at = d.get("read_at")
+        if isinstance(read_at, (int, float)) and read_at > m["at"]:
+            return {"read_at": read_at,
+                    "lines": (f"{d['changed_lines']} changed line(s)" if "changed_lines" in d
+                              else "a difference")}
+    return {}
 
 
 def _status(reach: dict, ip: str) -> dict:
@@ -452,8 +480,8 @@ def _iso(ts) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
 
-STATES = ("at_intent", "departs", "intent_moved", "unrecorded", "no_intent", "no_golden",
-          "pending", "unknown")
+STATES = ("at_intent", "departs", "intent_moved", "changed_since_measured", "unrecorded",
+          "no_intent", "no_golden", "pending", "unknown")
 
 
 #: The Startup column (C593, board A: "Startup is the hourly startup check's last reading").
@@ -519,6 +547,14 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     if got["moves_error"]:
         errors.append(f"what moved intent since each measurement could not be read "
                       f"({got['moves_error']}): intent states are unknown")
+    # C1811: the network's last drift run, ONE read of its record, each row then answered
+    # from it (the device page's own reader).
+    from modules.device_page import _drift_last
+    drift = _drift_last(ref)
+    if drift.get("_error"):
+        errors.append(f"{drift['_error']}: whether a device changed since it was measured "
+                      "is unknown")
+        drift = {}
     reach, _at, _why = _cached("reachability")
     try:
         pending = manifest.pending_devices(ref.repo_dir)
@@ -557,7 +593,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         host = dev.get("hostname", "")
         h = history.get(host)
         m = newest_measurement(host, got)
-        intent = intent_state(host, got)          # THE state, the device page's too (C532)
+        intent = intent_state(host, got, drift)   # THE state, the device page's too (C532)
         status = status_of(reach, dev.get("ip", ""), host, planned_ctx, ref.name, now)
         if dev.get("_login"):
             # C2607: listed by NetBox, unreadable by Mercury: the state, never a probe's
@@ -652,6 +688,10 @@ def sentence(d: dict) -> dict:
     moved = sum(1 for r in rows if intent(r) == "intent_moved" and status(r) != "danger")
     if moved:
         counted.append(f"{moved} with intent changed since measured")
+    changed = sum(1 for r in rows if intent(r) == "changed_since_measured"
+                  and status(r) != "danger")
+    if changed:
+        counted.append(f"{changed} changed on the device since measured")
     if look:
         lead = shown + " and ".join(look) + "."
         rest = ("Besides: " + ", ".join(counted) + ".") if counted else ""

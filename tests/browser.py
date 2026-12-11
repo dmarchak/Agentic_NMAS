@@ -18,6 +18,8 @@ geckodriver is launched from its own binary, never through /snap/bin: a
 snap-confined process cannot be stopped by the test that started it.
 """
 
+import contextlib
+import fcntl
 import io
 import json
 import os
@@ -46,6 +48,36 @@ PLACE_SETTLE_BOUND_S = 0.5
 #: The session's watcher (C775): it leads the browser's process group and stops it when the
 #: test process that started it ends, however it ends.
 WATCHER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "browser_watch.py")
+#: One Firefox starts at a time on this machine (C3380): two runs' browsers, or several
+#: workers' in one run, starting together made one Firefox fail at `POST /session` ("Process
+#: ... unexpectedly closed", once status 11, its own SIGSEGV), and the file passed alone. The
+#: lock is held for the start only; sessions still run side by side. In the temporary folder,
+#: never the person's home (tests/test_home_untouched.py).
+START_LOCK = os.path.join(tempfile.gettempdir(), "nmas-browser-start.lock")
+#: How long a start waits for another's: about 2.5 times one start's own bound
+#: (`Browser.START_TIMEOUT_S`, 60 s), so a holder stuck at its own bound is waited out once.
+START_WAIT_S = 150
+
+
+@contextlib.contextmanager
+def one_start(path: str = None, wait_s: float = None):
+    """Hold the machine's one browser start (`START_LOCK`) for the block; a wait past
+    *wait_s* raises, naming the lock and the wait, never starting beside another."""
+    path = path or START_LOCK
+    wait_s = START_WAIT_S if wait_s is None else wait_s
+    with open(path, "a+", encoding="utf-8") as fh:
+        deadline = time.monotonic() + wait_s
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise TimeoutError(
+                        f"another browser's start held {path} for over {wait_s:g} s, so this "
+                        "one did not start beside it (C3380)") from None
+                time.sleep(0.1)
+        yield                                     # closing the file releases the lock
 
 
 def _geckodriver():
@@ -416,10 +448,12 @@ class Browser:
                     if time.time() > deadline:
                         raise
                     time.sleep(0.2)
-            self.session = self._call("POST", "/session", {"capabilities": {"alwaysMatch": {
-                "pageLoadStrategy": self.page_load,
-                "moz:firefoxOptions": {"args": ["-headless"], "prefs": self.prefs}}}},
-                timeout=self.START_TIMEOUT_S)["sessionId"]
+            with one_start():
+                self.session = self._call("POST", "/session", {"capabilities": {
+                    "alwaysMatch": {"pageLoadStrategy": self.page_load,
+                                    "moz:firefoxOptions": {"args": ["-headless"],
+                                                           "prefs": self.prefs}}}},
+                    timeout=self.START_TIMEOUT_S)["sessionId"]
         except BaseException:
             self.__exit__(None, None, None)
             raise

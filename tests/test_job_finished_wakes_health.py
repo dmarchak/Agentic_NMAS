@@ -261,3 +261,29 @@ def test_the_sender_never_reads_systemds_monitor_variables():
     assert reads == {"NMAS_URL"}, reads
     unit = _unit("nmas-job-finished@.service")
     assert re.search(r"^ExecStart=\S+nmas-job-finished %i$", unit, re.M)
+
+
+class TestTheSenderNamesItsOrigin:
+    """C2522: the same-origin write check refuses a write carrying none of Origin, Referer and
+    Sec-Fetch-Site, and this sender (a systemd job's OnFailure) sent none; it names the URL it
+    calls as its Origin, which the check accepts as the installation's own, IPv4 and IPv6."""
+
+    @pytest.mark.parametrize("url, own", [("http://127.0.0.1:5999/", "http://127.0.0.1:5999"),
+                                          ("http://[::1]:5999", "http://[::1]:5999")])
+    def test_its_origin_passes_the_same_origin_check(self, monkeypatch, url, own):
+        from modules import request_origin
+        mod = _load_script()
+        sent = []
+
+        def urlopen(req, timeout):
+            sent.append(req)
+            return _Answer(b'{"ok": true, "started": true, "run": "r1"}')
+        monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+        monkeypatch.setenv("NMAS_URL", url)
+        assert mod.main(["nmas-startup-check"]) == 0
+        headers = {k.title(): v for k, v in sent[0].header_items()}
+        assert headers.get("Origin") == own, headers
+        monkeypatch.setattr(request_origin, "same_origin_required", lambda: True)
+        monkeypatch.setattr(request_origin, "allowed_hosts", lambda: [])
+        assert request_origin.refusal("POST", own.split("//")[1], own, headers) == ""
+        assert request_origin.refusal("POST", own.split("//")[1], own, {}) != ""

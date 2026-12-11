@@ -230,6 +230,22 @@ class TestAsPreviewed:
         moved = dict(item, program_hash="0" * 16)
         assert B._as_previewed("Default", inc, moved, self.APPROVAL, time.time()) is None
 
+    @pytest.mark.parametrize("seen, previewed", [
+        (["{inc}"], True),          # the moved line listed it: its person was shown it
+        ([], False),                # opened after the line was drawn
+        (None, False),              # the drawn line is not known to this process
+    ])
+    def test_a_moved_switch_line_s_unseen_restore_is_decided_again(self, restore, seen,
+                                                                   previewed):
+        """C3911: a switch pressed on a line that moved since it was drawn approves the
+        problems open at the press (C3909); a restore that line did not show its person is
+        never sent from a preview nobody saw: it is decided again from a fresh read."""
+        inc, item, _full = restore
+        approval = dict(self.APPROVAL, moved=True, moved_from="a" * 16,
+                        seen=None if seen is None else [s.format(inc=inc["id"]) for s in seen])
+        got = B._as_previewed("Default", inc, item, approval, time.time())
+        assert (got is not None) is previewed, got
+
     def test_a_restore_refused_because_its_program_moved_is_a_failure_r1_starts_on(
             self, restore):
         """Ruling 17 (the operator, 2026-11-18: "A program-moved batch-restore refusal is a

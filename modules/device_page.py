@@ -187,7 +187,16 @@ def records(ref, dev: dict) -> dict:
             "measured": ({"iso": _iso(m["at"]), "sha": m["sha"],
                           "words": device_list.measured_words(m)} if m and not err else None),
             "measured_error": err,
-            "intent_state": device_list.intent_state(host, got)}
+            # C1811: the network's last drift run, read only when there is a measurement it
+            # could postdate.
+            "intent_state": device_list.intent_state(host, got, _drift_or_none(ref) if m else None)}
+
+
+def _drift_or_none(ref) -> dict:
+    """The network's last drift run (`_drift_last`), or None when its record cannot be read:
+    the intent state then stands on its measurement alone, and the drift row says why."""
+    drift = _drift_last(ref)
+    return None if drift.get("_error") else drift
 
 
 _CHASSIS = re.compile(r"^! Chassis type: *(\S.*?)\s*$", re.M)

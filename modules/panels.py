@@ -657,14 +657,14 @@ def restart_panel(panel: dict, variable: str) -> dict:
 
 
 def last_restart(answer: dict):
-    """When the device last restarted, from a sysUpTime series: the newest
-    point where the count dropped, less the uptime it then read (the device's
-    own ticks, so about). None when no drop is in the answer."""
+    """When the device last restarted, from a sysUpTime series: the newest drop's time as
+    `restarts.drops` answers it (the first sample after, less the uptime it then read, kept
+    inside the gap the drop happened in, since a slow device clock understates its uptime;
+    C1795: one answer to one question). None when no drop is in the answer."""
+    from modules import restarts
+
     best = None
     for s in frames_to_series(answer, {}):
-        vals, times = s["values"], s["times"]
-        for i in range(1, len(vals)):
-            if vals[i] is not None and vals[i - 1] is not None and vals[i] < vals[i - 1]:
-                at = times[i] - vals[i] / 100.0
-                best = at if best is None or at > best else best
+        for d in restarts.drops(list(zip(s["times"], s["values"]))):
+            best = d["at"] if best is None or d["at"] > best else best
     return best

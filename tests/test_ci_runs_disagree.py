@@ -98,6 +98,11 @@ class GitHub:
             return 200, {"workflow_runs": copy.deepcopy(runs)}, ""
         if path.startswith(f"/repos/{SLUG}/actions/runs/{RUN_ID}/jobs"):
             return 200, copy.deepcopy(FIX["jobs_1680_attempt_1"]), ""
+        if path.startswith(f"/repos/{SLUG}/actions/runs/{FIX['run_1679']['id']}/jobs"):
+            # #1679's jobs, asked when it is the green beside a live re-run (C3145: whether it
+            # tested the code or only the docs): not captured, so #1680's, the same
+            # workflow's full set of jobs for the same push.
+            return 200, copy.deepcopy(FIX["jobs_1680_attempt_1"]), ""
         if path.startswith(f"/repos/{SLUG}/check-runs/{BROWSER3['id']}/annotations"):
             return 200, copy.deepcopy(FIX["annotations_1680_attempt_1_browser3"]), ""
         pytest.fail(f"asked GitHub for {path}")
@@ -261,7 +266,10 @@ class TestTheReRunRunning:
         first = _read(repo, github, "failed")
         github.asked.clear()
         _read(repo, github, "rerunning", previous=first)
-        assert not [p for p in github.asked if "/jobs" in p or "/annotations" in p]
+        # The failed attempt's jobs and annotations; the green beside the re-run has its jobs
+        # read once, a different question (C3145: whether it tested the code).
+        assert not [p for p in github.asked
+                    if f"/runs/{RUN_ID}/jobs" in p or "/annotations" in p]
 
 
 # ---------------------------------------------------------------- the re-run passed

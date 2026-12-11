@@ -9,7 +9,8 @@ the list says "Showing N of M".
 
 The list opens with one sentence from its rows: the devices to look at, named (not answering,
 then differing from their intent), then the others counted by what is not known or not done
-(under an operation, waiting to be onboarded, not probed yet, intent changed since measured).
+(under an operation, waiting to be onboarded, not probed yet, intent changed since measured,
+changed on the device since measured).
 With none to look at it says **Nothing known to be wrong.**, and **All N answer and run their
 intent.** only when each does. After a search or a filter it speaks of the rows shown. It
 redraws with the list.
@@ -68,7 +69,10 @@ is drawn only while nothing that measurement was judged against has moved since.
 device's committed intent, the network's monitoring profile or the template library has a
 commit after it, the row says **intent changed since measured** instead, and its hover names
 what changed, when, and what the measurement had read: the recorded "differs" or "at intent"
-may no longer be true. A capture or Save all configs (see [Save running config and Save all configs](capture)) brings it
+may no longer be true. When the network's last drift check read the device after that
+measurement and found its running config differs from its saved config, the row says
+**changed since measured**, amber, and its hover names when the check read it and how many
+lines changed, for the same reason. A capture or Save all configs (see [Save running config and Save all configs](capture)) brings it
 up to date. The device page's Overview shows the same state, from the same reading, while
 its Intent check (which compares the saved config with intent now) agrees; when the check answers
 otherwise, the Overview's Intent state says the check's answer, compared now, and names this

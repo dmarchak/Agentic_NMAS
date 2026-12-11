@@ -22,6 +22,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,9 +50,13 @@ def main(argv=None) -> int:
         return 2
     unit = argv[0].strip()
     url = os.environ.get("NMAS_URL", "http://127.0.0.1:5000").rstrip("/") + "/jobs/finished"
+    # The URL it calls as its Origin (C2522): the same-origin write check, when on, then
+    # accepts it as this installation's own, where a write naming no origin is refused.
+    parts = urllib.parse.urlsplit(url)
     req = urllib.request.Request(url, data=json.dumps({"unit": unit}).encode(), method="POST",
                                  headers={"Content-Type": "application/json",
                                           "Accept": "application/json",
+                                          "Origin": f"{parts.scheme}://{parts.netloc}",
                                           "User-Agent": "nmas-automation/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:

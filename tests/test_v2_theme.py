@@ -303,3 +303,93 @@ class TestContrast:
             shown = re.search(re.escape(own.group(1)) + r":focus(?:-within|-visible)?[^{]*"
                               r"\{[^}]*(?:outline:\s*\d|stroke:)", css)
             assert shown, f"{selector.strip()} removes the outline and draws no focus"
+
+
+#: The grounds a form field is drawn on: the page, a card, a raised card, a hovered row.
+FIELD_GROUNDS = ("--ground", "--surface", "--surface-2", "--hover")
+
+
+def _field_rules(css):
+    """Every rule whose selector names a form field, by element (`input`, `select`,
+    `textarea`) or by a class a field carries (`*-input`), with its declarations."""
+    return [(sel.strip(), body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+            if re.search(r"(?<![\w-])(?:input|select|textarea)(?![\w-])|[\w-]+-input(?![\w-])",
+                         sel) and not sel.strip().startswith("@")]
+
+
+class TestAFieldsEdge:
+    """1.4.11 Non-text Contrast (C3469): a text field, a select or a text area is found by its
+    boundary, so the edge it is drawn with reaches 3:1 on every ground it sits on. The page's
+    dividers (`--line`, about 1.4:1) are decoration and stay quiet; a field draws its edge in
+    `--field-line`."""
+
+    @pytest.mark.parametrize("theme", ["light", "dark"])
+    def test_the_field_edge_reaches_3_on_every_ground(self, theme):
+        _, light, media, _forced = _blocks()
+        t = _tokens(light if theme == "light" else media)
+        low = [f"{g}: {contrast(t['--field-line'].strip(), t[g].strip()):.2f}"
+               for g in FIELD_GROUNDS if contrast(t["--field-line"].strip(), t[g].strip()) < 3.0]
+        assert low == [], low
+
+    def test_no_field_is_edged_in_a_divider(self):
+        css, *_ = _blocks()
+        rules = _field_rules(css)
+        assert len(rules) >= 40, len(rules)                                 # the floor
+        quiet = [sel for sel, body in rules
+                 if re.search(r"border[\w-]*:[^;]*var\(--line(?:-2)?\)", body)]
+        assert quiet == [], ("fields edged in a divider token, under 3:1 (WCAG 2.2 AA, "
+                             "1.4.11); draw them in var(--field-line):\n" + "\n".join(quiet))
+
+    def test_the_scan_finds_a_planted_quiet_field(self):
+        planted = ".x input { border: 1px solid var(--line); }\n.y-input { color: red; }"
+        assert [s for s, _b in _field_rules(planted)] == [".x input", ".y-input"]
+
+
+class TestTheWarnMarkIsALargeFigureOnly:
+    """1.4.3 (C3469): `--warn-mark` measures about 3.2:1 on white, enough only for large text
+    (24px, or 18.66px bold). A panel's 13px table cell takes `stat-warn` as a word, so the
+    class draws words in `--warn`; the mark colour stays on the 30px figure alone."""
+
+    def test_a_warn_cell_s_words_reach_4_5(self):
+        css, *_ = _blocks()
+        bare = re.search(r"(?:^|\}\s*)\.stat-warn \{([^}]*)\}", css, re.M)
+        assert bare and re.search(r"color:\s*var\((--[\w-]+)\)", bare.group(1)).group(1) in WORDS
+
+    def test_the_mark_colour_draws_only_the_large_figure(self):
+        css, *_ = _blocks()
+        figure = re.search(r"^\.stat-value \{([^}]*)\}", css, re.M).group(1)
+        size = int(re.search(r"font-size:\s*(\d+)px", figure).group(1))
+        assert size >= 24, size                                    # large text under WCAG
+        marked = [sel.strip() for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+                  if re.search(r"(?:^|[\s;])color:\s*var\(--warn-mark\)", body)
+                  and "stat" in sel]
+        assert marked == [".stat-value.stat-warn"], marked
+
+
+def _over(colour: str, ground: str, alpha: float) -> str:
+    """`colour` drawn at `alpha` over `ground`, as the browser composites it."""
+    f = [int(colour[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(ground[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(alpha * x + (1 - alpha) * y):02X}" for x, y in zip(f, b))
+
+
+class TestTheMapLinksFocus:
+    """1.4.11 (C3469): a topology link draws focus as a halo on its wide hit path; at 25% of
+    the accent it measured 1.47:1 on a card. The halo, composited over the grounds a map sits
+    on, reaches 3:1 in both themes."""
+
+    def test_the_composite_is_measured(self):
+        assert _over("#1E5E8C", "#FFFFFF", 0.25) == "#C7D7E2"
+        assert round(contrast("#C7D7E2", "#FFFFFF"), 2) == 1.47              # as it was
+
+    @pytest.mark.parametrize("theme", ["light", "dark"])
+    def test_the_halo_reaches_3_on_the_map_s_grounds(self, theme):
+        css, light, media, _forced = _blocks()
+        rule = re.search(r"^\.topo-hit:focus path \{([^}]*)\}", css, re.M).group(1)
+        assert re.search(r"stroke:\s*var\(--accent\)", rule), rule
+        alpha = float(re.search(r"stroke-opacity:\s*([\d.]+)", rule).group(1))
+        t = _tokens(light if theme == "light" else media)
+        low = [f"{g}: {contrast(_over(t['--accent'].strip(), t[g].strip(), alpha), t[g].strip()):.2f}"
+               for g in ("--surface", "--ground")
+               if contrast(_over(t["--accent"].strip(), t[g].strip(), alpha), t[g].strip()) < 3.0]
+        assert low == [], low

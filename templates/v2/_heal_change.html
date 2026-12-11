@@ -17,7 +17,7 @@
     preview. -#}
 {%- macro until_utc(at, oob=False) -%}
 {%- set w = at | clock_words -%}
-<output class="set-origin heal-until-utc" id="heal-until-utc" for="heal-until-local" aria-live="polite"{% if oob %} hx-swap-oob="true"{% endif %}>{% if w %}{{ w.utc }}{% else %}its UTC is drawn here once a time is chosen{% endif %}</output>
+<output class="set-origin heal-until-utc" id="heal-until-utc" for="heal-until-local" data-utc-of="heal-until-local" aria-live="polite"{% if oob %} hx-swap-oob="true"{% endif %}>{% if w %}{{ w.utc }}{% else %}its UTC is drawn here once a time is chosen{% endif %}</output>
 {%- endmacro -%}
 
 {#- "Auto until"'s date-time picker, in the viewer's own zone (`viewer_zone_name`): the value

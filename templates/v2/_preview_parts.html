@@ -2,7 +2,10 @@
 {#- The preview component's parts (modules/preview_confirm.build, 7.1) on v2: what will happen,
     each target's program with its notes, its operands and gates, and what it does not do with
     each item's lines (the objects a NetBox removal leaves alone, named), led by the concept the
-    builder explains there (`explain`, marked `data-concept`, NSOT_STAGE7_PLAN section 4). One
+    builder explains there (`explain`, marked `data-concept`, NSOT_STAGE7_PLAN section 4). A
+    program is quoted, never reworded: each line as it is sent or stored, an instant in it (a
+    setting's new "until") included, declared so (`data-verbatim`); the table above it draws
+    that instant in the viewer's zone. One
     drawing for every v2 card that confirms a preview this component built (NetBox, onboarding). -#}
 {%- macro preview_parts(pv, program_title='What will be sent') -%}
 <p><strong>{{ pv.what.summary | times }}</strong></p>
@@ -12,10 +15,10 @@
 {#- A long list collapses (CLAUDE.md, large fleets; C954): its count leads, each line one
     level down. -#}
 <details class="set-details" data-keep="preview-program-{{ pv.action }}-{{ t.name }}"><summary class="small">{{ t.program.lines | length }} {{ t.program.unit or 'line(s)' }}: show each</summary>
-<ol class="set-steps mono small">{% for l in t.program.lines %}<li>{{ l }}</li>{% endfor %}</ol>
+<ol class="set-steps mono small" data-verbatim="the program as it is sent">{% for l in t.program.lines %}<li>{{ l }}</li>{% endfor %}</ol>
 </details>
 {%- elif t.program.lines %}
-<ol class="set-steps mono small">{% for l in t.program.lines %}<li>{{ l }}</li>{% endfor %}</ol>
+<ol class="set-steps mono small" data-verbatim="the program as it is sent">{% for l in t.program.lines %}<li>{{ l }}</li>{% endfor %}</ol>
 {%- else %}<p class="muted small">{{ t.program.none }}</p>{% endif %}
 {%- for n in t.program.notes or [] %}
 <p class="small"><strong>{{ n.title }}</strong></p>

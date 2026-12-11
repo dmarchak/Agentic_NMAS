@@ -4722,6 +4722,18 @@ def _heal_and_notify(client, _lab, _mp):
                                                     "modal": "heal-mode-auto",
                                                     "heal_mode_until_local": ""},
                            headers=hx).status_code == 200
+        # The same modal with a time chosen in the picker, two days ahead (inside the
+        # policy's 7-day limit in any viewer's zone): the preview draws its UTC beside the
+        # picker (C3551: the operator's rule for Auto until), declared as the picker's own.
+        import time as _time
+        ahead = _time.strftime("%Y-%m-%dT%H:%M", _time.gmtime(_time.time() + 2 * 86400))
+        r = client.post(base + "/preview", data={"part": "mode", "heal_mode": "auto",
+                                                 "modal": "heal-mode-auto",
+                                                 "heal_mode_until_local": ahead},
+                        headers=hx)
+        assert r.status_code == 200 and 'data-utc-of="heal-until-local"' in \
+            r.get_data(as_text=True), (r.status_code, re.sub(r"\s+", " ", re.sub(
+                r"<[^>]+>", " ", r.get_data(as_text=True)))[:400])
         # A refused confirm: the tab drawn with the toggle's modal opened again.
         assert client.post(base, data={"part": "kinds", "modal": "heal-kind-qos_policy",
                                        "heal_kinds_auto": "",

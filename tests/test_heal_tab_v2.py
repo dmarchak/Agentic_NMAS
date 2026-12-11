@@ -378,7 +378,7 @@ def test_autos_expiry_is_drawn_in_the_viewers_zone_never_as_the_stored_instant(n
         # The preview's own sentences too (its summary, through `times`). Its program, one
         # level down, lists each stored value as it will be stored, the instant among them:
         # a program is quoted, never reworded.
-        program = re.compile(r'<ol class="set-steps mono small">.*?</ol>', re.S)
+        program = re.compile(r'<ol class="set-steps mono small"[^>]*>.*?</ol>', re.S)
         assert f"heal_mode_until: none -&gt; {kept}" in "".join(program.findall(pv))
         assert f"AUTO {said}" in _words(pv)
         assert not RAW_INSTANT.search(_words(program.sub("", pv))), _words(pv)
@@ -672,7 +672,8 @@ def test_the_picker_is_read_in_the_viewers_zone_converted_once_and_said_beside_i
     with kept_zone("Asia/Kolkata"):
         _r, pv = _post(networks, base + "/preview", data)
         utc = re.search(r'<output class="set-origin heal-until-utc" id="heal-until-utc" '
-                        r'for="heal-until-local" aria-live="polite" hx-swap-oob="true">'
+                        r'for="heal-until-local" data-utc-of="heal-until-local" '
+                        r'aria-live="polite" hx-swap-oob="true">'
                         r'([^<]*)</output>', pv)
         assert utc and utc.group(1) == time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(at))
         assert "data-quick-time" not in pv                # the picker the person set is left

@@ -39,7 +39,7 @@ Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes t
 `2d75d5f6ac6a625a04234b58f920b9f75459c7b22ff3495dcc34d59ce6f26d71`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `44be42d9dfa542d4de898bed22508ee8a7bba4a54dd7f9a8a9d8643e25a3fe19`.
 Compared again 2026-12-04 (C4452 step 9c, the fork only): the panel's templates are unchanged; the panel is drawn on Incidents › Self-healing's Guards tab in place of Settings' tab (board self-healing, B), shot there in Firefox (`test_heal_tab`, its page that tab now, and `test_self_healing`'s `self-healing-guards`). The "Where it is" and "The scope bar" rows move, a deviation logged (docs/STANDING_APPROVAL_LOG.md, "Board self-healing: Incidents › Self-healing, one control panel"); every region of the panel itself is unchanged.
-Templates sha256: `7ec4643d6052420deac46b4fc89b3d5414673be38b912bfef1c45099a21157da`
+Templates sha256: `11bcc9aa6a96e49290ba7ad4daa9d10dcf3e7365dbeafe383c670791b695abe8`
 
 **Compared again 2026-11-12 for C3196 (the BGP session clear listed twice):** by the template's
 diff against the Fix kinds region, not from new shots. The table and the change card draw a
@@ -100,3 +100,4 @@ shots. Templates sha256 before:
 `7daad0dda2cec19fcdc7c002339d1cfbae39c034d4232ba1fd73a3d073e90e3b`.
 
 Compared again 2026-12-07 (C2842): `_heal.html`, `_heal_change.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `cc74b848746416a714acb9bcaab78fc851942122016c08762a32c8fe8e9e3843`.
+Compared again 2026-12-11 (C3551): `_heal_change.html`'s UTC beside Auto until's picker declares itself (`data-utc-of`, naming the picker its `for` names), so the UTC scan leaves the one UTC the operator's rule puts there; an attribute only, nothing drawn moves. Every verdict stands. Templates sha256 before: `7ec4643d6052420deac46b4fc89b3d5414673be38b912bfef1c45099a21157da`.

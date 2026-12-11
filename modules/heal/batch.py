@@ -468,7 +468,7 @@ class TurnedOn(Refused):
 
 def press(network: str, shown: str, *, actor: str, verified: str, ident, ai_items=None,
           start_ai=None, starter=None, ai_starter=None, script_items=None,
-          switch: bool = False, held: dict = None) -> dict:
+          switch: bool = False, held: dict = None, seen=None) -> dict:
     """The one press (the module's steps): ``{"job", "ai", "preview"}``, or `Refused` naming
     what it compared, with nothing started. The caller hands in what this module never reads
     (the module's docstring): *ai_items*, the open incidents with no fix as the card listed
@@ -493,7 +493,13 @@ def press(network: str, shown: str, *, actor: str, verified: str, ident, ai_item
     decision (the scripts claimed, Auto turned on, the batch approved and recorded,
     `begin_switch`) is made inside the press's request, so the strip answers with the switch
     On; the fixes are the job. Each item re-checks its own hash at apply (`_one`: the act's
-    program recomputed from its own read; `_script`: the runner's plan hash)."""
+    program recomputed from its own read; `_script`: the runner's plan hash).
+
+    *seen* (C3911): when the switch's line moved since it was drawn (*shown* is not the
+    batch's hash), the incidents that drawn line listed, if this process drew it
+    (`control_strip.shown_line`), else None. The approval records the move, and a restore its
+    person was not shown is decided again from a fresh read of its device, never fixed from a
+    preview nobody saw (`shown_to_its_approver`, `_as_previewed`)."""
     from urllib.parse import quote
 
     from modules.nsot import capture_job
@@ -548,7 +554,9 @@ def press(network: str, shown: str, *, actor: str, verified: str, ident, ai_item
              else f"{BUTTON}: {p['fixable']} device(s) on {network}")
     # C3866: the switch's decision made now, inside its request; refused, nothing sent.
     pre = (begin_switch(network, p, actor=actor, verified=verified, person=True, now=now,
-                        named=named) if switch else None)
+                        named=named, seen=seen,
+                        moved_from=(shown or "none") if (shown or "") != p["hash"] else "")
+           if switch else None)
     work = (lambda _job: {"ok": True, "result": run(network, p, actor=actor,
                                                     verified=verified, person=True,
                                                     named=named, pre=pre)})
@@ -569,7 +577,8 @@ def _record_row(network: str, row: dict) -> dict:
 
 
 def begin_switch(network: str, p: dict, *, actor: str, verified: str, person: bool,
-                 now: float = None, named: str = "") -> dict:
+                 now: float = None, named: str = "", moved_from: str = "",
+                 seen=None) -> dict:
     """The Self-healing switch's decision, made inside its press's request (C3866; the
     operator, 2026-11-16: "the switch shows On at once and its line shows the work starting"):
     the batch's saved scripts claimed, its restores claimed on their incidents, self-healing
@@ -588,7 +597,8 @@ def begin_switch(network: str, p: dict, *, actor: str, verified: str, person: bo
     out = {"batch": "", "devices": []}
     try:
         got = _approve(network, p, actor=actor, verified=verified, person=person, now=now,
-                       named=named, step=step, begin=begin, out=out)
+                       named=named, step=step, begin=begin, out=out,
+                       moved_from=moved_from, seen=seen)
     except Exception as exc:                          # noqa: BLE001 (C3866: readable, never a 500)
         # `_approve` lets its claims go on every refusal it knows; this is one it does not.
         log.exception("heal batch: %s's switch-on could not be decided", network)
@@ -676,7 +686,8 @@ def run(network: str, p: dict, *, actor: str, verified: str, person: bool,
 
 
 def _approve(network: str, p: dict, *, actor: str, verified: str, person: bool, now: float,
-             named: str, step, begin, out: dict) -> dict:
+             named: str, step, begin, out: dict, moved_from: str = "",
+             seen=None) -> dict:
     """The batch's steps ``auto`` and ``approve`` (the module's steps 2), recorded through
     *step* and *begin*, *out*'s ``devices`` and ``batch`` filled: ``{"approval", "scripts",
     "claims"}``, or ``{"refused", "auto_on"}`` with nothing sent (*auto_on*: Auto was turned
@@ -764,8 +775,12 @@ def _approve(network: str, p: dict, *, actor: str, verified: str, person: bool, 
     try:
         _claim_restores(network, p["items"], now, named or BUTTON)
         reason = (f"the Self-healing switch on Troubleshoot › Incidents' control strip, turned "
-                  f"on ({named}), approving the {p['fixable']} open problem(s) it listed by "
-                  f"their hash {p['hash'][:12]}" if named
+                  f"on ({named}), approving the {p['fixable']} "
+                  + (f"problem(s) open at the press by their hash {p['hash'][:12]}; its line "
+                     f"had moved since it was drawn ({moved_from[:12]}), so a restore that line "
+                     "did not list is decided again from a fresh read before it is sent"
+                     if moved_from else
+                     f"open problem(s) it listed by their hash {p['hash'][:12]}") if named
                   else f"{BUTTON}, pressed on Needs attention")
     except Exception as exc:                          # noqa: BLE001 (C3866: refused, readable)
         return let_go("auto", "self-healing was not turned on", exc)
@@ -779,11 +794,16 @@ def _approve(network: str, p: dict, *, actor: str, verified: str, person: bool, 
     try:
         step("auto", "ok", got["words"])
         bid = "hb-" + p["hash"][:12] + "-" + hex(int(now))[2:]
+        # C3911: a switch pressed on a line that had moved approves the problems open at the
+        # press, and its record says so and what that line showed (`shown_to_its_approver`).
+        drawn = ({"moved": True, "moved_from": moved_from,
+                  "seen": None if seen is None else sorted(seen)} if moved_from else {})
         approval = {"id": bid, "by": actor, "by_shown": shown, "hash": p["hash"],
-                    "verified": verified, **({"named": named} if named else {})}
+                    "verified": verified, **({"named": named} if named else {}), **drawn}
         _record_row(network, {"row": "batch", "id": bid, "by": actor, "actor_verified": verified,
                               "hash": p["hash"], "at": _iso(now), "epoch": now,
                               **({"named": named, "source": "switch"} if named else {}),
+                              **drawn,
                               "items": [{k: i[k] for k in ("device", "incident", "decision",
                                                            "program_hash")}
                                         for i in p["items"]],
@@ -906,6 +926,18 @@ def _wait(job: str, bound: float) -> tuple:
     return done, capture_job.get(job)
 
 
+def shown_to_its_approver(approval, incident_id: str) -> bool:
+    """Whether the person who approved the batch *approval* was shown *incident_id* (C3911).
+    A switch pressed on a line that had moved since it was drawn approves the problems open
+    at the press (C3909): shown are only those the drawn line listed (``seen``, when the
+    process that took the press drew it), none when that line is not known (``seen`` None).
+    An approval pressed on its own line was shown every item."""
+    if not (approval or {}).get("moved"):
+        return True
+    seen = approval.get("seen")
+    return seen is not None and incident_id in set(seen)
+
+
 def _as_previewed(network: str, inc: dict, item: dict, approval: dict, now: float):
     """The heal decision for one restore of the batch, made from the decision the batch
     previewed and was approved by (C3865): guard 6's hold's ``beyond`` (`decide._beyond`,
@@ -937,6 +969,10 @@ def _as_previewed(network: str, inc: dict, item: dict, approval: dict, now: floa
                     "decided again", item.get("incident"), exc)
         return None
     if d.get("incident") != item["incident"] or d.get("device") != item["device"]:
+        return None
+    if not shown_to_its_approver(approval, item["incident"]):
+        # C3911: a restore the switch's moved line did not show its person is never sent from
+        # a preview nobody saw: it is decided again in full, from a fresh read of the device.
         return None
     if item.get("from") == "guard6":
         src = d.get("beyond") or {}

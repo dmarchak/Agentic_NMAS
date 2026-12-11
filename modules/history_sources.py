@@ -3602,7 +3602,8 @@ def runs(events: list, alike=None) -> list:
 
 def name_reused(ref, device: str):
     """The newest retirement of *device*'s name while a live device holds the name again
-    (C1420): ``{"sha", "at", "epoch"}``, or None (no retirement, the name not in the inventory
+    (C1420): ``{"sha", "at", "epoch", "who"}`` (*who* its Actor), or None (no retirement, the
+    name not in the inventory
     now, or either unreadable: then nothing is cut). Name-keyed records before it are the
     retired device's, which a device onboarded again under the name inherits nothing of."""
     from modules.nsot import retire
@@ -3618,7 +3619,8 @@ def name_reused(ref, device: str):
         return None
     if not rec:
         return None
-    return {"sha": rec["sha"], "at": rec["at"], "epoch": epoch(rec["at"])}
+    return {"sha": rec["sha"], "at": rec["at"], "epoch": epoch(rec["at"]),
+            "who": rec.get("actor") or ""}
 
 
 def _from_reuse(events: list, device: str, reused: dict) -> list:
@@ -3631,8 +3633,9 @@ def _from_reuse(events: list, device: str, reused: dict) -> list:
     if row is not None:
         row["detail"] = (row["detail"] + "; " if row.get("detail") else "") + said
     else:
+        # C2184: the retirement's own Actor, as every other row names its person.
         kept.append(_event(reused["at"], "intent", f"{device} retired (the device before)",
-                           [device], sha=reused["sha"], detail=said))
+                           [device], who=reused.get("who", ""), sha=reused["sha"], detail=said))
     return kept
 
 

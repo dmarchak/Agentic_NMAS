@@ -148,3 +148,27 @@ class TestTheShippedClient:
     def test_a_plausible_reading_is_the_number(self):
         out = self._text({"value": 0.557, "thresholds": []}, "percentunit")
         assert out["text"].startswith("55.7") and "stat-measuring" not in out["cls"]
+
+
+class TestTheRestartIsKeptInsideItsGap:
+    """C1795: the panel's restart time is `restarts.drops`'s, kept inside the gap between the
+    last sample before the drop and the first after (a slow device clock understates its
+    uptime, and a missing sample leaves a wide gap), never two answers to one question."""
+
+    def test_an_uptime_longer_than_the_gap_is_kept_at_the_last_sample_before(self):
+        from modules import panels
+        # Back at t=1800 reading 900 s of uptime, past the last sample before (1200).
+        ans = _answer([0, 600, 1200, 1800], [100000, 133000, 166000, 90000], ref="R")
+        assert panels.last_restart(ans) == 1200
+
+    def test_a_missing_sample_between_does_not_hide_the_drop(self):
+        from modules import panels
+        # The sample at 1200 missing: the drop is judged across it, as `restarts.drops` does.
+        ans = _answer([0, 600, 1200, 1800], [100000, 133000, None, 3000], ref="R")
+        assert panels.last_restart(ans) == 1800 - 30
+
+    def test_it_is_the_restarts_answer(self):
+        import inspect
+
+        from modules import panels
+        assert "restarts.drops" in inspect.getsource(panels.last_restart)

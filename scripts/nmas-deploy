@@ -1051,11 +1051,43 @@ def github_own(repo, target, get=github_get):
                    f"{run.get('html_url', '')}").rstrip(", ")
 
 
-def github_verdict(repo, target, get=github_get, store=None):
+#: The name CI gives the one test job of a docs-only push (ci.yml's scope job: shards ["docs"]).
+DOCS_JOB = "test (docs)"
+
+
+def _docs_only_green(repo, target, slug, run, get, store, depth):
+    """None when *run*, a passing run of *target*, tested its code; else the verdict *target*
+    takes (C3145): a docs-only push's run tests the doc set alone (ci.yml's scope job), so its
+    code is its parent's, judged by `github_verdict` in turn, never green by the docs' run. A
+    run whose jobs cannot be read is not called a code verdict either."""
+    short, num = target[:10], run.get("run_number", "?")
+    _status, body, reason = get(f"/repos/{slug}/actions/runs/{run.get('id')}/jobs?per_page=100")
+    if body is None:
+        return COULD_NOT_ASK, (f"CI passed {short} (run #{num}), but its jobs could not be read "
+                               f"({reason}), so whether it tested {short}'s code or its docs "
+                               "alone is not known. Refused: retry.")
+    tests = [str(j.get("name", "")) for j in body.get("jobs", [])
+             if str(j.get("name", "")).startswith("test (")]
+    if tests != [DOCS_JOB]:
+        return None
+    parent = git(repo, "rev-parse", f"{target}^").strip()
+    if depth >= WALK_BOUND:
+        return COULD_NOT_ASK, (f"CI passed {short}'s docs only (run #{num}), and the walk to a "
+                               f"code verdict stopped after {WALK_BOUND} docs-only commits. "
+                               "Refused.")
+    code, said = github_verdict(repo, parent, get, store, _depth=depth + 1)
+    words = (f"CI passed {short}'s docs only (run #{num}, a docs-only push), so its code is "
+             f"{parent[:10]}'s: {said}")
+    return (OK if code == OK else code), words
+
+
+def github_verdict(repo, target, get=github_get, store=None, _depth=0):
     """(exit code, sentence) from GitHub Actions alone. A target whose own CI has not
     concluded, and whose tree is that of a commit this checkout was deployed at and CI passed
     (on GitHub, or by the local runner's record), takes that verdict (a rollback, C1669),
-    naming both; a target whose own CI FAILED is refused whatever its twin's said."""
+    naming both; a target whose own CI FAILED is refused whatever its twin's said. A passing
+    run of a docs-only push judges the docs alone, so its code takes its parent's verdict
+    (`_docs_only_green`, C3145)."""
     short = target[:10]
     try:
         slug = slug_of(git(repo, "remote", "get-url", "origin"))
@@ -1097,6 +1129,9 @@ def github_verdict(repo, target, get=github_get, store=None):
         others = _others(runs, run)
         passed = passed_beside_live(runs) if state == "PENDING" else None
         if passed is not None:
+            docs = _docs_only_green(repo, target, slug, passed, get, store, _depth)
+            if docs:
+                return docs
             return OK, (f"CI passed for {short}: run #{passed.get('run_number', '?')}, "
                         f"{passed.get('html_url', '')}; run #{num} for the same commit is still "
                         f"{run.get('status')} (a red from it after this deploy is the 'CI "
@@ -1111,6 +1146,9 @@ def github_verdict(repo, target, get=github_get, store=None):
                                   f"newer push, or stopped), so no verdict exists: {url}{others}. "
                                   "Deploy the newer commit, or re-run CI for this one.")
         if state == "PASSED":
+            docs = _docs_only_green(repo, target, slug, run, get, store, _depth)
+            if docs:
+                return docs
             return OK, f"CI passed for {short}: run #{num}, {url}{others}"
         return CI_REFUSED, (f"FAILED: CI's latest conclusive run for {short}, #{num}, concluded "
                             f"{run.get('conclusion')}: {url}{others}. Do not deploy this commit.")

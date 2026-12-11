@@ -115,7 +115,8 @@ as it runs](keep-device)).
 What the tool knows about the device, each fact with where it came from: its last saved config,
 its committed intent, the monitoring profile it inherits, when it was last measured (its intent
 state, "intent changed since measured" when its intent, the profile or the template library has
-moved since, and whether it answers are the tiles above), and its checks: **Since last
+moved since, "changed since measured" when the drift check read the device after it and found it
+differs from its saved config, and whether it answers are the tiles above), and its checks: **Since last
 capture** (the drift check's), **Intent** (whether its saved config matches its intent now), **Reboot-safe** (whether the hourly
 startup check found its startup config carrying its credential, or, when a Persist or save read
 startup back after that check's run, what that read-back found, naming both and their times), **Credential** (how long since

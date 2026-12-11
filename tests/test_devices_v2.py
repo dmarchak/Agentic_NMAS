@@ -710,6 +710,49 @@ class TestOneIntentState:
         r2, _page, _html = self._both(inv, "r2")
         assert r2["state"] == "intent_moved", r2
 
+    def test_a_drift_run_after_the_measurement_says_changed_since_measured(self, inv):
+        """C1811: "at intent" in green after the drift check found the device differs from
+        its saved config. A drift run that read the device AFTER its measurement and found it
+        changed makes both the row and the device page say "changed since measured", warn,
+        with what the run found; a read before the measurement, or an undated entry, says
+        nothing (a capture after it took the change in). Read from the two readers the pages
+        draw (no control sets a drift run here; the badge's colour from its one table)."""
+        from flask import get_template_attribute
+
+        from modules import device_page, drift_check
+        from modules.device_list import listing
+
+        def states(host="r2"):
+            rows = {r["name"]: r for r in listing(_ref())["rows"]}
+            dev = next(dict(r) for r in inv["rows"] if r["hostname"] == host)
+            return rows[host]["intent"], device_page.records(_ref(), dev)["intent_state"], rows
+
+        texts = self._texts(inv)
+        _save_all(inv, texts)
+        recorded, _page, _rows = states()
+        assert recorded["state"] in ("at_intent", "departs"), recorded
+        at = int(_git(inv["repo"], "log", "-1", "--format=%ct", "--", "golden/r2.cfg").strip())
+
+        def run(entry):
+            drift_check._save_state({"last_check_ts": at + 60, "last_result": {
+                "drifted_devices": [dict({"hostname": "r2", "changed_lines": 3}, **entry)]}},
+                "Lab")
+
+        run({"read_at": at - 60})
+        assert states()[0] == recorded
+        run({})
+        assert states()[0] == recorded
+        run({"read_at": at + 60})
+        row, page, rows = states()
+        assert row == page and row["state"] == "changed_since_measured", (row, page)
+        assert row["words"] == "changed since measured" and row["recorded"] == recorded
+        assert "found 3 changed line(s) against its saved config, after its last measurement" \
+            in row["why"], row["why"]
+        assert rows["r6"]["intent"]["state"] != "changed_since_measured"
+        with inv["client"].application.app_context():
+            assert get_template_attribute("v2/_macros.html", "INTENT_KIND")[
+                "changed_since_measured"] == "warn", "never green over a device that moved"
+
     def test_after_orders_by_history_then_by_time(self):
         from modules.device_list import _after
         a = {"commit": "a" * 40, "at": 100}

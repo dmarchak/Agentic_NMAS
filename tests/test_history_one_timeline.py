@@ -177,6 +177,15 @@ class TestANameOnboardedAgainStartsAtItsRetirement:
         page = HS.timeline(planted, device="r3", limit=HS.MAX_LIMIT)
         assert [e["at"] for e in page["events"]] == [e["at"] for e in tab["events"]]
 
+    def test_the_retirement_drawn_alone_names_its_actor(self, lab, planted):
+        """C2184: filtered to intent, the retire commit's own row is not read, so the view
+        draws "r3 retired (the device before)" in its place; that row carried no actor where
+        the commit names one (Lab 8's r7 retirement, read on the host)."""
+        sha = _retire_later(lab["repo"], "r3", 60)
+        page = HS.timeline(planted, device="r3", kinds=["intent"], limit=HS.MAX_LIMIT)
+        row = next(e for e in page["events"] if e["what"] == "r3 retired (the device before)")
+        assert row["sha"] == sha and row["who"] == "alex@example.com", row
+
     def test_every_device_keeps_every_row(self, lab, planted):
         fleet_before = HS.timeline(planted, limit=HS.MAX_LIMIT, members=list(DEVICES))["events"]
         mine = len([e for e in fleet_before if HS.about(e, "r3")])

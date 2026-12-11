@@ -1062,3 +1062,59 @@ class TestAnyCase:
         spec, _e = Q.ask({"mn": ["%LINK-3-UPDOWN"], "has": "ospf-5-adjchg", "anycase": "1"})
         (words, _fixes), = Q.clashes(spec)
         assert "name different mnemonics" in words
+
+
+
+class DefinedLoki:
+    """Loki's instant line count as count_over_time defines it, written from its definition,
+    not from the code under test: a count over [w] at t counts the lines in (t − w, t]. Every
+    ask is recorded with the window it spans; a range query is refused, as the lab's Loki
+    dropped both 30-day shapes of it (C2126)."""
+
+    def __init__(self, lines):
+        self.lines, self.asked = lines, []
+
+    def _get(self, path, **params):
+        assert path.endswith("/query"), path
+        w = int(re.search(r"\[(\d+)s\]\)\)$", params["query"]).group(1))
+        at = int(params["time"]) // 10 ** 9
+        self.asked.append((at - w, at))
+        n = sum(1 for e in self.lines if at - w < e <= at)
+        return {"ok": True, "response": _Resp({"data": {
+            "resultType": "vector", "result": [{"metric": {}, "value": [at, str(n)]}]}})}
+
+
+class TestALongCountIsAskedADayAtATime:
+    """C2126: History › Query's 30-day count was one instant count over 30 days, the shape that
+    left Loki not answering any reader for about 15 s. A count is now instant counts of a day
+    at most, back from the range's end (measured on the lab's Loki: 30 of them in 10.1 s, Loki
+    ready after each); the total is exactly the lines in (end − range, end]."""
+
+    END, DAY = 1793003100, 86400
+
+    def _lines(self, seconds):
+        start = self.END - seconds
+        # The range's edges (start outside, end inside), a day's boundary either side, and
+        # lines either side of the range.
+        return [start, start + 1, self.END - self.DAY, self.END - self.DAY + 1,
+                self.END - 2 * self.DAY - 1, self.END - 1, self.END, self.END + 1, start - 1]
+
+    @pytest.mark.parametrize("seconds", [Q.RANGES["7d"][1], Q.RANGES["30d"][1],
+                                         7 * 86400 + 5000])
+    def test_the_total_is_the_lines_in_the_range_and_no_ask_spans_more_than_a_day(self,
+                                                                                    seconds):
+        loki = DefinedLoki(self._lines(seconds))
+        got = Q._count(loki, '{job="network_syslog"}', {"seconds": seconds, "end": self.END})
+        want = sum(1 for e in loki.lines if self.END - seconds < e <= self.END)
+        assert got == want == 6, (got, want, loki.asked)
+        assert all(b - a <= self.DAY for a, b in loki.asked), loki.asked
+        assert len(loki.asked) == -(-seconds // self.DAY), loki.asked
+        # The asks tile the range: each starts where the next ends, none overlapping.
+        spans = sorted(loki.asked)
+        assert spans[0][0] == self.END - seconds and spans[-1][1] == self.END
+        assert all(a[1] == b[0] for a, b in zip(spans, spans[1:])), spans
+
+    def test_a_day_or_less_is_one_count_as_before(self):
+        loki = DefinedLoki(self._lines(self.DAY))
+        got = Q._count(loki, '{job="network_syslog"}', {"seconds": self.DAY, "end": self.END})
+        assert loki.asked == [(self.END - self.DAY, self.END)] and got == 4, loki.asked

@@ -617,10 +617,34 @@ def lines(list_name: str, spec: dict, built: dict, rng: dict, client, now: float
     return out
 
 
+#: C2126: the longest window one count asks Loki for. One 30-day instant count left Loki not
+#: answering any reader for about 15 s (2026-10-28). Measured on the lab's Loki 2026-12-11,
+#: a 30-day count of the syslog job (154,365 lines): as 30 instant counts of a day each, asked
+#: one after another, 10.1 s in all, the slowest 2.27 s, Loki ready after each; as one range
+#: query of hourly or of daily points, Loki dropped the connection at its 30 s write timeout
+#: (35.9 s and 39.7 s) both times.
+COUNT_PIECE = 86400
+
+
 def _count(client, log_query: str, rng: dict):
-    """How many lines *log_query* matches over the whole range (one instant count), or None."""
-    q = f"sum(count_over_time({log_query} [{int(rng['seconds'])}s]))"
-    data, err = _json(client, "loki/api/v1/query", query=q, time=str(int(rng["end"] * 1e9)))
+    """How many lines *log_query* matches over the whole range, or None: instant counts of
+    `COUNT_PIECE` at most, back from the range's end, together exactly (end - seconds, end];
+    a range of a day or less is one count, as before."""
+    seconds, total = int(rng["seconds"]), 0
+    for back in range(0, seconds, COUNT_PIECE):
+        n = _instant_count(client, log_query, min(COUNT_PIECE, seconds - back),
+                           rng["end"] - back)
+        if n is None:
+            return None
+        total += n
+    return total
+
+
+def _instant_count(client, log_query: str, seconds: int, at: float):
+    """How many lines *log_query* matches in the *seconds* before *at* (one instant count), or
+    None."""
+    q = f"sum(count_over_time({log_query} [{int(seconds)}s]))"
+    data, err = _json(client, "loki/api/v1/query", query=q, time=str(int(at * 1e9)))
     if err:
         return None
     try:

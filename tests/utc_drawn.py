@@ -22,6 +22,13 @@ say UTC: one that does is a time some code worded itself.
 own text verbatim, ``data-verbatim="<whose text>"`` (a device's configuration, which says its
 own clock's zone in its "Last configuration change at … UTC" line; a log line as the device
 sent it): everything inside it is the source's, as a person must read it to check it.
+
+**The one UTC a person is shown on purpose** (C3551): a date-time picker in the viewer's zone
+shows the UTC of the time it holds beside it (the operator's rule for Auto until: "a date-time
+picker in local time, showing the UTC beside it"), so a person checks the conversion before
+confirming. Only one shape declares it: an ``<output>`` whose ``for`` names the picker and whose
+``data-utc-of`` names the same picker (`CONVERTS`). The attribute on any other element, or
+naming another element than its ``for``, declares nothing.
 """
 
 import re
@@ -33,6 +40,8 @@ from html.parser import HTMLParser
 WALK_ZONE = "Asia/Kolkata"
 #: The attribute by which an element declares it quotes a source's own text verbatim.
 DECLARED = "data-verbatim"
+#: The attribute by which a picker's `<output>` declares it shows that picker's time in UTC.
+CONVERTS = "data-utc-of"
 
 #: A recorded instant as a machine writes it: an ISO time (``2026-11-12T02:33:45Z``, with an
 #: offset or none) or a log line's ``2026-11-12 02:33:45``, which the records keep in UTC. The
@@ -86,7 +95,9 @@ class _Seen(HTMLParser):
         self.after_time = ""
         d = {k: v or "" for k, v in attrs}
         hover = tag == "title" and any(t == "svg" for t, _k in self.stack)
-        kind = "unseen" if tag in _UNSEEN or hover else ("verbatim" if DECLARED in d else "")
+        converts = tag == "output" and d.get(CONVERTS) and d.get(CONVERTS) == d.get("for")
+        kind = ("unseen" if tag in _UNSEEN or hover else "verbatim" if DECLARED in d
+                else "converts" if converts else "")
         if tag not in _VOID:
             self.stack.append((tag, kind))
 

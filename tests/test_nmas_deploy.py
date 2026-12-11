@@ -1988,3 +1988,55 @@ class TestTheGatesVerdict:
         assert f"{_script().GATE_REUSED} for {rev[:10]}: its tree is that of " \
                f"{world.base[:10]}" in out
         assert _audit_rows(world)[-1]["ci_source"] == "gate"
+
+
+class TestADocsOnlyRunJudgesItsDocsAlone:
+    """C3145: a docs-only push's CI run tests the doc set alone (ci.yml's scope job, one
+    `test (docs)` job), so its green is no verdict on the code under it: GitHub's path judged
+    only the target's own runs, and a docs commit on a red code commit would have deployed it.
+    The docs-only green now takes its parent's verdict."""
+
+    def _verdict(self, world, runs_by_sha, docs_runs, target):
+        mod = _script()
+        real = mod.git
+
+        def git(repo, *args, check=True):
+            if args[:2] == ("remote", "get-url"):
+                return "github-nmas:owner/repo.git"
+            return real(repo, *args, check=check)
+        mod.git = git
+        _fetch_from_real_origin(world)
+        _git(world.host, "fetch", "-q", "origin")
+
+        def get(path):
+            if "/jobs" in path:
+                rid = path.split("/runs/")[1].split("/")[0]
+                names = ["test (docs)"] if rid in docs_runs else ["test (a)", "test (browser1)"]
+                return 200, {"jobs": [{"name": n} for n in names]}, ""
+            sha = path.split("head_sha=")[1].split("&")[0]
+            return 200, {"workflow_runs": runs_by_sha.get(sha, [])}, ""
+        return mod, mod.github_verdict(world.host, target, get=get)
+
+    @staticmethod
+    def _runs(sha, conclusion="success"):
+        return [dict(r, id=sha) for r in _run_entry(sha, conclusion)]
+
+    def test_a_docs_only_green_on_a_red_code_commit_is_refused(self, world):
+        code = world.advance({"app.py": "v = 2\n"}, "code")
+        docs = world.advance({"docs/notes.md": "words\n"}, "docs")
+        mod, (rc, words) = self._verdict(
+            world, {code: self._runs(code, "failure"), docs: self._runs(docs)}, {docs}, docs)
+        assert rc == mod.CI_REFUSED, words
+        assert "docs only" in words and code[:10] in words and "FAILED" in words, words
+
+    def test_a_docs_only_green_on_a_green_code_commit_deploys_naming_both(self, world):
+        code = world.advance({"app.py": "v = 2\n"}, "code")
+        docs = world.advance({"docs/notes.md": "words\n"}, "docs")
+        mod, (rc, words) = self._verdict(
+            world, {code: self._runs(code), docs: self._runs(docs)}, {docs}, docs)
+        assert rc == mod.OK and "docs only" in words and code[:10] in words, words
+
+    def test_a_full_run_s_green_is_its_own_verdict(self, world):
+        code = world.advance({"app.py": "v = 2\n"}, "code")
+        mod, (rc, words) = self._verdict(world, {code: self._runs(code)}, set(), code)
+        assert rc == mod.OK and words.startswith(f"CI passed for {code[:10]}"), words

@@ -48,6 +48,7 @@ def world(lab, monkeypatch):  # noqa: F811
     confirm(NET, heal_mode="dry_run", heal_kinds_auto=["added_line"])
     # What a screen drew is held per process (C3866); a line another test drew is not this one's.
     monkeypatch.setattr(control_strip, "_held", {})
+    monkeypatch.setattr(control_strip, "_drawn", {}, raising=False)
     w = type("World", (), {})()
     w.client, w.jobs, w.retries = nmas_app.app.test_client(), [], []
 
@@ -330,3 +331,52 @@ def test_the_switchs_contract_says_a_moved_line_is_taken_never_refused():
         flat = " ".join(words.split())
         assert "refused, nothing turned on, when they moved" not in flat, flat[:200]
         assert "the problems open at the press" in flat, flat[:200]
+
+
+# ── C3911: a moved line's batch is the problems open at the press, and says so ─────────────
+
+def test_a_moved_line_s_batch_records_the_move_and_what_its_line_showed(world):
+    """The press at the old line's hash takes both problems (C3909), and its record says the
+    line had moved, from which hash, and which incident that line showed its person."""
+    first = would_heal()
+    action, on, shown = drawn(world)
+    would_heal(device="edge-c")
+    code, body = press(world, action, on, shown)
+    assert code == 200, body
+    (row,) = batch_rows()
+    assert row["moved"] is True and row["moved_from"] == shown, row
+    assert row["seen"] == [first], row
+
+
+def test_a_moved_line_this_process_did_not_draw_shows_nothing_known(world, monkeypatch):
+    from modules import control_strip
+
+    would_heal()
+    action, on, shown = drawn(world)
+    would_heal(device="edge-c")
+    monkeypatch.setattr(control_strip, "_drawn", {}, raising=False)  # drawn by another worker
+    code, body = press(world, action, on, shown)
+    assert code == 200, body
+    (row,) = batch_rows()
+    assert row["moved"] is True and row["seen"] is None, row
+
+
+def test_a_press_on_its_own_line_records_no_move(world):
+    would_heal()
+    action, on, shown = drawn(world)
+    code, body = press(world, action, on, shown)
+    assert code == 200, body
+    (row,) = batch_rows()
+    assert "moved" not in row and "seen" not in row, row
+
+
+@pytest.mark.parametrize("batch, incident, shown", [
+    ({"id": "b"}, "i-1", True),                                   # pressed on its own line
+    ({"id": "b", "moved": True, "seen": ["i-1"]}, "i-1", True),   # the moved line listed it
+    ({"id": "b", "moved": True, "seen": ["i-1"]}, "i-2", False),  # opened after it was drawn
+    ({"id": "b", "moved": True, "seen": None}, "i-1", False),     # that line is not known
+])
+def test_a_moved_line_s_person_was_shown_only_what_it_listed(batch, incident, shown):
+    from modules.heal import batch as B
+
+    assert B.shown_to_its_approver(batch, incident) is shown

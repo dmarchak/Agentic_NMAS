@@ -111,6 +111,11 @@ class TestTheScanSees:
         ('<p>until <time class="clock" datetime="2026-11-12T02:33:45Z" data-clock '
          'title="2026-11-12 02:33:45 UTC">08:03 IST</time> UTC) or 600 passes</p>',
          "08:03 IST UTC", "p"),
+        # A picker's UTC declared on anything but its own `<output>` declares nothing (C3551).
+        ('<span data-utc-of="heal-until-local">2026-11-18 11:49:00 UTC</span>',
+         "2026-11-18 11:49:00 UTC", "span"),
+        ('<output for="heal-until-local" data-utc-of="other">2026-11-18 11:49:00 UTC</output>',
+         "2026-11-18 11:49:00 UTC", "output"),
     ])
     def test_a_utc_time_is_found(self, page, time, where):
         got = scan(page)
@@ -129,6 +134,10 @@ class TestTheScanSees:
         '<input value="2026-11-12T02:33:45Z">',
         # An SVG element's <title> is its hover.
         '<svg><g><title>switch s1, read 2026-11-12T02:33:45Z</title><circle r="3"/></g></svg>',
+        # A picker's UTC beside it, on its own `<output>` (C3551: the operator's rule for Auto
+        # until, "a date-time picker in local time, showing the UTC beside it").
+        '<output for="heal-until-local" data-utc-of="heal-until-local">2026-11-18 11:49:00 UTC'
+        "</output>",
     ])
     def test_what_a_person_does_not_read_as_a_utc_time_is_left(self, page):
         assert scan(page) == []

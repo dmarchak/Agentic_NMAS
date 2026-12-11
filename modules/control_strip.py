@@ -77,6 +77,35 @@ def hold(kind: str, key: str, value):
     return value
 
 
+#: The Self-healing switch's lines this process drew, by network and hash (C3911): the
+#: incidents each listed, so a press whose line has moved since names which open problems its
+#: person was shown. The newest `DRAWN_KEPT`, kept apart from `_held`, which an announcement
+#: forgets.
+DRAWN_KEPT = 64
+_drawn = {}
+
+
+def _remember_line(network: str, p: dict) -> dict:
+    """Keep what the switch's line *p* listed, by its hash; returns *p*."""
+    if (p or {}).get("state") == "ok" and p.get("hash"):
+        listed = tuple(sorted({i["incident"] for i in p.get("items") or []}
+                              | {s["incident"] for s in p.get("scripts") or []}))
+        with _held_lock:
+            _drawn.pop((network, p["hash"]), None)
+            _drawn[(network, p["hash"])] = listed
+            while len(_drawn) > DRAWN_KEPT:
+                _drawn.pop(next(iter(_drawn)))
+    return p
+
+
+def shown_line(network: str, digest: str):
+    """The incidents the switch's line with hash *digest* listed on *network*, as this process
+    drew it, or None when this process did not draw it (or no longer keeps it)."""
+    with _held_lock:
+        got = _drawn.get((network, digest or ""))
+    return None if got is None else list(got)
+
+
 def held(kind: str, key: str):
     """What *kind*'s screen last drew for *key*, while nothing was announced or declared since
     and within `HELD_S`, or None."""
@@ -239,8 +268,8 @@ def switch_preview(network: str) -> dict:
     the switch's press is bound to; *on* False when there is nothing open to fix."""
     from modules.heal import batch
 
-    return hold("switch", network,
-                batch.preview(network, script_items=batch_script_items(network), switch=True))
+    return hold("switch", network, _remember_line(network,
+                batch.preview(network, script_items=batch_script_items(network), switch=True)))
 
 
 def switch_on(network: str, shown: str, *, actor: str, verified: str, ident) -> dict:
@@ -280,7 +309,8 @@ def switch_on(network: str, shown: str, *, actor: str, verified: str, ident) -> 
         return {"job": None, "ai": {}, "preview": drawn, "words": got["words"]}
     t1 = _time.monotonic()
     got = batch.press(network, shown, actor=actor, verified=verified, ident=ident,
-                      switch=True, held=drawn)
+                      switch=True, held=drawn,
+                      seen=None if drawn.get("hash") == shown else shown_line(network, shown))
     # What it listed is the batch's now: a later press is checked against a line drawn again.
     hold("switch", network, None)
     # The overnight speed pass (2026-11-17, C3907): the press's decision timed, at the level
