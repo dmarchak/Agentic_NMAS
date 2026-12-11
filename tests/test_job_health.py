@@ -653,6 +653,22 @@ class TestTheRunningVersion:
                                         "service running 9999999999")
         assert "sudo systemctl restart flask-app.service" in row["detail"]
 
+    def test_on_a_laptop_kit_the_remedy_is_the_kits_own_restart(self, monkeypatch):
+        """C2521: a laptop kit has no flask-app.service; its mixed version names the kit's own
+        restart and no host command."""
+        from modules import installation_kind, job_health
+        monkeypatch.setattr(installation_kind, "is_laptop_kit", lambda: True)
+        row = job_health.version_rows(loaded="9" * 40, checkout="4" * 40)[0]
+        assert row["state"] == "mixed_version"
+        assert row["detail"].startswith("MIXED VERSION: checkout at 4444444444, "
+                                        "Mercury running 9999999999")
+        assert "flask-app.service" not in row["action"]["label"]
+        assert "command" not in row["action"] and "systemctl" not in row["detail"]
+        assert "this laptop kit's Mercury" in row["detail"]
+        monkeypatch.setattr(installation_kind, "is_laptop_kit", lambda: False)
+        host = job_health.version_rows(loaded="9" * 40, checkout="4" * 40)[0]
+        assert host["action"]["command"] == "sudo systemctl restart flask-app.service"
+
     def test_unknown_is_not_ok(self):
         from modules import job_health
         row = job_health.version_rows(loaded="", checkout="4" * 40)[0]

@@ -1380,6 +1380,33 @@ class TestTheKitWithAnExternalNetBox:
         assert any(ln.startswith("docker compose") and ln.endswith(" up -d")
                    for ln in calls.splitlines()), calls
 
+    def test_a_start_whose_stack_fails_takes_the_exception_off_again(self, kit, tmp_path):
+        """C3060: Compose failing after the guard and the identity exception were on (a port
+        held, an image not pulled) left the exception on until its timer; the start now undoes
+        itself with the kit's stop: the exception off, its timer stopped, the guard removed,
+        and Mercury never started."""
+        docker = tmp_path / "bin" / "docker"
+        docker.write_text('#!/bin/sh\necho "docker $*" >> "$KIT_CALLS"\n'
+                          'case "$*" in *"up -d"*) exit 1 ;; *version*) echo 27.0.0 ;; '
+                          '*"container inspect"*) exit 1 ;; esac\nexit 0\n')
+        r, calls = kit("start", "")
+        assert r.returncode == 1, r.stdout + r.stderr
+        assert ("kit: the start failed and was undone: Compose could not bring NetBox and "
+                "Prometheus up") in r.stderr, r.stderr
+        lines = calls.splitlines()
+        up = next(i for i, ln in enumerate(lines) if ln.endswith(" up -d"))
+        after = lines[up + 1:]
+        assert "systemctl --user stop nmas-sdn-kit-expiry.timer" in after, calls
+        assert any(ln.startswith("sudo nft delete table inet lab9guard") for ln in after), calls
+        assert not any(ln.startswith("systemd-run") and "app.py" in ln for ln in lines), calls
+        home = tmp_path / "kit"
+        assert not (home / "run" / "exception-until").exists()
+        # The exception is the gates' identity requirements off (kit_settings.py
+        # `exception_on`); off again, every one the start opened is required once more.
+        settings = json.loads((home / "data" / "user_settings.json").read_text())
+        gates = {k: v for k, v in settings.items() if k.startswith("require_identity_for_")}
+        assert gates and all(v is True for v in gates.values()), settings
+
     def test_stop_and_status_leave_the_local_stack_alone(self, kit):
         r, calls = kit("stop", DECLARED)
         assert r.returncode == 0, r.stdout + r.stderr

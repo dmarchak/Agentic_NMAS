@@ -2483,9 +2483,10 @@ _ALERT_HISTORY_ARGS = ("q", "rule", "device", "range", "show")
 
 
 def _alert_history_ctx() -> dict:
-    from modules import alert_history
+    from modules import alert_backfill, alert_history
 
-    return {"h": alert_history.tab({k: request.args.get(k, "") for k in _ALERT_HISTORY_ARGS})}
+    return {"h": alert_history.tab({k: request.args.get(k, "") for k in _ALERT_HISTORY_ARGS}),
+            "bf": alert_backfill.summary(request.args.get("job", ""))}
 
 
 @bp.route("/monitoring/alerts/history", methods=["GET"])
@@ -2499,6 +2500,32 @@ def monitoring_alerts_history():
 def monitoring_alerts_history_list():
     """The history alone, re-fetched when the alerts reader announces."""
     return _strict(render_template("v2/_alert_history.html", **_alert_history_ctx()))
+
+
+@bp.route("/monitoring/alerts/history/backfill", methods=["GET"])
+def monitoring_alerts_history_backfill():
+    """Whether Grafana's past was read in, alone: re-read at each step of a running read and
+    when the alerts announce (modules/alert_backfill.summary). Writes nothing."""
+    from modules import alert_backfill
+
+    return _strict(render_template("v2/_alert_backfill.html",
+                                   bf=alert_backfill.summary(request.args.get("job", ""))))
+
+
+@bp.route("/monitoring/alerts/history/backfill/start", methods=["POST"])
+def monitoring_alerts_history_backfill_start():
+    """Read Grafana's past in (C4274): the backfill as a job the person who pressed it started
+    (modules/alert_backfill.start), the part drawn running at once. A read already running is
+    refused, naming who started it."""
+    from modules import alert_backfill, identity
+
+    try:
+        job = alert_backfill.start(identity.request_actor())
+    except RuntimeError as exc:
+        return _strict(f'<p class="refusal" id="ah-backfill">Couldn\'t start: {escape(str(exc))}; '
+                       'nothing new was started.</p>', 409)
+    return _strict(render_template("v2/_alert_backfill.html",
+                                   bf=alert_backfill.summary(job)))
 
 
 @bp.route("/monitoring/alerts/history/<episode_id>/evidence", methods=["POST"])

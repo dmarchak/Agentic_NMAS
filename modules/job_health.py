@@ -1442,6 +1442,18 @@ def version_rows(loaded=None, checkout=None) -> list:
                             "the checkout's HEAD could not be read")
                            + " -- not the same as ok"}]
     if loaded != checkout:
+        from modules import installation_kind
+        if installation_kind.is_laptop_kit():
+            # C2521: a laptop kit runs Mercury as its own user unit, with no flask-app.service
+            # to restart, so its remedy names the kit's own restart (stop, then start).
+            return [{"unit": "running-version", "what": what, "state": "mixed_version",
+                     "max_age_minutes": 0,
+                     "action": {"label": "Restart this laptop kit's Mercury (its stop, then "
+                                         "its start) so it runs the checkout's commit (a "
+                                         "person's step)"},
+                     "detail": (f"MIXED VERSION: checkout at {checkout[:10]}, Mercury running "
+                                f"{loaded[:10]}. Restart this laptop kit's Mercury: its stop, "
+                                "then its start; a laptop kit has no flask-app.service.")}]
         return [{"unit": "running-version", "what": what, "state": "mixed_version",
                  "max_age_minutes": 0,
                  "action": {"label": "Restart the service so it runs the checkout's commit "

@@ -1070,14 +1070,25 @@ def record_confirm(network: str, incident_id: str, result: dict, *, fixed: dict 
     """C3876: what the confirmation found (its *field*: ``{"state", "words", "by",
     "decision", "at"}``) and, for a closed incident at intent, its proof (``fixed``, kept only
     where none is). The incident's state, ``closed_at`` and ``closed_why`` are never changed
-    here: no reopen."""
+    here: no reopen.
+
+    C3888: a confirmation taken by `claim_confirm` (its record ``reading``) keeps when it was
+    taken (``started_at``, ``started_epoch``) and its seconds (``took_s``) beside its end, so
+    `act.CONFIRM_BOUND_S` can be set from a real confirmation's time; one recorded with no
+    claim keeps neither."""
     now = time.time() if now is None else float(now)
     if field not in CONFIRM_FIELDS:
         raise Refused(f"a confirmation is kept as {' or '.join(CONFIRM_FIELDS)}, not {field!r}")
 
     def change(doc):
         inc = _find(doc, incident_id)
-        inc[field] = dict(result or {}, at=_iso(now), epoch=now)
+        taken = inc.get(field) or {}
+        began = {}
+        if taken.get("state") == "reading" and taken.get("epoch") is not None:
+            start = float(taken["epoch"])
+            began = {"started_at": _iso(start), "started_epoch": start,
+                     "took_s": round(max(0.0, now - start), 1)}
+        inc[field] = dict(result or {}, at=_iso(now), epoch=now, **began)
         if fixed and inc.get("state") == "closed" and not inc.get("fixed"):
             inc["fixed"] = dict(fixed)
         return inc

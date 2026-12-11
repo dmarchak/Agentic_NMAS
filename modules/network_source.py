@@ -58,6 +58,10 @@ def _local_lists(exclude: str = "") -> list:
 #: field is the inventory adapter's (`netbox_source.adapt_devices`, and `credentials` from a
 #: rehydrate). A field not named here is drawn as itself, with no fix said.
 FIELD_WORDS = {
+    # C2564: the inventory reads the OOB IP, else the primary IP of either family
+    # (`inventory.management.address_of`); "primary_ip4" stays for an inventory kept before it.
+    "management_ip": ("no management address (no OOB IP and no primary IP, IPv4 or IPv6)",
+                      "set the device's OOB IP or a primary IP in NetBox"),
     "primary_ip4": ("no primary IPv4 address", "set one on the device in NetBox"),
     "platform": ("a platform Mercury does not map",
                  "map it under Settings › Installation › Platforms and roles"),

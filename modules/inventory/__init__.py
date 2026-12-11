@@ -41,8 +41,9 @@ _METADATA_KEYS = ("_source", "_netbox_id", "_cred_source", "_platform", "_site",
                   # C2607: the "no login" state's words; C2606: the observe-only mark and
                   # where NetBox set it (modules/inventory/management.py).
                   "_login", "_management", "_management_from", "_management_problem",
-                  # C2625: the device's other management addresses, never sent.
-                  "_ip6", "_oob_ip",
+                  # C2625: the device's management addresses beside `ip`, never sent (C2564:
+                  # `_ip4` too, since `ip` may be its OOB IP or IPv6).
+                  "_ip4", "_ip6", "_oob_ip",
                   # C2984: NetBox's names for the platform and the site, for a picker.
                   "_platform_name", "_site_name")
 

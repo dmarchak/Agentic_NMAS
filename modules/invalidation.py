@@ -239,6 +239,8 @@ ANNOUNCERS = {
     "persist-read": ("persist_read",),         # modules/nsot/persist_op.py: the preview read's end
     # modules/nsot/template_coverage.py: a coverage check's end (Templates › Coverage).
     "template-coverage": ("templates",),
+    # modules/alert_backfill.py (C4274): Read Grafana's past in's end (the alert history).
+    "alert-backfill": ("alerts",),
     "path-trace": ("path_trace",),             # modules/path_trace.py: a level read, and its end
     # routes/adopt_v2.py: an adoption's end (the inventory row, its first golden, NetBox).
     "adopt": ("inventory", "goldens", "netbox", "remote"),
@@ -764,6 +766,11 @@ DECLARED = {
     "v2.monitoring_alert_explain": ("ai_calls",),
     "v2.monitoring_alert_history_evidence": ("alerts",),
     "v2.monitoring_alert_pack_rebuild": ("alerts",),
+    "v2.monitoring_alerts_history_backfill_start": Nothing("starts Read Grafana's past in as a "
+                                                           "job and answers at once; the job "
+                                                           "records the transitions and "
+                                                           "ANNOUNCES alerts when it ends "
+                                                           "(ANNOUNCERS alert-backfill)"),
     "assistant_v2.ask": ("ai_calls", "reads", "assistant"),   # P7: recorded AI calls (or none: a gap), the reads they asked for, the person's turn started
     "assistant_v2.stop": ("assistant",),        # the chat: Stop on the person's own turn
     "assistant_v2.new": ("assistant",),         # the chat: New conversation (the old one kept)

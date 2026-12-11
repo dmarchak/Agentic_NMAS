@@ -381,11 +381,13 @@ class TestNoLoginIsAState:
         assert "No session was opened" in str(e.value)
 
     def test_no_platform_and_no_primary_ipv4_stay_named_skips(self, lab):
+        # C2564: a device is skipped for its address only with none of any kind (no OOB IP and
+        # no primary IP of either family); one with a primary IPv6 alone loads on it.
         raws = lab_records()
-        raws[0]["primary_ip4"] = None
+        raws[0].update(primary_ip4=None, primary_ip6=None, oob_ip=None)
         raws[1]["platform"] = None
         devices, skipped, _w = adapt(raws)
-        assert {s["name"]: s["field"] for s in skipped} == {"router": "primary_ip4",
+        assert {s["name"]: s["field"] for s in skipped} == {"router": "management_ip",
                                                             "mgmt-sw": "platform"}
         assert "router" not in devices and "mgmt-sw" not in devices
 

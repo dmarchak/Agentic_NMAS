@@ -1,0 +1,31 @@
+{%- from "v2/_macros.html" import icon, stamp, how -%}
+{#- Monitoring › Alerts › History: whether Grafana's past was read in, per alert configuration,
+    and Read Grafana's past in while one was not (C4274; modules/alert_backfill.summary). The
+    press starts a job, busy on itself until the job answers; while it runs this part says its
+    latest line and redraws at each step, and the whole history redraws when it ends
+    (`alerts`). Reaches no device; reads only Grafana's annotations. -#}
+<div class="ah-backfill" id="ah-backfill" hx-get="{{ url_for('v2.monitoring_alerts_history_backfill', job=bf.opened.job if bf.opened else none) }}" hx-trigger="nmas:alerts from:body{% if bf.running %}, nmas:device_progress from:body{% endif %}" hx-swap="outerHTML"{% if bf.running %} aria-busy="true"{% endif %}>
+  {%- if bf.running %}
+  <p class="op-wait">Reading Grafana's past in{% if bf.running.actor %} for {{ bf.running.actor | people }}{% endif %}{% if bf.rows | length > 1 and bf.running.store %} ({{ bf.running.store }}){% endif %}: {{ bf.running.line }}. History fills in when it ends; nothing reaches a device.</p>
+  {%- else %}
+  {%- if bf.opened and bf.opened.state != 'running' and not (bf.opened.payload or {}).ok %}
+  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Reading Grafana's past in stopped:</strong> {{ (bf.opened.payload or {}).error or bf.opened.error or 'it ended without an answer' }}.</p></div>
+  {%- endif %}
+  {%- if bf.record.state == 'unreadable' %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Whether Grafana's past was read in cannot be told:</strong> {{ bf.record.error | capital }}. Nothing is offered until it can be read, so a run is never recorded over it.</p></div>
+  {%- elif bf.listed %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Couldn't load:</strong> {{ bf.listed | capital }}.</p></div>
+  {%- endif %}
+  {%- for r in bf.rows %}
+  <p class="limits">Grafana's past{% if bf.rows | length > 1 %} ({{ r.store }}){% endif %}:
+    {%- if r.state == 'never' %} not read in yet: the history holds what the alerts reader has seen since it started.
+    {%- elif r.state == 'done' %} read in {{ stamp(r.at) }}{% if r.actor %} for {{ r.actor | people }}{% endif %}: {{ r.last }}.
+    {%- else %} the last read in, {{ stamp(r.at) }}{% if r.actor %} for {{ r.actor | people }}{% endif %}, stopped: {{ r.last }}.{% endif %}</p>
+  {%- endfor %}
+  {%- if bf.offer %}
+  <form method="post" action="{{ url_for('v2.monitoring_alerts_history_backfill_start') }}" hx-post="{{ url_for('v2.monitoring_alerts_history_backfill_start') }}" hx-target="#ah-backfill" hx-swap="outerHTML">
+    <span class="op-act"><button type="submit" class="btn btn-small" data-op="alert-history" hx-disabled-elt="this"{{ gate('configure') }} title="Reads Grafana's alert state history a day at a time back to the oldest it holds and records each transition once; reaches no device"><span class="op-idle">Read Grafana's past in</span><span class="op-busy">Starting the read…</span></button>{{ how('alert-history', 'backfill', compact=True, op="reading Grafana's past in") }}</span>
+  </form>
+  {%- endif %}
+  {%- endif %}
+</div>

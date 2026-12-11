@@ -1,6 +1,7 @@
 """The alert history (modules/alert_history.py; the operator's order of 2026-10-26): every
 transition of every Grafana alert, timed by Grafana, recorded once by the alerts reader and by
-`scripts/nmas-alert-backfill`, grouped into episodes for Monitoring › Alerts › History, and moved
+the backfill (`modules/alert_backfill.py`: History's Read Grafana's past in, and
+`scripts/nmas-alert-backfill`), grouped into episodes for Monitoring › Alerts › History, and moved
 to the data lake past its network's retention.
 
 The captures (tests/fixtures/grafana/alert_history/, read-only on the host 2026-10-26 19:22
@@ -230,6 +231,13 @@ class TestRecordedOnce:
 # ---------------------------------------------------------------------------- the backfill
 
 def _script():
+    """The walk, where it lives since C4274: `modules/alert_backfill.py` (the host's script and
+    History's job both run its `main`)."""
+    from modules import alert_backfill
+    return alert_backfill
+
+
+def _the_script_file():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         "scripts", "nmas-alert-backfill")
     loader = importlib.machinery.SourceFileLoader("nmas_alert_backfill", path)
@@ -371,6 +379,125 @@ class TestTheBackfill:
                 return {"ok": False, "error": "HTTP 500"}
         code, out, _c = self._run([], client=Down())
         assert code == 1 and "HTTP 500" in out[-1] and "api/annotations from" in out[-1]
+
+    def test_the_host_script_runs_the_modules_walk(self):
+        """C4274: two entry points, one code path: the script is the module's `main`."""
+        from modules import alert_backfill
+        assert _the_script_file().main is alert_backfill.main
+
+    def test_a_network_that_declared_grafana_not_applicable_is_refused_in_words(
+            self, store, monkeypatch):
+        """It said so by SystemExit, which ends a job's thread without its end (C4274)."""
+        from modules import integration_groups as IG
+        monkeypatch.setattr(IG, "combined_id", lambda groups, name: None)
+        code, out, _c = self._run([], "--network", "Elsewhere")
+        assert code == 2 and out == ["nmas-alert-backfill: REFUSED: Elsewhere declared Grafana "
+                                     "not applicable; nothing to read"], out
+
+
+class TestReadGrafanasPastIn:
+    """C4274: the backfill as a job a person starts from Monitoring › Alerts › History, its
+    run recorded per alert configuration, and the part that says whether it ran."""
+
+    @pytest.fixture
+    def job(self, store, monkeypatch):
+        from modules import integration_groups as IG
+        from modules.integrations import grafana
+        rows = load("annotations_firing") + load("annotations_72h")
+        world = {"grafana": Grafana(rows)}
+        monkeypatch.setattr("modules.config.DATA_DIR", str(store))
+        # One alert configuration, Default's (its store the reader's own name, `STORE`).
+        monkeypatch.setattr(IG, "groups",
+                            lambda groups_: [{"id": IG.DEFAULT_GROUP, "lists": ["Default"],
+                                              "list": "Default"}])
+        monkeypatch.setattr(grafana, "GrafanaIntegration",
+                            lambda list_name="": world["grafana"])
+        return world
+
+    @staticmethod
+    def _run(actor="person@example.com"):
+        from modules import alert_backfill as B
+        from modules.nsot import capture_job
+        jid = B.start(actor)
+        assert capture_job.wait(jid, 30), "the job ended inside its bound"
+        return capture_job.get(jid)
+
+    def test_a_run_records_every_transition_and_who_started_it(self, job, store):
+        from modules import alert_backfill as B
+        before = B.summary()
+        assert [r["state"] for r in before["rows"]] == ["never"] and before["offer"] is True
+        got = self._run()
+        assert got["state"] == "done" and got["payload"]["ok"] is True, got
+        assert len(_rows()) == 121
+        kept = B.runs()["rows"][STORE]
+        assert kept["actor"] == "person@example.com" and kept["code"] == 0
+        assert kept["lines"][0].startswith("estimate: ") and len(kept["lines"]) == B.KEEP_LINES
+        assert kept["lines"][-1] == "recorded 121, already held 0"
+        assert os.stat(store / B.RUNS_FILE).st_mode & 0o777 == 0o600
+        after = B.summary()
+        assert [(r["state"], r["last"]) for r in after["rows"]] == [
+            ("done", "recorded 121, already held 0")]
+        assert after["offer"] is False, "read in: nothing is offered again"
+
+    def test_a_run_that_stops_is_recorded_failed_and_offered_again(self, job):
+        from modules import alert_backfill as B
+
+        class Down:
+            timeout = 5.0
+
+            def _get(self, path):
+                return {"ok": False, "error": "HTTP 500"}
+        job["grafana"] = Down()
+        got = self._run()
+        assert got["state"] == "done" and got["payload"]["ok"] is False
+        assert f"{STORE}: nmas-alert-backfill: STOPPED: " in got["payload"]["error"]
+        assert "HTTP 500" in got["payload"]["error"]
+        row = B.summary()["rows"][0]
+        assert row["state"] == "failed" and "HTTP 500" in row["last"]
+        assert B.summary()["offer"] is True
+
+    def test_a_walk_that_raises_ends_its_job_failed_never_running(self, job, monkeypatch):
+        from modules import alert_backfill as B
+
+        def broken(argv=None, **kw):
+            raise SystemExit(2)                      # argparse's refusal is a SystemExit
+        monkeypatch.setattr(B, "main", broken)
+        got = self._run()
+        assert got["state"] == "done" and got["payload"]["ok"] is False
+        assert B.runs()["rows"][STORE]["code"] == 1
+
+    def test_a_second_press_while_one_runs_is_refused_naming_who(self, job, monkeypatch):
+        from modules import alert_backfill as B
+        from modules.nsot import capture_job
+        monkeypatch.setattr(capture_job, "card_jobs", lambda now=None: [
+            {"job": "a" * 32, "kind": B.KIND, "state": "running", "actor": "ann@example.com"}])
+        with pytest.raises(RuntimeError, match="a backfill ann@example.com started is still "
+                                               "running"):
+            B.start("bob@example.com")
+        assert B.summary()["offer"] is False and B.runs()["state"] == "absent"
+
+    def test_an_unreadable_record_is_said_and_never_written_over(self, job, store):
+        from modules import alert_backfill as B
+        (store / B.RUNS_FILE).write_text("{not json")
+        got = B.summary()
+        assert got["record"]["state"] == "unreadable" and got["offer"] is False
+        self._run()
+        assert (store / B.RUNS_FILE).read_text() == "{not json"
+
+    def test_its_end_announces_the_alerts_the_history_redraws_on(self):
+        from modules import alert_backfill as B
+        from modules import invalidation
+        assert invalidation.ANNOUNCERS[B.ANNOUNCER] == ("alerts",)
+
+    def test_each_configuration_is_read_once_with_the_network_whose_client_reads_it(
+            self, monkeypatch):
+        from modules import alert_backfill as B
+        from modules import integration_groups as IG
+        monkeypatch.setattr(IG, "groups", lambda groups: [
+            {"id": IG.DEFAULT_GROUP, "lists": ["Default", "Lab"], "list": "Default"},
+            {"id": "g2", "lists": ["Site B"], "list": "Site B"}])
+        assert B.configurations() == [(G.READER.name, ""),
+                                      (IG.store_name(G.READER.name, "g2"), "Site B")]
 
 
 # ---------------------------------------------------------------------------- episodes

@@ -80,8 +80,8 @@ every transition each read shows into Mercury's alert history
 (`modules/alert_history.py`), and the value carries the normal instances
 whose state began within the last hour (`recently_normal`), each a resolve
 timed by Grafana. Grafana's own past (its alert annotations; this Grafana's
-`api/v1/rules/history` answered HTTP 500 on 2026-10-26) is read once by
-`scripts/nmas-alert-backfill`.
+`api/v1/rules/history` answered HTTP 500 on 2026-10-26) is read once by the backfill,
+`modules/alert_backfill.py` (History's Read Grafana's past in).
 
 **A change to a rule made in Grafana is recorded** (C1886; the operator, 2026-10-27). The
 value keeps each rule's definition as the ruler holds it (`rule_definitions`: its version,

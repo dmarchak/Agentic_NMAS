@@ -110,8 +110,9 @@ and compare parsed objects wherever a device's own text is involved.
    nothing refuses it earlier.
 4. **NetBox never makes the management address `primary_ip6`.**
    `netbox_client.py:2433,2656,2694` (and tier 3 builds `ip/32` for a v6
-   address). `inventory/netbox_source.py:130` reads `primary_ip4` only, so
-   an IPv6-only device in a NetBox-sourced list is skipped. The NetBox tab
+   address). The NetBox-sourced inventory read `primary_ip4` only, skipping
+   an IPv6-only device, until C2564 (2026-12-11): it reads the OOB IP, then
+   the primary IP of either family (`inventory.management.address_of`). The NetBox tab
    draws "Primary IPv4" only (`device_netbox.py:109`, `_netbox.html:28`).
 5. **Deploy's diff treats `ipv6 address` as one setting.** IOS adds a new
    IPv6 address beside the old one. `deploy.py:781` gives every
@@ -173,7 +174,7 @@ CHECKED).
 | Path trace | 7 / 0 / 1 | All of it | `show ipv6 cef <dest>` (or `show ipv6 route`), a parser for its next-hop lines, link-local next hops attributed through the interface, and `owners` and `destinations` keeping IPv6 |
 | Rotation | 1 / 1 / 10 | The yang-push consumer's dotted-quad `HOST` regex (a retired consumer) | `ip_address` over the quoted value |
 | DHCP | 7 / 0 / 36 | Text comparisons in reservations. `span()` refuses prefix-form pools. The one-off Kea host-step tools need dhcp4 to answer. `bootstrap`'s `ip address dhcp` has no IPv6 form | Compare parsed addresses. `span()` takes prefixes. The tools treat a missing family as absent, not as an error. `ipv6 address dhcp` |
-| NetBox | 7 / 0 / 23 | `primary_ip6` is never the management address. The inventory reads `primary_ip4` only. The tab draws IPv4 only. `ipv6 route` is never read. The device-content parsers that are still called are fine (three dead parsers are IPv4 only) | One resolver: the management address of either family becomes `primary_ip4` or `primary_ip6`. Read either in `netbox_source`. Draw both. Parse `ipv6 route` |
+| NetBox | 6 / 0 / 24 | `primary_ip6` is never the management address. The inventory reads either family since C2564 (2026-12-11). The tab draws IPv4 only. `ipv6 route` is never read. The device-content parsers that are still called are fine (three dead parsers are IPv4 only) | One resolver: the management address of either family becomes `primary_ip4` or `primary_ip6`. Read either in `netbox_source`. Draw both. Parse `ipv6 route` |
 | Topology | 2 / 1 / 13 | The CDP and LLDP IPv6 neighbour address is lost, and nothing reads it today. The cbgpPeer2 label form is UNKNOWN | The regexes take IPv6. One IPv6 peer's label read (M6-7) |
 | Other (host, scripts, reads) | 11 / 2 / 56 | The trusted-peer comparison by text (`identity.py:287`). The bind default `0.0.0.0` and the printed URL. The `reads.py` common commands are IPv4 only. The hand-run responder's `--listen`. MinIO and Loki host-step bracket handling. Two lab probes. The retired Oxidized helper | Compare the trusted peer by `ip_address`, and unmap `::ffff:`. Offer IPv6 reads. The shared host:port helper |
 
@@ -494,12 +495,12 @@ verdict was CHECKED in process or READ from the code.
 | `templates/v2/_dhcp_subnet.html:63` | `<template>` | M | works | READ | The subnet card already explains DHCPv6 has no gateway option and the route comes from RAs: the page is family-aware. |
 | `templates/v2/_dhcp_view.html:107` | `<template>` | M | works | READ | Leases draw a DUID and IAID for IPv6 leases (C681): family-aware. A delegated prefix (IA_PD) is drawn and found as `<address>/<prefix_len>`, and Release lease… names it so (C2090, tests/test_dhcp_delegated_prefix.py); it read as one address before. |
 
-#### netbox (30 sites: 7 break, 0 unknown, 23 work)
+#### netbox (30 sites: 6 break, 0 unknown, 24 work)
 
 | Site | Function | Plane | Verdict | How | Why |
 |---|---|---|---|---|---|
 | `modules/device_netbox.py:109` | `for_device` | M | BREAKS | READ | The record carries primary_ip4 only and templates/v2/_netbox.html draws "Primary IPv4", so a v6-only device's NetBox tab shows "—" though primary_ip6 is set. |
-| `modules/inventory/netbox_source.py:130` | `adapt_devices` | M | BREAKS | CHECKED | mgmt_ip = primary_ip4 only; a device with only primary_ip6 is skipped "no primary IPv4 address set in NetBox" (_address_only's split("/") itself handles v6). |
+| `modules/inventory/netbox_source.py:130` | `adapt_devices` | M | works | CHECKED | Fixed by C2564 (2026-12-11): mgmt_ip is the one reader's (`inventory.management.address_of`), the OOB IP, else the primary IPv4, else the primary IPv6; it was primary_ip4 only, so a device with only primary_ip6 was skipped. |
 | `modules/netbox_client.py:2433` | `_upsert_device` | M | BREAKS | READ | (MISSED BY SCAN) The exact-match tier `intf["cidr"].split("/")[0] == ip` runs only for the IPv4 cidr; the IPv6 loop never compares to ip, so a v6 management address is never chosen by match. |
 | `modules/netbox_client.py:2656` | `_upsert_device` | M | BREAKS | READ | Fallbacks set only primary_ip4: tier 1 finds the v6 object by address=ip and PATCHes it as primary_ip4 (NetBox refuses the family); tier 3 builds f"{ip}/32" for a v6 address (wrong length) and also targets primary_ip4. |
 | `modules/netbox_client.py:2694` | `_upsert_device` | M | BREAKS | READ | primary_ip6 = loopback_ipv6_id or first_ipv6_id, never the management (SSH) address; the comment states "this app doesn't manage over IPv6". |

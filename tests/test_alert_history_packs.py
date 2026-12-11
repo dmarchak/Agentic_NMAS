@@ -245,6 +245,44 @@ class TestTheHistoryTab:
                      headers={"HX-Request": "true"})
         assert bad.status_code == 404 and EP.read()["state"] == "absent"
 
+    def test_read_grafanas_past_in_is_offered_started_and_said(self, history, monkeypatch):
+        """C4274: History names no host script; while Grafana's past was not read in it offers
+        Read Grafana's past in, a job the press starts, and says when and for whom it ran and
+        its last line."""
+        from modules import alert_backfill as B
+        from modules.integrations import grafana
+        from modules.nsot import capture_job
+        from tests.test_alert_history import Grafana
+        monkeypatch.setattr(B, "configurations", lambda: [("grafana-alerts", "")])
+        monkeypatch.setattr(grafana, "GrafanaIntegration",
+                            lambda list_name="": Grafana(load("annotations_firing")))
+        c = history["client"]
+        html = unescape(c.get("/v2/monitoring/alerts/history").get_data(as_text=True))
+        assert "scripts/nmas-alert-backfill" not in html
+        assert "Grafana's past: not read in yet" in html and "Read Grafana's past in" in html
+        r = c.post("/v2/monitoring/alerts/history/backfill/start", headers={"HX-Request": "true"})
+        assert r.status_code == 200 and 'id="ah-backfill"' in r.get_data(as_text=True)
+        job = next(j for j in capture_job.card_jobs() if j["kind"] == B.KIND)
+        assert job["actor"] and job["page"] == f"/v2/monitoring/alerts/history?job={job['job']}"
+        assert capture_job.wait(job["job"], 30)
+        done = unescape(c.get(f"/v2/monitoring/alerts/history/backfill?job={job['job']}")
+                        .get_data(as_text=True))
+        assert "Grafana's past: read in" in done and "recorded 0, already held 93" in done, done
+        assert "Read Grafana's past in" not in done, "read in: nothing offered again"
+
+    def test_a_second_read_while_one_runs_is_refused_naming_who(self, history, monkeypatch):
+        from modules import alert_backfill as B
+        from modules.nsot import capture_job
+        monkeypatch.setattr(B, "running", lambda: {"job": "a" * 32, "actor": "ann@example.com",
+                                                   "kind": B.KIND, "state": "running"})
+        monkeypatch.setattr(capture_job, "start",
+                            lambda *a, **k: pytest.fail("a second read was started"))
+        r = history["client"].post("/v2/monitoring/alerts/history/backfill/start",
+                                   headers={"HX-Request": "true"})
+        text = unescape(r.get_data(as_text=True))
+        assert r.status_code == 409 and "Couldn't start: a backfill ann@example.com started " \
+                                        "is still running" in text, text
+
     def test_an_unreadable_history_is_said_never_a_quiet_list(self, history, monkeypatch):
         monkeypatch.setattr(H, "read", lambda: {"state": "unreadable", "rows": [],
                                                 "error": "PermissionError: denied"})

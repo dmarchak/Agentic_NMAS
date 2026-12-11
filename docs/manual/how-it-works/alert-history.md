@@ -29,11 +29,17 @@ backfill below never add a second line for it.
 
 ## Grafana's past {#backfill}
 
-What fired before {{product}} kept history is in Grafana's own state history. The script
-`scripts/nmas-alert-backfill`, run once on the host as the app's user, reads it a day at a time
-back to the oldest Grafana holds, splitting any day that fills a page, and records each
-transition the same way, so running it again adds nothing. A move between two normal states (a
-rule edited) is not a transition and is not kept. `--dry-run` counts without recording.
+What fired before {{product}} kept history is in Grafana's own state history. Under History's
+summary, **Grafana's past** says, for each alert configuration, whether it was read in: not
+yet, when and for whom it was, and its last line (how many transitions it recorded), or where
+it stopped. While one was not read in, **Read Grafana's past in** starts the read as a job: it
+first finds the oldest row Grafana holds and says how many days that is, then reads a day at a
+time back to it, splitting any day that fills a page, and records each transition the same
+way, so reading it again adds nothing. While it runs the part says its latest line and In
+progress lists it; when it ends, History draws what it recorded. A move between two normal
+states (a rule edited) is not a transition and is not kept. It reads only Grafana's
+annotations: no device, Loki or Prometheus, and it builds no evidence pack. A second press
+while a read runs is refused, naming who started it.
 
 ## History {#history}
 

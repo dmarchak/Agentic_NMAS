@@ -1395,6 +1395,36 @@ class TestTheConfirmationTakesNoNetworkLock:
         assert got["state"] == "clean", got
 
 
+class TestAConfirmationKeepsItsSeconds:
+    """C3888: `CONFIRM_BOUND_S` is reasoned until a real confirmation's time is read, and the
+    record replaced its claim whole, so when it was taken was lost. A confirmation taken by
+    `claim_confirm` keeps its start and its seconds beside its end; one with no claim keeps
+    neither (no guessed start)."""
+
+    @pytest.mark.parametrize("field", ["confirmed_closed", "confirm_wanted"])
+    def test_a_taken_confirmation_keeps_when_it_was_taken_and_its_seconds(self, lab, field):
+        from tests.test_heal_decide import I, settle
+        inc = settle(GOLDEN + ROUTE4, device="edge-b")
+        taken = I.claim_confirm("Default", inc["id"], 1000.0, field=field,
+                                due=lambda i, t: True)
+        assert taken[field]["state"] == "reading"
+        I.record_confirm("Default", inc["id"], {"state": "fixed", "by": "mercury"},
+                         now=1312.25, field=field)
+        rec = next(i for i in I.read("Default")["incidents"] if i["id"] == inc["id"])[field]
+        assert rec["state"] == "fixed" and rec["epoch"] == 1312.25
+        assert rec["started_epoch"] == 1000.0 and rec["took_s"] == 312.2, rec
+        assert rec["started_at"] == I._iso(1000.0)
+
+    def test_one_recorded_with_no_claim_keeps_no_start(self, lab):
+        from tests.test_heal_decide import I, settle
+        inc = settle(GOLDEN + ROUTE4, device="edge-b")
+        I.record_confirm("Default", inc["id"], {"state": "unread"}, now=500.0)
+        rec = next(i for i in I.read("Default")["incidents"]
+                   if i["id"] == inc["id"])["confirmed_closed"]
+        assert rec["state"] == "unread"
+        assert not {"started_at", "started_epoch", "took_s"} & set(rec), rec
+
+
 class TestConfirmFirstsCopyKeepsItsWait:
     """C3882 (the second review of C3870, finding 1): confirm-first's not-fixed path writes a
     newer copy of the act's row; a heal refused by a guard that waits (planned work, a busy

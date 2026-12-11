@@ -922,7 +922,11 @@ its tests and its manual page. Boards are counted apart.
 **What can be split out early:**
 - **S1:** a docs-and-dead-code commit.
 - **S2:** it fixes a real break site today, a dedicated-port or IPv6-only device skipped by the
-  NetBox inventory, and gives Lab 9's OpenFlow and Lab 10's bounce one reader.
+  NetBox inventory, and gives Lab 9's OpenFlow and Lab 10's bounce one reader. **Built
+  2026-12-11 (C2564):** `inventory.management.address_of` (the OOB IP, else the primary IP of
+  either family) read by the inventory, and `interface_reason` (lifted from
+  `openflow_values.management_reason`, its behaviour unchanged) read by OpenFlow; decision 1
+  taken as recommended. Left: the bounce's check (0) (6.5), with guard 13c.
 - **S3:** C2548, a B row already, blocking every fresh install's first onboarding.
 
 None of the three needs a new screen except S3's control.

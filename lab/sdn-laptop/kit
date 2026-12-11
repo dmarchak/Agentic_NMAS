@@ -213,6 +213,15 @@ cmd_check() {
   python3 -I "$HERE/kit_check.py" "$DATA"
 }
 
+start_failed() {   # C3060: a start that fails once the guard and the exception are on
+  # Undoes itself with the kit's own stop (the exception off, its timer stopped, the stack and
+  # Mercury stopped by identity, the guard removed), so the laptop is left as the start found
+  # it, never with the identity exception open until its timer.
+  echo "kit: $1; undoing the start (the kit's stop)" >&2
+  cmd_stop || true
+  die "the start failed and was undone: $1"
+}
+
 cmd_start() {
   load
   [ -d "$WT" ] || die "no worktree: kit init <sha> first"
@@ -235,14 +244,15 @@ cmd_start() {
   systemd-run --user --quiet --unit=nmas-sdn-kit-expiry --on-active="${EXCEPTION_HOURS}h" \
     --setenv=KIT_HOME="$KIT_HOME" "$HERE/kit" stop \
     && echo "identity exception: the kit's stop is scheduled at $until (nmas-sdn-kit-expiry.timer)" \
-    || die "the expiry timer could not be scheduled, so the exception is not started"
+    || start_failed "the expiry timer could not be scheduled, so the exception is not kept"
   if external_netbox; then
     # NetBox and Prometheus are one Compose project, so neither is started.
     echo "netbox: KIT_NETBOX_URL is set in $ENV, so the local NetBox stack is not started (Mercury uses that NetBox; the kit's Prometheus, in the same Compose project, is not started either)"
   else
     # NetBox and Prometheus, one Compose project. An image not yet on the laptop (a kit made
     # before the kit ran Prometheus has not pulled it) is pulled here, which needs the Wi-Fi.
-    "${COMPOSE[@]}" up -d
+    "${COMPOSE[@]}" up -d \
+      || start_failed "Compose could not bring NetBox and Prometheus up (above: a port held, or an image that could not be pulled)"
     echo "prometheus: started as $PROM on 127.0.0.1:$PROMETHEUS_PORT (it scrapes nothing: prometheus.yml says why)"
   fi
   # Mercury runs as a transient user unit: detached from this shell (a backgrounded child kept
@@ -253,14 +263,14 @@ cmd_start() {
     --setenv=PYTHONDONTWRITEBYTECODE=1 \
     --property=StandardOutput="append:$RUN/mercury.log" \
     --property=StandardError="append:$RUN/mercury.log" \
-    "$PY" app.py || die "Mercury's unit $UNIT could not be started"
+    "$PY" app.py || start_failed "Mercury's unit $UNIT could not be started"
   systemctl --user show "$UNIT" -p MainPID --value > "$RUN/mercury.pid"
   echo "mercury: started as $UNIT, pid $(cat "$RUN/mercury.pid"), log $RUN/mercury.log"
   # Ready within 100 s: about 2.5x the ~40 s the NMAS host's warm-up took (C2465).
   for _ in $(seq 1 100); do
     if curl -s -m 2 "http://127.0.0.1:$MERCURY_PORT/health" | grep -q '"ready": *true'; then
       echo "mercury: ready at http://127.0.0.1:$MERCURY_PORT/v2/"; return 0; fi
-    pid_alive || die "Mercury exited: read $RUN/mercury.log"
+    pid_alive || start_failed "Mercury exited: read $RUN/mercury.log"
     sleep 1
   done
   echo "mercury: NOT ready after 100 s: kit preflight says why" >&2; return 1

@@ -909,6 +909,9 @@ HISTORY = {
     "v2.monitoring_alert_history_evidence": "n/a: a past alert's evidence pack, rebuilt and "
                                             "kept in the evidence pack record; reaches no "
                                             "device",
+    "v2.monitoring_alerts_history_backfill_start": "n/a: Grafana's past alert transitions "
+                                                   "read into the installation's alert "
+                                                   "history as a job; reaches no device",
     "v2.monitoring_alert_pack_rebuild": "n/a: a past alert's evidence pack built again and "
                                         "kept beside the one it replaces in the evidence pack "
                                         "record; reaches no device",

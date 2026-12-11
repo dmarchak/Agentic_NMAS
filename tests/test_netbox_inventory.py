@@ -81,10 +81,12 @@ class TestSkipSemantics:
     """A device that cannot be represented is skipped, never fatal."""
 
     def test_missing_primary_ip_is_skipped(self, creds):
+        # C2564: skipped only with no management address of any kind, and said as that.
         devices, skipped, _w = netbox_source.adapt_devices([_raw(ip=None)])
         assert devices == []
-        assert skipped[0]["field"] == "primary_ip4"
-        assert "no primary IPv4" in skipped[0]["reason"]
+        assert skipped[0]["field"] == "management_ip"
+        assert skipped[0]["reason"] == ("no OOB IP and no primary IP (IPv4 or IPv6) set in "
+                                        "NetBox")
 
     def test_unmapped_platform_is_skipped(self, creds):
         devices, skipped, _w = netbox_source.adapt_devices([_raw(platform="arista-eos")])
@@ -115,6 +117,65 @@ class TestSkipSemantics:
         _d, skipped, _w = netbox_source.adapt_devices([_raw("R7", ip=None, nb_id=42)])
         entry = skipped[0]
         assert entry["name"] == "R7" and entry["netbox_id"] == 42 and entry["field"]
+
+
+class TestTheManagementAddress:
+    """C2564 (docs/NETBOX_PLANNING.md 6.2, decision 1): the inventory reads a device's
+    management address through the one reader, its OOB IP, else its primary IPv4, else its
+    primary IPv6, so a dedicated-port or IPv6-only device loads; each case beside its other
+    family (the IPv6 parity rule)."""
+
+    @staticmethod
+    def _with(**fields):
+        raw = _raw(ip=None)
+        raw.update({k: ({"address": v} if v else None) for k, v in fields.items()})
+        return raw
+
+    @pytest.mark.parametrize("fields, address", [
+        ({"primary_ip4": "192.0.2.11/24"}, "192.0.2.11"),
+        ({"primary_ip6": "2001:db8:0:99::11/64"}, "2001:db8:0:99::11"),
+        ({"oob_ip": "192.0.2.50/24"}, "192.0.2.50"),
+        ({"oob_ip": "2001:db8:0:ff::50/64"}, "2001:db8:0:ff::50"),
+        ({"primary_ip4": "192.0.2.11/24", "primary_ip6": "2001:db8:0:99::11/64"}, "192.0.2.11"),
+        ({"oob_ip": "192.0.2.50/24", "primary_ip4": "192.0.2.11/24",
+          "primary_ip6": "2001:db8:0:99::11/64"}, "192.0.2.50"),
+        ({"oob_ip": "2001:db8:0:ff::50/64", "primary_ip4": "192.0.2.11/24"},
+         "2001:db8:0:ff::50"),
+    ], ids=["v4", "v6-only", "oob-v4", "oob-v6", "v4-before-v6", "oob-first", "oob-v6-first"])
+    def test_it_loads_on_the_first_address_the_order_names(self, creds, fields, address):
+        devices, skipped, _w = netbox_source.adapt_devices([self._with(**fields)])
+        assert skipped == [] and [d["ip"] for d in devices] == [address], (devices, skipped)
+
+    def test_an_address_that_is_not_one_is_none(self, creds):
+        devices, skipped, _w = netbox_source.adapt_devices(
+            [self._with(primary_ip4="not-an-address/24")])
+        assert devices == [] and skipped[0]["field"] == "management_ip"
+        devices, _s, _w = netbox_source.adapt_devices(
+            [self._with(primary_ip4="not-an-address/24", primary_ip6="2001:db8::7/64")])
+        assert [d["ip"] for d in devices] == ["2001:db8::7"]
+
+    def test_the_reader_says_where_it_read(self):
+        from modules.inventory import management as M
+        got = M.address_of({"primary_ip6": {"address": "2001:db8::9/64"}})
+        assert got == {"address": "2001:db8::9", "field": "primary_ip6",
+                       "words": "its primary IPv6"}
+        assert M.address_of({})["field"] == M.NO_ADDRESS_FIELD
+
+    def test_a_skip_for_no_address_has_its_words_and_its_fix(self):
+        from modules import network_source as NS
+        words, fix = NS.FIELD_WORDS["management_ip"]
+        assert "IPv4 or IPv6" in words and "OOB IP" in fix
+        # An inventory kept before C2564 still names primary_ip4: still drawn with its words.
+        assert NS.FIELD_WORDS["primary_ip4"][0] == "no primary IPv4 address"
+
+    def test_openflow_reads_which_interface_is_management_from_the_one_reader(self):
+        from modules.inventory import management as M
+        from modules.sdn import openflow_values as OV
+        dev = {"primary_ip6": {"address": "2001:db8::9/64"}, "oob_ip": {"address": "192.0.2.5/24"}}
+        for iface, why in (({"ip_addresses": [{"address": "2001:db8::9/64"}]}, "primary IP"),
+                           ({"ip_addresses": [{"address": "192.0.2.5/24"}]}, "OOB IP"),
+                           ({"mgmt_only": True}, "mgmt_only"), ({}, "")):
+            assert OV.management_reason(dev, iface) == M.interface_reason(dev, iface) == why
 
 
 class TestPlatformDefault:

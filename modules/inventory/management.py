@@ -203,11 +203,62 @@ def hold_refusal(list_name: str, hostname: str, operation: str) -> str:
     return words
 
 
+#: Where a NetBox device's management address is read from, in order (docs/NETBOX_PLANNING.md
+#: 6.2 and its decision 1; C2564): a dedicated port's OOB IP first, else the primary IP of
+#: either family. One reader (`address_of`), never a second.
+ADDRESS_FIELDS = (("oob_ip", "its OOB IP"), ("primary_ip4", "its primary IPv4"),
+                  ("primary_ip6", "its primary IPv6"))
+#: What a device with none of them is skipped for.
+NO_ADDRESS_FIELD = "management_ip"
+NO_ADDRESS_WORDS = "no OOB IP and no primary IP (IPv4 or IPv6) set in NetBox"
+
+
+def addr(value) -> str:
+    """The address of a NetBox ``address`` (``192.0.2.5/24``, ``2001:db8::5/64``, or a dict
+    holding one) or a bare one, normalised, or ``""`` when it is none."""
+    import ipaddress
+    text = str((value or {}).get("address") if isinstance(value, dict) else value or "")
+    try:
+        return str(ipaddress.ip_interface(text.strip()).ip) if text.strip() else ""
+    except ValueError:
+        return ""
+
+
+def address_of(raw: dict) -> dict:
+    """A NetBox device record's management address (C2564; the one reader of
+    docs/NETBOX_PLANNING.md 6.2): ``{"address", "field", "words"}``, its OOB IP when set, else
+    its primary IPv4, else its primary IPv6; ``address`` ``""`` (and ``field``
+    `NO_ADDRESS_FIELD`) when it has none."""
+    for field, words in ADDRESS_FIELDS:
+        found = addr((raw or {}).get(field))
+        if found:
+            return {"address": found, "field": field, "words": words}
+    return {"address": "", "field": NO_ADDRESS_FIELD, "words": NO_ADDRESS_WORDS}
+
+
+def interface_reason(device: dict, iface: dict) -> str:
+    """Why *iface* is *device*'s management interface, or ``""``: NetBox marks it
+    ``mgmt_only``, or it holds the device's primary IP (IPv4 or IPv6), or its OOB IP
+    (``oob_ip``, NetBox 4). Lifted from `openflow_values.management_reason` (its behaviour
+    unchanged; docs/NETBOX_PLANNING.md 6.5), the one owner of which interface is
+    management."""
+    held = {addr(a) for a in iface.get("ip_addresses") or []} - {""}
+    if iface.get("mgmt_only"):
+        return "mgmt_only"
+    for key, words in (("primary_ip4", "primary IP"), ("primary_ip6", "primary IP"),
+                       ("oob_ip", "OOB IP")):
+        if addr(device.get(key)) and addr(device.get(key)) in held:
+            return words
+    return ""
+
+
 def _addresses(dev: dict) -> list:
-    """*dev*'s management addresses (primary IPv4, primary IPv6, out-of-band), normalised."""
+    """*dev*'s management addresses (the one it is reached on, primary IPv4 and IPv6,
+    out-of-band), normalised."""
     import ipaddress
     out = []
-    for raw in ((dev or {}).get("ip"), (dev or {}).get("_ip6"), (dev or {}).get("_oob_ip")):
+    for raw in ((dev or {}).get("ip"), (dev or {}).get("_ip4"), (dev or {}).get("_ip6"),
+                (dev or {}).get("_oob_ip")):
         try:
             out.append(ipaddress.ip_address(str(raw or "").split("/")[0].strip()))
         except ValueError:

@@ -105,7 +105,8 @@ holds that were skipped, how many loaded with a warning, how many NetBox no long
 when NetBox was last read. Under them, each in its own group, closed until opened, with its
 count:
 
-- **Skipped, not in the inventory**, one group per cause (no primary IPv4 address, a platform
+- **Skipped, not in the inventory**, one group per cause (no management address: no OOB IP and
+  no primary IP of either family, IPv4 or IPv6; a platform
   Mercury does not map, no login that resolves), each saying where it is put right, then each
   device with the inventory's own reason. Nothing acts on a skipped device; the rest of the
   network loads as usual.

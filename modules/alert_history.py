@@ -18,7 +18,8 @@ A third writer, Mercury's own SDN detections (`modules/sdn/detect.py`, PHASE8_PL
 S6, the store ``sdn``), records each detection's firing and its resolve through
 `from_detections`, keyed the same way; its time is the collection's, by Mercury's clock,
 because no Grafana holds the alert (``at_basis`` says so on each row).
-`scripts/nmas-alert-backfill` records Grafana's own state history (its alert annotations),
+The backfill (`modules/alert_backfill.py`: History's Read Grafana's past in, and
+`scripts/nmas-alert-backfill`) records Grafana's own state history (its alert annotations),
 as far back as Grafana holds it. A transition's key (`transition_key`) is computed the same
 way from both: the reader's configuration store, the rule's title, its public labels, the state
 Grafana named and the second it began. So a transition the reader recorded is never recorded

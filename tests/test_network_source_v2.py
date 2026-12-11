@@ -193,7 +193,9 @@ class TestWhatNetBoxLeftOut:
             row = re.search(rf"<tr>\s*<td>{s['name']}</td>\s*<td>(.*?)</td>", html, re.S)
             assert row, f"{s['name']} is not drawn as a row"
             assert html_unescape(row.group(1)).strip() == s["reason"], row.group(1)
-        assert "no primary IPv4 address" in html and "set one on the device in NetBox" in html
+        # C2564: no address of any kind (OOB IP, primary IPv4 or IPv6) is the skip's cause.
+        assert ("no management address (no OOB IP and no primary IP, IPv4 or IPv6)" in html
+                and "set the device&#39;s OOB IP or a primary IP in NetBox" in html), html
         assert "a platform Mercury does not map" in html
 
     def test_each_warning_is_named_with_its_reason(self, nb_branch):

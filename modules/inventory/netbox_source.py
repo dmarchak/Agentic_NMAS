@@ -12,7 +12,9 @@ tell a NetBox-sourced device from a local one.
 A device that cannot be represented is **skipped with a per-device reason**,
 never dropped silently and never fatal to the list: nine good devices out of ten
 still load and work. Only two facts skip a device, because each says what Mercury cannot be
-for it: no platform in the map (no driver to speak) and no primary IPv4 (no address to reach).
+for it: no platform in the map (no driver to speak) and no management address (no address to
+reach: its OOB IP, else its primary IP of either family, `inventory.management.address_of`,
+C2564).
 A device no login covers is NOT skipped (C2607): NetBox owns its existence, so it loads in
 its "no login" state (``_login``), unreadable, never absent.
 """
@@ -124,6 +126,7 @@ def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = No
     * ``warnings`` — per-device dicts for devices that loaded with a caveat
     """
     from modules.credentials import resolve as resolve_credentials
+    from modules.inventory.management import address_of as management_address
     from modules.inventory.management import mark as management_mark
 
     devices, skipped, warnings = [], [], []
@@ -133,10 +136,13 @@ def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = No
         nb_id = raw.get("id")
 
         # ── management IP ────────────────────────────────────────────────────
-        mgmt_ip = _address_only((raw.get("primary_ip4") or {}).get("address", ""))
+        # The one reader (C2564; docs/NETBOX_PLANNING.md 6.2): its OOB IP, else its primary
+        # IP of either family, so a dedicated-port or IPv6-only device is not skipped.
+        where = management_address(raw)
+        mgmt_ip = where["address"]
         if not mgmt_ip:
-            skipped.append({"name": name, "netbox_id": nb_id, "field": "primary_ip4",
-                            "reason": "no primary IPv4 address set in NetBox"})
+            skipped.append({"name": name, "netbox_id": nb_id, "field": where["field"],
+                            "reason": where["words"]})
             continue
 
         # ── platform → netmiko device type ───────────────────────────────────
@@ -201,9 +207,10 @@ def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = No
             # (Credentials › Profiles); never sent to a device, and matched by nothing.
             "_platform_name": str((raw.get("platform") or {}).get("name") or ""),
             "_site_name":     str((raw.get("site") or {}).get("name") or ""),
-            # Its other management addresses, NetBox's primary IPv6 and out-of-band address
-            # (C2625: an onboarding refuses an address any observe device answers on); never
-            # sent to a device.
+            # Each of its management addresses, NetBox's primary IPv4 and IPv6 and its
+            # out-of-band address, whichever `ip` is (C2564) (C2625: an onboarding refuses an
+            # address any observe device answers on); never sent to a device.
+            "_ip4":         _address_only((raw.get("primary_ip4") or {}).get("address", "")),
             "_ip6":         _address_only((raw.get("primary_ip6") or {}).get("address", "")),
             "_oob_ip":      _address_only((raw.get("oob_ip") or {}).get("address", "")),
             # Its NetBox tags' slugs: the tag layers it takes (board FC, intent_layers);

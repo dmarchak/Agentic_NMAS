@@ -85,12 +85,10 @@ class Refused(ValueError):
 
 
 def _addr(value) -> str:
-    """The address of a NetBox ``address`` (``192.0.2.5/24``) or a bare one, or ``""``."""
-    text = str((value or {}).get("address") if isinstance(value, dict) else value or "")
-    try:
-        return str(ipaddress.ip_interface(text).ip) if text else ""
-    except ValueError:
-        return ""
+    """The address of a NetBox ``address`` (``192.0.2.5/24``) or a bare one, or ``""``: the
+    one reader's (`inventory.management.addr`)."""
+    from modules.inventory.management import addr
+    return addr(value)
 
 
 def _slugs(obj: dict) -> set:
@@ -291,17 +289,11 @@ def service_target(svc: dict, parent: dict) -> dict:
 
 
 def management_reason(device: dict, iface: dict) -> str:
-    """Why *iface* is *device*'s management interface, or ``""``: NetBox marks it
-    ``mgmt_only``, or it holds the device's primary IP (IPv4 or IPv6), or its OOB IP
-    (``oob_ip``, NetBox 4)."""
-    held = {_addr(a) for a in iface.get("ip_addresses") or []} - {""}
-    if iface.get("mgmt_only"):
-        return "mgmt_only"
-    for key, words in (("primary_ip4", "primary IP"), ("primary_ip6", "primary IP"),
-                       ("oob_ip", "OOB IP")):
-        if _addr(device.get(key)) and _addr(device.get(key)) in held:
-            return words
-    return ""
+    """Why *iface* is *device*'s management interface, or ``""``: the one reader's answer
+    (`inventory.management.interface_reason`, C2564), so OpenFlow's exclusion and the
+    inventory never disagree about which interface is management."""
+    from modules.inventory.management import interface_reason
+    return interface_reason(device, iface)
 
 
 def _vlan_members(interfaces: list, vlan: str) -> dict:

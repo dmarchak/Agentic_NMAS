@@ -6,7 +6,9 @@
     alerts that fired and cleared, from Mercury's alert history, each transition timed by
     Grafana. The summary first (counts by outcome in the range), the filter, then one closed group
     per rule with a row per past alert; a row opens its evidence pack (a read) or offers Build
-    evidence (POST, gated, recorded). Redrawn when the alerts reader announces. -#}
+    evidence (POST, gated, recorded); under the summary, whether Grafana's past was read in, with
+    Read Grafana's past in while it was not (`_alert_backfill.html`, C4274). Redrawn when the
+    alerts reader announces. -#}
 {%- set c = h.counts -%}
 {#- Every alert here has stopped firing, so nothing is red (the operator's order of 2026-10-29,
     C2173's first step: red only for an alert firing now; a count of past firings neutral), and
@@ -25,8 +27,9 @@
   <p class="ah-outcomes">
     {%- for o, n in c.outcomes.items() %}<span>{{ badge(n, OK[o]) }} {{ h.outcome_words[o] }}</span>{% endfor -%}
   </p>
-  <p class="limits">{% if c.transitions %}Transitions as Grafana timed them, never a device's clock: {{ c.transitions }} kept{% if h.first_reader %}, recorded by the alerts reader since {{ stamp(h.first_reader) }}{% endif %}{% if h.oldest %}, the oldest from {{ stamp(h.oldest) }}{% endif %}{% if c.moved %}; {{ c.moved }} older than their network's retention moved to the data lake{% endif %}.{% else %}No transition is kept yet: the alerts reader records each one it sees from now, and Grafana's own state history is read in once (scripts/nmas-alert-backfill).{% endif %}</p>
+  <p class="limits">{% if c.transitions %}Transitions as Grafana timed them, never a device's clock: {{ c.transitions }} kept{% if h.first_reader %}, recorded by the alerts reader since {{ stamp(h.first_reader) }}{% endif %}{% if h.oldest %}, the oldest from {{ stamp(h.oldest) }}{% endif %}{% if c.moved %}; {{ c.moved }} older than their network's retention moved to the data lake{% endif %}.{% else %}No transition is kept yet: the alerts reader records each one it sees from now.{% endif %}</p>
   {%- endif %}
+  {%- include "v2/_alert_backfill.html" %}
   {%- if h.packs_store.state == 'unreadable' %}
   <div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>The evidence packs cannot be read.</strong> {{ h.packs_store.error | capital }}. Which past alert has a pack is not known, so none is built until they can be read.</div></div>
   {%- endif %}
