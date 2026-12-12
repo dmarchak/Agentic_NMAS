@@ -240,6 +240,10 @@ def lab(monkeypatch, tmp_path):
     clock = Clock()
     # The bounce's planned window (C2702) is recorded in this test's own folder (C1864).
     monkeypatch.setattr("modules.restarts._data", lambda name: str(tmp_path / name))
+    # The run's record in Mercury's operations' record (C4521) is in the test's own list
+    # folder (tests/test_saved_plans.py's `store`).
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "list"))
+    monkeypatch.setattr("modules.config.list_data_path", lambda name: str(tmp_path / "list"))
     # Committed intent with the bounced link's far end (C2749: the window covers it too).
     monkeypatch.setattr(P, "_intents", lambda l: (LINK, ""))
     monkeypatch.setattr(P, "CLOCK", clock.time)
@@ -563,6 +567,41 @@ class TestThePlannedWindow:
         monkeypatch.setattr("modules.restarts.record_planned", boom)
         rec = _run(lab)
         assert dev.batches == [] and "OSError: disk full" in rec["refused"]
+
+
+class TestItsRunIsMercurys:
+    """C4521: the probe held the device and sent its batch with no run in Mercury's
+    operations' record, so its lines read as changes from outside Mercury once the hold
+    ended (the removal probe's C4520). Its run is now recorded for the whole hold
+    (`privileged.probe_run`), judged by `judged`."""
+
+    def _runs(self):
+        from modules.nsot import privileged
+
+        return privileged.runs("Lab", device="r3")["runs"]
+
+    def test_a_run_is_recorded_as_a_configuration_change_and_ends_measured(self, lab):
+        lab.make()
+        rec = _run(lab)
+        assert rec["verdict"]["result"] == "PASS", rec["verdict"]
+        (run,) = self._runs()
+        assert (run["key"], run["state"], run["outcome"], run["config_change"]) == \
+            ("revert-probe", "done", "measured", True), run
+        assert (run["path"], run["program_hash"]) == ("revert", rec["program_hash"])
+
+    def test_a_refused_run_ends_refused_claiming_no_line(self, lab, monkeypatch):
+        dev = lab.make()
+        monkeypatch.setattr(P, "_intents", lambda l: (None, "the repository is unreadable"))
+        rec = _run(lab)
+        assert dev.batches == []
+        (run,) = self._runs()
+        assert (run["state"], run["outcome"], run["config_change"], run["why"]) == \
+            ("refused", "refused", False, rec["refused"]), run
+
+    def test_a_repair_that_did_not_restore_is_judged_not_restored(self):
+        assert P.judged({}) == ("done", "")
+        assert P.judged({"repair": {"restored": True}}) == ("done", "")
+        assert P.judged({"repair": {"restored": False}})[0] == "failed"
 
 
 class TestTheRevertPath:

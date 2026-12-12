@@ -62,6 +62,7 @@ prompt alone, and reads the session until it is Established (a soft clear: still
 no connection dropped, a refresh sent) within about 2.5 times the measured settle time.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -378,6 +379,44 @@ def record(list_name: str, rec: dict) -> dict:
     """Write the run's record (the lifecycle's last step); History reads it."""
     _write(list_name, rec)
     return rec
+
+
+#: A host probe's judged end (`probe_run`'s *judge*) and the outcome its record says.
+PROBE_ENDS = {"done": "measured", "failed": "not_restored", "refused": "refused"}
+
+
+@contextlib.contextmanager
+def probe_run(list_name: str, device: str, key: str, command: str, actor: str, reason: str,
+              judge, *, clock=time.time, **extra):
+    """A host probe's run in this record, for the body of the ``with`` it opens inside the
+    probe's device hold (C4520, C4521): written before the body sends anything, with
+    ``config_change``, so `heal.attribution`'s rule 4 reads the device's configuration lines
+    from its start to its end as Mercury's own, never a change from outside Mercury; ended as
+    the body leaves by *judge*'s ``(state, why)``, a state of `PROBE_ENDS` (``refused``:
+    nothing was sent, so its end claims no line). A body that raises ends ``failed``, naming
+    the exception's type only (its text may hold a device's answer). Yields the record."""
+    from modules.nsot import reads
+
+    now = clock()
+    rec = record(list_name, {
+        "id": reads.new_id(now), "list": list_name, "device": device, "key": key,
+        "command": command, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        "started_at": now, "finished_at": None, "state": "running", "outcome": "running",
+        "actor": actor, "actor_verified": "host_shell", "config_change": True,
+        "reason": reason, **extra})
+    state, why = "failed", ""
+    try:
+        yield rec
+        state, why = judge()
+    except BaseException as exc:
+        state, why = "failed", f"the run stopped ({type(exc).__name__})"
+        raise
+    finally:
+        end = dict(rec, finished_at=clock(), state=state, outcome=PROBE_ENDS[state],
+                   why=why)
+        if state == "refused":
+            end["config_change"] = False
+        record(list_name, end)
 
 
 # --------------------------------------------------------------------------- apply

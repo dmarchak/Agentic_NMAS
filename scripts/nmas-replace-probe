@@ -7,7 +7,10 @@ what a real device does. Still unmeasured there: ``configure replace`` accepted 
 on each dialect, whether the SSH host key and the management path survive it, and the timer's
 rollback. This probe measures those, changing the RUNNING configuration only and never saving
 (a reload returns the device), holding the device for the whole run, inside a planned window
-recorded before anything is sent (no restart is planned: ``restarts`` false).
+recorded before anything is sent (no restart is planned: ``restarts`` false). Its run is in
+Mercury's operations' record for the whole hold (`privileged.probe_run`, key
+``replace-probe``, History reads it), so its lines are Mercury's own, never a change from
+outside Mercury (C4521).
 
 The target file is the device's own running configuration, copied to its default file system
 under one name (``mercury-replace-probe.cfg``) at the start and read back by ``dir`` before any
@@ -105,6 +108,9 @@ def plant_lines(platform: str) -> list:
     """The plant for *platform* (`platform.platform_for_device`): IOS-XE's, or IOS's."""
     return list(PLANT_IOSXE if platform == "cisco_iosxe" else PLANT)
 #: The legs in the order they run: the two with the device's own timer first.
+#: The run's key and reason in Mercury's operations' record (`privileged.probe_run`, C4521).
+RUN_KEY = "replace-probe"
+RUN_REASON = "measuring configure replace, its timer and its rollback"
 LEGS = ("confirm", "revert", "replace")
 TIMED = ("confirm", "revert")
 #: The revert leg's watch past the timer's end: the bounce's watch and a replace's own bound
@@ -531,15 +537,20 @@ def skip_reason(name: str, legs: dict, accept_no_timer: bool) -> str:
 def run(args, device: dict, values: dict) -> dict:
     """The run, holding the device for all of it. The record; ``refused`` when nothing was
     sent."""
-    from modules.nsot import device_ops
+    from modules.nsot import device_ops, privileged
     from modules.nsot.platform import platform_for_device
 
     r = Run(args, device, values)
     rec = r.rec
     rec.update(platform=platform_for_device(device), at=utc(CLOCK()),
                host_key={"before": _host_key(device.get("ip", ""))})
+    # C4521: Mercury's own run for the whole hold, so no line of it reads as a change from
+    # outside Mercury; ended by `judged`.
     with device_ops.hold(args.list_name, args.device, "probe", args.actor,
-                         detail="configure replace", ip=device.get("ip", "")):
+                         detail="configure replace", ip=device.get("ip", "")), \
+            privileged.probe_run(args.list_name, args.device, RUN_KEY,
+                                 "replace probe: " + ", ".join(args.leg), args.actor,
+                                 RUN_REASON, lambda: judged(rec), legs=list(args.leg)):
         conn = _session(device)
         try:
             r.step("read BEFORE")
@@ -644,6 +655,17 @@ def run(args, device: dict, values: dict) -> dict:
 def restored(rec: dict) -> bool:
     final = rec.get("final") or {}
     return bool(final.get("read") and final.get("equal") and not final.get("pending"))
+
+
+def judged(rec: dict) -> tuple:
+    """The run's end in Mercury's operations' record (`privileged.probe_run`'s judge):
+    refused when nothing was sent, measured when the device ended at BEFORE, else not
+    restored."""
+    if rec.get("refused"):
+        return "refused", rec["refused"]
+    if restored(rec):
+        return "done", ""
+    return "failed", "the device differs from BEFORE at the end, or the end could not be read"
 
 
 def markdown(rec: dict) -> str:

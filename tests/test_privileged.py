@@ -367,3 +367,134 @@ def test_the_card_in_a_real_browser_stays_inside_itself(t2, width, state):
             browser.close_socketio_sessions()
 
 
+
+
+class TestAProbesRunIsMercurys:
+    """C4520, C4521: a host probe that holds a device and sends configuration has its run in
+    this record for the whole hold (`P.probe_run`), with ``config_change``, so
+    `heal.attribution`'s rule 4 reads the lines it sends as Mercury's own; before C4521 the
+    replace and revert probes held the device and wrote no run, so their lines read as
+    changes from outside Mercury once the hold ended."""
+
+    NET, DEV, T0 = "Default", "edge1", 1_765_500_000.0
+
+    @pytest.fixture(autouse=True)
+    def _own_list(self, tmp_path, monkeypatch):
+        """The network's data folder is the test's own (tests/test_saved_plans.py's `store`)."""
+        folder = tmp_path / "lists" / "default"
+        folder.mkdir(parents=True)
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(folder))
+        monkeypatch.setattr("modules.config.list_data_path", lambda name: str(folder))
+
+    def _run(self, judge, body=lambda rec: None):
+        ticks = iter([self.T0, self.T0 + 300])
+        with P.probe_run(self.NET, self.DEV, "a-probe", "a probe: one leg", "agent (a test)",
+                         "measuring a test", judge, clock=lambda: next(ticks),
+                         legs=["one"]) as rec:
+            during = P.get(self.NET, rec["id"])
+            body(rec)
+        return during, P.get(self.NET, rec["id"])
+
+    def _attribute(self, at):
+        from modules.heal import attribution as AT
+
+        return AT.attribute(self.NET, self.DEV, at, holder=lambda n, d: None,
+                            receipts=lambda n, d: [], rotations=lambda n: {})
+
+    def test_it_is_written_before_the_body_and_ended_by_its_judge(self):
+        during, end = self._run(lambda: ("done", ""))
+        assert (during["state"], during["finished_at"], during["config_change"]) == \
+            ("running", None, True)
+        assert (during["started_at"], during["key"], during["legs"]) == \
+            (self.T0, "a-probe", ["one"])
+        assert (end["state"], end["outcome"], end["finished_at"]) == \
+            ("done", "measured", self.T0 + 300)
+        got = self._attribute(self.T0 + 120)
+        assert got["by"] == "mercury" and got["evidence"]["operation"]["id"] == end["id"], got
+
+    def test_a_refused_run_claims_no_line(self):
+        _, end = self._run(lambda: ("refused", "REFUSED: nothing was sent"))
+        assert (end["state"], end["outcome"], end["config_change"]) == \
+            ("refused", "refused", False)
+        assert self._attribute(self.T0 + 120)["by"] != "mercury"
+
+    def test_a_run_not_restored_ends_failed_and_still_claims_its_lines(self):
+        _, end = self._run(lambda: ("failed", "the device differs from BEFORE"))
+        assert (end["state"], end["outcome"], end["why"]) == \
+            ("failed", "not_restored", "the device differs from BEFORE")
+        assert self._attribute(self.T0 + 120)["by"] == "mercury"
+
+    def test_a_body_that_raises_ends_failed_naming_only_the_type_and_raises(self):
+        def boom(rec):
+            raise RuntimeError("a device's answer: secret-ish text")
+
+        seen = {}
+        with pytest.raises(RuntimeError):
+            self._run(lambda: ("done", ""), body=lambda rec: (seen.update(rec), boom(rec)))
+        end = P.get(self.NET, seen["id"])
+        assert (end["state"], end["outcome"]) == ("failed", "not_restored"), end
+        assert end["why"] == "the run stopped (RuntimeError)", end["why"]
+
+
+#: Scripts whose device hold enters no `P.probe_run`, each with why its lines need no run of
+#: its own there (C4521); every other script holding a device must enter one in that ``with``.
+HOLDS_WITHOUT_A_PROBE_RUN = {
+    "nmas-persist-native": "saves the startup configuration only, sending no configuration "
+                           "line, and records the save as onboarding's native persist",
+    "nmas-tier2-probe": "sends exec commands only (clears and reads), configuring nothing",
+    "nmas-telemetry-reset-probe": "records its own run (`P.record`) with config_change from "
+                                  "before its send, carrying its samples and times",
+}
+
+
+def _holds(source: str) -> list:
+    """Each ``with`` in *source* entering `device_ops.hold`: whether the same ``with`` enters
+    `privileged.probe_run` after it. Parsed, never matched as text."""
+    import ast
+
+    out = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.With):
+            items = [ast.unparse(i.context_expr) for i in node.items]
+            at = [i for i, x in enumerate(items) if x.startswith("device_ops.hold(")]
+            if at:
+                out.append(any(x.startswith("privileged.probe_run(") for x in items[at[0] + 1:]))
+    return out
+
+
+class TestEveryHoldingScriptRecordsItsRun:
+    def _scripts(self):
+        folder = os.path.join(ROOT, "scripts")
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            if text.startswith("#!") and "python" in text.splitlines()[0] or name.endswith(".py"):
+                yield name, text
+
+    def test_the_check_finds_a_hold_with_no_run(self):
+        """The planted case: a hold alone is found, a hold with a run after it is not."""
+        assert _holds("with device_ops.hold(n, d, 'probe', a):\n    send()\n") == [False]
+        assert _holds("with device_ops.hold(n, d, 'probe', a), privileged.probe_run(n, d, k, c, "
+                      "a, r, j):\n    send()\n") == [True]
+        assert _holds("with privileged.probe_run(n, d, k, c, a, r, j), device_ops.hold(n, d, "
+                      "'probe', a):\n    send()\n") == [False], "the run must start in the hold"
+
+    def test_every_script_holding_a_device_enters_a_probe_run_or_says_why_not(self):
+        found, missing = {}, []
+        for name, text in self._scripts():
+            got = _holds(text)
+            if got:
+                found[name] = got
+                if not all(got) and name not in HOLDS_WITHOUT_A_PROBE_RUN:
+                    missing.append(name)
+        assert len(found) >= 6, f"the population shrank: {sorted(found)}"
+        # The scripts excused only go down (scripts/nmas-test-weakening-check holds this bound).
+        assert len(HOLDS_WITHOUT_A_PROBE_RUN) <= 3, sorted(HOLDS_WITHOUT_A_PROBE_RUN)
+        assert not missing, f"holds a device with no run in Mercury's record: {missing}"
+        assert set(HOLDS_WITHOUT_A_PROBE_RUN) <= set(found), \
+            set(HOLDS_WITHOUT_A_PROBE_RUN) - set(found)
+        for name in ("nmas-removal-probe", "nmas-replace-probe", "nmas-revert-probe"):
+            assert found.get(name) == [True], (name, found.get(name))

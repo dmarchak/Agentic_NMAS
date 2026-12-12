@@ -25,7 +25,7 @@ For each shape, on the named device:
 
 It changes the RUNNING config only and never saves, so a reload also returns
 the device to what it was. It holds the device (C98) for the whole run, and
-writes a run record in Mercury's operations' record (`privileged.record`, key
+writes a run record in Mercury's operations' record (`privileged.probe_run`, key
 ``removal-probe``, History reads it) before its first send, with
 ``config_change`` and finished as the hold ends, so the device's own
 configuration lines during it are Mercury's (`heal.attribution`'s rule 4), never
@@ -517,31 +517,16 @@ def file_results(results: dict, key: str, rows: list, **meta) -> None:
 
 #: The run record's key in Mercury's operations' record (`privileged.record`).
 RUN_KEY = "removal-probe"
+RUN_REASON = "measuring what each removal shape takes off the device"
 
 
-def run_record(list_name: str, device: str, actor: str, keys: list, now: float) -> dict:
-    """The probe's run in Mercury's operations' record, as the telemetry reset probe writes
-    one: written before the first send with ``config_change`` (so `heal.attribution`'s rule 4
-    reads the device's configuration lines from its start to its end as Mercury's own, C4520),
-    running until `finished` ends it."""
-    from modules.nsot import reads
-
-    return {"id": reads.new_id(now), "list": list_name, "device": device, "key": RUN_KEY,
-            "command": "removal probe: " + ", ".join(keys), "at": time.strftime(
-                "%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
-            "started_at": now, "finished_at": None, "state": "running", "outcome": "running",
-            "actor": actor, "actor_verified": "host_shell", "config_change": True,
-            "reason": "measuring what each removal shape takes off the device",
-            "shapes": list(keys)}
-
-
-def finished(rec: dict, damaged, now: float) -> dict:
-    """*rec* ended at *now*: measured with the device back at its state before, else not
-    restored (naming the shape it stopped at)."""
+def judged(damaged) -> tuple:
+    """The run's end in Mercury's operations' record (`privileged.probe_run`'s judge):
+    measured with the device back at its state before, else not restored, naming the shape it
+    stopped at."""
     if damaged:
-        return dict(rec, finished_at=now, state="failed", outcome="not_restored",
-                    why=f"the device differs from before, after shape {damaged['shape']}")
-    return dict(rec, finished_at=now, state="done", outcome="measured")
+        return "failed", f"the device differs from before, after shape {damaged['shape']}"
+    return "done", ""
 
 
 def report(results: dict, dialect: str) -> dict:
@@ -701,13 +686,13 @@ def main() -> int:
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     results, damaged = {}, None
 
+    # C4520: Mercury's own run, recorded before anything is sent and ended inside the hold,
+    # so no configuration line of the run reads as a change from outside Mercury.
     with device_ops.hold(args.list_name, args.device, "probe", args.actor,
-                         detail="removal shapes"):
-        # C4520: Mercury's own run, recorded before anything is sent and ended inside the
-        # hold, so no configuration line of the run reads as a change from outside Mercury.
-        run = privileged.record(args.list_name,
-                                run_record(args.list_name, args.device, args.actor, keys,
-                                           time.time()))
+                         detail="removal shapes"), \
+            privileged.probe_run(args.list_name, args.device, RUN_KEY,
+                                 "removal probe: " + ", ".join(keys), args.actor, RUN_REASON,
+                                 lambda: judged(damaged), shapes=list(keys)):
         conn = None
         try:
             conn = open_ssh(stored_connection_params(device), owner="probe:removal")
@@ -790,7 +775,6 @@ def main() -> int:
         finally:
             if conn is not None:
                 conn.disconnect()
-            privileged.record(args.list_name, finished(run, damaged, time.time()))
 
     record = report(results, dialect)
     if damaged and damaged.get("refused_teardown"):

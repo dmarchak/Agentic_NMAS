@@ -333,6 +333,10 @@ def lab(monkeypatch, tmp_path):
     clock = Clock()
     # The planned window is recorded in this test's own folder (C1864).
     monkeypatch.setattr("modules.restarts._data", lambda name: str(tmp_path / name))
+    # The run's record in Mercury's operations' record (C4521) is in the test's own list
+    # folder (tests/test_saved_plans.py's `store`).
+    monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "list"))
+    monkeypatch.setattr("modules.config.list_data_path", lambda name: str(tmp_path / "list"))
     monkeypatch.setattr("modules.commands.run_device_command",
                         lambda conn, cmd, **kw: conn.device.show(cmd))
     state = types.SimpleNamespace(clock=clock, dev=None, asked=[])
@@ -528,6 +532,42 @@ class TestTheWindow:
         assert row["by"] == "op@example.invalid" and "configure replace on r3" in row["why"]
         assert restarts._epoch(row["until"]) - restarts._epoch(row["from"]) == \
             P.run_seconds(1)
+
+
+class TestItsRunIsMercurys:
+    """C4521: the probe held the device and sent configuration with no run in Mercury's
+    operations' record, so its lines read as changes from outside Mercury once the hold
+    ended (the removal probe's C4520). Its run is now recorded for the whole hold
+    (`privileged.probe_run`), judged by `judged`."""
+
+    def _runs(self):
+        from modules.nsot import privileged
+
+        return privileged.runs("Lab", device="r3")["runs"]
+
+    def test_a_run_is_recorded_as_a_configuration_change_and_ends_measured(self, lab):
+        lab.make(fs=FS_IOS)
+        rec = _run(lab)
+        assert P.restored(rec)
+        (run,) = self._runs()
+        assert (run["key"], run["state"], run["outcome"], run["config_change"]) == \
+            ("replace-probe", "done", "measured", True), run
+        assert (run["actor"], run["legs"]) == ("op@example.invalid", list(P.LEGS))
+        assert run["finished_at"] >= run["started_at"]
+
+    def test_a_refused_run_ends_refused_claiming_no_line(self, lab):
+        dev = lab.make(pending=True)
+        rec = _run(lab)
+        assert dev.sent == []
+        (run,) = self._runs()
+        assert (run["state"], run["outcome"], run["config_change"], run["why"]) == \
+            ("refused", "refused", False, rec["refused"]), run
+
+    def test_an_end_not_at_before_is_judged_not_restored(self):
+        assert P.judged({"final": {"read": True, "equal": True}}) == ("done", "")
+        for final in ({"read": True, "equal": False}, {"read": False},
+                      {"read": True, "equal": True, "pending": True}):
+            assert P.judged({"final": final})[0] == "failed", final
 
 
 class TestADeviceWithAnArchive:

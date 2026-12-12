@@ -448,13 +448,18 @@ class TestItsOwnLinesAreMercurys:
                             receipts=lambda n, d: [], rotations=lambda n: {})
 
     def _ran(self, damaged=None):
+        """The run as main opens it (`privileged.probe_run` with the probe's own key, reason
+        and `judged`), started at T0 and ended at T0 + 300."""
         from modules.nsot import privileged
 
-        rec = P.run_record(self.NET, self.DEV, "agent (a test)",
-                           ["interface.ip-access-group"], self.T0)
-        privileged.record(self.NET, rec)
-        assert rec["config_change"] and rec["state"] == "running"
-        return privileged.record(self.NET, P.finished(rec, damaged, self.T0 + 300))
+        ticks = iter([self.T0, self.T0 + 300])
+        with privileged.probe_run(self.NET, self.DEV, P.RUN_KEY,
+                                  "removal probe: interface.ip-access-group", "agent (a test)",
+                                  P.RUN_REASON, lambda: P.judged(damaged),
+                                  clock=lambda: next(ticks)) as rec:
+            during = privileged.get(self.NET, rec["id"])
+            assert during["config_change"] and during["state"] == "running", during
+        return privileged.get(self.NET, rec["id"])
 
     def test_a_line_during_the_run_is_mercurys(self):
         run = self._ran()
@@ -476,21 +481,22 @@ class TestItsOwnLinesAreMercurys:
         assert self._attribute(self.T0 + 120)["by"] == "mercury"
 
     def test_main_records_the_run_inside_the_hold_before_it_connects_and_ends_it_there(self):
-        """Parsed, not matched as text: inside `device_ops.hold`, the record is written before
-        the try that connects and sends, and that try's ``finally`` writes it finished."""
+        """Parsed, not matched as text: the ``with`` that holds the device enters
+        `privileged.probe_run` after the hold (so the run starts inside it, and ends before
+        it is released), judged by the probe's own `judged`, and the session it connects and
+        sends on is opened in that ``with``'s body."""
         import ast
 
         tree = ast.parse(open(SCRIPT, encoding="utf-8").read())
         main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
         (hold,) = [n for n in ast.walk(main) if isinstance(n, ast.With) and any(
             "device_ops.hold" in ast.unparse(i.context_expr) for i in n.items)]
-        first = [ast.unparse(s) for s in hold.body]
-        rec = next(i for i, s in enumerate(first) if "privileged.record(" in s)
-        (tr,) = [i for i, s in enumerate(hold.body) if isinstance(s, ast.Try)]
-        assert rec < tr, first
-        assert "open_ssh(" in ast.unparse(hold.body[tr].body[0]), "it connects inside the try"
-        fin = ast.unparse(ast.Module(body=hold.body[tr].finalbody, type_ignores=[]))
-        assert "privileged.record(" in fin and "finished(run" in fin, fin
+        items = [ast.unparse(i.context_expr) for i in hold.items]
+        assert len(items) == 2 and items[0].startswith("device_ops.hold(") \
+            and items[1].startswith("privileged.probe_run("), items
+        assert "judged(damaged)" in items[1] and "RUN_KEY" in items[1], items[1]
+        (tr,) = [s for s in hold.body if isinstance(s, ast.Try)]
+        assert "open_ssh(" in ast.unparse(tr.body[0]), "it connects inside the hold's body"
 
 
 class TestTheHeaderSeparatesTwoBehaviours:

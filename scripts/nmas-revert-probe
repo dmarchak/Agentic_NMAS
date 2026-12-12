@@ -12,7 +12,9 @@ it, and the bounce's settle time (the port up, a new session in, the post-check)
 the end's read, the repair and the planned window are `modules/heal/bounce.py`'s, which
 self-healing's port bounce runs too. This script keeps what is its own: the measurement (its
 watch, its verdict, its record and the operator's sheet line) and its refusals before a session
-(the lab's never-probe declaration, the backup window).
+(the lab's never-probe declaration, the backup window). Its run is in Mercury's operations'
+record for the whole hold (`privileged.probe_run`, key ``revert-probe``, History reads it), so
+its lines are Mercury's own, never a change from outside Mercury (C4521).
 
 The fixed program, sent as ONE batch (one write: a cut session cannot leave ``shutdown`` alone,
 because the device receives the batch whole, and the timer reverts it if it does)::
@@ -104,6 +106,9 @@ from modules.heal.bounce import (  # noqa: E402,F401
     archive_path, assert_no_save, device_errors, egress_interfaces, interface_with_address,
     manager_address, port_state, program, rollback_pending, stated_unit, utc)
 
+#: The run's key and reason in Mercury's operations' record (`privileged.probe_run`, C4521).
+RUN_KEY = "revert-probe"
+RUN_REASON = "measuring the configure revert timer and its confirm"
 PATHS = ("revert", "confirm")
 #: Once a session is in, the port is read this often, up to PORT_WAIT_S, for t1 to the second.
 #: Unmeasured: a port slower than this is read again on the next session.
@@ -348,6 +353,19 @@ class Run(_B.Session):
         return {"unit": unit}
 
 
+def judged(rec: dict) -> tuple:
+    """The run's end in Mercury's operations' record (`privileged.probe_run`'s judge):
+    refused when nothing was sent, not restored when the repair did not return the device to
+    BEFORE, else measured (its PASS or FAIL is the probe's own verdict)."""
+    if rec.get("refused"):
+        return "refused", rec["refused"]
+    repair = rec.get("repair")
+    if repair and not repair.get("restored"):
+        return "failed", "the repair did not return the port and the running configuration " \
+                         "to BEFORE"
+    return "done", ""
+
+
 def verdict(rec: dict) -> dict:
     """PASS or FAIL, each check named."""
     final, unit = rec.get("final") or {}, rec.get("timer_unit")
@@ -475,7 +493,7 @@ def declare_window(args, now: float) -> dict:
 def run(args, device: dict, values: dict) -> dict:
     """The run, holding the device for all of it. The record; ``refused`` when a read refused
     it (nothing was sent)."""
-    from modules.nsot import device_ops
+    from modules.nsot import device_ops, privileged
     from modules.nsot.platform import platform_for_device
 
     r = Run(args, device, values)
@@ -483,8 +501,14 @@ def run(args, device: dict, values: dict) -> dict:
     prog = program(args.interface, args.timer)
     rec.update(program=prog, program_hash=program_hash(prog), platform=platform_for_device(
         device), at=utc(CLOCK()), times={})
+    # C4521: Mercury's own run for the whole hold, so no line of it reads as a change from
+    # outside Mercury; ended by `judged`.
     with device_ops.hold(args.list_name, args.device, "probe", args.actor,
-                         detail=f"revert timer ({args.path} path)", ip=device.get("ip", "")):
+                         detail=f"revert timer ({args.path} path)", ip=device.get("ip", "")), \
+            privileged.probe_run(args.list_name, args.device, RUN_KEY,
+                                 f"revert probe: {args.path} path on {args.interface}",
+                                 args.actor, RUN_REASON, lambda: judged(rec),
+                                 path=args.path, program_hash=rec["program_hash"]):
         conn = _session(device)
         try:
             pre = r.pre_reads(conn)
