@@ -45,6 +45,9 @@ loopback_only() {   # loopback_only NAME PORT: kit_net_check.py's `listen` line,
   case "$got" in PASS*) line PASS "${got#PASS }" ;; *) line FAIL "${got#FAIL }" ;; esac
 }
 loopback_only Mercury "$MERCURY_PORT"
+# 3a. The local NetBox stack's port, judged on what listens as Mercury's and Prometheus's are,
+#     not on the Compose file alone (C3061); with KIT_NETBOX_URL set there is no local stack.
+[ -n "$KIT_NETBOX_URL" ] || loopback_only NetBox "$NETBOX_PORT"
 
 # 3b. The kit's Prometheus (compose.yml, pinned v2.53.0) answers on loopback, and is published
 #     on loopback only: anything listening but 127.0.0.1 or [::1] (0.0.0.0, [::], a LAN

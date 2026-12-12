@@ -442,6 +442,41 @@ class TestEveryServiceListensOnLoopbackOnly:
             env=dict(os.environ, LISTEN=self._f("loopback4.txt"), PORT="9090", LABEL="Mercury"))
         assert r.returncode == 0 and r.stdout.strip() == "PASS Mercury on loopback only: 127.0.0.1"
 
+    def _preflight(self, tmp_path, netbox_ss, netbox_port, **env):
+        """The preflight itself, run as `kit preflight` runs it, with `ss` answering the
+        captured listener for NetBox's port and nothing for any other, and `curl`, `docker`
+        and `nmcli` stood in (nothing on the network): its output lines."""
+        bin_ = tmp_path / "bin"
+        bin_.mkdir(parents=True)
+        stubs = {"ss": ('case "$*" in *":$NETBOX_PORT"*) cat "$NETBOX_SS";; esac'),
+                 "curl": "printf 200", "docker": "exit 0", "nmcli": "exit 1"}
+        for name, body in stubs.items():
+            (bin_ / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+            (bin_ / name).chmod(0o755)
+        r = subprocess.run(
+            ["bash", os.path.join(ROOT, "lab", "sdn-laptop", "kit_preflight.sh")],
+            capture_output=True, text=True, timeout=60,
+            env=dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", KIT_HOME=str(tmp_path),
+                     NETBOX_SS=os.path.join(self.FIX, netbox_ss), NETBOX_PORT=netbox_port,
+                     **dict({"KIT_NETBOX_URL": "", "LAB_IF": "", "WIFI_IF": "",
+                             "CONTROLLER_ADDR": ""}, **env)))
+        return r.stdout.splitlines()
+
+    def test_the_preflight_judges_netboxs_port_by_what_listens(self, tmp_path):
+        """C3061: NetBox's port is judged as Mercury's and Prometheus's are, by `ss`'s answer,
+        never by the Compose file alone: published on every address it is a FAIL, on loopback
+        a PASS."""
+        wide = self._preflight(tmp_path, "wide4.txt", "9091")
+        assert ("FAIL NetBox on loopback only: listening on 0.0.0.0: 0.0.0.0 is not 127.0.0.1 "
+                "or [::1], so port 9091 is not known to listen on loopback only") in wide, wide
+        loop = self._preflight(tmp_path / "again", "loopback4.txt", "9090")
+        assert "PASS NetBox on loopback only: 127.0.0.1" in loop, loop
+
+    def test_an_external_netbox_has_no_local_port_to_judge(self, tmp_path):
+        got = self._preflight(tmp_path, "wide4.txt", "9091",
+                              KIT_NETBOX_URL="https://netbox.example.invalid")
+        assert not [l for l in got if "NetBox on loopback only" in l], got
+
     def test_a_compose_port_published_wider_is_refused_by_the_files_own_check(self):
         """The same rule on the file: a planted wider publication of Prometheus's port."""
         doc = _compose()
