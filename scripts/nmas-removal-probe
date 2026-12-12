@@ -145,17 +145,34 @@ EXEMPLARS = {
     # C2822, C2839 (H11 W7): an ACL and its application, each on scratch names. The interface
     # forms on the scratch loopback, their ACL defined first and torn down after; the stanza
     # form a scratch ACL nothing applies, IPv4 and IPv6.
+    # Each with a second example applying another list in the same direction after the first
+    # (C4516): its read-back after the setup (`setup_added`, kept on every row) says whether
+    # the device REPLACED the first group (only the second's line under the loopback) or
+    # holds both, which a rollback must know to put the first one back.
     "interface.ip-access-group": [{
         "setup": ["ip access-list extended NMASPROBE6", " permit ip any any", LOOP,
                   " ip access-group NMASPROBE6 in"],
         "unit": {"chain": [LOOP], "line": " ip access-group NMASPROBE6 in"},
-        "teardown": ["no " + LOOP, "no ip access-list extended NMASPROBE6"]}],
+        "teardown": ["no " + LOOP, "no ip access-list extended NMASPROBE6"]}, {
+        "setup": ["ip access-list extended NMASPROBE6", " permit ip any any",
+                  "ip access-list extended NMASPROBE6R", " permit ip any any", LOOP,
+                  " ip access-group NMASPROBE6 in", " ip access-group NMASPROBE6R in"],
+        "unit": {"chain": [LOOP], "line": " ip access-group NMASPROBE6R in"},
+        "teardown": ["no " + LOOP, "no ip access-list extended NMASPROBE6",
+                     "no ip access-list extended NMASPROBE6R"]}],
     "interface.ipv6-traffic-filter": [{
         "needs": "ipv6 unicast-routing",
         "setup": ["ipv6 access-list NMASPROBE7", " permit ipv6 any any", LOOP, " ipv6 enable",
                   " ipv6 traffic-filter NMASPROBE7 in"],
         "unit": {"chain": [LOOP], "line": " ipv6 traffic-filter NMASPROBE7 in"},
-        "teardown": ["no " + LOOP, "no ipv6 access-list NMASPROBE7"]}],
+        "teardown": ["no " + LOOP, "no ipv6 access-list NMASPROBE7"]}, {
+        "needs": "ipv6 unicast-routing",
+        "setup": ["ipv6 access-list NMASPROBE7", " permit ipv6 any any",
+                  "ipv6 access-list NMASPROBE7R", " permit ipv6 any any", LOOP, " ipv6 enable",
+                  " ipv6 traffic-filter NMASPROBE7 in", " ipv6 traffic-filter NMASPROBE7R in"],
+        "unit": {"chain": [LOOP], "line": " ipv6 traffic-filter NMASPROBE7R in"},
+        "teardown": ["no " + LOOP, "no ipv6 access-list NMASPROBE7",
+                     "no ipv6 access-list NMASPROBE7R"]}],
     "global.named-acl": [
         {"setup": ["ip access-list extended NMASPROBE8", " permit ip host 192.0.2.1 any"],
          "unit": {"chain": [], "line": "ip access-list extended NMASPROBE8"},
@@ -698,7 +715,8 @@ def main() -> int:
                         err = send(program)
                         row = classify(with_scratch, read(), unit, err)
                         rows.append({**row, "program": program, "sent_as": key,
-                                     "shown_as": shown_as or "(no shape)"})
+                                     "shown_as": shown_as or "(no shape)",
+                                     "setup_added": setup_added(before, with_scratch)})
                     # Back to BEFORE: the scratch away, anything lost put back,
                     # and WHAT EACH STEP SENT recorded, so a clean end says
                     # whether the repair was needed (C194).

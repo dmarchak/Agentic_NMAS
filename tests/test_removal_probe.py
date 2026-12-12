@@ -391,6 +391,27 @@ class TestWhatTheDeviceDisplays:
             dialect="x")
         assert results["global.logging-host"]["result"] == "unmeasured"
 
+    def test_every_measured_example_keeps_what_its_setup_added(self):
+        """C4516: a replacement is read from what the setup added, so a row that measured
+        keeps it, as a row whose scratch did not land always did."""
+        src = open(SCRIPT, encoding="utf-8").read()
+        body = src[src.index("def main"):]
+        assert body.count('"setup_added": setup_added(before, with_scratch)') == 2
+
+    def test_a_second_group_in_one_direction_is_probed_after_the_first(self):
+        """C4516: does the device replace an interface's group in a direction, or hold two?
+        The example applies one list, then another in the same direction, and removes the
+        second; its setup's read-back answers."""
+        for key, first, second in (
+                ("interface.ip-access-group", " ip access-group NMASPROBE6 in",
+                 " ip access-group NMASPROBE6R in"),
+                ("interface.ipv6-traffic-filter", " ipv6 traffic-filter NMASPROBE7 in",
+                 " ipv6 traffic-filter NMASPROBE7R in")):
+            (ex,) = [e for e in P.plan_for(key) if second in e["setup"]]
+            assert ex["setup"].index(first) < ex["setup"].index(second), key
+            assert ex["unit"]["line"] == second and ex["unit"]["chain"] == [P.LOOP], key
+            assert ex["setup"][-2:] == [first, second], "both under the loopback, in order"
+
     def test_every_example_records_what_its_restore_sent(self):
         """C194: a clean end says whether the repair was needed."""
         src = open(SCRIPT, encoding="utf-8").read()
