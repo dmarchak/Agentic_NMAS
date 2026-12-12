@@ -1184,7 +1184,58 @@ def _r_mtu(rule, ctx):
         todo="Set one MTU at both ends, in intent")], ""
 
 
+def _held6(f) -> list:
+    """The global addresses a `show ipv6 interface` read holds, as interfaces."""
+    out = []
+    for a in (f or {}).get("addresses") or []:
+        try:
+            out.append(ipaddress.ip_interface(a))
+        except ValueError:
+            continue
+    return out
+
+
+def _r_subnet6(rule, ctx):
+    """`_r_subnet` for a link whose ends hold only IPv6 (C2544): intent's address among the
+    globals `show ipv6 interface` lists, and the two ends sharing a prefix. The link-local is
+    never compared: every IPv6 interface has its own."""
+    hits, ok, held = [], 0, []
+    for e in ctx.ends:
+        f = ctx.facts(e, "ipv6_interface")
+        have = _held6(f) if f is not None else []
+        held.append(have)
+        if f is None or not e["v6"] or not have:
+            continue
+        said = ", ".join(str(a) for a in have)
+        if ipaddress.ip_interface(e["v6"]) not in have:
+            hits.append(finding(rule, f"{ctx.name(e)} holds {said}; intent holds {e['v6']}",
+                                [ev(ctx.ref_of(e, "ipv6_interface"),
+                                    f"Global unicast address(es): {said}", e["v6"])],
+                                rule_out="the address reading as intent holds it",
+                                todo="Check drift now…: it differs from intent"))
+        else:
+            ok += 1
+    if len(ctx.ends) == 2 and all(held):
+        na, nb = ({a.network for a in h} for h in held)
+        if not na & nb:
+            hits.append(finding(rule, f"the ends share no IPv6 prefix: "
+                                f"{ctx.name(ctx.ends[0])} {', '.join(sorted(map(str, na)))} "
+                                f"against {ctx.name(ctx.ends[1])} "
+                                f"{', '.join(sorted(map(str, nb)))}",
+                                [ev(ctx.ref_of(e, "ipv6_interface"),
+                                    "Global unicast address(es): "
+                                    + ", ".join(str(a) for a in h), e["v6"] or "")
+                                 for e, h in zip(ctx.ends, held)], agree=2,
+                                rule_out="both ends on one prefix",
+                                todo="Address both ends on one prefix, in intent"))
+    return hits, (f"both ends' IPv6 addresses are as intent holds, on "
+                  f"{ipaddress.ip_interface(ctx.ends[0]['v6']).network}"
+                  if ok == len(ctx.ends) == 2 and not hits else "")
+
+
 def _r_subnet(rule, ctx):
+    if ctx.ends and not any(e["v4"] for e in ctx.ends) and any(e["v6"] for e in ctx.ends):
+        return _r_subnet6(rule, ctx)
     hits, ok = [], 0
     for e in ctx.ends:
         f = ctx.facts(e, "ip_interface")

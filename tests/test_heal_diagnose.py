@@ -23,7 +23,9 @@ neighbour tables and LLDP name r4 on Gi4, and r4's side is r3's capture with r4'
 """
 import copy
 import functools
+import ipaddress
 import os
+import pathlib
 import subprocess
 import sys
 import threading
@@ -537,6 +539,32 @@ def with_answer(host, command, text, base=None):
     return out
 
 
+def _v6_only(intents):
+    """r3 Gi4 - r4 Gi4 with its IPv4 addresses taken out of intent: an IPv6-only link."""
+    for host in ("r3", "r4"):
+        for i in intents[host]["interfaces"]:
+            if i["name"] == "GigabitEthernet4":
+                i["ipv4"] = ""
+
+
+#: `show ipv6 interface`, r4's real capture of another port (tests/fixtures/diagnose/), its
+#: port and its one global address the only edits.
+_V6_IF = (pathlib.Path(ROOT) / "tests" / "fixtures" / "diagnose"
+          / "r4__show_ipv6_interface_GigabitEthernet3.txt").read_text(encoding="utf-8")
+
+
+def _v6_answers(six: dict) -> dict:
+    """`healthy()`'s answers with each end's `show ipv6 interface` holding *six*'s address."""
+    out = healthy()
+    for host, addr in six.items():
+        a = ipaddress.ip_interface(addr)
+        out[(host, "show ipv6 interface GigabitEthernet4")] = _V6_IF.replace(
+            "GigabitEthernet3", "GigabitEthernet4").replace(
+            "2001:DB8:3::14, subnet is 2001:DB8:3::/64",
+            f"{str(a.ip).upper()}, subnet is {str(a.network).upper()}")
+    return out
+
+
 def set_intent(host, name, **fields):
     def edit(intents):
         for i in intents[host]["interfaces"]:
@@ -608,6 +636,29 @@ class TestEachRule:
         assert "r4 Gi4 holds 10.255.2.21/31; intent holds 10.255.2.15/31" in claims
         assert ("the ends are on different subnets: r3 Gi4 10.255.2.14/31 against r4 Gi4 "
                 "10.255.2.20/31") in claims
+
+    def test_an_ipv6_only_link_compares_its_addresses_and_prefix(self, world):
+        """C2544: with no IPv4 on either end, the subnet check reads `show ipv6 interface`:
+        intent's address among its globals, the ends on one prefix; with no IPv6 access-list
+        capture, the access-list check is said not checked, never passed."""
+        from modules.heal import diagnose as D
+        model, intents = fleet(_v6_only)
+        p = D.plan("Default", "adjacency_down", GI4, model=model, intents=intents)
+        six = {e["host"]: e["v6"] for e in p["ends"]}
+        assert not any(e["v4"] for e in p["ends"]) and all(six.values()), p["ends"]
+        got, f = diagnose(_v6_answers(six), edit=_v6_only)
+        assert ("r3", "show ipv6 interface GigabitEthernet4") in f.sent
+        assert "subnet" not in rules_fired(got)
+        net = ipaddress.ip_interface(six["r3"]).network
+        assert {"check": f"both ends' IPv6 addresses are as intent holds, on {net}",
+                "rule": "subnet"} in got["ruled_out"], got["ruled_out"]
+        assert "acl" in [n.get("rule") for n in got["not_checked"]], got["not_checked"]
+        other = dict(six, r4="2001:db8:99::2/64")
+        got, _ = diagnose(_v6_answers(other), edit=_v6_only)
+        claims = [h["claim"] for h in got["hypotheses"] if h["rule"] == "subnet"]
+        assert f"r4 Gi4 holds 2001:db8:99::2/64; intent holds {six['r4']}" in claims, claims
+        assert (f"the ends share no IPv6 prefix: r3 Gi4 {net} against r4 Gi4 "
+                "2001:db8:99::/64") in claims, claims
 
     def test_intent_disagreeing_with_itself_on_ospf_timers(self, world):
         both = lambda i: (set_intent("r3", "GigabitEthernet4", hello_interval="10")(i),  # noqa: E731
