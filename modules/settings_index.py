@@ -73,7 +73,6 @@ NO_SCREEN = {
                                "applicable, written by each group's switch",
     "installation_kind": "written by the laptop kit's init, never by a screen",
     "lab_demo": "lab tooling's script path, set by the lab's own setup",
-    "no_change_windows": "not yet: no screen sets the no-change windows",
 }
 
 

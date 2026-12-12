@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """C2613: read and set the installation's `no_change_windows` through the one write path,
 `settings_schema.write_settings()`, the app's side of the host step
-`scripts/host-steps/c2613-no-change-windows.sh`. The setting has no screen yet (C2611) and holds
-UTC only (C2614), so until both are fixed this is how it is set, never by editing the file.
+`scripts/host-steps/c2613-no-change-windows.sh`. A person sets it on Settings › Installation's
+No-change windows card (C2611); this is the host step's way, never editing the file. It holds
+UTC only (C2614).
 
     nmas-no-change-windows show
         # the windows as set, one JSON line (`[]` when none)

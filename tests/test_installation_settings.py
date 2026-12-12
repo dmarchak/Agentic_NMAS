@@ -929,6 +929,49 @@ class TestTheCards:
         assert get_setting("proxmox_node") != "pve-b", "nothing written"
         assert "SECRET" not in html
 
+    def test_the_no_change_windows_are_set_on_their_card_and_recorded(self, networks):
+        """C2611, C4266: the no-change windows have a screen, a card on Connections after the
+        Server's, one line of text the scheduled rotation's windows are read from; a change is
+        recorded old to new, and saving them again changes nothing."""
+        from modules import change_windows as CW
+        from modules import installation_settings as I
+        from modules.settings_schema import get_setting
+        _r, conn = _get(networks, "/v2/settings/installation")
+        card = _kcard(conn, "windows")
+        assert "No-change windows" in card and 'name="no_change_windows"' in card
+        assert conn.index('id="card-server"') < conn.index('id="card-windows"') \
+            < conn.index('id="records-stores"')
+        _r, html = _card_save(networks, "windows", {
+            "no_change_windows": "1:00-2:00 a backup; 22:00-00:30 a freeze"})
+        k = _kcard(html, "windows")
+        assert "Saved" in k
+        assert get_setting("no_change_windows") == [
+            {"start": "01:00", "end": "02:00", "reason": "a backup"},
+            {"start": "22:00", "end": "00:30", "reason": "a freeze"}]
+        assert CW.windows() == get_setting("no_change_windows"), "the readers' own read"
+        assert 'value="01:00-02:00 a backup; 22:00-00:30 a freeze"' in k, "drawn again"
+        rec = I.changes(kinds=("card_save",))["rows"][0]
+        assert rec["card"] == "windows" and rec["changes"][0]["old"] == []
+        assert ("Windows (UTC) none → 01:00-02:00 a backup; 22:00-00:30 a freeze"
+                in k), k
+        _r, again = _card_save(networks, "windows", {
+            "no_change_windows": "01:00-02:00 a backup; 22:00-00:30 a freeze"})
+        assert "Nothing changed" in _kcard(again, "windows")
+        _r, cleared = _card_save(networks, "windows", {"no_change_windows": ""})
+        assert get_setting("no_change_windows") == [] and "Saved" in _kcard(cleared, "windows")
+
+    @pytest.mark.parametrize("line, words", [
+        ("01:00 to nothing", "'01:00 to nothing' is not HH:MM-HH:MM then its reason"),
+        ("25:00-26:00 x", "25:00 is not a time of day"),
+        ("04:00-04:00 a backup", "its start is its end, so it would hold nothing"),
+        ("01:00-02:00 " + "x" * 201, "its reason is 201 characters, at most 200")])
+    def test_a_window_that_is_not_one_is_refused_naming_it(self, networks, line, words):
+        from modules.settings_schema import get_setting
+        r, html = _card_save(networks, "windows", {"no_change_windows": line})
+        k = _kcard(html, "windows")
+        assert r.status_code == 409 and words in k, k
+        assert get_setting("no_change_windows") == [], "nothing written"
+
     def test_the_server_s_bind_and_port_wait_for_a_restart_and_say_so(self, networks):
         from modules.settings_schema import get_setting
         _r, html = _card_save(networks, "server",

@@ -30,6 +30,7 @@ import os
 import re
 import time
 
+from modules import change_windows as _change_windows
 from modules.ai.router_reads import PING_CHOICE, PING_CHOICE_KEY
 from modules.fixit import policy as _fixit_policy
 
@@ -309,6 +310,8 @@ KINDS = {
     "relay_host": "a DNS name or an IPv4 or IPv6 address, or empty for no relay",
     "sender": "one email address, or empty",
     "optional": "text on one line, or empty",
+    # The no-change windows' one line (C2611; `change_windows.parse`).
+    "windows": _change_windows.TEXT_WORDS,
 }
 
 
@@ -387,6 +390,15 @@ CARDS = {
         "secret": None, "with_id": None, "integration": None,
         "note": "The listen address and port take effect at the next restart, and the result "
                 "says so.",
+    },
+    # C2611, C4266: the daily spans in which no scheduled change starts (`change_windows`),
+    # one line of text (`change_windows.text`, `parse`), beside the host's own Server card.
+    "windows": {
+        "group": "no_change_windows", "title": "No-change windows", "tab": "connections",
+        "fields": (_f("no_change_windows", "Windows (UTC)", "windows"),),
+        "secret": None, "with_id": None, "integration": None,
+        "note": "No scheduled change starts inside a window, and a run that reaches one stops "
+                "there (the scheduled credential rotation today). Times are UTC, every day.",
     },
     # Phase 8's gateway (modules/ai; PHASE8_PLAN 13.1, 15.8, 15.12): the key, the two caps,
     # the hosted allowance with its recorded reason, and a Test that is one real, paid call
@@ -658,6 +670,8 @@ def card(name: str, ai_state: bool = True, typed: dict = None) -> dict:
     for f in fields:
         if f["kind"] == "usd":
             f["amount"] = amount_text(f["value"])
+        if f["kind"] == "windows" and isinstance(f["value"], list):
+            f["value"] = _change_windows.text(f["value"])   # its one line (C2611)
         if f["key"] == READS_AS_KEY:
             f.update(reads_as_offer(f))
         if f["key"] == _fixit_policy.CAP_KEY:
@@ -774,6 +788,8 @@ def value_words(kind: str, value, words: dict = None) -> str:
         return money(value)
     if kind == "switch":
         return "on" if value else "off"
+    if kind == "windows" and isinstance(value, list):
+        return _change_windows.text(value) or "none"
     if value in (None, ""):
         return "empty"
     return (words or {}).get(value, str(value)) if isinstance(value, str) else str(value)
@@ -858,6 +874,8 @@ def _drawn(f: dict, value) -> str:
     its text. What the card drew (``loaded``, R17) and what a Save sent compare in this form."""
     if f["kind"] == "switch":
         return "on" if value else ""
+    if f["kind"] == "windows" and isinstance(value, list):
+        return _change_windows.text(value)
     return "" if value is None else str(value).strip()
 
 
@@ -933,6 +951,14 @@ def _value(f: dict, raw):
         if "\n" in text or "\r" in text:
             raise no()
         return text
+    if kind == "windows":
+        if "\n" in text or "\r" in text:
+            raise no()
+        try:
+            return _change_windows.parse(text)
+        except ValueError as exc:
+            raise Refused(f"{label}: {exc}; each window is HH:MM-HH:MM then its reason, "
+                          "separated by ;") from None
     if kind == "zone":
         from modules.ai import calls
         if not re.fullmatch(r"[A-Za-z0-9_+/-]{1,64}", text) or not calls.valid_boundary(text):

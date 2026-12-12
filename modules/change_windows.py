@@ -3,9 +3,10 @@ change (C1317; the operator, 2026-10-18).
 
 One setting, ``no_change_windows``, the installation's, a list of
 ``{"start": "HH:MM", "end": "HH:MM", "reason": "..."}``. None by default: an installation
-with nothing set holds nothing. No Settings card draws it yet (C2611): it is set only in the
-installation's settings file. A window is ``[start, end)``; a start after its end wraps
-past midnight; a start equal to its end holds nothing, and says so in its words.
+with nothing set holds nothing. Set on Settings › Installation › Connections, the No-change
+windows card (C2611), as one line (`text`, `parse`). A window is ``[start, end)``; a start
+after its end wraps past midnight; a start equal to its end holds nothing, and says so in its
+words (the card refuses one: `parse`).
 
 What an installation puts here is its own (a nightly backup, a maintenance freeze): nothing
 in the product names one. Today the scheduled credential rotation reads it
@@ -45,6 +46,50 @@ def windows() -> list:
         else:
             log.warning("no_change_windows: %r is not {start, end} as HH:MM; it holds nothing",
                         w)
+    return out
+
+
+#: The windows as one line of text, Settings › Installation's card (C2611): each window
+#: ``HH:MM-HH:MM`` and its reason, windows separated by ``;``. `text` writes it, `parse` reads it.
+TEXT_WORDS = ("daily spans in UTC, each HH:MM-HH:MM then its reason, separated by ; "
+              "(such as 01:00-02:00 a backup), or empty for none")
+_SPAN = re.compile(r"(\d{1,2}):(\d{2})\s*(?:-|–|to)\s*(\d{1,2}):(\d{2})(?:\s+(.*))?",
+                   re.IGNORECASE)
+REASON_MAX = 200
+
+
+def text(windows) -> str:
+    """*windows* (the setting's list) as the card's one line: ``01:00-02:00 a backup;
+    22:00-23:00 a freeze``; empty for none."""
+    return "; ".join(f"{w.get('start')}-{w.get('end')}"
+                     + (f" {w['reason']}" if w.get("reason") else "")
+                     for w in windows or [] if isinstance(w, dict))
+
+
+def parse(line: str) -> list:
+    """The card's one line as the setting's list, or ValueError naming the part refused and
+    why. An hour may be one digit (``1:00`` is ``01:00``); a window whose start is its end
+    holds nothing, so it is refused, never stored as nothing."""
+    out = []
+    for part in (line or "").split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        m = _SPAN.fullmatch(part)
+        if not m:
+            raise ValueError(f"{part!r} is not HH:MM-HH:MM then its reason")
+        sh, sm, eh, em, reason = m.groups()
+        start, end = f"{int(sh):02d}:{sm}", f"{int(eh):02d}:{em}"
+        for t in (start, end):
+            if not _HHMM.match(t):
+                raise ValueError(f"{part!r}: {t} is not a time of day, 00:00 to 23:59")
+        if start == end:
+            raise ValueError(f"{part!r}: its start is its end, so it would hold nothing")
+        reason = (reason or "").strip()
+        if len(reason) > REASON_MAX:
+            raise ValueError(f"{part!r}: its reason is {len(reason)} characters, at most "
+                             f"{REASON_MAX}")
+        out.append({"start": start, "end": end, "reason": reason})
     return out
 
 

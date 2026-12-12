@@ -42,9 +42,10 @@ def test_every_setting_has_one_home_or_says_why_none():
     assert groups_none == set(X.NO_SCREEN), "every group declared set by no screen is one"
     # The gaps, named exactly (C4266): a setting a person cannot set in Mercury joins this
     # test's own words, never the index's alone. The others are set by no screen by design.
+    # None left since C2611's card (the no-change windows, Installation › Connections).
     gaps = {g for g, why in X.NO_SCREEN.items() if why.startswith("not yet:")}
-    assert gaps == {"no_change_windows"}, gaps
-    assert len(none) <= 7, none
+    assert gaps == set(), gaps
+    assert len(none) <= 6, none
 
 
 def test_each_home_draws_its_section(networks):  # noqa: F811
@@ -94,10 +95,14 @@ def test_find_matches_every_word_and_links_the_home(networks):  # noqa: F811
 
 def test_a_setting_no_screen_sets_is_found_saying_so(networks):  # noqa: F811
     X = _index()
-    _r, html = _get(networks, "/v2/settings/find?q=no+change+windows&at=Branch")
-    why = X.home("no_change_windows")["none"]
-    assert why.startswith("not yet:"), "a gap says it is not built yet (C4266)"
-    row = re.search(r"<li>(.*?)</li>", html, re.S).group(1)
+    # The no-change windows were the last gap (C4266, C2611: their card); a setting no screen
+    # sets by design is found the same way, saying why.
+    _r, html = _get(networks, "/v2/settings/find?q=server+installation+laptop+kit&at=Branch")
+    why = X.home("installation_kind")["none"]
+    assert why == X.NO_SCREEN["installation_kind"]
+    import html as H
+    html = H.unescape(html)
+    row = next(r for r in re.findall(r"<li>(.*?)</li>", html, re.S) if why in r)
     assert "set by no screen" in row and f'<span class="set-origin">{why}</span>' in row
     assert "href=" not in row, "a setting no screen sets links nowhere"
 

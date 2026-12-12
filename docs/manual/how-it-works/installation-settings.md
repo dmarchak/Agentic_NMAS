@@ -2,8 +2,9 @@
 
 The installation's own settings apply to every network, standalone ones included: the central
 NetBox, Proxmox, the author line of Mercury's commits and this host's address. They are on
-**Settings › Installation**: the **NetBox connection**, **Proxmox**, **Commit author** and
-**Server** cards on the Connections tab (beside the records database, which has its own page).
+**Settings › Installation**: the **NetBox connection**, **Proxmox**, **Commit author**,
+**Server** and **No-change windows** cards on the Connections tab (beside the records
+database, which has its own page).
 Its other tabs are Access and identity, Platforms and roles, and Diagnostics. Nothing here
 contacts a device.
 
@@ -45,6 +46,17 @@ The **Server** card's bind address and port are read when Mercury starts: its Sa
 change waits for the next restart, and Mercury listens where it did until then. The TFTP root
 is not on this card: it was read only by today's device file pages, and it left with them
 when they were removed (Mercury's own transfers serve their files from memory).
+
+### No-change windows {#windows}
+
+The **No-change windows** card holds the daily spans, in UTC, in which no scheduled change
+starts, on one line: each window `HH:MM-HH:MM` then its reason, the windows separated by `;`,
+such as `01:00-02:00 a backup; 22:00-00:30 a freeze` (a start after its end runs past
+midnight). An hour may be one digit; Save writes it as two. Empty is none, the default. A part
+that is not a window, a time past 23:59, a window whose start is its end (it would hold
+nothing) or a reason over 200 characters refuses the whole Save, naming it, and nothing is
+written. The scheduled credential rotation reads them: no run starts inside a window, and a
+run that reaches one stops there.
 
 ## Test {#test}
 
