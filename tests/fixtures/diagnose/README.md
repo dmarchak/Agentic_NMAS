@@ -35,6 +35,9 @@ as `192.0.2.0, wildcard bits 0.0.0.255`. Nothing else is edited.
   IPv4 and IPv6. A plain `traceroute <a>` answers (three probes a hop).
 - **vIOS-L2 refuses `show ipv6 neighbors <address>`**; `show ipv6 neighbors <interface>`
   answers on both platforms.
+- **vIOS-L2 refuses `show ipv6 ospf neighbor detail`** (captured on s1 on 2026-12-12, C2742),
+  so on a switch a link-local next hop on a shared segment is not named by its OSPFv3
+  neighbour.
 - **The lab's IPv6 is not whole:** r2 does not reach s1's 2001:DB8:1::21 (`XXXXX`; r2's CEF
   takes 2001:DB8::/32 to r3 and r4, and r4 discards it at Null0), and s1 does not reach r4's
   2001:DB8:1::14 (`.....`), while both reach by IPv4.
@@ -119,6 +122,7 @@ as `192.0.2.0, wildcard bits 0.0.0.255`. Nothing else is edited.
 | s1__show_ipv6_neighbors_FE80_A8C1_ABFF_FE93_3623.txt | s1 | `show ipv6 neighbors FE80::A8C1:ABFF:FE93:3623` | 2026-11-07T20:36Z | 20261107T203619928412Z-2a4f824f |
 | s1__show_ipv6_neighbors_GigabitEthernet0_2.txt | s1 | `show ipv6 neighbors GigabitEthernet0/2` | 2026-11-07T20:36Z | 20261107T203619928412Z-2a4f824f |
 | s1__show_ipv6_ospf_interface_GigabitEthernet0_2.txt | s1 | `show ipv6 ospf interface GigabitEthernet0/2` | 2026-11-07T20:37Z | 20261107T203702978918Z-7e1d5ddf |
+| s1__show_ipv6_ospf_neighbor_detail.txt | s1 | `show ipv6 ospf neighbor detail` (refused: vIOS-L2 has no such read; C2742) | 2026-12-12T20:17Z | 20261212T201718498795Z-e77dcbad |
 | s1__show_ipv6_route_2001_DB8_1_14.txt | s1 | `show ipv6 route 2001:DB8:1::14` | 2026-11-07T20:33Z | 20261107T203319786668Z-04d7d535 |
 | s1__show_ipv6_route_default_prefix.txt | s1 | `show ipv6 route ::/0` | 2026-11-07T20:37Z | 20261107T203702978918Z-7e1d5ddf |
 | s1__show_mac_address_table_address_0c00.6f31.800a.txt | s1 | `show mac address-table address 0c00.6f31.800a` | 2026-11-07T20:36Z | 20261107T203619928412Z-2a4f824f |

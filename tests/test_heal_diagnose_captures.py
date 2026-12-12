@@ -163,6 +163,23 @@ class TestTheIpv6Reads:
                   "GigabitEthernet0/2")
         assert f["addresses"] == ["2001:db8:2:a::2/64"]
 
+    def test_ospfv3_neighbours_detail_name_each_link_local_by_router_id(self):
+        """C2742: r2's `show ospfv3 neighbor detail`, each neighbour's router id, interface
+        and link-local; on one interface, only its neighbours. vIOS-L2 refuses the IOS form
+        (s1's capture), read as no such read, never as no neighbour."""
+        from modules.heal.diagnose_parse import parse as p
+        f = facts("ospfv3_neighbor_detail", "r2__show_ospfv3_neighbor_detail.txt")
+        assert {"router_id": "10.255.1.14", "interface": "GigabitEthernet2",
+                "link_local": "fe80::a8c1:abff:fe7b:a0db"} in f["neighbours"]
+        assert [n["router_id"] for n in f["neighbours"]] == [
+            "10.255.1.11", "10.255.1.13", "10.255.1.14", "10.255.1.18"]
+        gi4 = facts("ospfv3_neighbor_detail", "r2__show_ospfv3_neighbor_detail.txt",
+                    "GigabitEthernet4")
+        assert [n["router_id"] for n in gi4["neighbours"]] == ["10.255.1.18"]
+        refused = parse("ospfv3_neighbor_detail", "s1__show_ipv6_ospf_neighbor_detail.txt")
+        assert refused["state"] == "unsupported" and "no such read" in refused["why"]
+        assert p("ospfv3_neighbor_detail", "")["state"] == "unreadable"
+
     def test_neighbours_by_interface_and_by_address(self):
         f = facts("nd", "r2__show_ipv6_neighbors_GigabitEthernet2.txt")
         assert len(f["entries"]) == 4

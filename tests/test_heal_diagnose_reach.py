@@ -844,19 +844,60 @@ class TestH18:
         assert got["hops"][-1]["against"] == ("diverges here: dropped at r4: its route discards "
                                               "it")
 
-    def test_ipv6_a_link_local_on_a_shared_segment_names_no_device(self, world):
-        answers = {("r2", "ping ipv6 2001:db8:1::21 source Loopback0 repeat 5 timeout 2"): diag(
-                       "r2__ping_ipv6_2001_DB8_1_21_source_Loopback0_repeat_5_timeout_2.txt"),
-                   ("r2", "show ipv6 cef 2001:db8:1::21"): diag(
-                       "r2__show_ipv6_cef_2001_DB8_1_21.txt")}
-        got, f = reach(answers, device="r2", address="2001:db8:1::21")
-        trace = next(s for s in got["steps"] if s["step"] == "trace")
-        assert trace["words"].startswith("2 branch(es): ")
-        assert trace["words"].count("which intent shares among r1, r3, r4, s3, s4: it names "
-                                    "none of them (C2415)") == 2, trace["words"]
+    @staticmethod
+    def r2_to_s1_v6(detail: str = None) -> dict:
+        """r2 to 2001:db8:1::21 (s1), r2's own answers (2026-11-07): the ping unanswered, CEF's
+        two link-local next hops out Gi2, a segment intent shares among five devices, and r2's
+        `show ospfv3 neighbor detail` (*detail* in its place when given)."""
+        return {("r2", "ping ipv6 2001:db8:1::21 source Loopback0 repeat 5 timeout 2"): diag(
+                    "r2__ping_ipv6_2001_DB8_1_21_source_Loopback0_repeat_5_timeout_2.txt"),
+                ("r2", "show ipv6 cef 2001:db8:1::21"): diag(
+                    "r2__show_ipv6_cef_2001_DB8_1_21.txt"),
+                ("r2", "show ospfv3 neighbor detail"): (
+                    diag("r2__show_ospfv3_neighbor_detail.txt") if detail is None else detail)}
+
+    def test_ipv6_a_link_local_on_a_shared_segment_is_named_by_its_ospfv3_neighbour(self, world):
+        """C2742: r2's two link-local next hops on Gi2's shared prefix are the OSPFv3
+        neighbours r2 hears there with those addresses (router ids 10.255.1.14 and .13), which
+        intent gives r4 and r3: the trace goes on to both, read once on r2."""
+        got, f = reach(self.r2_to_s1_v6(), device="r2", address="2001:db8:1::21")
+        trace = next(s for s in got["steps"] if s["step"] == "trace" and "branch" in s["words"])
+        assert trace["words"].startswith("2 branch(es): r2 Gi2 > r3"), trace["words"]
+        assert "r2 Gi2 > r4" in trace["words"], trace["words"]
+        assert "shares among" not in trace["words"]
+        assert f.sent.count(("r2", "show ospfv3 neighbor detail")) == 1
+        assert {("r3", "show ipv6 cef 2001:db8:1::21"),
+                ("r4", "show ipv6 cef 2001:db8:1::21")} <= set(f.sent)
+        named = next(s for s in got["steps"] if s.get("words", "").startswith(
+            "naming a link-local next hop: "))
+        assert named["device"] == "r2" and named["result"] == "ok"
+        assert "which OSPFv3 neighbour holds a link-local next hop" in named["words"]
+
+    def test_ipv6_a_link_local_on_a_shared_segment_its_read_refused_names_no_device(self, world):
+        """vIOS-L2's answer to the IOS form (captured on s1, 2026-12-12) in r2's place: the
+        read cannot say, so the branch stops naming the five and why, and no device is
+        guessed and read."""
+        refused = diag("s1__show_ipv6_ospf_neighbor_detail.txt")
+        got, f = reach(self.r2_to_s1_v6(refused), device="r2", address="2001:db8:1::21")
+        trace = next(s for s in got["steps"] if s["step"] == "trace" and "branch" in s["words"])
+        assert trace["words"].count(
+            "which intent shares among r1, r3, r4, s3, s4; `show ospfv3 neighbor detail` on "
+            "r2: the device has no such read") == 2, trace["words"]
         assert {h for h, _ in f.sent} == {"r2"}, "no device is guessed and read"
         assert got["hops"][0]["read"].endswith("0 of 5 answered (XXXXX)")
         assert "the path past r2" in [n["check"] for n in got["not_checked"]]
+
+    def test_ipv6_a_link_local_no_neighbour_holds_names_no_device(self, world):
+        """r2's capture with r4's and r3's link-locals taken out: no neighbour heard on Gi2
+        holds either next hop, so neither is named."""
+        text = diag("r2__show_ospfv3_neighbor_detail.txt").replace(
+            "FE80::A8C1:ABFF:FE7B:A0DB", "FE80::1").replace("FE80::A8C1:ABFF:FEB2:A130",
+                                                            "FE80::2")
+        got, f = reach(self.r2_to_s1_v6(text), device="r2", address="2001:db8:1::21")
+        trace = next(s for s in got["steps"] if s["step"] == "trace" and "branch" in s["words"])
+        assert trace["words"].count("; r2 hears no OSPFv3 neighbour on Gi2 at it") == 2, \
+            trace["words"]
+        assert {h for h, _ in f.sent} == {"r2"}
 
     def test_a_switch_on_the_path_its_port_forwarding(self, world):
         got, f = reach(s1_to_s2_vlan10(), device="s1", address="10.10.10.3")

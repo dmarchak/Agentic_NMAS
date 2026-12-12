@@ -178,6 +178,33 @@ def ospfv3_neighbor(text: str, interface: str = "") -> dict:
     return _out(PARSED, out)
 
 
+#: `show ospfv3 neighbor detail` (IOS-XE, a router's capture): each neighbour's block, its
+#: router id, the interface it is heard on and its link-local address.
+_V3_DETAIL = re.compile(r"^ Neighbor (?P<rid>\d+\.\d+\.\d+\.\d+)\s*\n"
+                        r"\s+In the area \S+ via interface (?P<interface>\S+)\s*\n"
+                        r"\s+Neighbor: interface-id \d+, link-local address (?P<ll>\S+)",
+                        re.MULTILINE)
+
+
+def ospfv3_neighbor_detail(text: str, interface: str = "") -> dict:
+    """`show ospfv3 neighbor detail`: each neighbour's router id, interface and link-local
+    address (C2742: what names an IPv6 link-local next hop). An answer naming no neighbour
+    block is unreadable unless it holds the process's heading, never read as "no neighbour":
+    the heading with no block is a process with no neighbour."""
+    from modules.nsot.ifnames import same_interface
+
+    out = []
+    for m in _V3_DETAIL.finditer(text or ""):
+        if interface and not same_interface(m.group("interface"), interface):
+            continue
+        out.append({"router_id": m.group("rid"), "interface": m.group("interface"),
+                    "link_local": _canon(m.group("ll"))})
+    if not out and not re.search(r"^\s*OSPFv3 \d+ address-family", text or "", re.MULTILINE):
+        return _out(UNREADABLE, why="no `Neighbor <router id>` block and no OSPFv3 heading in "
+                                    "the answer")
+    return _out(PARSED, {"neighbours": out})
+
+
 def peers_from_summary(text: str, interface: str = "") -> dict:
     """`show ip bgp summary` or `show bgp ipv6 unicast summary`: each peer's state and remote
     AS, by THE one BGP summary reader."""
@@ -583,6 +610,7 @@ def telemetry_connection(text: str, interface: str = "") -> dict:
 #: Each read kind's parser (`diagnose.READS` names the kinds).
 PARSERS = {"interfaces": interfaces, "ip_interface": ip_interface, "cdp": cdp, "lldp": lldp,
            "ospf_neighbor": ospf_neighbor, "ospfv3_neighbor": ospfv3_neighbor,
+           "ospfv3_neighbor_detail": ospfv3_neighbor_detail,
            "bgp_summary": peers_from_summary, "arp": arp, "ipv6_interface": ipv6_interface,
            "reach_ping": ping, "route": route, "traceroute": traceroute, "acl_counters": access_list,
            "nd": nd, "mac": mac_table, "stp": stp, "telemetry_brief": telemetry_brief,

@@ -560,6 +560,10 @@ RUNBOOK_ONLY = {
     "telemetry_receiver": "is not one of the AI read set's commands",
     # C3640: the device's connections, AI troubleshooting's family's alone, as the two above.
     "telemetry_connection": "is not one of the AI read set's commands",
+    # C2742: the reach runbook's name for a link-local next hop on a shared segment; the AI
+    # set's OSPFv3 read (`show ospfv3 neighbor`, IOS's `show ipv6 ospf neighbor`) is the table
+    # without its neighbours' link-local addresses.
+    "ospfv3_neighbor_detail": "'detail' is a word the shape",
 }
 
 
@@ -614,8 +618,8 @@ def test_every_runbook_command_matches_the_ai_read_set_but_the_named_exceptions(
         matched += 1
     assert excepted == set(RUNBOOK_ONLY)
     assert plain == RUNBOOK_SPELLS_THE_DEFAULTS
-    # the floor: every other template (38 since C3640's connections read)
-    assert matched == 2 * 38 - 2 * len(RUNBOOK_ONLY)
+    # the floor: every other template (39 since C2742's OSPFv3 neighbours' detail)
+    assert matched == 2 * 39 - 2 * len(RUNBOOK_ONLY)
 
 
 # ── The forms a device refuses for every account (the operator, 2026-11-13) ───────────────────

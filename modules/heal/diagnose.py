@@ -284,6 +284,12 @@ TEMPLATES = {
     "reach_ping6_src": {"*": "ping ipv6 {dest} source {src} repeat 5 timeout 2"},
     "traceroute6": {"*": "traceroute ipv6 {dest} numeric timeout 2 probe 1 ttl 1 16"},
     "nd": {"*": "show ipv6 neighbors {nh}"},
+    # C2742: an IPv6 link-local next hop on a segment intent shares among several devices,
+    # named by the OSPFv3 neighbour holding that link-local (its router id). IOS-XE answers
+    # (captured on a router); vIOS-L2 refuses the IOS form (captured on a switch, 2026-12-12),
+    # so there the branch stops saying the device has no such read.
+    "ospfv3_neighbor_detail": {"cisco_iosxe": "show ospfv3 neighbor detail",
+                               "cisco_ios": "show ipv6 ospf neighbor detail"},
     # A switch on the path (an SVI's egress): where the next hop's MAC is learned, and that
     # port's spanning-tree state (both captured on an IOS switch).
     "mac": {"*": "show mac address-table address {mac}"},
@@ -330,6 +336,7 @@ READ_WORDS = {
     "source", "reach_ping6": "does A reach B (IPv6)", "reach_ping6_src": "does A reach B "
     "(IPv6), from its loopback", "traceroute6": "the IPv6 path past the managed devices",
     "nd": "the next hop resolved (IPv6 neighbours)",
+    "ospfv3_neighbor_detail": "which OSPFv3 neighbour holds a link-local next hop",
     "mac": "where the next hop's MAC is learned", "stp": "that port's spanning-tree state",
     "telemetry_brief": "the device's telemetry subscriptions and their states",
     "telemetry_receiver": "a subscription's receiver as the device holds it",

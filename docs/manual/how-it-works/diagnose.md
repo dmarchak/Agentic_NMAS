@@ -23,9 +23,12 @@ The card opens in place of the tab. Choose what is wrong, then its target:
   offered", with why (intent runs no OSPF, OSPFv3 or BGP over the link, for one).
 - **Can't reach:** a device of the network, by its loopback address in intent, or an address
   you give. An address is checked as one IPv4 or IPv6 address. An IPv6 address is followed
-  with `show ipv6 cef`, with two limits said on the result: IPv6 forwarding names a link-local
-  next hop, and on a segment intent shares among several devices the path stops there, naming
-  them, never guessing one; and the IPv6 access lists bound on the path are not read.
+  with `show ipv6 cef`. IPv6 forwarding names a link-local next hop. On a segment intent
+  shares among several devices, the device's `show ospfv3 neighbor detail` names it: the
+  OSPFv3 neighbour heard there with that address, by its router id. Two limits are said on
+  the result. Where that read cannot say (a vIOS-L2 switch has no such read, or no neighbour
+  holds the address), the path stops there, naming the devices, never guessing one. And the
+  IPv6 access lists bound on the path are not read.
 
 Before anything is asked, the card lists every read the run will make on each device, the
 reads it makes at each hop for "can't reach", the logs it reads, its count against the cap of
@@ -87,7 +90,8 @@ first. Nothing is read until you press **Run the diagnosis**.
 3. `reach`: A pings B, from its loopback when intent gives it one. When every probe is
    answered, A reaches B: the run stops there, reads nothing more, and says so.
 4. `trace`: the path is followed device by device with `show ip cef` for B (`show ipv6 cef`
-   for an IPv6 B).
+   for an IPv6 B). A link-local next hop on a shared segment is named by the device's
+   `show ospfv3 neighbor detail`, read once and drawn as its own step.
 5. `hop`: at each routed hop, in order: the egress interface, its `show ip interface` (`show
    ipv6 interface`), the next hop's ARP entry (its IPv6 neighbour entry), the route and what it
    is known via, the next hop's ingress interface, and a bound access list's entries. A hop

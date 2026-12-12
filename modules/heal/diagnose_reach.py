@@ -12,9 +12,12 @@ engine as kind ``diagnosis``, held, masked, capped and recorded on History › R
    (`show ipv6 cef <B>` for an IPv6 B; `path_trace.trace`), each level's devices read
    concurrently, each device held for this diagnosis as the trace reaches it (one in another
    diagnosis is not read, by name). IPv6 CEF names a link-local next hop, which no intent
-   holds: its device is the one other device intent puts on the egress interface's prefix,
-   and on a segment intent shares among several the trace stops there, naming them, never
-   guessing one.
+   holds: its device is the one other device intent puts on the egress interface's prefix.
+   On a segment intent shares among several, the device's `show ospfv3 neighbor detail` names
+   it: the one neighbour heard there with that link-local, by its router id against intent's
+   (C2742; read once a device a trace). When that read cannot say (vIOS-L2 has no such read,
+   no neighbour holds the address, or its router id is no device's or several's), the trace
+   stops there, saying why, never guessing one.
 3. **hop:** each routed hop, in order (the branches that stop first, then those that leave the
    network, then those delivered; each hop once): the egress interface's state and error
    counters (read twice, `diagnose.DELTA_SECONDS` apart), its address and (IPv4) the access
@@ -49,8 +52,7 @@ such read" (C2681), and a rule that needed them says its evidence is incomplete.
 **Not yet built (C2414):** a switch BETWEEN two routed hops (a separate managed switch on the
 segment): its MAC table and spanning tree are read only where the hop's own egress is an SVI;
 IPv6 access-list bindings (no capture binds one); an access list's match counters (no capture
-printed one); the link-local next hop on a shared segment (its device needs `show ospfv3
-neighbor detail`, captured on IOS-XE, which is outside the AI's read set, C2680).
+printed one).
 
 **Its bounds:** `diagnose.MAX_COMMANDS` (70) per diagnosis and `diagnose.MAX_PER_DEVICE` (14)
 per device, counted before each read; `PER_HOP` reads a hop and `FIXED` besides, so the cap
@@ -153,10 +155,56 @@ def _segment(lines: dict, host: str, iface: str) -> tuple:
     return sorted(str(n) for n in nets), peers
 
 
-def _resolver(lines: dict):
+def _v3_neighbours(reader, dev: str, label: str) -> tuple:
+    """``(rows, why)``: *dev*'s OSPFv3 neighbours as `show ospfv3 neighbor detail` lists them
+    (router id, interface, link-local), read once through *reader* as a step of its own; or
+    None and why there are none to name a next hop by."""
+    try:
+        cmd = {"kind": "ospfv3_neighbor_detail",
+               "command": D.render("ospfv3_neighbor_detail", reader.dialect(dev))}
+    except D.Refused as exc:
+        return None, str(exc)
+    got = reader.read({dev: [cmd]}, label)
+    if got is None:
+        return None, f"not read: the {D.MAX_COMMANDS}-command cap was reached"
+    ans = got.get(dev)
+    reader.out["steps"].append(_step("trace", dev, [cmd], ans, "naming a link-local next hop: "))
+    facts, _ref, why = _parsed(ans, dev, cmd, dialect=reader.dialect(dev))
+    if facts is None:
+        return None, f"`{cmd['command']}` on {dev}: {why}"
+    return facts["neighbours"], ""
+
+
+def _resolver(lines: dict, reader=None, label: str = ""):
     """The trace's name for an IPv6 link-local next hop (`path_trace.trace`'s *resolve*): the
-    one other device intent puts on the egress interface's prefix; several, or none, name no
-    device, and the branch stops there saying which."""
+    one other device intent puts on the egress interface's prefix. On a prefix intent shares
+    among several, the OSPFv3 neighbour the device hears there with that link-local names it,
+    by its router id against intent's (C2742; one read a device a trace, through *reader*);
+    several, none, or a read that cannot say name no device, and the branch stops there saying
+    which."""
+    from modules.heal.diagnose_parse import _canon
+    from modules.neighbours import router_id
+    from modules.nsot.ifnames import same_interface
+    heard = {}
+
+    def by_ospfv3(dev: str, nh: dict, hosts: list) -> tuple:
+        if dev not in heard:
+            heard[dev] = _v3_neighbours(reader, dev, label)
+        rows, why = heard[dev]
+        if rows is None:
+            return "", why
+        ll = _canon(nh["address"])
+        rids = sorted({r["router_id"] for r in rows if r["link_local"] == ll
+                       and same_interface(r["interface"], nh["iface"])})
+        named = sorted(h for h in hosts if router_id(lines.get(h) or {}) in rids)
+        if len(named) == 1:
+            return named[0], ""
+        if not rids:
+            return "", f"{dev} hears no OSPFv3 neighbour on {_short(nh['iface'])} at it"
+        return "", (f"{dev}'s OSPFv3 neighbour there is router id {', '.join(rids)}, which "
+                    + (f"intent gives {', '.join(named)}" if named else
+                       "intent gives none of them"))
+
     def resolve(dev: str, nh: dict) -> tuple:
         try:
             if not ipaddress.ip_address(nh["address"]).is_link_local:
@@ -173,9 +221,12 @@ def _resolver(lines: dict):
         if not hosts:
             return "", (f"a link-local address, and intent puts no other device on "
                         f"{dev} {_short(nh['iface'])}'s {', '.join(nets)}")
-        return "", (f"a link-local address on {dev} {_short(nh['iface'])}'s "
-                    f"{', '.join(nets)}, which intent shares among {', '.join(hosts)}: it names "
-                    "none of them (C2415)")
+        shared = (f"a link-local address on {dev} {_short(nh['iface'])}'s "
+                  f"{', '.join(nets)}, which intent shares among {', '.join(hosts)}")
+        if reader is None:
+            return "", f"{shared}: it names none of them (C2415)"
+        owner, why = by_ospfv3(dev, nh, hosts)
+        return (owner, "") if owner else ("", f"{shared}; {why}")
     return resolve
 
 
@@ -378,7 +429,7 @@ def _trace(reader: _Reader, source: str, dest: str, owner_of: dict, label: str) 
     six = p["family"] == 6
     return path_trace.trace(source, dest, owner_of, read, set(reader.lines),
                             family=p["family"],
-                            resolve=_resolver(reader.lines) if six else None), refs
+                            resolve=_resolver(reader.lines, reader, label) if six else None), refs
 
 
 def _branch_words(b: dict) -> str:
