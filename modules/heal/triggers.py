@@ -467,10 +467,14 @@ def from_syslog(store: str, value: dict, now: float = None) -> dict:
     return _deliver(ctx, out, counts)
 
 
-#: How many times one alert episode is sighted again after incidents holding it closed while it
-#: still fires (C3699): one for each such incident, at most this many, so an incident that
-#: closes and reopens on every read cannot loop; past it the episode is said in the log.
-RESIGHT_MOST = 3
+#: The closes of one alert episode's incident the cursor keeps as sighted again (C3702): each
+#: is ``<incident id>#<its resighted_seen>``, which a reopen moves, so one close is sighted
+#: again once and the next close of the same incident is a new one.
+RESIGHT_MARKS_KEPT = 5
+
+
+def _resight_mark(inc: dict) -> str:
+    return f"{inc.get('id')}#{int(inc.get('resighted_seen') or 0)}"
 
 
 def _closed_holding(incs: list, key: str) -> dict:
@@ -493,9 +497,11 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
     """The `grafana-alerts` step (N2): each firing alert on a managed device, once an episode;
     and AGAIN, once for each incident that held it and closed while it still fires (C3699: an
     incident closed by a rule since changed, a can't fix closing before C2813, left a firing
-    alert with no open incident for good, on Needs attention and on no incident). An episode
-    an open incident holds is never sighted again (`sight` would call it a duplicate), and
-    `RESIGHT_MOST` bounds the times one episode is."""
+    alert with no open incident for good, on Needs attention and on no incident). Sighted
+    again, it reopens THAT incident (C3702: `incidents._reopen_firing`, its closes kept on it),
+    so an episode that fires on is one incident however often it closes, never a new one each
+    time and never a stop. An episode an open incident holds is never sighted again (`sight`
+    would call it a duplicate)."""
     from modules.evidence_pack import alert_key, firing
     from modules.heal import incidents
     from modules.heal.attribution import address_of
@@ -562,7 +568,7 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
             except Exception as exc:                  # noqa: BLE001 (sighted as before)
                 log.warning("heal: whose the alert on %s was could not be read: %s", device,
                             exc)
-        again_words = ""
+        again_words, reopens = "", ""
         if is_again:
             if network not in held:
                 got = incidents.read(network)
@@ -572,7 +578,7 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
                 continue                      # unreadable: nothing is judged, nothing opened
             closed = _closed_holding(held[network], f"alert:{key}")
             done = list(resighted.get(key) or [])
-            if not closed or closed.get("id") in done:
+            if not closed or _resight_mark(closed) in done:
                 continue
             if closed.get("fixed"):
                 # The operator's item 4 (2026-11-15): an incident closed on its fix's own
@@ -581,12 +587,8 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
                 # Needs attention's "the alert didn't clear after a verified fix" is the finding
                 # (`attention._heal_alert_after_fix_rows`), never a new incident.
                 continue
-            if len(done) >= RESIGHT_MOST:
-                log.warning("heal: the alert %s on %s still fires with no open incident, "
-                            "and it was sighted again %d times already: not again",
-                            inst.get("rule"), device, len(done))
-                continue
-            redone[key] = done + [closed["id"]]
+            redone[key] = (done + [_resight_mark(closed)])[-RESIGHT_MARKS_KEPT:]
+            reopens = closed["id"]
             again_words = (f"; it still fires and no open incident holds it: its incident "
                            f"{closed['id']} closed at {closed.get('closed_at') or '?'} "
                            f"({str(closed.get('closed_why') or '').split(':', 1)[0] or '?'})")
@@ -625,8 +627,11 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
             base["subscription"] = str(labels["subscription"])
             if labels.get("detect_seconds"):
                 base["detect_seconds"] = str(labels["detect_seconds"])
+        # Seen again: the incident it reopens (C3702, `incidents._reopen_firing`), never a new
+        # one while that one can take it.
+        again = {"reopens": reopens} if reopens else {}
         out.append((network, device, dict(
-            base, key=f"alert:{key}", related=far,
+            base, key=f"alert:{key}", related=far, **again,
             words=(f"the alert {inst.get('rule') or '?'} fired on {device}{on}{silenced}"
                    + (f": {inst['absence']}" if inst.get("absence") else "") + again_words))))
         for end in far if not is_again else ():

@@ -89,6 +89,9 @@ TOMBSTONE_KEYS = ("id", "network", "device", "state", "opened_at", "closed_at", 
 #: The newest triggers and reads kept on one incident; the count seen is kept beside them.
 TRIGGERS_KEPT = 100
 READS_KEPT = 20
+#: The newest closes an incident keeps of its alert still firing after them (``resighted``,
+#: `_reopen_firing`, C3702); the count is kept beside them (``resighted_seen``).
+RESIGHTS_KEPT = 20
 
 CAUSE_KINDS = ("config_change", "drift")
 SYMPTOM_KINDS = ("alert", "adjacency", "adjacency_log", "duplicate_router_id",
@@ -466,7 +469,8 @@ def sight(network: str, device: str, trigger: dict, *, now: float = None,
           radius_of=None) -> dict:
     """Record *trigger* ("check *device* now") in *network*'s incidents: ``{"action",
     "incident", "words"}``, *action* one of ``opened``, ``added``, ``attached``, ``promoted``,
-    ``moved`` or ``duplicate`` (a trigger already held, by its ``key``). *trigger* is
+    ``moved``, ``reopened`` (its ``reopens``, `_reopen_firing`) or ``duplicate`` (a trigger
+    already held, by its ``key``). *trigger* is
     ``{"kind", "key", "epoch", "at", "source", "words", "related"?, ...}``; *radius_of(device)*
     gives a device's blast radius (`blast_radius.radius`'s answer). On a STANDING incident
     (C2813) a symptom is ``added``; a drift record of the departure its decision judged is
@@ -561,6 +565,10 @@ def sight(network: str, device: str, trigger: dict, *, now: float = None,
                 return {"action": "attached", "incident": target["id"],
                         "words": f"{device} is attached to {target['id']} ({target['device']}): "
                                  f"{why}"}
+        if trigger.get("reopens"):
+            back = _reopen_firing(doc, device, trigger, now)
+            if back is not None:
+                return back
         new = _new(network, device, trigger, now)
         _push(new, trigger)
         if not cause:
@@ -572,6 +580,55 @@ def sight(network: str, device: str, trigger: dict, *, now: float = None,
                 "words": f"{device}'s incident {new['id']} opened"}
 
     return _mutate(network, change)
+
+
+def _reopen_firing(doc: dict, device: str, trigger: dict, now: float):
+    """C3702 (the operator, 2026-11-14: "while an alert episode fires, exactly one incident is
+    open for it ... reopens the same incident"): an alert still firing after the incident
+    holding it closed (*trigger*'s ``reopens``, `triggers.from_alerts`) reopens THAT incident,
+    its id kept, back to ``watching`` with the trigger, so it is judged again as any new
+    trigger is; the close it undoes is kept on it (``resighted``, the newest `RESIGHTS_KEPT`,
+    ``resighted_seen`` counting them all), so an alert that keeps coming back is one recurring
+    record on one incident, never a new incident each time and never a stop. ``None`` (a new
+    incident opens, as before) when that incident is gone from the store, is open or closed
+    on its fix's verified check (never reopened by its alert: Needs attention's alert-after-fix
+    row says it), holds no part for *device*, or any device it held is in another open incident
+    now (one incident per device)."""
+    inc = next((i for i in doc["incidents"] if i.get("id") == trigger.get("reopens")), None)
+    if inc is None or inc.get("state") != "closed" or inc.get("fixed"):
+        return None
+    members = inc.get("attached") or []
+    holder = inc if inc.get("device") == device else next(
+        (m for m in members if m.get("device") == device), None)
+    busy = [d for d in [inc.get("device")] + [m.get("device") for m in members]
+            if _where(doc, d)[0] is not None]
+    if holder is None or busy:
+        log.info("heal: %s's alert does not reopen %s: %s", device, inc.get("id"),
+                 f"{', '.join(busy)} in another open incident" if busy
+                 else "it holds no part for the device")
+        return None
+    gone = {"closed_at": inc.get("closed_at"), "closed_why": str(inc.get("closed_why") or "")[:300],
+            "reopened_at": _iso(now), "epoch": now, "words": (trigger.get("words") or "")[:300]}
+    inc["resighted"] = ((inc.get("resighted") or []) + [gone])[-RESIGHTS_KEPT:]
+    inc["resighted_seen"] = int(inc.get("resighted_seen") or 0) + 1
+    for k in ("closed_at", "closed_why") + CONFIRM_FIELDS:
+        inc.pop(k, None)
+    inc.update(state="watching", claimed=None, settled=None, standing=None, stood=None,
+               updated_at=_iso(now))
+    _push(holder, trigger)
+    return {"action": "reopened", "incident": inc["id"],
+            "words": (f"{device}'s incident {inc['id']} reopens: its alert still fires after it "
+                      f"closed at {gone['closed_at'] or '?'} (reopened "
+                      f"{inc['resighted_seen']} time(s))")}
+
+
+def reopened_at(inc: dict) -> float:
+    """When *inc* last reopened because its alert still fired (`_reopen_firing`), as an epoch;
+    0.0 if never. A can't-fix recorded before it no longer stands: the incident is judged
+    again, and its next decision says what stands (C3702; Needs attention's can't-fix rows).
+    PURE."""
+    return max((float(g.get("epoch") or 0) for g in (inc or {}).get("resighted") or []),
+               default=0.0)
 
 
 def _find(doc: dict, incident_id: str) -> dict:

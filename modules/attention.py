@@ -8320,6 +8320,10 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
         host, at = e.get("device") or "", float(e.get("epoch") or 0)
         if later.get(host, 0.0) > at:
             continue
+        if INC.reopened_at(by_id.get(e["incident"])) > at:
+            # C3702: its incident reopened since, its alert still firing, and is judged again:
+            # this can't-fix no longer stands (its next decision says what does).
+            continue
         steps = e.get("steps") or []
         failed = [s for s in steps if s.get("result") not in ("ok", "")]
         todo = (heal_notice.TODO_OUTCOME.get(e.get("outcome"))

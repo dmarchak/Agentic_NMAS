@@ -137,25 +137,76 @@ class TestTonightsDisagreements:
 
         got = T.from_alerts("grafana-alerts", stores["alerts"])
         assert got["sighted"] == 2, got
-        (new,) = [i for i in incidents.read(NET)["incidents"]
-                  if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7"]
-        assert {t["subscription"] for t in new["triggers"]} == {"101", "102"}
-        assert all(OLD_R7 in t["words"] for t in new["triggers"]), "it says why it opened"
+        (back,) = [i for i in incidents.read(NET)["incidents"]
+                   if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7"]
+        # C3702: the incident it held reopens, its id kept and its close kept on it.
+        assert back["id"] == OLD_R7 and back["state"] == "watching", back["state"]
+        assert "closed_at" not in back and "closed_why" not in back
+        (gone,) = back["resighted"]
+        assert gone["closed_why"].startswith("cant_fix:") and back["resighted_seen"] == 1
+        from modules.evidence_pack import alert_key, firing
+        keys = {f"alert:{alert_key(i)}" for i in firing(stores["alerts"])}
+        assert len(keys) == 2 and keys <= incidents._keys(back), "both streams' alerts held"
+        assert back["triggers"][-1]["subscription"] in ("101", "102")
+        assert OLD_R7 in back["triggers"][-1]["words"], "it says why it reopened"
         # Held now by an open incident: the next reads sight nothing.
         assert T.from_alerts("grafana-alerts", stores["alerts"])["sighted"] == 0
 
-    def test_an_episode_is_sighted_again_at_most_resight_most_times(self, stores, monkeypatch):
+    def test_an_episode_that_fires_on_reopens_its_one_incident_after_every_close(self, stores):
+        """C3702 (the operator, 2026-11-14: "while an alert episode fires, exactly one incident
+        is open for it ... fold repeats into one recurring record instead of stopping"): past
+        the three sightings the old cap allowed, each close is followed by the same incident
+        reopening, and its closes are one record on it."""
         from modules.heal import incidents
         from modules.heal import triggers as T
 
-        for n in range(T.RESIGHT_MOST + 2):
+        rounds = 6
+        for n in range(rounds):
             T.from_alerts("grafana-alerts", stores["alerts"])
-            for i in incidents.read(NET)["incidents"]:
-                if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7":
-                    incidents.close(NET, i["id"], f"closed by the test, round {n}")
-        opened = [i for i in incidents.read(NET)["incidents"]
-                  if i["device"] == "r7" and "closed by the test" in (i.get("closed_why") or "")]
-        assert len(opened) == T.RESIGHT_MOST, [i["id"] for i in opened]
+            (inc,) = [i for i in incidents.read(NET)["incidents"]
+                      if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7"]
+            assert inc["id"] == OLD_R7, (n, inc["id"])
+            incidents.close(NET, inc["id"], f"closed by the test, round {n}")
+        T.from_alerts("grafana-alerts", stores["alerts"])
+        r7 = [i for i in incidents.read(NET)["incidents"] if i["device"] == "r7"
+              and (i.get("state") in incidents.OPEN_STATES
+                   or "closed by the test" in (i.get("closed_why") or ""))]
+        assert [i["id"] for i in r7] == [OLD_R7], "one incident, never a new one per close"
+        assert r7[0]["state"] in incidents.OPEN_STATES
+        assert r7[0]["resighted_seen"] == rounds + 1
+        assert [g["closed_why"] for g in r7[0]["resighted"][1:]] == [
+            f"closed by the test, round {n}" for n in range(rounds)]
+
+    def test_a_close_on_its_fix_is_never_reopened_by_its_alert(self, stores):
+        """The operator's item 4 (2026-11-15) holds: an incident closed on its fix's verified
+        check stays closed while its alert catches up (Needs attention says it past the
+        bound)."""
+        from modules.heal import incidents
+        from modules.heal import triggers as T
+
+        T.from_alerts("grafana-alerts", stores["alerts"])
+        incidents.close(NET, OLD_R7, "nothing: fixed by the test", fixed={"run": "run-1"})
+        T.from_alerts("grafana-alerts", stores["alerts"])
+        (old,) = [i for i in incidents.read(NET)["incidents"] if i["id"] == OLD_R7]
+        assert old["state"] == "closed" and old["resighted_seen"] == 1
+        assert not [i for i in incidents.read(NET)["incidents"]
+                    if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7"]
+
+    def test_a_device_in_another_open_incident_takes_the_alert_there(self, stores):
+        """One incident per device: with r7 in another open incident, the closed one is not
+        reopened beside it; the alert joins the open one."""
+        from modules.heal import incidents
+        from modules.heal import triggers as T
+
+        other = incidents.sight(NET, "r7", {
+            "kind": "config_change", "key": "cfg:test", "epoch": 1.0, "at": "", "source": "t",
+            "words": "a change by the test"})["incident"]
+        T.from_alerts("grafana-alerts", stores["alerts"])
+        (old,) = [i for i in incidents.read(NET)["incidents"] if i["id"] == OLD_R7]
+        (now,) = [i for i in incidents.read(NET)["incidents"]
+                  if i.get("state") in incidents.OPEN_STATES and i["device"] == "r7"]
+        assert old["state"] == "closed" and "resighted" not in old
+        assert now["id"] == other and any(t["key"].startswith("alert:") for t in now["triggers"])
 
     def test_r6s_withdrawn_heal_is_cleared_not_waiting_for_a_person(self, stores):
         row = next(r for r in listed()["rows"] if r["id"] == R6)

@@ -324,12 +324,22 @@ daily retry decided.
 **A failed step after Fixed reopens the incident.** When a healed heal's save to startup, its
 saved config commit or its read against the new saved config fails (a restart that cut the tail short
 included), the incident it closed is reopened, standing on that failed step: "fixed, and a step
-after it failed: <why>". Only a heal's own tail reopens its own incident, and only one closed by
-that heal; a past incident is never reopened. When its device is already in another open
+after it failed: <why>". Only a heal's own tail reopens its own incident for a failed step, and
+only one closed by that heal. When its device is already in another open
 incident (a device is in one open incident at a time), the failure attaches to that incident
 instead: the closed one stays closed, and the AI may start troubleshooting on the open one with
 the failed step as its failure. The heal's card still says Fixed, the failed step flagged under
 it, and Needs attention keeps its own item about the step.
+
+**An alert still firing after its incident closed reopens that incident.** While an alert
+fires, one incident is open for it: if the incident holding it closes and the alert is still
+firing at the next read of the alerts, the same incident reopens, its id kept, and is checked
+again as a new trigger is: a can't-fix it recorded before it reopened leaves Needs attention,
+and its next decision says what stands. Each close it reopened from is kept on it, so an alert that keeps
+coming back is one incident with its closes listed, never a new incident each time. Two closes
+are never undone this way: one on a fix's own verified check (the alert catching up is its own
+Needs attention item, above), and one whose device is in another open incident by then (the
+alert joins that one).
 
 ### Confirm first {#confirm}
 
