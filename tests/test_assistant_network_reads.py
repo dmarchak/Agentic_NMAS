@@ -195,12 +195,16 @@ class TestTheConversationReachesTheModel:
     message referenced the first"): the panel kept and drew the conversation, and the model
     was never sent it. A press now sends its earlier exchanges, oldest first."""
 
+    #: Each kept as an exchange is since C4449: with the network it was asked from and the
+    #: person classes on for it then (none here, as a fresh network has).
+    SENT = {"network": "Default", "classes": []}
     ROWS = [{"at": "2026-12-01T23:30:00Z", "question": "Shape traffic to 8.8.8.8 via r4",
              "got": {"state": "answered", "answer": "The plan adds PBR on r2.",
                      "plan": {"plan": "change", "steps": [
-                         {"operation": "intent-edit", "params": {"device": "r2"}}]}}},
+                         {"operation": "intent-edit", "params": {"device": "r2"}}]}},
+             "sent": SENT},
             {"at": "2026-12-01T23:31:00Z", "question": "why?",
-             "got": {"state": "refused", "detail": "Couldn't answer: failed"}}]
+             "got": {"state": "refused", "detail": "Couldn't answer: failed"}, "sent": SENT}]
 
     def test_the_earlier_exchanges_are_the_call_s_data(self):
         earlier = assistant.earlier_of(self.ROWS)
@@ -231,3 +235,81 @@ class TestTheConversationReachesTheModel:
                              {"network": "Default", "label": "Devices"})
         assert [e["asked"] for e in seen["place"]["earlier"]] == [
             "Shape traffic to 8.8.8.8 via r4", "why?"]
+
+
+class TestOnlyWhatTheNetworkMayStillCarryIsSentAgain:
+    """C4449: the conversation re-sent with a follow-up was the person's whole thread, across
+    networks, so an answer quoting configuration while a network's configuration class was on
+    was sent again after an admin turned it off, and in a question about another network. Each
+    exchange now keeps the network it was asked from and the classes on for it then, and only
+    an exchange of the asking network whose classes are all still on is sent again."""
+
+    def _press(self, monkeypatch, rows, network="Default", on=()):
+        from modules.ai import assistant_threads, assistant_turns, egress_classes
+        seen = {}
+        monkeypatch.setattr(assistant_threads, "read",
+                            lambda actor: {"state": "ok", "error": "", "rows": rows})
+        monkeypatch.setattr(assistant_threads, "finish",
+                            lambda *a, **k: seen.update(finished=k) or {})
+        monkeypatch.setattr(assistant_threads, "step", lambda *a, **k: None)
+        monkeypatch.setattr(assistant_turns, "record_outcome", lambda *a, **k: None)
+        monkeypatch.setattr(egress_classes, "class_allowed", lambda net, cls: {
+            "allowed": cls in on and net == network, "why": "planted"})
+
+        def answer(question, **kw):
+            seen["earlier"] = [e["asked"] for e in kw["place"].get("earlier") or []]
+            return {"ok": True, "state": "answered", "answer": "x", "gap": False}
+        monkeypatch.setattr(assistant, "answer", answer)
+        assistant_turns.work("person:a@example.com", "t1", "and then?", "Devices",
+                             {"network": network, "label": "Devices"})
+        return seen
+
+    @staticmethod
+    def _row(asked, network="Default", classes=()):
+        return {"at": "2026-12-11T19:00:00Z", "question": asked,
+                "got": {"state": "answered", "answer": "interface Gi2 ..."},
+                "sent": {"network": network, "classes": sorted(classes)}}
+
+    def test_an_exchange_from_another_network_is_not_sent(self, monkeypatch):
+        seen = self._press(monkeypatch, [self._row("on the lab", network="SDN lab"),
+                                         self._row("here")])
+        assert seen["earlier"] == ["here"]
+
+    def test_an_answer_made_while_a_class_now_off_was_on_is_not_sent(self, monkeypatch):
+        rows = [self._row("show me r2's config", classes=["configuration"]),
+                self._row("and its state", classes=["device_state"])]
+        assert self._press(monkeypatch, rows, on=("device_state",))["earlier"] == [
+            "and its state"]
+        assert self._press(monkeypatch, rows, on=("configuration", "device_state"))[
+            "earlier"] == ["show me r2's config", "and its state"]
+
+    def test_an_exchange_kept_before_it_recorded_this_is_not_sent(self, monkeypatch):
+        row = self._row("before")
+        del row["sent"]
+        assert self._press(monkeypatch, [row])["earlier"] == []
+
+    def test_the_exchange_is_kept_with_what_it_was_asked_with(self, monkeypatch):
+        seen = self._press(monkeypatch, [], on=("configuration",))
+        assert seen["finished"]["sent"] == {"network": "Default", "classes": ["configuration"]}
+
+    def test_the_conversation_keeps_it_on_the_row(self, monkeypatch, tmp_path):
+        from modules.ai import assistant_threads
+        monkeypatch.setattr(assistant_threads, "_dir", lambda: str(tmp_path / "threads"))
+        actor = "person:a@example.com"
+        assert assistant_threads.keep(actor, "q", "Devices", {"state": "answered"},
+                                      sent={"network": "Default",
+                                            "classes": ("device_state",)})["ok"]
+        (row,) = assistant_threads.read(actor)["rows"]
+        assert row["sent"] == {"network": "Default", "classes": ["device_state"]}
+
+    def test_a_finished_turn_keeps_it_on_the_row(self, monkeypatch, tmp_path):
+        # The press's own path: a turn begun, then finished with what it was sent under.
+        from modules.ai import assistant_threads
+        monkeypatch.setattr(assistant_threads, "_dir", lambda: str(tmp_path / "threads"))
+        actor = "person:a@example.com"
+        turn = assistant_threads.begin(actor, "q", "Devices", "/v2/devices")["turn"]
+        assert assistant_threads.finish(actor, turn, {"state": "answered"},
+                                        sent={"network": "Lab", "classes": ["configuration"]}
+                                        )["ok"]
+        (row,) = assistant_threads.read(actor)["rows"]
+        assert row["sent"] == {"network": "Lab", "classes": ["configuration"]}

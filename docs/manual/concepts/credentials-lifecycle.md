@@ -88,8 +88,12 @@ tool holds and reads two things: the startup configuration, and the running conf
 
 - **persisted**: the startup configuration carries every account line;
 - **not persisted**: a reload would boot a credential the tool does not hold. This is the
-  row with the most urgent action: persist the device;
-- **unknown**: the device could not be read this hour, never a failure of the whole check.
+  row with the most urgent action: persist the device. A read that finds the credential
+  missing is asked once more, and the second read is the answer, so a save that finished
+  during the first read is read whole;
+- **unknown**: the device could not be read this hour, or an operation (a Save, a deploy)
+  held it while the check read it, so what it read is not judged. It is never a failure of
+  the whole check.
   Every unread device is in one entry naming them all. For its first two hours it is
   expected (a device booting or slow), said under *What was checked* rather than as a row;
   once a device has been unread that long, it is a warning row, "The startup check has not

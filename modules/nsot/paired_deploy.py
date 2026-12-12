@@ -52,9 +52,12 @@ what the pair adds to it, in the order the steps run (`STEPS`):
 - ``record``: each device's receipt says what it achieved, and the link's verify and why it was
   rolled back (``pair`` on its row, `receipts.rows_for`).
 
-**Trunk forwarding is read as the link's line protocol on both ends.** The VLANs each end of a
-trunk forwards are not read: there is no captured `show interfaces trunk` to build that parser
-on (fixtures are real captures), so the check names what it reads and what it does not.
+**A trunk's forwarding is read on both ends (C1957)** when the change touches a switchport
+line and committed intent makes both ends' ports trunks: `show interfaces trunk` on each
+(`parse_trunk`, built on three lab switches' captures): each end trunking, both carrying one
+native VLAN, and every VLAN active on both ends forwarding on at least one (spanning tree may
+block a VLAN at one end of a redundant link, never at both). Where intent does not make both
+ends trunks, the VLANs are not read, and the check says so.
 """
 
 import logging
@@ -85,9 +88,15 @@ STEPS = (
 #: `pipeline._ROUTING_READS`), so the link is read as verify reads a device.
 CHECK_WORDS = {"state": "the link's line protocol on both ends",
                "ospf": "the OSPF adjacency across the link",
-               "ospfv3": "the OSPFv3 adjacency across the link"}
+               "ospfv3": "the OSPFv3 adjacency across the link",
+               "trunk": "the trunk's forwarding on both ends"}
 #: The settle window each check waits in (`convergence.window_for`).
-WINDOW = {"state": "interfaces", "ospf": "ospf", "ospfv3": "ospfv3"}
+WINDOW = {"state": "interfaces", "ospf": "ospf", "ospfv3": "ospfv3", "trunk": "interfaces"}
+#: A trunk's read (C1957), on the read-only allowlist.
+TRUNK_READ = "show interfaces trunk"
+#: `show interfaces trunk`'s four tables, by the words their header holds after ``Port``.
+_TRUNK_TABLES = (("Vlans allowed and active", "active"), ("Vlans allowed on trunk", "allowed"),
+                 ("Vlans in spanning tree forwarding", "forwarding"), ("Mode", "status"))
 
 PASSED, FAILED, UNREADABLE, NOT_JUDGED, NOT_REACHED = (
     "passed", "failed", "unreadable", "not_judged", "not_reached")
@@ -233,6 +242,66 @@ def _carries(link: dict, intents: dict) -> dict:
     return out
 
 
+def _trunks_in_intent(link: dict, intents: dict) -> bool:
+    """Whether committed intent makes both ends' ports trunks (``switchport_mode: trunk``)."""
+    from modules.nsot import ifnames
+
+    for host, port in ends(link):
+        entry = next((i for i in ((intents or {}).get(host) or {}).get("interfaces") or []
+                      if isinstance(i, dict)
+                      and ifnames.same_interface(str(i.get("name", "")), port)), {})
+        if str(entry.get("switchport_mode", "")).lower() != "trunk":
+            return False
+    return True
+
+
+def _vlans(text: str) -> set:
+    """A VLAN list as `show interfaces trunk` prints it (``10,20,30``, ``1-4094``, ``none``)."""
+    out = set()
+    for part in re.split(r"[,\s]+", (text or "").strip()):
+        span = re.fullmatch(r"(\d+)(?:-(\d+))?", part)
+        if span:
+            lo = int(span.group(1))
+            out.update(range(lo, int(span.group(2) or lo) + 1))
+    return out
+
+
+def parse_trunk(text: str) -> dict:
+    """`show interfaces trunk` as ``{port: {"status", "native", "allowed", "active",
+    "forwarding"}}``, each port by `expected_effects.canonical`; a VLAN list wrapped onto an
+    indented line joins its port's (no capture holds a wrapped list yet). Built on three lab
+    switches' captures (tests/fixtures/operational/*__show_interfaces_trunk.txt)."""
+    from modules.nsot.expected_effects import canonical
+
+    out, table, last = {}, "", ""
+    for raw in (text or "").splitlines():
+        if not raw.strip():
+            continue
+        if raw.startswith("Port"):
+            table = next((key for words, key in _TRUNK_TABLES if words in raw), "")
+            continue
+        if raw[:1].isspace():
+            if table and table != "status" and last:
+                out[last][table] |= _vlans(raw)
+            continue
+        cols = raw.split()
+        if not table or len(cols) < 2:
+            continue
+        last = canonical(cols[0])
+        entry = out.setdefault(last, {"status": "", "native": "", "allowed": set(),
+                                      "active": set(), "forwarding": set()})
+        if table == "status":
+            entry["status"] = cols[3] if len(cols) > 3 else ""
+            entry["native"] = cols[4] if len(cols) > 4 else ""
+        else:
+            entry[table] |= _vlans(" ".join(cols[1:]))
+    return out
+
+
+def _vlan_words(vlans: set) -> str:
+    return ",".join(str(v) for v in sorted(vlans)) or "none"
+
+
 def link_checks(link: dict, programs: dict, intents: dict) -> list:
     """The checks the link's verify makes, each ``{"family", "expect", "words", "notes"}``, from
     the two programs and the committed intent they were rendered from (read once by the
@@ -244,13 +313,18 @@ def link_checks(link: dict, programs: dict, intents: dict) -> list:
     carried = _carries(link, intents)
     admin = {h: g["admin"] for h, g in got.items()}
     notes = []
-    if "trunk" in families:
+    trunked = "trunk" in families and _trunks_in_intent(link, intents)
+    if "trunk" in families and not trunked:
         notes.append("the trunk's forwarding is read as its line protocol on both ends; the "
-                     "VLANs each end forwards are not read")
+                     "VLANs each end forwards are not read: committed intent does not make "
+                     "both ends trunks")
     if "tunnel" in families:
         notes.append("the tunnel is read as its line protocol on both ends")
     checks = [{"family": "state", "expect": dict(admin), "words": CHECK_WORDS["state"],
                "notes": notes}]
+    if trunked:
+        checks.append({"family": "trunk", "expect": "trunk", "words": CHECK_WORDS["trunk"],
+                       "notes": []})
     up = any(a == "no shutdown" for a in admin.values())
     for proto in ("ospf", "ospfv3"):
         if proto in families or (up and carried[proto]):
@@ -593,6 +667,8 @@ def _read(device: dict, command: str) -> str:
 
 def _command(family: str) -> str:
     from modules import pipeline
+    if family == "trunk":
+        return TRUNK_READ
     return pipeline._INTERFACES_READ if family == "state" else pipeline._ROUTING_READS[family]
 
 
@@ -616,6 +692,8 @@ def _end_read(family: str, device: dict, port: str) -> dict:
             return {"unreadable": f"{port} is not in the interfaces read"
                                   + ("" if states else " (nothing in it could be parsed)")}
         return {"state": states[canonical(port)]}
+    if family == "trunk":
+        return {"trunk": parse_trunk(text).get(canonical(port))}
     return {"rows": [r for r in pipeline._parse_ospf_neighbor_rows(text)
                      if canonical(r.get("interface", "")) == canonical(port)]}
 
@@ -661,6 +739,8 @@ def _judge(check: dict, link: dict, got: dict, before: dict) -> dict:
         return {"state": FAILED, "words": f"read {shown}; expected {expected}"}
     if unread:
         return {"state": UNREADABLE, "words": f"not read: {said}"}
+    if check["family"] == "trunk":
+        return _judge_trunk(link, got)
     rid = check.get("rid") or {}
     proto = "OSPF" if check["family"] == "ospf" else "OSPFv3"
     found = {}
@@ -685,6 +765,29 @@ def _judge(check: dict, link: dict, got: dict, before: dict) -> dict:
     if still:
         return {"state": FAILED, "words": f"{proto}: " + "; ".join(still)}
     return {"state": PASSED, "words": f"{proto} adjacency gone on both ends, as intended"}
+
+
+def _judge_trunk(link: dict, got: dict) -> dict:
+    """The trunk check's verdict (C1957): each end trunking, one native VLAN on both, and every
+    VLAN active on both ends forwarding on at least one."""
+    rows = {host: got[host].get("trunk") for host, _port in ends(link)}
+    bad = [f"{h} {port} is not trunking" + (f" ({rows[h]['status']})"
+                                            if rows[h] and rows[h]["status"] else "")
+           for h, port in ends(link) if not rows[h] or rows[h]["status"] != "trunking"]
+    if bad:
+        return {"state": FAILED, "words": "; ".join(bad)}
+    native = {h: r["native"] for h, r in rows.items()}
+    if len(set(native.values())) > 1:
+        return {"state": FAILED, "words": "the native VLAN differs: " + ", ".join(
+            f"{h} {v or 'none'}" for h, v in native.items())}
+    both = set.intersection(*(r["active"] for r in rows.values()))
+    dark = both - set.union(*(r["forwarding"] for r in rows.values()))
+    shown = "; ".join(f"{h} forwards {_vlan_words(r['forwarding'])}" for h, r in rows.items())
+    if dark:
+        return {"state": FAILED, "words": (f"VLAN {_vlan_words(dark)}, active on both ends, "
+                                           f"forwards on neither: {shown}")}
+    return {"state": PASSED, "words": (f"trunking on both ends, native VLAN "
+                                       f"{next(iter(native.values())) or 'none'}; {shown}")}
 
 
 def verify_link(link: dict, devices: dict, checks: list, *, list_name: str,

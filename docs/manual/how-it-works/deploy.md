@@ -470,9 +470,13 @@ starts the apply as a job. Its steps, in the order the code declares them:
    gone when it no longer does. Each check is polled within the network's settle windows, as
    verify polls (`verify_settle_windows`: interfaces, then OSPF's 45 s). A port the program
    shuts is expected administratively down, and the far end of a port shut on one end only is
-   not judged (an emulated link can stay up when its partner is shut). A trunk's forwarding is read as its line protocol on both ends, and
-   a tunnel's as the tunnel's: the VLANs each end of a trunk forwards are not read, and the
-   plan says so. A read that could not be made, or not trusted, neither passes nor fails: the
+   not judged (an emulated link can stay up when its partner is shut). When either program
+   touches a switchport line and committed intent makes both ends trunks, the trunk is read on
+   both ends (`show interfaces trunk`): each end trunking, one native VLAN on both, and every
+   VLAN active on both ends forwarding on at least one (spanning tree may block a VLAN at one
+   end of a redundant link, never at both). Where intent does not make both ends trunks, the
+   trunk is read as its line protocol alone, and the plan says the VLANs are not read. A
+   tunnel is read as its line protocol on both ends. A read that could not be made, or not trusted, neither passes nor fails: the
    change stands, saved, and the result is never drawn green. A link that was not up before
    the change, and that the change does not bring up, is not judged, and says so.
 6. `paired_rollback`. If either end failed (its push or its own verify, which its pipeline has

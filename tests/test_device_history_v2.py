@@ -21,7 +21,9 @@ def _receipt(outcome="deployed", at=None, reason="", **more):
     row = {"id": "r1", "at": at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 5)),
            "action": "deploy", "device": "r3", "actor": "operator@example.com",
            "outcome": outcome, "program_lines": 3, "reason": reason, "golden_commit": "abc1234def",
-           **more}
+           # Every kept row carries `sent` (`receipts.rows_for`, from 7.1), by its one answer.
+           "sent": receipts.was_sent({"commands": ["x"], "outcome": outcome,
+                                      "stage": more.get("stage", "")}), **more}
     assert receipts.write("Lab", [row])["ok"]
 
 
@@ -96,6 +98,31 @@ class TestTheTimeline:
         assert whats[:3] == ["Deployed: deployed", "Intent committed (extraction)",
                              "Saved config recorded (capture)"]
         assert "3 line(s) sent" in _text(html) and "abc1234def" in html
+
+    @pytest.mark.parametrize("row", [
+        # The host's s2, 2026-11-16: refused at the pre-apply checks, kept with sent false.
+        {"outcome": "failed", "stage": "pre_apply", "sent": False,
+         "reason": "The port is err-disabled"},
+        # The host's r7, 2026-10-22: stopped at pre_snapshot, kept before C1540's fix as sent.
+        {"outcome": "failed", "stage": "pre_snapshot", "sent": True,
+         "reason": "Pre-snapshot failed for 1 device(s)"},
+    ])
+    def test_a_run_that_stopped_before_its_send_says_nothing_was_sent(self, lab, row):
+        """C1540: History drew a receipt's program size as "3 line(s) sent" for a run that
+        stopped before its send (the host's s2 and r7 receipts); it now says nothing was sent."""
+        from modules import attention as A
+        from modules.nsot import receipts
+        _receipt(**row)
+        kept = receipts.read("Lab", "r3")["rows"][0]
+        assert receipts.row_sent(kept) is False
+        _r, html = _get(lab, "/v2/device/r3/history")
+        text = _text(html)
+        assert "nothing sent" in text and "line(s) sent" not in text, text
+        # Needs attention's deploys row reads the same answer: a warning, nothing sent, never
+        # the danger a part-changed device is (its kept `sent` true on the second shape).
+        (att,) = A.deploy_source(read=lambda: {"state": "ok", "rows": [dict(kept, list="Lab")]},
+                                 baseline=lambda *a, **k: None)["rows"]
+        assert (att["level"], att["operands"]["sent_lines"]) == ("warning", 0), att
 
     def test_a_deploy_whose_verify_did_not_pass_says_so_and_is_drawn_failed(self, lab):
         """C1661: a deploy that landed and whose verify did not pass read "Deployed: deployed"

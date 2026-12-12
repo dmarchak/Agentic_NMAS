@@ -56,6 +56,44 @@ def _check_row(row: dict) -> dict:
                          cr.enable_secret(row), row["device_type"])
 
 
+def _held_words(list_name: str, row: dict) -> str:
+    """Why *row*'s device is not judged now, or ``""``: an operation holds it across processes
+    (`device_ops.holder`), or what holds it cannot be read (C988: never "nobody")."""
+    from modules.nsot import device_ops
+
+    try:
+        holder = device_ops.holder(list_name, row.get("hostname", ""))
+    except device_ops.HoldsUnreadable as exc:
+        return f"what holds it could not be read ({exc})"
+    return f"{holder.get('operation') or 'an operation'} held it" if holder else ""
+
+
+def _unless_held(list_name: str, row: dict, check) -> dict:
+    """*check* of *row*, unless an operation holds the device (C1566: a Save writing a switch's
+    startup while the hourly check read it was judged Critical, "would boot a credential NMAS
+    does not hold", and Save's own read-back found it carried). Held before the read, it is
+    not read; a read that finds the credential missing is asked once more, the device not
+    held after either read, and judged by that second read, so a save that ended inside the
+    first read is read whole. Held, it is ``unknown``, read again at the next run, never a
+    pass or the Critical row."""
+    held = _held_words(list_name, row)
+    if held:
+        return {"ok": False, "state": "unknown",
+                "detail": f"{held} when the check came to it: not read, read again next run"}
+    got = check(row)
+    for again in (True, False):
+        if got.get("state") != "not_persisted":
+            return got
+        held = _held_words(list_name, row)
+        if held:
+            return {"ok": False, "state": "unknown",
+                    "detail": f"{held} as the check read it, so what it read is not judged: "
+                              "read again next run"}
+        if again:
+            got = check(row)
+    return got
+
+
 def run_check(*, inventory=None, check=None, write=True, clock=time.time) -> dict:
     """Check every device. ``{"at", "devices": [{list, device, state,
     detail}], "counts"}``, written atomically when *write*."""
@@ -67,7 +105,8 @@ def run_check(*, inventory=None, check=None, write=True, clock=time.time) -> dic
     # stated reason. The results keep the inventory's order.
     from modules.fanout import Failed, read_each
 
-    results = read_each(lambda lr: check(lr[1]), rows, name="startup-check")
+    results = read_each(lambda lr: _unless_held(lr[0], lr[1], check), rows,
+                        name="startup-check")
     at = clock()
     # Each device keeps the time its CURRENT state began (`since`), carried
     # from the last run while the state holds: "unreadable since 03:02" is a

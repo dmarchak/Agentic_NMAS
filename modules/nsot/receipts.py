@@ -356,6 +356,15 @@ def stages_before_send() -> tuple:
     return tuple(STAGE_NAMES[:STAGE_NAMES.index("deploy")]) + (PRE_APPLY,)
 
 
+def row_sent(row: dict) -> bool:
+    """Whether a kept receipt *row*'s program reached the device (C1540): recorded ``sent``, and
+    not stopped at a stage before the send. The stage is read again because rows kept before
+    `was_sent` judged the stage (2026-10-24) recorded a program stopped at pre_snapshot as
+    sent; History says "nothing sent" for either."""
+    row = row or {}
+    return bool(row.get("sent")) and row.get("stage") not in stages_before_send()
+
+
 def was_sent(result: dict) -> bool:
     """Whether a batch's per-device *result* sent its program (C1540): a program in hand, not
     refused, and not stopped at a stage before the send. Never attempted, found changed since

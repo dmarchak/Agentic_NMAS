@@ -8,7 +8,7 @@ his order: "C3164: the restored heartbeat is the applet heal's symptom").
   parser models as the heartbeat on its own), never by a name: the real r2 golden's applet is,
   with an IPv4 or an IPv6 syslog host; another applet, a block intent does not hold whole, and a
   missing `logging host` are not.
-- **The bound:** the applet's interval from intent and the logs read's lag, 2.5 times: 1050 s
+- **The bound:** the applet's interval from intent and the logs read's lag, 2.5 times: 1125 s
   for 300 s; one interval is what Coverage's real capture holds for each C8000v, and the
   slowest-clocked switch's longest gap is inside it.
 - **The read again:** Coverage's stored arrivals (no device read), on the reader's REAL capture
@@ -135,9 +135,9 @@ class TestWhichApplet:
 
 class TestTheBound:
     def test_the_interval_and_the_lag_two_and_a_half_times(self):
-        assert A.HEARTBEAT_LAG_SECONDS == 120 and A.HEARTBEAT_MARGIN == 2.5
-        assert A.heartbeat_bound(300) == 1050
-        assert A.heartbeat_bound(60) == 450
+        assert A.HEARTBEAT_LAG_SECONDS == 150 and A.HEARTBEAT_MARGIN == 2.5
+        assert A.heartbeat_bound(300) == 1125
+        assert A.heartbeat_bound(60) == 525
 
     def test_one_interval_is_what_the_real_capture_holds(self):
         """The measurement the bound stands on: Coverage's reader's capture of the host
@@ -155,10 +155,10 @@ class TestTheBound:
     def test_the_trigger_names_the_store_its_bound_and_what_it_waits_for(self, lab):
         t = A.heartbeat_trigger("Default", "edge-b", 300)
         assert (t["kind"], t["source"], t["bound_s"], t["interval"]) == (
-            "heartbeat", "coverage-reporting", 1050, 300)
+            "heartbeat", "coverage-reporting", 1125, 300)
         assert t["words"] == ("no NMAS-HEARTBEAT line from edge-b since its heartbeat applet "
                               "was re-applied") and "refused" not in t
-        assert A.symptom_triggers([t]) == [t] and A.symptom_bound([t]) == 1050
+        assert A.symptom_triggers([t]) == [t] and A.symptom_bound([t]) == 1125
 
 
 # ── The read again ──────────────────────────────────────────────────────────────────────────
@@ -328,10 +328,10 @@ class TestThroughTheAct:
         assert got["outcome"] == "healed", got["words"]
         (given,) = src.given
         assert [t["kind"] for t in given] == ["config_change", "heartbeat"]
-        assert given[-1]["bound_s"] == 1050 and given[-1]["source"] == "coverage-reporting"
+        assert given[-1]["bound_s"] == 1125 and given[-1]["source"] == "coverage-reporting"
         (s,) = [s for s in got["steps"] if s["step"] == "symptom"]
         assert (s["result"], s["wait_s"], s["wait_bound"], s["wait_for"]) == (
-            "gone", 1050, True, "heartbeat"), s
+            "gone", 1125, True, "heartbeat"), s
         assert s["began"], "begun as it waits, ended in place"
 
     def test_healed_only_when_the_heartbeat_arrives_through_the_real_read(self, lab, read):
@@ -360,14 +360,14 @@ class TestThroughTheAct:
         got, _src, d = heal_with(docs=docs)
         assert got["outcome"] == "symptom_remains", got["words"]
         assert run_card.level_of(got["outcome"]) == "warn"
-        said = ("configuration at intent, and the symptom is still there after 1050 s: no "
+        said = ("configuration at intent, and the symptom is still there after 1125 s: no "
                 "NMAS-HEARTBEAT line from edge-b since its heartbeat applet was re-applied "
                 "(edge-b's newest heartbeat was counted by ")
         assert got["words"].startswith(said) and ", before the heal began)" in got["words"]
         (rec,) = [s for s in got["steps"] if s["step"] == "record"]
         assert rec["words"].startswith("healed configuration; symptom remains: " + said)
         (s,) = [s for s in got["steps"] if s["step"] == "symptom"]
-        assert s["result"] == "present" and len(s["reads"]) == 36
+        assert s["result"] == "present" and len(s["reads"]) == 39
         assert DS.find("Default", d["id"])["applied"]["outcome"] == "symptom_remains"
 
     def test_another_missing_line_keeps_its_own_handling(self, lab):
@@ -417,7 +417,7 @@ class TestOnTheCard:
                              r'data-run-wait-bound="1">([^<]*)</span>', body)
             assert said, "the stage's sentence and its countdown"
             assert said.group(1) == "Waiting for edge-b&#39;s heartbeat"
-            assert said.group(2) == "1050" and re.fullmatch(r"up to 1050 s: \d+ s left",
+            assert said.group(2) == "1125" and re.fullmatch(r"up to 1125 s: \d+ s left",
                                                             said.group(3))
         finally:
             src.let_go()

@@ -799,7 +799,10 @@ def receipts(ctx):
                    # reads (C3174, `run_card.recorded_by`), and counts the lines it re-applied.
                    who=(run_card.recorded_by(r.get("actor") or "")
                         if R.is_heal(r) else r.get("actor", "")),
-                   detail=((f"{R.config_lines(r)} line(s) re-applied" if R.is_heal(r) else
+                   # C1540: a run that stopped before its send says so, never its program's
+                   # size as lines sent (a pre-apply refusal read "3 line(s) sent").
+                   detail=(("nothing sent" if not R.row_sent(r) else
+                            f"{R.config_lines(r)} line(s) re-applied" if R.is_heal(r) else
                             f"{r.get('program_lines', 0)} line(s) sent")
                            + (f"; {verify['short']}" if verify["short"] else "")
                            + (f"; {len(removals)} removed" if removals else "")

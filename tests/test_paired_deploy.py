@@ -269,6 +269,100 @@ def _answer(reads, host, cmd):
     return got
 
 
+# ── C1957: a trunk's forwarding, read on both ends ─────────────────────────────────
+
+#: s1 Gi0/3 to s2 Gi0/3, the fleet's one switch-to-switch trunk (both configs say so).
+TRUNK = {"device": "s1", "port": "GigabitEthernet0/3", "far": "s2",
+         "far_port": "GigabitEthernet0/3"}
+TRUNK_PROGRAM = ["interface GigabitEthernet0/3", " switchport trunk allowed vlan 10,20,30",
+                 "exit"]
+
+
+def _switch_intents():
+    from modules.nsot.parsers import get_parser
+    return {h: get_parser("cisco_ios").parse(_cfg(h)) for h in ("s1", "s2")}
+
+
+def _trunk_reads(s1=None, s2=None):
+    """Both ends' interfaces and trunk reads: s1's interfaces read stands for both (the state
+    check reads Gi0/3 up); each trunk read is its switch's capture, or *s1* / *s2* given."""
+    ifs = _read("s1__show_interfaces_include_line_protocol_internet_address.txt")
+    out = {}
+    for host, given in (("s1", s1), ("s2", s2)):
+        out[(host, _P._INTERFACES_READ)] = ifs
+        out[(host, PD.TRUNK_READ)] = given if given is not None else _read(
+            f"{host}__show_interfaces_trunk.txt")
+    return out
+
+
+class TestTheTrunk:
+    def test_a_capture_is_read_port_by_port(self):
+        got = PD.parse_trunk(_read("s1__show_interfaces_trunk.txt"))
+        assert got == {"GigabitEthernet0/3": {
+            "status": "trunking", "native": "1", "allowed": {10, 20, 30},
+            "active": {10, 20, 30}, "forwarding": {10, 20, 30}}}
+        assert PD.parse_trunk(_read("s4__show_interfaces_trunk.txt"))[
+            "GigabitEthernet0/3"]["forwarding"] == {100}
+
+    def test_a_trunk_both_ends_intent_holds_is_checked_by_its_forwarding(self):
+        checks = PD.link_checks(TRUNK, {"s1": TRUNK_PROGRAM, "s2": TRUNK_PROGRAM},
+                                _switch_intents())
+        assert [c["family"] for c in checks] == ["state", "trunk"]
+        assert not checks[0]["notes"]
+
+    def _verify(self, monkeypatch, reads):
+        monkeypatch.setattr(PD, "_read", lambda dev, cmd: _answer(reads, dev["hostname"], cmd))
+        monkeypatch.setattr(PD, "SLEEP", lambda _s: None)
+        monkeypatch.setattr("modules.list_settings.value", lambda _l, _k, d=None: d)
+        devices = {h: {"hostname": h, "ip": ip} for h, ip in (("s1", "192.0.2.21"),
+                                                             ("s2", "192.0.2.22"))}
+        checks = PD.link_checks(TRUNK, {"s1": TRUNK_PROGRAM, "s2": TRUNK_PROGRAM},
+                                _switch_intents())
+        got = PD.verify_link(TRUNK, devices, checks, list_name=LIST,
+                             before=PD.read_state(TRUNK, devices))
+        return got, next(c for c in got["checks"] if c["family"] == "trunk")
+
+    def test_both_captures_pass(self, monkeypatch):
+        got, trunk = self._verify(monkeypatch, _trunk_reads())
+        assert got["state"] == PD.PASSED, got
+        assert trunk["words"] == ("trunking on both ends, native VLAN 1; s1 forwards 10,20,30; "
+                                  "s2 forwards 10,20,30"), trunk
+
+    def test_a_vlan_spanning_tree_blocks_at_one_end_still_passes(self, monkeypatch):
+        s2 = _read("s2__show_interfaces_trunk.txt")
+        s2 = s2[:s2.rindex("10,20,30")] + "10,30" + s2[s2.rindex("10,20,30") + 8:]
+        got, trunk = self._verify(monkeypatch, _trunk_reads(s2=s2))
+        assert trunk["state"] == PD.PASSED and "s2 forwards 10,30" in trunk["words"], trunk
+
+    def test_a_vlan_forwarding_on_neither_end_fails_naming_it(self, monkeypatch):
+        edited = {}
+        for host in ("s1", "s2"):
+            text = _read(f"{host}__show_interfaces_trunk.txt")
+            at = text.rindex("10,20,30")
+            edited[host] = text[:at] + "10,30" + text[at + 8:]
+        got, trunk = self._verify(monkeypatch, _trunk_reads(**edited))
+        assert got["state"] == PD.FAILED and trunk["state"] == PD.FAILED, got
+        assert trunk["words"].startswith("VLAN 20, active on both ends, forwards on neither")
+
+    def test_a_native_vlan_mismatch_fails(self, monkeypatch):
+        s2 = _read("s2__show_interfaces_trunk.txt").replace("trunking      1",
+                                                             "trunking      99")
+        got, trunk = self._verify(monkeypatch, _trunk_reads(s2=s2))
+        assert trunk["state"] == PD.FAILED, trunk
+        assert trunk["words"] == "the native VLAN differs: s1 1, s2 99"
+
+    def test_an_end_not_trunking_fails(self, monkeypatch):
+        s2 = _read("s2__show_interfaces_trunk.txt").replace("trunking", "not-trunking")
+        got, trunk = self._verify(monkeypatch, _trunk_reads(s2=s2))
+        assert trunk["state"] == PD.FAILED, trunk
+        assert trunk["words"] == "s2 GigabitEthernet0/3 is not trunking (not-trunking)"
+
+    def test_an_unreadable_trunk_read_neither_passes_nor_fails(self, monkeypatch):
+        got, trunk = self._verify(monkeypatch, _trunk_reads(s2=OSError("timed out")) | {
+            ("s2", PD.TRUNK_READ): OSError("timed out")})
+        assert trunk["state"] == PD.UNREADABLE, trunk
+
+
 # ── C1909: two fake devices through THE apply ──────────────────────────────────────
 
 class _Device:

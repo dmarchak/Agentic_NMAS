@@ -6,8 +6,8 @@ code. Self-healing's loop, its records, its five-stage card (Detected, Decided, 
 Checking, Done) and History's **Open the card**: docs/manual/how-it-works/heal.md. A heal by the
 policy is "by Mercury's self-healing · policy set by" the person who confirmed it, by display
 name. A heal that re-applies the heartbeat applet waits for the device's next heartbeat, up to
-2.5 times the sum of the applet's interval and the logs read's 120 s (1050 s for a 300 s
-applet), and is healed only when it arrives. The can't-fix message, its steps as the stepper says them, its local times, display
+2.5 times the sum of the applet's interval and the logs read's 150 s, Loki's measured
+arrival included (1125 s for a 300 s applet; C3179), and is healed only when it arrives. The can't-fix message, its steps as the stepper says them, its local times, display
 names and the link to the incident's page: docs/manual/how-it-works/notifications.md. The
 incident's page (/v2/incident/<id>, read-only, its first slice) and its times:
 docs/manual/screens/incident.md and docs/manual/how-it-works/incident-timeline.md. Fault

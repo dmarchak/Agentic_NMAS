@@ -276,6 +276,12 @@ Your questions and their answers stay in the panel as you move between pages and
 Opening the panel, changing page and refreshing only read it; nothing is asked again. Whether
 the panel is open is kept in this browser.
 
+A follow-up sends the conversation's earlier exchanges with it, so the model can follow "that
+interface" or "the second one". Only what the network you ask from may still carry goes again:
+an exchange asked from another network, or answered while a data class now off for this network
+was on (Settings, [What AI may send](settings#ai-classes)), stays in your panel
+and out of the call.
+
 **New conversation**, in the panel's head, keeps the conversation you have under **Past
 conversations** and starts another. **Past conversations** lists them, newest first, each with
 its first question, when it was asked and how many exchanges it holds; **Reopen** makes one your

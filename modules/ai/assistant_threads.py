@@ -94,6 +94,16 @@ def _rows_of(path: str) -> list:
     return [r for r in rows if isinstance(r, dict)]
 
 
+#: What a kept exchange carries for the call alone, never drawn: what it was sent under
+#: (C4449), read by `assistant_turns.may_resend`.
+CALL_ONLY = ("sent",)
+
+
+def as_drawn(row: dict) -> dict:
+    """*row* as the panel draws it: without what is kept for the call alone (`CALL_ONLY`)."""
+    return {k: v for k, v in (row or {}).items() if k not in CALL_ONLY}
+
+
 def read(actor: str) -> dict:
     """``{"state", "error", "rows"}``: *actor*'s current conversation, oldest first. *state*
     ``ok``, ``none`` (no verified person: nothing is kept) or ``unreadable`` (said, never read
@@ -151,12 +161,14 @@ def answered(actor: str, call_id: str) -> dict:
 
 def keep(actor: str, question: str, looking_at: str, got: dict, now: float = None, *,
          page: str = "", turn: str = "", took_s: float = None, at: str = "", nav: str = "",
-         again: dict = None) -> dict:
+         again: dict = None, sent: dict = None) -> dict:
     """Keep one exchange in *actor*'s current conversation, the newest `KEEP` kept: ``{"ok",
     "error"}``. The question masked as it left, the answer's words masked again; *page* the
     page it was asked on (its path and query), *nav* its sidebar item, *turn* the press's id,
     *took_s* how long its answer took, *at* when it was asked (else now), *again* the answer it
-    asked again on another model (Ask another model…: ``{"of", "model", "words"}``); nothing
+    asked again on another model (Ask another model…: ``{"of", "model", "words"}``), *sent*
+    what the answer was asked with (``{"network", "classes"}``: the network asked from and the
+    person classes on for it then, C4449), which decides whether it is sent again; nothing
     kept for a request with no verified person."""
     from modules.filestore import PathLock, preserve_corrupt, write_atomic
 
@@ -170,6 +182,9 @@ def keep(actor: str, question: str, looking_at: str, got: dict, now: float = Non
         row["nav"] = str(nav)[:80]
     if again:
         row["again"] = _again(again)
+    if sent is not None:
+        row["sent"] = {"network": str(sent.get("network") or ""),
+                       "classes": sorted(str(c) for c in sent.get("classes") or ())}
     if turn:
         row["turn"] = turn
     if took_s is not None:
@@ -441,7 +456,7 @@ def stop_asked(actor: str, turn: str) -> bool:
     return t is None or bool(t.get("ended") or t.get("stop_at"))
 
 
-def finish(actor: str, turn: str, got: dict, took_s: float = None) -> dict:
+def finish(actor: str, turn: str, got: dict, took_s: float = None, sent: dict = None) -> dict:
     """*turn*'s end: kept in the conversation as an exchange, and no longer running. ``{"ok",
     "error"}``. When the exchange cannot be kept, the turn is kept ended with its answer, so
     the panel still draws it, saying it was not kept."""
@@ -452,7 +467,7 @@ def finish(actor: str, turn: str, got: dict, took_s: float = None) -> dict:
         return {"ok": False, "error": f"turn {turn} is not running"}
     kept = keep(actor, t.get("question") or "", t.get("looking_at") or "", got,
                 page=t.get("page") or "", turn=turn, took_s=took_s, at=t.get("at") or "",
-                nav=t.get("nav") or "", again=t.get("again"))
+                nav=t.get("nav") or "", again=t.get("again"), sent=sent)
     try:
         with PathLock(path_of(actor)):
             turns = _turns(actor)
@@ -489,7 +504,7 @@ def turn_of(actor: str, turn: str, now: float = None) -> dict:
         return dict(shown, state=state)
     for row in read(actor)["rows"]:
         if row.get("turn") == turn:
-            return {"state": "done", "row": row}
+            return {"state": "done", "row": as_drawn(row)}
     return {"state": "gone"}
 
 

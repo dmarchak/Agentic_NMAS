@@ -6239,3 +6239,44 @@ interpreter, 2026-12-11 ~17:3x UTC. The baseline: 121 passed.
 | M23 a broken stream's record drops its retries | killed (1 failed) | `test_a_broken_stream_after_a_retry_says_the_retry_in_its_record` |
 
 **The result: 23 mutants with the canary; every one killed.**
+
+## 2026-12-12: only what the asking network may still carry is sent again (C4449), by hand
+
+**The change.** The assistant's follow-up, which sends the person's earlier exchanges to the
+provider (egress). It sent the whole conversation, whatever network each exchange was asked from
+and whichever data classes were on then. Now:
+
+- Each kept exchange records what it was sent under: the network and the person classes on for
+  it at that moment (`assistant_threads.keep`'s `sent`, passed by `finish`, from
+  `assistant_turns.classes_on`).
+- `assistant_turns.work` sends again only the exchanges `may_resend` allows: the same network,
+  and every class the exchange was sent under still on now. An exchange kept before this (no
+  `sent`) is not sent again.
+
+**The aimed tests:** tests/test_assistant_network_reads.py, run in a throwaway worktree of the
+working tree (`scripts/nmas-control`), CI's interpreter, 2026-12-12 ~03:2x UTC. The baseline: 24
+passed. The first run, 23 passed, left M9 alive: no test ran `finish` itself, so a `finish`
+that dropped `sent` went unseen. `test_a_finished_turn_keeps_it_on_the_row` was added (a turn
+begun and finished, its row read back), and the run below is the second.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: `work` raises after the filter | killed (5 failed) | `test_a_press_sends_the_conversation_so_far` and more |
+| M1 the filter removed | killed (3 failed) | `test_an_exchange_from_another_network_is_not_sent`, `…a_class_now_off…`, `…kept_before_it_recorded_this…` |
+| M2 a row without `sent` is sent again | killed (1 failed) | `test_an_exchange_kept_before_it_recorded_this_is_not_sent` |
+| M3 the network not compared | killed (1 failed) | `test_an_exchange_from_another_network_is_not_sent` |
+| M4 the classes not compared | killed (1 failed) | `test_an_answer_made_while_a_class_now_off_was_on_is_not_sent` |
+| M5 the subset reversed | killed (1 failed) | the same |
+| M6 every class counted as on | killed (2 failed) | the same, `test_the_exchange_is_kept_with_what_it_was_asked_with` |
+| M7 the turn records no classes | killed (2 failed) | the same two |
+| M8 `work` finishes without `sent` | killed (1 failed) | `test_the_exchange_is_kept_with_what_it_was_asked_with` |
+| M9 `finish` keeps without `sent` | killed (1 failed) | `test_a_finished_turn_keeps_it_on_the_row` |
+| M10 `keep` never writes `sent` | killed (2 failed) | `test_the_conversation_keeps_it_on_the_row`, `test_a_finished_turn_keeps_it_on_the_row` |
+| M11 `keep` writes no classes | killed (2 failed) | the same two |
+| M12 `keep` writes no network | killed (2 failed) | the same two |
+
+**The result: 12 mutants with the canary; every one killed (M9 after the test it showed
+missing).** After it, the first gate found `sent` carried to the panel's template and
+undrawn; `assistant_threads.as_drawn` now leaves it out of what the panel and a finished
+turn draw. That touches no line a mutant above changed and nothing the call is sent: the
+filter reads `read()`'s rows, which keep `sent`.

@@ -2219,7 +2219,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                    "acknowledge it with what you found")
         rows.append(row(
             source="deploys", kind="failed", key=f"{lst}:{host}",
-            level="danger" if r.get("sent") else "warning",
+            level="danger" if receipts.row_sent(r) else "warning",
             what=f"The last {receipts.noun(r)} to {host}: {words}",
             cause=cause,
             action=(_persist_action(lst, host, read_it + f"; what {host} runs now is not "
@@ -2229,7 +2229,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
             event=str(r.get("id") or r.get("at") or f"{host}/{outcome}"),
             devices=[host], since=_ts(r.get("at")),
             operands={"list": lst, "action": r.get("action"), "outcome": outcome,
-                      "sent_lines": r.get("program_lines") if r.get("sent") else 0,
+                      "sent_lines": r.get("program_lines") if receipts.row_sent(r) else 0,
                       "by": r.get("actor")}))
     return source_result("deploys", "Deploys and restores", read_at=started, took_ms=took,
                          rows=rows,

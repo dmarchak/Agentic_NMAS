@@ -244,7 +244,7 @@ class TestTheConvertedReadsRunAtOnce:
 
     # modules/nsot/freshness.py's Oxidized read was converted too, and removed in Phase 3; so
     # was app.py's Refresh Hostnames read, removed at 7.8 (2026-10-12).
-    CONVERTED = [("modules/nsot/startup_check.py", "read_each(lambda lr: check(lr[1])"),
+    CONVERTED = [("modules/nsot/startup_check.py", "read_each(lambda lr: _unless_held("),
                  ("scripts/nmas-golden-state", "read_each(one, devices"),
                  # routes/onboard.py's pending banner read (read_each(_ztp.progress, …)) left
                  # with today's pending banner at 7.8 (2026-10-17, P7-25); v2's pending page

@@ -54,6 +54,7 @@ def _panel(notice: str = "", code: int = 200):
     place = _place(path, nav)
     actor = identity.request_actor()
     thread = assistant_threads.read(actor)
+    thread = dict(thread, rows=[assistant_threads.as_drawn(r) for r in thread.get("rows") or []])
     models, chosen = _models(thread)
     return _strict(render_template(
         "v2/_assistant_panel.html", place=place, nav=nav, thread=thread,

@@ -57,8 +57,12 @@ ALERT, PROPOSE = "alert", "propose"
 KINDS = (ALERT, PROPOSE)
 #: At most this many automatic diagnoses at once per network (N24).
 MAX_AT_ONCE = 3
-#: How long the notice waits for its diagnosis: 2.5 times the top of 19.3's 30 to 60 s
-#: estimate, until H18 measures the runbook's run time in the lab (C2546).
+#: How long the notice waits for its diagnosis before it is sent without one: over 2.5 times
+#: the adjacency runbook's longest run between two routers, measured on the host's own
+#: diagnosis records (C2546, 2026-12-11: 26, 27, 27 and 46 s). A run with a CPU-starved
+#: switch at one end took 225 to 589 s there; it goes in the follow-up, which waits for it
+#: as long as the analysis's (`heal_notice.follow_up_wait_s`, 587.5 s more). The run itself
+#: has no bound of its own: each read has one, and the plan's `worst_s` is their sum.
 WAIT_S = 150.0
 #: Who an automatic diagnosis is recorded as.
 ACTOR = "Mercury (self-healing)"

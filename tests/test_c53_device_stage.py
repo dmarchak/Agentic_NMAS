@@ -254,6 +254,53 @@ class TestTheJob:
         assert "SaltedHashValue" not in kept and "0822455D0A16" not in kept, kept
         assert "username admin privilege 15 secret 9 <redacted" in kept
 
+    @staticmethod
+    def _held_after(monkeypatch, reads_before_held):
+        """`device_ops.holder` answering a Save's hold once *reads_before_held* reads were
+        asked, nobody before; and a check counting its reads."""
+        from modules.nsot import device_ops
+        asked = []
+        monkeypatch.setattr(device_ops, "holder", lambda lst, host: (
+            {"operation": "save", "actor": "operator@example.com"}
+            if len(asked) >= reads_before_held else None))
+        return asked
+
+    def test_a_device_a_save_holds_is_not_read_nor_judged(self, monkeypatch):
+        """C1566: a device an operation holds when the check comes to it is not read: unknown,
+        naming the operation, read again at the next run."""
+        asked = self._held_after(monkeypatch, 0)
+        out = startup_check.run_check(inventory=INV[:1], write=False, check=lambda row: (
+            asked.append(row) or {"state": "not_persisted", "detail": "d"}))
+        assert asked == [] and out["devices"][0]["state"] == "unknown", out
+        assert "save held it" in out["devices"][0]["detail"]
+
+    def test_a_missing_credential_read_while_a_save_took_the_hold_is_not_judged(
+            self, monkeypatch):
+        """C1566's shape: the hourly check's read of a switch found the credential missing while
+        Save All was writing that switch's startup; its hold is taken after the read began."""
+        asked = self._held_after(monkeypatch, 1)
+        out = startup_check.run_check(inventory=INV[:1], write=False, check=lambda row: (
+            asked.append(row) or {"state": "not_persisted", "detail": "d"}))
+        assert len(asked) == 1 and out["devices"][0]["state"] == "unknown", out
+        assert out["counts"] == {"unknown": 1}
+
+    def test_a_save_that_ended_inside_the_read_is_judged_by_a_second_whole_read(
+            self, monkeypatch):
+        """The save's hold ended before the first read did: no hold is seen, so the missing
+        credential is asked once more, and the second read, taken whole, is the answer."""
+        self._held_after(monkeypatch, 99)
+        states = iter(["not_persisted", "persisted"])
+        out = startup_check.run_check(inventory=INV[:1], write=False, check=lambda row: {
+            "state": next(states), "detail": "d"})
+        assert out["devices"][0]["state"] == "persisted", out
+
+    def test_a_credential_missing_on_both_reads_stays_the_critical_finding(self, monkeypatch):
+        """The control: nothing holds the device, and both reads find the credential missing."""
+        asked = self._held_after(monkeypatch, 99)
+        out = startup_check.run_check(inventory=INV[:1], write=False, check=lambda row: (
+            asked.append(row) or {"state": "not_persisted", "detail": "d"}))
+        assert len(asked) == 2 and out["devices"][0]["state"] == "not_persisted", out
+
     def test_a_check_that_raised_is_unknown(self):
         def boom(row):
             raise OSError("timed out")

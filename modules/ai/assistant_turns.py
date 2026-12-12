@@ -80,6 +80,26 @@ def record_outcome(got: dict, question: str, screen: str, place: dict, actor: st
                       about or "an answer", kept.get("error"))
 
 
+def classes_on(network: str) -> list:
+    """The person classes on for *network* now (`egress_classes.class_allowed`), sorted."""
+    from modules.ai import egress_classes
+
+    return sorted(c for c in egress_classes.PERSON_CLASSES
+                  if egress_classes.class_allowed(network, c)["allowed"])
+
+
+def may_resend(row: dict, now: dict) -> bool:
+    """Whether a kept exchange *row* may be sent again in a call with *now* (``{"network",
+    "classes"}``, C4449): asked from the same network, and every class that was on when it was
+    answered still on. A row kept before exchanges recorded this (no ``sent``) is not sent:
+    what it carried is not known."""
+    was = row.get("sent")
+    if not isinstance(was, dict):
+        return False
+    return (was.get("network") or "") == (now.get("network") or "") and \
+        set(was.get("classes") or ()) <= set(now.get("classes") or ())
+
+
 def work(actor: str, turn: str, question: str, screen: str, place: dict, model: str = None):
     """The job's work: the answer (on *model*, the person's choice, or the pin's), its gap or
     what Mercury has no tool for recorded, the exchange kept. Returns the turn."""
@@ -113,6 +133,11 @@ def work(actor: str, turn: str, question: str, screen: str, place: dict, model: 
         at = next((i for i, r in enumerate(rows)
                    if (r.get("got") or {}).get("call_id") == of), None)
         rows = rows[:at] if at is not None else rows
+    # C4449: only what this network may still carry is sent again: an exchange asked from
+    # another network, or answered while a class now off was on, stays out of the call.
+    network = place.get("network") or ""
+    sent = {"network": network, "classes": classes_on(network)}
+    rows = [r for r in rows if may_resend(r, sent)]
     earlier = assistant.earlier_of(rows)
     if earlier:
         place = dict(place or {}, earlier=earlier)
@@ -126,7 +151,8 @@ def work(actor: str, turn: str, question: str, screen: str, place: dict, model: 
                "detail": f"Couldn't answer: {type(exc).__name__}: {exc}"[:300], "gap": False}
     record_outcome(got, question, screen, place, actor, about=f"turn {turn}")
     took = time.monotonic() - started
-    assistant_threads.finish(actor, turn, drawn_of(got, question, place), took_s=took)
+    assistant_threads.finish(actor, turn, drawn_of(got, question, place), took_s=took,
+                             sent=sent)
     return {"turn": turn, "state": got.get("state")}
 
 

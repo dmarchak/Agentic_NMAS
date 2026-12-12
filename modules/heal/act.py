@@ -196,10 +196,12 @@ SYMPTOM_KINDS = tuple(SYMPTOM_SECONDS) + (HEARTBEAT_KIND,)
 #: lines per minute and stamps each minute's end (`coverage_reporting.STEP_SECONDS`, 60 s: a
 #: line is stamped up to a minute after it came), and it reads once a minute
 #: (`coverage_reporting.INTERVAL_SECONDS`, 60 s); its queries took 0.02 to 0.14 s for nine
-#: devices (measured on the host, 2026-10-03). So 120 s. Loki's own ingestion is not in it,
-#: and is measured by the first heartbeat heal's own record ("arrived by ..., N s after the
-#: heal began"; C3179).
-HEARTBEAT_LAG_SECONDS = 120
+#: devices (measured on the host, 2026-10-03). So 120 s. Before that, the line's own way into
+#: Loki: measured by the logs-tail reader's `arrival` on the host (C3179, read 2026-12-11:
+#: 6,858 lines since 2026-12-08 23:20 UTC, the largest gap from a line's time to the read
+#: that first returned it 29.0 s, its own 5 s interval included; 27 past 10 s, none past
+#: 60 s), so 30 s more: 150 s.
+HEARTBEAT_LAG_SECONDS = 150
 #: The margin over the longest the next heartbeat should take: about 2.5 times (CLAUDE.md,
 #: "Bounds are about 2.5x a measured time").
 HEARTBEAT_MARGIN = 2.5
@@ -325,11 +327,11 @@ def heartbeat_bound(interval: int) -> int:
     """The longest a heal waits for the heartbeat it re-applied: about 2.5 times the longest
     the next one should take, which is the applet's watchdog interval from intent (it first
     fires one interval after it is configured) and the logs read's lag
-    (`HEARTBEAT_LAG_SECONDS`): 2.5 x (300 + 120) = 1050 s for a 300 s applet. One interval is
+    (`HEARTBEAT_LAG_SECONDS`): 2.5 x (300 + 150) = 1125 s for a 300 s applet. One interval is
     measured: in Coverage's reader's capture of the host (2026-10-03,
     tests/fixtures/coverage_reporting/capture.json) every C8000v's heartbeats are 300 s apart
     at the minute's step; the slowest-clocked vIOS switch's are up to 660 s apart (its clock
-    runs at about 0.55 of real time, `scripts/nmas-heartbeat-rules`), and 660 + 120 s is
+    runs at about 0.55 of real time, `scripts/nmas-heartbeat-rules`), and 660 + 150 s is
     inside the bound."""
     return int(round(HEARTBEAT_MARGIN * (int(interval) + HEARTBEAT_LAG_SECONDS)))
 

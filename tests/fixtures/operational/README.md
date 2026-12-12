@@ -69,3 +69,9 @@ run on the device's own timer (`restore_intent.archive_state`).
 by `scripts/nmas-capture-output` on 2026-12-06 05:45 UTC, the one edit the responder's address
 written as a documentation address (192.0.2.10). Restore intent's preview reads it for whether
 the device reaches the responder it fetches the file from.
+
+`s1__show_interfaces_trunk.txt`, `s2__…` and `s4__…`: three vIOS-L2 switches' `show interfaces
+trunk`, read by `scripts/nmas-capture-output` on 2026-12-11 19:05 UTC, byte for byte, unmasked
+(nothing in them is a secret). Each has one trunk, Gi0/3, native VLAN 1; s1 and s2 carry VLANs
+10, 20 and 30, s4 VLAN 100. The paired deploy's trunk check (`paired_deploy.parse_trunk`, C1957)
+is built on them.
