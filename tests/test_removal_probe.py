@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from modules.nsot import removal as RM
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -419,6 +421,76 @@ class TestWhatTheDeviceDisplays:
         for field in ('"teardown_error"', 'restore["extras_sent"]', 'restore["readded"]',
                       'rows[-1]["restore"] = restore'):
             assert field in body, field
+
+
+class TestItsOwnLinesAreMercurys:
+    """C4520: the probe's scratch lines on r2 (2026-12-12 03:25 and 06:42 UTC) read as "changed
+    outside Mercury, 10 times": it held the device but left no record once the hold ended, so
+    the attribution rule read its configuration lines as someone else's. Its run is now a run
+    in Mercury's operations' record, with ``config_change``, from before its first send to the
+    end of its hold (`heal.attribution`'s rule 4)."""
+
+    NET, DEV, T0 = "Default", "edge1", 1_765_500_000.0
+
+    @pytest.fixture(autouse=True)
+    def _own_list(self, tmp_path, monkeypatch):
+        """The network's data folder is the test's own (tests/test_saved_plans.py's `store`):
+        the probe writes its run where attribution reads it."""
+        folder = tmp_path / "lists" / "default"
+        folder.mkdir(parents=True)
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(folder))
+        monkeypatch.setattr("modules.config.list_data_path", lambda name: str(folder))
+
+    def _attribute(self, at):
+        from modules.heal import attribution as AT
+
+        return AT.attribute(self.NET, self.DEV, at, holder=lambda n, d: None,
+                            receipts=lambda n, d: [], rotations=lambda n: {})
+
+    def _ran(self, damaged=None):
+        from modules.nsot import privileged
+
+        rec = P.run_record(self.NET, self.DEV, "agent (a test)",
+                           ["interface.ip-access-group"], self.T0)
+        privileged.record(self.NET, rec)
+        assert rec["config_change"] and rec["state"] == "running"
+        return privileged.record(self.NET, P.finished(rec, damaged, self.T0 + 300))
+
+    def test_a_line_during_the_run_is_mercurys(self):
+        run = self._ran()
+        got = self._attribute(self.T0 + 120)
+        assert got["by"] == "mercury", got
+        assert got["evidence"]["operation"]["id"] == run["id"]
+        assert "removal probe: interface.ip-access-group" in got["words"]
+        assert (run["state"], run["outcome"]) == ("done", "measured")
+
+    def test_a_line_before_it_is_not(self):
+        """The control: the span is the run's, not any time near it."""
+        self._ran()
+        assert self._attribute(self.T0 - 600)["by"] != "mercury"
+
+    def test_a_run_that_did_not_restore_still_ends_and_says_so(self):
+        run = self._ran(damaged={"shape": "interface.ip-access-group"})
+        assert (run["state"], run["outcome"]) == ("failed", "not_restored")
+        assert "interface.ip-access-group" in run["why"]
+        assert self._attribute(self.T0 + 120)["by"] == "mercury"
+
+    def test_main_records_the_run_inside_the_hold_before_it_connects_and_ends_it_there(self):
+        """Parsed, not matched as text: inside `device_ops.hold`, the record is written before
+        the try that connects and sends, and that try's ``finally`` writes it finished."""
+        import ast
+
+        tree = ast.parse(open(SCRIPT, encoding="utf-8").read())
+        main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+        (hold,) = [n for n in ast.walk(main) if isinstance(n, ast.With) and any(
+            "device_ops.hold" in ast.unparse(i.context_expr) for i in n.items)]
+        first = [ast.unparse(s) for s in hold.body]
+        rec = next(i for i, s in enumerate(first) if "privileged.record(" in s)
+        (tr,) = [i for i, s in enumerate(hold.body) if isinstance(s, ast.Try)]
+        assert rec < tr, first
+        assert "open_ssh(" in ast.unparse(hold.body[tr].body[0]), "it connects inside the try"
+        fin = ast.unparse(ast.Module(body=hold.body[tr].finalbody, type_ignores=[]))
+        assert "privileged.record(" in fin and "finished(run" in fin, fin
 
 
 class TestTheHeaderSeparatesTwoBehaviours:
