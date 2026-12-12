@@ -79,7 +79,8 @@ Asking Loki for months of counts on every visit would take tens of seconds, and 
 most 30 days at a time. A line is the device's when it names the device in its own syslog origin
 (as the device page's Logs tab matches it); a line from a name that is not one of this
 network's devices is counted apart, below the table, and a line whose fields name no device or
-no mnemonic is counted by the reader but not drawn on this view. The heartbeat lines are left out. When nothing has been counted yet
+no mnemonic is counted apart too, below the table, at any severity ("could not be read as a
+device's syslog line"), so a fleet whose lines stop parsing never reads as quiet. The heartbeat lines are left out. When nothing has been counted yet
 (**Syslog by device: not counted yet**; Mercury counts every 5 minutes), or no log store is
 configured for the network (**Syslog by device can't be shown**, with a link to its Settings ›
 Integrations), the sentence under the title says so and no counts are drawn; when what Mercury

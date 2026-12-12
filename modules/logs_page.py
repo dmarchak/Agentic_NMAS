@@ -115,9 +115,12 @@ def view(list_name: str, values, now: float = None) -> dict:
     if s["range"] == "24h":
         span = [("", v.get("last_24h") or {})]
         start_day = _day(now - 86400)
+        unparsed = int(v.get("unparsed_24h") or 0)
     else:
         start_day = _day(_ts(today) - (n_days - 1) * 86400)
         span = [(d, c) for d, c in (v.get("days") or {}).items() if start_day <= d <= today]
+        unparsed = sum(int(n or 0) for d, n in (v.get("unparsed") or {}).items()
+                       if start_day <= d <= today)
     table, others = {}, 0
     for day, by_dev in span:
         for dev, mns in by_dev.items():
@@ -148,7 +151,10 @@ def view(list_name: str, values, now: float = None) -> dict:
             row["newest"] = ""          # the counts know a later day than the lines seen
         rows.append(row)
     rows.sort(key=lambda r: (-r["lines"], r["device"]))
-    out.update(rows=rows, total=sum(r["lines"] for r in rows), others=others,
+    # Lines the reader's fields do not match (no device name or mnemonic) are counted under no
+    # device and carry no severity, so a fleet whose lines stop parsing would read as quiet
+    # unless their count is said (C1367; measured 0 to 36 a day on the lab's host).
+    out.update(rows=rows, total=sum(r["lines"] for r in rows), others=others, unparsed=unparsed,
                quiet=sorted(mine - set(table)), range_words=words,
                sev_words=SEVERITIES[s["sev"]][0])
     out["coverage"] = _coverage(v, start_day, today, n_days if s["range"] != "24h" else 1)

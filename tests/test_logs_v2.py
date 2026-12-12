@@ -248,6 +248,31 @@ def test_the_headline_and_table_sum_the_kept_days(web, monkeypatch):
     assert int(every.group(1)) > want
 
 
+def test_the_range_s_unparsed_lines_are_said_at_any_severity(web, monkeypatch):
+    """C1367: lines the fields do not match are counted under no device and carry no
+    severity, so a fleet whose lines stop parsing would read as quiet unless the count is said.
+    The want is summed from the captured answers (their rows with no device or mnemonic), as the
+    headline's is, never from the reader's value."""
+    _now(monkeypatch)
+
+    def bare(day):
+        return sum(int(float(r["value"][1])) for r in DAYS[day]["answer"]["data"]["result"]
+                   if not (r["metric"].get("dev") and r["metric"].get("mn")))
+
+    newest = max(DAYS, key=lambda d: DAYS[d]["time"])
+    want = sum(bare(d) for d in DAYS) + 4 * bare(newest)
+    assert want, "the captures hold unparsed lines"
+    said = re.compile(r"(\d+) lines? in the last 7 d could not be read as a device(?:'|&#39;)s "
+                      r"syslog line \(no device name or mnemonic found\), so no row counts "
+                      r"(?:it|them), at any severity\.")
+    from modules import logs_page
+    for sev in ("error", "all"):
+        drawn = said.search(_get(web, f"&range=7d&sev={sev}"))
+        counted = logs_page.view("Lab", {"range": "7d", "sev": sev})["unparsed"]
+        assert counted == want, f"the view's count of the week's unparsed lines at {sev}"
+        assert drawn and int(drawn.group(1)) == counted, sev
+
+
 def test_the_range_says_what_it_can_hold(web, monkeypatch):
     _now(monkeypatch)
     html = _get(web, "&range=120d")
