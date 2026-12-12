@@ -72,7 +72,14 @@ first. Nothing is read until you press **Run the diagnosis**.
 5. `logs`: each end's configuration lines logged in the last hour, from Loki.
 6. `compare`: what was read against intent, rule by rule (shut, down while up, cabled elsewhere,
    errors, MTU, subnet, OSPF's area, timers, network type and authentication, passive, one way,
-   BGP's state and remote AS, an access list, a configuration change). On a link whose ends hold
+   BGP's state and remote AS, an access list, a configuration change). OSPF is compared twice:
+   intent with itself at the two ends, and what each device prints (`show ip ospf interface`,
+   `show ipv6 ospf interface`) with the other end's, area, hello and dead intervals and network
+   type; an end whose device says OSPF is not enabled on the port, while intent runs it there,
+   is its own decisive finding. Where intent is silent at one end (the platform's default), what
+   that end's device prints stands in for it, so the comparison is measured, never assumed.
+   Authentication and passive are not read from the device yet (no capture holds either). On a
+   link whose ends hold
    only IPv6, the subnet check compares intent's address with the global addresses `show ipv6
    interface` lists and asks that the ends share a prefix; its access-list check is not made
    there, and says so, as no capture binds an IPv6 access list yet.

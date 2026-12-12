@@ -89,13 +89,28 @@ R4_V3 = "\n".join(l.replace("10.255.1.14", "10.255.1.13") if l.rstrip().endswith
 R3_LLDP = capture("r3__show_lldp_neighbors_detail.txt")
 R4_LLDP = R3_LLDP.replace("System Name: r4.example.com", "System Name: r3.example.com")
 CDP = capture("r3__show_cdp_neighbors_detail.txt")
+# `show ip ospf interface` and `show ipv6 ospf interface` (C2414): r2's real captures of its
+# broadcast port (tests/fixtures/diagnose/), the port's name and address the only edits; and an
+# IOS switch's real answer for a port OSPF does not run on.
+_DG = pathlib.Path(ROOT) / "tests" / "fixtures" / "diagnose"
+R3_OSPF_IF = (_DG / "r2__show_ip_ospf_interface_GigabitEthernet2.txt").read_text(
+    encoding="utf-8").replace("GigabitEthernet2", "GigabitEthernet4").replace(
+    "10.255.3.12/24", "10.255.2.14/31")
+R4_OSPF_IF = R3_OSPF_IF.replace("10.255.2.14/31", "10.255.2.15/31")
+V3_OSPF_IF = (_DG / "r2__show_ipv6_ospf_interface_GigabitEthernet2.txt").read_text(
+    encoding="utf-8").replace("GigabitEthernet2", "GigabitEthernet4")
+OSPF_OFF = (_DG / "s1__show_ip_ospf_interface_GigabitEthernet0_2.txt").read_text(
+    encoding="utf-8").replace("GigabitEthernet0/2", "GigabitEthernet4")
 
 
 def healthy() -> dict:
     out = {}
-    for host, ip, ospf, v3, lldp in (("r3", R3_IP, R3_OSPF, R3_V3, R3_LLDP),
-                                     ("r4", R4_IP, R4_OSPF, R4_V3, R4_LLDP)):
+    for host, ip, ospf, v3, lldp, ospf_if in (
+            ("r3", R3_IP, R3_OSPF, R3_V3, R3_LLDP, R3_OSPF_IF),
+            ("r4", R4_IP, R4_OSPF, R4_V3, R4_LLDP, R4_OSPF_IF)):
         out.update({(host, "show interfaces GigabitEthernet4"): SHOW_IF,
+                    (host, "show ip ospf interface GigabitEthernet4"): ospf_if,
+                    (host, "show ipv6 ospf interface GigabitEthernet4"): V3_OSPF_IF,
                     (host, "show ip interface GigabitEthernet4"): ip,
                     (host, "show cdp neighbors GigabitEthernet4 detail"): CDP,
                     (host, "show lldp neighbors GigabitEthernet4 detail"): lldp,
@@ -234,8 +249,8 @@ class TestTheParsers:
         from modules.heal.diagnose_parse import NOT_CAPTURED, parse
         # H18's captures took the reach runbook's four reads and `show ipv6 interface` out
         # (tests/test_heal_diagnose_captures.py parses each on its capture).
-        assert NOT_CAPTURED == {"ospf_interface", "ospfv3_interface", "link_ping", "df_ping",
-                                "bgp_neighbor", "bgp_ping"}
+        # C2414's OSPF compare took `show ip ospf interface` and `show ipv6 ospf interface` out.
+        assert NOT_CAPTURED == {"link_ping", "df_ping", "bgp_neighbor", "bgp_ping"}
         for kind in NOT_CAPTURED:
             got = parse(kind, "anything at all")
             assert got["state"] == "not_parsed" and "waits for a real capture" in got["why"]
@@ -629,6 +644,32 @@ class TestEachRule:
         assert first["claim"] == ("the MTU differs: r3 Gi4 1500 against r4 Gi4 1400, and OSPF is "
                                   "stuck exchanging databases")
 
+    def test_ospf_as_the_devices_print_it_agrees_at_both_ends(self, world):
+        """C2414: `show ip ospf interface` and `show ipv6 ospf interface` are compared across
+        the link; healthy, both print one area, timers and network type."""
+        got, _ = diagnose(healthy())
+        assert "ospf_read" not in rules_fired(got)
+        assert {"check": "both ends print the same OSPF area 0, OSPF hello interval 10, OSPF "
+                         "dead interval 40, OSPF network type BROADCAST, OSPFv3 area 0, OSPFv3 "
+                         "hello interval 10, OSPFv3 dead interval 40, OSPFv3 network type "
+                         "BROADCAST", "rule": "ospf_read"} in got["ruled_out"], got["ruled_out"]
+
+    def test_ospf_timers_differing_between_the_ends_is_decisive(self, world):
+        got, _ = diagnose(with_answer("r4", "show ip ospf interface GigabitEthernet4",
+                                      R4_OSPF_IF.replace("Hello 10, Dead 40", "Hello 5, Dead 20")))
+        hits = [(h["claim"], h["strength"]) for h in got["hypotheses"]
+                if h["rule"] == "ospf_read"]
+        assert hits == [("OSPF's hello interval differs: r3 Gi4 10 against r4 Gi4 5", "decisive"),
+                        ("OSPF's dead interval differs: r3 Gi4 40 against r4 Gi4 20", "decisive")]
+
+    def test_ospf_not_running_on_an_end_intent_runs_it_on(self, world):
+        got, _ = diagnose(with_answer("r4", "show ip ospf interface GigabitEthernet4", OSPF_OFF))
+        hits = [h for h in got["hypotheses"] if h["rule"] == "ospf_read"]
+        assert [h["claim"] for h in hits] == [
+            "OSPF is not running on r4 Gi4, though intent runs it there (area 0)"]
+        assert hits[0]["strength"] == "decisive" and hits[0]["evidence"][0]["line"] == (
+            "OSPF not enabled on GigabitEthernet4")
+
     def test_an_address_not_intents_on_another_subnet(self, world):
         got, _ = diagnose(with_answer("r4", "show ip interface GigabitEthernet4",
                                       R4_IP.replace("10.255.2.15/31", "10.255.2.21/31")))
@@ -669,10 +710,23 @@ class TestEachRule:
         assert first["claim"] == ("intent disagrees with itself on OSPF's hello interval: r3 Gi4 "
                                   "10, r4 Gi4 5")
         assert not first["incomplete"]
+        # C2414: an end intent is silent on is measured by what its device prints.
         got, _ = diagnose(edit=set_intent("r4", "GigabitEthernet4", hello_interval="5"))
         first = got["hypotheses"][0]
+        assert (first["rule"], first["strength"], first["incomplete"]) == (
+            "ospf_intent", "decisive", [])
+        assert first["claim"] == ("intent disagrees with itself on OSPF's hello interval: r3 Gi4 "
+                                  "silent in intent, prints 10, r4 Gi4 5")
+        same = set_intent("r4", "GigabitEthernet4", hello_interval="10")
+        got, _ = diagnose(edit=same)
+        assert "ospf_intent" not in rules_fired(got)
+        # Unread, the silent end is said not measured, and the read that settles it named.
+        got, _ = diagnose(with_answer("r3", "show ip ospf interface GigabitEthernet4", ""),
+                          edit=set_intent("r4", "GigabitEthernet4", hello_interval="5"))
+        first = next(h for h in got["hypotheses"] if h["rule"] == "ospf_intent")
         assert first["strength"] == "strong" and "not measured" in first["claim"]
-        assert "waits for a real capture" in first["incomplete"][0]  # the read that settles it is uncaptured
+        assert first["incomplete"] and first["incomplete"][0].startswith(
+            "`show ip ospf interface GigabitEthernet4` on r3: ")
 
     def test_passive_on_one_end(self, world):
         def edit(intents):
@@ -831,7 +885,8 @@ class TestEachRule:
     def test_every_rule_has_a_planted_case_here(self):
         from modules.heal import diagnose as D
         planted = {"admin_down", "down_admin_up", "protocol_down", "cabled_elsewhere",
-                   "errors_rising", "mtu", "subnet", "ospf_intent", "passive", "one_way",
+                   "errors_rising", "mtu", "subnet", "ospf_intent", "ospf_read", "passive",
+                   "one_way",
                    "ospf_not_full_one_neighbour",
                    "bgp_admin", "bgp_remote_as", "bgp_not_established", "acl", "config_changed"}
         assert {r.name for r in D.RULES} == planted

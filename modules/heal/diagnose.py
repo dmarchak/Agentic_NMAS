@@ -1282,6 +1282,17 @@ _OSPF_FIELDS = (("area", "area", "decisive"), ("hello", "hello interval", "decis
                 ("network", "network type", "strong"))
 
 
+def _printed(ctx, e: dict, read: str, field: str) -> str:
+    """*field* as *e*'s device prints it on the port (`show ip ospf interface`), in intent's
+    form (the network type ``point-to-point``, never ``POINT_TO_POINT``); "" when not read,
+    not running there, or not printed. Authentication is never printed in a capture yet."""
+    f = ctx.facts(e, read)
+    if not f or f.get("enabled") is False or f.get(field) is None:
+        return ""
+    v = str(f[field])
+    return v.lower().replace("_", "-") if field == "network" else v
+
+
 def _r_ospf_intent(rule, ctx):
     if len(ctx.ends) < 2:
         return [], ""
@@ -1299,22 +1310,88 @@ def _r_ospf_intent(rule, ctx):
                 if va:
                     compared.append(f"{fam} {words} {va}")
                 continue
-            sa = va or "silent: the platform's default (not measured)"
-            sb = vb or "silent: the platform's default (not measured)"
-            both = bool(va and vb)
+            # An end intent is silent on runs the platform's default: what its device prints
+            # (C2414) stands in for it, so a silent end is measured, never assumed.
+            pa = va or _printed(ctx, a, read, field)
+            pb = vb or _printed(ctx, b, read, field)
+            if pa and pb and pa == pb:
+                compared.append(f"{fam} {words} {pa}")
+                continue
+            sa = va or (f"silent in intent, prints {pa}" if pa else
+                        "silent: the platform's default (not measured)")
+            sb = vb or (f"silent in intent, prints {pb}" if pb else
+                        "silent: the platform's default (not measured)")
+            both = bool(pa and pb)
             hits.append(finding(rule, f"intent disagrees with itself on {fam}'s {words}: "
                                 f"{ctx.name(a)} {sa}, {ctx.name(b)} {sb}",
-                                [ev("", "", f"{a['host']}: {sa}"),
-                                 ev("", "", f"{b['host']}: {sb}")],
+                                [ev("", "", f"{a['host']}: {sa}") if va else
+                                 ev(ctx.ref_of(a, read), f"{words} {pa}", "silent"),
+                                 ev("", "", f"{b['host']}: {sb}") if vb else
+                                 ev(ctx.ref_of(b, read), f"{words} {pb}", "silent")],
                                 strength=strength if both else "strong", agree=2,
-                                incomplete=[] if both else [ctx.missing(a, read),
-                                                            ctx.missing(b, read)],
+                                incomplete=[] if both else [ctx.missing(e, read) for e, p in
+                                                            ((a, pa), (b, pb)) if not p],
                                 rule_out=f"`{TEMPLATES[read]['*'].format(**{'if': a['interface']})}`"
                                          f" on both ends showing one {words}",
                                 todo=f"Set one {fam} {words} at both ends, in intent"))
     passed = ("intent agrees with itself at both ends on " + ", ".join(compared)
               if compared and not hits else "")
     return hits, passed
+
+
+#: What `show ip ospf interface` and `show ipv6 ospf interface` print that must agree at the two
+#: ends of a link (C2414): area, hello and dead stop an adjacency forming; a network type that
+#: differs can form one that carries the wrong routes. The cost may differ by design.
+_OSPF_READ = (("area", "area", "decisive"), ("hello", "hello interval", "decisive"),
+              ("dead", "dead interval", "decisive"), ("network", "network type", "strong"))
+
+
+def _r_ospf_read(rule, ctx):
+    """Both ends' OSPF (and OSPFv3) on the link as each device prints it: an end where intent
+    runs it and the device does not, and each parameter the two ends print differently.
+    `_r_ospf_intent` compares intent with itself; this, what the devices run."""
+    if len(ctx.ends) < 2:
+        return [], ""
+    a, b = ctx.ends
+    hits, compared = [], []
+    for fam, key, area_key, read in (("OSPF", "ospf", "ospf_area", "ospf_interface"),
+                                     ("OSPFv3", "ospfv3", "ospfv3_area", "ospfv3_interface")):
+        if not (a[key] and b[key]):
+            continue
+        fa, fb = ctx.facts(a, read), ctx.facts(b, read)
+        if fa is None or fb is None:
+            continue
+        off = [e for e, f in ((a, fa), (b, fb)) if f.get("enabled") is False]
+        for e in off:
+            hits.append(finding(rule, f"{fam} is not running on {ctx.name(e)}, though intent "
+                                f"runs it there (area {e[area_key]})",
+                                [ev(ctx.ref_of(e, read), f"{fam} not enabled on {e['interface']}",
+                                    f"area {e[area_key]}")],
+                                rule_out=f"`{TEMPLATES[read]['*'].format(**{'if': e['interface']})}`"
+                                         f" printing the interface's {fam}",
+                                todo="Check drift now…: it differs from intent",
+                                at={"host": e["host"], "interface": e["interface"]}))
+        if off:
+            continue
+        intent = {e["host"]: dict((e.get("intent") or {}).get(key) or {}, area=e[area_key])
+                  for e in (a, b)}
+        for field, words, strength in _OSPF_READ:
+            va, vb = fa.get(field), fb.get(field)
+            if va is None or vb is None:
+                continue
+            if va == vb:
+                compared.append(f"{fam} {words} {va}")
+                continue
+            hits.append(finding(rule, f"{fam}'s {words} differs: {ctx.name(a)} {va} against "
+                                f"{ctx.name(b)} {vb}",
+                                [ev(ctx.ref_of(e, read), f"{words} {v}",
+                                    str(intent[e["host"]].get(field) or ""))
+                                 for e, v in ((a, va), (b, vb))],
+                                strength=strength, agree=2,
+                                rule_out=f"the two ends printing one {words}",
+                                todo=f"Set one {fam} {words} at both ends, in intent"))
+    return hits, ("both ends print the same " + ", ".join(compared)
+                  if compared and not hits else "")
 
 
 def _r_passive(rule, ctx):
@@ -1565,6 +1642,9 @@ RULES = (
          "subnets", _r_subnet),
     Rule("ospf_intent", "protocol", "decisive",
          "OSPF area, timers, authentication or network type differ in intent", _r_ospf_intent),
+    Rule("ospf_read", "protocol", "decisive",
+         "OSPF not running on an end, or its area, timers or network type differing between "
+         "the ends as the devices print them", _r_ospf_read),
     Rule("passive", "protocol", "decisive", "passive on an end", _r_passive),
     Rule("one_way", "protocol", "strong", "one end hears the other, the other nothing",
          _r_one_way),

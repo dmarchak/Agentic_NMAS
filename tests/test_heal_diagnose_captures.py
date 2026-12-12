@@ -153,6 +153,32 @@ class TestTheAccessList:
         assert p("acl_counters", "")["state"] == "unreadable"
 
 
+class TestTheOspfInterface:
+    """C2414: `show ip ospf interface` and `show ipv6 ospf interface` on an IOS-XE router's
+    broadcast port, and an IOS switch's port OSPF does not run on."""
+
+    def test_both_families_on_a_router_s_port(self):
+        common = {"name": "GigabitEthernet2", "state": "up", "protocol": "up", "reason": "",
+                  "enabled": True, "area": "0", "network": "BROADCAST", "cost": 1,
+                  "hello": 10, "dead": 40}
+        assert facts("ospf_interface", "r2__show_ip_ospf_interface_GigabitEthernet2.txt",
+                     "GigabitEthernet2") == common
+        assert facts("ospfv3_interface", "r2__show_ipv6_ospf_interface_GigabitEthernet2.txt",
+                     "GigabitEthernet2") == common
+
+    def test_a_port_ospf_does_not_run_on(self):
+        assert facts("ospf_interface", "s1__show_ip_ospf_interface_GigabitEthernet0_2.txt",
+                     "GigabitEthernet0/2") == {"enabled": False, "name": "GigabitEthernet0/2"}
+
+    def test_ios_without_ospfv3_on_the_port_refuses_the_read(self):
+        got = parse("ospfv3_interface", "s1__show_ipv6_ospf_interface_GigabitEthernet0_2.txt")
+        assert got["state"] == "unsupported"
+
+    def test_an_answer_that_is_not_an_interface_is_unreadable(self):
+        from modules.heal.diagnose_parse import parse as p
+        assert p("ospf_interface", "")["state"] == "unreadable"
+
+
 class TestTheIpv6Reads:
     def test_ipv6_interface_on_both_platforms(self):
         f = facts("ipv6_interface", "r2__show_ipv6_interface_GigabitEthernet2.txt",

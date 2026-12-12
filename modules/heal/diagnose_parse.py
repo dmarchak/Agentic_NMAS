@@ -27,12 +27,12 @@ import re
 
 #: The reads whose answers are not yet interpreted (C2414). H18 captured the reach runbook's
 #: (tests/fixtures/diagnose/, 2026-11-07), and they left this set: the ping to B, the
-#: traceroute, a hop's route and an access list's entries, and `show ipv6 interface`. The
-#: adjacency runbook's own reads stay: `show ip ospf interface`, `show ipv6 ospf interface` and
-#: the link and df-bit pings are captured too (IOS-XE, IOS) but its rules do not compare them yet;
-#: `show ip bgp neighbors` and the BGP ping have no capture in the suite.
-NOT_CAPTURED = frozenset({"ospf_interface", "ospfv3_interface", "link_ping", "df_ping",
-                          "bgp_neighbor", "bgp_ping"})
+#: traceroute, a hop's route and an access list's entries, and `show ipv6 interface`; the
+#: adjacency runbook's `show ip ospf interface` and `show ipv6 ospf interface` left it with C2414's
+#: OSPF compare (`ospf_interface`). The link and df-bit pings are captured too (IOS-XE, IOS) but
+#: its rules do not compare them yet; `show ip bgp neighbors` and the BGP ping have no capture in
+#: the suite.
+NOT_CAPTURED = frozenset({"link_ping", "df_ping", "bgp_neighbor", "bgp_ping"})
 NOT_CAPTURED_WORDS = ("read, and not yet interpreted: its parser waits for a real capture of "
                       "this read")
 PARSED, UNSUPPORTED, NOT_PARSED, UNREADABLE = "parsed", "unsupported", "not_parsed", "unreadable"
@@ -275,6 +275,36 @@ def ipv6_interface(text: str, interface: str = "") -> dict:
             continue
     return _out(PARSED, dict(_state(head), link_local=_canon(ll.group("ll")) if ll else "",
                              addresses=addresses, ip_mtu=_int(m, "mtu")))
+
+
+#: `show ip ospf interface <if>` and `show ipv6 ospf interface <if>` (captured on an IOS-XE
+#: router's broadcast port, tests/fixtures/diagnose/: OSPF prints "Interface ID 8, Area 0",
+#: OSPFv3 "Area 0, Process ID 1"; both "Network Type BROADCAST, Cost: 1" and "Timer intervals
+#: configured, Hello 10, Dead 40"), and OSPF not running on the port (captured on an IOS switch:
+#: "%OSPF: OSPF not enabled on GigabitEthernet0/2"). Authentication and passive are not read:
+#: no capture holds either.
+_OSPF_AREA = re.compile(r"\bArea (?P<area>\d+(?:\.\d+\.\d+\.\d+)?)\b")
+_OSPF_NETWORK = re.compile(r"\bNetwork Type (?P<network>[A-Z_-]+),\s*Cost:\s*(?P<cost>\d+)")
+_OSPF_TIMERS = re.compile(r"Timer intervals configured, Hello (?P<hello>\d+), Dead (?P<dead>\d+)")
+_OSPF_OFF = re.compile(r"^%OSPF: OSPF not enabled on (?P<name>\S+)", re.MULTILINE)
+
+
+def ospf_interface(text: str, interface: str = "") -> dict:
+    """`show ip ospf interface <if>` or `show ipv6 ospf interface <if>`: ``{enabled, area,
+    network, cost, hello, dead}``, each as the device prints it (the network type in its
+    upper-case word, ``BROADCAST``); ``{enabled: False}`` when OSPF does not run on the port.
+    A field the answer does not print is ``None``, never a default."""
+    off = _OSPF_OFF.search(text or "")
+    if off:
+        return _out(PARSED, {"enabled": False, "name": off.group("name")})
+    block = _block_for(text, interface)
+    head = _HEAD.search(block or "")
+    if not head:
+        return _out(UNREADABLE, why=f"no `{interface or 'interface'} is ...` line in the answer")
+    a, n, t = _OSPF_AREA.search(block), _OSPF_NETWORK.search(block), _OSPF_TIMERS.search(block)
+    return _out(PARSED, dict(_state(head), enabled=True, area=a.group("area") if a else None,
+                             network=n.group("network") if n else None, cost=_int(n, "cost"),
+                             hello=_int(t, "hello"), dead=_int(t, "dead")))
 
 
 #: A ping's summary, both platforms and both families (captures: replies, timeouts and error
@@ -611,6 +641,7 @@ def telemetry_connection(text: str, interface: str = "") -> dict:
 PARSERS = {"interfaces": interfaces, "ip_interface": ip_interface, "cdp": cdp, "lldp": lldp,
            "ospf_neighbor": ospf_neighbor, "ospfv3_neighbor": ospfv3_neighbor,
            "ospfv3_neighbor_detail": ospfv3_neighbor_detail,
+           "ospf_interface": ospf_interface, "ospfv3_interface": ospf_interface,
            "bgp_summary": peers_from_summary, "arp": arp, "ipv6_interface": ipv6_interface,
            "reach_ping": ping, "route": route, "traceroute": traceroute, "acl_counters": access_list,
            "nd": nd, "mac": mac_table, "stp": stp, "telemetry_brief": telemetry_brief,
