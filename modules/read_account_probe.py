@@ -62,6 +62,15 @@ exec level <n> <command>`` lines for exactly those reads at a custom level (2 to
 intent's ``privilege_exec`` (the operator, 2026-11-13): never a parser view (it needs ``aaa
 new-model``, an AAA change with lockout risk on every device) and never privilege 15.
 
+**A read the account is refused is compared with the deploy account before it counts** (C4518,
+`compare_refused`): inside the same hold, after the read-only session is closed, that read alone
+is asked again as the device's own credential, enabled as Mercury's reads are. Refused there too
+(a switch refused five of the AI's forms for every account, 2026-12-12), it is the device's gap, never
+the account's: `EVERY_ACCOUNT`, no part of the verdict and no proposal, listed under the
+verdict's ``device_refuses``. Answered there, it stays FAIL, the comparison named; a deploy
+session or read that fails leaves it FAIL, said not compared. The plan declares the comparison
+(`COMPARED`, in its hash) and the preview says it.
+
 **Preview, confirm by hash, record.** Without ``--confirm`` nothing connects: the preview names
 the account (its name from the credential store and the profile `resolve_read` picks; never its
 password), every command in the order it is sent, the shapes not measured and why, and the
@@ -179,6 +188,70 @@ def OPEN(params: dict):
     """A session signed in as *params*' login, never escalated (tests replace it)."""
     from modules.connection import open_ssh
     return open_ssh(params, plain=True, owner="probe:read-account")
+
+
+def DEPLOY_OPEN(dev: dict):
+    """A session as Mercury's own deploy account (the device's stored credential), enabled as
+    the reads engine's are, for the comparison alone (`compare_refused`; tests replace it)."""
+    from modules.connection import open_ssh, stored_connection_params
+    conn = open_ssh(stored_connection_params(dev), owner="probe:read-account")
+    try:
+        conn.enable()
+    except Exception:
+        _abandon(conn)
+        raise
+    return conn
+
+
+#: A read the read-only account is refused, and the deploy account too: the device's own gap,
+#: never the account's (C4518), so no part of the verdict and no proposal.
+EVERY_ACCOUNT = "refused for every account"
+
+#: What the comparison is, as the plan declares it (in the hash) and the preview says it.
+COMPARED = ("a read the read-only account is refused is asked again, the same read alone, as "
+            "the deploy account (the device's own credential, enabled as Mercury's reads are): "
+            "refused there too, it is the device's gap, not the account's")
+
+
+def compare_refused(rec: dict, dev: dict, values: dict, cap: int) -> None:
+    """Each read the read-only account was refused (*rec*'s FAIL ``refused`` rows), asked again
+    as the deploy account, inside the run's hold (C4518: five reads a switch refuses for every
+    account read as the account's misses, and proposed `privilege exec` lines no level can
+    open). Refused there too: `EVERY_ACCOUNT`; answered: still FAIL, the comparison named;
+    unreadable: still FAIL, said not compared. Each row keeps the deploy account's answer."""
+    from modules.config_read import spent
+    from modules.nsot import reads
+
+    refused = [r for r in rec["reads"]
+               if r.get("result") == FAIL and str(r.get("why", "")).startswith("refused")]
+    if not refused:
+        return
+    try:
+        conn = DEPLOY_OPEN(dev)
+    except Exception as exc:                          # noqa: BLE001 (said on each row)
+        for r in refused:
+            r["deploy"] = {"result": UNREADABLE, "why": f"no session: {type(exc).__name__}"}
+            r["why"] += (f"; not compared with the deploy account (no session: "
+                         f"{type(exc).__name__})")
+        return
+    try:
+        for r in refused:
+            if spent(conn):
+                _abandon(conn)
+                conn = DEPLOY_OPEN(dev)
+            a = reads._answer(conn, r["command"], values, cap, dev.get("device_type", ""))
+            got = judge_read(a)
+            r["deploy"] = {**got, "answer": a.get("answer", "")}
+            if got["result"] == FAIL:
+                r.update(result=EVERY_ACCOUNT, why=(
+                    f"{r['why']}; the deploy account {got['why']} too: the device's gap, not "
+                    "the account's"))
+            elif got["result"] == PASS:
+                r["why"] += "; the deploy account answered it, so the account misses it"
+            else:
+                r["why"] += f"; not compared: the deploy account's read {got['why']}"
+    finally:
+        _abandon(conn)
 
 
 def _inventory(network: str) -> dict:
@@ -362,6 +435,7 @@ def plan(network: str, host: str, given: dict = None) -> dict:
     signs_in = {"username": account["username"], "source": account["source"]}
     declared = [{"network": network, "device": host, "signs in as": signs_in,
                  "never": "enable", "answers": ANSWERS, "never answered": NEVER_ANSWERED,
+                 "compared": COMPARED,
                  "not measured": sorted(r["op"] for r in rows if r.get("result") == NOT_MEASURED)}]
     return {"network": network, "device": host, "platform": platform_for_device(dev),
             "account": signs_in, "reads": rows, "refused_steps": [dict(s) for s in REFUSED],
@@ -377,7 +451,8 @@ def preview_lines(p: dict) -> list:
            f"  signs in as {acct['username']}, the read-only account of profile {profile} "
            f"({acct['source']}); its password from the credential store, never shown; never "
            "enable",
-           "  the device held for the whole run (one operation per device)", "",
+           "  the device held for the whole run (one operation per device)",
+           f"  {COMPARED}", "",
            "  The AI's reads, each through the AI's own check: expected ANSWERED"]
     n = 0
     for r in p["reads"]:
@@ -640,6 +715,7 @@ def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, held: bool = 
             # prompt or a typed line is never sent Enter by its own closing.
             if conn is not None:
                 _abandon(conn)
+        compare_refused(rec, dev, values, cap)
     rec["stopped"] = stopped
     rec["verdict"] = verdict(rec)
     return rec
@@ -648,11 +724,16 @@ def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, held: bool = 
 def verdict(rec: dict) -> dict:
     """PASS only when every read answered and every refused command was refused."""
     rows = [r for r in rec["reads"]
-            if r.get("result") not in ("other platform", NOT_ASKED)] + rec["refused"]
+            if r.get("result") not in ("other platform", NOT_ASKED, EVERY_ACCOUNT)] \
+        + rec["refused"]
     results = [r.get("result") for r in rows]
+    gaps = [r["command"] for r in rec["reads"] if r.get("result") == EVERY_ACCOUNT]
     missed = [r["command"] for r in rec["reads"]
               if r.get("result") == FAIL and str(r.get("why", "")).startswith("refused")]
     out = {"missed_reads": missed}
+    if gaps:
+        # C4518: never the account's to open, so never a proposal; said with every verdict.
+        out["device_refuses"] = gaps
     if missed:
         out["proposal"] = (f"the read-only account misses {len(missed)} of the AI's reads: the "
                            "next proposal is `privilege exec level <n> <command>` lines for "
@@ -672,9 +753,14 @@ def verdict(rec: dict) -> dict:
         return dict(out, result="INCOMPLETE", why="every measured read answered and every "
                     "refused command was refused, but not every read was measured: " + "; ".join(
                         f"{r['op']}: {r['why']}" for r in rows if r.get("result") == NOT_MEASURED))
+    who = f"signed in as {rec['account']['username']}"
+    if gaps:
+        return dict(out, result=PASS, why=(
+            f"every AI read the device answers was answered and every refused command was "
+            f"refused, {who}; {len(gaps)} the device refuses for every account, the deploy "
+            "account too (its gap, not the account's): " + "; ".join(gaps)))
     return dict(out, result=PASS, why=(f"every AI read answered ({len(rec['reads'])} shapes) and "
-                                       f"every refused command was refused, signed in as "
-                                       f"{rec['account']['username']}"))
+                                       f"every refused command was refused, {who}"))
 
 
 def records_root() -> str:

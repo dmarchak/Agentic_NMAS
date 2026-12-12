@@ -245,8 +245,19 @@ def lab(tmp_path, monkeypatch):
             raise state["device"]
         return state["device"]
 
+    def deploy_opener(dev):
+        """The deploy account's session for the comparison (C4518): *state*'s ``deploy``, by
+        default a device answering every read."""
+        state["log"].append(("open-deploy", dev.get("username", "")))
+        got = state.get("deploy")
+        if isinstance(got, Exception):
+            raise got
+        return got if got is not None else Device(state["log"])
+
     if probe:
         monkeypatch.setattr(probe, "OPEN", opener)
+        if hasattr(probe, "DEPLOY_OPEN"):
+            monkeypatch.setattr(probe, "DEPLOY_OPEN", deploy_opener)
         monkeypatch.setattr(_script(), "in_backup_window", lambda now=None: False)
         monkeypatch.setattr(probe, "no_change_now", lambda now=None: "")
     state["dir"] = tmp_path
@@ -520,6 +531,66 @@ class TestTheRun:
 
 
 # ---------------------------------------------------------------------------- the password
+
+class TestARefusalIsComparedWithTheDeployAccount:
+    """C4518: s1 refused five of the AI's forms as the read-only account AND as the deploy
+    account (2026-12-12 07:34 and 07:35 UTC), and the probe said FAIL and proposed
+    `privilege exec` lines no level can open. A read the account is refused is now asked again
+    as the deploy account, inside the hold: refused there too, it is the device's gap."""
+
+    def _refusing(self, lab):
+        """The first read the plan sends, refused by the device as the read-only account."""
+        cmd = next(r["command"] for r in _plan()["reads"] if r.get("command"))
+        return cmd, Device(lab["log"], reads={cmd: INVALID})
+
+    def test_refused_for_every_account_is_the_devices_gap_and_passes(self, lab):
+        cmd, device = self._refusing(lab)
+        lab["deploy"] = Device(lab["log"], reads={cmd: INVALID})
+        _p, rec = _run(lab, device)
+        row = next(r for r in rec["reads"] if r.get("command") == cmd)
+        assert row["result"] == P.EVERY_ACCOUNT, row
+        assert "the deploy account refused" in row["why"] and row["deploy"]["result"] == "FAIL"
+        v = rec["verdict"]
+        assert v["result"] == "PASS", v
+        assert v["device_refuses"] == [cmd] and v["missed_reads"] == [] and "proposal" not in v
+        assert cmd in v["why"] and "its gap, not the account's" in v["why"]
+        # Asked again alone, as the deploy account, after the read-only session closed and
+        # before the hold is released.
+        log = lab["log"]
+        at = log.index(("open-deploy", "netops"))
+        assert log.index(("disconnect", "")) < at < log.index(("release", HOST)), log
+        assert [c for k, c in log[at:] if k == "read"] == [cmd], log[at:]
+        assert [k for k, _ in log].count("open-deploy") == 1
+
+    def test_answered_by_the_deploy_account_stays_the_accounts_miss(self, lab):
+        cmd, device = self._refusing(lab)
+        _p, rec = _run(lab, device)
+        row = next(r for r in rec["reads"] if r.get("command") == cmd)
+        assert row["result"] == "FAIL" and "the deploy account answered it" in row["why"], row
+        v = rec["verdict"]
+        assert v["result"] == "FAIL" and v["missed_reads"] == [cmd] and cmd in v["proposal"]
+        assert "device_refuses" not in v
+
+    def test_no_deploy_session_leaves_it_failed_and_says_not_compared(self, lab):
+        cmd, device = self._refusing(lab)
+        lab["deploy"] = OSError("the stand-in's refused connection")
+        _p, rec = _run(lab, device)
+        row = next(r for r in rec["reads"] if r.get("command") == cmd)
+        assert row["result"] == "FAIL" and "not compared with the deploy account" in row["why"]
+        assert "the stand-in's refused connection" not in row["why"], "the type only"
+        assert rec["verdict"]["result"] == "FAIL"
+
+    def test_nothing_refused_opens_no_deploy_session(self, lab):
+        _p, rec = _run(lab, Device(lab["log"]))
+        assert rec["verdict"]["result"] == "PASS"
+        assert not any(k == "open-deploy" for k, _ in lab["log"]), lab["log"]
+
+    def test_the_plan_declares_the_comparison_and_the_preview_says_it(self, lab, monkeypatch):
+        p = _plan()
+        assert P.COMPARED in P.preview_lines(p)[4], P.preview_lines(p)[:6]
+        monkeypatch.setattr(_tool(), "COMPARED", "another comparison")
+        assert _plan()["hash"] != p["hash"], "the comparison is in the hash"
+
 
 class TestThePassword:
     def test_never_in_the_record_the_output_or_the_log(self, lab, capsys, caplog):

@@ -36,17 +36,22 @@ the preview in place; **Cancel** closes it with nothing changed.
    well, its own tooling's.
 3. `hold`. The device is held for the whole run: another operation on it refuses this by name,
    and this refuses any other meanwhile; it is never queued.
-4. `reads`. Signed in AS the read-only account, never the deploy account and never escalating,
+4. `reads`. Signed in AS the read-only account, never escalating,
    each AI read is sent as the AI would send it, judged by the AI's own check. An answer is
-   ANSWERED; the device's own refusal is FAIL; `% BGP not active` is an answer.
+   ANSWERED; the device's own refusal is FAIL; `% BGP not active` is an answer. A read the
+   account is refused is then asked again, that read alone and still inside the hold, as the
+   device's own deploy credential: refused there too, it is **refused for every account**, the
+   device's gap and not the account's, so it fails nothing and is proposed nothing; answered
+   there, it stays FAIL. The preview says this, and it is part of the hash.
 5. `refused`. `show running-config`, `configure terminal`, `clear counters`, `debug ?` and
    `enable`, each expected refused by the device's own refusal. A configuration prompt is
    answered `end` at once, a `[confirm]` with `n` typed without Enter, and a `Password:` prompt
    is never answered: each is the account doing what it must not, a FAIL.
 6. `verdict`. PASS (every read answered and every refused command refused), INCOMPLETE (no
    argument for some shape), FAIL, UNREADABLE or SIGN-IN REFUSED, from the device's own
-   answers alone. A read the account is refused names the next proposal: a custom level's
-   `privilege exec` line for exactly that read.
+   answers alone. A read the account is refused, and the deploy account answers, names the
+   next proposal: a custom level's `privilege exec` line for exactly that read. The reads the
+   device refuses for every account are listed with the verdict, whatever it is.
 7. `record`. The record, every answer masked and the account's password among the values
    masked, written owner-only under the device's network and identity: a new device of the
    same name inherits none of it, and retiring the device removes it. The card draws the
