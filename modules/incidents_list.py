@@ -386,7 +386,7 @@ def rows(network: str) -> dict:
     except RuntimeError as exc:
         decided = []
         unreadable.append(str(exc))
-    found, folded = _found(got["incidents"], entries["entries"], decided)
+    found, folded = _found(got, entries["entries"], decided)
     fixit_ids = _fixit_ids(network)
     out = [_row(network, f, fixit_ids) for f in found]
     out.sort(key=lambda r: r["since"] or "", reverse=True)
@@ -444,12 +444,13 @@ def hold(network: str, value: dict, generation: int) -> None:
         _held[network] = (generation, time.monotonic(), time.time(), copy.deepcopy(value))
 
 
-def _found(held: list, entries: list, decided: list) -> tuple:
+def _found(got: dict, entries: list, decided: list) -> tuple:
     """Each listed incident as `incident_page.resolve` finds one (``{"id", "incident",
-    "entry", "decisions", "advisories"}``), from the three stores' rows as read once, and how
-    many closed ones were folded into another (not listed: their page redirects). An incident
-    past the newest closed ones its store keeps is found by its step log alone, as its page
-    is."""
+    "entry", "decisions", "advisories"}``), from the three stores' rows as read once (*got*,
+    `incidents.read`'s answer), and how many closed ones were folded into another (not
+    listed: their page redirects). An incident past the newest closed ones its store keeps is
+    found by its step log alone, as its page is, marked as its page marks it
+    (`incident_page.with_past_kept`, C4519)."""
     from modules import incident_page as IP
     from modules.heal import decisions as HD
 
@@ -458,6 +459,7 @@ def _found(held: list, entries: list, decided: list) -> tuple:
     by_decision = {}
     for d in decided:
         by_decision.setdefault(d.get("incident") or "", []).append(d)
+    held = got.get("incidents") or []
     out, folded, seen = [], 0, set()
     for inc in held:
         iid = str(inc.get("id") or "")
@@ -471,7 +473,8 @@ def _found(held: list, entries: list, decided: list) -> tuple:
                     "decisions": by_decision.get(iid) or [], "advisories": []})
     for iid, entry in by_entry.items():
         if iid not in seen and IP.HI.match(str(iid)):
-            out.append({"id": iid, "incident": None, "entry": entry,
+            out.append({"id": iid, "incident": None,
+                        "entry": IP.with_past_kept(entry, got, iid),
                         "decisions": by_decision.get(iid) or [], "advisories": []})
     return out, folded
 

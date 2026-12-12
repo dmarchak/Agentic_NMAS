@@ -262,6 +262,7 @@ def resolve(network: str, incident_id: str) -> dict:
         out["entry"] = with_later(out["entry"], HD.later_done(every))
     except RuntimeError as exc:
         out["unreadable"].append(str(exc))
+    out["entry"] = with_past_kept(out["entry"], got, iid)
     adv = steplog.advisories(network)
     if adv["state"] != "unreadable":
         out["advisories"] = list(adv["by_incident"].get(iid) or [])
@@ -612,6 +613,29 @@ def _declined(decisions: list) -> dict:
 #: decision's time (C3499).
 LATER_DONE = "later_done"
 
+#: The key `with_past_kept` puts on a step-log entry whose incident its store, read and
+#: pruning, no longer holds (C4519).
+PAST_KEPT = "past_kept"
+
+
+def with_past_kept(entry: dict, got: dict, iid: str) -> dict:
+    """*entry* (a step-log entry of incident *iid*), with `PAST_KEPT` when its store (*got*,
+    `incidents.read`'s answer) was read, holds no record *iid*, and holds as many closed
+    incidents as it keeps (`incidents.CLOSED_KEPT`): its record was pruned as a closed one
+    (open incidents are never pruned), so it closed (C4519: fifteen incidents closed on
+    2026-11-08 came back as Needs attention rows once 200 newer ones had closed). An
+    unreadable store, or one below its cap, marks nothing: the absence is not explained."""
+    from modules.heal import incidents
+
+    if not entry or got.get("state") == "unreadable":
+        return entry
+    held = got.get("incidents") or []
+    if any(i.get("id") == iid for i in held):
+        return entry
+    if sum(1 for i in held if i.get("state") == "closed") < incidents.CLOSED_KEPT:
+        return entry
+    return dict(entry, **{PAST_KEPT: True})
+
 
 def with_later(entry: dict, later: dict) -> dict:
     """*entry* (a step-log entry), with `LATER_DONE` when it stopped at can't fix
@@ -677,9 +701,10 @@ def state_of(incident, entry: dict, decisions: list) -> str:
     outcome = entry.get("outcome") or newest.get("outcome") or ""
     if outcome == "halted":
         return "needs_person"
-    if not inc and outcome in incidents.STANDS + ("propose",):
-        # Known from the step log alone (its own record is not kept or not readable): the
-        # last thing recorded is a decision that leaves it to a person.
+    if not inc and not entry.get(PAST_KEPT) and outcome in incidents.STANDS + ("propose",):
+        # Known from the step log alone (its own record is not readable, or its absence is
+        # not explained by pruning): the last thing recorded is a decision that leaves it to a
+        # person. A record pruned as closed (`with_past_kept`) closed, as a kept one reads.
         return "needs_person"
     return "cleared"
 

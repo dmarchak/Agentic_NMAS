@@ -249,6 +249,72 @@ class TestALaterDecisionClearsBoth:
         assert IP.state_of(found["incident"], found["entry"], found["decisions"]) == "cleared"
 
 
+#: r1's can't-fix, closed (tonight's stores): the incident pruned below.
+R1_PRUNED = "hi-23b4fd6dcdf1"
+
+
+def pruned(fx, monkeypatch, iid: str = R1_PRUNED, at_cap: bool = True) -> None:
+    """*iid*'s record gone from its store, as `incidents._move` prunes a closed one past the
+    newest `CLOSED_KEPT` (its step log and decisions kept); *at_cap*: the store holds as many
+    closed incidents as it keeps (it is pruning), else one fewer (C4519)."""
+    from modules.heal import incidents
+
+    held = [i for i in fx["incidents"] if i["id"] != iid]
+    closed = sum(1 for i in held if i.get("state") == "closed")
+    monkeypatch.setattr(incidents, "CLOSED_KEPT", closed if at_cap else closed + 1)
+    with open(incidents.path(NET), "w", encoding="utf-8") as fh:
+        json.dump({"version": incidents.VERSION, "incidents": held}, fh)
+
+
+class TestAClosedIncidentPastTheOnesKept:
+    """C4519: an incident closed at can't fix stays closed once its record is pruned from the
+    store (`incidents.CLOSED_KEPT`); found by its step log alone, it read "needs a person" and
+    came back on Needs attention (fifteen of Default's, closed 2026-11-08, on 2026-12-12)."""
+
+    def test_kept_it_is_cleared(self, stores):
+        """The premise: the same incident, its record kept, is closed and cleared on both."""
+        (row,) = [r for r in listed()["rows"] if r["id"] == R1_PRUNED]
+        assert (row["state"], row["resolved"]) == ("cleared", True), row
+        assert R1_PRUNED not in agreement(stores)["links"]
+
+    def test_pruned_it_is_cleared_on_both(self, stores, monkeypatch):
+        pruned(stores, monkeypatch)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R1_PRUNED]
+        assert (row["state"], row["resolved"]) == ("cleared", True), row
+        got = agreement(stores)
+        assert R1_PRUNED not in got["links"] and R1_PRUNED not in got["needs"], got
+        assert got["unlinked"] == [] and got["wrong_links"] == [], got
+
+    def test_a_store_below_its_cap_does_not_explain_the_absence(self, stores, monkeypatch):
+        """The control: a record missing from a store that is not pruning was not pruned, so
+        its step log's can't-fix still leaves it to a person."""
+        pruned(stores, monkeypatch, at_cap=False)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R1_PRUNED]
+        assert (row["state"], row["resolved"]) == ("needs_person", False), row
+
+    def test_an_unreadable_store_explains_nothing(self, stores, monkeypatch):
+        from modules.heal import incidents
+
+        pruned(stores, monkeypatch)
+        with open(incidents.path(NET), "w", encoding="utf-8") as fh:
+            fh.write('{"version": 1, "incidents": [')
+        got = listed()
+        assert got["unreadable"], got
+        (row,) = [r for r in got["rows"] if r["id"] == R1_PRUNED]
+        assert row["state"] == "needs_person", row
+
+    def test_the_incident_page_says_cleared_too(self, stores, monkeypatch):
+        from modules import incident_page as IP
+        from modules.heal import steplog
+
+        pruned(stores, monkeypatch)
+        monkeypatch.setattr(steplog, "incident", lambda net, iid: next(
+            (e for e in stores["steplog"] if e["incident"] == iid), None))
+        found = IP.resolve(NET, R1_PRUNED)
+        assert found["incident"] is None and found["entry"][IP.PAST_KEPT]
+        assert IP.state_of(found["incident"], found["entry"], found["decisions"]) == "cleared"
+
+
 class TestAcknowledgedOnBoth:
     def test_an_acknowledged_hold_is_acknowledged_on_incidents_too(self, stores, monkeypatch):
         from modules import acknowledgements as ACK
