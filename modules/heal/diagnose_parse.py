@@ -29,10 +29,10 @@ import re
 #: (tests/fixtures/diagnose/, 2026-11-07), and they left this set: the ping to B, the
 #: traceroute, a hop's route and an access list's entries, and `show ipv6 interface`; the
 #: adjacency runbook's `show ip ospf interface` and `show ipv6 ospf interface` left it with C2414's
-#: OSPF compare (`ospf_interface`). The link and df-bit pings are captured too (IOS-XE, IOS) but
-#: its rules do not compare them yet; `show ip bgp neighbors` and the BGP ping have no capture in
-#: the suite.
-NOT_CAPTURED = frozenset({"link_ping", "df_ping", "bgp_neighbor", "bgp_ping"})
+#: OSPF compare (`ospf_interface`), and its link and df-bit pings with the link rule (`ping`, the
+#: reach runbook's parser, on the captures of both). `show ip bgp neighbors` and the BGP ping
+#: have no capture in the suite.
+NOT_CAPTURED = frozenset({"bgp_neighbor", "bgp_ping"})
 NOT_CAPTURED_WORDS = ("read, and not yet interpreted: its parser waits for a real capture of "
                       "this read")
 PARSED, UNSUPPORTED, NOT_PARSED, UNREADABLE = "parsed", "unsupported", "not_parsed", "unreadable"
@@ -643,7 +643,7 @@ PARSERS = {"interfaces": interfaces, "ip_interface": ip_interface, "cdp": cdp, "
            "ospfv3_neighbor_detail": ospfv3_neighbor_detail,
            "ospf_interface": ospf_interface, "ospfv3_interface": ospf_interface,
            "bgp_summary": peers_from_summary, "arp": arp, "ipv6_interface": ipv6_interface,
-           "reach_ping": ping, "route": route, "traceroute": traceroute, "acl_counters": access_list,
+           "reach_ping": ping, "link_ping": ping, "df_ping": ping, "route": route, "traceroute": traceroute, "acl_counters": access_list,
            "nd": nd, "mac": mac_table, "stp": stp, "telemetry_brief": telemetry_brief,
            "telemetry_receiver": telemetry_receiver,
            "telemetry_connection": telemetry_connection}

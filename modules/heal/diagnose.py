@@ -595,6 +595,9 @@ def _plan_link(network: str, target: dict, model: dict, lines: dict, a: str, b: 
             "host": host, "neighbour": other, "dialect": dialect_of(hv.get("platform"), host),
             "interface": name, "short": port, "v4": v4, "v6": v6,
             "far4": far4, "far6": far6, "cabled": not _logical(name),
+            # How many devices intent puts on this link's subnet: more than two is a segment
+            # they share through a switch, never a cable between these two ends (C4528).
+            "shared": max(len(l.get("members") or []) for l in links),
             "ospf": bool(mi.get("ospf_area")) and v4 is not None,
             "ospfv3": bool(mi.get("ospfv3_area")) and v6 is not None,
             "ospf_area": mi.get("ospf_area") or "", "ospfv3_area": mi.get("ospfv3_area") or "",
@@ -1094,6 +1097,10 @@ def _r_cabled_elsewhere(rule, ctx):
         far = ctx.end(1 - i)
         if far is None or not e["short"]:
             continue
+        # A segment several devices share (C4528): intent holds a subnet there, not a cable to
+        # the far end, so the port's CDP or LLDP neighbour (the switch) is not compared.
+        if (e.get("shared") or 2) > 2:
+            continue
         rows = {k: ctx.facts(e, k) for k in ("cdp", "lldp")}
         named = {k: r for k, r in rows.items() if r}
         if not named:
@@ -1274,6 +1281,58 @@ def _r_subnet(rule, ctx):
     return hits, (f"both ends' IPv4 addresses are as intent holds, on "
                   f"{ipaddress.ip_interface(ctx.ends[0]['v4']).network}"
                   if ok == len(ctx.ends) == 2 and not hits else "")
+
+
+_DF_SIZE = re.compile(r"\bsize (\d+) df-bit\b")
+
+
+def _r_link_reach(rule, ctx):
+    """The pings across the link (C2414; parsed by the reach runbook's `ping`): each end's ping
+    of the far end's address from its port, and, where intent sets an MTU, a ping of that size
+    with don't-fragment set. No reply at all, some lost, and full-size packets lost while small
+    ones arrive are each said; a ping not read is not checked, never "reached"."""
+    hits, reached = [], []
+    for e in ctx.ends:
+        far = e.get("far4") or e.get("far6")
+        f = ctx.facts(e, "link_ping", 2)
+        if f is None or not far:
+            continue
+        said = f"{f['received']}/{f['sent']}"
+        ref_ = ctx.ref_of(e, "link_ping", 2)
+        if not f["reached"]:
+            hits.append(finding(rule, f"{ctx.name(e)} gets no reply from {far} on the link "
+                                f"({said})", [ev(ref_, f"Success rate is {f['percent']} percent "
+                                                       f"({said})", far)],
+                                strength="strong", rule_out="a ping from the port answered",
+                                todo="Read the far end's interface and the access lists on "
+                                     "the link"))
+            continue
+        if not f["all"]:
+            hits.append(finding(rule, f"{ctx.name(e)} loses {f['sent'] - f['received']} of "
+                                f"{f['sent']} pings to {far} on the link ({said})",
+                                [ev(ref_, f"Success rate is {f['percent']} percent ({said})",
+                                    far)],
+                                strength="circumstantial",
+                                rule_out="every ping from the port answered",
+                                todo="Read the interface's errors at both ends"))
+            continue
+        reached.append(f"{ctx.name(e)} {said}")
+        d = ctx.facts(e, "df_ping", 2)
+        size = _DF_SIZE.search(ctx.command.get((e["host"], "df_ping", 2)) or "")
+        if d is not None and size and not d["reached"]:
+            hits.append(finding(rule, f"{size.group(1)}-byte packets with don't-fragment set get "
+                                f"no reply from {far}, though small ones do: something on the "
+                                f"link carries less than {size.group(1)} bytes",
+                                [ev(ref_, f"Success rate is {f['percent']} percent ({said})"),
+                                 ev(ctx.ref_of(e, "df_ping", 2),
+                                    f"{size.group(1)}-byte, DF set: Success rate is "
+                                    f"{d['percent']} percent ({d['received']}/{d['sent']})",
+                                    f"mtu {size.group(1)}")],
+                                strength="strong", agree=2,
+                                rule_out=f"a {size.group(1)}-byte ping with DF set answered",
+                                todo="Set one MTU along the link, in intent"))
+    return hits, ("each end reaches the other on the link (" + ", ".join(reached) + ")"
+                  if len(reached) == len(ctx.ends) == 2 and not hits else "")
 
 
 _OSPF_FIELDS = (("area", "area", "decisive"), ("hello", "hello interval", "decisive"),
@@ -1640,6 +1699,8 @@ RULES = (
     Rule("mtu", "link", "decisive", "the MTU differs between the ends", _r_mtu),
     Rule("subnet", "network", "decisive", "an address not intent's, or the ends on different "
          "subnets", _r_subnet),
+    Rule("link_reach", "network", "strong", "the far end not answering a ping on the link, "
+         "some pings lost, or full-size packets lost while small ones arrive", _r_link_reach),
     Rule("ospf_intent", "protocol", "decisive",
          "OSPF area, timers, authentication or network type differ in intent", _r_ospf_intent),
     Rule("ospf_read", "protocol", "decisive",

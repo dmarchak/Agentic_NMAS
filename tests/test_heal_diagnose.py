@@ -101,6 +101,18 @@ V3_OSPF_IF = (_DG / "r2__show_ipv6_ospf_interface_GigabitEthernet2.txt").read_te
     encoding="utf-8").replace("GigabitEthernet2", "GigabitEthernet4")
 OSPF_OFF = (_DG / "s1__show_ip_ospf_interface_GigabitEthernet0_2.txt").read_text(
     encoding="utf-8").replace("GigabitEthernet0/2", "GigabitEthernet4")
+# The pings across the link (C2414): r2's real pings from its port, of a far end that answers
+# and of an address that does not, and its don't-fragment ping; the addresses the only edits.
+_LINK = (_DG / "r2__ping_10.255.3.14_source_GigabitEthernet2_repeat_5_timeout_2.txt").read_text(
+    encoding="utf-8")
+R3_PING = _LINK.replace("10.255.3.14", "10.255.2.15").replace("10.255.3.12", "10.255.2.14")
+R4_PING = _LINK.replace("10.255.3.14", "10.255.2.14").replace("10.255.3.12", "10.255.2.15")
+NO_REPLY = (_DG / "r2__ping_10.255.3.99_repeat_5_timeout_2.txt").read_text(
+    encoding="utf-8").replace("10.255.3.99", "10.255.2.14")
+DF_PING = (_DG / "r2__ping_10.255.3.14_size_1500_df_bit_repeat_2_timeout_2.txt").read_text(
+    encoding="utf-8")
+PING_R3 = "ping 10.255.2.15 source GigabitEthernet4 repeat 5 timeout 2"
+PING_R4 = "ping 10.255.2.14 source GigabitEthernet4 repeat 5 timeout 2"
 
 
 def healthy() -> dict:
@@ -111,6 +123,8 @@ def healthy() -> dict:
         out.update({(host, "show interfaces GigabitEthernet4"): SHOW_IF,
                     (host, "show ip ospf interface GigabitEthernet4"): ospf_if,
                     (host, "show ipv6 ospf interface GigabitEthernet4"): V3_OSPF_IF,
+                    (host, PING_R3 if host == "r3" else PING_R4):
+                        R3_PING if host == "r3" else R4_PING,
                     (host, "show ip interface GigabitEthernet4"): ip,
                     (host, "show cdp neighbors GigabitEthernet4 detail"): CDP,
                     (host, "show lldp neighbors GigabitEthernet4 detail"): lldp,
@@ -249,8 +263,8 @@ class TestTheParsers:
         from modules.heal.diagnose_parse import NOT_CAPTURED, parse
         # H18's captures took the reach runbook's four reads and `show ipv6 interface` out
         # (tests/test_heal_diagnose_captures.py parses each on its capture).
-        # C2414's OSPF compare took `show ip ospf interface` and `show ipv6 ospf interface` out.
-        assert NOT_CAPTURED == {"link_ping", "df_ping", "bgp_neighbor", "bgp_ping"}
+        # C2414 took `show ip ospf interface`, `show ipv6 ospf interface` and the link pings out.
+        assert NOT_CAPTURED == {"bgp_neighbor", "bgp_ping"}
         for kind in NOT_CAPTURED:
             got = parse(kind, "anything at all")
             assert got["state"] == "not_parsed" and "waits for a real capture" in got["why"]
@@ -623,6 +637,22 @@ class TestEachRule:
         got, _ = diagnose(answers, target={"device": "r3", "neighbour": "s3"})
         assert got["state"] == "done" and "cabled_elsewhere" not in rules_fired(got)
 
+    def test_a_segment_several_devices_share_is_not_called_cabled_elsewhere(self, world):
+        """C4528: on a subnet more than two devices share, intent holds no cable between the
+        two ends, so the port's LLDP naming the switch is no finding (walked on the host: r2 Gi2
+        to r4 Gi3 named s4 and ranked first, decisive, with OSPF FULL). r3's real LLDP names
+        s3 on Gi3, the lab's shared segment."""
+        from modules.heal import diagnose as D
+        target = {"device": "r3", "neighbour": "r4", "interface": "GigabitEthernet3"}
+        model, intents = fleet()
+        ends = D.plan("Default", "adjacency_down", target, model=model, intents=intents)["ends"]
+        assert all(e["shared"] > 2 for e in ends), [(e["host"], e["shared"]) for e in ends]
+        answers = {("r3", "show lldp neighbors GigabitEthernet3 detail"): R3_LLDP}
+        got, f = diagnose(answers, target=target)
+        assert ("r3", "show lldp neighbors GigabitEthernet3 detail") in f.sent
+        assert "cabled_elsewhere" not in rules_fired(got)
+        assert "cabled_elsewhere" in [n.get("rule") for n in got["not_checked"]]
+
     def test_errors_rising_across_the_two_reads(self, world):
         worse = SHOW_IF.replace("0 input errors, 0 CRC", "12 input errors, 9 CRC")
         got, _ = diagnose(with_answer("r4", "show interfaces GigabitEthernet4", [SHOW_IF, worse]))
@@ -661,6 +691,45 @@ class TestEachRule:
                 if h["rule"] == "ospf_read"]
         assert hits == [("OSPF's hello interval differs: r3 Gi4 10 against r4 Gi4 5", "decisive"),
                         ("OSPF's dead interval differs: r3 Gi4 40 against r4 Gi4 20", "decisive")]
+
+    def test_each_end_reaches_the_other_on_the_link(self, world):
+        got, f = diagnose(healthy())
+        assert ("r3", PING_R3) in f.sent and ("r4", PING_R4) in f.sent
+        assert {"check": "each end reaches the other on the link (r3 Gi4 5/5, r4 Gi4 5/5)",
+                "rule": "link_reach"} in got["ruled_out"], got["ruled_out"]
+
+    def test_no_reply_and_some_lost_on_the_link(self, world):
+        got, _ = diagnose(with_answer("r4", PING_R4, NO_REPLY))
+        hits = [(h["claim"], h["strength"]) for h in got["hypotheses"]
+                if h["rule"] == "link_reach"]
+        assert hits == [("r4 Gi4 gets no reply from 10.255.2.14 on the link (0/5)", "strong")]
+        lossy = R4_PING.replace("!!!!!", "!!.!!").replace("100 percent (5/5)", "80 percent (4/5)")
+        got, _ = diagnose(with_answer("r4", PING_R4, lossy))
+        hits = [(h["claim"], h["strength"]) for h in got["hypotheses"]
+                if h["rule"] == "link_reach"]
+        assert hits == [("r4 Gi4 loses 1 of 5 pings to 10.255.2.14 on the link (4/5)",
+                         "circumstantial")]
+
+    def test_full_size_packets_lost_while_small_ones_arrive(self, world):
+        def mtu(intents):
+            for host in ("r3", "r4"):
+                for i in intents[host]["interfaces"]:
+                    if i["name"] == "GigabitEthernet4":
+                        i["mtu"] = 1500
+        df3 = DF_PING.replace("10.255.3.14", "10.255.2.15")
+        lost = DF_PING.replace("10.255.3.14", "10.255.2.14").replace("\n!!\n", "\n..\n").replace(
+            "Success rate is 100 percent (2/2), round-trip min/avg/max = 14/38/62 ms",
+            "Success rate is 0 percent (0/2)")
+        answers = with_answer("r3", "ping 10.255.2.15 size 1500 df-bit repeat 2 timeout 2", df3,
+                              base=with_answer("r4", "ping 10.255.2.14 size 1500 df-bit repeat 2 "
+                                                     "timeout 2", lost))
+        got, f = diagnose(answers, edit=mtu)
+        assert ("r4", "ping 10.255.2.14 size 1500 df-bit repeat 2 timeout 2") in f.sent
+        hits = [(h["claim"], h["strength"]) for h in got["hypotheses"]
+                if h["rule"] == "link_reach"]
+        assert hits == [("1500-byte packets with don't-fragment set get no reply from "
+                         "10.255.2.14, though small ones do: something on the link carries less "
+                         "than 1500 bytes", "strong")]
 
     def test_ospf_not_running_on_an_end_intent_runs_it_on(self, world):
         got, _ = diagnose(with_answer("r4", "show ip ospf interface GigabitEthernet4", OSPF_OFF))
@@ -885,7 +954,8 @@ class TestEachRule:
     def test_every_rule_has_a_planted_case_here(self):
         from modules.heal import diagnose as D
         planted = {"admin_down", "down_admin_up", "protocol_down", "cabled_elsewhere",
-                   "errors_rising", "mtu", "subnet", "ospf_intent", "ospf_read", "passive",
+                   "errors_rising", "mtu", "subnet", "link_reach", "ospf_intent", "ospf_read",
+                   "passive",
                    "one_way",
                    "ospf_not_full_one_neighbour",
                    "bgp_admin", "bgp_remote_as", "bgp_not_established", "acl", "config_changed"}

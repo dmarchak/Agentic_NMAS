@@ -72,15 +72,20 @@ first. Nothing is read until you press **Run the diagnosis**.
 5. `logs`: each end's configuration lines logged in the last hour, from Loki.
 6. `compare`: what was read against intent, rule by rule (shut, down while up, cabled elsewhere,
    errors, MTU, subnet, OSPF's area, timers, network type and authentication, passive, one way,
-   BGP's state and remote AS, an access list, a configuration change). OSPF is compared twice:
+   BGP's state and remote AS, an access list, a configuration change). Cabling is compared only
+   on a link two devices have to themselves: on a subnet more than two devices share, intent
+   holds no cable between the ends (each port goes to a switch), so CDP and LLDP are not
+   compared there and the check says it was not made. OSPF is compared twice:
    intent with itself at the two ends, and what each device prints (`show ip ospf interface`,
    `show ipv6 ospf interface`) with the other end's, area, hello and dead intervals and network
    type; an end whose device says OSPF is not enabled on the port, while intent runs it there,
    is its own decisive finding. Where intent is silent at one end (the platform's default), what
    that end's device prints stands in for it, so the comparison is measured, never assumed.
-   Authentication and passive are not read from the device yet (no capture holds either). On a
-   link whose ends hold
-   only IPv6, the subnet check compares intent's address with the global addresses `show ipv6
+   Authentication and passive are not read from the device yet (no capture holds either). Each
+   end pings the other's address from its port: no reply at all is a strong finding, some lost
+   a circumstantial one, and where intent sets an MTU, a ping of that size with don't-fragment
+   set that gets no reply while the small ones do says something on the link carries less. On a
+   link whose ends hold only IPv6, the subnet check compares intent's address with the global addresses `show ipv6
    interface` lists and asks that the ends share a prefix; its access-list check is not made
    there, and says so, as no capture binds an IPv6 access list yet.
 7. `rank`: decisive before strong before circumstantial; within a strength, bottom-up by layer;

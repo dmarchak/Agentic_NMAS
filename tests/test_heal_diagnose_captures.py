@@ -52,6 +52,13 @@ class TestThePing:
         assert (f["sent"], f["received"], f["percent"], f["marks"], f["source"], f["reached"],
                 f["all"]) == expected
 
+    def test_the_link_runbook_s_pings_are_read(self):
+        """C2414: the adjacency runbook's ping from the port and its don't-fragment ping."""
+        f = facts("link_ping", "r2__ping_10.255.3.14_source_GigabitEthernet2_repeat_5_timeout_2.txt")
+        assert (f["sent"], f["received"], f["source"], f["all"]) == (5, 5, "10.255.3.12", True)
+        f = facts("df_ping", "r2__ping_10.255.3.14_size_1500_df_bit_repeat_2_timeout_2.txt")
+        assert (f["sent"], f["received"], f["marks"], f["all"]) == (2, 2, "!!", True)
+
     def test_an_answer_with_no_summary_is_unreadable_never_no_reply(self):
         from modules.heal.diagnose_parse import parse as p
         text = diag("r2__ping_10.255.3.99_repeat_5_timeout_2.txt")
