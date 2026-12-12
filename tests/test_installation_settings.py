@@ -960,6 +960,26 @@ class TestTheCards:
         _r, cleared = _card_save(networks, "windows", {"no_change_windows": ""})
         assert get_setting("no_change_windows") == [] and "Saved" in _kcard(cleared, "windows")
 
+    def test_a_reason_holding_the_separator_saves_as_the_card_drew_it(self, networks):
+        """C4527: a window whose reason holds ``;`` (as a host's one window's did) is drawn as
+        its line, and saving that line again changes nothing; splitting on every ``;`` refused
+        the card's own line. A ``;`` before the next window's span still separates two."""
+        from modules import change_windows as CW
+        from modules.settings_schema import get_setting, write_settings
+        held = [{"start": "01:00", "end": "02:00", "reason": "the backup; the snapshot too"},
+                {"start": "22:00", "end": "23:00", "reason": "a freeze"}]
+        write_settings({"no_change_windows": held}, actor="test")
+        _r, conn = _get(networks, "/v2/settings/installation")
+        line = "01:00-02:00 the backup; the snapshot too; 22:00-23:00 a freeze"
+        assert f'value="{line}"' in _kcard(conn, "windows")
+        r, again = _card_save(networks, "windows", {"no_change_windows": line})
+        assert r.status_code == 200 and "Nothing changed" in _kcard(again, "windows"), again
+        assert get_setting("no_change_windows") == held
+        assert CW.parse(CW.text(held)) == held
+        assert CW.parse("1:00-2:00 a;;3:00-4:00 b;") == [
+            {"start": "01:00", "end": "02:00", "reason": "a"},
+            {"start": "03:00", "end": "04:00", "reason": "b"}]
+
     @pytest.mark.parametrize("line, words", [
         ("01:00 to nothing", "'01:00 to nothing' is not HH:MM-HH:MM then its reason"),
         ("25:00-26:00 x", "25:00 is not a time of day"),

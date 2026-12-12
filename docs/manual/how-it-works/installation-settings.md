@@ -52,7 +52,9 @@ when they were removed (Mercury's own transfers serve their files from memory).
 The **No-change windows** card holds the daily spans, in UTC, in which no scheduled change
 starts, on one line: each window `HH:MM-HH:MM` then its reason, the windows separated by `;`,
 such as `01:00-02:00 a backup; 22:00-00:30 a freeze` (a start after its end runs past
-midnight). An hour may be one digit; Save writes it as two. Empty is none, the default. A part
+midnight). A `;` separates two windows only where the next window's span follows it, so a
+reason may hold `;` itself. An hour may be one digit; Save writes it as two. Empty is none, the
+default. A part
 that is not a window, a time past 23:59, a window whose start is its end (it would hold
 nothing) or a reason over 200 characters refuses the whole Save, naming it, and nothing is
 written. The scheduled credential rotation reads them: no run starts inside a window, and a

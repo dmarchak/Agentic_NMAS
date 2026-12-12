@@ -28,6 +28,7 @@ import contextlib
 import pathlib
 import re
 import tempfile
+import time
 from html import unescape
 from urllib.parse import parse_qsl, urlsplit
 
@@ -121,12 +122,25 @@ PRESSES = {
 #: and step 5b Home's tiles, which draw held readers' values and local records.
 CONVERTED = ("v2.landing", "v2.attention_list", "device_v2.attention_count",
              "v2.system_health", "v2.system_health_list", "v2.home_tiles")
-#: Slice 2's four (C3166): they draw the logs-tail reader's buffer. The walk reaches the Logs tab;
-#: the drift row's part and Syslog by device with a device opened are counted by
-#: tests/test_logs_buffer.py on a seeded buffer (`TestNoPageAsksLoki`), which this walk's lab
-#: does not reach.
+#: Slice 2's four (C3166): they draw the logs-tail reader's buffer. The walk reaches the Logs tab
+#: by its links, and the other three as `UNLINKED` asks them.
 LOGS_CONVERTED = ("device_v2.logs", "device_v2.drift", "v2.history_query_syslog",
                   "logs_v2.region")
+#: The parts the walk's lab draws no link to (C3202): the drift row's part (the lab keeps no
+#: drift run, so the Overview draws no Drift row), and Syslog by device with a device opened,
+#: its region and the part asking Loki for the lines before the logs-tail reader's buffer (its
+#: ``before`` a time in the default 7-day range, set when the walk runs). Asked directly, so a
+#: call out from any of them is counted as every linked route's is.
+UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/view?d=r3",
+            "/v2/logs/older?d=r3&before={before}")
+#: A part a page asks for once it has drawn (``hx-trigger="load"``), whose question goes to a
+#: source on purpose while the page itself waits on nothing: the design's "Loading older lines"
+#: (C3166). Like `PRESSES`, a kind of route by design, each with its why; never a route still
+#: to convert, which is `NOT_YET_CONVERTED`'s.
+LATER_PARTS = {
+    "logs_v2.older": ("Syslog by device's lines older than the logs-tail reader's buffer: one "
+                      "Loki query of at most 50 lines, asked once the region has drawn"),
+}
 #: Slice 3's first piece (C3166): the header's Drained badge and Devices draw the drained
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).
 #: The walk reaches all four; the badge and Devices called nothing here before either, as the
@@ -220,7 +234,10 @@ def measure() -> dict:
                 _install_counters(mp, calls)
                 adapter = A.app.url_map.bind("localhost")
                 client = lab["client"]
-                todo, seen = list(interface_pages.START), set()
+                before = int((time.time() - 2 * 86400) * 1e9)
+                todo = list(interface_pages.START) + [u.format(before=before)
+                                                      for u in UNLINKED]
+                seen = set()
                 while todo:
                     url = todo.pop(0)
                     try:
@@ -301,6 +318,16 @@ class TestNoPageWaits:
         assert "device_v2.logs" in measured["requested"], "the walk did not reach the Logs tab"
         assert not measured["calls"].get("device_v2.logs"), measured["calls"]["device_v2.logs"]
 
+    def test_every_logs_part_is_reached_and_calls_nothing(self, measured):
+        """C3202: slice 2's other three (the drift row's part, Syslog by device and its region
+        with a device opened), asked as `UNLINKED` names them, draw the logs-tail reader's
+        buffer and ask no source; the part reading older lines is reached too, declared in
+        `LATER_PARTS`."""
+        for e in LOGS_CONVERTED + tuple(LATER_PARTS):
+            assert e in measured["requested"], f"the walk did not reach {e}"
+        for e in LOGS_CONVERTED:
+            assert not measured["calls"].get(e), (e, measured["calls"].get(e))
+
     def test_the_header_devices_and_neighbours_call_nothing(self, measured):
         """Slice 3's first piece: the four routes draw what the drained and adjacencies readers
         hold; the Neighbours tab asked Prometheus four times a load before."""
@@ -310,23 +337,24 @@ class TestNoPageWaits:
 
     def test_no_route_calls_out_unaccounted(self, measured):
         unaccounted = {e: c for e, c in _calling(measured).items()
-                       if e not in NOT_YET_CONVERTED and e not in PRESSES}
+                       if e not in NOT_YET_CONVERTED and e not in PRESSES
+                       and e not in LATER_PARTS}
         assert not unaccounted, (
-            "a GET route waits on a source on a request, and is on neither NOT_YET_CONVERTED "
-            "nor PRESSES (C3166: read what the background holds, or name it a press with "
-            f"why): {unaccounted}")
+            "a GET route waits on a source on a request, and is on none of NOT_YET_CONVERTED, "
+            "PRESSES or LATER_PARTS (C3166: read what the background holds, or name it a press "
+            f"or a part asked after its page has drawn, with why): {unaccounted}")
 
     def test_the_list_only_shrinks(self):
         assert set(NOT_YET_CONVERTED) <= FROZEN, sorted(set(NOT_YET_CONVERTED) - FROZEN)
-
     def test_every_entry_says_why_and_is_a_route(self):
         import app as A
         gets = {r.endpoint for r in A.app.url_map.iter_rules() if "GET" in (r.methods or ())}
-        for table in (NOT_YET_CONVERTED, PRESSES):
+        for table in (NOT_YET_CONVERTED, PRESSES, LATER_PARTS):
             for e, why in table.items():
                 assert len(why.split()) >= 4, e
                 assert e in gets, f"{e} is not a GET route (a removed one leaves its list)"
         assert not set(NOT_YET_CONVERTED) & set(PRESSES)
+        assert not set(LATER_PARTS) & (set(NOT_YET_CONVERTED) | set(PRESSES))
         assert not set(CONVERTED) & (set(NOT_YET_CONVERTED) | set(PRESSES))
         assert not set(LOGS_CONVERTED) & (set(NOT_YET_CONVERTED) | set(PRESSES))
         assert set(LOGS_CONVERTED) <= gets

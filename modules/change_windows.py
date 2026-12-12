@@ -56,6 +56,12 @@ TEXT_WORDS = ("daily spans in UTC, each HH:MM-HH:MM then its reason, separated b
 _SPAN = re.compile(r"(\d{1,2}):(\d{2})\s*(?:-|–|to)\s*(\d{1,2}):(\d{2})(?:\s+(.*))?",
                    re.IGNORECASE)
 REASON_MAX = 200
+#: Where the card's line separates two windows: the ``;`` before the next window's span, so a
+#: reason may itself hold ``;`` (C4527: a host's one reason did, and splitting on every ``;``
+#: refused the line the card had drawn from it). A reason holding ``;`` then a span reads as two
+#: windows.
+_BETWEEN = re.compile(r"(?:;\s*)+(?=\d{1,2}:\d{2}\s*(?:-|–|to)\s*\d{1,2}:\d{2}(?:\s|$))",
+                      re.IGNORECASE)
 
 
 def text(windows) -> str:
@@ -69,9 +75,11 @@ def text(windows) -> str:
 def parse(line: str) -> list:
     """The card's one line as the setting's list, or ValueError naming the part refused and
     why. An hour may be one digit (``1:00`` is ``01:00``); a window whose start is its end
-    holds nothing, so it is refused, never stored as nothing."""
+    holds nothing, so it is refused, never stored as nothing. Windows are separated by the
+    ``;`` before each next span (`_BETWEEN`), so a reason may hold ``;``; `text` of what was
+    parsed parses back to the same."""
     out = []
-    for part in (line or "").split(";"):
+    for part in _BETWEEN.split((line or "").strip().rstrip(";")):
         part = part.strip()
         if not part:
             continue
