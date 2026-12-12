@@ -438,5 +438,8 @@ last, with **Open the write-up**.
   later slice.
 - **A record that could not be read** is said on the page, with **Read again**; whatever could
   be read is still drawn. Not found and not readable are different answers.
-- **An incident past the newest 200 closed ones** is drawn from its step log alone, and says
-  that its triggers and their times are no longer kept.
+- **An incident past the newest 200 closed ones** is drawn from its step log and what its
+  record kept when it was pruned (when it opened and closed, and how it closed), so it reads
+  as it did before, fixed or still needing a person; it says that its triggers and their
+  times are no longer kept. One pruned before Mercury kept that is drawn from its step log
+  alone, reads cleared, and says so.

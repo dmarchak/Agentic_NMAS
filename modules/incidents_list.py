@@ -449,8 +449,9 @@ def _found(got: dict, entries: list, decided: list) -> tuple:
     "entry", "decisions", "advisories"}``), from the three stores' rows as read once (*got*,
     `incidents.read`'s answer), and how many closed ones were folded into another (not
     listed: their page redirects). An incident past the newest closed ones its store keeps is
-    found by its step log alone, as its page is, marked as its page marks it
-    (`incident_page.with_past_kept`, C4519)."""
+    found by its step log and its tombstone, read as its record (`incident_page.pruned_record`,
+    C4524), or with none left, marked as its page marks it (`incident_page.with_past_kept`,
+    C4519)."""
     from modules import incident_page as IP
     from modules.heal import decisions as HD
 
@@ -473,7 +474,13 @@ def _found(got: dict, entries: list, decided: list) -> tuple:
                     "decisions": by_decision.get(iid) or [], "advisories": []})
     for iid, entry in by_entry.items():
         if iid not in seen and IP.HI.match(str(iid)):
-            out.append({"id": iid, "incident": None,
+            # Pruned with its tombstone: read as its record, a folded one not listed, as kept
+            # (C4524); pruned before tombstones: `with_past_kept`'s rule (C4519).
+            tomb = IP.pruned_record(got, iid)
+            if tomb and tomb.get("folded_into"):
+                folded += 1
+                continue
+            out.append({"id": iid, "incident": tomb,
                         "entry": IP.with_past_kept(entry, got, iid),
                         "decisions": by_decision.get(iid) or [], "advisories": []})
     return out, folded

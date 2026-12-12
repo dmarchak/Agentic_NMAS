@@ -315,6 +315,120 @@ class TestAClosedIncidentPastTheOnesKept:
         assert IP.state_of(found["incident"], found["entry"], found["decisions"]) == "cleared"
 
 
+#: r6's incident whose act was withdrawn (the capture's only act that did not pass).
+R6_ACT = "hi-22823de626cc"
+#: A fix verified on the device, as `detect.verified_fix` keeps it on a closed record.
+FIXED = {"run": "20261117T014400000000Z-" + "0" * 32, "attempt": 1,
+         "operation": "a saved script", "device": "r6", "epoch": 1763343840,
+         "at": "2026-11-17T01:44:00Z"}
+
+
+def failed_act(fx, iid: str = R6_ACT) -> None:
+    """*iid*'s last act ended with its verify failed: the capture holds none, so its withdrawn
+    act's record step says ``verify_failed`` and its entry says it sent (the one edit each)."""
+    e = next(x for x in fx["steplog"] if x.get("incident") == iid)
+    rec = next(s for s in reversed(e["steps"])
+               if s.get("row") == "act" and s.get("step") == "record")
+    rec["result"] = "verify_failed"
+    e.update(outcome="verify_failed", sent=True)
+
+
+def pruned_by_the_store(fx, monkeypatch, iid: str = R6_ACT, fixed=None, before=()) -> dict:
+    """*iid* pruned by the store's own pruning (`incidents._mutate`), its record the oldest
+    closed and carrying *fixed*, with `CLOSED_KEPT` one fewer than the closed records; the
+    store holding the tombstones *before* already."""
+    from modules.heal import incidents
+
+    held = [dict(i) for i in fx["incidents"]]
+    rec = next(i for i in held if i["id"] == iid)
+    if fixed:
+        rec["fixed"] = dict(fixed)
+    held = [rec] + [i for i in held if i["id"] != iid]
+    with open(incidents.path(NET), "w", encoding="utf-8") as fh:
+        json.dump({"version": incidents.VERSION, "incidents": held,
+                   "pruned": list(before)}, fh)
+    monkeypatch.setattr(incidents, "CLOSED_KEPT",
+                        sum(1 for i in held if i.get("state") == "closed") - 1)
+    incidents._mutate(NET, lambda doc: None)
+    got = incidents.read(NET)
+    assert iid not in {i["id"] for i in got["incidents"]}, "pruned"
+    return got
+
+
+class TestAPrunedIncidentReadsAsItsRecordRead:
+    """C4524: r6's incident, closed with its fix verified, was pruned from Default's store
+    (2026-12-12 16:05 UTC, a newer close past the 200 kept) and came back as Needs a person:
+    found by its step log alone, whose last act had failed before the fix, `state_of` read the
+    act before C4519's pruned rule. A pruned record now leaves its tombstone, read as its
+    record; one pruned before tombstones reads C4519's way, before any act."""
+
+    def test_kept_with_its_fix_it_is_fixed(self, stores, monkeypatch):
+        """The control: the record as kept, closed with its fix, after a failed act."""
+        from modules.heal import incidents
+
+        failed_act(stores)
+        held = [dict(i, fixed=dict(FIXED)) if i["id"] == R6_ACT else i
+                for i in stores["incidents"]]
+        with open(incidents.path(NET), "w", encoding="utf-8") as fh:
+            json.dump({"version": incidents.VERSION, "incidents": held}, fh)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_ACT]
+        assert (row["state"], row["resolved"]) == ("fixed", True), row
+
+    def test_pruned_before_tombstones_after_a_failed_act_it_is_cleared_on_both(
+            self, stores, monkeypatch):
+        failed_act(stores)
+        pruned(stores, monkeypatch, R6_ACT)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_ACT]
+        assert (row["state"], row["resolved"]) == ("cleared", True), row
+        got = agreement(stores)
+        assert R6_ACT not in got["links"] and R6_ACT not in got["needs"], got
+        assert got["unlinked"] == [] and got["wrong_links"] == [], got
+
+    def test_the_store_leaves_a_tombstone_read_as_its_record(self, stores, monkeypatch):
+        from modules.heal import incidents
+
+        failed_act(stores)
+        got = pruned_by_the_store(stores, monkeypatch, fixed=FIXED)
+        (tomb,) = [t for t in got["pruned"] if t["id"] == R6_ACT]
+        assert (tomb["state"], tomb["fixed"], tomb["device"]) == ("closed", FIXED, "r6"), tomb
+        assert set(tomb) <= set(incidents.TOMBSTONE_KEYS), set(tomb)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_ACT]
+        assert (row["state"], row["resolved"]) == ("fixed", True), row
+        assert not row["only_log"]
+
+    def test_a_tombstone_with_no_fix_after_a_failed_act_still_needs_a_person(
+            self, stores, monkeypatch):
+        """As its kept record read (C4084: closed but not confirmed stays a person's)."""
+        failed_act(stores)
+        pruned_by_the_store(stores, monkeypatch)
+        (row,) = [r for r in listed()["rows"] if r["id"] == R6_ACT]
+        assert (row["state"], row["resolved"]) == ("needs_person", False), row
+
+    def test_the_incident_page_reads_the_tombstone(self, stores, monkeypatch):
+        from modules import incident_page as IP
+        from modules.heal import steplog
+
+        failed_act(stores)
+        pruned_by_the_store(stores, monkeypatch, fixed=FIXED)
+        monkeypatch.setattr(steplog, "incident", lambda net, iid: next(
+            (e for e in stores["steplog"] if e["incident"] == iid), None))
+        found = IP.resolve(NET, R6_ACT)
+        assert found["found"] == "page" and found["incident"]["fixed"] == FIXED
+        assert not found["entry"].get(IP.PAST_KEPT)
+        assert IP.state_of(found["incident"], found["entry"], found["decisions"]) == "fixed"
+
+    def test_tombstones_are_bounded(self, stores, monkeypatch):
+        from modules.heal import incidents
+
+        old = {"id": "hi-000000000000", "state": "closed"}
+        monkeypatch.setattr(incidents, "PRUNED_KEPT", 2)
+        got = pruned_by_the_store(stores, monkeypatch, before=[old])
+        assert [t["id"] for t in got["pruned"]] == ["hi-000000000000", R6_ACT], "kept, in order"
+        monkeypatch.setattr(incidents, "PRUNED_KEPT", 1)
+        got = pruned_by_the_store(stores, monkeypatch, before=[old])
+        assert [t["id"] for t in got["pruned"]] == [R6_ACT], "the newest kept"
+
+
 class TestAcknowledgedOnBoth:
     def test_an_acknowledged_hold_is_acknowledged_on_incidents_too(self, stores, monkeypatch):
         from modules import acknowledgements as ACK

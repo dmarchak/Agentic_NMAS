@@ -761,6 +761,12 @@ class TestWhatIsNotAPage:
         monkeypatch.setattr(INC, "CLOSED_KEPT", 0)
         I.sight(NET, "core-a", dict(ADJ, key="adj:later"), now=T0 + 100)
         assert iid not in [i["id"] for i in I.read(NET)["incidents"]], "pruned by its writer"
+        # Pruned before pruning left tombstones (C4524): the store holds none for it.
+        with open(INC.path(NET), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc.pop("pruned", None)
+        with open(INC.path(NET), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
         body = page(client, iid)
         said = text_of(body)
         assert "this page is drawn from its step log alone" in said
@@ -768,6 +774,29 @@ class TestWhatIsNotAPage:
         assert text_of(cell(body, "detected")).startswith("Detected — not recorded:")
         assert "not recorded: its detected time is not kept" in text_of(cell(body, "ttr"))
         assert "inc-ttr-repaired" not in body, "no repair time without both of its records"
+
+    def test_an_incident_pruned_with_its_tombstone_is_drawn_from_what_its_record_kept(
+            self, client, monkeypatch):
+        """C4524: pruning leaves the record's tombstone (when it opened and closed, and how),
+        read as its record, and the page says what it is drawn from."""
+        import modules.heal.incidents as INC
+
+        iid = healed()
+        kept = next(i for i in I.read(NET)["incidents"] if i["id"] == iid)
+        monkeypatch.setattr(INC, "CLOSED_KEPT", 0)
+        I.sight(NET, "core-a", dict(ADJ, key="adj:later"), now=T0 + 100)
+        got = I.read(NET)
+        assert iid not in [i["id"] for i in got["incidents"]], "pruned by its writer"
+        (tomb,) = [t for t in got["pruned"] if t["id"] == iid]
+        assert (tomb["opened_at"], tomb["closed_at"]) == (kept["opened_at"], kept["closed_at"])
+        body = page(client, iid)
+        said = text_of(body)
+        assert ("this page is drawn from its step log and what its record kept when it was "
+                "pruned (when it opened and closed, and how it closed)") in said, said
+        assert "drawn from its step log alone" not in said
+        assert 'data-state="fixed"' in body
+        # Detected is its first trigger's time, which no tombstone keeps.
+        assert text_of(cell(body, "detected")).startswith("Detected — not recorded:")
 
 
 # ── The page ───────────────────────────────────────────────────────────────────────────────

@@ -88,7 +88,8 @@ every recorded text); the identity as recorded is only in the page's collapsed r
 **What this slice does not hold, said so it is not read as held:** the severity is derived
 from the outcome each time (the incident index, a later slice, keeps the level the Needs
 attention card had); only ``hi-`` ids have a page; an incident past the newest
-`incidents.CLOSED_KEPT` closed ones is drawn from its step log alone, and says so.
+`incidents.CLOSED_KEPT` closed ones is drawn from its step log and its tombstone
+(`pruned_record`, C4524), or from its step log alone where none was left, and says which.
 """
 
 import calendar
@@ -251,7 +252,8 @@ def resolve(network: str, incident_id: str) -> dict:
     if got["state"] == "unreadable":
         out["unreadable"].append(got["error"])
     else:
-        out["incident"] = next((i for i in got["incidents"] if i.get("id") == iid), None)
+        out["incident"] = next((i for i in got["incidents"] if i.get("id") == iid), None) \
+            or pruned_record(got, iid)
     try:
         out["entry"] = steplog.incident(network, iid) or {}
     except RuntimeError as exc:
@@ -630,11 +632,21 @@ def with_past_kept(entry: dict, got: dict, iid: str) -> dict:
     if not entry or got.get("state") == "unreadable":
         return entry
     held = got.get("incidents") or []
-    if any(i.get("id") == iid for i in held):
+    if any(i.get("id") == iid for i in held) or pruned_record(got, iid):
+        # Held, or pruned with its tombstone, which is read as its record (C4524).
         return entry
     if sum(1 for i in held if i.get("state") == "closed") < incidents.CLOSED_KEPT:
         return entry
     return dict(entry, **{PAST_KEPT: True})
+
+
+def pruned_record(got: dict, iid: str):
+    """Incident *iid*'s tombstone in its store's answer (*got*, `incidents.read`'s ``pruned``):
+    the closed record's own facts (its state, closes, ``fixed`` and ``folded_into``,
+    `incidents.TOMBSTONE_KEYS`), read as its record so its page and Incidents say what the
+    kept record said (C4524); None when it left none."""
+    tomb = next((t for t in got.get("pruned") or [] if t.get("id") == iid), None)
+    return dict(tomb, pruned=True) if tomb else None
 
 
 def with_later(entry: dict, later: dict) -> dict:
@@ -696,15 +708,22 @@ def state_of(incident, entry: dict, decisions: list) -> str:
         # verified: its Needs attention row has left (`decisions.later_done`, one rule for
         # both), so its page says cleared, never needs a person.
         return "cleared"
+    if entry.get(PAST_KEPT):
+        # A record pruned as closed before pruning left a tombstone (`with_past_kept`): it
+        # closed, and what it closed on is gone, so cleared, never "needs a person" from its
+        # step log's last act or decision (C4519; C4524: a router's, closed with its fix, read
+        # "needs a person" from a failed act before its fix). One pruned since reads its
+        # tombstone as its record (`pruned_record`), as the kept record read.
+        return "cleared"
     if last:
         return "needs_person"
     outcome = entry.get("outcome") or newest.get("outcome") or ""
     if outcome == "halted":
         return "needs_person"
-    if not inc and not entry.get(PAST_KEPT) and outcome in incidents.STANDS + ("propose",):
+    if not inc and outcome in incidents.STANDS + ("propose",):
         # Known from the step log alone (its own record is not readable, or its absence is
         # not explained by pruning): the last thing recorded is a decision that leaves it to a
-        # person. A record pruned as closed (`with_past_kept`) closed, as a kept one reads.
+        # person.
         return "needs_person"
     return "cleared"
 
@@ -1730,7 +1749,9 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
         # fixed incident ends when its fix is verified), each from a record written then.
         closed_at=tl["closed"], ended_at=tl["ended"],
         drill=drill_of(found),
-        only_log=not inc,
+        # Its record pruned: drawn from its step log, and from its tombstone where one was
+        # left (C4524: when it opened and closed, and how), which the notice says.
+        only_log=not inc or bool(inc.get("pruned")), pruned=bool(inc.get("pruned")),
         header=[dict(tl[k], name=name) for k, name in (
             ("detected", "Detected"), ("decided", "Decided"), ("fixed", "Fixed"),
             ("verified", "Verified"))],

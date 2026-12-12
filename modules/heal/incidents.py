@@ -31,8 +31,8 @@ with its kind, time, source and words), the reads the detect pass made of it
     ``on: departure`` incident, `triggers.after_drift_record`), or, for ``on: symptom``, every
     symptom it named read gone and quiet for the flap window (`detect`'s standing step, and
     the can't-fix notice's diagnosis, C2825); and when self-healing is turned off;
-- ``closed``: with why. Closed incidents are kept, the newest `CLOSED_KEPT`; the step log
-  (H6) is the record.
+- ``closed``: with why. Closed incidents are kept, the newest `CLOSED_KEPT`, each pruned one
+  leaving its tombstone (`PRUNED_KEPT`, C4524); the step log (H6) is the record.
 
 **One incident per device at a time:** a device is the device of at most one open incident, or
 a member attached to one, never both and never two.
@@ -77,6 +77,15 @@ LOCK_FILE = "heal.lock"
 VERSION = 1
 #: The closed incidents kept in the working store (the step log, H6, is the record).
 CLOSED_KEPT = 200
+#: Each closed incident pruned past `CLOSED_KEPT` leaves its tombstone in the store's
+#: ``pruned`` (`TOMBSTONE_KEYS` of its record), the newest `PRUNED_KEPT`, so its page and
+#: Incidents read it as its kept record read (C4524: a router's incident, closed with its fix, was
+#: pruned 2026-12-12 16:05 UTC and read "needs a person" from its step log's failed act). 1000
+#: is about four months of closes at the rate measured (200 closed from 2026-11-17 to
+#: 2026-12-12); past it, `incident_page.with_past_kept`'s rule reads it.
+PRUNED_KEPT = 1000
+TOMBSTONE_KEYS = ("id", "network", "device", "state", "opened_at", "closed_at", "closed_why",
+                  "fixed", "folded_into")
 #: The newest triggers and reads kept on one incident; the count seen is kept beside them.
 TRIGGERS_KEPT = 100
 READS_KEPT = 20
@@ -212,18 +221,25 @@ def _empty() -> dict:
     return {"version": VERSION, "incidents": []}
 
 
+def tombstone(inc: dict) -> dict:
+    """What a closed record pruned from the store keeps (`TOMBSTONE_KEYS`, C4524)."""
+    return {k: inc[k] for k in TOMBSTONE_KEYS if k in inc}
+
+
 def read(network: str) -> dict:
-    """*network*'s incidents: ``{"state": "ok"|"absent"|"unreadable", "incidents", "error"}``,
-    oldest first. A read creates nothing; absent and unreadable are different facts."""
+    """*network*'s incidents: ``{"state": "ok"|"absent"|"unreadable", "incidents", "pruned",
+    "error"}``, oldest first; ``pruned`` the tombstones of closed records pruned past
+    `CLOSED_KEPT` (C4524). A read creates nothing; absent and unreadable are different facts."""
     p = path(network)
     if not os.path.exists(p):
-        return {"state": "absent", "incidents": [], "error": ""}
+        return {"state": "absent", "incidents": [], "pruned": [], "error": ""}
     try:
         with open(p, encoding="utf-8") as fh:
             doc = json.load(fh)
-        return {"state": "ok", "incidents": list(doc.get("incidents") or []), "error": ""}
+        return {"state": "ok", "incidents": list(doc.get("incidents") or []),
+                "pruned": list(doc.get("pruned") or []), "error": ""}
     except (OSError, ValueError) as exc:
-        return {"state": "unreadable", "incidents": [],
+        return {"state": "unreadable", "incidents": [], "pruned": [],
                 "error": f"{network}'s heal incidents cannot be read ({type(exc).__name__})"}
 
 
@@ -244,8 +260,11 @@ def _mutate(network: str, fn):
         out = fn(doc)
         closed = [i for i in doc["incidents"] if i.get("state") == "closed"]
         if len(closed) > CLOSED_KEPT:
-            drop = {i["id"] for i in closed[:len(closed) - CLOSED_KEPT]}
+            gone = closed[:len(closed) - CLOSED_KEPT]
+            drop = {i["id"] for i in gone}
             doc["incidents"] = [i for i in doc["incidents"] if i["id"] not in drop]
+            doc["pruned"] = (list(doc.get("pruned") or [])
+                             + [tombstone(i) for i in gone])[-PRUNED_KEPT:]
         filestore.write_atomic(p, json.dumps(doc, indent=1, sort_keys=True))
     return out
 

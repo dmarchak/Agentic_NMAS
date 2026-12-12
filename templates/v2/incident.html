@@ -92,7 +92,7 @@
 <p class="inc-needs-line small muted" data-needs>Not scored yet, so no number is drawn: confidence (needs: {{ p.story.needs.confidence }}), severity (needs: {{ p.story.needs.severity }}) and risk (needs: {{ p.story.needs.risk }}).</p>
 {%- endif %}
 {%- if p.only_log and not p.unreadable %}
-<div class="notice notice-muted" role="status">{{ icon('info', 16) }}<div>This incident is past the newest {{ p.kept }} closed incidents self-healing keeps for {{ p.network }}, so this page is drawn from its step log alone: its triggers and their times are no longer kept.</div></div>
+<div class="notice notice-muted" role="status">{{ icon('info', 16) }}<div>This incident is past the newest {{ p.kept }} closed incidents self-healing keeps for {{ p.network }}, so this page is drawn from its step log {% if p.pruned %}and what its record kept when it was pruned (when it opened and closed, and how it closed){% else %}alone{% endif %}: its triggers and their times are no longer kept.</div></div>
 {%- endif %}
 {%- for f in p.folded_in %}
 <div class="notice notice-muted inc-folded" role="status">{{ icon('info', 16) }}<div>Folded into this incident at {{ at(f.at) }}: {{ f.device }}'s incident ({{ f.incident }}) was taken in because {{ f.why }}.</div></div>
