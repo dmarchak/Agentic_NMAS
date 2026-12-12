@@ -222,3 +222,60 @@ class TestTheFleet:
             base = f"hostname x\n{kept}\n"
             d = classify_diff(base, _with(base, extra))
             assert d["residue"] == [extra], (kept, extra, d)
+
+
+def _on_gi2(*lines: str) -> str:
+    """r2's real config with *lines* under its GigabitEthernet2 (a minimal edit)."""
+    head = "interface GigabitEthernet2\n"
+    at = R2.index(head) + len(head)
+    return R2[:at] + "".join(f" {x}\n" for x in lines) + R2[at:]
+
+
+class TestADirectionIsTheSetting:
+    """C4516: an interface holds one access group and one IPv6 traffic filter in each
+    direction, and applying another replaces the one held; keyed by every word but the
+    direction, the held one and the pushed one were two settings."""
+
+    PUSH_B = ["interface GigabitEthernet2", " ip access-group B in", "exit"]
+
+    def test_the_fixture_can_exhibit_the_case(self):
+        assert "access-group" not in R2 and "traffic-filter" not in R2
+        assert "ip access-group A in" in _on_gi2("ip access-group A in")
+
+    @pytest.mark.parametrize("held, pushed", [
+        ("ip access-group A in", "ip access-group B in"),
+        ("ip access-group O out", "ip access-group P out"),
+        ("ipv6 traffic-filter V6A in", "ipv6 traffic-filter V6B in"),
+        ("ipv6 traffic-filter V6O out", "ipv6 traffic-filter V6P out")])
+    def test_a_rollback_puts_back_the_one_it_replaced(self, held, pushed):
+        pre = _on_gi2(held)
+        program = ["interface GigabitEthernet2", f" {pushed}", "exit"]
+        rb = rollback_commands(program, pre)
+        assert rb == ["interface GigabitEthernet2", f" {held}", "exit"], rb
+        assert_rollback_provenance(rb, program, pre)
+
+    def test_the_other_direction_is_another_setting(self):
+        """A held outbound group is not what an inbound one replaced: with only `out` held,
+        the pushed `in` is negated, and the outbound group is never re-sent."""
+        rb = rollback_commands(self.PUSH_B, _on_gi2("ip access-group O out"))
+        assert rb == ["interface GigabitEthernet2", " no ip access-group B in", "exit"], rb
+
+    def test_with_nothing_held_the_pushed_group_is_negated_the_control(self):
+        rb = rollback_commands(self.PUSH_B, R2)
+        assert rb == ["interface GigabitEthernet2", " no ip access-group B in", "exit"], rb
+
+    def test_a_deploy_previews_it_as_replacing_the_held_one(self):
+        out = classify_diff(_on_gi2("ip access-group B in"), _on_gi2("ip access-group A in"))
+        assert any(r["old"].strip() == "ip access-group A in" and
+                   r["new"].strip() == "ip access-group B in" for r in out["replace"]), out
+        assert "ip access-group A in" not in [x.strip() for x in out["residue"]], out
+
+    def test_only_under_an_interface(self):
+        """A class map's `match access-group name X` and anything outside an interface keep
+        the old key: the rule is the interface's command, read by its section."""
+        from modules.nsot.deploy import Leaf, _command_keys
+        assert _command_keys(Leaf(" ip access-group B in", ("interface Gi2",)))[0] == \
+            "ip access-group in"
+        assert _command_keys(Leaf(" ip access-group B in", ("line vty 0 4",)))[0] == \
+            "ip access-group B"
+        assert _command_keys(Leaf(" ip access-group B in", ()))[0] == "ip access-group B"

@@ -174,5 +174,12 @@ UPDOWN line at all: its lines there are the configuration and rollback timer's o
   `diagnose_parse.telemetry_connection` is held to this line's words only, and says so. It is
   replaced by the device's whole answer, read through the reads engine, before the parser is
   called measured.
+- `r2__show_telemetry_internal_connection.txt` (C3641): **the device's whole answer**, r2
+  (IOS-XE 17.6), `show telemetry internal connection`, captured 2026-12-12 07:16 UTC through
+  `scripts/nmas-capture-output` (read-only, masked: nothing masked). A heading ("Telemetry
+  connections"), a column line (Index, Peer Address, Port, VRF, Source Address, State), and
+  one Active row with the VRF column (0) between the port and the source. The parser reads it
+  as the typed line's facts; an answer holding no row is still not captured, so a heading
+  alone stays unread, never "none held".
 - `collector/`: the collector's side, the kernel's socket tables on Mercury's host
   (`collector/README.md`).

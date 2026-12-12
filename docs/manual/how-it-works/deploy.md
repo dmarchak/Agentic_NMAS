@@ -312,7 +312,9 @@ was attempted, including one whose push failed half-way:
    undone, and a line the device rejected is reported as never applied.
 2. **Build the undo.** Read: the pushed program, the snapshot and what landed. Sent: nothing.
    Recorded: nothing. An old line is sent back where the change replaced it, a new line is
-   negated where there was none, a section the push created is removed by one negation, a
+   negated where there was none (an interface's access group or IPv6 traffic filter is one
+   setting per direction, so a new list applied inbound replaced the one held inbound, and
+   that one is sent back), a section the push created is removed by one negation, a
    removed line is put back verbatim, and a re-created IP SLA operation gets its old
    definition back. A command the device keeps several of, one line each (`ntp server`,
    `logging host`, `ip route`, `ipv6 route`, `ipv6 address`, `ip helper-address`,

@@ -44,6 +44,12 @@
         "device": "s4",
         "result": "exact"
       },
+      "global.named-acl": {
+        "at": "2026-12-12T06:43:21Z",
+        "detail": "",
+        "device": "the Default network's IOS switch the OSPF authentication shapes were measured on",
+        "result": "exact"
+      },
       "global.numbered-acl-entry": {
         "at": "2026-09-29T04:39:56Z",
         "detail": "also removed: access-list 97 permit 192.0.2.2",
@@ -86,6 +92,12 @@
         "device": "s4",
         "result": "exact"
       },
+      "interface.ip-access-group": {
+        "at": "2026-12-12T06:43:21Z",
+        "detail": "",
+        "device": "the Default network's IOS switch the OSPF authentication shapes were measured on",
+        "result": "exact"
+      },
       "interface.ipv6-ospf-cost": {
         "at": "2026-10-07T03:39:48Z",
         "detail": "the platform rejects the command: ConfigInvalidException: Invalid input detected at command:  ipv6 ospf cost 199",
@@ -96,6 +108,12 @@
         "at": "2026-10-07T03:39:48Z",
         "detail": "",
         "device": "s1",
+        "result": "exact"
+      },
+      "interface.ipv6-traffic-filter": {
+        "at": "2026-12-12T06:43:21Z",
+        "detail": "",
+        "device": "the Default network's IOS switch the OSPF authentication shapes were measured on",
         "result": "exact"
       },
       "interface.load-interval": {
@@ -196,6 +214,12 @@
         "device": "r3",
         "result": "exact"
       },
+      "global.named-acl": {
+        "at": "2026-12-12T06:42:22Z",
+        "detail": "",
+        "device": "the Default network's IOS-XE router the OSPF authentication shapes were measured on",
+        "result": "exact"
+      },
       "global.route-map-sequence": {
         "at": "2026-09-29T04:48:57Z",
         "detail": "",
@@ -220,6 +244,12 @@
         "device": "r3",
         "result": "exact"
       },
+      "interface.ip-access-group": {
+        "at": "2026-12-12T06:42:22Z",
+        "detail": "",
+        "device": "the Default network's IOS-XE router the OSPF authentication shapes were measured on",
+        "result": "exact"
+      },
       "interface.ipv6-ospf-cost": {
         "at": "2026-10-07T03:33:56Z",
         "detail": "measured as interface.ospf-cost's IPv6 case, before the shape was split",
@@ -230,6 +260,12 @@
         "at": "2026-10-07T03:33:56Z",
         "detail": "",
         "device": "r2",
+        "result": "exact"
+      },
+      "interface.ipv6-traffic-filter": {
+        "at": "2026-12-12T06:42:22Z",
+        "detail": "",
+        "device": "the Default network's IOS-XE router the OSPF authentication shapes were measured on",
         "result": "exact"
       },
       "interface.load-interval": {
@@ -293,9 +329,9 @@
         "result": "exact"
       },
       "telemetry.receiver": {
-        "at": "2026-11-08T20:59:28Z",
-        "detail": "the operator's hand run on its console, not the probe (C2838's amendment): `no receiver ip address <address> <port> protocol grpc-tcp` under `telemetry ietf subscription 102` at 20:59:28 UTC, the line added back at 20:59:41 UTC, the subscription then Valid and its receiver Connected. Every run of the re-subscribe operation (modules/heal/resubscribe.py) reads the configuration back after the removal and refuses to go on unless exactly that line left",
-        "device": "a lab C8000v (C2838)",
+        "at": "2026-12-12T07:01:15Z",
+        "detail": "the removal probe (C3026), on a scratch subscription 9199 to a documentation address: exactly its receiver line left, and the teardown left nothing. Before it, the operator's hand run of 2026-11-08 20:59:28 UTC on a live subscription found the same (C2838). Every run of the re-subscribe operation (modules/heal/resubscribe.py) reads the configuration back after the removal and refuses to go on unless exactly that line left",
+        "device": "the Default network's IOS-XE router the OSPF authentication shapes were measured on",
         "result": "exact"
       }
     }

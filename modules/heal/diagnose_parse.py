@@ -502,7 +502,9 @@ def telemetry_receiver(text: str, interface: str = "") -> dict:
 #: answer ("Command authorization failed.", a heading alone) is unreadable, never "none".
 _CONN_WORD = re.compile(r"^[A-Za-z][A-Za-z-]*$")
 #: The heading lines of `show telemetry internal connection` with no connection under them, as
-#: the device prints them; empty until C3641's capture.
+#: the device prints them. C3641's capture (an IOS-XE router, 2026-12-12) held one Active row
+#: under "Telemetry connections" and its column line, read by `_conn_row`; an answer holding no
+#: row is not captured yet, so no heading is taken to mean none held.
 _CONN_HEADINGS: tuple = ()
 
 
@@ -573,8 +575,8 @@ def telemetry_connection(text: str, interface: str = "") -> dict:
     if not rows and not any(h.fullmatch(line) for h in _CONN_HEADINGS for line in lines):
         return _out(UNREADABLE, why=(f"no connection row, and no heading this parser knows "
                                      f"(the answer begins {lines[0][:60]!r}): read as unread, "
-                                     "never as no connection, until the answer is captured "
-                                     "(C3641)"))
+                                     "never as no connection: the device's answer holding no "
+                                     "connection is not captured yet (C3641)"))
     return _out(PARSED, {"connections": rows})
 
 

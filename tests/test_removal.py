@@ -588,10 +588,15 @@ class TestTheCommittedRecord:
             "interface.dampening",
             # C1691, the IOS switch under VTP transparent, 2026-12-07, the agent's run under
             # the Phase 7 mode: a VLAN, named and unnamed.
-            "global.vlan", "global.vlan-unnamed"}
+            "global.vlan", "global.vlan-unnamed",
+            # C2870, the IOS switch (and the IOS-XE router), 2026-12-12, the agent's run under
+            # the Phase 7 mode: an ACL's application on an interface, IPv4 and IPv6, and a
+            # named ACL whole.
+            "interface.ip-access-group", "interface.ipv6-traffic-filter", "global.named-acl"}
         for dialect in ("cisco_ios", "cisco_iosxe"):
             for key in ("interface.ospf-authentication", "interface.ospf-message-digest-key",
-                        "ospf.network", "interface.dampening"):
+                        "ospf.network", "interface.dampening", "interface.ip-access-group",
+                        "interface.ipv6-traffic-filter", "global.named-acl"):
                 assert rec["by_dialect"][dialect][key]["result"] == "exact", (dialect, key)
         # vIOS-L2 rejects the IPv6 forms themselves: a fact about the platform, recorded.
         assert rows["interface.ipv6-ospf-cost"]["result"] == "unsupported"

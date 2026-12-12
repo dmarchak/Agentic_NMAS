@@ -24,7 +24,7 @@ import json
 import pytest
 
 from tests.test_heal_decide import (GI2, GOLDEN, PLATFORM, Fake, changed, classify, lab,  # noqa: F401
-                                    one, settle)
+                                    acl_unmeasured, one, settle)
 from tests.test_heal_policy import T0, confirm, iso
 from tests.test_sdn_connections import networks  # noqa: F401  (the fixture, named by `lab`)
 from tests.test_heal_triggers import _Lazy
@@ -272,7 +272,8 @@ class TestDependents:
         assert (u["kind"], len(u["parts"])) == ("security_acl", 2)
 
     def test_w7_unmeasured_is_blocked_naming_the_probe_and_the_shape(self, lab):
-        d = one(W7)
+        with acl_unmeasured():          # measured since 2026-12-12 (C2870)
+            d = one(W7)
         assert d["outcome"] == "cant_fix", d
         # C3506: the shape in words, no key and no host command.
         assert "an interface's `ip access-group` line" in d["words"], d["words"]

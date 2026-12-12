@@ -177,6 +177,22 @@ class TestTheCaptures:
             {"index": 496, "peer": "10.255.1.10", "port": 57000, "source": "10.255.4.6",
              "state": "Disconnecting"}]}
 
+    def test_the_connections_read_the_devices_whole_answer(self):
+        """C3641: the device's whole answer, captured on an IOS-XE router (the fixture's
+        README): its heading, its column line and an Active row with a VRF column between the
+        port and the source, read as the typed line's facts are."""
+        from modules.heal.diagnose_parse import parse
+        whole = text("r2__show_telemetry_internal_connection.txt")
+        got = parse("telemetry_connection", whole)
+        assert got["state"] == "parsed", got
+        assert got["facts"] == {"connections": [
+            {"index": 760, "peer": "10.255.1.10", "port": 57000, "source": "10.255.3.12",
+             "state": "Active"}]}
+        # Its heading alone is not "none held": a table with no row is not captured yet.
+        heading = "\n".join(whole.splitlines()[:4])
+        got = parse("telemetry_connection", heading)
+        assert got["state"] == "unreadable" and "no connection row" in got["why"], got
+
     def test_the_connections_over_ipv6_beside_ipv4(self):
         """The same typed form with the two addresses IPv6 (the device's IPv6 form is not
         captured: bracketed, and the port as its own word, are both read)."""

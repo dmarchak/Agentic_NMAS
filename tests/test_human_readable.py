@@ -63,7 +63,7 @@ import pytest
 
 from tests.test_heal_analysis import ACL_RUNNING
 from tests.test_heal_analysis import ai  # noqa: F401  (the fixture, named by the tests below)
-from tests.test_heal_decide import GOLDEN, ROUTE4, Fake
+from tests.test_heal_decide import GOLDEN, ROUTE4, Fake, acl_unmeasured
 from tests.test_heal_decide import lab  # noqa: F401  (the fixture `ai` builds on)
 from tests.test_heal_policy import iso
 from tests.test_heal_propose import R8, FakeApproved
@@ -359,7 +359,9 @@ def _records(ai, env, monkeypatch, now):
     assert made["outcome"] == "propose", made["words"]
     proposal = DS.record("Default", made, now)
     _settle(ACL_RUNNING, "edge-d", now, claim=False)
-    (cf,) = DC.run("Default", now=now, sources=Fake(ACL_RUNNING))["decided"]
+    with acl_unmeasured():         # the can't-fix it was written for (ACL shapes measured
+        (cf,) = DC.run("Default", now=now,                # since 2026-12-12, C2870)
+                       sources=Fake(ACL_RUNNING))["decided"]
     assert cf["outcome"] == "cant_fix", cf
     monkeypatch.setattr(config, "DATA_DIR", str(ai.dir))
     _relay(env)

@@ -290,6 +290,30 @@ class TestTheTierDecidesWithoutAPerson:
 
 # ── The decision, through decide_one with its sources faked ────────────────────────────────
 
+#: The removal shapes of an ACL and its application, measured exact since 2026-12-12 (C2870).
+ACL_SHAPES = ("interface.ip-access-group", "interface.ipv6-traffic-filter", "global.named-acl")
+
+
+def acl_unmeasured():
+    """A context in which the removal record holds the ACL shapes not yet measured: the state
+    the planted can't-fix cases (an `ip access-group` with no intent) were written for. Measured,
+    the same ACL is a Tier 2 proposal; unmeasured, Mercury still cannot fix it, which is what
+    those cases test (the incident page, its notice, its analysis)."""
+    import contextlib
+
+    from modules.nsot import removal as RM
+
+    @contextlib.contextmanager
+    def pinned():
+        real = RM.measured()
+        rows = {d: {k: v for k, v in shapes.items() if k not in ACL_SHAPES}
+                for d, shapes in real["by_dialect"].items()}
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(RM, "measured", lambda: dict(real, by_dialect=rows))
+            yield
+    return pinned()
+
+
 class Fake:
     """The decision's sources: the golden at intent, the device read as *running*."""
 

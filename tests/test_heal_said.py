@@ -19,7 +19,8 @@ import time
 
 import pytest
 
-from tests.test_heal_decide import GOLDEN, PLATFORM, ROUTE4, T0, Fake, changed, settle
+from tests.test_heal_decide import (GOLDEN, PLATFORM, ROUTE4, T0, Fake, acl_unmeasured, changed,
+                                    settle)
 from tests.test_heal_decide import lab  # noqa: F401  (the fixture, named by each test below)
 from tests.test_heal_policy import iso
 from tests.test_heal_propose import R8, REASON, measured, proposed  # noqa: F401
@@ -198,7 +199,9 @@ class TestTheDecisionsWords:
         running = changed((GI2, GI2 + " ip access-group EDGE-IN in\n")) + ACL4
         inc = settle(running, triggers=[dict(CHANGE, key="cfg:w7"),
                                         dict(dropped("Gi2"), key="adjlog:w7")])
-        d = DC.decide_one("Default", inc, now=T0, sources=Fake(running))
+        with acl_unmeasured():         # as it was written for: the ACL shapes measured since
+            d = DC.decide_one("Default", inc, now=T0,           # 2026-12-12 (C2870)
+                              sources=Fake(running))
         assert d["outcome"] == "cant_fix" and d["cause"]["hypothesis"], d["words"]
         assert d["words"].startswith(f"At {time.strftime('%H:%M', time.gmtime(T0 - 40))} UTC, "
                                      "edge-b's configuration was changed outside Mercury")

@@ -33,7 +33,7 @@ from modules.ai import anthropic_adapter as AD
 from modules.ai import background as B
 from modules.ai import calls, gateway, schemas, triggers
 from tests.test_ai_gateway import KEY
-from tests.test_heal_decide import GI2, GOLDEN, Fake, changed, settle
+from tests.test_heal_decide import GI2, GOLDEN, Fake, acl_unmeasured, changed, settle
 from tests.test_heal_decide import lab  # the fixture, named by each test below
 from tests.test_heal_policy import T0
 from tests.test_sdn_connections import networks  # the fixture `lab` builds on
@@ -114,9 +114,13 @@ def turn_on(network="Default", day=0.50, month=10.0):
 
 def cant_fix(running=ACL_RUNNING, now=T0):
     """A real can't-fix: an incident settled on *running*, decided by the real decision (a
-    security ACL is Tier 4: self-healing will not fix it), its steps in the step log."""
+    security ACL is Tier 4: self-healing will not fix it), its steps in the step log.
+
+    Decided with the ACL's shapes not yet measured (`acl_unmeasured`), the state this case
+    was written for: measured since 2026-12-12 (C2870), the same ACL is a proposal."""
     settle(running, claim=False)
-    got = DC.run("Default", now=now, sources=Fake(running))
+    with acl_unmeasured():
+        got = DC.run("Default", now=now, sources=Fake(running))
     (d,) = got["decided"]
     assert d["outcome"] == "cant_fix", d
     return d["incident"]

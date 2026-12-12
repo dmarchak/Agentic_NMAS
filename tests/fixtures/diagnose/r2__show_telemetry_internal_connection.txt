@@ -1,0 +1,5 @@
+Telemetry connections
+
+Index Peer Address               Port  VRF Source Address             State
+----- -------------------------- ----- --- -------------------------- ----------
+  760 10.255.1.10                57000 0   10.255.3.12                Active

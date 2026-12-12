@@ -883,8 +883,31 @@ def _command_keys(leaf) -> tuple:
         # held one, and its rollback re-sent the held one instead of removing it. A rollback
         # reads VLANs by number (`rollback_commands`), never by this key alone.
         return " ".join(words), " ".join(words)
+    if _directional(leaf.chain, words):
+        # The list's name is the value and the direction the setting (C4516): keyed by every
+        # word but the direction, `ip access-group B in` and a held `ip access-group A in`
+        # were two settings, so a rollback negated B and never re-sent A, leaving the
+        # interface with no inbound filter.
+        return " ".join(words[:2] + words[3:]), words[0]
     precise = words[0] if len(words) == 1 else " ".join(words[:-1])
     return precise, words[0]
+
+
+#: Interface settings whose name comes before their last word, the direction they apply in
+#: (C4516): an interface holds one access group and one IPv6 traffic filter in each
+#: direction, and applying another in a direction replaces the one held (the IOS command
+#: reference; measured by scripts/nmas-removal-probe's second example of each shape, its
+#: `setup_added`). The setting is the command and its direction; the list's name is its
+#: value.
+DIRECTIONAL_SETTINGS = (("ip", "access-group"), ("ipv6", "traffic-filter"))
+
+
+def _directional(chain: tuple, words: list) -> bool:
+    """Whether *words* (a positive line's) set one of `DIRECTIONAL_SETTINGS` in an interface:
+    the command, one list name, and `in` or `out`, under an `interface` header."""
+    return (len(words) == 4 and tuple(words[:2]) in DIRECTIONAL_SETTINGS
+            and words[3] in ("in", "out") and bool(chain)
+            and str(chain[-1]).strip().split()[:1] == ["interface"])
 
 
 def _add_negation_keys(negations: dict, prefixes: dict, chain_key: tuple,

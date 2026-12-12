@@ -295,8 +295,9 @@ class TestTheCardNeverSaysRejectedForACompletedPush:
 class TestAHeldLineTheUndoDidNotPutBackIsNamed:
     """C2216: the read-back computed the undo again from the lines ADDED since the snapshot,
     so a held line the push displaced and the undo did not put back read `restored`. IOS keeps
-    one access group per direction: `ip access-group B in` replaces a held `A in`, and the
-    undo `no ip access-group B in` leaves the interface with neither."""
+    one access group per direction: `ip access-group B in` replaces a held `A in` (measured,
+    C4516). The undo negated B then and left the interface with neither; since C4516 it sends
+    A back, and a device that does not take it back is still named, line by line."""
 
     PRE = ("hostname tw-a\n"
            "interface GigabitEthernet2\n ip address 192.0.2.1 255.255.255.0\n"
@@ -332,16 +333,24 @@ class TestAHeldLineTheUndoDidNotPutBackIsNamed:
         _stage_rollback(ctx)
         return ctx.rollback_outcome[IP], state["sent"]
 
-    def test_a_displaced_access_group_the_undo_negated_is_not_back(self, monkeypatch):
+    def test_a_displaced_access_group_the_device_did_not_take_back_is_named(self, monkeypatch):
         pushed = ["interface GigabitEthernet2", " ip access-group B in", "exit"]
         after_push = self.PRE.replace(" ip access-group A in", " ip access-group B in")
         after_undo = self.PRE.replace(" ip access-group A in\n", "")
         out, sent = self._run(monkeypatch, pushed, after_push, after_undo)
-        assert " no ip access-group B in" in sent
+        assert " ip access-group A in" in sent and " no ip access-group B in" not in sent, sent
         assert out["state"] == "incomplete", out
         assert " ip access-group A in" in out["remaining"], out
         assert "`ip access-group A in` under `interface GigabitEthernet2` was held before the " \
                "change and is not on the device after the rollback" in out["detail"], out
+
+    def test_a_displaced_access_group_the_undo_put_back_reads_restored(self, monkeypatch):
+        """C4516: the undo sends the held group back, which replaces the pushed one."""
+        pushed = ["interface GigabitEthernet2", " ip access-group B in", "exit"]
+        after_push = self.PRE.replace(" ip access-group A in", " ip access-group B in")
+        out, sent = self._run(monkeypatch, pushed, after_push, self.PRE)
+        assert sent == ["interface GigabitEthernet2", " ip access-group A in", "exit"], sent
+        assert out["state"] == "restored", out
 
     def test_a_displaced_value_the_undo_put_back_reads_restored(self, monkeypatch):
         pushed = ["interface GigabitEthernet2", " ip ospf cost 20", "exit"]

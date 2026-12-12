@@ -30,8 +30,8 @@ import pytest
 
 from tests.test_drift_population import fleet  # noqa: F401 (the fixture)
 from tests.test_heal_analysis import ACL_RUNNING, ai, cant_fix  # noqa: F401 (the fixture)
-from tests.test_heal_decide import (DC, DS, GOLDEN, I, ROUTE4, Fake, changed, iso, lab,
-                                    settle)
+from tests.test_heal_decide import (DC, DS, GOLDEN, I, ROUTE4, Fake, acl_unmeasured, changed,
+                                    iso, lab, settle)
 from tests.test_heal_policy import T0, confirm
 from tests.test_heal_triggers import DEVICES, INTENTS, T, _Lazy, alert, line
 from tests.test_sdn_connections import networks  # noqa: F401 (the fixture `lab` builds on)
@@ -532,7 +532,8 @@ class TestW5:
         again = ACL_RUNNING + ROUTE4
         I.settle("Default", inc, {"state": "persisted", "words": "two reads",
                                   "operands": {"departure": dep(again, "edge-b")}}, T0 + 200)
-        (d,) = DC.run("Default", now=T0 + 201, sources=Fake(again))["decided"]
+        with acl_unmeasured():                               # as `cant_fix` decided it
+            (d,) = DC.run("Default", now=T0 + 201, sources=Fake(again))["decided"]
         assert d["outcome"] == "cant_fix" and d["incident"] == inc
         assert heal_notice.due("Default", now=T0 + 202) == [], "not due: told already"
         heal_notice.run("Default", now=T0 + 202, starter=lambda *a, **k: started.append(a[1]))

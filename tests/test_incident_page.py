@@ -48,7 +48,7 @@ from tests.test_bgp_hold_watch import _summary
 from tests.test_bgp_hold_watch import world  # noqa: F401  (the fixture `bgp_watch` builds on)
 from tests.test_heal_act import ADJ, SETTER, FakeAct, acted, acts_with
 from tests.test_heal_analysis import ACL_RUNNING
-from tests.test_heal_decide import GOLDEN, ROUTE4, Fake, settle
+from tests.test_heal_decide import GOLDEN, ROUTE4, Fake, acl_unmeasured, settle
 from tests.test_heal_decide import lab  # noqa: F401  (the fixture, named by each test below)
 from tests.test_heal_policy import T0, auto, iso
 from tests.test_heal_propose import PERSON, R8, WHO, FakeApproved, proposed, run_approved
@@ -133,9 +133,11 @@ def rolled_back():
 
 
 def cant_fix():
-    """A can't-fix in dry run: it stands on its decision, open."""
+    """A can't-fix in dry run: it stands on its decision, open (decided with the ACL's
+    shapes not yet measured, `acl_unmeasured`, the state it was written for, C2870)."""
     settle(ACL_RUNNING, triggers=[CFG], claim=False)
-    (d,) = DC.run(NET, now=T0, sources=Fake(ACL_RUNNING))["decided"]
+    with acl_unmeasured():
+        (d,) = DC.run(NET, now=T0, sources=Fake(ACL_RUNNING))["decided"]
     assert d["outcome"] == "cant_fix", d
     return d["incident"]
 
