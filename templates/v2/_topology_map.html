@@ -194,7 +194,7 @@
   {%- else %}
   <h2 id="topo-trace-h">{{ tr.source }} to {{ tr.dest_words }}{% if tr.state == 'done' and tr.n %}: {% if tr.n == 1 %}one path, {{ tr.branches[0].end_words }}{% if tr.left %} toward {{ tr.left_to | join(', ') }}{% endif %}{% else %}{{ tr.n }} equal-cost branches{% if tr.delivered %}, {{ tr.delivered }} deliver{{ 's' if tr.delivered == 1 }}{% endif %}{% if tr.left %}, {{ tr.left }} leave{{ 's' if tr.left == 1 }} the network toward {{ tr.left_to | join(', ') }}{% endif %}{% if tr.not_delivered %}, {{ tr.not_delivered }} do{{ 'es' if tr.not_delivered == 1 }} not arrive{% endif %}{% endif %}{% endif %}</h2>
   {%- if tr.state == 'running' %}
-  <p class="op-wait">Reading {{ tr.reading | join(', ') }} now: <span class="mono">show ip cef {{ tr.dest }}</span>. Each hop's answer decides the next; the path appears here when the last arrives.</p>
+  <p class="op-wait">Reading {{ tr.reading | join(', ') }} now: <span class="mono">show {{ 'ipv6' if ':' in tr.dest else 'ip' }} cef {{ tr.dest }}</span>. Each hop's answer decides the next; the path appears here when the last arrives.</p>
   {%- elif tr.state == 'failed' %}
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>The trace failed:</strong> {{ tr.error }}. What was read is on History › Reads.</p></div>
   {%- else %}

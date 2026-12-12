@@ -166,13 +166,15 @@ measured band, covering only the drops up to the acknowledgement (or a planned q
 **Path…** traces the path packets take from a device to an address, read from each routed hop's
 own forwarding table, never worked out from the cabling. **From** offers the devices that take
 part in routing; **To** offers each outside peer's peering addresses (an ISP's router, by the
-address each of your edge routers peers with) and each routing device's loopback.
+address each of your edge routers peers with) and each routing device's loopbacks, IPv4 and
+IPv6.
 **Trace the path** reads the first device, follows the next hop its answer names to the device holding
 that address, and reads that one, until the packet is delivered or the trace stops; the button
 says which devices it is reading (**Tracing… reading <devices>**) until the answer arrives. You may
 leave the page: **In progress** lists the trace while it runs and once it ends (red when a branch
 does not arrive), and opens Topology on it. It needs a verified person, and To
-must be an IPv4 address: the trace reads IPv4 forwarding only. A refused trace says
+must be an IPv4 or IPv6 address, never a link-local one; an IPv6 trace names each link-local
+next hop's device as the diagnosis does. A refused trace says
 **Path: not traced** with why, and nothing is asked of any device. How it works:
 [A path trace](path-trace).
 

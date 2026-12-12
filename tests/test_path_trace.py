@@ -8,6 +8,7 @@ the real captures). A case the lab does not hold (a loop, a hop that cannot be r
 no device holds) is the captured answers with one minimal edit, named where it is made.
 """
 
+import ipaddress
 import json
 import os
 
@@ -105,7 +106,14 @@ class TestNetwork:
                          "r5 (outside, AS 65002): 198.51.100.3, r4's peering"]
         assert {"value": "10.255.1.14", "device": "r4",
                 "words": "r4 (its loopback 10.255.1.14)"} in to
-        assert all(":" not in d["value"] for d in to)
+        # C2415: each routing device's IPv6 loopback too, after its IPv4 one, never a
+        # link-local; the outside peers' offers stay their IPv4 peering addresses.
+        six = [d for d in to if ":" in d["value"]]
+        assert six and all(d["words"] == f"{d['device']} (its IPv6 loopback {d['value']})"
+                           and not ipaddress.ip_address(d["value"]).is_link_local
+                           for d in six), six
+        r4 = [d["value"] for d in to if d["device"] == "r4"]
+        assert r4[0] == "10.255.1.14" and ":" in r4[1], r4
 
     def test_from_is_the_routing_devices(self, net):
         assert P.sources(net["nodes"]) == ["r1", "r2", "r3", "r4", "s1", "s2", "s3", "s4"]
@@ -237,7 +245,10 @@ class TestRecord:
                       bgp=net["layers"]["bgp"], run_reads=lambda d, c: 1 / 0)
         assert got["refused"].startswith("From is 'r9', which is not one of this network's "
                                          "routing devices (r1, r2,")
-        assert "an IPv6 address" in P.refusal("r1", "2001:db8::1", ["r1"])
+        assert P.refusal("r1", "2001:db8::1", ["r1"]) == "", "an IPv6 To is traced (C2415)"
+        assert P.refusal("r1", "fe80::1", ["r1"]) == (
+            "To is fe80::1, a link-local address: it names a neighbour on one segment, not a "
+            "destination a path is followed to")
         assert "not an address" in P.refusal("r1", "r5; reload", ["r1"])
         assert not (tmp_path / "paths").exists()
 
@@ -264,6 +275,42 @@ class TestRecord:
         assert sent == [(["r1"], "show ip cef 198.51.100.1"),
                         (["r3", "r4"], "show ip cef 198.51.100.1")]
         assert (("path_trace",), "path-trace") in heard
+
+    def test_an_ipv6_to_is_traced_naming_link_local_next_hops(self, net, tmp_path,
+                                                              monkeypatch):
+        """C2415: an IPv6 To is followed with `show ipv6 cef`. r2's two link-local next hops on
+        Gi2 sit on a prefix intent shares among five devices, so r2 is asked its OSPFv3
+        neighbours once, which names r3 and r4 (the diagnosis's own resolver, C2742); r4
+        discards the address at its summary, and r3 answers nothing. r2's and r4's answers are
+        the real captures (tests/fixtures/diagnose/)."""
+        from modules.nsot import capture_job
+        from tests.test_heal_diagnose_reach import diag
+        from tests.test_topology_graph import _intents
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))
+        monkeypatch.setattr("modules.invalidation.announce", lambda *a, **k: None)
+        answers = {("r2", "show ipv6 cef 2001:db8:1::21"): diag(
+                       "r2__show_ipv6_cef_2001_DB8_1_21.txt"),
+                   ("r2", "show ospfv3 neighbor detail"): diag(
+                       "r2__show_ospfv3_neighbor_detail.txt"),
+                   ("r4", "show ipv6 cef 2001:db8:1::21"): diag(
+                       "r4__show_ipv6_cef_2001_DB8_1_21.txt")}
+        sent = []
+
+        def run_reads(devices, command):
+            sent.append((list(devices), command))
+            return {d: {"ok": True, "answer": answers.get((d, command), "")} for d in devices}
+
+        got = P.start("Lab", "r2", "2001:DB8:1::21", "", "test-person", nodes=net["nodes"],
+                      bgp=net["layers"]["bgp"], run_reads=run_reads, intents=_intents())
+        assert capture_job.wait(got["job"], 10)
+        rec = P.get("Lab", got["trace"])
+        assert rec["state"] == "done" and rec["dest"] == "2001:db8:1::21", rec
+        assert sent == [(["r2"], "show ipv6 cef 2001:db8:1::21"),
+                        (["r2"], "show ospfv3 neighbor detail"),
+                        (["r3", "r4"], "show ipv6 cef 2001:db8:1::21")]
+        ends = {b["hops"][-1]["device"]: b["end"] for b in rec["branches"]}
+        assert ends == {"r3": "unread", "r4": "dropped"}, rec["branches"]
+        assert [h["to"] for b in rec["branches"] for h in b["hops"][:1]] == ["r3", "r4"]
 
     def test_absent_and_unreadable_are_different(self, tmp_path, monkeypatch):
         monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))

@@ -175,13 +175,14 @@ def _v3_neighbours(reader, dev: str, label: str) -> tuple:
     return facts["neighbours"], ""
 
 
-def _resolver(lines: dict, reader=None, label: str = ""):
-    """The trace's name for an IPv6 link-local next hop (`path_trace.trace`'s *resolve*): the
-    one other device intent puts on the egress interface's prefix. On a prefix intent shares
-    among several, the OSPFv3 neighbour the device hears there with that link-local names it,
-    by its router id against intent's (C2742; one read a device a trace, through *reader*);
-    several, none, or a read that cannot say name no device, and the branch stops there saying
-    which."""
+def resolver(lines: dict, neighbours=None):
+    """The trace's name for an IPv6 link-local next hop (`path_trace.trace`'s *resolve*), one
+    code path for the diagnosis and Topology's Path… (C2415): the one other device intent puts
+    on the egress interface's prefix. On a prefix intent shares among several, the OSPFv3
+    neighbour the device hears there with that link-local names it, by its router id against
+    intent's (C2742): *neighbours(device)* answers ``(rows, why)`` as `_v3_neighbours` does,
+    asked once a device a trace. Several, none, or a read that cannot say name no device, and
+    the branch stops there saying which."""
     from modules.heal.diagnose_parse import _canon
     from modules.neighbours import router_id
     from modules.nsot.ifnames import same_interface
@@ -189,7 +190,7 @@ def _resolver(lines: dict, reader=None, label: str = ""):
 
     def by_ospfv3(dev: str, nh: dict, hosts: list) -> tuple:
         if dev not in heard:
-            heard[dev] = _v3_neighbours(reader, dev, label)
+            heard[dev] = neighbours(dev)
         rows, why = heard[dev]
         if rows is None:
             return "", why
@@ -223,8 +224,8 @@ def _resolver(lines: dict, reader=None, label: str = ""):
                         f"{dev} {_short(nh['iface'])}'s {', '.join(nets)}")
         shared = (f"a link-local address on {dev} {_short(nh['iface'])}'s "
                   f"{', '.join(nets)}, which intent shares among {', '.join(hosts)}")
-        if reader is None:
-            return "", f"{shared}: it names none of them (C2415)"
+        if neighbours is None:
+            return "", f"{shared}: no read names one of them"
         owner, why = by_ospfv3(dev, nh, hosts)
         return (owner, "") if owner else ("", f"{shared}; {why}")
     return resolve
@@ -427,9 +428,10 @@ def _trace(reader: _Reader, source: str, dest: str, owner_of: dict, label: str) 
         return answered
 
     six = p["family"] == 6
+    resolve = resolver(reader.lines, lambda dev: _v3_neighbours(reader, dev, label)) \
+        if six else None
     return path_trace.trace(source, dest, owner_of, read, set(reader.lines),
-                            family=p["family"],
-                            resolve=_resolver(reader.lines, reader, label) if six else None), refs
+                            family=p["family"], resolve=resolve), refs
 
 
 def _branch_words(b: dict) -> str:

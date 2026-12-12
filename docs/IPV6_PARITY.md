@@ -126,7 +126,9 @@ and compare parsed objects wherever a device's own text is involved.
 7. **Path trace is IPv4 only, and says so.** It uses `show ip cef` alone,
    a `via [0-9.]+` regex, `IPv4Address` and `_PREFIX`, `owners` and
    `destinations` drop every `:` address, and `refusal` refuses version 6
-   by name (`path_trace.py:32-422`).
+   by name (`path_trace.py:32-422`). **Fixed by C2415 (2026-12-12):** an IPv6 To is traced
+   with `show ipv6 cef`, each link-local next hop named by the diagnosis's resolver; only a
+   link-local To is refused.
 8. **Mode B does not protect an IPv6 management interface.**
    `removal.py:386` recognises only `ip address <mgmt>`. `privileged.py:142`
    shares the IPv4-only management view (the blast radius, `blast_radius.py:42,127`,
@@ -421,13 +423,13 @@ verdict was CHECKED in process or READ from the code.
 
 | Site | Function | Plane | Verdict | How | Why |
 |---|---|---|---|---|---|
-| `modules/path_trace.py:144` | `owners` | D | BREAKS | CHECKED | `if ":" in str(addr): continue` drops every IPv6 intent address and IPv6 BGP peering, so an IPv6 next hop is never attributed to a device (owners() returns {} for an IPv6-only node). |
-| `modules/path_trace.py:156` | `destinations` | D | BREAKS | READ | `":" in addr` skips IPv6 peerings and loopbacks, so the To list offers nothing on an IPv6-only network. |
-| `modules/path_trace.py:32` | `<file>` | D | BREAKS | READ | (MISSED BY SCAN) COMMAND = "show ip cef {dest}" is the only command a trace sends; there is no `show ipv6 cef` path, so an IPv6 destination can never be read hop by hop. |
-| `modules/path_trace.py:413` | `refusal` | D | BREAKS | CHECKED | `if addr.version != 4` refuses every IPv6 destination by name ("the trace reads IPv4 forwarding only"). |
-| `modules/path_trace.py:422` | `start` | D | BREAKS | READ | `dest = str(ipaddress.IPv4Address(dest))` would raise on an IPv6 destination (unreachable today only because refusal() stops it first). |
-| `modules/path_trace.py:54` | `parse_cef` | D | BREAKS | CHECKED | (MISSED BY SCAN) _VIA = `via\s+([0-9.]+),` accepts only dotted digits, so a `via 2001:db8::2, Gi2` next hop line never matches. |
-| `modules/path_trace.py:56` | `parse_cef` | D | BREAKS | CHECKED | `_PREFIX` dotted-quad regex and `ipaddress.IPv4Address(hm.group(1))` on each next hop: an IPv6 cef answer (2001:DB8:2::/64, nexthop FE80::2) parses to state unknown, prefix "" and no hops. |
+| `modules/path_trace.py:207` | `owners` | D | works | CHECKED | Fixed by C2415 (2026-12-12): `owners(..., family=)` keys the asked family's intent addresses and BGP peerings in canonical form; a link-local next hop, which no intent holds, is named by `diagnose_reach.resolver` (the egress prefix's one other device, else the OSPFv3 neighbour holding it); tests/test_path_trace.py `test_an_ipv6_to_is_traced_naming_link_local_next_hops`. |
+| `modules/path_trace.py:224` | `destinations` | D | works | CHECKED | Fixed by C2415 (2026-12-12): offers each routing device's IPv6 loopbacks after its IPv4 ones, never a link-local address. |
+| `modules/path_trace.py:38` | `<file>` | D | works | CHECKED | Fixed by C2415 (2026-12-12): `COMMAND6 = "show ipv6 cef {dest}"` is sent for an IPv6 To. |
+| `modules/path_trace.py:486` | `refusal` | D | works | CHECKED | Fixed by C2415 (2026-12-12): an IPv6 To is accepted; only a link-local To is refused, by name. |
+| `modules/path_trace.py:539` | `start` | D | works | CHECKED | Fixed by C2415 (2026-12-12): the destination is canonicalised in its own family and the command chosen by it. |
+| `modules/path_trace.py:60` | `parse_cef` | D | works | CHECKED | Fixed by 1c79fc894 (the diagnosis's IPv6 form): `parse_cef(text, family=6)` parses `show ipv6 cef` in `_parse_cef6`; `_VIA` stays the IPv4 answer's. |
+| `modules/path_trace.py:62` | `parse_cef` | D | works | CHECKED | Fixed by 1c79fc894: `_PREFIX6` and `_parse_cef6` read an IPv6 answer's prefix and next hops (captured: 2001:DB8::/32, nexthop FE80::…). |
 | `modules/path_trace.py:266` | `trace/answer_words` | D | works | READ | opaque carrier: next-hop addresses are looked up in owner_of by string and printed; no family assumption beyond what parse_cef/owners produce. |
 
 #### rotation (12 sites: 1 break, 1 unknown, 10 work)

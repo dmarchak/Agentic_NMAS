@@ -34,6 +34,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 Templates compared: templates/v2/topology.html, templates/v2/_topology_map.html
 Compared again 2026-12-05 (C4457): a network that is not one has its own state, `no_network`: one muted notice in Settings' words in place of the map, where the page answered 500 (docs/fidelity/topology.md's line of the same date). `_topology_map.html` gained that branch and the state in its two lists of states with no canvas; nothing this board draws moved. A state the board does not draw (log: "C4457, the Map for a network that is not one"); compared by the template's diff, not by new shots. Templates sha256 before: `7bf1d9f9338c0b582b4aee1f8e4636d5e18fc794a3fb5e4fcf78abc778840895`.
-Templates sha256: `944b8a06f41fc947b544961684ca6d5f417b7b87345ab660c420fe3a16aa990a`
+Templates sha256: `2db14c7c44be20569b5921b59ba48d5acd3a23bc9d508e8d67638d6e50b14e2d`
 
 Compared again 2026-12-07 (C2842): `_topology_map.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `83a5e28d16c210c47e84c5d4c6efd7bf24adf4fe01c74a76f367a9035c65b10a`.
+Compared again 2026-12-12 (C2415: Path… traces an IPv6 To): the running trace's one line names `show ipv6 cef <To>` for an IPv6 To and `show ip cef <To>` as before for an IPv4 one; the template's diff is that one expression, and nothing the map-canvas board draws moves. Every verdict stands. Templates sha256 before: `944b8a06f41fc947b544961684ca6d5f417b7b87345ab660c420fe3a16aa990a`.

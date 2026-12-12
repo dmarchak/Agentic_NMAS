@@ -48,7 +48,7 @@ Compared again 2026-12-05 (C4452 step 12a, the fork only; board map-canvas): on 
 
 Templates sha256 before: `4da1e4723eb73a9c785fd26ffbaf1def7f6534dc9de97ff8f8d9c2d15dc5efe3`.
 Compared again 2026-12-05 (C4457): a network that is not one (never one, or deleted) has its own state, `no_network`. The region draws one muted notice in Settings' words for the same case (the shared macro `network_gone`), then "It has no map to draw. Choose a network in the menu (Change), or make a new one.", and no map, where the page answered 500. `_topology_map.html` gained the notice's branch and `no_network` in its two lists of states with no canvas; nothing else changed. A state the boards do not draw (log: "C4457, the Map for a network that is not one"). Compared by the template's diff, not by new shots; no region's verdict moved. Templates sha256 before: `5255487713d2a0c59696e1fb62f520671d101d32de88233f5424fbc3f943fead`.
-Templates sha256: `01afaec95072c612030ec6914e3eb240827c72e2acf8dfad3cdf62912dfb8db7`
+Templates sha256: `aa11d60bcb94a7825df8d2401065c5d173a91ceaa45cd94ac31b3fc8923d5748`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_topology_map.html`, each place that draws a person
@@ -245,3 +245,4 @@ IPv4 and IPv6) and its nine-switch flooded chain. From source and render, not sh
 | G: phone width, the hops | the hops as stacked rows, each a switch with its DPID and both ports, its flow on expand | the hops table scrolls in its frame | **later** the stacked rows (C2578's remainder) |
 
 Compared again 2026-12-07 (C2842): `_topology_map.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `e017ce085c202cdbc66beda6b5966c3a0f1a1318bc54f0fc567c6bcf60427692`.
+Compared again 2026-12-12 (C2415: Path… traces an IPv6 To): the running trace's one line names the command it is reading with, `show ipv6 cef <To>` for an IPv6 To and `show ip cef <To>` as before for an IPv4 one; the template's diff is that one expression. An IPv4 trace renders byte for byte as before, so board D's regions did not move; an IPv6 trace's hops, branches and endings are drawn by the same markup from the same fields. Compared by the template's diff and `tests/test_path_trace.py` (`test_an_ipv6_to_is_traced_naming_link_local_next_hops`), not by new shots. Every verdict stands. Templates sha256 before: `01afaec95072c612030ec6914e3eb240827c72e2acf8dfad3cdf62912dfb8db7`.

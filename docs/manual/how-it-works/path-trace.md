@@ -9,17 +9,24 @@ and that answer decides which device is asked next. It changes nothing on any de
 ## The steps
 
 1. `refuse`: From must be a device of the network that takes part in routing, and To one IPv4
-   address. Anything else is refused, naming what was compared and both sides (an IPv6 To says
-   the trace reads IPv4 forwarding only); no device is asked and nothing is recorded.
+   or IPv6 address, never a link-local one (it names a neighbour on one segment, not a
+   destination). Anything else is refused, naming what was compared and both sides; no device
+   is asked and nothing is recorded.
    **Trace the path** needs a verified person, because each answer is shown to the person who asked.
-2. `read`: each device is asked `show ip cef <destination>`, its one field the address, through
+2. `read`: each device is asked `show ip cef <destination>` (`show ipv6 cef` for an IPv6 To),
+   its one field the address, through
    the reads engine: held while read (a device another operation holds is not read, and says
    who holds it), masked, recorded on Activity › Reads as yours. The devices at one step of the
    trace are read together; each device is read once per trace.
 3. `follow`: the answer names the route the device uses and its next hops. Each next hop's
    address is looked up in committed intent, as the topology reader stores it, to find the
    device that holds it; that device is read next. Equal-cost next hops each start a branch.
-   An address two devices hold is not attributed to either.
+   An address two devices hold is not attributed to either. IPv6 forwarding names link-local
+   next hops, which no intent holds: such a hop's device is the one other device intent puts
+   on the egress interface's prefix, and on a prefix several share, the OSPFv3 neighbour the
+   device hears there with that address, by its router id (the device is asked `show ospfv3
+   neighbor detail` once, recorded with the trace). When that cannot say (a vIOS-L2 switch has
+   no such read), the branch stops there, naming the devices, never guessing one.
 4. `stop`: a branch ends, saying why, when the destination is reached (the device holds the
    address, or has it attached), when a device has no route or discards it, when a device
    cannot be read (what follows is not known, never guessed), at a forwarding loop, when the
@@ -36,7 +43,7 @@ and that answer decides which device is asked next. It changes nothing on any de
 
 Layer 2. Between two routed hops the map draws the cabling's path through switches, dashed, and
 the card says "layer 2, not read": which switches a frame crosses is the switches' forwarding,
-which the trace does not ask. A trace reads IPv4 forwarding only.
+which the trace does not ask.
 
 ## Why a branch can drop while traffic still flows
 

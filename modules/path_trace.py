@@ -1,10 +1,13 @@
 """Topology's Path… (board D, signed off 2026-10-12; C693, C694): the path packets take from one
 device to an address, read hop by hop from each device's own forwarding table.
 
-Each routed hop is asked `show ip cef <destination>` through the reads engine (allowlisted, the
-device held while read, masked, recorded on History › Reads); its answer names the next hops,
-and the device holding each next hop's address (committed intent, as the topology reader
-stores it) is read next. Equal-cost next hops branch. A trace stops, and says why, at the
+Each routed hop is asked `show ip cef <destination>` (`show ipv6 cef` for an IPv6 one, C2415)
+through the reads engine (allowlisted, the device held while read, masked, recorded on History ›
+Reads); its answer names the next hops, and the device holding each next hop's address
+(committed intent, as the topology reader stores it) is read next. An IPv6 link-local next hop
+is named by the diagnosis's own resolver (`diagnose_reach.resolver`: the one other device on
+the egress prefix, or on a shared one the OSPFv3 neighbour holding it, C2742). Equal-cost next
+hops branch. A trace stops, and says why, at the
 destination, a device with no route, a hop it cannot read (never guessed past), a loop, a next
 hop no device of the network holds (where the network's knowledge ends), or its bounds.
 
@@ -28,8 +31,11 @@ log = logging.getLogger(__name__)
 MAX_BRANCHES = 8
 MAX_HOPS = 16
 
-#: The one command a trace sends, the destination its only field (one IPv4 address).
+#: The command a trace sends each hop, by the destination's family, the destination its only
+#: field (one address). An IPv6 trace may also ask a device its OSPFv3 neighbours, once, to
+#: name a link-local next hop (`diagnose.TEMPLATES["ospfv3_neighbor_detail"]`).
 COMMAND = "show ip cef {dest}"
+COMMAND6 = "show ipv6 cef {dest}"
 
 #: Traces kept per network, newest first; older records are removed as a new one is written.
 KEEP = 50
@@ -191,27 +197,35 @@ def _short(iface: str) -> str:
 
 # ---------------------------------------------------------------------------- the network
 
-def owners(nodes: dict, bgp: list = ()) -> dict:
-    """``{IPv4 address: device}`` from the stored topology: each device's intent addresses, and
-    an outside peer's peering address from the BGP layer. An address two devices hold (a lab
-    tool's shared management address) names neither: a next hop there is not attributed."""
+def _family(addr: str) -> int:
+    try:
+        return ipaddress.ip_address(str(addr)).version
+    except ValueError:
+        return 0
+
+
+def owners(nodes: dict, bgp: list = (), family: int = 4) -> dict:
+    """``{address: device}`` of *family* from the stored topology: each device's intent
+    addresses, and an outside peer's peering address from the BGP layer, each in its canonical
+    form. An address two devices hold (a lab tool's shared management address) names neither:
+    a next hop there is not attributed."""
     seen = {}
     for name, n in (nodes or {}).items():
         for _iface, addr in n.get("addresses") or []:
-            if ":" in str(addr):
-                continue
-            seen.setdefault(str(addr), set()).add(name)
+            if _family(addr) == family:
+                seen.setdefault(str(ipaddress.ip_address(addr)), set()).add(name)
     for l in bgp or []:
         ext, addr = l.get("external"), str(l.get("address") or "")
-        if ext and addr and ":" not in addr:
-            seen.setdefault(addr, set()).add(ext)
+        if ext and addr and _family(addr) == family:
+            seen.setdefault(str(ipaddress.ip_address(addr)), set()).add(ext)
     return {a: next(iter(s)) for a, s in seen.items() if len(s) == 1}
 
 
 def destinations(nodes: dict, bgp: list = ()) -> list:
-    """What To offers: each outside peer's peering addresses (``r5 (outside, AS 65002):
-    198.51.100.1, r3's peering``), then each routing device's loopback. ``[{value, words,
-    device}]``; IPv4 only, as the trace reads `show ip cef`."""
+    """What To offers: each outside peer's IPv4 peering addresses (``r5 (outside, AS 65002):
+    198.51.100.1, r3's peering``), then each routing device's loopback, its IPv4 one and then
+    its IPv6 one (C2415: an IPv6 To is traced with `show ipv6 cef`). ``[{value, words,
+    device}]``."""
     out, taken = [], set()
     for l in sorted(bgp or [], key=lambda l: (l.get("external") or "", str(l.get("address")))):
         ext, addr = l.get("external"), str(l.get("address") or "")
@@ -227,11 +241,13 @@ def destinations(nodes: dict, bgp: list = ()) -> list:
         n = nodes[name]
         if not n.get("managed") or not n.get("l3"):
             continue
-        lo = next((a for i, a in n.get("addresses") or []
-                   if str(i).lower().startswith("lo") and ":" not in str(a)), "")
-        if lo and lo not in taken:
-            taken.add(lo)
-            out.append({"value": lo, "device": name, "words": f"{name} (its loopback {lo})"})
+        for fam, said in ((4, "its loopback"), (6, "its IPv6 loopback")):
+            lo = next((str(ipaddress.ip_address(a)) for i, a in n.get("addresses") or []
+                       if str(i).lower().startswith("lo") and _family(a) == fam
+                       and not ipaddress.ip_address(a).is_link_local), "")
+            if lo and lo not in taken:
+                taken.add(lo)
+                out.append({"value": lo, "device": name, "words": f"{name} ({said} {lo})"})
     return out
 
 
@@ -476,22 +492,63 @@ def refusal(source: str, dest: str, sources_: list) -> str:
         addr = ipaddress.ip_address(dest)
     except ValueError:
         return f"To is {dest!r}, which is not an address"
-    if addr.version != 4:
-        return f"To is {dest}, an IPv6 address; the trace reads IPv4 forwarding only"
+    if addr.is_link_local:
+        return (f"To is {dest}, a link-local address: it names a neighbour on one segment, "
+                "not a destination a path is followed to")
     return ""
 
 
+def _resolver(list_name: str, ask, intents: dict = None):
+    """An IPv6 trace's name for a link-local next hop: the diagnosis's own resolver
+    (`diagnose_reach.resolver`, one code path for both) over the network's committed intent,
+    asking a device its OSPFv3 neighbours through *ask* (the trace's own reads, recorded with
+    it) when its segment is shared. Intent that cannot be read names no link-local next hop,
+    and the branch says so."""
+    from modules.heal import diagnose as D
+    from modules.heal import diagnose_parse as P
+    from modules.heal.diagnose_reach import resolver
+    from modules.neighbours import _all_lines
+
+    if intents is None:
+        from modules.neighbours import committed_intents
+        from modules.nsot import listref
+        try:
+            intents, why = committed_intents(listref.resolve(list_name).repo_dir)
+        except Exception as exc:                      # noqa: BLE001 (said on the branch)
+            intents, why = {}, f"{type(exc).__name__}: {exc}"
+        if why:
+            log.warning("path trace: %s's committed intent: %s", list_name, why)
+    lines = _all_lines(intents or {})
+
+    def neighbours(dev: str) -> tuple:
+        try:
+            cmd = D.render("ospfv3_neighbor_detail",
+                           D.dialect_of((lines.get(dev) or {}).get("platform"), dev))
+        except D.Refused as exc:
+            return None, str(exc)
+        r = (ask([dev], cmd) or {}).get(dev) or {}
+        if not r.get("ok"):
+            return None, f"`{cmd}` on {dev}: {r.get('why') or 'not read'}"
+        got = P.parse("ospfv3_neighbor_detail", r.get("answer", ""))
+        if got["state"] != P.PARSED:
+            return None, f"`{cmd}` on {dev}: {got['why']}"
+        return got["facts"]["neighbours"], ""
+    return resolver(lines, neighbours)
+
+
 def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *,
-          nodes: dict, bgp: list, run_reads=None) -> dict:
+          nodes: dict, bgp: list, run_reads=None, intents: dict = None) -> dict:
     """Refuse now (``{"refused": why}``, nothing asked), or start the trace as a job:
-    ``{"trace": id, "job": id}``. *run_reads* (tests) replaces the reads engine."""
+    ``{"trace": id, "job": id}``. *run_reads* (tests) replaces the reads engine; *intents*
+    (tests) the network's committed intent, read in the job for an IPv6 trace."""
     from modules.nsot import capture_job
 
     why = refusal(source, dest, sources(nodes))
     if why:
         return {"refused": why}
-    dest = str(ipaddress.IPv4Address(dest))
-    owner_of = owners(nodes, bgp)
+    family = ipaddress.ip_address(dest).version
+    dest = str(ipaddress.ip_address(dest))
+    owner_of = owners(nodes, bgp, family)
     managed = {n for n, v in nodes.items() if v.get("managed")}
     trace_id = uuid.uuid4().hex
     record = {"id": trace_id, "list": list_name, "actor": actor, "source": source,
@@ -500,36 +557,41 @@ def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *
               "read": [], "runs": [], "branches": [], "delivered": 0, "error": ""}
     _write(list_name, record)
     _prune(list_name)
-    command = COMMAND.format(dest=dest)
+    command = (COMMAND6 if family == 6 else COMMAND).format(dest=dest)
+
+    def ask(devices, cmd):
+        if run_reads is not None:
+            return run_reads(devices, cmd)
+        from modules.nsot import reads
+        try:
+            rec = reads.run(list_name, devices, [cmd], actor,
+                            purpose=f"Path: {source} to {dest}")
+        except reads.Refused as exc:
+            return {d: {"ok": False, "why": str(exc)} for d in devices}
+        record["runs"].append(rec["id"])
+        got = {}
+        for d in devices:
+            r = rec["results"].get(d) or {}
+            a = reads.answer_of(rec, d, cmd) or {}
+            got[d] = ({"ok": True, "answer": a.get("answer", "")}
+                      if a.get("state") == reads.ANSWERED else
+                      {"ok": False, "why": a.get("why") or r.get("why") or r.get("state")
+                       or "not read"})
+        return got
 
     def read(devices):
         record["reading"] = list(devices)
         _write(list_name, record)
         _announce()
-        if run_reads is not None:
-            got = run_reads(devices, command)
-        else:
-            from modules.nsot import reads
-            try:
-                rec = reads.run(list_name, devices, [command], actor,
-                                purpose=f"Path: {source} to {dest}")
-            except reads.Refused as exc:
-                return {d: {"ok": False, "why": str(exc)} for d in devices}
-            record["runs"].append(rec["id"])
-            got = {}
-            for d in devices:
-                r = rec["results"].get(d) or {}
-                a = reads.answer_of(rec, d, command) or {}
-                got[d] = ({"ok": True, "answer": a.get("answer", "")}
-                          if a.get("state") == reads.ANSWERED else
-                          {"ok": False, "why": a.get("why") or r.get("why") or r.get("state")
-                           or "not read"})
+        got = ask(devices, command)
         record["read"] = record["read"] + list(devices)
         return got
 
     def work(_job_id):
         try:
-            got = trace(source, dest, owner_of, read, managed)
+            resolve = _resolver(list_name, ask, intents) if family == 6 else None
+            got = trace(source, dest, owner_of, read, managed, family=family,
+                        resolve=resolve)
             record.update(branches=got["branches"], delivered=got["delivered"],
                           state="done")
         except Exception as exc:                      # noqa: BLE001 (the trace's own failure)
