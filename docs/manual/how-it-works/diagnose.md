@@ -84,7 +84,11 @@ first. Nothing is read until you press **Run the diagnosis**.
    Authentication and passive are not read from the device yet (no capture holds either). Each
    end pings the other's address from its port: no reply at all is a strong finding, some lost
    a circumstantial one, and where intent sets an MTU, a ping of that size with don't-fragment
-   set that gets no reply while the small ones do says something on the link carries less. On a
+   set that gets no reply while the small ones do says something on the link carries less. A
+   BGP session not Established with no configuration cause is complete only once the ping of
+   the peer answered (one that received nothing rules it out: the peer is unreachable) and
+   `show ip bgp neighbors <peer>` was read, whose state and last reset it cites; only a
+   complete one can choose a session clear ([The BGP session clear](heal#clear)). On a
    link whose ends hold only IPv6, the subnet check compares intent's address with the global addresses `show ipv6
    interface` lists and asks that the ends share a prefix; its access-list check is not made
    there, and says so, as no capture binds an IPv6 access list yet.

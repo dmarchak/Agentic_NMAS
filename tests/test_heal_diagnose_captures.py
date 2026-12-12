@@ -186,6 +186,25 @@ class TestTheOspfInterface:
         assert p("ospf_interface", "")["state"] == "unreadable"
 
 
+class TestTheBgpNeighbour:
+    """C2414: `show ip bgp neighbors <peer>` and the ping of the peer, an IOS-XE router's eBGP
+    session, Established (captured 2026-12-12)."""
+
+    def test_the_session_as_the_device_prints_it(self):
+        assert facts("bgp_neighbor", "r4__show_ip_bgp_neighbors_198.51.100.3.txt") == {
+            "address": "198.51.100.3", "remote_as": "65002", "state": "Established",
+            "since": "2w1d", "hold": 180, "keepalive": 60, "established": 1, "dropped": 0,
+            "last_reset": "never", "local": "198.51.100.2", "received": 3}
+
+    def test_the_peer_s_ping(self):
+        f = facts("bgp_ping", "r4__ping_198.51.100.3_repeat_5_timeout_2.txt")
+        assert (f["sent"], f["received"], f["all"]) == (5, 5, True)
+
+    def test_an_answer_that_is_not_a_neighbour_is_unreadable(self):
+        from modules.heal.diagnose_parse import parse as p
+        assert p("bgp_neighbor", "")["state"] == "unreadable"
+
+
 class TestTheIpv6Reads:
     def test_ipv6_interface_on_both_platforms(self):
         f = facts("ipv6_interface", "r2__show_ipv6_interface_GigabitEthernet2.txt",

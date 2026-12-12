@@ -123,6 +123,8 @@ as `192.0.2.0, wildcard bits 0.0.0.255`. Nothing else is edited.
 | s1__show_ipv6_neighbors_GigabitEthernet0_2.txt | s1 | `show ipv6 neighbors GigabitEthernet0/2` | 2026-11-07T20:36Z | 20261107T203619928412Z-2a4f824f |
 | s1__show_ipv6_ospf_interface_GigabitEthernet0_2.txt | s1 | `show ipv6 ospf interface GigabitEthernet0/2` | 2026-11-07T20:37Z | 20261107T203702978918Z-7e1d5ddf |
 | s1__show_ipv6_ospf_neighbor_detail.txt | s1 | `show ipv6 ospf neighbor detail` (refused: vIOS-L2 has no such read; C2742) | 2026-12-12T20:17Z | 20261212T201718498795Z-e77dcbad |
+| r4__show_ip_bgp_neighbors_198.51.100.3.txt | r4 | `show ip bgp neighbors 198.51.100.3` (its eBGP session, Established; C2414) | 2026-12-12T23:01Z | 20261212T230128178264Z-ed9b3be3 |
+| r4__ping_198.51.100.3_repeat_5_timeout_2.txt | r4 | `ping 198.51.100.3 repeat 5 timeout 2` (the BGP peer's ping; C2414) | 2026-12-12T23:01Z | 20261212T230128178264Z-ed9b3be3 |
 | s1__show_ipv6_route_2001_DB8_1_14.txt | s1 | `show ipv6 route 2001:DB8:1::14` | 2026-11-07T20:33Z | 20261107T203319786668Z-04d7d535 |
 | s1__show_ipv6_route_default_prefix.txt | s1 | `show ipv6 route ::/0` | 2026-11-07T20:37Z | 20261107T203702978918Z-7e1d5ddf |
 | s1__show_mac_address_table_address_0c00.6f31.800a.txt | s1 | `show mac address-table address 0c00.6f31.800a` | 2026-11-07T20:36Z | 20261107T203619928412Z-2a4f824f |

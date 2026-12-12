@@ -30,9 +30,10 @@ import re
 #: traceroute, a hop's route and an access list's entries, and `show ipv6 interface`; the
 #: adjacency runbook's `show ip ospf interface` and `show ipv6 ospf interface` left it with C2414's
 #: OSPF compare (`ospf_interface`), and its link and df-bit pings with the link rule (`ping`, the
-#: reach runbook's parser, on the captures of both). `show ip bgp neighbors` and the BGP ping
-#: have no capture in the suite.
-NOT_CAPTURED = frozenset({"bgp_neighbor", "bgp_ping"})
+#: reach runbook's parser, on the captures of both), and `show ip bgp neighbors` and the BGP ping
+#: with their captures on an IOS-XE router's eBGP session (2026-12-12). None is left; the set
+#: stays, so a read added before its capture is said "not interpreted", never guessed at.
+NOT_CAPTURED = frozenset()
 NOT_CAPTURED_WORDS = ("read, and not yet interpreted: its parser waits for a real capture of "
                       "this read")
 PARSED, UNSUPPORTED, NOT_PARSED, UNREADABLE = "parsed", "unsupported", "not_parsed", "unreadable"
@@ -305,6 +306,43 @@ def ospf_interface(text: str, interface: str = "") -> dict:
     return _out(PARSED, dict(_state(head), enabled=True, area=a.group("area") if a else None,
                              network=n.group("network") if n else None, cost=_int(n, "cost"),
                              hello=_int(t, "hello"), dead=_int(t, "dead")))
+
+
+#: `show ip bgp neighbors <peer>` (captured on an IOS-XE router's eBGP session, Established,
+#: tests/fixtures/diagnose/: "BGP neighbor is 198.51.100.3,  remote AS 65002, external link",
+#: "BGP state = Established, up for 2w1d", "hold time is 180, keepalive interval is 60 seconds",
+#: "Connections established 1; dropped 0", "Last reset never", "Local host: 198.51.100.2").
+_BGP_PEER = re.compile(r"^BGP neighbor is (?P<address>[^,\s]+),\s+remote AS (?P<asn>\d+)",
+                       re.MULTILINE)
+_BGP_STATE = re.compile(r"^\s*BGP state = (?P<state>[A-Za-z]+)(?:, (?:up|down) for "
+                        r"(?P<since>\S+))?", re.MULTILINE)
+_BGP_TIMERS = re.compile(r"hold time is (?P<hold>\d+), keepalive interval is (?P<ka>\d+)")
+_BGP_CONNS = re.compile(r"^\s*Connections established (?P<up>\d+); dropped (?P<down>\d+)",
+                        re.MULTILINE)
+_BGP_RESET = re.compile(r"^\s*Last reset (?P<reset>.+?)\s*$", re.MULTILINE)
+_BGP_LOCAL = re.compile(r"^Local host: (?P<local>[^,\s]+), Local port", re.MULTILINE)
+_BGP_PREFIXES = re.compile(r"^\s*Prefixes Current:\s+(?P<sent>\d+)\s+(?P<rcvd>\d+)", re.MULTILINE)
+
+
+def bgp_neighbor(text: str, interface: str = "") -> dict:
+    """`show ip bgp neighbors <peer>`: ``{address, remote_as, state, since, hold, keepalive,
+    established, dropped, last_reset, local, received}``, each as printed (*last_reset* is
+    "never" or the device's own words); a field the answer does not print is ``None``. No
+    `BGP neighbor is` line is unreadable, never read as a quiet session."""
+    p = _BGP_PEER.search(text or "")
+    if not p:
+        return _out(UNREADABLE, why="no `BGP neighbor is` line in the answer")
+    s, t = _BGP_STATE.search(text), _BGP_TIMERS.search(text)
+    c, r = _BGP_CONNS.search(text), _BGP_RESET.search(text)
+    loc, pre = _BGP_LOCAL.search(text), _BGP_PREFIXES.search(text)
+    return _out(PARSED, {"address": _canon(p.group("address")), "remote_as": p.group("asn"),
+                         "state": s.group("state") if s else None,
+                         "since": (s.group("since") if s else None) or None,
+                         "hold": _int(t, "hold"), "keepalive": _int(t, "ka"),
+                         "established": _int(c, "up"), "dropped": _int(c, "down"),
+                         "last_reset": r.group("reset") if r else None,
+                         "local": _canon(loc.group("local")) if loc else None,
+                         "received": _int(pre, "rcvd")})
 
 
 #: A ping's summary, both platforms and both families (captures: replies, timeouts and error
@@ -643,7 +681,8 @@ PARSERS = {"interfaces": interfaces, "ip_interface": ip_interface, "cdp": cdp, "
            "ospfv3_neighbor_detail": ospfv3_neighbor_detail,
            "ospf_interface": ospf_interface, "ospfv3_interface": ospf_interface,
            "bgp_summary": peers_from_summary, "arp": arp, "ipv6_interface": ipv6_interface,
-           "reach_ping": ping, "link_ping": ping, "df_ping": ping, "route": route, "traceroute": traceroute, "acl_counters": access_list,
+           "reach_ping": ping, "link_ping": ping, "df_ping": ping, "bgp_ping": ping,
+           "bgp_neighbor": bgp_neighbor, "route": route, "traceroute": traceroute, "acl_counters": access_list,
            "nd": nd, "mac": mac_table, "stp": stp, "telemetry_brief": telemetry_brief,
            "telemetry_receiver": telemetry_receiver,
            "telemetry_connection": telemetry_connection}

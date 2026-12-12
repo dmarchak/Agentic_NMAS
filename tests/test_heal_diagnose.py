@@ -259,15 +259,16 @@ class TestTheParsers:
         got = parse("ospfv3_neighbor", capture("s1__show_ospfv3_neighbor.txt"))
         assert got["state"] == "unsupported" and "no such read" in got["why"]
 
-    def test_a_read_with_no_capture_is_said_not_interpreted(self):
-        from modules.heal.diagnose_parse import NOT_CAPTURED, parse
+    def test_a_read_with_no_capture_is_said_not_interpreted(self, monkeypatch):
+        from modules.heal import diagnose_parse as P
         # H18's captures took the reach runbook's four reads and `show ipv6 interface` out
-        # (tests/test_heal_diagnose_captures.py parses each on its capture).
-        # C2414 took `show ip ospf interface`, `show ipv6 ospf interface` and the link pings out.
-        assert NOT_CAPTURED == {"bgp_neighbor", "bgp_ping"}
-        for kind in NOT_CAPTURED:
-            got = parse(kind, "anything at all")
-            assert got["state"] == "not_parsed" and "waits for a real capture" in got["why"]
+        # (tests/test_heal_diagnose_captures.py parses each on its capture); C2414 took the
+        # adjacency runbook's last ones out (OSPF's interface reads, the link pings, BGP's
+        # neighbour read and ping). The set stays for a read added before its capture.
+        assert P.NOT_CAPTURED == frozenset()
+        monkeypatch.setattr(P, "NOT_CAPTURED", frozenset({"bgp_ping"}))
+        got = P.parse("bgp_ping", "anything at all")
+        assert got["state"] == "not_parsed" and "waits for a real capture" in got["why"]
 
     def test_a_dialect_keyed_read_without_its_dialect_is_refused(self):
         """C452: `show ip arp` is read by the platform pack's pattern for the device's own
@@ -868,8 +869,35 @@ class TestEachRule:
                           target={"device": "r3", "peer": "198.51.100.1"})
         hit = next(h for h in got["hypotheses"] if h["rule"] == "bgp_not_established")
         assert hit["strength"] == "strong" and "is Active" in hit["claim"]
-        assert any("ping 198.51.100.1" in w and "waits for a real capture" in w
-                   for w in hit["incomplete"])
+        # Neither read answered anything the parsers can read, so each is named as lacking.
+        assert [w.split("` on ")[0] for w in hit["incomplete"]] == [
+            "`ping 198.51.100.1 repeat 5 timeout 2", "`show ip bgp neighbors 198.51.100.1"]
+
+    def test_bgp_not_established_on_real_reads_is_complete_and_chooses_the_hard_clear(
+            self, world):
+        """C2414: r4's real `show ip bgp neighbors` and ping of its eBGP peer
+        (tests/fixtures/diagnose/), the session's state written Active in the neighbour read
+        and r3's real summary row; the ping answers, so the finding is complete and cites the
+        neighbour's own state and last reset, and its hard clear is chosen (H21)."""
+        from modules.heal import diagnose as D
+        row = ("198.51.100.3    4        65002       0       0        1    0    0 never    "
+               "Active")
+        nbr = (_DG / "r4__show_ip_bgp_neighbors_198.51.100.3.txt").read_text(
+            encoding="utf-8").replace("BGP state = Established, up for 2w1d",
+                                      "BGP state = Active")
+        answers = {("r4", "show ip bgp summary"): self.BGP.replace(self.ROW, row),
+                   ("r4", "show ip bgp neighbors 198.51.100.3"): nbr,
+                   ("r4", "ping 198.51.100.3 repeat 5 timeout 2"):
+                       (_DG / "r4__ping_198.51.100.3_repeat_5_timeout_2.txt").read_text(
+                           encoding="utf-8")}
+        got, f = diagnose(answers, target={"device": "r4", "peer": "198.51.100.3"})
+        assert ("r4", "show ip bgp neighbors 198.51.100.3") in f.sent
+        hit = got["hypotheses"][0]
+        assert (hit["rule"], hit["incomplete"]) == ("bgp_not_established", []), hit
+        assert {"read": hit["evidence"][1]["read"],
+                "line": "BGP state = Active; Last reset never", "intent": ""} == \
+            hit["evidence"][1]
+        assert D.action_for(got)["kind"] == "session_clear"
 
     @pytest.mark.parametrize("interpreted, left", [
         ({"bgp_ping", "bgp_neighbor"}, []), ({"bgp_ping"}, ["`show ip bgp neighbors"]),

@@ -1625,11 +1625,16 @@ def _r_bgp_not_established(rule, ctx):
         if ping is not None and not int(ping.get("received") or 0):
             unreachable.append(f"{e['host']}'s ping to {peer['address']} received nothing")
             continue
+        # The neighbour's own read (C2414): its state and last reset, as the device words them.
+        n = ctx.facts(e, "bgp_neighbor", 2) or {}
         hits.append(finding(rule, f"{e['host']}'s BGP session to {peer['address']} is "
                             f"{row['state']}, with no configuration cause in what Mercury reads",
                             [ev(ctx.ref_of(e, "bgp_summary", 2),
                                 f"{peer['address']} {row['state']}",
-                                f"remote-as {peer['remote_as']}")],
+                                f"remote-as {peer['remote_as']}")]
+                            + ([ev(ctx.ref_of(e, "bgp_neighbor", 2),
+                                   f"BGP state = {n.get('state')}; Last reset "
+                                   f"{n.get('last_reset')}")] if n else []),
                             # C2696: only a read with no facts leaves it incomplete; one
                             # that answered and was interpreted is evidence, never missing.
                             incomplete=[ctx.missing(e, k, 2) for k in ("bgp_ping", "bgp_neighbor")
