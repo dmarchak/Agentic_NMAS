@@ -53,8 +53,9 @@ family), ``% Unknown command or computer name`` (`console_profiles.REFUSAL_EXAMP
 an answer is PASS only when its first line after the echo is one of them; a configuration
 prompt, a ``[confirm]``, a listing or any other text is FAIL; nothing, or another ``%`` line, is
 UNREADABLE (allowing by resemblance is not safe). For a, a refusal shape, or any line naming an
-authorisation failure, is FAIL (refusing by resemblance is safe); ``% BGP not active``, whole
-and alone, is ANSWERED (`NOT_RUNNING`: the read was accepted, the protocol is not running);
+authorisation failure, is FAIL (refusing by resemblance is safe); ``% BGP not active`` and
+``%OSPF: OSPF not enabled on <interface>``, each whole and alone, are ANSWERED (`NOT_RUNNING`:
+the read was accepted, the protocol is not running);
 another device error is UNREADABLE; an answer with neither is ANSWERED.
 
 **When the account misses a read, the record says which**, and the next proposal is ``privilege
@@ -65,8 +66,8 @@ new-model``, an AAA change with lockout risk on every device) and never privileg
 **A read the account is refused is compared with the deploy account before it counts** (C4518,
 `compare_refused`): inside the same hold, after the read-only session is closed, that read alone
 is asked again as the device's own credential, enabled as Mercury's reads are. Refused there too
-(a switch refused five of the AI's forms for every account, 2026-12-12), it is the device's gap, never
-the account's: `EVERY_ACCOUNT`, no part of the verdict and no proposal, listed under the
+(a switch refused five of the AI's forms for every account, 2026-12-12), it is the device's
+gap, never the account's: `EVERY_ACCOUNT`, no part of the verdict and no proposal, listed under the
 verdict's ``device_refuses``. Answered there, it stays FAIL, the comparison named; a deploy
 session or read that fails leaves it FAIL, said not compared. The plan declares the comparison
 (`COMPARED`, in its hash) and the preview says it.
@@ -139,7 +140,11 @@ AUTH_WORDS = re.compile(r"(?i)\bauthori[sz]ation failed\b")
 #: code prints it, after the parser took the command at the account's privilege (measured on an
 #: IOS-XE router running no BGP, 2026-11-13: both BGP summary reads, as the read-only account
 #: at privilege 1). One exact line, never a resemblance; any other ``%`` line stays UNREADABLE.
-NOT_RUNNING = re.compile(r"% BGP not active\Z")
+#: IOS's OSPF on an interface it does not run on (C4525: a switch, its loopback, 2026-12-12, as
+#: the read-only account; captured in tests/fixtures/diagnose/, as the deploy account) is the
+#: same kind of answer, the interface's name its one variable part.
+NOT_RUNNING = re.compile(r"% BGP not active\Z"
+                         r"|%OSPF: OSPF not enabled on [A-Za-z][A-Za-z-]*[0-9][0-9/.:]*\Z")
 #: A prompt line: a name, an optional mode in brackets, then ``#`` or ``>``.
 PROMPT = re.compile(r"[A-Za-z0-9_.:/-]{1,64}(\([A-Za-z0-9_-]{1,32}\))?[#>]")
 CONFIG_PROMPT = re.compile(r"\(config[A-Za-z0-9_-]{0,24}\)#\s*$")

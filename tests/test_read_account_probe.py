@@ -499,6 +499,26 @@ class TestTheRun:
                                 "answer": answer})
             assert got["result"] != "PASS", (answer, got)
 
+    def test_ospf_not_enabled_on_the_interface_is_an_answer(self):
+        """C4525: a switch running no OSPF on its loopback answered both OSPF interface reads
+        `%OSPF: OSPF not enabled on Loopback0` as the read-only account (2026-12-12), and the
+        probe called it UNREADABLE; the line as captured as the deploy account
+        (tests/fixtures/diagnose/), whole and alone, is an answer."""
+        line = _fix("diagnose", "s1__show_ip_ospf_interface_GigabitEthernet0_2.txt").strip()
+        assert line == "%OSPF: OSPF not enabled on GigabitEthernet0/2"
+        for answer, command in ((line, "show ip ospf interface GigabitEthernet0/2"),
+                                (line.replace("GigabitEthernet0/2", "Loopback0"),
+                                 "show ip ospf neighbor Loopback0 detail")):
+            got = P.judge_read({"state": "answered", "command": command, "answer": answer})
+            assert got["result"] == "PASS" and "not running" in got["why"], (answer, got)
+        # Only that line, alone, naming an interface: anything else stays UNREADABLE.
+        for answer in (f"{line}\n% Invalid input detected at '^' marker.", f"{line} here",
+                       "%OSPF: OSPF not enabled on", "%OSPF: OSPF not enabled on 0/2",
+                       "%OSPF: OSPF not running"):
+            got = P.judge_read({"state": "answered", "command": "show ip ospf interface",
+                                "answer": answer})
+            assert got["result"] != "PASS", (answer, got)
+
     def test_a_refused_read_fails_and_proposes_privilege_exec_lines_never_a_parser_view(
             self, lab):
         """The operator, 2026-11-13: "NOT a parser view (it needs aaa new-model, an AAA change

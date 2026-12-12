@@ -38,7 +38,8 @@ the preview in place; **Cancel** closes it with nothing changed.
    and this refuses any other meanwhile; it is never queued.
 4. `reads`. Signed in AS the read-only account, never escalating,
    each AI read is sent as the AI would send it, judged by the AI's own check. An answer is
-   ANSWERED; the device's own refusal is FAIL; `% BGP not active` is an answer. A read the
+   ANSWERED; the device's own refusal is FAIL; `% BGP not active` and `%OSPF: OSPF not enabled on
+   <interface>`, each alone, are answers (the protocol is not running there). A read the
    account is refused is then asked again, that read alone and still inside the hold, as the
    device's own deploy credential: refused there too, it is **refused for every account**, the
    device's gap and not the account's, so it fails nothing and is proposed nothing; answered
