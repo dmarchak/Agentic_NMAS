@@ -1,6 +1,50 @@
-# Handoff: Update offered again, the register reviewed, findings worked (2026-12-11, 09:30 UTC)
+# Handoff: findings worked, ACL rollback and removal shapes measured on devices (2026-12-12, 09:30 UTC)
 
-## The session of 2026-12-10 16:42 UTC to 2026-12-11 09:30 UTC: read this first
+## The session of 2026-12-11 17:25 UTC to 2026-12-12 09:30 UTC: read this first
+
+- **CRITICAL, read on the host at 07:48 UTC:** none, on any network. Default holds 19
+  warnings: 15 rows for open self-healing incidents of 2026-11-08 (r2, r3, r4, r8; registered
+  as C4519: what reopened them is unmeasured, one of them was drawn at the session's start),
+  three recurrence rows (r2's "changed outside Mercury, 10 times" is Mercury's own removal
+  probe, C4520; s1 9 times and s2 29 times, alerts not classified), and AI troubleshooting at
+  598% of its estimate.
+- **Scheduled failures:** only mutation-nightly #124, already C4481; no new row.
+- **Findings worked (your ask: "keep working through open findings"):** 1808 open at the
+  start, 1785 now (A 5, B 324, UNKNOWN 153, C 1303). Every product commit was gated (14
+  steps, full scope), pushed and deployed with SMOKE OK; the host runs 32e0e1c8 since 07:59
+  UTC and nothing waits to deploy. Details in the session's report.
+  - 7f0ba7a4: C1987, C1986 (the AI adapter retries a provider failure that processed nothing,
+    and says so on the call's record; the irreversible tier's hand check logged).
+  - b75330c0: C2194, C2244 (Revert intent puts back a removed list item or block; a shut
+    interface's RIP and RIPng losses are expected effects).
+  - 42f95481: C3046, C3831, C2869, C3586, C2954, C2754 fixed; C1557 measured.
+  - f734b23f: C1540, C1566, C1957, C3179, C4449 fixed; C2546 measured.
+  - 2cb809a7: the removal probe's second-group examples, for C4516's measurement.
+  - 32e0e1c8: C4516 (a rollback puts back the access group or IPv6 traffic filter a new one
+    replaced: measured on r2 and s1, the second replaces the first), C2870 (the three ACL
+    removal shapes measured exact on both platforms, so W7's ACL is now a Tier 2 proposal), and
+    C3026, C3641, C3518, C3517 measured on r2.
+  - The session's last commit (docs): C3858 (r7 reaches the collector by intent's static
+    default via r6: not a defect) and C3516 (privilege 1 misses nothing on IOS) measured,
+    C3642's level-1 reading, and the new rows C4518, C4519 and C4520.
+- **Device work this session, outside the backup window and never on s3:** the removal probe
+  on r2 and s1 (scratch lines, running config only, restored and compared, never saved), the
+  read-only account probe on s1 and r2 (reads; the commands it expects refused are answered
+  at once), and read-only captures on r2, s1 and r7.
+- **C2681 stays open, measured:** IOS refuses every address form of `show ipv6 neighbors`. The
+  fix needs an interface operation in the AI read set, and three released schemas name the
+  operations (a new version of each), so it was held back.
+- **GitHub CI:** green through 2cb809a7 (#2598); #2599 (32e0e1c8) was running at 08:01 UTC,
+  so check it first, and then the last commit's run.
+- **Waiting on you (docs/handoff/OPERATOR.md):** unchanged from the last session (the history
+  read for C1458, C977, C2916; the guard changes C3006 and C2516), and the Update button's
+  first full press. The self-healing incidents of C4519 ("r3: EEM applet removed" and 14 more)
+  are yours to open and decide.
+- **Uncommitted, by design:** scripts/nmas-gate, tests/test_nmas_gate.py, scripts/nmas-worktree
+  and docs/TESTING.md's test_nmas_gate.py row (C3006), scripts/nmas-local-ci and
+  tests/test_local_ci.py (C2516): protected guards, waiting on your words.
+
+## The session of 2026-12-10 16:42 UTC to 2026-12-11 09:30 UTC
 
 - **CRITICAL, read on the host at 09:00 UTC:** none, on any network. Default holds 3
   warnings and one of Mercury's own: AI troubleshooting at 405% of its estimate, s1 (10
