@@ -78,6 +78,13 @@ def _wait(job: str):
     return capture_job.get(job)
 
 
+def _page_of(job: str) -> str:
+    """The address *job* says reopens it (`capture_job.start`'s *page*), as In progress links
+    it."""
+    from modules.nsot import capture_job
+    return next(j["page"] for j in capture_job.card_jobs() if j["job"] == job)
+
+
 def _url(world, path=""):
     return f"/v2/onboard/console/{world.dev['id']}{path}"
 
@@ -260,7 +267,14 @@ class TestTheSurvey:
             in html and 'aria-busy="true"' in html
         run = re.search(r"run=([0-9]{8}T[0-9]{12}Z-[0-9a-f]{32})", html).group(1)
         job = re.search(r"job=([0-9a-f]{32})", html).group(1)
-        assert _wait(job)["state"] == "done"
+        got = _wait(job)
+        assert got["state"] == "done"
+        # C3082: its end in the card's words and level, and its run's own page reopening it,
+        # so In progress lists it under "Finished, not opened yet" until opened.
+        assert got["payload"] == {"run": run, "state": "ended", "level": "ok",
+                                  "words": "factory-blank"}
+        assert _page_of(job) == f"/v2/onboard/oob/run?list={LIST}&device=edge1&run={run}" \
+                                f"&job={job}"
         html = _text(client.get(_url(world, f"?list_name={LIST}&step=survey&run={run}"
                                             f"&job={job}&hostname=edge1&add=1")))
         assert "factory-blank" in html and "found at press_return" in html
@@ -670,7 +684,12 @@ class TestTheKickstart:
         assert r.status_code == 200, html
         run = re.search(r"run=([0-9]{8}T[0-9]{12}Z-[0-9a-f]{32})", html).group(1)
         job = re.search(r"job=([0-9a-f]{32})", html).group(1)
-        assert _wait(job)["state"] == "done"
+        got = _wait(job)
+        assert got["state"] == "done"
+        assert got["payload"] == {"run": run, "state": "ended", "level": "ok",
+                                  "words": "typed, verified"}
+        assert _page_of(job) == f"/v2/onboard/oob/run?list={LIST}&device=edge1&run={run}" \
+                                f"&job={job}"
         program = (b"\renable\rdir nvram:\r" + b"".join(f"{l}\r".encode() for l in lines)
                    + after_lines(lines))
         assert world.received(1) == program

@@ -73,6 +73,9 @@ log = logging.getLogger(__name__)
 
 KIND_SURVEY = "survey"
 KIND_KICKSTART = "kickstart"
+#: The one-decision out-of-band onboarding's record kind (`oob_onboard.KIND`), named here
+#: because its end is worded here with the survey's and the kick-start's (`run_end`).
+KIND_ONBOARD = "onboard"
 #: The operations' names on the device hold (`device_ops.OPERATION_WORDS` words them).
 OP_SURVEY = "console survey"
 OP_KICKSTART = "console kick-start"
@@ -587,6 +590,55 @@ def get_run(list_name: str, run_id: str):
             return json.load(fh)
     except FileNotFoundError:
         return None
+
+
+#: Each console run's end in words, by its kind and outcome, ONE home (C3082): the run's card
+#: (`_console_ztp.html`, `_oob_outcome.html`) and In progress's "Finished, not opened yet" row
+#: read them alike. A survey's end is what it found (factory-blank or not); a kick-start's and an
+#: out-of-band onboarding's, what was typed and what it left; anything else "stopped: <outcome>".
+END_WORDS = {
+    KIND_KICKSTART: {"done": "typed, verified", "unverified": "typed, not verified",
+                     "not_blank": "not blank: nothing typed",
+                     "refused_state": "found signed in: nothing typed",
+                     "unreachable": "console unreachable"},
+    KIND_ONBOARD: {"done": "onboarded, reachable: ready to Verify",
+                "not_blank": "not blank: nothing typed",
+                "signed_in": "found signed in: nothing typed",
+                "login": "asked for a login: nothing typed",
+                "not_answering": "copied, not reachable yet",
+                "busy": "held by another operation", "unreachable": "console unreachable",
+                "refused_line": "a line was refused: undone",
+                "read_back": "read-back differs: undone", "copy_failed": "copy failed: undone",
+                "create_failed": "Create failed: undone",
+                "unexpected": "stopped: unexpected prompt", "running": "running"},
+}
+#: The outcomes that end in a warning (a person looks, nothing is broken); "done" is ok, and
+#: every other outcome is danger.
+END_WARNS = {KIND_KICKSTART: ("not_blank", "refused_state", "unverified"),
+             KIND_ONBOARD: ("not_blank", "signed_in", "login", "not_answering", "busy",
+                            "running")}
+
+
+def run_end(rec: dict, kind: str = "") -> dict:
+    """``{"level": ok|warn|danger, "words"}``: *rec*'s end as its card draws it, by *kind*, else
+    its record's (`KIND_SURVEY`, `KIND_KICKSTART`, `KIND_ONBOARD`)."""
+    kind = kind or rec.get("kind") or ""
+    if kind == KIND_SURVEY:
+        blank = rec.get("blank")
+        return {"level": {True: "ok", False: "warn"}.get(blank, "danger"),
+                "words": {True: "factory-blank", False: "not factory-blank"}.get(
+                    blank, "blank unknown")}
+    outcome = rec.get("outcome") or ""
+    level = ("ok" if outcome == "done" else
+             "warn" if outcome in END_WARNS.get(kind, ()) else "danger")
+    return {"level": level,
+            "words": END_WORDS.get(kind, {}).get(outcome, f"stopped: {outcome}")}
+
+
+def job_end(rec: dict) -> dict:
+    """A console run's job payload (C3082): its run's id, and its end as its card words it, so
+    In progress lists it under "Finished, not opened yet" in those words and that level."""
+    return {"run": rec["id"], "state": "ended", **run_end(rec)}
 
 
 def runs(list_name: str, device_id=None, limit: int = 50) -> dict:

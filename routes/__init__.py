@@ -118,6 +118,13 @@ def register_blueprints(app) -> list:
         return settings_schema.describe(key)
     app.jinja_env.globals["setting_description"] = setting_description
 
+    # A console run's end in words and its level (C3082), one home, console_ztp.run_end: its
+    # card draws it, and In progress's "Finished, not opened yet" row reads the same.
+    def console_run_end(rec, kind=""):
+        from modules.nsot import console_ztp
+        return console_ztp.run_end(dict(rec or {}), kind)
+    app.jinja_env.globals["console_run_end"] = console_run_end
+
     # A timeline row that records something going wrong (history_sources.failed): its badge
     # red on the row, its hour red on Activity's bars (the UX fork's step 12b), one rule.
     def row_failed(kind, outcome, marks):

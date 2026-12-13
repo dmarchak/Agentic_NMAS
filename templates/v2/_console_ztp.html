@@ -18,13 +18,11 @@
 <span class="op-act"><button type="button" class="btn" data-op="onboard" hx-get="{{ url_for('console_ztp_v2.card_view', device_id=c.device_id, list_name=c.list_name, step=step, hostname=c.hostname, profile=c.profile, add='1' if c.add else '') }}" hx-target="#console-ztp-card" hx-swap="outerHTML">{{ words }}</button>{{ how('onboard', 'console-survey' if step == 'survey' else 'console-kick-start', compact=True, op='the ' ~ ('console survey' if step == 'survey' else 'console kick-start')) }}</span>
 {%- endmacro -%}
 {%- if c.state == 'result' -%}
-  {%- if survey -%}
-    {%- set level = {True: 'ok', False: 'warn'}.get(r.blank, 'danger') -%}
-    {%- set chip = {True: 'factory-blank', False: 'not factory-blank'}.get(r.blank, 'blank unknown') -%}
-  {%- else -%}
-    {%- set level = 'ok' if r.outcome == 'done' else ('warn' if r.outcome in ('not_blank', 'refused_state', 'unverified') else 'danger') -%}
-    {%- set chip = {'done': 'typed, verified', 'unverified': 'typed, not verified', 'not_blank': 'not blank: nothing typed', 'refused_state': 'found signed in: nothing typed', 'unreachable': 'console unreachable'}.get(r.outcome, 'stopped: ' ~ r.outcome) -%}
-  {%- endif -%}
+  {#- Its end in words and its level, one home (console_ztp.run_end, C3082): In progress's
+      "Finished, not opened yet" row reads the same. -#}
+  {%- set end = console_run_end(r, c.step) -%}
+  {%- set level = end.level -%}
+  {%- set chip = end.words -%}
 {%- endif %}
 <section class="op-card{% if c.state == 'result' %} op-{{ level }}{% elif c.state in ('failed', 'lost') %} op-warn{% endif %}" id="console-ztp-card" aria-labelledby="console-ztp-title"
   {%- if c.state == 'running' %} aria-busy="true" hx-get="{{ url_for('console_ztp_v2.card_view', device_id=c.device_id, list_name=c.list_name, step=c.step, run=c.run, job=c.job, hostname=c.hostname, add='1' if c.add else '') }}" hx-trigger="nmas:console_ztp from:body, nmas:device_progress from:body" hx-swap="outerHTML"{% endif %}>

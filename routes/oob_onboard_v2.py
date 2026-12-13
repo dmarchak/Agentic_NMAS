@@ -278,13 +278,13 @@ def confirm():
     device = pv["device"]
 
     def work(_job_id):
-        return {"run": O.run(list_name, fields, confirmed_hash=confirmed, actor=actor,
-                             actor_verified=verified, reason=reason, run_id=run_id,
-                             timings=O.DEFAULT_TIMINGS)["id"]}
+        return Z.job_end(O.run(list_name, fields, confirmed_hash=confirmed, actor=actor,
+                               actor_verified=verified, reason=reason, run_id=run_id,
+                               timings=O.DEFAULT_TIMINGS))
 
     job = capture_job.start(list_name, f"out-of-band onboarding of {device}", actor, work,
                             kind="console onboard", announce_keys=Z.ANNOUNCE_KEYS,
-                            announcer=Z.ANNOUNCER)
+                            announcer=Z.ANNOUNCER, page=run_page_of(list_name, device, run_id))
     log.info("oob onboard of %s in %s started by %s: job %s, run %s", device, list_name,
              actor, job, run_id)
     return _draw(_blank(list_name, device, state="running", run=run_id, job=job, add=add,
@@ -293,24 +293,46 @@ def confirm():
 
 # ── a run's own page ───────────────────────────────────────────────────────────────────────
 
+def run_page_of(list_name: str, device: str, run_id: str) -> str:
+    """The address that reopens one console run (`run_page`), its finished job's ``{job}``
+    standing for the job's id (`capture_job.start`'s *page*): every console run's job names
+    it, so its end is listed under "Finished, not opened yet" until opened (C3082)."""
+    from flask import url_for
+
+    return url_for("oob_onboard_v2.run_page", list=list_name, device=device,
+                   run=run_id) + "&job={job}"
+
+
 @bp.route("/run", methods=["GET"])
 def run_page():
-    """A device's newest console run, on a page of its own (the In progress list opens it by
-    the device's name): its card, live while it runs. Reads the run records; contacts
-    nothing."""
+    """A device's console run, on a page of its own: the run ``run`` names (a finished run's
+    row under In progress, C3082), else the device's newest (the running row opens it by the
+    device's name); its card, live while it runs. Opened with its finished ``job``, the person
+    looking has opened its result, and In progress stops listing it for them. Reads the run
+    records; contacts nothing."""
+    from routes.operations import viewer_key
     from routes.v2 import _page
 
+    from modules.nsot import capture_job
+    from modules.nsot import console_ztp as Z
     from modules.nsot import oob_onboard as O
 
     list_name = (request.args.get("list") or "").strip()
     device = (request.args.get("device") or "").strip()
+    run_id = (request.args.get("run") or "").strip()
     try:
-        rec = O.latest_run(list_name, device) if list_name and device else None
+        asked = Z.get_run(list_name, run_id) if list_name and run_id else None
+        if asked is not None and (asked.get("device") or "").lower() != device.lower():
+            asked = None                              # a run of another device: not this page's
+        rec = asked or (O.latest_run(list_name, device) if list_name and device else None)
     except Exception as exc:                          # noqa: BLE001 - drawn, never raised
         log.exception("oob onboard: %s's runs could not be read", device)
         rec, error = None, f"{type(exc).__name__}: {exc}"
     else:
         error = ""
+    job = (request.args.get("job") or "").strip()
+    if job and rec is not None and rec.get("id") == run_id and rec.get("outcome") != "running":
+        capture_job.mark_opened(job, viewer_key())    # its result is drawn: opened (C3082)
     kind = (rec or {}).get("kind", "")
     c = card(list_name, {"run": rec.get("id", ""), "hostname": device}) \
         if rec is not None and kind == O.KIND else None

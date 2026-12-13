@@ -442,20 +442,23 @@ def _start(device_id: int, kind: str, confirmed: str):
         profile = c["profile"]
 
         def work(_job_id):
-            return {"run": Z.survey_run(list_name, device_id, profile=profile,
-                                        confirmed_hash=confirmed, actor=actor,
-                                        actor_verified=verified, run_id=run_id,
-                                        timings=Z.DEFAULT_TIMINGS)["id"]}
+            return Z.job_end(Z.survey_run(list_name, device_id, profile=profile,
+                                          confirmed_hash=confirmed, actor=actor,
+                                          actor_verified=verified, run_id=run_id,
+                                          timings=Z.DEFAULT_TIMINGS))
     else:
         params = pv["params"]
 
         def work(_job_id):
-            return {"run": Z.kickstart_apply(list_name, device_id, confirmed, actor, verified,
-                                             params=params, run_id=run_id,
-                                             timings=Z.DEFAULT_TIMINGS)["id"]}
+            return Z.job_end(Z.kickstart_apply(list_name, device_id, confirmed, actor, verified,
+                                               params=params, run_id=run_id,
+                                               timings=Z.DEFAULT_TIMINGS))
+    from routes.oob_onboard_v2 import run_page_of
+
+    # Its run's own page reopens it, live while it runs and its result once ended (C3082).
     job = capture_job.start(list_name, f"console {what} of {device}", actor, work,
                             kind=f"console {what}", announce_keys=Z.ANNOUNCE_KEYS,
-                            announcer=Z.ANNOUNCER)
+                            announcer=Z.ANNOUNCER, page=run_page_of(list_name, device, run_id))
     log.info("console %s of %s (NetBox device %s) in %s started by %s: job %s, run %s", what,
              device, device_id, list_name, actor, job, run_id)
     # The stepper at once (C1579): every run step not yet run, the first running from now.

@@ -414,6 +414,7 @@ def in_flight(list_name: str, now: float = None) -> list:
             "step_ago_s": round(now - moved),
             "stalled": now - moved > STALL_AFTER_SECONDS,
             "text": describe(h, now).split(" One operation per device")[0],
+            "in_job": h.get("in_job", ""),
         })
     return rows
 
@@ -687,9 +688,13 @@ def acquire(list_name: str, hostname: str, operation: str, actor: str,
     key = (_list_key(list_name), hostname)
     me = threading.get_ident()
     now = time.time()
+    from modules import op_progress
+    # The job this hold is taken in ("" outside one), so In progress draws the job and its
+    # hold as ONE row (C4531: a console run was two, its hold's and its job's).
     info = {"device": hostname, "list": list_name, "operation": operation,
             "actor": actor, "detail": detail, "started": now, "ip": ip,
-            "pid": os.getpid(), "progress": {"step": "started", "at": now}}
+            "pid": os.getpid(), "progress": {"step": "started", "at": now},
+            "in_job": op_progress.current()}
     with _mu:
         mine = _held.get(key)
         if mine:

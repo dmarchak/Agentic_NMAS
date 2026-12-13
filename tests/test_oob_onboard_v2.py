@@ -21,6 +21,7 @@ import types
 
 import pytest
 
+from modules.nsot import console_ztp as Z
 from modules.nsot import oob_onboard as O
 from tests.test_console_ztp import LIST
 from tests.test_oob_onboard import FAST, FIELDS, OobWorld, answers
@@ -226,6 +227,46 @@ class TestTheConfirm:
         page = _text(client.get(f"/v2/onboard/oob/run?list={LIST}&device=edge1"))
         assert 'id="oob-card"' in page and "onboarded, reachable: ready to Verify" in page
 
+    def test_its_end_is_listed_until_its_run_page_is_opened(self, world, client, person):
+        """C3082: the run's job names its run's own page, so In progress lists its end under
+        "Finished, not opened yet", in its card's words and level, until that page is opened;
+        the link reopens this run, never only the device's newest."""
+        world.consoles.append((b"", answers()))
+        form = self.review(client)
+        html = _text(client.post("/v2/onboard/oob/confirm",
+                                 data=dict(form, reason="new switch")))
+        job = re.search(r"job=([0-9a-f]{32})", html).group(1)
+        run = re.search(r"run=([0-9T]+Z-[0-9a-f]{32})", html).group(1)
+        got = _wait(job)
+        assert got["payload"] == {"run": run, "state": "ended", "level": "ok",
+                                  "words": "onboarded, reachable: ready to Verify"}
+        href = f"/v2/onboard/oob/run?list={LIST}&device=edge1&run={run}&job={job}"
+        from modules import in_flight
+
+        def finished():                               # what the top bar's list draws
+            return [f for f in in_flight.chip([LIST], "")["finished"] if f.get("job") == job]
+        (row,) = finished()
+        assert (row["level"], row["words"], row["href"]) == (
+            "ok", "onboarded, reachable: ready to Verify", href), row
+
+        def chip():                                   # the top bar's list, as its viewer sees it
+            return _text(client.get("/operations/in_flight", headers={"HX-Request": "true"}))
+        listed = chip()
+        assert f'<input type="hidden" name="job" value="{job}">' in listed
+        assert '<span class="badge badge-ok">onboarded, reachable: ready to Verify</span>' \
+            in listed
+        # A newer run of the device, so the device's newest is not the one the link names.
+        newer = dict(Z.get_run(LIST, run), id="29991231T235959000000Z-" + "f" * 32,
+                     outcome="not_blank")
+        Z.record(LIST, newer)
+        newest = _text(client.get(f"/v2/onboard/oob/run?list={LIST}&device=edge1"))
+        assert "not blank: nothing typed" in newest
+        page = _text(client.get(f"/v2/onboard/oob/run?list={LIST}&device=edge1&run={run}"
+                                f"&job={job}"))
+        assert "onboarded, reachable: ready to Verify" in page
+        assert "not blank: nothing typed" not in page
+        assert f'name="job" value="{job}"' not in chip(), "opened, it is no longer listed"
+
 
 class TestTheRunPage:
     def test_a_device_with_no_run_says_so(self, world, client):
@@ -279,6 +320,41 @@ class TestInProgress:
             assert "Out-of-band onboarding" in html
             assert "Copy the bootstrap: the bootstrap copied from" in html
         assert 'id="h-ip-panel"' in panel
+
+    @pytest.mark.parametrize("devices, rows", [(("edge1",), 1), (("edge1", "edge2"), 3)])
+    def test_a_job_holding_one_device_is_one_row(self, world, devices, rows):
+        """C4531: a console run's job and the hold it takes were two rows. A job holding ONE
+        device is its hold's row; one holding several keeps its own row too, the whole run."""
+        import contextlib
+        import threading
+
+        from modules import in_flight
+        from modules.nsot import capture_job, device_ops
+
+        go, held = threading.Event(), threading.Event()
+
+        def work(_job_id):
+            with contextlib.ExitStack() as stack:
+                for d in devices:
+                    stack.enter_context(device_ops.hold(LIST, d, O.OP, PERSON))
+                held.set()
+                go.wait(20)
+            return Z.job_end({"id": "r", "kind": Z.KIND_ONBOARD, "outcome": "done"})
+
+        job = capture_job.start(LIST, "out-of-band onboarding of edge1", PERSON, work,
+                                kind="console onboard", announce_keys=Z.ANNOUNCE_KEYS,
+                                announcer=Z.ANNOUNCER,
+                                page=f"/v2/onboard/oob/run?list={LIST}&device=edge1&run=r"
+                                     "&job={job}")
+        try:
+            assert held.wait(10)
+            mine = [r for r in in_flight.chip([LIST], "")["running"]
+                    if r.get("device") in devices
+                    or r.get("device") == "out-of-band onboarding of edge1"]
+            assert len(mine) == rows, mine
+        finally:
+            go.set()
+            capture_job.wait(job, 20)
 
     def test_nothing_running_draws_no_panel(self, world, client, monkeypatch):
         # This process's job registry may hold another test's job: nothing runs here.

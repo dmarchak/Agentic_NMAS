@@ -970,6 +970,38 @@ class TestRecords:
         assert rec["outcome"] == "bound" and world.received(1) == b""
 
 
+# ── A run's end in words (C3082) ───────────────────────────────────────────────────────────
+
+class TestARunsEnd:
+    """`run_end`, the one home of a console run's end: its card draws it and In progress lists
+    it under "Finished, not opened yet" (`job_end`), by kind."""
+
+    @pytest.mark.parametrize("kind, rec, level, words", [
+        (Z.KIND_SURVEY, {"blank": True, "outcome": "surveyed"}, "ok", "factory-blank"),
+        (Z.KIND_SURVEY, {"blank": False, "outcome": "surveyed"}, "warn", "not factory-blank"),
+        (Z.KIND_SURVEY, {"blank": None, "outcome": "unreachable"}, "danger", "blank unknown"),
+        (Z.KIND_KICKSTART, {"outcome": "done"}, "ok", "typed, verified"),
+        (Z.KIND_KICKSTART, {"outcome": "unverified"}, "warn", "typed, not verified"),
+        (Z.KIND_KICKSTART, {"outcome": "not_blank"}, "warn", "not blank: nothing typed"),
+        (Z.KIND_KICKSTART, {"outcome": "copy_failed"}, "danger", "stopped: copy_failed"),
+        ("onboard", {"outcome": "done"}, "ok", "onboarded, reachable: ready to Verify"),
+        ("onboard", {"outcome": "login"}, "warn", "asked for a login: nothing typed"),
+        ("onboard", {"outcome": "copy_failed"}, "danger", "copy failed: undone"),
+        ("onboard", {"outcome": "bound"}, "danger", "stopped: bound"),
+    ])
+    def test_each_kind_s_end_reads_as_its_card_draws_it(self, kind, rec, level, words):
+        assert Z.run_end(dict(rec, kind=kind)) == {"level": level, "words": words}
+
+    def test_the_out_of_band_kind_is_the_onboarding_s_own(self):
+        from modules.nsot import oob_onboard as O
+        assert Z.KIND_ONBOARD == O.KIND
+
+    def test_a_job_s_end_carries_its_run_and_its_card_s_words(self):
+        rec = {"id": "r1", "kind": Z.KIND_KICKSTART, "outcome": "refused_state"}
+        assert Z.job_end(rec) == {"run": "r1", "state": "ended", "level": "warn",
+                                  "words": "found signed in: nothing typed"}
+
+
 # ── Needs attention ────────────────────────────────────────────────────────────────────────
 
 class TestNeedsAttention:

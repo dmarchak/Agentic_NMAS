@@ -852,8 +852,6 @@ NO_REOPEN = {
     "modules/nsot/reload_op.py": (1, "Reload's preview read, drawn in the card that asked"),
     "modules/nsot/restore_intent.py": (1, "Restore intent's preview read, drawn in the card "
                                           "that asked"),
-    "routes/console_ztp_v2.py": (1, "C3082: the console kick-start's run, not yet listed"),
-    "routes/oob_onboard_v2.py": (1, "C3082: the out-of-band onboarding's run, not yet listed"),
 }
 
 

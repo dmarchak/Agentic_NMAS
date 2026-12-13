@@ -92,9 +92,21 @@ def merge(holds: list, ops: list, jobs: list) -> list:
     for net in {j["list"] for j in by_id.values() if j.get("kind") == PE.JOB_KIND}:
         for dev, j in _plans_of(net).items():
             plan_held[j["job"]] = (net, dev)
+    # A hold taken inside a job names that job (`device_ops.acquire`'s ``in_job``). A job that
+    # holds ONE device is that hold's row, with its device's real step, and its own row would
+    # only repeat it (C4531: a console run was two rows, its hold's and its job's); a job
+    # holding several keeps its own row too, the one that opens the whole run. A card job and
+    # an approved plan's are joined onto their hold below, as before.
+    holding = {}
+    for h in holds:
+        if h.get("in_job"):
+            holding[h["in_job"]] = holding.get(h["in_job"], 0) + 1
     for op in ops:
         job = by_id.get(op.get("id"))
         key = (job["list"], job["device"]) if job else None
+        if holding.get(op.get("id")) == 1 and not (job and job.get("card")) \
+                and not (job and plan_held.get(job["job"]) in held):
+            continue
         if job and job.get("page") and plan_held.get(job["job"]) in held:
             row = out[index[plan_held[job["job"]]]]
             row.update(job=job["job"], plan_href=job["page"],
@@ -434,7 +446,10 @@ def page_finished_row(job: dict, viewer: str):
     if got.get("state") == "failed":
         level, words = "danger", "failed: " + (got.get("error") or "no reason was recorded")
     elif "state" in payload:
-        level = PAGE_LEVELS.get(payload["state"], "danger")
+        # A run that words its own end (a console run's `console_ztp.job_end`, C3082) names
+        # its level too, as its card draws it; any other state is read by `PAGE_LEVELS`.
+        level = (payload["level"] if payload.get("level") in OUTCOMES
+                 else PAGE_LEVELS.get(payload["state"], "danger"))
         words = payload.get("words") or {"done": "done, every device verified",
                  "paused": "paused after the canary: waits for your Continue",
                  "stopped": "stopped: " + (payload.get("stopped") or "")[:120],
