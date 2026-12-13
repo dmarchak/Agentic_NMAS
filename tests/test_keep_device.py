@@ -24,6 +24,7 @@ device's values from) or the fixture's YAML with a hand-written edit, never keep
 import json
 import logging
 import os
+import re
 import subprocess
 
 import pytest
@@ -624,35 +625,42 @@ class TestAddresses:
 
 # ── a value in clear never reaches intent (C2075's shapes) ───────────────────
 
-#: Each shape of a secret the parser does not move into a reference (C2075), planted in r2's
-#: capture as one line beside a real one: ``(name, anchor, the anchor with the planted line)``.
+#: Each shape of a secret the parser once left in clear in intent (C2075), planted in r2's
+#: capture as one line beside a real one: ``(name, anchor, the anchor with the planted line,
+#: the label of the reference the parser now makes for it)``.
 IN_CLEAR = [
-    ("a terminal line's password", "line vty 0 4\n", f"line vty 0 4\n password 0 {PLANTED}\n"),
+    ("a terminal line's password", "line vty 0 4\n", f"line vty 0 4\n password 0 {PLANTED}\n",
+     "line_password"),
     ("an interface's OSPF key", " description P2P to s2 Gi0/2 - RIPng\n",
-     f" description P2P to s2 Gi0/2 - RIPng\n ip ospf authentication-key {PLANTED}\n"),
+     f" description P2P to s2 Gi0/2 - RIPng\n ip ospf authentication-key {PLANTED}\n",
+     "ospf_key"),
     ("a BGP neighbor's password", "\nend",
      f"\nrouter bgp 65001\n neighbor 192.0.2.1 remote-as 65002\n"
-     f" neighbor 192.0.2.1 password 0 {PLANTED}\nend"),
+     f" neighbor 192.0.2.1 password 0 {PLANTED}\nend", "neighbor_password"),
     ("a community with an access list", "snmp-server community <redacted:snmp_community> RO\n",
      "snmp-server community <redacted:snmp_community> RO\n"
-     f"snmp-server community {PLANTED} RO 10\n"),
+     f"snmp-server community {PLANTED} RO 10\n", "snmp_community"),
     ("a host's own community", "snmp-server host 10.255.1.10 version 2c",
      f"snmp-server host 10.255.1.11 version 2c {PLANTED}\n"
-     "snmp-server host 10.255.1.10 version 2c"),
+     "snmp-server host 10.255.1.10 version 2c", "snmp_community"),
     # IPv6 beside IPv4: the same two shapes on an IPv6 neighbor and an IPv6 SNMP host.
     ("an IPv6 BGP neighbor's password", "\nend",
      f"\nrouter bgp 65001\n neighbor 2001:DB8:9::1 remote-as 65002\n"
-     f" neighbor 2001:DB8:9::1 password 0 {PLANTED}\nend"),
+     f" neighbor 2001:DB8:9::1 password 0 {PLANTED}\nend", "neighbor_password"),
     ("an IPv6 host's own community", "snmp-server host 10.255.1.10 version 2c",
      f"snmp-server host 2001:DB8:9::10 version 2c {PLANTED}\n"
-     "snmp-server host 10.255.1.10 version 2c"),
+     "snmp-server host 10.255.1.10 version 2c", "snmp_community"),
 ]
 
 
 class TestAValueInClearIsRefused:
-    @pytest.mark.parametrize("name, anchor, planted", IN_CLEAR, ids=[c[0] for c in IN_CLEAR])
+    @pytest.mark.parametrize("name, anchor, planted, label", IN_CLEAR,
+                             ids=[c[0] for c in IN_CLEAR])
     def test_a_capture_holding_one_is_refused_naming_the_line_masked(
-            self, host, caplog, name, anchor, planted):
+            self, host, caplog, name, anchor, planted, label):
+        """Since C2075 the parser makes each a reference (``modelled_<label>_<digest>``), so
+        intent never holds it in clear: Keep refuses it as a secret committed intent names no
+        reference for, naming the reference, never the value, and writes nothing."""
         from modules.nsot import keep
         capture = _at_intent(host, "r2")
         assert anchor in capture
@@ -660,8 +668,10 @@ class TestAValueInClearIsRefused:
         before = _head(host)
         with caplog.at_level(logging.DEBUG):
             got = keep.preview("Lab", "r2")
-        error = _refused(got, 409, "clear")
-        assert "<redacted:" in error and "Nothing was written" in error, error
+        error = _refused(got, 409, "secrets")
+        assert re.search(rf"modelled_{label}_[0-9a-f]{{10}} \(new: committed intent names no "
+                         r"reference in its place\)", error), error
+        assert "Nothing was written" in error, error
         assert PLANTED not in json.dumps(got, default=str) and PLANTED not in caplog.text
         assert _head(host) == before
 

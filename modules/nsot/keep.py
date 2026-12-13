@@ -39,10 +39,10 @@ the value Mercury already holds for the reference the effective intent names in 
 :func:`values_in_clear` refuses a kept document holding any value the capture holds in a
 secret position, beside :func:`lines_in_clear`, the configuration check's own per-line test
 (`config_check.line_secrets`). A value that differs, a reference with no stored value, a secret
-committed intent has no reference for, or a secret the parser leaves in a line (C2075: a
-terminal line's password, an interface's OSPF key, a BGP neighbor's password, a community with
-an access list, an SNMP host's own community) refuses the keep, naming the reference or the
-line masked and never the value: a changed or new secret is not kept by Keep.
+committed intent has no reference for, or a value left in clear in the kept document (a
+modelled line's value is a reference since C2075, so the line test is the backstop for a shape
+no parser references) refuses the keep, naming the reference or the line masked and never the
+value: a changed or new secret is not kept by Keep.
 
 **The path after the merge is the Intent editor's, never a second one** (`intent_patch`'s
 shape): the kept document serialised by `hostvars.to_yaml` and checked by

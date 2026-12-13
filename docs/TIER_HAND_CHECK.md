@@ -6280,3 +6280,48 @@ missing).** After it, the first gate found `sent` carried to the panel's templat
 undrawn; `assistant_threads.as_drawn` now leaves it out of what the panel and a finished
 turn draw. That touches no line a mutant above changed and nothing the call is sent: the
 filter reads `read()`'s rows, which keep `sent`.
+
+## 2026-12-13: a secret inside a modelled line is a reference in intent (C2075), by hand
+
+**The change.** The parsers' extraction, whose `secrets` the extraction moves into the
+credential store, and which keeps every other value out of intent (committed and pushed):
+`BaseParser._ref_modelled_secrets` makes each value in a secret position inside a modelled
+line kept whole a `modelled_<label>_<digest>` reference, through `_reference_values` (the
+unmodelled pass's own reference maker, moved out of `_ref_unmodeled_secrets` unchanged); an
+unmodelled server block's digits-only key is read with its header (`_child`); the shipped
+template prints each such field through `resolve_secrets`.
+
+**The aimed tests:** tests/test_unmodeled_secrets.py and tests/test_keep_device.py, run with
+`-x` in a throwaway worktree of the working tree (`scripts/nmas-control`), CI's interpreter,
+2026-12-13 between 00:44 and 00:50 UTC, each mutant applied by exact replacement and the files restored and
+compared byte for byte after. The baseline: 118 passed. The first run, 26 mutants, left three
+alive: the marker skip in `_reference_values` (`redact` never reads a reference as a value, so
+it was dead and is removed), the pad for an unindented child in `_child` (a parsed child is
+always indented, so it was dead and is removed, the match now requiring the indent), and M14
+below; and it showed a fourth mutant (M17, the context dropped from a name) alive until
+`test_two_ports_each_with_its_own_key_keep_both` was added. The run below is the second, on
+the final code.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: `_ref_modelled_secrets` raises | killed (2 failed, 2 errors) | `test_two_lines_differing_only_in_their_secret_share_each_reference` and more |
+| M2 the interface's OSPF field not read | killed (4 failed) | `test_the_committed_intent_holds_no_planted_value` |
+| M3 the OSPF field read without its `ip ospf ` prefix | killed (4 failed) | `test_two_ports_each_with_its_own_key_keep_both` |
+| M4 the OSPFv3 field not read | killed (2 failed) | `test_the_committed_intent_holds_no_planted_value` |
+| M5 the VRRP field not read | killed (2 failed) | the same |
+| M6 an OSPF process's settings not read | killed (2 failed) | the same |
+| M7 an OSPFv3 process's lines not read | killed (2 failed) | the same |
+| M8 BGP neighbors not read | killed (2 failed) | the same |
+| M9 a terminal line's settings not read | killed (2 failed) | the same |
+| M10 SNMP settings not read | killed (2 failed) | the same |
+| M11 an SNMP host's options not read | killed (2 failed) | the same |
+| M12 named `unmodeled_` | killed (3 failed) | `test_two_ports_each_with_its_own_key_keep_both` |
+| M13 the referenced text dropped (the item kept) | killed (2 failed) | `test_the_committed_intent_holds_no_planted_value` |
+| M14 every field rewritten, present or not | **equivalent** | every holder carries its field (`INTERFACE_DEFAULTS`' `ospf`, `ospfv3` and `vrrp`, the OSPF pack's `settings`, OSPFv3's `raw`, BGP's `neighbors`, a line's `settings`), so an empty list is rewritten as itself |
+| M15 a server block's digits-only key not read with its header | killed (2 failed) | `test_the_committed_intent_holds_no_planted_value` |
+| M17 the block header dropped from the name | killed (2 failed) | `test_two_ports_each_with_its_own_key_keep_both` |
+| M18 the modelled pass not run | killed (4 failed) | the same |
+| T1 to T7: each template field printed without `resolve_secrets` (an interface's OSPF, OSPFv3 and VRRP lines, OSPF settings, OSPFv3 lines, BGP neighbors, a line's settings) | each killed (2 or 3 failed) | `test_the_device_s_configuration_round_trips_unchanged`, `test_two_ports_each_with_its_own_key_keep_both` |
+
+**The result: 23 mutants with the canary; 22 killed and one equivalent (M14), after the two
+dead branches the first run found were removed and the test it showed missing was added.**

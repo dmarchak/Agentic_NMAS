@@ -216,7 +216,8 @@ class BaseParser:
         out = self._apply_schema_defaults(out)
         from modules.nsot.features import settle
         out = settle(out, self.platform)
-        return self._ref_unmodeled_secrets(self._redact_secret_echoes(out))
+        return self._ref_modelled_secrets(
+            self._ref_unmodeled_secrets(self._redact_secret_echoes(out)))
 
     #: Optional top-level keys and their empty values. Emitted even when absent
     #: so host_vars has a stable schema: templates render with StrictUndefined,
@@ -307,40 +308,108 @@ class BaseParser:
         no value in its context or prefix (a block's child, an interface's line) both read as
         before, so its name is unchanged; a reference named before this, which the credential
         store holds by its name, resolves as it did, and an acknowledgement naming it still
-        matches (`render_artifact.ack_form`)."""
-        import hashlib
+        matches (`render_artifact.ack_form`).
 
-        from modules.redact import redact_positional, replace_positional_values
-
+        C2075: a server block's key typed as digits alone (` key 12345678` under `radius
+        server <name>`) is by its line alone a key chain's ID, so `redact` reads it as a value
+        only with its block's header above it (`server_block_key`); a child that is such a line
+        is read with its header."""
         secrets = out.setdefault("secrets", {})
 
         def _refs(text: str, context: str) -> str:
-            # Every value this line holds, so its prefix can be masked by them: each a whole
-            # token or tokens (`(?<!\S)`, `(?!\S)`), so no value is read inside another word.
-            held = []
-            replace_positional_values(text, lambda label, value, prefix:
-                                      held.append(value) or value)
-            masked_context = redact_positional(context)
+            return self._reference_values(secrets, text, context, "unmodeled")
 
-            def _one(label, value, prefix):
-                masked_prefix = prefix
-                for held_value in held:
-                    masked_prefix = re.sub(r"(?<!\S)" + re.escape(held_value) + r"(?!\S)",
-                                           "<value>", masked_prefix)
-                digest = hashlib.sha256(
-                    f"{masked_context}\n{masked_prefix}".encode()).hexdigest()[:10]
-                ref = f"unmodeled_{label}_{digest}"
-                secrets[ref] = value
-                return f"{self.SECRET_MARKER}{ref}"
-            return replace_positional_values(text, _one)
+        def _child(child: str, head: str) -> str:
+            got = _refs(child, head)
+            if got != child or not re.match(r"[ \t]+key[ \t]+\d+[ \t]*$", child):
+                return got
+            return _refs(f"{head}\n{child}", head).split("\n", 1)[1]   # a parsed child, indented
 
         for entry in out.get("unmodeled") or []:
             head = entry.get("line", "")
             entry["line"] = _refs(head, head)
-            entry["children"] = [_refs(c, head) for c in entry.get("children") or []]
+            entry["children"] = [_child(c, head) for c in entry.get("children") or []]
         for iface in out.get("interfaces") or []:
             iface["unmodeled"] = [_refs(line, f"interface {iface.get('name', '')}")
                                   for line in iface.get("unmodeled") or []]
+        return out
+
+    def _reference_values(self, secrets: dict, text: str, context: str, kind: str) -> str:
+        """*text* with every value in a secret position (`redact`'s, the ones every mask uses)
+        replaced by a ``__secret__:<kind>_<label>_<digest>`` reference, each value put in
+        *secrets*. The digest hashes *context* and the text before the value, each with every
+        secret value in it masked first (C2109), so a re-extraction of the same line keeps its
+        name and a rotated value keeps it too. A reference already in the text (a community's
+        echo, `_redact_secret_echoes`) is no value to `redact`, so it is left as it is."""
+        import hashlib
+
+        from modules.redact import redact_positional, replace_positional_values
+
+        # Every value this line holds, so its prefix can be masked by them: each a whole
+        # token or tokens (`(?<!\S)`, `(?!\S)`), so no value is read inside another word.
+        held = []
+        replace_positional_values(text, lambda label, value, prefix:
+                                  held.append(value) or value)
+        masked_context = redact_positional(context)
+
+        def _one(label, value, prefix):
+            masked_prefix = prefix
+            for held_value in held:
+                masked_prefix = re.sub(r"(?<!\S)" + re.escape(held_value) + r"(?!\S)",
+                                       "<value>", masked_prefix)
+            digest = hashlib.sha256(
+                f"{masked_context}\n{masked_prefix}".encode()).hexdigest()[:10]
+            ref = f"{kind}_{label}_{digest}"
+            secrets[ref] = value
+            return f"{self.SECRET_MARKER}{ref}"
+        return replace_positional_values(text, _one)
+
+    def _ref_modelled_secrets(self, out: dict) -> dict:
+        """C2075: every value in a secret position inside a MODELLED line kept whole becomes a
+        reference, as an unmodelled line's does (`_ref_unmodeled_secrets`): an interface's OSPF
+        or OSPFv3 key, a VRRP text string, an OSPF virtual link's or an OSPFv3 area's key, a
+        BGP neighbor's password, a terminal line's password, an SNMPv3 user's passwords, a
+        community with an access list and an SNMP host's own community reached intent in clear, because a handler that keeps a line whole as a
+        string moved no value out of it. Each field is read as the line its template prints
+        (its prefix put back), so `redact` reads it where it stands; the template prints it
+        through ``resolve_secrets``. Named ``modelled_<label>_<digest>``, the context the
+        line's block header."""
+        secrets = out.setdefault("secrets", {})
+
+        def _ref(item: str, prefix: str, context: str) -> str:
+            line = self._reference_values(secrets, prefix + item, context or prefix + item,
+                                          "modelled")
+            return line[len(prefix):] if line.startswith(prefix) else item
+
+        def _field(holder: dict, key: str, prefix: str, context: str) -> None:
+            if holder.get(key):                     # a field absent stays absent
+                holder[key] = [_ref(x, prefix, context) if isinstance(x, str) else x
+                               for x in holder[key]]
+
+        # The fields a secret shape lands in (each planted in tests/test_unmodeled_secrets.py);
+        # a value in any other modelled string is still refused by the configuration check.
+        for iface in out.get("interfaces") or []:
+            where = f"interface {iface.get('name', '')}"
+            for key, prefix in (("ospf", "ip ospf "), ("ospfv3", "ipv6 ospf "),
+                                ("vrrp", "vrrp ")):
+                _field(iface, key, prefix, where)
+        routing = out.get("routing") or {}
+        for proc in routing.get("ospf") or []:        # a virtual link's key
+            _field(proc, "settings", "", f"router ospf {proc.get('process', '')}")
+        for proc in routing.get("ospfv3") or []:      # an area's IPsec key
+            _field(proc, "raw", "", f"ipv6 router ospf {proc.get('process', '')}")
+        if routing.get("bgp"):
+            _field(routing["bgp"], "neighbors", "", f"router bgp {routing['bgp'].get('asn', '')}")
+        for line in out.get("lines") or []:
+            _field(line, "settings", "", f"line {line.get('spec', '')}")
+        snmp = out.get("snmp") or {}
+        if snmp.get("settings"):
+            snmp["settings"] = [_ref(s, "" if s.startswith("snmp ") else "snmp-server ", "")
+                                for s in snmp["settings"]]
+        for host in snmp.get("hosts") or []:
+            if host.get("options"):
+                host["options"] = _ref(host["options"],
+                                       f"snmp-server host {host.get('address', '')} ", "")
         return out
 
     def _apply_schema_defaults(self, out: dict) -> dict:

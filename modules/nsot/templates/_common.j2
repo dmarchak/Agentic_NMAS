@@ -270,7 +270,7 @@ interface {{ i.name }}
 {%- for x in i.ip_nat or [] %} ip nat {{ x }}
 {% endfor %}
 {{- ospf_interface(i.ospf_interface, 'ip ospf') }}
-{%- for x in i.ospf or [] %} ip ospf {{ x }}
+{%- for x in i.ospf or [] %} ip ospf {{ x | resolve_secrets }}
 {% endfor %}
 {%- if i.mtu %} mtu {{ i.mtu }}
 {% endif %}
@@ -285,7 +285,7 @@ interface {{ i.name }}
 {%- for x in i.ipv6_nd or [] %} ipv6 nd {{ x }}
 {% endfor %}
 {{- ospf_interface(i.ospfv3_interface, 'ipv6 ospf') }}
-{%- for x in i.ospfv3 or [] %} ipv6 ospf {{ x }}
+{%- for x in i.ospfv3 or [] %} ipv6 ospf {{ x | resolve_secrets }}
 {% endfor %}
 {{- ripng_interface(i.ripng_interface) }}
 {%- for x in i.ripng or [] %} ipv6 rip {{ x }}
@@ -294,7 +294,7 @@ interface {{ i.name }}
 {% endfor %}
 {%- if i.no_ip_address %} no ip address
 {% endif %}
-{%- for x in i.vrrp or [] %} vrrp {{ x }}
+{%- for x in i.vrrp or [] %} vrrp {{ x | resolve_secrets }}
 {% endfor %}
 {%- for g in i.vrrp_groups or [] %} vrrp {{ g.group }} address-family {{ g.family }}
 {% for s in g.settings %}  {{ s }}
@@ -321,7 +321,7 @@ interface {{ i.name }}
     pack models, as intent held them before the packs. -#}
 {%- macro routing(v) -%}
 {% for o in (v.routing or {}).get('ospf', []) %}router ospf {{ o.process }}
-{{ ospf_body(o) }}{% for s in o.settings %} {{ s }}
+{{ ospf_body(o) }}{% for s in o.settings %} {{ s | resolve_secrets }}
 {% endfor %}
 {%- for n in o.networks %} {{ n }}
 {% endfor %}
@@ -335,7 +335,7 @@ interface {{ i.name }}
 {%- if (v.routing or {}).bgp %}router bgp {{ v.routing.bgp.asn }}
 {% for s in v.routing.bgp.settings %} {{ s }}
 {% endfor %}
-{%- for n in v.routing.bgp.neighbors %} {{ n }}
+{%- for n in v.routing.bgp.neighbors %} {{ n | resolve_secrets }}
 {% endfor %}
 {%- for n in v.routing.bgp.networks %} {{ n }}
 {% endfor %}
@@ -350,7 +350,7 @@ interface {{ i.name }}
 {% endfor %}
 {%- endif %}
 {%- for o in (v.routing or {}).get('ospfv3', []) %}ipv6 router ospf {{ o.process }}
-{{ ospfv3_body(o) }}{% for s in o.raw %} {{ s }}
+{{ ospfv3_body(o) }}{% for s in o.raw %} {{ s | resolve_secrets }}
 {% endfor %}
 {%- endfor %}
 {%- for r in (v.routing or {}).get('ripng', []) %}ipv6 router rip {{ r.name }}
@@ -493,7 +493,7 @@ ip dhcp excluded-address {{ e.low }}{{ (' ' ~ e.high) if e.high else '' }}
 
 {%- macro lines_block(v) -%}
 {% for l in v.lines %}line {{ l.spec }}
-{% for s in l.settings %} {{ s }}
+{% for s in l.settings %} {{ s | resolve_secrets }}
 {% endfor %}
 {%- endfor %}
 {%- endmacro -%}
