@@ -58,6 +58,15 @@ def _day(offset=0):
 TODAY, YESTERDAY = _day(), _day(-1)
 
 
+@pytest.fixture(autouse=True)
+def _days_of_the_run():
+    """TODAY and YESTERDAY as each test begins, never as the module was imported: CI #2618
+    collected this file before midnight UTC and ran it after, so every row dated "today" was
+    the day before the code's own today, and 24 tests failed together."""
+    global TODAY, YESTERDAY
+    TODAY, YESTERDAY = _day(), _day(-1)
+
+
 def _stamp(day, hms):
     return f"{day}T{hms}Z"
 

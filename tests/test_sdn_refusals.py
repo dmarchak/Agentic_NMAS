@@ -75,6 +75,15 @@ def _day(offset=0):
 TODAY, YESTERDAY = _day(), _day(-1)
 
 
+@pytest.fixture(autouse=True)
+def _days_of_the_run():
+    """TODAY and YESTERDAY as each test begins, never as the module was imported: a run
+    collected before midnight UTC and run after it dated its rows the day before the code's
+    own today (CI #2618, tests/test_history_export.py's same constants)."""
+    global TODAY, YESTERDAY
+    TODAY, YESTERDAY = _day(), _day(-1)
+
+
 def _refused_policy(ui):  # noqa: F811
     """The sitting's policy, drafted through the route and refused by the protected flows."""
     ui.answer = answer(rule("block", "h1", "any", "udp"))
