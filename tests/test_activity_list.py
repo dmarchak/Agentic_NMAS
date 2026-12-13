@@ -54,7 +54,7 @@ class TestTheDayHeading:
         assert v2.day_heading("") == "" and v2.day_heading("not a time") == ""
 
 
-HEADS = re.compile(r'<h3 class="hist-day" data-day="([^"]+)">')
+HEADS = re.compile(r'<h3 class="hist-day" data-day="([^"]+)" data-key="day-\d{4}-\d\d-\d\d">')
 
 
 def _held(**kw):

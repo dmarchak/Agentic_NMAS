@@ -659,6 +659,43 @@ def test_history_keeps_the_reader_s_place_through_a_refresh(served, history_rows
     assert after["shift"] < 0.01, after
 
 
+def test_history_holds_a_new_day_s_heading_with_its_rows(served, history_rows):  # noqa: F811
+    """C4529: records landing on a new day bring that day's heading above the reader. The
+    heading is keyed by its date, so it is new (never the old day's heading drawn again with
+    new words while the old day's is drawn fresh, visible, above the reader: 41.8 px measured),
+    held hidden with the rows it heads, and not counted as a row. A day apart in every zone:
+    the page's records are on 2026-11-08 between 00:01 and 01:00 UTC."""
+    srv, b = served
+    b.go(srv.url("/v2/history"))
+    b.wait_for(READY + " && document.querySelectorAll('#hist-timeline details.tl-row').length === 60", 15)
+    heads = b.js("return document.querySelectorAll('#hist-timeline h3.hist-day').length")
+    b.js("document.getElementById('ev-30').scrollIntoView({block: 'center'}); return 1")
+    before = b.settled_place()
+    b.js(WATCH)
+    b.js(SHOWN)
+    history_rows["events"][0:0] = [dict(_event(70), at="2026-11-09T12:00:00Z"),
+                                   dict(_event(69), at="2026-11-09T11:59:00Z")]
+    _fire(b, "history")
+    y = b.settled_place()
+    after = b.js("var t = document.getElementById('hist-timeline');"
+                 "return {heads: t.querySelectorAll('h3.hist-day').length,"
+                 " held: t.querySelectorAll('[data-nmas-new][hidden]').length,"
+                 " heldHeads: t.querySelectorAll('h3.hist-day[data-nmas-new][hidden]').length,"
+                 " note: (t.querySelector('.live-new button') || {}).textContent || ''}")
+    moved = b.js(MOVED)
+    assert y == before, f"the reader's place moved: scrollY {before} -> {y}"
+    assert moved["most"] < 1 and moved["gone"] == 0, moved
+    assert after["heads"] == heads + 1, (heads, after)
+    assert after == {"heads": heads + 1, "held": 3, "heldHeads": 1, "note": "2 new, show them"}, after
+    # Shown, the new day's heading is drawn above the rows it heads.
+    b.js("document.querySelector('#hist-timeline .live-new button').click(); return 1")
+    order = b.js("var t = document.getElementById('hist-timeline');"
+                 "var h = t.querySelector('h3.hist-day'), r = t.querySelector('details.tl-row');"
+                 "return {first: r.id, headed: !!(h.compareDocumentPosition(r) & 4),"
+                 " hidden: t.querySelectorAll('[hidden][data-nmas-new]').length}")
+    assert order == {"first": "ev-70", "headed": True, "hidden": 0}, order
+
+
 # ── every other live page ───────────────────────────────────────────────────────────────────
 
 #: The live regions on the page, their keys, and what a person has there: the first disclosure

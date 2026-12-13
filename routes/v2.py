@@ -375,16 +375,38 @@ def day_heading(value) -> str:
     """The day a recorded instant falls on in the viewer's zone (`viewer_zone`), as Activity's
     list heads its days (C4459; the proposal: "Today", "Yesterday", then the date): "Today",
     "Yesterday", else e.g. "Thu Dec 3 2026"; "" for an empty or unreadable instant."""
+    got = _in_viewer_zone(value)
+    if got is None:
+        return ""
+    d, now = got
+    gap = (now.date() - d.date()).days
+    return "Today" if gap == 0 else "Yesterday" if gap == 1 else d.strftime("%a %b %-d %Y")
+
+
+@bp.app_template_filter("day_of")
+def day_of(value) -> str:
+    """The date a recorded instant falls on in the viewer's zone, ISO ("2026-12-13"); "" for an
+    empty or unreadable instant. A day heading's key among the rows (C4529): its words move at
+    midnight ("Today" becomes "Yesterday") while the day it heads does not, so a live merge
+    matches each heading to its own day, and a new day's heading is new, held above the reader
+    with the rows it heads."""
+    got = _in_viewer_zone(value)
+    return got[0].date().isoformat() if got else ""
+
+
+def _in_viewer_zone(value):
+    """A recorded instant and now, both in the viewer's zone (`viewer_zone`, else the host's),
+    or None for an empty or unreadable instant: the one reading `day_heading` and `day_of`
+    share, so a heading's words and its key name the same day."""
     from datetime import datetime
 
     at = instant(value)
     if at is None:
-        return ""
+        return None
     tz = viewer_zone()
-    d = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(at).astimezone()
-    now = datetime.now(tz) if tz is not None else datetime.now().astimezone()
-    gap = (now.date() - d.date()).days
-    return "Today" if gap == 0 else "Yesterday" if gap == 1 else d.strftime("%a %b %-d %Y")
+    if tz is None:
+        return datetime.fromtimestamp(at).astimezone(), datetime.now().astimezone()
+    return datetime.fromtimestamp(at, tz), datetime.now(tz)
 
 
 #: An instant a builder wrote into its words (C3290): ISO, in UTC (``Z``) or at an offset, whole.

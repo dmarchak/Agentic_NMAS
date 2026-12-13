@@ -886,6 +886,8 @@
   var drawnFrom = typeof root.WeakMap === 'function' ? new root.WeakMap() : null;
   var MERGE_OUTER = 'nmas-merge-outer', MERGE_INNER = 'nmas-merge-inner';
   var NEW_WORDS = ' new, show them';
+  /* A heading's tag: what "N new" never counts among what a merge holds (C4529). */
+  var HEADING = /^H[1-6]$/;
 
   function isRegion(el) {
     return !!(el && el.nodeType === 1 && (el.getAttribute('hx-trigger') || '').indexOf('nmas:') >= 0);
@@ -1349,6 +1351,9 @@
      drawn and the window goes to the first of them. */
   function drawNewNote(region) {
     var waiting = region.querySelectorAll('[data-nmas-new]');
+    // C4529: a heading held with them (a new day's, over the rows it heads) labels the new
+    // rows and is not one of them; counted only when nothing else waits, so it is still shown.
+    var rows = Array.prototype.filter.call(waiting, function (n) { return !HEADING.test(n.tagName); });
     var note = null;
     for (var i = 0; i < region.children.length; i++) {
       if (region.children[i].classList.contains('live-new')) { note = region.children[i]; break; }
@@ -1365,7 +1370,7 @@
       note.appendChild(b);
       region.insertBefore(note, region.firstChild);
     }
-    note.firstChild.textContent = waiting.length + NEW_WORDS;
+    note.firstChild.textContent = (rows.length || waiting.length) + NEW_WORDS;
   }
   function showNew(e) {
     var b = e.target && e.target.closest ? e.target.closest('.live-new-show') : null;

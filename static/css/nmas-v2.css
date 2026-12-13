@@ -1564,7 +1564,9 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 /* C4459: Activity's list heads each day it holds, in the viewer's zone. */
 .hist-day { margin: 14px 0 2px; padding: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2);
   border-bottom: 1px solid var(--line); }
-.hist-list > .hist-day:first-of-type { margin-top: 6px; }
+/* The first SHOWN heading (C4529): a new day's heading held hidden above the reader takes no margin
+   from the one drawn, which would move every row under it. */
+.hist-list > .hist-day:nth-child(1 of .hist-day:not([hidden])) { margin-top: 6px; }
 /* The commit list: one line per commit (a grid row in its summary), the detail under it at
    full width. Below 640 px the line stacks: when, what, then workflow, who and baseline. */
 .hist-list { font-size: 13px; }

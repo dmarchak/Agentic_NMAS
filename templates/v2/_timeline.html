@@ -160,7 +160,7 @@
     {%- set ns = namespace(day=prev_day) %}
     {%- for run in h.events | history_runs %}
     {%- if days %}{% set d = run[0].at | day_heading %}{% if d and d != ns.day %}
-    <h3 class="hist-day" data-day="{{ d }}">{{ d }}</h3>{% set ns.day = d %}{% endif %}{% endif %}
+    <h3 class="hist-day" data-day="{{ d }}" data-key="day-{{ run[0].at | day_of }}">{{ d }}</h3>{% set ns.day = d %}{% endif %}{% endif %}
     {{ timeline_row(run[0], here, opened, run if run | length > 1 else none) }}
     {%- endfor %}
     {#- The foot (15.14 part B): Load more, busy on itself until its rows are drawn in its place;
