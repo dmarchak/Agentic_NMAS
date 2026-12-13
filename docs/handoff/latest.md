@@ -1,6 +1,60 @@
-# Handoff: findings worked, ACL rollback and removal shapes measured on devices (2026-12-12, 09:30 UTC)
+# Handoff: findings worked, fleet snapshots judged by state, a red CI fixed forward (2026-12-13, 09:30 UTC)
 
-## The session of 2026-12-11 17:25 UTC to 2026-12-12 09:30 UTC: read this first
+## The session of 2026-12-12 15:40 UTC to 2026-12-13 09:30 UTC: read this first
+
+- **CRITICAL, read on the host at 08:3x UTC:** one, on Default: "2 devices (s1, s2): 2
+  alerts: Critical syslog received", since 07:53:50 UTC. The lines are the known vIOS
+  `%LINK-2-INTVULN` on Gi0/2 under the IP SNMP process (s2 07:53:07, s1 07:54:26). That is
+  C534, parked as LAB and already put to you (OPERATOR.md), so nothing new was registered.
+  At 05:47 there was no CRITICAL, and Default held 8 warnings:
+  - r1 to r4: "OSPF adjacency to s3 went down 1 time in the last day" (the grammar walk of
+    03:40 UTC, C4504).
+  - AI troubleshooting at 667% of its estimate.
+  - r2: "changed outside Mercury, 6 times". This was unchanged since the 05:07 removal probe,
+    so C4520 holds on a real run.
+  - s1 and s2: alerts not classified.
+
+  Heal mode as the deploy read it: Default auto, SDN lab off.
+- **Scheduled failures:** only mutation-nightly #124, already C4481.
+- **Findings worked (your ask: "keep working through open findings"):** every product commit
+  gated (14 steps, full scope), pushed and deployed with SMOKE OK. Details and the earlier
+  commits are in the session's report.
+  - a1f34bd5: C1660 (a switch's printed VLAN range and intent's VLANs one by one are one
+    set).
+  - 68d87ebd: C4504 narrowed (the grammar walk stops when its network stops answering).
+  - c27e5fc6: C4315 (a control a live update turns off is drawn off at once).
+  - 39c223f9: C924, your state design of 2026-10-26: after a one-device deploy, each
+    device's saved config is compared with the newest earned fleet snapshot; all at it is no
+    row, a device that differs is named. Not yet seen live: Default's last decision earned
+    one.
+  - da748722: C1458 (a save naming a device it could not read never earns a snapshot).
+  - b7177b0c, f6b8acc0 and a24341a4: C3594 narrowed three times; test speed only, nothing
+    to deploy. tests/test_source_index.py went from 28.2 s to 13.0 s, with the survey's
+    answer identical over all 1,322 files. The dict-key scan now reads the shared parse
+    (29.5 s to 26.1 s beside two other shared-parse scans).
+  - 16306335: CI #2628 (da748722, browser2) fixed forward. Its live-updates-stopped browser
+    test found the stopped server's port answered, which looks like another process taking
+    the freed port (a self-connect was ruled out by measurement). The test now holds the
+    port once its server closes. Logged in C2229's flake log; #2629 was green.
+- **Measured and re-sorted:** C3602 (the read-only account probe on r1, r3, r6, r8: no router
+  INCOMPLETE, every one FAIL on the telemetry reads, `mac` unmeasured everywhere) and C1892
+  to C; C3529 to B (the read-only account's Add preview, about 54 to 91 s in one request at
+  900 devices); C3642 and C3587 to C (earlier). Noted: C1468, C2239, C1230, C2860, C3660.
+- **Waiting on you (docs/handoff/OPERATOR.md):** new: c2239-reload-key (a planned Reload of r3
+  from its page, so the served SSH key is read before and after) and c3660-gate-message-first
+  (your words for nmas-gate to run the message checks before its suite). Unchanged: the
+  history read (C977, C2916), the guard changes C3006 and C2516.
+- **Register:** 1768 open (A 5, B 311, UNKNOWN 142, C 1310). CI was green through f6b8acc0
+  (#2631).
+- **Next:** C3594's remaining scans, counted in smaller batches under the 300 s process
+  bound with the parse-counting plugin, kept at ~/mercury-runs/parsecount/parsecount.py
+  (`PYTHONPATH=<that folder> scripts/nmas-test -p parsecount -n 0 <files>`); then the next
+  open B row.
+- **Uncommitted, by design:** scripts/nmas-gate, tests/test_nmas_gate.py, scripts/nmas-worktree
+  and docs/TESTING.md's row (C3006), scripts/nmas-local-ci and tests/test_local_ci.py (C2516):
+  protected guards, waiting on your words.
+
+## The session of 2026-12-11 17:25 UTC to 2026-12-12 09:30 UTC
 
 - **CRITICAL, read on the host at 08:42 UTC:** none, on any network. Default holds 4
   warnings, down from 19 at 07:48 UTC: the 15 rows for self-healing incidents of 2026-11-08
