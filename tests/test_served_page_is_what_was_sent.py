@@ -107,6 +107,7 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
     if not ok:
         pytest.skip(f"no real browser here ({why})")
     import app as A
+    held = socket.socket()
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url("/v2/credentials?list=Lab"))
@@ -117,6 +118,11 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
             srv.server.shutdown()
             srv.server.server_close()
             assert browser._close_socketio_sessions() >= 1, "the page held a session"
+            # The port is held, bound and not listening, so no other process's free_port
+            # takes it while the page retries (CI #2628: a connect here was answered once
+            # the server had closed; C2229's flake log). Binding fails if anything listens.
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            held.bind(("127.0.0.1", srv.port))
             with pytest.raises(OSError):                 # nothing listens on its port now
                 socket.create_connection(("127.0.0.1", srv.port), timeout=2).close()
             started = time.monotonic()
@@ -127,6 +133,7 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
             assert b.js(WORD) == "disconnected|Live updates stopped", b.js(
                 "return NMAS.liveDetail()")
         finally:
+            held.close()
             b.go("about:blank")
             browser.close_socketio_sessions()
 
