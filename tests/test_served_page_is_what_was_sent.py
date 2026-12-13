@@ -90,6 +90,47 @@ def test_the_served_live_word_never_claims_live(page):
     assert m and m.group(1) == "unknown" and m.group(2) == "Connecting", m and m.groups()
 
 
+CHIP = "var d = document.getElementById('nmas-live'); "
+WORD = CHIP + "return d.getAttribute('data-live') + '|' + d.querySelector('.live-word').textContent"
+
+
+def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
+    """C2550: after the kit stopped, the operator's tab read "Live" with fresh ages. In a real
+    browser on the served app's own transport: the chip reads Live, then the server stops (its
+    listener closed and its socket.io sessions gone, as when its process ends), and within 10 s
+    the chip reads "Live updates stopped", and still does once the page's client has tried to
+    reconnect twice to the port nothing listens on."""
+    import socket
+    import time
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why})")
+    import app as A
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b.go(srv.url("/v2/credentials?list=Lab"))
+            b.wait_for(CHIP + "return window.NMAS && NMAS.live().state === 'connected' && "
+                       "d.getAttribute('data-live') === 'connected'", 15)
+            assert b.js(WORD) == "connected|Live"
+            transport = b.js("return NMAS.liveDetail().transport")
+            srv.server.shutdown()
+            srv.server.server_close()
+            assert browser._close_socketio_sessions() >= 1, "the page held a session"
+            with pytest.raises(OSError):                 # nothing listens on its port now
+                socket.create_connection(("127.0.0.1", srv.port), timeout=2).close()
+            started = time.monotonic()
+            b.wait_for(CHIP + "return d.getAttribute('data-live') === 'disconnected'", 10)
+            took = time.monotonic() - started
+            assert b.js(WORD) == "disconnected|Live updates stopped", (transport, took)
+            b.wait_for("return NMAS.liveDetail().reconnect_attempts >= 2", 20)
+            assert b.js(WORD) == "disconnected|Live updates stopped", b.js(
+                "return NMAS.liveDetail()")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+
+
 #: The two scripts the operator found injected (their names as reported; not a capture of the
 #: proxy's whole markup). The check keys on "not from /static/", never on these names.
 INJECTED = ('<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/'
