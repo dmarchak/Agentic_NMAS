@@ -14,7 +14,7 @@ import ast
 import collections
 import os
 
-from tests.source_index import tracked
+from tests.source_index import nodes, tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -33,8 +33,14 @@ def _python_files():
 
 def duplicates(source: str) -> list:
     """``[(line, [repeated keys])]`` for every dict literal in *source*."""
+    return _repeated(ast.walk(ast.parse(source)))
+
+
+def _repeated(walked) -> list:
+    """``[(line, [repeated keys])]`` for every dict literal among the nodes *walked* (one
+    module's, in `ast.walk`'s order)."""
     out = []
-    for node in ast.walk(ast.parse(source)):
+    for node in walked:
         if isinstance(node, ast.Dict):
             keys = [repr(k.value) for k in node.keys if isinstance(k, ast.Constant)]
             dup = sorted(k for k, n in collections.Counter(keys).items() if n > 1)
@@ -44,12 +50,13 @@ def duplicates(source: str) -> list:
 
 
 def test_no_dict_literal_repeats_a_key():
+    """Each file's tree is the process's one parse and walk of it (tests/source_index.py,
+    C3594): this scan parsed every file twice itself, 4,133 parses and 5.9 s on the laptop."""
     found, scanned = [], 0
     for path in _python_files():
-        with open(path, encoding="utf-8") as fh:
-            src = fh.read()
-        scanned += sum(1 for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Dict))
-        found += [(os.path.relpath(path, ROOT), line, dup) for line, dup in duplicates(src)]
+        walked = nodes(path)
+        scanned += sum(1 for n in walked if isinstance(n, ast.Dict))
+        found += [(os.path.relpath(path, ROOT), line, dup) for line, dup in _repeated(walked)]
     assert scanned >= 4000, scanned            # measured 4,530 with constant keys
     assert found == [], found
 
