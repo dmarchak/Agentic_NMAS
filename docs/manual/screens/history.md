@@ -315,7 +315,8 @@ down; pressing it draws them and takes you to them. A new day's heading waits wi
 not counted as one), so records arriving after midnight move nothing either. The control under your pointer (a dry-run
 record's **Right**, say) and its row stay exactly where they are while you point at it, and a new
 record that would arrive above it waits behind **N new, show them** even when it would land
-inside the window, so a press lands on what you aimed at. A dry-run record decided again later
+inside the window, so a press lands on what you aimed at; a control the update turns off is
+drawn off at once, even under your pointer, as there is then no press to land. A dry-run record decided again later
 (self-healing judged its incident again) still carries its **Right** and **Wrong…** for the dry
 run, which Needs attention asks you to mark.
 

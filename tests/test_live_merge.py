@@ -498,6 +498,23 @@ class TestAReleasedPartIsDrawnAgain:
         got = page.js("return " + read)
         assert got == ["row 0 v2Right v2", "row 1 v2Right v2", "row 2 v2Right v2"], got
 
+    def test_a_control_pointed_at_that_the_server_disables_is_drawn_disabled(self, page):
+        # C4315: the Intent editor's Commit, under the pointer while its check answered that
+        # the formatting is not proved, stayed pressable (measured 2026-12-13 in Firefox). A
+        # disabled control takes no press, so there is no press for the hold to land: it is
+        # drawn as the server drew it, in its place. A control the server leaves pressable is
+        # still held (the test above).
+        def rows(w, off):
+            return "".join(f'<div class="r" data-key="r{i}"><span>row {i}</span><button type="button"'
+                           f'{" disabled" if off and i == 1 else ""}>Commit {w}</button></div>'
+                           for i in range(3))
+        got = _merge(page, rows("v1", False), rows("v2", True),
+                     "box.querySelectorAll('button')[1].focus();"
+                     "window.__check = function (box) { var b = box.querySelectorAll('button');"
+                     " return {off: b[1].disabled, words: b[1].textContent,"
+                     " rows: box.querySelectorAll('.r').length}; }")
+        assert got == {"off": True, "words": "Commit v2", "rows": 3}, got
+
 
 # ── Needs attention ─────────────────────────────────────────────────────────────────────────
 

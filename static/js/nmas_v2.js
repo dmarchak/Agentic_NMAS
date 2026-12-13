@@ -1105,6 +1105,15 @@
       return drawn;
     }
     if (was.isEqualNode(next)) return live;          // unchanged: untouched
+    // C4315: the control under the pointer or focused, drawn disabled by the server, is not
+    // held: a disabled control takes no press, so there is no press to land (`pointedAt`'s own
+    // rule), and held it offered one the server had taken away (the Intent editor's Commit,
+    // pressable under the pointer after its check said stopped; measured 2026-12-13 in
+    // Firefox). Drawn in its place, as the server drew it.
+    if (live === ctx.pointed && next.nodeType === 1 && next.hasAttribute('disabled') &&
+        !live.hasAttribute('disabled')) {
+      ctx.keep = ctx.keep.filter(function (k) { return k !== live; });
+    }
     if (ctx.keep.indexOf(live) >= 0) return live;    // a person is working in it: drawn later
     if (live.nodeType !== 1) {
       if (live.nodeValue !== next.nodeValue) live.nodeValue = next.nodeValue;
