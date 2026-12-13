@@ -44,4 +44,8 @@ Mercury reaches it on is never offered.
 6. `record`: the run is written, with who, when, why, the kept before-state, what the device
    printed and the verdict. History shows it under Privileged commands.
 
+The send runs in the background: leave the page and **In progress** keeps it, and its result
+waits under **Finished, not opened yet**, in the card's own words (done, verified; done, not
+verified; not sent; failed), until you open it, which reopens this card on its result.
+
 Rollback does not apply: what these commands clear cannot be put back.

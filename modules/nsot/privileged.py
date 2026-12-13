@@ -553,13 +553,40 @@ def start(list_name: str, hostname: str, key: str, arg: str, *, actor: str,
     if why:
         return {"refused": why}
     run_id = reads.new_id()
-    job = capture_job.start(list_name, f"{p['command']} on {hostname}", actor,
-                            lambda job_id: {"run": apply(list_name, hostname, key, arg,
-                                                         actor=actor, confirmed_hash=confirmed_hash,
-                                                         reason=reason, run_id=run_id)["id"]},
+
+    def work(_job):
+        rec = apply(list_name, hostname, key, arg, actor=actor, confirmed_hash=confirmed_hash,
+                    reason=reason, run_id=run_id)
+        return {"run": rec["id"], **ended(rec)}
+
+    # Its page is the card on the device's page, opened on this run's result (C3082): In
+    # progress lists it while it runs and, once it ends, under "Finished, not opened yet"
+    # in the card's own words, until the person who started it opens it.
+    from urllib.parse import quote, urlencode
+    page = (f"/v2/device/{quote(hostname, safe='')}?"
+            + urlencode({"list": list_name, "tab": "overview", "op": "privileged",
+                         "key": key, "arg": arg, "result": run_id})
+            + "&job={job}")
+    job = capture_job.start(list_name, f"{p['command']} on {hostname}", actor, work,
                             kind="privileged command", announce_keys=ANNOUNCE_KEYS,
-                            announcer=ANNOUNCER)
+                            announcer=ANNOUNCER, page=page)
     return {"job": job, "run": run_id}
+
+
+#: A run's record state -> the words its card's badge says (templates/v2/_privileged.html).
+ENDED_WORDS = {"done": "done, verified", "unverified": "done, not verified",
+               "refused": "not sent", "failed": "failed"}
+
+
+def ended(rec: dict) -> dict:
+    """How a finished run reads under In progress (`in_flight.page_finished_row`: ``state``
+    and ``words``): its record's state, and its card's badge words with the reason a run not
+    sent or failed gives (the record's, masked when it was written)."""
+    state = rec.get("state") or "failed"
+    words = ENDED_WORDS.get(state, state)
+    if state in ("refused", "failed") and rec.get("why"):
+        words = f"{words}: {rec['why']}"[:160]
+    return {"state": state, "words": words}
 
 
 # --------------------------------------------------------------------------- the process resets

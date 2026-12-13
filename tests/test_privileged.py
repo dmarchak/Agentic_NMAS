@@ -232,6 +232,53 @@ class TestApply:
         assert rec["state"] == "failed" and rec["why"].startswith("% Invalid input"), rec
 
 
+class TestItsEndIsListedUntilOpened:
+    """C3082: a privileged command ended with nothing under In progress's "Finished, not opened
+    yet" and no way back to its card but History. Its job now names its page (the card on the
+    device's page, on its result) and ends in the card's own words and level."""
+
+    def _run(self, t2, key, arg):
+        from modules.nsot import capture_job
+        got = P.start("Lab", "r3", key, arg, actor="op@example.invalid",
+                      confirmed_hash=P.plan("Lab", "r3", key, arg)["hash"], reason=REASON)
+        assert capture_job.wait(got["job"], 30), got
+        return got
+
+    def _finished(self, got):
+        from modules import in_flight
+        rows = in_flight.chip(["Lab"], "someone@example.invalid")["finished"]
+        return next((f for f in rows if f.get("job") == got["job"]), None)
+
+    def test_a_verified_run_is_listed_green_and_reopens_its_card_on_its_result(self, t2):
+        s = t2["session"]
+        s.reads["show interfaces GigabitEthernet2"] = [COUNTERS_BEFORE, COUNTERS_AFTER]
+        s.sends["clear counters GigabitEthernet2"] = _cap(T2, "r2__clear_counters_Loopback0.txt")
+        got = self._run(t2, "clear-counters", "GigabitEthernet2")
+        row = self._finished(got)
+        assert row is not None, "the run is listed under Finished, not opened yet"
+        assert (row["level"], row["words"]) == ("ok", "done, verified"), row
+        assert row["href"] == (f"/v2/device/r3?list=Lab&tab=overview&op=privileged"
+                               f"&key=clear-counters&arg=GigabitEthernet2&result={got['run']}"
+                               f"&job={got['job']}"), \
+            "its link is the card's own address on its result, as the confirm's redirect draws"
+
+    def test_a_failed_run_is_listed_red_with_the_device_s_words(self, t2):
+        s = t2["session"]
+        s.reads["show ip arp GigabitEthernet2"] = ""
+        s.sends["clear arp-cache interface GigabitEthernet2"] = (
+            "% Invalid input detected at '^' marker.\nr3#")
+        row = self._finished(self._run(t2, "clear-arp", "GigabitEthernet2"))
+        assert row["level"] == "danger" and row["words"].startswith("failed: % Invalid input"), row
+
+    @pytest.mark.parametrize("state, level", [("done", "ok"), ("unverified", "warn"),
+                                              ("refused", "danger"), ("failed", "danger")])
+    def test_each_end_reads_as_its_card_says(self, state, level):
+        from modules import in_flight
+        ended = P.ended({"state": state, "why": "the device asked 'x'"})
+        assert ended["state"] == state and in_flight.PAGE_LEVELS[state] == level
+        assert ended["words"].startswith(P.ENDED_WORDS[state]), ended
+
+
 class TestTheCard:
     def _get(self, t2, url):
         r = t2["client"].get(url)

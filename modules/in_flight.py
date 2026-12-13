@@ -402,7 +402,10 @@ PAGE_LEVELS = {"done": "ok", "paused": "warn", "stopped": "danger", "refused": "
                "continued": "ok",
                # An adoption's own ends (`adopt.apply`, C3601): adopted, or its owner account at
                # risk, which a person must act on.
-               "adopted": "ok", "owner_account_at_risk": "danger"}
+               "adopted": "ok", "owner_account_at_risk": "danger",
+               # A privileged command's ends (`privileged.ended`, C3082): sent and its verify
+               # not able to say, or failed on the device.
+               "unverified": "warn", "failed": "danger"}
 
 
 def page_finished_row(job: dict, viewer: str):

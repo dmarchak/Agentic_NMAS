@@ -838,3 +838,41 @@ class TestADeviceJobNamesItsCard:
         for wanted in ("modules/heal/act.py", "modules/heal/propose.py",
                        "modules/heal/resubscribe.py"):
             assert any(f == wanted for f, _n in named), f"{wanted}'s job names no device"
+
+
+#: Each job start that names neither a page (``page=``) nor a device's card (``device=`` and
+#: ``card=``), by file and how many there, with why. Such a job is never listed under In
+#: progress's "Finished, not opened yet" (`capture_job.card_jobs`), so its end is drawn only
+#: by the request that started it.
+NO_REOPEN = {
+    "modules/ai/assistant_turns.py": (1, "an assistant answer, drawn in the panel that asked"),
+    "modules/credential_profiles_page.py": (1, "a profile's sign-in test, on the profile's "
+                                               "own card"),
+    "modules/nsot/persist_op.py": (1, "Persist…'s preview read, drawn in the card that asked"),
+    "modules/nsot/reload_op.py": (1, "Reload's preview read, drawn in the card that asked"),
+    "modules/nsot/restore_intent.py": (1, "Restore intent's preview read, drawn in the card "
+                                          "that asked"),
+    "routes/console_ztp_v2.py": (1, "C3082: the console kick-start's run, not yet listed"),
+    "routes/oob_onboard_v2.py": (1, "C3082: the out-of-band onboarding's run, not yet listed"),
+}
+
+
+class TestEveryJobSaysWhereItReopens:
+    """C3082, the class: an operation whose job names no page and no card ended with nothing
+    under "Finished, not opened yet" (a Tier 2 privileged command, among others). Every job
+    start names one, or is declared in `NO_REOPEN` with why, exactly."""
+
+    def test_every_job_names_its_page_or_its_card_or_is_declared(self, tmp_path):
+        mod = tmp_path / "modules"
+        mod.mkdir()
+        (mod / "planted.py").write_text(
+            "from modules.nsot import capture_job\n\n\ndef go(n, w):\n"
+            "    return capture_job.start(n, 'x', 'a', w, kind='k')\n", encoding="utf-8")
+        (planted,) = _job_starts([str(mod / "planted.py")], str(tmp_path))
+        assert not {"page", "card"} & planted[2], "the scan sees a job with neither"
+        bare = {}
+        for f, _n, kw in _job_starts():
+            if "page" not in kw and not {"device", "card"} <= kw:
+                bare[f] = bare.get(f, 0) + 1
+        assert bare == {f: n for f, (n, _why) in NO_REOPEN.items()}, bare
+        assert "modules/nsot/privileged.py" not in bare
