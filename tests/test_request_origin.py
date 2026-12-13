@@ -115,6 +115,82 @@ class TestAWritesOrigin:
         assert c.get("/health", base_url=OWN).status_code == 200
 
 
+#: The address people open Mercury by behind an access proxy (C2522): the browser's Origin is
+#: this, while Mercury sees the address it listens on, `OWN`.
+PUBLIC = "https://mercury.example"
+PUBLIC_V6 = "https://[2001:db8::5]"
+
+
+@pytest.fixture
+def proxied(settings, monkeypatch):
+    """The NMAS host's shape: no Host list, same-origin writes on, and the address people open
+    Mercury by declared (`notify_link_base`, with its trailing slash as the schema allows)."""
+    from modules import config
+
+    settings(require_same_origin_writes=True, notify_link_base=PUBLIC + "/")
+    monkeypatch.setattr(config, "FLASK_PORT", 5080)
+
+
+class TestTheDeclaredAddress:
+    """C2522: behind an access proxy a browser's write names the proxy's address, never the
+    one Mercury listens on; the address Mercury holds for its messages' links is accepted as
+    its own, and only that one."""
+
+    @pytest.mark.parametrize("headers", [
+        {"Origin": PUBLIC, "Sec-Fetch-Site": "same-origin"},
+        {"Origin": PUBLIC.upper().replace("HTTPS", "https")},
+        {"Referer": PUBLIC + "/v2/settings"},
+    ])
+    def test_a_write_from_the_declared_address_passes(self, proxied, headers):
+        assert _ours(_post(headers)) == ""
+
+    def test_an_ipv6_declared_address_passes_as_an_ipv4_one(self, settings, monkeypatch):
+        settings(require_same_origin_writes=True, notify_link_base=PUBLIC_V6)
+        assert _ours(_post({"Origin": PUBLIC_V6})) == ""
+        assert _ours(_post({"Origin": "https://[2001:db8::6]"})) != ""
+
+    @pytest.mark.parametrize("headers,named", [
+        ({"Origin": "https://evil.example"}, "'https://evil.example'"),
+        ({"Origin": "http://mercury.example"}, "'http://mercury.example'"),
+        ({"Referer": "https://evil.example/x"}, "https://evil.example"),
+    ])
+    def test_any_other_origin_is_refused_naming_all_three(self, proxied, headers, named):
+        r = _post(headers)
+        assert r.status_code == 403
+        why = _ours(r)
+        assert named in why and repr(OWN) in why and "'https://mercury.example'" in why
+        assert "notify_link_base" in why
+
+    def test_without_a_declared_address_the_public_origin_is_refused(self, settings):
+        settings(require_same_origin_writes=True)
+        why = _ours(_post({"Origin": PUBLIC}))
+        assert why and "notify_link_base" not in why
+
+    def test_a_declared_address_alone_turns_nothing_on(self, settings):
+        settings(notify_link_base=PUBLIC)
+        assert _ours(_post({"Origin": "https://evil.example"})) == ""
+
+    @pytest.mark.parametrize("origin,ok", [
+        (PUBLIC, True),
+        (OWN, True),
+        ("https://evil.example", False),
+        ("https://mercury.example:8443", False),
+        ("http://mercury.example", False),
+    ])
+    def test_the_socket_accepts_the_declared_address(self, proxied, origin, ok):
+        from modules import request_origin as R
+
+        assert R.socket_origin_allowed(origin) is ok
+
+    def test_the_socket_keeps_the_host_list_over_the_declared_address(self, kit, settings):
+        from modules import request_origin as R
+
+        settings(allowed_host_names="127.0.0.1, localhost", require_same_origin_writes=True,
+                 notify_link_base=PUBLIC)
+        assert R.socket_origin_allowed(PUBLIC) is False
+        assert R.socket_origin_allowed(OWN) is True
+
+
 class TestOffByDefault:
     def test_with_neither_setting_nothing_is_refused(self, settings):
         settings()

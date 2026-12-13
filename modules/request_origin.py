@@ -14,14 +14,21 @@ needs them:
 - **`require_same_origin_writes`**: a write (any method but GET, HEAD and OPTIONS) is refused
   unless it shows it came from Mercury's own pages:
   - `Sec-Fetch-Site`, when sent, must be `same-origin`;
-  - `Origin`, when sent, must be this request's own scheme, host and port;
-  - with no `Origin`, a `Referer` must be on that origin;
+  - `Origin`, when sent, must be this request's own scheme, host and port, or the address
+    people open Mercury by (`declared_origin`);
+  - with no `Origin`, a `Referer` must be on one of those origins;
   - a write carrying none of the three is refused (the operator's condition).
+
+Behind an access proxy the browser's Origin is the proxy's public address (`https://<name>`),
+while Mercury sees the address it listens on, so its own origin alone would refuse every
+browser write (C2522). No measurement can find that public address, so it is the one Mercury
+already holds for links in its messages, `notify_link_base`: one fact, one setting. A declared
+address only ever adds the one origin it names; empty, nothing changes.
 
 The Socket.IO handshake never reaches Flask's hooks, so `socket_origin_allowed` is engineio's
 `cors_allowed_origins` callable: with the check on, an Origin is accepted only on an allowed host
-and Mercury's own port. Every refusal names what it compared, both operands
-(CLAUDE.md, "A refusal or guard names the comparison it made").
+and Mercury's own port, or when it is the declared address. Every refusal names what it
+compared, both operands (CLAUDE.md, "A refusal or guard names the comparison it made").
 """
 import logging
 from urllib.parse import urlsplit
@@ -65,6 +72,22 @@ def _origin_of(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
+def declared_origin() -> str:
+    """The origin of the address people open Mercury by (`notify_link_base`,
+    ``https://mercury.example``), lower case; "" when it is not set."""
+    from modules.settings_schema import get_setting
+
+    return _origin_of((get_setting("notify_link_base", "") or "").strip())
+
+
+def _accepted(own: str, declared: str) -> str:
+    """The origins a write may come from, in words for a refusal."""
+    words = f"this installation's own {own!r}"
+    if declared and declared != own:
+        words += f" or the address people open it by, {declared!r} (notify_link_base)"
+    return words
+
+
 def refusal(method: str, host_header: str, own_origin: str, headers) -> str:
     """Why this request is refused, or "" when it may go on. *own_origin* is the request's own
     ``scheme://host[:port]``; *headers* is any mapping with ``get``."""
@@ -77,6 +100,8 @@ def refusal(method: str, host_header: str, own_origin: str, headers) -> str:
     if method.upper() in SAFE_METHODS or not same_origin_required():
         return ""
     own = (own_origin or "").lower()
+    declared = declared_origin()
+    owns = {o for o in (own, declared) if o}
     site = (headers.get("Sec-Fetch-Site") or "").strip().lower()
     origin = (headers.get("Origin") or "").strip()
     referer = (headers.get("Referer") or "").strip()
@@ -84,14 +109,14 @@ def refusal(method: str, host_header: str, own_origin: str, headers) -> str:
         return (f"a write from Sec-Fetch-Site {site!r}, where only 'same-origin' is accepted "
                 f"(require_same_origin_writes)")
     if origin:
-        if origin.lower() != own:
-            return (f"a write from Origin {origin!r}, where only this installation's own "
-                    f"{own!r} is accepted (require_same_origin_writes)")
+        if origin.lower() not in owns:
+            return (f"a write from Origin {origin!r}, where only {_accepted(own, declared)} "
+                    f"is accepted (require_same_origin_writes)")
         return ""
     if referer:
-        if _origin_of(referer) != own:
+        if _origin_of(referer) not in owns:
             return (f"a write whose Referer is on {_origin_of(referer) or referer!r}, where only "
-                    f"this installation's own {own!r} is accepted (require_same_origin_writes)")
+                    f"{_accepted(own, declared)} is accepted (require_same_origin_writes)")
         return ""
     if site:
         return ""
@@ -113,7 +138,8 @@ def enforce():
 
 def socket_origin_allowed(origin: str) -> bool:
     """engineio's `cors_allowed_origins` callable. Off (both settings at their defaults): every
-    Origin, as `"*"` was. On: an Origin on an allowed host and Mercury's own port only."""
+    Origin, as `"*"` was. On: an Origin on an allowed host and Mercury's own port, or the
+    address people open Mercury by (`declared_origin`) where its host is allowed."""
     hosts = allowed_hosts()
     if not hosts and not same_origin_required():
         return True
@@ -125,10 +151,14 @@ def socket_origin_allowed(origin: str) -> bool:
     except ValueError:
         return False
     name = (parts.hostname or "").lower()
-    ok = bool(name) and (not hosts or name in hosts) and port == int(config.FLASK_PORT)
+    allowed = bool(name) and (not hosts or name in hosts)
+    declared = declared_origin()
+    ok = allowed and (port == int(config.FLASK_PORT)
+                      or bool(declared) and _origin_of(origin) == declared)
     if not ok:
-        log.warning("socket refused: Origin %r, where %s on port %s is accepted", origin,
-                    ", ".join(hosts) or "any host", config.FLASK_PORT)
+        log.warning("socket refused: Origin %r, where %s on port %s%s is accepted", origin,
+                    ", ".join(hosts) or "any host", config.FLASK_PORT,
+                    f", or {declared} (notify_link_base)," if declared else "")
     return ok
 
 

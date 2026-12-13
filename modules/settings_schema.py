@@ -1609,8 +1609,8 @@ DESCRIPTIONS: dict = {
                        "machine.",
     "notify_smtp_username": "Sign-in name at the relay; empty sends without signing in.",
     "notify_smtp_from": "Sender address on notification emails.",
-    "notify_link_base": "Mercury's address as people open it, used to build links in "
-                        "messages.",
+    "notify_link_base": "Mercury's address as people open it: links in messages use it, and "
+                        "same-origin writes accept it as Mercury's own.",
     # ── The records database ──────────────────────────────────────────────────────────────
     "records_db_host": "PostgreSQL host for Mercury's records; empty keeps every record in "
                        "files.",

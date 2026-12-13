@@ -338,7 +338,9 @@ Self-healing tab chooses which team it tells.
 - **Email relay**: the relay host (empty: no email is sent), its port, **Security** (STARTTLS,
   required; TLS from the start; or none, only to a relay on this host's loopback), the username,
   the sender (**From**) and Mercury's address for links (what people open Mercury by, so a
-  message's link opens; empty, a message's link is the page's path alone and says so). **Save**
+  message's link opens; empty, a message's link is the page's path alone and says so; where
+  Mercury requires a change to come from its own pages, a change from this address counts as
+  one). **Save**
   writes what you changed, recorded old and new and drawn on History; it is refused when another
   person changed a field since the card was drawn, naming both values. The password shows only
   as set, by whom and when; **Replace…** takes a new one, and **Store it** stores it encrypted,

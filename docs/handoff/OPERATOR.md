@@ -143,6 +143,18 @@ and the next session unblocks the item and moves the entry to Answered.
   a verified person's. **Options:** (a) Reload r3 from its page in a declared window, outside
   02:30 to 03:30 Denver, and say when; (b) leave C2239 as measured. **Recommendation:** (a), r3.
 
+### c2522-same-origin-on
+
+- **Asked (2026-12-13 ~21:0x UTC, 14:0x Denver):** C2522's proposal, its last code part built:
+  the same-origin write check accepts the address Mercury already holds for its messages' links
+  (Settings › Installation › Notifications, "Mercury's address, for links"; set on the host,
+  https), so browser writes through the access proxy pass, and nothing else new does. The check
+  is still off on the NMAS host, and no screen sets it (the laptop kit writes it). **Options:**
+  (a) turn `require_same_origin_writes` on for the NMAS host, the agent writing the setting
+  and walking a write and the live connection in a real browser through the proxy straight
+  after (turned off at once on any refusal); (b) first a screen for it on Settings ›
+  Installation (a board); (c) leave it off. **Recommendation:** (a).
+
 ## Answered
 
 ### gate-refusal-reason
