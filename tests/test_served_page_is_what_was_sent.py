@@ -94,6 +94,19 @@ CHIP = "var d = document.getElementById('nmas-live'); "
 WORD = CHIP + "return d.getAttribute('data-live') + '|' + d.querySelector('.live-word').textContent"
 
 
+def _listeners(port: int) -> str:
+    """What listens on loopback *port*, by `ss` (the process where it may be read), for a
+    failure's words; or why it could not be read."""
+    import subprocess
+    try:
+        r = subprocess.run(["ss", "-Hltnp", f"sport = :{port}"], capture_output=True,
+                           text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"ss could not be run ({type(exc).__name__}: {exc})"
+    return (r.stdout.strip() or "none listed") + (f" (ss: {r.stderr.strip()})"
+                                                    if r.stderr.strip() else "")
+
+
 def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
     """C2550: after the kit stopped, the operator's tab read "Live" with fresh ages. In a real
     browser on the served app's own transport: the chip reads Live, then the server stops (its
@@ -107,7 +120,7 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
     if not ok:
         pytest.skip(f"no real browser here ({why})")
     import app as A
-    held = socket.socket()
+    kept = []
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url("/v2/credentials?list=Lab"))
@@ -115,16 +128,22 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
                        "d.getAttribute('data-live') === 'connected'", 15)
             assert b.js(WORD) == "connected|Live"
             transport = b.js("return NMAS.liveDetail().transport")
+            # Its listener stops listening and keeps its port until the test ends: a shut-down
+            # listening socket stays bound, so a connect is refused and no process's port 0
+            # is given it. werkzeug's serve_forever closes its socket as it ends, so a copy of
+            # the descriptor holds it. Closed, the port was free at once: CI #2628's connect
+            # was answered, and #2635's bind found it in use (C2229's flake log).
+            kept.append(srv.server.socket.dup())
+            kept[0].shutdown(socket.SHUT_RDWR)
             srv.server.shutdown()
-            srv.server.server_close()
             assert browser._close_socketio_sessions() >= 1, "the page held a session"
-            # The port is held, bound and not listening, so no other process's free_port
-            # takes it while the page retries (CI #2628: a connect here was answered once
-            # the server had closed; C2229's flake log). Binding fails if anything listens.
-            held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            held.bind(("127.0.0.1", srv.port))
-            with pytest.raises(OSError):                 # nothing listens on its port now
+            try:                                         # nothing listens on its port now
                 socket.create_connection(("127.0.0.1", srv.port), timeout=2).close()
+            except OSError:
+                pass
+            else:
+                pytest.fail(f"a connect to port {srv.port} was answered once its server "
+                            f"stopped listening; its listeners: {_listeners(srv.port)}")
             started = time.monotonic()
             b.wait_for(CHIP + "return d.getAttribute('data-live') === 'disconnected'", 10)
             took = time.monotonic() - started
@@ -133,7 +152,8 @@ def test_a_real_browser_says_live_updates_stopped_once_the_server_stops(page):
             assert b.js(WORD) == "disconnected|Live updates stopped", b.js(
                 "return NMAS.liveDetail()")
         finally:
-            held.close()
+            for s in kept:
+                s.close()
             b.go("about:blank")
             browser.close_socketio_sessions()
 
