@@ -60,6 +60,12 @@ person: it is kept by platform and image train.
 platform Mercury does not know, the installation's no-change windows
 (`read_account_probe.no_change_now`); the command line adds the lab's nightly backup window, and
 stops the walk when it opens (`stop_if`).
+
+**The network watched (C4504).** A 2,000-help walk of a router tripped its network's fragile
+management switch (2026-12-13: four routers lost OSPF to it in one second, and every device
+missed Mercury's probes). The command line stops the walk once a device of its network that
+answered Mercury when the walk began stops answering, by the reachability reader's own threshold
+(`network_watch`); with no answer held for the network it says the walk runs unwatched.
 """
 
 import argparse
@@ -95,6 +101,9 @@ MOST_STALLS = 10
 QUIET_S = 2.0
 CTRL_U = "\x15"
 POLL_S = 0.05
+#: C4504: how often the walk reads the reachability reader's held answer (`network_watch`):
+#: about one of its probe cycles (641 probes in an hour on 2026-12-13, one each 5.6 s).
+WATCH_EVERY_S = 5.0
 _CSI = re.compile(r"\x1b\[([0-9;]*)([A-Za-z])")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
@@ -625,6 +634,47 @@ def _params(p: dict, dev: dict, values: dict) -> tuple:
             values, False)
 
 
+def answering(network: str, read=None) -> dict:
+    """``{hostname: answering}`` for *network*'s devices, as the reachability reader last held
+    it (`reader_job.read_cached`, its own miss threshold), or ``{}`` when it holds none. *read*
+    is the store seam."""
+    from modules import reader_job
+
+    got = (read or reader_job.read_cached)("reachability") or {}
+    value = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
+    return {d.get("hostname"): d.get("answering") is True
+            for d in (value.get("devices") or {}).values()
+            if isinstance(d, dict) and d.get("list") == network and d.get("hostname")}
+
+
+def network_watch(network: str, read=None, clock=time.monotonic):
+    """C4504: a stop for the walk (`walk`'s *stop_if*), and the devices it watches. A walk of a
+    router tripped the network's fragile management switch (measured 2026-12-13: 3.5 minutes
+    into a 2,000-help walk, four routers lost their OSPF adjacency to it in one second and
+    every device missed Mercury's probes; a 300-help walk did not). So the walk stops, typing
+    nothing more, once a device of *network* that answered Mercury when the watch began has
+    stopped answering, by the reachability reader's own threshold, read at most every
+    `WATCH_EVERY_S`. Returns ``(stop, watched)``: *watched* the devices answering at its start
+    (none when the reader holds no answer for *network*: the walk is then unwatched, which the
+    command line says)."""
+    at_start = answering(network, read)
+    watched = sorted(h for h, ok in at_start.items() if ok)
+    state = {"next": clock() + WATCH_EVERY_S, "said": ""}
+
+    def stop() -> str:
+        if state["said"] or not watched or clock() < state["next"]:
+            return state["said"]
+        state["next"] = clock() + WATCH_EVERY_S
+        now = answering(network, read)
+        gone = [h for h in watched if now.get(h) is False]
+        if gone:
+            state["said"] = (f"the network's answer: {', '.join(gone)} stopped answering "
+                             "Mercury after the walk began (the reachability reader)")
+        return state["said"]
+
+    return stop, watched
+
+
 def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, opener=None, stop_if=None,
         wait_s: float = None, clock=time.monotonic, sleep=time.sleep) -> dict:
     """The plan *p* run, holding the device: ``show version``, then the walk; the grammar
@@ -764,10 +814,11 @@ def _roots(text: str):
     return tuple(tuple(r.split()) for r in text.split(",") if r.split())
 
 
-def main(argv=None, refuse=None, stop_if=None) -> int:
+def main(argv=None, refuse=None, stop_if=None, *, opener=None, clock=time.monotonic,
+         sleep=time.sleep) -> int:
     """The command line: *refuse* is the caller's refusal (`refusal` by default; the script's
     adds the lab's backup window) and *stop_if* stops the walk (the script's: the window
-    opening). Exit 0 the grammar written (or the preview), 1 refused before anything
+    opening); *opener*, *clock* and *sleep* are `run`'s seams, *clock* the watch's too. Exit 0 the grammar written (or the preview), 1 refused before anything
     connected, 2 could not sign in, 3 the walk stopped before it finished (written, said)."""
     from modules.ai import router_reads as RR
     from modules.nsot import reads
@@ -809,8 +860,17 @@ def main(argv=None, refuse=None, stop_if=None) -> int:
               "differ: the program moved since its preview. Nothing connected; preview it "
               "again.")
         return 1
+    watch, watched = network_watch(args.network, clock=clock)
+    print(f"  watched: {len(watched)} device(s) of {args.network} answering Mercury now; the "
+          "walk stops if one stops answering" if watched else
+          f"  UNWATCHED: the reachability reader holds no answer for {args.network}, so the "
+          "walk cannot stop when the network stops answering")
+
+    def stop() -> str:
+        return (stop_if() if stop_if else "") or watch()
+
     doc = run(p, dev, args.actor.strip(), known_secret_values(), reads.cap_bytes(args.network),
-              stop_if=stop_if)
+              opener=opener, stop_if=stop, clock=clock, sleep=sleep)
     if isinstance(doc.get("tree"), dict):
         # The device's own configured names (a VRF's, an access list's) never ship in a
         # grammar (C4389): read from its committed golden, counted, never printed.

@@ -21,6 +21,7 @@ import contextlib
 import importlib.util
 import json
 import os
+import re
 import types
 from importlib.machinery import SourceFileLoader
 
@@ -1051,3 +1052,116 @@ class TestTheCommandLine:
                 "op@example.com", "--out", str(tmp_path / "out")]
         assert P.main(argv, refuse=lambda a: "") == 1
         assert "differ" in capsys.readouterr().out and held == []
+
+
+def _reach(network=NET, **states):
+    """The reachability reader's held answer (`reader_job.read_cached`'s shape): each named
+    device of *network* answering or not, and one device of another network not answering."""
+    devices = {f"192.0.2.{i}": {"hostname": h, "list": network, "answering": ok}
+               for i, (h, ok) in enumerate(states.items(), 1)}
+    devices["2001:db8::99"] = {"hostname": "other9", "list": "elsewhere", "answering": False}
+    return {"doc": {"last_good": {"value": {"devices": devices}}}}
+
+
+class TestTheNetworkWatch:
+    """C4504: a 2,000-help walk of a router tripped the network's fragile management switch
+    (2026-12-13: four routers lost OSPF to it in one second, every device missed Mercury's
+    probes). The walk now stops once a device that answered Mercury when it began stops
+    answering, by the reachability reader's own threshold."""
+
+    def test_it_stops_once_a_device_answering_at_the_start_stops_answering(self):
+        P = _probe()
+        held = {"now": _reach(edge1=True, edge2=True, core1=False)}
+        clock = Clock()
+        stop, watched = P.network_watch(NET, read=lambda name: held["now"], clock=clock)
+        # The device already not answering is not watched; another network's never is.
+        assert watched == ["edge1", "edge2"]
+        clock.t += P.WATCH_EVERY_S
+        assert stop() == ""
+        held["now"] = _reach(edge1=True, edge2=False, core1=False)
+        assert stop() == "", "read again only once WATCH_EVERY_S has passed"
+        clock.t += P.WATCH_EVERY_S
+        said = stop()
+        assert said == ("the network's answer: edge2 stopped answering Mercury after the walk "
+                        "began (the reachability reader)"), said
+        # Said once, kept: the walk's stop does not come back.
+        held["now"] = _reach(edge1=True, edge2=True, core1=False)
+        clock.t += P.WATCH_EVERY_S
+        assert stop() == said
+
+    def test_a_device_down_at_the_start_or_on_another_network_never_stops_it(self):
+        P = _probe()
+        clock = Clock()
+        stop, _watched = P.network_watch(
+            NET, read=lambda name: _reach(edge1=True, core1=False), clock=clock)
+        for _ in range(3):
+            clock.t += P.WATCH_EVERY_S
+            assert stop() == ""
+
+    def test_with_no_answer_held_the_walk_is_unwatched_and_says_so(self, capsys):
+        P = _probe()
+        stop, watched = P.network_watch(NET, read=lambda name: {}, clock=Clock())
+        assert watched == [] and stop() == ""
+        assert P.answering(NET, read=lambda name: {"doc": {}}) == {}
+
+    def test_the_walk_stops_there_typing_nothing_more(self):
+        P = _probe()
+        held = {"now": _reach(edge1=True)}
+        clock = Clock(step=P.WATCH_EVERY_S)
+        stop, _w = P.network_watch(NET, read=lambda name: held["now"], clock=clock)
+        calls = []
+
+        def stop_after_two():
+            calls.append(1)
+            if len(calls) == 3:
+                held["now"] = _reach(edge1=False)
+            return stop()
+
+        dev, _tree, stats = _walk(stop_if=stop_after_two)
+        assert stats["stopped"] == ("stopped at the network's answer: edge1 stopped answering "
+                                    "Mercury after the walk began (the reachability reader)")
+        assert len(_typed(dev)) == 4
+
+    WATCHED = ("  watched: 2 device(s) of net answering Mercury now; the walk stops if one "
+               "stops answering")
+    UNWATCHED = ("  UNWATCHED: the reachability reader holds no answer for net, so the walk "
+                 "cannot stop when the network stops answering")
+    GONE = ("stopped at the network's answer: edge1 stopped answering Mercury after the walk "
+            "began (the reachability reader)")
+
+    @pytest.mark.parametrize("reach,caller,said,stopped,code", [
+        (_reach(edge1=True, edge2=True), "", WATCHED, GONE, 3),
+        # The caller's stop (the backup window) is asked before the watch.
+        (_reach(edge1=True, edge2=True), "the caller's stop", WATCHED,
+         "stopped at the caller's stop", 3),
+        ({}, "", UNWATCHED, "the walk finished", 0)])
+    def test_the_command_line_says_what_it_watches_and_the_walk_stops_on_it(
+            self, tmp_path, monkeypatch, capsys, held, reach, caller, said, stopped, code):
+        monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path / "data"))
+        monkeypatch.setattr("modules.read_account_probe._inventory", lambda net: {HOST: DEV})
+        monkeypatch.setattr("modules.ai.router_reads.scope_for",
+                            lambda net, hosts, reads_as=None: _scope())
+        monkeypatch.setattr("modules.ai.router_reads._committed", lambda net, hosts: ({}, {}))
+        monkeypatch.setattr("modules.nsot.reads.ai_reads_as", lambda: "mercury")
+        reached = {"now": reach}
+        monkeypatch.setattr("modules.reader_job.read_cached", lambda name: reached["now"])
+        P = _probe()
+        assert P.main(["--network", NET, "--device", HOST], refuse=lambda a: "") == 0
+        digest = re.search(r"hash: ([0-9a-f]{16})", capsys.readouterr().out).group(1)
+        version = _fix("operational", "r3__show_version_include_cisco_spaced_pipe_count.txt")
+        dev = FakeIOS(log=held, version=version)
+
+        def opener(params, plain):
+            # The network stops answering once the walk has signed in.
+            reached["now"] = _reach(edge1=False, edge2=True) if reach else {}
+            return dev
+
+        argv = ["--network", NET, "--device", HOST, "--confirm", digest, "--actor",
+                "op@example.com", "--out", str(tmp_path / "out")]
+        assert P.main(argv, refuse=lambda a: "", stop_if=lambda: caller, opener=opener,
+                      clock=Clock(step=P.WATCH_EVERY_S), sleep=lambda s: None) == code
+        out = capsys.readouterr().out
+        assert said in out.splitlines()
+        assert stopped in out
+        if code == 3:
+            assert _typed(dev) == [], "the walk typed nothing once stopped"
