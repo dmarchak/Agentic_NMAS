@@ -72,8 +72,10 @@ def _program_files():
 
 
 def _parse(path):
-    with open(path, encoding="utf-8") as fh:
-        return ast.parse(fh.read(), filename=path)
+    """*path*'s tree: the process's one parse of it (tests/source_index.py, C3594), read only."""
+    from tests import source_index
+
+    return source_index.tree(path)
 
 
 def _functions(tree):

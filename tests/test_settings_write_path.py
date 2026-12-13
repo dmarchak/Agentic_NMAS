@@ -263,8 +263,11 @@ class TestARemovedKeyStaysInTheFileReadByNothing:
                 rel = os.path.relpath(p, root)
                 if p.endswith(".py"):
                     scanned += 1
-                    with open(p, encoding="utf-8") as fh:
-                        tree = ast.parse(fh.read())
+                    # One parse a process (tests/source_index.py, C3594): this parsed
+                    # every file again for each key it asked about.
+                    from tests import source_index
+
+                    tree = source_index.tree(p)
                     if any(isinstance(n, ast.Constant) and isinstance(n.value, str)
                            and word.search(n.value) for n in ast.walk(tree)):
                         hits.append(rel)

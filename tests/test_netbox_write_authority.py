@@ -14,6 +14,7 @@ import os
 
 import pytest
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -77,7 +78,7 @@ def _for_list_calls_missing_authority():
             if p.endswith(".py") or (base == "scripts" and "." not in os.path.basename(p))]
         for p in files:
             try:
-                tree = ast.parse(open(p, encoding="utf-8").read())
+                tree = source_index.tree(p)           # one parse a process (C3594)
             except (SyntaxError, UnicodeDecodeError):
                 continue
             for node in ast.walk(tree):

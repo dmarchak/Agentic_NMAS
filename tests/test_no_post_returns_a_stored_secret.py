@@ -775,8 +775,11 @@ class TestNoPreviewWritesTheStore:
             source = getattr(getattr(view, "__code__", None), "co_filename", "")
             if not source.endswith(".py") or "routes" not in source:
                 continue
-            with open(source, encoding="utf-8") as fh:
-                tree = ast.parse(fh.read())
+            # One parse a process (tests/source_index.py, C3594): this parsed the route's file
+            # again for every rule it serves.
+            from tests import source_index
+
+            tree = source_index.tree(source)
             for node in tree.body:
                 if isinstance(node, ast.FunctionDef) and node.name == view.__name__ and any(
                         isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_refusal_kept"

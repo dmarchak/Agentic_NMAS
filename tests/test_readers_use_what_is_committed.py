@@ -25,6 +25,7 @@ import pytest
 
 from modules.nsot import repo as R
 from tests.intent_fixture import commit_intent
+from tests import source_index
 from tests.source_index import tracked
 from tests.test_no_get_returns_a_stored_secret import DEVICE
 
@@ -240,7 +241,7 @@ def _trees():
               if os.path.isfile(os.path.join(scripts, f))]
     for full in paths:
         try:
-            out[os.path.relpath(full, root)] = ast.parse(open(full, encoding="utf-8").read())
+            out[os.path.relpath(full, root)] = source_index.tree(full)   # one parse (C3594)
         except (SyntaxError, UnicodeDecodeError, ValueError):
             continue                          # a shell script, not Python
     return out

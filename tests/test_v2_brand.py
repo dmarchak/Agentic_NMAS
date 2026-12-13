@@ -18,6 +18,7 @@ import pytest
 from markupsafe import escape as html_escape
 
 from modules import brand
+from tests import source_index
 from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
 from tests.test_swaps_in_a_browser import READY, served  # noqa: F401
 
@@ -248,8 +249,8 @@ def screen_strings_naming_nmas(paths=None) -> list:
     for p in paths:
         if "__pycache__" in p.parts:
             continue
-        tree = ast.parse(p.read_text(encoding="utf-8"))
-        bare = {id(n.value) for n in ast.walk(tree)
+        tree = source_index.tree(p)                   # one parse a process (C3594)
+        bare ={id(n.value) for n in ast.walk(tree)
                 if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
         for n in ast.walk(tree):
             if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in bare
@@ -277,9 +278,8 @@ class TestTheNameLeavesTheMessages:
 
     def test_every_kept_string_still_exists(self):
         import ast
-        import pathlib
         for (f, start), why in KEPT_STRINGS.items():
-            tree = ast.parse(pathlib.Path(f).read_text(encoding="utf-8"))
+            tree = source_index.tree(f)               # one parse a process (C3594)
             assert any(isinstance(n, ast.Constant) and isinstance(n.value, str)
                        and n.value.startswith(start) for n in ast.walk(tree)), (f, start, why)
 

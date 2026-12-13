@@ -331,11 +331,10 @@ def test_each_drawn_control_is_checked_through_its_route():
     from tests import ai_controls_check as AIC
 
     checked = set()
-    from tests.source_index import tracked
+    from tests.source_index import tracked, tree as parsed
     for p in [t for t in tracked("tests", suffix=".py", recursive=False)
               if os.path.basename(t).startswith("test_")]:
-        with open(p, encoding="utf-8") as fh:
-            tree = ast.parse(fh.read())
+        tree = parsed(p)                          # one parse a process (C3594)
         for node in ast.walk(tree):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "check_screen" and len(node.args) >= 3
