@@ -22,7 +22,7 @@
          hx-trigger="nmas:capture_preview from:body" hx-swap="outerHTML">
   <div class="op-hd"><h2 id="op-title">Save {{ c.host }}'s running config</h2>
     <div class="op-hd-actions">{{ how('capture') }}{{ close_button('Cancel') }}</div></div>
-  <div class="op-part"><h3>What</h3><div>{% if c.run %}{{ run_stepper(c.run) }}{% endif %}<p class="op-wait">Reading {{ c.host }}'s running configuration now. Nothing is recorded until you confirm.</p></div></div>
+  <div class="op-part"><h3>What</h3><div>{% if c.run %}{{ run_stepper(c.run) }}{% endif %}<p class="op-wait">{% if c.recording %}Reading {{ c.host }}'s running configuration again, and recording it as its saved config only if it is the one you confirmed. The card redraws when it ends, and In progress keeps it if you leave.{% else %}Reading {{ c.host }}'s running configuration now. Nothing is recorded until you confirm.{% endif %}</p></div></div>
 </section>
 {%- elif c.state in ('unknown', 'failed', 'refused_list', 'refused_hash', 'refused_reason') %}
 <section class="op-card op-warn" id="device-op" aria-labelledby="op-title">

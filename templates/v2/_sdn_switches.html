@@ -58,7 +58,8 @@
 <p class="faint small of-ipv6">{{ g.ipv6_words }}</p>
 
 <form id="of-config-form" hx-post="{{ url_for('sdn_switches_v2.configure_preview') }}" hx-target="#of-config-op" hx-swap="outerHTML"><input type="hidden" name="list" value="{{ net }}"></form>
-<div id="of-config-op"></div>
+{%- if config_card is defined and config_card %}{% with d = config_card %}{% include "v2/_sdn_of_config.html" %}{% endwith %}{% else %}
+<div id="of-config-op"></div>{% endif %}
 
 {%- if g.total %}
 <section class="card of-switches" aria-label="Switches">

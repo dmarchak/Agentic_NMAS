@@ -81,6 +81,9 @@
               // A controller app deploy moved a step or ended (P6, modules/apps/deploy_op.py):
               // its running card and SDN › Apps re-read.
               'controller_deploy',
+              // Configure from NetBox…'s preview or configure job ended (C3082,
+              // modules/sdn_switches_page.py): SDN › Switches' card reads it by id.
+              'openflow_configure',
               // A network's NSOT export committed (C2777): SDN › Apps' export card and its
               // controllers re-read.
               'nsot_export',
@@ -1946,6 +1949,7 @@
   function relayDhcp() { relay('dhcp'); }
   function relaySdn() { relay('sdn'); }
   function relayControllerDeploy() { relay('controller_deploy'); }
+  function relayOpenflowConfigure() { relay('openflow_configure'); }
   function relayNsotExport() { relay('nsot_export'); }
   function relayCodeRepo() { relay('code_repo'); }
   function relaySavedViews() { relay('saved_views'); }
@@ -2254,6 +2258,7 @@
     NMAS.subscribe('dhcp', 'v2Dhcp', relayDhcp);
     NMAS.subscribe('sdn', 'v2Sdn', relaySdn);
     NMAS.subscribe('controller_deploy', 'v2ControllerDeploy', relayControllerDeploy);
+    NMAS.subscribe('openflow_configure', 'v2OpenflowConfigure', relayOpenflowConfigure);
     NMAS.subscribe('nsot_export', 'v2NsotExport', relayNsotExport);
     NMAS.subscribe('code_repo', 'v2CodeRepo', relayCodeRepo);
     NMAS.subscribe('saved_views', 'v2SavedViews', relaySavedViews);

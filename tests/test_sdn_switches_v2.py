@@ -33,6 +33,23 @@ from tests.test_openflow_vendor import (ACTOR, DPIDS, LIST, Switch, SwitchConn, 
 BASE = "/v2/sdn/switches"
 
 
+def _through(client, path, data=None):
+    """POST Configure from NetBox…'s preview or confirm, which answers at once with its job's
+    card (C3082); wait for the job the card names and return what the job's route draws once
+    it ended. A card naming no job (refused in the request) is returned as it is."""
+    from modules.nsot import capture_job
+
+    r = client.post(path, data=data)
+    html = r.get_data(as_text=True)
+    found = re.search(r'data-of-job="([0-9a-f]{32})"', html)
+    if not found:
+        return r
+    assert capture_job.wait(found.group(1), 30), f"{path}'s job did not end in 30 s"
+    # The card's own redraw: the URL it asks again when its job announces.
+    (again,) = re.findall(r'hx-get="([^"]*/configure/job/[0-9a-f]{32}[^"]*)"', html)
+    return client.get(unescape(again))
+
+
 @pytest.fixture
 def tab(net, monkeypatch):  # noqa: F811 - the fixture, used
     import app as A
@@ -294,13 +311,13 @@ class TestConfigureFromNetBox:
         _confirm(monkeypatch, "arista-sw1", "arista_eos")
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
         c = tab["client"]
-        r = c.post(f"{BASE}/configure/preview", data={"list": LIST, "device": "arista-sw1"})
+        r = _through(c, f"{BASE}/configure/preview", data={"list": LIST, "device": "arista-sw1"})
         html = unescape(r.get_data(as_text=True))
         assert r.status_code == 200 and "Configure OpenFlow on 1 switch" in html
         assert "   controller tcp:192.0.2.1:6653" in html and "no openflow" in html
         assert tab["sha"][:7] in html and sw.sets == []
         f = _fields(r.get_data(as_text=True))
-        done = c.post(f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
+        done = _through(c, f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
                                                          "plan": f["plan"]})
         out = unescape(done.get_data(as_text=True))
         assert done.status_code == 200 and "Configured 1 of 1" in out and "verified" in out
@@ -315,7 +332,7 @@ class TestConfigureFromNetBox:
         """C2996, C2779: the preview shows the exact line, and what Verify reads back."""
         _confirm(monkeypatch, "arista-sw1", "arista_eos")
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
-        html = unescape(tab["client"].post(f"{BASE}/configure/preview", data={
+        html = unescape(_through(tab["client"], f"{BASE}/configure/preview", data={
             "list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
         assert html.count("   bind interface ") == 1 and "   bind interface Et18-19\n" in html
         assert sw.sets == [] and not sw.saved, "a preview sends the switch nothing"
@@ -324,7 +341,7 @@ class TestConfigureFromNetBox:
 
     def test_a_switch_on_a_draft_template_is_previewed_as_not_sent(self, tab):
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
-        r = tab["client"].post(f"{BASE}/configure/preview",
+        r = _through(tab["client"], f"{BASE}/configure/preview",
                                data={"list": LIST, "device": "arista-sw1"})
         html = unescape(r.get_data(as_text=True))
         assert "Nothing to configure" in html and "Not sent" in html
@@ -335,9 +352,9 @@ class TestConfigureFromNetBox:
         _confirm(monkeypatch, "arista-sw1", "arista_eos")
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
         c = tab["client"]
-        f = _fields(c.post(f"{BASE}/configure/preview",
+        f = _fields(_through(c, f"{BASE}/configure/preview",
                            data={"list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
-        r = c.post(f"{BASE}/configure/confirm", data={"list": LIST, "hash": "0" * 64,
+        r = _through(c, f"{BASE}/configure/confirm", data={"list": LIST, "hash": "0" * 64,
                                                       "plan": f["plan"]})
         html = unescape(r.get_data(as_text=True))
         assert r.status_code == 409 and "Nothing was configured" in html
@@ -348,10 +365,10 @@ class TestConfigureFromNetBox:
         _confirm(monkeypatch, "arista-sw1", "arista_eos")
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
         c = tab["client"]
-        f = _fields(c.post(f"{BASE}/configure/preview",
+        f = _fields(_through(c, f"{BASE}/configure/preview",
                            data={"list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
         sw.running = "hostname x\ninterface Ethernet18\n   no lldp transmit\n   no lldp receive\n"
-        out = unescape(c.post(f"{BASE}/configure/confirm", data={
+        out = unescape(_through(c, f"{BASE}/configure/confirm", data={
             "list": LIST, "hash": f["hash"][0], "plan": f["plan"]}).get_data(as_text=True))
         assert "Configured 0 of 1" in out and "moved since the preview" in out
         assert sw.sets == []
@@ -378,7 +395,7 @@ class TestConfigureFromNetBox:
 
         def writes():
             return [x for x in fake.sent if ovs.write_refusal(x) == ""]
-        r = c.post(f"{BASE}/configure/preview", data={"list": LIST, "device": "ovs1"})
+        r = _through(c, f"{BASE}/configure/preview", data={"list": LIST, "device": "ovs1"})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "ovs1 · Open vSwitch (one OVSDB transaction)" in html
         (program,) = re.findall(r'<pre class="mono small of-program"[^>]*>(.*?)</pre>', html, re.S)
@@ -388,19 +405,19 @@ class TestConfigureFromNetBox:
         assert "already as intended" not in html and writes() == [], "a preview sends nothing"
         f = _fields(html)
         # (The controller of the fixture lists datapath 3, the one NetBox gives ovs1.)
-        done = c.post(f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
+        done = _through(c, f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
                                                          "plan": f["plan"]})
         assert "Configured 1 of 1" in done.get_data(as_text=True)
         assert writes() == [program], "what the preview drew is what was sent, byte for byte"
         # The bridge now reads as its program sets it: the next preview says so.
-        again = unescape(c.post(f"{BASE}/configure/preview", data={
+        again = unescape(_through(c, f"{BASE}/configure/preview", data={
             "list": LIST, "device": "ovs1"}).get_data(as_text=True))
         assert "already as intended</span>" in again
         assert ("ovs1 already reads as its program sets it: nothing is sent; Verify still "
                 "reads it back and the controller's switch list") in again
         assert 'class="mono small of-program"' not in again and "<dt>Changes</dt>" not in again
         f = _fields(again)
-        out = unescape(c.post(f"{BASE}/configure/confirm", data={
+        out = unescape(_through(c, f"{BASE}/configure/confirm", data={
             "list": LIST, "hash": f["hash"][0], "plan": f["plan"]}).get_data(as_text=True))
         assert "already as intended, nothing sent" in out and writes() == [program]
 
@@ -408,9 +425,9 @@ class TestConfigureFromNetBox:
         """Preview then confirm *devices* through the two routes; the result card's text."""
         _confirm(monkeypatch, "arista-sw1", "arista_eos")
         c = tab["client"]
-        f = _fields(c.post(f"{BASE}/configure/preview", data={
+        f = _fields(_through(c, f"{BASE}/configure/preview", data={
             "list": LIST, "device": devices}).get_data(as_text=True))
-        done = c.post(f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
+        done = _through(c, f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
                                                          "plan": f["plan"]})
         assert done.status_code == 200
         return unescape(done.get_data(as_text=True))
@@ -426,7 +443,7 @@ class TestConfigureFromNetBox:
         out = self._configure(tab, monkeypatch, ["arista-sw1", "arista-sw2"])
         assert "Configured 2 of 2" in out
         rows = dict(re.findall(
-            r'<tbody class="of-result-row" data-switch="([^"]+)">(.*?)</tbody>', out, re.S))
+            r'<tbody class="of-result-row" data-switch="([^"]+)"[^>]*>(.*?)</tbody>', out, re.S))
         assert sorted(rows) == ["arista-sw1", "arista-sw2"]
         sent = rows["arista-sw1"]
         # What was sent, and each value before and after.
@@ -804,3 +821,104 @@ class TestVerifyNow:
         r = tab["client"].post(f"{BASE}/verify", data={"list": LIST})
         assert r.status_code == 200 and "Reading the controllers now" in r.get_data(as_text=True)
         assert asked == ["sdn-controllers"] and tab["opened"] == []
+
+
+class TestConfigureIsAJob:
+    """C3082: Configure from NetBox…'s preview reads each switch and its confirm writes to each
+    switch in turn, so each runs as a job: the request answers at once with the card waiting on
+    it, the work runs on the job's thread, the card is drawn again from the job's route, and In
+    progress lists it with SDN › Switches as its link, which draws the card in place."""
+
+    def _seen(self, monkeypatch):
+        import threading
+
+        from modules import sdn_switches_page as P
+        calls = []
+        for name in ("configure_preview", "configure_apply"):
+            real = getattr(P, name)
+
+            def seen(*a, _real=real, _name=name, **kw):
+                calls.append((_name, threading.current_thread() is threading.main_thread()))
+                return _real(*a, **kw)
+            monkeypatch.setattr(P, name, seen)
+        return calls
+
+    def _job(self, html):
+        return re.search(r'data-of-job="([0-9a-f]{32})"', html).group(1)
+
+    def test_the_preview_and_the_confirm_answer_at_once_and_their_jobs_do_the_work(
+            self, tab, monkeypatch):
+        from modules.nsot import capture_job
+
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        calls = self._seen(monkeypatch)
+        c = tab["client"]
+        r = c.post(f"{BASE}/configure/preview", data={"list": LIST, "device": "arista-sw1"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and "Planning OpenFlow" in html and "Nothing is sent" in html
+        job = self._job(html)
+        assert f'hx-get="{BASE}/configure/job/{job}?list={LIST}"' in html
+        assert 'hx-trigger="nmas:openflow_configure from:body"' in html
+        assert capture_job.wait(job, 30)
+        assert calls == [("configure_preview", False)], calls
+        f = _fields(c.get(f"{BASE}/configure/job/{job}?list={LIST}").get_data(as_text=True))
+        r = c.post(f"{BASE}/configure/confirm", data={"list": LIST, "hash": f["hash"][0],
+                                                      "plan": f["plan"]})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and "Configuring OpenFlow" in html, html[:400]
+        run = self._job(html)
+        assert capture_job.wait(run, 30)
+        assert calls[1:] == [("configure_apply", False)], calls
+        assert len(sw.sets) == 1, "the job configured the switch once"
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == run]
+        assert row["page"] == f"/v2/sdn/switches?list={LIST}&config_job={run}"
+
+    def test_in_progress_s_link_draws_the_card_in_place_and_opens_it(self, tab, monkeypatch):
+        from modules import in_flight
+        from modules.nsot import capture_job
+
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        c = tab["client"]
+        job = self._job(c.post(f"{BASE}/configure/preview", data={
+            "list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
+        assert capture_job.wait(job, 30)
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        viewer = row["actor"]
+        assert not in_flight.job_opened(row, viewer), "finished, not opened yet"
+        page = unescape(c.get(f"{BASE}?list={LIST}&config_job={job}").get_data(as_text=True))
+        assert 'id="of-config-op"' in page and "Configure OpenFlow on 1 switch" in page
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert in_flight.job_opened(row, viewer), "drawn on its page, it is opened"
+
+    def test_a_confirm_not_bound_to_the_preview_starts_no_job(self, tab, monkeypatch):
+        from modules.nsot import capture_job
+
+        before = {j["job"] for j in capture_job.card_jobs()}
+        r = tab["client"].post(f"{BASE}/configure/confirm", data={
+            "list": LIST, "hash": "0" * 64, "plan": ["arista-sw1=" + "1" * 64]})
+        assert r.status_code == 409 and 'data-of-job="' not in r.get_data(as_text=True)
+        assert {j["job"] for j in capture_job.card_jobs()} == before
+
+    def test_a_job_this_server_no_longer_holds_says_so(self, tab, monkeypatch):
+        """A preview pressed, then its job lost (the server restarted): the card's own
+        re-read says there is no record, marks nothing opened and starts nothing."""
+        from modules.nsot import capture_job
+
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        c = tab["client"]
+        html = c.post(f"{BASE}/configure/preview",
+                      data={"list": LIST, "device": "arista-sw1"}).get_data(as_text=True)
+        job = self._job(html)
+        assert capture_job.wait(job, 30)
+        (again,) = re.findall(r'hx-get="([^"]*/configure/job/[0-9a-f]{32}[^"]*)"', html)
+        monkeypatch.setattr(capture_job, "get", lambda j: None)
+        for name in ("mark_opened", "start"):
+            monkeypatch.setattr(capture_job, name, lambda *a, _n=name, **k: pytest.fail(
+                f"capture_job.{_n} called by reading a job this server no longer holds"))
+        r = c.get(unescape(again))
+        html = r.get_data(as_text=True)
+        assert r.status_code == 409
+        assert "Nothing was configured" in html and "no record of that job" in html

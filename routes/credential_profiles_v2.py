@@ -264,17 +264,49 @@ def read_account_add_preview():
     """The Add's preview: per ticked device the intent change and the lines a deploy will
     send, masked, and the devices refused by name. Writes nothing. With ``mode=update`` (the
     form's own hidden field, sent by Update the read-only account's lines…), Update's
-    preview instead (C3583): each line its intent holds in another form, old -> new."""
+    preview instead (C3583): each line its intent holds in another form, old -> new. It reads
+    and validates every ticked device's intent, so it runs as a job (C3529), its card drawn
+    at once and redrawn with the preview when the job ends (`read_account_add_previewed`)."""
+    from modules import identity
     from modules.nsot import read_account as RA
-    from modules.outbound import mask_payload
 
     picks = RA.picks_of(request.form.getlist("device"))
     reason = " ".join((request.form.get("reason") or "").split())
     update = request.form.get("mode") == "update"
-    p = mask_payload(RA.update_preview(picks) if update else RA.add_preview(picks))
+    if not picks:
+        # Refused at once: nothing to read (the preview's own words for it).
+        p = RA.update_preview(picks) if update else RA.add_preview(picks)
+        p.pop("ok")
+        return _op(400, op={"state": "update_preview" if update else "add_preview", "p": p,
+                            "reason": reason, "picked": []})
+    job = RA.preview_start(picks, reason, identity.request_actor(), update=update)
+    return _op(op={"state": "add_previewing", "job": job, "update": update,
+                   "count": len(picks)})
+
+
+@bp.route("/read-account/add/preview/<job>", methods=["GET"])
+def read_account_add_previewed(job):
+    """The Add's (or Update's) preview for its job: still reading, the preview, or why there is
+    none. Re-read when the job announces `fleet_change`; reopened from In progress."""
+    from modules.nsot import capture_job
+    from modules.nsot import read_account as RA
+
+    got = capture_job.get(job)
+    if got is None:
+        return _op(op={"state": "add_unknown", "job": job})
+    if got["state"] == "running":
+        return _op(op={"state": "add_previewing", "job": job,
+                       "update": got.get("kind") == RA.PREVIEW_KINDS[True]})
+    _opened(job)
+    out = got.get("payload") or {}
+    if got["state"] == "failed" or "preview" not in out:
+        return _op(op={"state": "add_unknown", "job": job,
+                       "error": got.get("error") or "the preview did not finish"})
+    p = dict(out["preview"])
     code = 200 if p.pop("ok") else 400        # said by the status and by `p.error`
-    return _op(code, op={"state": "update_preview" if update else "add_preview", "p": p,
-                         "reason": reason, "picked": [f"{n}/{d}" for n, d in picks]})
+    return _op(code, op={"state": "update_preview" if out.get("update") else "add_preview",
+                         "p": p, "reason": out.get("reason", ""),
+                         "picked": out.get("picked") or []})
 
 
 @bp.route("/read-account/add", methods=["POST"])
@@ -282,32 +314,56 @@ def read_account_add():
     """Commit the previewed Add as the verified person with their reason: refused, nothing
     written, unless the preview made again has the confirmed hash; one commit per network.
     With ``mode=update``, the previewed Update the read-only account's lines (C3583), the
-    same way (`read_account.update_commit`)."""
+    same way (`read_account.update_commit`). The preview is made again for every ticked
+    device, so it runs as a job (C3529), its answer drawn when it ends
+    (`read_account_added`)."""
     from modules import identity
     from modules.nsot import read_account as RA
-    from modules.outbound import mask_payload
 
     picks = RA.picks_of(request.form.getlist("device"))
     reason = " ".join((request.form.get("reason") or "").split())
     update = request.form.get("mode") == "update"
-    got = (RA.update_commit if update else RA.add_commit)(
-        picks, request.form.get("hash") or "", reason, identity.request_actor())
-    if not got["ok"] and not got["commits"]:
-        p = mask_payload(got.get("preview")
-                         or (RA.update_preview(picks) if update else RA.add_preview(picks)))
+    job = RA.commit_start(picks, request.form.get("hash") or "", reason,
+                          identity.request_actor(), update=update)
+    return _op(op={"state": "adding", "job": job, "update": update, "count": len(picks)})
+
+
+@bp.route("/read-account/added/<job>", methods=["GET"])
+def read_account_added(job):
+    """The Add's (or Update's) commit for its job: still committing, its refusal over the
+    preview made again, or what it committed and the rollout it offers. Re-read when the job
+    announces `fleet_change`; reopened from In progress."""
+    from modules.nsot import capture_job
+    from modules.nsot import read_account as RA
+
+    got = capture_job.get(job)
+    if got is None:
+        return _op(op={"state": "add_unknown", "job": job})
+    if got["state"] == "running":
+        return _op(op={"state": "adding", "job": job,
+                       "update": got.get("kind") == RA.COMMIT_KINDS[True]})
+    _opened(job)
+    out = got.get("payload") or {}
+    if got["state"] == "failed" or "commits" not in out:
+        return _op(op={"state": "add_unknown", "job": job,
+                       "error": got.get("error") or out.get("error")
+                       or "the commit did not finish"})
+    update = bool(out.get("update"))
+    if not out["ok"] and not out["commits"]:
+        p = dict(out.get("preview") or {"error": out.get("error", "")})
         p.pop("ok", None)
         return _op(409, op={"state": "update_preview" if update else "add_preview", "p": p,
-                            "reason": reason, "picked": [f"{n}/{d}" for n, d in picks],
-                            "refused": got["error"]})
-    done = [c for c in got["commits"] if c["commit"]]
+                            "reason": out.get("reason", ""), "picked": out.get("picked") or [],
+                            "refused": out["error"]})
+    done = [c for c in out["commits"] if c["commit"]]
     roll = None
     if done:
         # The coverage reads again only once its reader has been woken by the commit, so the
         # devices just committed are offered with those it held as waiting already.
         net = done[0]["network"]
         roll = _rollout_form(net, sorted(set(RA.pending_of(net)) | set(done[0]["devices"])))
-    return _op(op={"state": "added", "commits": got["commits"], "error": got["error"],
-                   "actor": identity.request_actor(), "roll": roll, "updated": update,
+    return _op(op={"state": "added", "commits": out["commits"], "error": out["error"],
+                   "actor": got["actor"], "roll": roll, "updated": update,
                    "source": RA.UPDATE_SOURCE if update else RA.SOURCE})
 
 
@@ -450,9 +506,14 @@ def read_account_job(job):
     """A job this card started, reopened from In progress (``ra_job`` on the page): its card as
     the job's own route draws it, by its kind (the preview, the run, the probe)."""
     from modules.nsot import capture_job
+    from modules.nsot import read_account as RA
 
     kind = ((capture_job.card_jobs() and next((j for j in capture_job.card_jobs()
                                                if j["job"] == job), None)) or {}).get("kind", "")
+    if kind in RA.PREVIEW_KINDS.values():
+        return read_account_add_previewed(job)
+    if kind in RA.COMMIT_KINDS.values():
+        return read_account_added(job)
     if kind == "read-only account rollout preview":
         return read_account_rollout_planned(job)
     if kind == "read-only account rollout":

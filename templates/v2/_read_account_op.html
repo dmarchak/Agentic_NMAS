@@ -84,6 +84,22 @@
   </div></div>
   </form>
 </section>
+{%- elif op.state == 'add_previewing' %}
+<section class="op-card" aria-labelledby="ra-prevg-h" hx-get="{{ url_for('credential_profiles_v2.read_account_add_previewed', job=op.job) }}" hx-trigger="nmas:fleet_change from:body" hx-target="#ra-op" hx-swap="outerHTML" data-ra-job="{{ op.job }}">
+  <div class="op-hd"><h2 id="ra-prevg-h">{% if op.update %}Previewing the read-only account's lines{% else %}Previewing the read-only account{% endif %}{% if op.count %} on {{ op.count }} device{{ '' if op.count == 1 else 's' }}{% endif %}</h2></div>
+  <div class="op-part"><h3>The preview</h3><div><p class="op-wait">Reading every ticked device's intent and the lines a deploy would send. Nothing is written. The card redraws when it ends, and In progress keeps it if you leave.</p></div></div>
+</section>
+{%- elif op.state == 'adding' %}
+<section class="op-card" aria-labelledby="ra-addg-h" hx-get="{{ url_for('credential_profiles_v2.read_account_added', job=op.job) }}" hx-trigger="nmas:fleet_change from:body" hx-target="#ra-op" hx-swap="outerHTML" data-ra-job="{{ op.job }}">
+  <div class="op-hd"><h2 id="ra-addg-h">{% if op.update %}Updating the read-only account's lines in intent{% else %}Adding the read-only account to intent{% endif %}{% if op.count %}: {{ op.count }} device{{ '' if op.count == 1 else 's' }}{% endif %}</h2></div>
+  <div class="op-part"><h3>The commit</h3><div><p class="op-wait">Making the preview again and committing it only if its hash is the one confirmed, one commit per network. Nothing is sent to a device. The card redraws when it ends, and In progress keeps it if you leave.</p></div></div>
+</section>
+{%- elif op.state == 'add_unknown' %}
+<section class="op-card op-muted" aria-labelledby="ra-addu-h">
+  <div class="op-hd"><h2 id="ra-addu-h">{% if op.error %}It did not finish{% else %}No record of that job{% endif %}</h2></div>
+  <div class="op-part"><h3>The job</h3><div><p>{% if op.error %}{{ op.error }}.{% else %}This server has no record of it: it finished more than 30 minutes ago, or the server restarted.{% endif %} What a commit did is in each device's History; the coverage above says what each device's intent holds.</p>
+    <p><a class="btn btn-small" data-op="credentials" href="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Tick the devices again…</a>{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}</p></div></div>
+</section>
 {%- elif op.state == 'add_preview' %}
 {%- set p = op.p %}
 <section class="op-card" aria-labelledby="ra-prev-h">

@@ -73,7 +73,19 @@ def _confirm(lab, html, **over):
     vals = re.search(r"hx-vals='([^']*)'", html[html.index("op-confirm"):]).group(1)
     import json
     body = {**json.loads(vals), **over}
-    return lab["client"].post("/v2/device/r2/capture/confirm", data=body)
+    return _through_record(lab["client"], body)
+
+
+def _through_record(client, body):
+    """POST the confirm, which answers at once with the card waiting on its record job
+    (C3082); wait for the job and return what the job's route draws once it ended."""
+    from modules.nsot import capture_job
+    r = client.post("/v2/device/r2/capture/confirm", data=body)
+    found = re.search(r"/capture/job/([0-9a-f]{32})", r.get_data(as_text=True))
+    if r.status_code != 200 or not found:
+        return r
+    assert capture_job.wait(found.group(1), 60), "the record job did not end in 60 s"
+    return client.get(f"/v2/device/r2/capture/job/{found.group(1)}?back=history")
 
 
 def test_the_reading_card_draws_the_one_stepper():
@@ -476,3 +488,80 @@ class TestInARealBrowser:
         assert got["inner"] == 390, got
         assert got["scroll"] <= 390, ("the page scrolls sideways at phone width", got)
         assert got["button"] <= 390, ("the confirm runs past the screen", got)
+
+
+class TestTheRecordIsAJob:
+    """C3082: the confirm reads the device again and commits, so it runs as a job
+    (`device_actions.capture_record_start`): the request answers at once with the card that
+    waits for it, the record runs on the job's thread, and the result is drawn from the job's
+    route, listed under In progress until the person who looks has opened it."""
+
+    def test_the_confirm_answers_at_once_and_the_job_records(self, lab, monkeypatch):
+        import threading
+
+        from modules.nsot import capture_job
+        from routes import golden
+
+        lab["running"]["r2"] = _broken(lab["captured"])
+        html = _preview_card(lab)
+        before = _head(lab["repo"])
+        ran, real = [], golden.apply_captures
+
+        def seen(*a, **kw):
+            ran.append(threading.current_thread() is threading.main_thread())
+            return real(*a, **kw)
+        monkeypatch.setattr(golden, "apply_captures", seen)
+        vals = re.search(r"hx-vals='([^']*)'", html[html.index("op-confirm"):]).group(1)
+        import json
+        r = lab["client"].post("/v2/device/r2/capture/confirm", data=json.loads(vals))
+        waiting = r.get_data(as_text=True)
+        assert r.status_code == 200 and "recording it as its saved config only if" in waiting
+        assert 'data-step="record"' in waiting and 'hx-trigger="nmas:capture_preview' in waiting
+        job = re.search(r"/capture/job/([0-9a-f]{32})", waiting).group(1)
+        assert capture_job.wait(job, 60)
+        assert ran == [False], "the record ran once, on the job's thread, never the request's"
+        assert _head(lab["repo"]) != before
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert (row["device"], row["card"], row["kind"]) == ("r2", "capture", "capture record")
+        out = lab["client"].get(f"/v2/device/r2/capture/job/{job}?back=history") \
+            .get_data(as_text=True)
+        assert "Recorded; differs from intent" in out and "test-person (verified)" in out
+        assert "test-person@example.invalid" not in out
+        from modules import in_flight
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert in_flight.job_opened(row, "test-person@example.invalid"), \
+            "its result drawn by the job's route is opened for the person who looked"
+
+    def test_its_result_is_listed_until_opened_and_the_page_reopens_it(self, lab):
+        from modules import in_flight
+        from modules.nsot import capture_job
+
+        lab["running"]["r2"] = _broken(lab["captured"])
+        html = _preview_card(lab)
+        vals = re.search(r"hx-vals='([^']*)'", html[html.index("op-confirm"):]).group(1)
+        import json
+        r = lab["client"].post("/v2/device/r2/capture/confirm", data=json.loads(vals))
+        job = re.search(r"/capture/job/([0-9a-f]{32})", r.get_data(as_text=True)).group(1)
+        assert capture_job.wait(job, 60)
+        viewer = "test-person@example.invalid"
+        (kept,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert not in_flight.job_opened(kept, viewer), "finished, not opened yet"
+        page = lab["client"].get("/v2/device/r2?list=Lab").get_data(as_text=True)
+        assert "Recorded; differs from intent" in page, "the device's page reopens its result"
+        (kept,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert in_flight.job_opened(kept, viewer), "drawn for the person, it is opened"
+
+    def test_a_record_that_failed_says_so_and_records_nothing(self, lab, monkeypatch):
+        from modules.nsot import capture_job
+        from routes import golden
+
+        lab["running"]["r2"] = _broken(lab["captured"])
+        html = _preview_card(lab)
+        before = _head(lab["repo"])
+
+        def boom(*a, **kw):
+            raise RuntimeError("the repository could not be locked")
+        monkeypatch.setattr(golden, "apply_captures", boom)
+        out = _confirm(lab, html).get_data(as_text=True)
+        assert "Not recorded" in out and "the repository could not be locked" in out, out[:600]
+        assert _head(lab["repo"]) == before

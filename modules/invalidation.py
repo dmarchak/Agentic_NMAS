@@ -140,6 +140,8 @@ VOCABULARY = {
     "app_version": "whether the running commit is what is pushed (origin/main), as the "
                    "app-pushed reader last stored it",
     "capture_preview": "a capture preview's device reads: finished, and its preview ready to read by id",
+    "openflow_configure": ("SDN › Switches' Configure from NetBox…: its preview's or its "
+                           "configure's job finished, its card ready to read by id"),
     "reads": "a Show commands run (Ask the device, Show commands): finished, its answers ready by id",
     "rotation": "a credential rotation run from the Device page: finished, its result ready to read by id",
     "saved_plans": "the saved self-heal scripts, reusable actions and line shapes waiting on an admin (Gate 1b): saved, promoted or approved",
@@ -190,6 +192,10 @@ ANNOUNCERS = {
     # modules/attention_store.py (C3166): a recompute that changed what the list draws.
     "needs-attention": ("attention",),
     "capture-preview": ("capture_preview",),   # modules/nsot/capture_job.py
+    # modules/device_actions.py (C3082): a confirmed capture recorded (or refused), as a job;
+    # its card's key, and what a golden commit moves (the capture confirm's own, before).
+    "capture-record": ("capture_preview", "goldens", "remote", "baselines", "drift",
+                       "approvals"),
     # modules/troubleshoot_job.py (the operator, 2026-11-14): an AI troubleshooting investigation's
     # job ended (Start AI troubleshooting, Modify, Ask the AI again, R1's automatic start).
     # Its step, as a person reads it, while it runs (`troubleshoot_job.say`, board R5's screen 3).
@@ -206,6 +212,10 @@ ANNOUNCERS = {
     # modules/apps/deploy_op.py (P6): each step of a controller app deploy, and at its end the
     # receipt, the SDN region and the planned-restart window it declared and ended.
     "controller-deploy": ("controller_deploy", "sdn", "restarts"),
+    # modules/sdn_switches_page.py (C3082): Configure from NetBox…'s preview job ended, and its
+    # confirm's job (each switch configured, recorded), which also moves SDN's regions.
+    "openflow-configure": ("openflow_configure",),
+    "openflow-configure-run": ("openflow_configure", "sdn"),
     # modules/nsot/export_op.py (C2777): a network's NSOT export committed, for every open page.
     "nsot-export": ("nsot_export",),
     # modules/coderepo.py: a fetch of a network's code repository (its copy, its registry).
@@ -232,6 +242,10 @@ ANNOUNCERS = {
                        "rolled_back"),
     "diagnosis": ("diagnosis",),  # modules/heal/diagnose_page.py: a diagnosis run's end (H16)
     "fleet-change": ("fleet_change",),     # modules/nsot/fleet_change.py: a plan's end
+    # modules/nsot/read_account.py (C3529): Add's or Update's commit ended, each network's
+    # intent committed; the coverage reader is woken by `intent` and announces `read_account`
+    # once it has read again.
+    "read-account-commit": ("fleet_change", "intent"),
     # modules/nsot/read_account_op.py (board R's R8): a probe's end, its record written and the
     # device released.
     "read-account-probe": ("read_account_probe", "device_holds"),
@@ -324,12 +338,15 @@ DECLARED = {
     "credential_profiles_v2.delete": ("credentials",),
     "credential_profiles_v2.policy_save": ("credentials",),
     "credential_profiles_v2.read_account_save": ("credentials",),
-    # Board R: Add commits each ticked device's intent (one commit per network); the coverage
-    # reader is woken by `intent` and announces `read_account` once it has read again.
-    "credential_profiles_v2.read_account_add": ("intent",),
-    "credential_profiles_v2.read_account_add_preview": Nothing("a preview: reads each ticked "
-                                                               "device's committed intent and "
-                                                               "writes nothing"),
+    # Board R: Add commits each ticked device's intent (one commit per network), as a job
+    # (C3529); the job announces `intent`, which wakes the coverage reader.
+    "credential_profiles_v2.read_account_add": Nothing(
+        "starts the commit as a job and answers at once; the job ANNOUNCES fleet_change and "
+        "intent when it ends (ANNOUNCERS read-account-commit)"),
+    "credential_profiles_v2.read_account_add_preview": Nothing(
+        "starts a preview as a job and answers at once: it reads each ticked device's committed "
+        "intent and writes nothing; the job ANNOUNCES fleet_change when it ends (ANNOUNCERS "
+        "fleet-change)"),
     "credential_profiles_v2.read_account_rollout_plan": Nothing(
         "starts the rollout's preview as a job and answers at once; the job ANNOUNCES "
         "fleet_change when it ends (ANNOUNCERS fleet-change); it writes nothing"),
@@ -347,7 +364,10 @@ DECLARED = {
         "device-ops)"),
     # Goldens, the repository and the remote.
     # Capture (7.1 step 4): Save All is now the whole-fleet form of it.
-    "device_v2.capture_confirm": _COMMIT + ("baselines", "drift", "approvals"),   # routes.golden.apply_captures
+    "device_v2.capture_confirm": Nothing(
+        "starts the record as a job and answers at once; the job ANNOUNCES capture_preview and "
+        "what a golden commit moves when it ends (ANNOUNCERS capture-record, "
+        "device_actions.RECORD_ANNOUNCE_KEYS; routes.golden.apply_captures)"),
     # Today's re-apply (golden.restore_apply) and the Remote card's acknowledge, auto-push and
     # write probe (remote.acknowledge, remote.auto_push, remote.verify_write) left at 7.8
     # (2026-10-17, P7-21): v2's restore and re-apply confirms and History › Remote set-up's
@@ -710,11 +730,16 @@ DECLARED = {
     # Lab 9 Objective 2 (C2902): SDN › Switches. The previews read and write nothing; a
     # template's confirmation is a commit (published); a configuration changes the switches and
     # records the run, so SDN's regions read again.
-    "sdn_switches_v2.configure_preview": Nothing("reads the chosen switches and draws each one's OpenFlow program in its card; the confirm sends"),
+    "sdn_switches_v2.configure_preview": Nothing(
+        "starts the preview as a job and answers at once: it reads the chosen switches and writes "
+        "nothing; the job ANNOUNCES openflow_configure when it ends (ANNOUNCERS openflow-configure)"),
     "sdn_switches_v2.template_preview": Nothing("reads a template and a saved capture and draws them in the templates card; the confirm commits"),
     "sdn_switches_v2.verify": Nothing("asks the SDN reader to read now; the reader's own announcement (sdn) redraws the tab when it has"),
     "sdn_switches_v2.template_confirm": ("sdn", "remote"),
-    "sdn_switches_v2.configure_confirm": ("sdn",),
+    "sdn_switches_v2.configure_confirm": Nothing(
+        "starts the configure as a job and answers at once, after refusing a confirm whose "
+        "switches do not hash to the preview's; the job ANNOUNCES openflow_configure and sdn "
+        "when it ends (ANNOUNCERS openflow-configure-run)"),
     "sdn_v2.apps_version_test": ("code_repo",),
     "sdn_v2.apps_publish_preview": Nothing("reads a registered app version's record and draws what Publish would record; the confirm publishes"),
     "sdn_v2.apps_publish_confirm": ("code_repo",),

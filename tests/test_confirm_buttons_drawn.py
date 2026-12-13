@@ -1248,6 +1248,7 @@ class TestReadAccountCards(_Cards):
     """test_read_account_fleet's lab (r2's real capture and intent, a read-only account set) and
     its `planned` programs (the deploy's plan and THE apply replaced; nothing sent)."""
     from tests import test_read_account_fleet as _ra
+    RA = "/v2/credentials/profiles/read-account"
     lab, planned = hosted(_ra.lab), hosted(_ra.planned)
 
     CASES = {
@@ -1277,9 +1278,9 @@ class TestReadAccountCards(_Cards):
             hostvars.write_committed(lab["repo"], doc)
             assert save_host_vars("Lab", ["r2"], actor="t", source="intent-edit")["ok"]
         lab["held"].pop("value", None)
-        return _text(lab["client"].post("/v2/credentials/profiles/read-account/add/preview",
-                                        data={"device": ["Lab/r2"], "reason": "why",
-                                              "mode": "update"}))
+        return _text(self._ra.through_job(lab["client"], self.RA + "/add/preview",
+                                              data={"device": ["Lab/r2"], "reason": "why",
+                                                    "mode": "update"}))
 
     def drawn_update(self, request):
         return self._update(request, True)
@@ -1291,8 +1292,8 @@ class TestReadAccountCards(_Cards):
 
     def _add(self, request, device):
         lab = request.getfixturevalue("lab")
-        return _text(lab["client"].post("/v2/credentials/profiles/read-account/add/preview",
-                                        data={"device": [device], "reason": "why"}))
+        return _text(self._ra.through_job(lab["client"], self.RA + "/add/preview",
+                                              data={"device": [device], "reason": "why"}))
 
     def drawn_add(self, request):
         return self._add(request, "Lab/r2")
@@ -2040,8 +2041,9 @@ class TestSdnSwitchesCards(_Cards):
         if confirmed:
             ov._confirm(request.getfixturevalue("monkeypatch"), "arista-sw1", "arista_eos")
         ov.SwitchConn.at["192.0.2.2"] = ov.Switch("arista-sw1.txt", running="hostname x\n")
-        html = _text(tab["client"].post("/v2/sdn/switches/configure/preview",
-                                        data={"list": ov.LIST, "device": "arista-sw1"}))
+        from tests.test_sdn_switches_v2 import _through
+        html = _text(_through(tab["client"], "/v2/sdn/switches/configure/preview",
+                              data={"list": ov.LIST, "device": "arista-sw1"}))
         assert "arista-sw1 · Arista EOS" in html or "Not sent" in html, "floor: the preview"
         return html
 

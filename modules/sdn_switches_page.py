@@ -435,6 +435,72 @@ def configure_apply(network: str, pairs: list, confirmed: str, *, actor: str,
             "level": level, "total": len(results)}
 
 
+#: Configure from NetBox…'s two jobs (C3082): each reads (the preview) or writes (the confirm)
+#: one switch after another, so neither runs in a request.
+PREVIEW_KIND = "openflow configure preview"
+APPLY_KIND = "openflow configure"
+#: The card's own key; the confirm's job also announces `sdn`, what the route declared.
+ANNOUNCE_KEYS = ("openflow_configure",)
+APPLY_ANNOUNCE_KEYS = ("openflow_configure", "sdn")
+ANNOUNCER = "openflow-configure"
+APPLY_ANNOUNCER = "openflow-configure-run"
+
+
+def page_of(network: str) -> str:
+    """The page a configure job reopens from In progress: SDN › Switches in its network, its
+    card drawn in place (``config_job``)."""
+    from urllib.parse import quote
+    return f"/v2/sdn/switches?list={quote(network)}&config_job={{job}}"
+
+
+def configure_preview_start(network: str, devices: list, actor: str) -> str:
+    """`configure_preview` of *devices* as a job; its payload is the card, masked. Writes
+    nothing."""
+    from modules.nsot import capture_job
+    from modules.outbound import mask_payload
+
+    def work(_job):
+        return mask_payload(configure_preview(network, devices))
+    return capture_job.start(network, f"Preview OpenFlow on {len(devices)} switch(es)", actor,
+                             work, kind=PREVIEW_KIND, announce_keys=ANNOUNCE_KEYS,
+                             announcer=ANNOUNCER, page=page_of(network))
+
+
+def configure_apply_start(network: str, pairs: list, confirmed: str, *, actor: str,
+                          actor_verified: str) -> str:
+    """`configure_apply` as a job, both actors decided in the request; its payload is the
+    result card, masked."""
+    from modules.nsot import capture_job
+    from modules.outbound import mask_payload
+
+    def work(_job):
+        return mask_payload(configure_apply(network, pairs, confirmed, actor=actor,
+                                            actor_verified=actor_verified))
+    return capture_job.start(network, f"Configure OpenFlow on {len(pairs)} switch(es)", actor,
+                             work, kind=APPLY_KIND, announce_keys=APPLY_ANNOUNCE_KEYS,
+                             announcer=APPLY_ANNOUNCER, page=page_of(network))
+
+
+def configure_job_card(network: str, job_id: str, got) -> dict:
+    """The configure card for job *got* (`capture_job.get`, or None): planning or configuring
+    while it runs, its card once it ended, or why there is none."""
+    card = {"network": network, "job": job_id}
+    if got is None:
+        return dict(card, state_card="refused",
+                    error=("this server has no record of that job: it finished more than 30 "
+                           "minutes ago, or the server restarted; what a configure did is on "
+                           "History"))
+    applying = got.get("kind") == APPLY_KIND
+    if got["state"] == "running":
+        return dict(card, state_card="configuring" if applying else "planning",
+                    elapsed_s=got.get("elapsed_s"))
+    payload = got.get("payload") or {}
+    if got["state"] == "failed" or not payload.get("state_card"):
+        return dict(card, state_card="refused",
+                    error=got.get("error") or "the job did not finish")
+    return dict(payload, job=job_id)
+
+
 def result_row(network: str, device: str, out: dict) -> dict:
     """One switch's row of the result card from its apply's answer *out*
     (`openflow_config.apply`): what was sent (in words, and the lines themselves), each value

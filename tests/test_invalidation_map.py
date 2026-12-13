@@ -142,7 +142,10 @@ class TestEveryMutatingRouteDeclares:
         # Onboarding's Verify and the deploy are v2's since today's routes left at 7.8
         # (2026-10-17, P7-25): Verify declares, and a deploy is a job that announces.
         assert "inventory" in I.keys_for("onboard_v2.verify")
-        assert "remote" in I.keys_for("device_v2.capture_confirm")   # golden.capture_apply until P7-27
+        # Capture's record is a job (C3082): the job announces what its commit moved as it ends.
+        assert "remote" in I.ANNOUNCERS["capture-record"]
+        from modules import device_actions
+        assert "remote" in device_actions.RECORD_ANNOUNCE_KEYS
         assert "remote" in deploy_job.DONE_KEYS
         # A restore is a job (today's golden.restore_apply left at 7.8, 2026-10-17): the job
         # announces what it changed as it finishes.

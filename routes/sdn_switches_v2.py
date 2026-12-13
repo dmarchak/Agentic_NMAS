@@ -49,10 +49,24 @@ def _ctx() -> dict:
 
 @bp.route("", methods=["GET"])
 def page():
-    """SDN › Switches (board lab9-sdn, artboard A). A read."""
+    """SDN › Switches (board lab9-sdn, artboard A). A read. ``config_job`` (In progress's link
+    to a Configure from NetBox… job, C3082) draws that job's card in its place, opened once
+    its result is drawn."""
+    from modules import sdn_switches_page
+    from modules.nsot import capture_job
+    from routes.operations import viewer_key
     from routes.v2 import _page
 
-    return _page("v2/sdn_switches.html", active_nav="sdn", list_name=_list_name(), **_ctx())
+    network = _list_name()
+    config_card = None
+    job = capture_job.job_id(request.args.get("config_job"))
+    if job:
+        got = capture_job.get(job)
+        config_card = sdn_switches_page.configure_job_card(network, job, got)
+        if got is not None and got["state"] != "running":
+            capture_job.mark_opened(job, viewer_key())
+    return _page("v2/sdn_switches.html", active_nav="sdn", list_name=network,
+                 config_card=config_card, **_ctx())
 
 
 @bp.route("/view", methods=["GET"])
@@ -127,8 +141,10 @@ def template_confirm():
 @bp.route("/configure/preview", methods=["POST"])
 def configure_preview():
     """Configure from NetBox… (or Preview the fix… on a row): each chosen switch planned from
-    the committed NSOT export and its own running configuration, read only. Writes nothing."""
-    from modules import sdn_switches_page
+    the committed NSOT export and its own running configuration, read only. Writes nothing.
+    It reads each switch, so it runs as a job (C3082): the card is drawn planning at once and
+    with the preview when the job ends (`configure_job`)."""
+    from modules import identity, sdn_switches_page
 
     network, refused = _network()
     if refused:
@@ -143,14 +159,44 @@ def configure_preview():
             "state_card": "refused", "network": network,
             "error": "every switch marked for OpenFlow is connected as intended, and none was "
                      "chosen: nothing to configure"}, 409)
-    return _card("v2/_sdn_of_config.html", sdn_switches_page.configure_preview(network, chosen))
+    job = sdn_switches_page.configure_preview_start(network, chosen,
+                                                    identity.identify(request).actor or "")
+    return _configure_card(network, job)
+
+
+def _configure_card(network: str, job: str):
+    from modules import sdn_switches_page
+    from modules.nsot import capture_job
+
+    d = sdn_switches_page.configure_job_card(network, job, capture_job.get(job))
+    return _card("v2/_sdn_of_config.html", d,
+                 409 if d["state_card"] == "refused" and "results" not in d else 200)
+
+
+@bp.route("/configure/job/<job>", methods=["GET"])
+def configure_job(job):
+    """Configure from NetBox…'s card for its job (the preview or the confirm): still reading
+    or configuring, its card, or why there is none. Re-read when the job announces
+    `openflow_configure`; reopened from In progress (``config_job`` on the page), which marks
+    it opened. A read."""
+    from modules.nsot import capture_job
+    from routes.operations import viewer_key
+
+    network = _list_name()
+    resp = _configure_card(network, job)
+    got = capture_job.get(job)
+    if got is not None and got["state"] != "running":
+        capture_job.mark_opened(job, viewer_key())
+    return resp
 
 
 @bp.route("/configure/confirm", methods=["POST"])
 def configure_confirm():
     """Configure the previewed switches as the verified person, bound to the preview's hash;
     each switch planned again and its own hash compared, held, sent, verified, rolled back on
-    failure and recorded. The result per switch in the card's place."""
+    failure and recorded. The result per switch in the card's place. It writes to each switch
+    in turn, so it runs as a job (C3082); a confirm whose switches do not hash to the
+    preview's is refused here, before any job, touching no switch."""
     from modules import identity, sdn_switches_page
 
     network, refused = _network()
@@ -163,10 +209,17 @@ def configure_confirm():
         device, _sep, h = item.partition("=")
         if device.strip() and h.strip():
             pairs.append((device.strip(), h.strip()))
-    d = sdn_switches_page.configure_apply(network, pairs, (request.form.get("hash") or "").strip(),
-                                          actor=actor,
-                                          actor_verified=identity.actor_verification(actor))
-    return _card("v2/_sdn_of_config.html", d, 409 if d["state_card"] == "refused" else 200)
+    confirmed = (request.form.get("hash") or "").strip()
+    if not pairs or sdn_switches_page.batch_hash(
+            [{"device": d, "hash": h} for d, h in pairs]) != confirmed:
+        # The apply's own refusal, which it makes before any switch is planned or held.
+        d = sdn_switches_page.configure_apply(network, pairs, confirmed, actor=actor,
+                                              actor_verified="")
+        return _card("v2/_sdn_of_config.html", d, 409)
+    job = sdn_switches_page.configure_apply_start(
+        network, pairs, confirmed, actor=actor,
+        actor_verified=identity.actor_verification(actor))
+    return _configure_card(network, job)
 
 
 @bp.route("/verify", methods=["POST"])

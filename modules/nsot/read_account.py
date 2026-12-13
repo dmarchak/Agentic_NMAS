@@ -760,6 +760,74 @@ def _commit_previewed(p: dict, confirmed: str, reason: str, actor: str, *, sourc
             "error": "; ".join(f"{c['network']}: {c['error']}" for c in failed)}
 
 
+# ── the Add's and the Update's preview and commit, as jobs (C3529) ──────────────────────────
+
+#: Each reads and validates every ticked device's intent (`intent_edit.open_doc` and
+#: `validate`, about 60 to 100 ms a device measured on the NMAS host, 2026-12-13), so at 900
+#: ticked devices one takes about 54 to 91 s: never a request's work (CLAUDE.md's
+#: "Enterprise scale"). The commit makes its preview again (what is confirmed is what is sent), so it is a
+#: job too.
+PREVIEW_KINDS = {False: "read-only account add preview",
+                 True: "read-only account update preview"}
+COMMIT_KINDS = {False: "read-only account add", True: "read-only account update"}
+#: The commit's job announces its card's key and `intent`, which wakes the coverage reader
+#: (`invalidation.ANNOUNCERS`, read-account-commit).
+COMMIT_ANNOUNCE_KEYS = ("fleet_change", "intent")
+COMMIT_ANNOUNCER = "read-account-commit"
+
+
+def _asked(picks: list, reason: str, update: bool) -> dict:
+    """What the person asked, kept on the job so its card is drawn again from the job alone."""
+    return {"picked": [f"{n}/{d}" for n, d in picks], "reason": reason, "update": update}
+
+
+def preview_start(picks: list, reason: str, actor: str, *, update: bool = False) -> str:
+    """`add_preview` (or `update_preview`) of *picks* as a job, its payload masked: ``{"ok",
+    "error", "preview", "picked", "reason", "update"}``. Writes nothing; it announces
+    `fleet_change` when it ends, as the rollout's preview does, and reopens on Credentials'
+    Profiles from In progress."""
+    from modules.nsot import capture_job, fleet_change
+    from modules.outbound import mask_payload
+
+    def work(_job):
+        p = mask_payload(update_preview(picks) if update else add_preview(picks))
+        return dict(_asked(picks, reason, update), ok=p["ok"], error=p["error"], preview=p)
+    what = "Update" if update else "Add"
+    return capture_job.start("", f"Preview the read-only account's {what}", actor, work,
+                             kind=PREVIEW_KINDS[update],
+                             announce_keys=fleet_change.ANNOUNCE_KEYS,
+                             announcer=fleet_change.ANNOUNCER, page=_page_of_picks(picks))
+
+
+def _page_of_picks(picks: list) -> str:
+    """The page an Add's or Update's job reopens from In progress: Credentials' Profiles in the
+    first ticked device's network (`page_of`); the card draws every network ticked."""
+    return page_of(picks[0][0] if picks else "")
+
+
+def commit_start(picks: list, confirmed: str, reason: str, actor: str, *,
+                 update: bool = False) -> str:
+    """`add_commit` (or `update_commit`) as a job: the preview made again and refused unless
+    its hash is *confirmed*, then one commit per network. Its payload, masked: the commit's
+    answer (``ok``, ``error``, ``commits``, ``preview``) with what was asked and
+    ``confirmed``."""
+    from modules.nsot import capture_job, fleet_change
+    from modules.outbound import mask_payload
+
+    def work(_job):
+        got = (update_commit if update else add_commit)(picks, confirmed, reason, actor)
+        if "preview" not in got:
+            # Refused before its preview was made (no reason given): the card is drawn again
+            # over the preview, so it is made here, in the job, never in a request.
+            got = dict(got, preview=update_preview(picks) if update else add_preview(picks))
+        return dict(mask_payload(got), confirmed=confirmed, **_asked(picks, reason, update))
+    what = "Update" if update else "Add"
+    return capture_job.start("", f"Commit the read-only account's {what}", actor, work,
+                             kind=COMMIT_KINDS[update],
+                             announce_keys=COMMIT_ANNOUNCE_KEYS, announcer=COMMIT_ANNOUNCER,
+                             page=_page_of_picks(picks))
+
+
 # ── the rollout ───────────────────────────────────────────────────────────────────────────────
 
 def pending_of(network: str) -> list:

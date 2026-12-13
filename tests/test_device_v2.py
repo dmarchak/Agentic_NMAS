@@ -866,12 +866,21 @@ class TestTheShippedScripts:
         # those timelines alone, which now hear `history` in their place.
         # +1 2026-12-11: profile_test (C2664: a credential profile's Test card reads its job
         # when the test ends; heard above).
-        assert len(keys) == 63
+        # +1 2026-12-13: openflow_configure (C3082: SDN › Switches' Configure from NetBox… card
+        # reads its job when the preview or the configure ends; heard below).
+        assert len(keys) == 64
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {
             "state": "running", "elapsed_s": 1, "list": "Lab", "kind": "diagnosis"})
         heard += " " + _get(lab, "/v2/device/r3/diagnose/job/x")[1]
+        # SDN › Switches' Configure from NetBox… card while its preview runs listens for
+        # `openflow_configure` (C3082).
+        from modules import sdn_switches_page
+        monkeypatch.setattr(capture_job, "get", lambda job: {
+            "state": "running", "elapsed_s": 1, "list": "Lab",
+            "kind": sdn_switches_page.PREVIEW_KIND})
+        heard += " " + _get(lab, "/v2/sdn/switches/configure/job/x")[1]
         # The Assistant chat's working turn listens for `assistant` (the Assistant on, a turn
         # kept for the harness's person in this test's own folder).
         from modules import installation_settings

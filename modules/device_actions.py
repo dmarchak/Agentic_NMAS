@@ -78,6 +78,8 @@ def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
     card = {"op": "capture", "host": host, "list": ref.name, "job": job_id}
     if got is None:
         return dict(card, state="unknown")
+    if got.get("kind") == RECORD_KIND:
+        return _record_card(card, host, got)
     if got["state"] == "running":
         from modules import run_stepper
         return dict(card, state="reading", elapsed_s=got.get("elapsed_s"),
@@ -129,6 +131,55 @@ def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
         acknowledge=acknowledge,
         may=bool(read and changed and not failing))
     return card
+
+
+#: The kind of the job that records a confirmed capture (`capture_record_start`), whose card is
+#: the result's; the preview's job is `capture_job.start`'s default kind.
+RECORD_KIND = "capture record"
+#: It announces the card's key, and what a golden commit moves (`invalidation.ANNOUNCERS`).
+RECORD_ANNOUNCE_KEYS = ("capture_preview", "goldens", "remote", "baselines", "drift",
+                        "approvals")
+RECORD_ANNOUNCER = "capture-record"
+
+
+def _record_card(card: dict, host: str, got: dict) -> dict:
+    """The capture card for a record job (`capture_record_start`): recording, its result (the
+    payload, the result card built and masked in the job), or why there is none."""
+    if got["state"] == "running":
+        from modules import run_stepper
+        return dict(card, state="reading", recording=True, elapsed_s=got.get("elapsed_s"),
+                    run=run_stepper.at_step(host, "Save running config progress", CAPTURE_STEPS, 2,
+                                            elapsed_s=got.get("elapsed_s"),
+                                            note="reads it again and records it only if it is "
+                                                 "the one you confirmed"))
+    payload = got.get("payload") or {}
+    if got["state"] == "failed" or payload.get("state") != "result":
+        return dict(card, state="failed", error=got.get("error") or "the record did not finish")
+    return dict(payload, job=card["job"])
+
+
+def capture_record_start(ref, host: str, confirmed: str, acknowledged: dict, reason: str, *,
+                         shown: str, actor_kind: str) -> str:
+    """Record *host*'s confirmed capture as a job (`routes.golden.apply_captures`: the device
+    read again, refused if it moved, held, one commit), and return its id. The request answers
+    at once with the card that waits for it, as the preview's does. Called in the request: who
+    commits is decided here (`identity.request_actor()`, the apply's own default), *shown* and
+    *actor_kind* who the card names as recording it. The payload is the result card, masked."""
+    from modules import identity
+    from modules.nsot import capture_job
+    from modules.outbound import mask_payload
+
+    actor = identity.request_actor()
+
+    def work(_job):
+        from routes.golden import apply_captures
+        got = apply_captures(ref.name, {host: confirmed}, fleet=False, acknowledged=acknowledged,
+                             approvals={}, actor=actor)
+        return mask_payload(capture_result_card(ref, host, got, confirmed, shown, actor_kind,
+                                                reason=reason))
+    return capture_job.start(ref.name, f"Record {host}'s running config", actor, work,
+                             kind=RECORD_KIND, announce_keys=RECORD_ANNOUNCE_KEYS,
+                             announcer=RECORD_ANNOUNCER, device=host, card="capture")
 
 
 #: A result's outcome -> (its heading chip, its level).

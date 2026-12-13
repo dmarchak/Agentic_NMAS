@@ -2549,6 +2549,7 @@ def _read_account_fleet(client, _lab, _mp):
     from modules.nsot import capture_job
     from modules.nsot import read_account as RA
     from modules.nsot.deploy import DEPLOYED
+    from tests.test_read_account_fleet import through_job
 
     probe = {"network": "Lab", "at": "2026-11-13T19:40:00Z", "actor": "op@example.com",
              "result": "PASS", "why": "every AI read answered", "file": "r3-x.json"}
@@ -2644,7 +2645,10 @@ def _read_account_fleet(client, _lab, _mp):
                            ("/rollout/plan", {"network": "Lab", "device": ["r5"]}),
                            ("/rollout/plan", {"network": "Lab", "device": ["r5"],
                                               "management": ["r7"]})):
-            r = client.post(base + path, data=form)
+            # Add's and Update's preview and commit are jobs (C3529): each is drawn as its job's
+            # route draws it once it ended.
+            r = (through_job(client, base + path, form) if path.startswith("/add")
+                 else client.post(base + path, data=form))
             assert r.status_code in (200, 202), (path, r.status_code)
             if path == "/rollout/plan":
                 job = r.get_data(as_text=True).split("/rollout/plan/", 1)[1].split("?", 1)[0]
@@ -2690,6 +2694,16 @@ def _read_account_fleet(client, _lab, _mp):
         mp.setattr(capture_job, "get", real_get)
         r = client.post(f"{base}/rollout/go-on", data={"job": "no-such-job"})
         assert r.status_code == 409 and "data-ra-run-refused" in r.get_data(as_text=True)
+        # Add's jobs (C3529): one this server has no record of, and one that failed.
+        mp.setattr(capture_job, "get", lambda job: {
+            "state": "failed", "error": "the intent could not be read", "payload": None,
+            "kind": ""} if job == "failed-add" else real_get(job))
+        for job, words in (("no-such-job", "No record of that job"),
+                           ("failed-add", "the intent could not be read.")):
+            for route in ("add/preview", "added"):
+                html = client.get(f"{base}/{route}/{job}").get_data(as_text=True)
+                assert words in html and "Tick the devices again" in html, (route, html[:300])
+        mp.setattr(capture_job, "get", real_get)
         # Board R's R8: the probe's preview, its result in place and its refusal; the probe's
         # plan and its run planted, the job the real one.
         from modules.nsot import read_account_op as RAO
@@ -5395,6 +5409,9 @@ def _sdn_switches(client, _lab, _mp):
     from modules.nsot import export as X
     from modules.sdn import openflow_config as OC
     from tests.test_openflow_golden import _records, fake_netbox
+    # Configure from NetBox…'s preview and confirm are jobs (C3082): each is drawn as its
+    # job's route draws it once it ended, and its waiting card first.
+    from tests.test_sdn_switches_v2 import _through as _sdn_through
 
     mp = pytest.MonkeyPatch()
     try:
@@ -5480,7 +5497,7 @@ def _sdn_switches(client, _lab, _mp):
                                              "why": "" if confirmed else "Lab has not "
                                                                         "confirmed it"}}
         mp.setattr(OC, "plan", planned)
-        preview = client.post(f"{base}/configure/preview", data={
+        preview = _sdn_through(client, f"{base}/configure/preview", data={
             "list": "Lab", "device": ["arista-sw1", "arista-sw2"]}).get_data(as_text=True)
         assert "Configure OpenFlow on 1 switch" in preview and "Not sent" in preview
 
@@ -5501,7 +5518,7 @@ def _sdn_switches(client, _lab, _mp):
         mp.setattr(OC, "apply", applied)
         from modules import sdn_switches_page as SP
         pairs = [("arista-sw1", "a" * 64), ("procurve-sw", "b" * 64)]
-        done = client.post(f"{base}/configure/confirm", data={
+        done = _sdn_through(client, f"{base}/configure/confirm", data={
             "list": "Lab", "hash": SP.batch_hash([{"device": d, "hash": h} for d, h in pairs]),
             "plan": [f"{d}={h}" for d, h in pairs]}).get_data(as_text=True)
         assert "Configured 1 of 2" in done and "Built from" in done

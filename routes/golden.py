@@ -268,12 +268,13 @@ def _read_all(list_name: str, repo: str, devices: list, progress=None) -> tuple:
     return [(e, t) for e, t, _s, _p in read], timing
 
 
-def _close_handed_off(approvals: dict, outcomes: list, list_name: str = "") -> dict:
+def _close_handed_off(approvals: dict, outcomes: list, list_name: str = "",
+                      actor: str = "") -> dict:
     """Close the queue items a capture was handed ({host: [ids]}), ONLY for
     devices it recorded: an item closed for a device that moved, could not be
     read or was busy would be the queue claiming work that did not happen,
     and one left pending for a recorded device teaches the operator to clear
-    the queue by rejecting things."""
+    the queue by rejecting things. *actor* is who confirmed (the request's, when not given)."""
     from modules.approval_queue import mark_done
     from modules.identity import request_actor
 
@@ -282,9 +283,10 @@ def _close_handed_off(approvals: dict, outcomes: list, list_name: str = "") -> d
     for host, ids in (approvals or {}).items():
         for entry_id in (ids or []):
             if host in recorded:
+                who = actor or request_actor()
                 out = mark_done(entry_id, f"Recorded {host}'s running config as its saved config "
                                           f"through the capture operation, confirmed by "
-                                          f"{request_actor()}", actor=request_actor(),
+                                          f"{who}", actor=who,
                                 list_name=list_name)        # its own network's queue (C487)
                 (closed if out.get("ok") else left).append(entry_id)
             else:
@@ -383,13 +385,14 @@ def acknowledged_reasons(given: dict) -> tuple:
 
 
 def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowledged: dict,
-                   approvals: dict, mode: str = "") -> dict:
+                   approvals: dict, mode: str = "", actor: str = "") -> dict:
     """Record the confirmed captures: THE apply, for the v2 device page's Capture (7.3)
     (today's `/golden/capture/apply`, its other caller, left at 7.8 with today's index,
     P7-27). Each device is READ AGAIN, and one whose running config moved since the preview is
     refused. One commit, as the verified person, through `save_golden()`, which writes the
     computed `Intent-Match:` trailer and takes a baseline only for a whole-fleet capture with
-    every device at its committed intent (C89 (c)).
+    every device at its committed intent (C89 (c)). *actor* is who confirmed, decided in the
+    request (`identity.request_actor()`, its default there), so the apply can run as a job.
 
     ``{"result", "approvals", "outcomes", "save", "timing"}``: the result as `capture_result`
     draws it, the queue items closed, each device's outcome, `save_golden()`'s answer and the
@@ -399,6 +402,7 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
     from modules.nsot.restore import _devices_of
     from modules.preview_confirm import capture_result
 
+    actor = actor or request_actor()
     inventory = _devices_of(list_name)
     repo = _repo_for(list_name)
     # One operation per device (C98): a capture recording a device while a
@@ -409,7 +413,7 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
     mode = mode if mode in device_ops.CAPTURE_MODES else "record"
     held, refused_busy = device_ops.acquire_many(
         list_name, [d.get("hostname", "") for d in inventory
-                    if d.get("hostname", "") in confirmations], "capture", request_actor(),
+                    if d.get("hostname", "") in confirmations], "capture", actor,
         detail=mode)
     busy = {r["device"]: r["reason"] for r in refused_busy}
     try:
@@ -468,7 +472,7 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
                          and out_of_band.unexplained(o["intent"])]
             save = save_golden(list_name, items, source="save_all" if fleet else "capture",
                                extra_trailers=out_of_band.trailers(repo, departing),
-                               actor=request_actor(), allow_new=False,
+                               actor=actor, allow_new=False,
                                inventory_size=len(inventory) if fleet else 0,
                                skipped=skipped, baseline=None if fleet else False,
                                acknowledge_structural_change=acknowledged,
@@ -488,7 +492,7 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
                                     else "unchanged")
                     o["intent"] = (save.get("intent") or {}).get(o["device"], o["intent"])
         result = capture_result(outcomes, save, fleet=fleet, timing=timing)
-        closed = _close_handed_off(approvals, outcomes, list_name)
+        closed = _close_handed_off(approvals, outcomes, list_name, actor)
         return {"result": result, "approvals": closed, "outcomes": outcomes, "save": save,
                 "timing": timing}
     finally:

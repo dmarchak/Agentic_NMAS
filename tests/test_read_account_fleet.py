@@ -52,6 +52,24 @@ def _git(repo, *args):
                           check=True).stdout.strip()
 
 
+def through_job(client, path, data):
+    """POST Add's or Update's preview or commit (*path*, ending ``/add/preview`` or ``/add``),
+    which answers with its job's card at once (C3529); wait for the job the card names and
+    return what its job's route draws once it ended. A card naming no job (refused in the
+    request, before any job) is returned as it is."""
+    from modules.nsot import capture_job
+
+    r = client.post(path, data=data)
+    html = r.get_data(as_text=True)
+    if 'data-ra-job="' not in html:
+        return r
+    job = html.split('data-ra-job="', 1)[1].split('"', 1)[0]
+    assert capture_job.wait(job, 20), f"{path}'s job {job} did not end in 20 s"
+    base = path.rsplit("/read-account/", 1)[0] + "/read-account"
+    return client.get(f"{base}/add/preview/{job}" if path.endswith("/preview")
+                      else f"{base}/added/{job}")
+
+
 # ── coverage, pure ────────────────────────────────────────────────────────────────────────────
 
 class TestGoldenAccounts:
@@ -896,11 +914,11 @@ class TestTheRoutes:
         assert f'data-ra-device="r2" data-state="{row["state"]}"' in html
         assert "1 not yet" in html and "Add the read-only account…" in html
         assert RO_PW not in html
-        form = c.post("/v2/credentials/profiles/read-account/add/preview",
-                      data={"device": ["Lab/r2"], "reason": "why"}).get_data(as_text=True)
+        form = through_job(c, "/v2/credentials/profiles/read-account/add/preview",
+                         data={"device": ["Lab/r2"], "reason": "why"}).get_data(as_text=True)
         h = form.split('name="hash" value="', 1)[1].split('"', 1)[0]
-        r = c.post("/v2/credentials/profiles/read-account/add",
-                   data={"device": ["Lab/r2"], "reason": "every AI read", "hash": h})
+        r = through_job(c, "/v2/credentials/profiles/read-account/add",
+                        data={"device": ["Lab/r2"], "reason": "every AI read", "hash": h})
         added = r.get_data(as_text=True)
         assert r.status_code == 200 and "data-ra-committed" in added
         # The rollout is offered at once for the device just committed, before the coverage
@@ -924,16 +942,27 @@ class TestTheRoutes:
         form = c.get("/v2/credentials/profiles/read-account/add?tick=not-yet").get_data(
             as_text=True)
         assert 'value="Lab/r2" aria-label="Tick r2" checked' in form
-        r = c.post("/v2/credentials/profiles/read-account/add/preview",
-                   data={"device": ["Lab/r2"], "reason": "why"})
+        r = through_job(c, "/v2/credentials/profiles/read-account/add/preview",
+                        data={"device": ["Lab/r2"], "reason": "why"})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "privilege exec level 1 show" in html, html[:400]
         assert "Add to 1 device&#39; intent" in html or "Add to 1 device' intent" in html
         head = _git(lab["repo"], "rev-parse", "HEAD")
-        r = c.post("/v2/credentials/profiles/read-account/add",
-                   data={"device": ["Lab/r2"], "reason": "why", "hash": "f" * 64})
+        r = through_job(c, "/v2/credentials/profiles/read-account/add",
+                        data={"device": ["Lab/r2"], "reason": "why", "hash": "f" * 64})
         assert r.status_code == 409 and "Nothing was written" in r.get_data(as_text=True)
         assert _git(lab["repo"], "rev-parse", "HEAD") == head
+
+    def test_a_commit_with_no_reason_is_refused_over_its_preview(self, lab):
+        c = lab["client"]
+        head = _git(lab["repo"], "rev-parse", "HEAD")
+        r = through_job(c, "/v2/credentials/profiles/read-account/add",
+                        data={"device": ["Lab/r2"], "reason": "", "hash": "f" * 64})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 409 and "Nothing was written" in html, html[:400]
+        assert "privilege exec level 1 show" in html, "the preview is drawn under its refusal"
+        assert _git(lab["repo"], "rev-parse", "HEAD") == head
+
 
     def test_the_rollout_form_offers_the_pending_and_its_preview_is_the_plan(self, lab,
                                                                              planned):
@@ -954,3 +983,100 @@ class TestTheRoutes:
         card = c.get(f"/v2/credentials/profiles/read-account/rollout/plan/{job}?network=Lab"
                      "&device=a&device=b&device=c&canary=b&size=4").get_data(as_text=True)
         assert "Deploy the canary" in card and "Last, alone" in card and planned["calls"] == []
+
+
+class TestTheAddIsAJob:
+    """C3529: Add's and Update's preview and commit read and validate every ticked device's
+    intent, so each runs as a job: the request answers at once with the job's card, the work
+    runs on the job's thread, and the card is drawn again from the job's route (re-read on
+    `fleet_change`, reopened from In progress)."""
+
+    BASE = "/v2/credentials/profiles/read-account"
+
+    def _on_the_request(self, monkeypatch):
+        """Each preview and commit call, with whether it ran on the request's thread."""
+        import threading
+        calls = []
+        for name in ("add_preview", "add_commit", "update_preview", "update_commit"):
+            real = getattr(RA, name)
+
+            def seen(*a, _real=real, _name=name, **kw):
+                calls.append((_name, threading.current_thread() is threading.main_thread()))
+                return _real(*a, **kw)
+            monkeypatch.setattr(RA, name, seen)
+        return calls
+
+    @pytest.mark.parametrize("path, form, work", [
+        ("/add/preview", {"device": ["Lab/r2"], "reason": "why"}, "add_preview"),
+        ("/add/preview", {"device": ["Lab/r2"], "reason": "why", "mode": "update"},
+         "update_preview"),
+        ("/add", {"device": ["Lab/r2"], "reason": "why", "hash": "f" * 64}, "add_commit"),
+        ("/add", {"device": ["Lab/r2"], "reason": "why", "hash": "f" * 64, "mode": "update"},
+         "update_commit"),
+    ])
+    def test_the_request_answers_at_once_and_the_job_does_the_work(self, lab, monkeypatch,
+                                                                   path, form, work):
+        from modules.nsot import capture_job
+
+        calls = self._on_the_request(monkeypatch)
+        r = lab["client"].post(self.BASE + path, data=form)
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and 'data-ra-job="' in html, html[:400]
+        job = html.split('data-ra-job="', 1)[1].split('"', 1)[0]
+        route = "add/preview" if path.endswith("preview") else "added"
+        assert f'hx-get="{self.BASE}/{route}/{job}?list=Lab"' in html
+        assert 'hx-trigger="nmas:fleet_change from:body"' in html
+        assert capture_job.wait(job, 20)
+        assert (work, True) not in calls, "the request read no device's intent"
+        assert (work, False) in calls, calls
+
+    @pytest.mark.parametrize("path, form, words", [
+        ("/add/preview", {"device": ["Lab/r2"], "reason": "why"}, "privilege exec level 1 show"),
+        ("/add/preview", {"device": ["Lab/r2"], "reason": "why", "mode": "update"},
+         "data-ra-update-summary"),
+        ("/add", {"device": ["Lab/r2"], "reason": "why", "hash": "f" * 64},
+         "Nothing was written"),
+    ])
+    def test_in_progress_reopens_it_on_its_card(self, lab, path, form, words):
+        """The page In progress links (``ra_job``) draws the job's card, by its kind."""
+        from modules.nsot import capture_job
+
+        c = lab["client"]
+        html = c.post(self.BASE + path, data=form).get_data(as_text=True)
+        job = html.split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(job, 20)
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert row["page"] == f"/v2/credentials/profiles?list=Lab&ra_job={job}"
+        again = c.get(f"{self.BASE}/job/{job}").get_data(as_text=True)
+        assert words in again, again[:400]
+
+    def test_a_job_still_running_draws_its_wait_and_an_unknown_one_says_so(self, lab,
+                                                                          monkeypatch):
+        from modules.nsot import capture_job
+
+        # The preview pressed; reading its job while it runs, or once this server has lost it
+        # (restarted), never marks it opened.
+        monkeypatch.setattr(capture_job, "mark_opened", lambda *a, **k: pytest.fail(
+            "a running or lost job was marked opened by its card's re-read"))
+        html = lab["client"].post(self.BASE + "/add/preview", data={
+            "device": ["Lab/r2"], "reason": "why"}).get_data(as_text=True)
+        job = html.split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(job, 20)
+        again = f"{self.BASE}/add/preview/{job}?list=Lab"
+        kind = capture_job.get(job)["kind"]
+        monkeypatch.setattr(capture_job, "get", lambda j: {"state": "running", "kind": kind})
+        html = lab["client"].get(again).get_data(as_text=True)
+        assert "Previewing the read-only account&#39;s lines" in html \
+            or "Previewing the read-only account's lines" in html, html[:300]
+        assert f'hx-get="{again}"' in html
+        monkeypatch.setattr(capture_job, "get", lambda j: None)
+        html = lab["client"].get(again).get_data(as_text=True)
+        assert "No record of that job" in html and "Tick the devices again" in html
+
+    def test_none_ticked_is_refused_in_the_request_and_starts_no_job(self, lab):
+        from modules.nsot import capture_job
+
+        before = {j["job"] for j in capture_job.card_jobs()}
+        r = lab["client"].post(self.BASE + "/add/preview", data={"reason": "why"})
+        assert r.status_code == 400 and 'data-ra-job="' not in r.get_data(as_text=True)
+        assert {j["job"] for j in capture_job.card_jobs()} == before

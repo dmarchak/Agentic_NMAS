@@ -316,6 +316,14 @@ says so, naming both hashes. **Back** returns to the ticks, **Cancel** closes th
 result names each network's commit, says nothing was sent, and offers the rollout:
 [Roll out the read-only account](read-account-rollout).
 
+The preview and the commit each read every ticked device's intent, so each runs as a job: the
+card says **Previewing the read-only account** (or **Adding the read-only account to intent**)
+at once and redraws with its answer when the job ends, however many devices are ticked. Leave
+the page meanwhile and **In progress** lists it, running and then finished; its link opens this
+card on its answer. A job the server no longer remembers (more than 30 minutes after it ended,
+or after a restart) says so and offers **Tick the devices again…**; what a commit did is in
+each device's History either way.
+
 ## Update the read-only account's lines {#update-read-account}
 
 When the account's set of lines changes (on IOS-XE, the telemetry line became

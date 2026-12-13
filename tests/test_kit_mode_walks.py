@@ -544,10 +544,10 @@ class TestObj2OpenFlowConfig:
         def configure(client):
             sw = _vendor.SwitchConn.at["192.0.2.2"] = _vendor.Switch(
                 "arista-sw1.txt", running="hostname x\n")
-            pv = client.post("/v2/sdn/switches/configure/preview",
+            pv = _switches._through(client, "/v2/sdn/switches/configure/preview",
                              data={"list": self.LIST, "device": "arista-sw1"})
             f = _switches._fields(pv.get_data(as_text=True))
-            done = client.post("/v2/sdn/switches/configure/confirm", data={
+            done = _switches._through(client, "/v2/sdn/switches/configure/confirm", data={
                 "list": self.LIST, "hash": f["hash"][0], "plan": f["plan"]})
             return sw, done
 

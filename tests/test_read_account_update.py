@@ -25,7 +25,8 @@ import pytest
 
 from modules.nsot import privilege_exec as PE
 from modules.nsot import read_account as RA
-from tests.test_read_account_fleet import RO, RO_PW, _git, _reread, lab  # noqa: F401
+from tests.test_read_account_fleet import (  # noqa: F401
+    RO, RO_PW, _git, _reread, lab, through_job)
 
 TELEMETRY = "show telemetry ietf subscription"
 #: The pair as the six IOS-XE routers' committed intents hold it (read 2026-11-14).
@@ -168,20 +169,20 @@ class TestTheRoutes:
         for url in (base + "/add", base + "/fleet?open=pending"):
             r = c.get(url, headers={"Accept": "text/html"})
             assert r.status_code == 200 and "1 line in another form" in r.get_data(as_text=True)
-        html = c.post(base + "/add/preview", data={"device": ["Lab/r2"], "reason": "why"}) \
-            .get_data(as_text=True)
+        html = through_job(c, base + "/add/preview",
+                           data={"device": ["Lab/r2"], "reason": "why"}).get_data(as_text=True)
         assert "data-ra-update-offer" in html and "Update the read-only account" in html
-        r = c.post(base + "/add/preview", data={"device": ["Lab/r2"], "reason": "why",
-                                                "mode": "update"})
+        r = through_job(c, base + "/add/preview", data={"device": ["Lab/r2"], "reason": "why",
+                                                        "mode": "update"})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "data-ra-update-lines" in html, html[:400]
         assert f"<code>{OLD}</code> → <code>{NEW}</code>" in html
         p = RA.update_preview([("Lab", "r2")])
-        r = c.post(base + "/add", data={"device": ["Lab/r2"], "reason": "why",
-                                        "mode": "update", "hash": "f" * 64})
+        r = through_job(c, base + "/add", data={"device": ["Lab/r2"], "reason": "why",
+                                                "mode": "update", "hash": "f" * 64})
         assert r.status_code == 409 and "data-ra-update-refused" in r.get_data(as_text=True)
-        r = c.post(base + "/add", data={"device": ["Lab/r2"], "reason": "why",
-                                        "mode": "update", "hash": p["hash"]})
+        r = through_job(c, base + "/add", data={"device": ["Lab/r2"], "reason": "why",
+                                                "mode": "update", "hash": p["hash"]})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "Updated in intent" in html, html[:400]
         assert "read-account-update" in html

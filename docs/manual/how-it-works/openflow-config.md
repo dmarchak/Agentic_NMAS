@@ -64,6 +64,13 @@ interface never is one), what Verify checks, its undo (folded) and its hash. A s
 intended says so and sends nothing. A switch on a draft template, or whose plan was refused, is
 listed under **Not sent** with why. Reading the preview writes nothing.
 
+The preview reads each switch, and the confirm writes to each switch in turn, so each runs as a
+job: the card says **Planning OpenFlow** (or **Configuring OpenFlow**) at once and redraws with
+its preview (or its result) when the job ends. Leave the page meanwhile and **In progress**
+lists it, running and then finished until you open it; its link opens SDN › Switches with the
+card on its answer. A confirm whose switches do not hash to the preview's is refused at once,
+before any switch is read.
+
 ## The confirm {#confirm}
 
 **Configure N switch<es>** (Configure 1 switch, Configure 2 switches) is a verified person's and is bound to the preview's hash. Each switch

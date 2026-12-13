@@ -1306,8 +1306,9 @@ def capture_start(name):
 
 @bp.route("/device/<name>/capture/job/<job>", methods=["GET"])
 def capture_job_card(name, job):
-    """The capture card for its preview job: reading, the preview, or why there is none.
-    Re-read when the job announces `capture_preview`."""
+    """The capture card for its preview job (reading, the preview, or why there is none) or
+    its record job (recording, the result, or why there is none; C3082). Re-read when the job
+    announces `capture_preview`."""
     from modules import device_actions, identity
     from modules.nsot import capture_job
 
@@ -1316,9 +1317,15 @@ def capture_job_card(name, job):
         return refusal
     ref, dev = found
     from modules.preview_confirm import confirm_part
-    c = device_actions.capture_card(ref, dev.get("hostname", ""), job, capture_job.get(job),
+    got = capture_job.get(job)
+    c = device_actions.capture_card(ref, dev.get("hostname", ""), job, got,
                                     viewer=dict(confirm_part(request, "approve"),
                                                 actor=identity.identify(request).actor or ""))
+    if c.get("state") == "result":
+        # A record's result drawn for the person looking (C3082): it leaves their "Finished,
+        # not opened yet" (`capture_job.mark_opened`, the one home).
+        from routes.operations import viewer_key
+        capture_job.mark_opened(job, viewer_key())
     c.update(back=_back(request.args), ip=dev.get("ip", ""))
     return _strict(render_template("v2/_capture.html", c=c))
 
@@ -1326,10 +1333,13 @@ def capture_job_card(name, job):
 @bp.route("/device/<name>/capture/confirm", methods=["POST"])
 def capture_confirm(name):
     """Record the device's golden, as the verified person, bound to the read the preview
-    showed (`hash`): the apply reads it again and refuses one that moved. The result is
-    drawn in place of the preview."""
+    showed (`hash`): the apply reads it again and refuses one that moved. It waits on the
+    device, so it runs as a job (C3082, `device_actions.capture_record_start`): the card that
+    waits for it is drawn in place of the preview at once, and its result when it ends, from
+    the job's route (`capture_job_card`), the page's In progress reopening it there."""
     from modules import device_actions, identity
-    from routes.golden import acknowledged_reasons, apply_captures
+    from modules.nsot import capture_job
+    from routes.golden import acknowledged_reasons
 
     ref, dev, refusal = _named_device(name, request.form.get("list", ""))
     if refusal is not None:
@@ -1347,15 +1357,14 @@ def capture_confirm(name):
         return _strict(render_template("v2/_capture.html", c={
             "state": "refused_reason", "host": host, "list": ref.name, "error": problem,
             "back": _back(request.form)}), 400)
-    got = apply_captures(ref.name, {host: confirmed}, fleet=False, acknowledged=acknowledged,
-                         approvals={})
     # Who is drawn as having recorded it: the identity the gate verified (the commit's
     # `Actor:` is written by the apply itself).
     ident = identity.identify(request)
-    c = device_actions.capture_result_card(ref, host, got, confirmed, ident.actor or "",
-                                           ident.kind or "", reason=reason)
-    from modules.outbound import mask_payload
-    c = mask_payload(c)
+    job = device_actions.capture_record_start(ref, host, confirmed, acknowledged, reason,
+                                              shown=ident.actor or "",
+                                              actor_kind=ident.kind or "")
+    c = device_actions.capture_card(ref, host, job, capture_job.get(job) or {
+        "state": "running", "elapsed_s": 0, "kind": device_actions.RECORD_KIND})
     c.update(back=_back(request.form), ip=dev.get("ip", ""))
     return _strict(render_template("v2/_capture.html", c=c))
 
