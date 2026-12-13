@@ -978,7 +978,8 @@ def _baseline_decision(baseline, source: str, changed_count: int, measured: list
     All that CHANGED a device took a baseline with another device skipped,
     because coverage was checked only on the no-change path). A caller that
     passes ``baseline=True`` has measured coverage itself (the deploy and
-    restore paths' `_baseline_earned`). A deploy's caller that judged the devices outside its
+    restore paths' `_baseline_earned`), unless it names a device it skipped (C1458): coverage
+    is then checked, and the skipped device denies it. A deploy's caller that judged the devices outside its
     batch by their record passes that *standing* (C1454 (2)): it is re-checked here, inside
     the lock, and its devices are among those no other operation may hold.
 
@@ -1541,7 +1542,11 @@ def save_golden(list_name: str, items: list, source: str = "manual",
         # otherwise lived only in the return value.
         earned, denied = _baseline_decision(
             baseline, source, len(changed), [c["hostname"] for c in changed] + unchanged,
-            inventory_size, skipped, intent, require_coverage=baseline is None,
+            inventory_size, skipped, intent,
+            # A caller that decided (``baseline=True``) and still names a device it could not
+            # read has not measured coverage (C1458: nmas-golden-state passes its failures
+            # as *skipped*): a save naming a skipped device never earns one, whoever decided.
+            require_coverage=baseline is None or bool(skipped),
             list_name=list_name, repo=repo, standing=standing)
         denied = _recorded_denial(source, baseline, baseline_reasons) or denied
         decision = _baseline_trailer(earned, denied, baseline, source, len(changed),

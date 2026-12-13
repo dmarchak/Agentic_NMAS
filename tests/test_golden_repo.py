@@ -1116,6 +1116,39 @@ class TestABaselineNeedsNoCommit:
         assert set(self._tags(lab)) == before
         assert "Baseline: denied" in self._body(lab, out["commit"]), "the denial is recorded"
 
+    @pytest.mark.parametrize("skipped, earned", [
+        ([{"hostname": "r3", "reason": "offline"}], False),
+        ([], True),     # the control: the same call over every device earns one
+    ])
+    def test_a_caller_that_decided_never_earns_one_over_a_skipped_device(self, lab, skipped,
+                                                                         earned):
+        """C1458: `scripts/nmas-golden-state` passes ``baseline=True`` with the devices it
+        could not read as *skipped*, and on the changing path ``baseline=True`` turned the
+        coverage check off, so a fleet snapshot could be earned over a device nobody read. A
+        save naming a device it could not read never earns one, whoever decided."""
+        from modules.nsot.repo import save_golden
+
+        names = ["r1", "r2", "r3"]
+        save_golden("lab", self._items(names), source="save_all", actor="user",
+                    inventory_size=3, skipped=[], allow_new=True)
+        before = set(self._tags(lab))
+        edited = self._items([n for n in names
+                              if n not in {s["hostname"] for s in skipped}])
+        edited[0].config_text += "ntp server 203.0.113.99\n"
+
+        out = save_golden("lab", edited, source="golden_state", actor="user", baseline=True,
+                          inventory_size=3, skipped=skipped)
+        assert out["ok"] and out["commit"], out
+        body = self._body(lab, out["commit"])
+        if earned:
+            assert out["baseline"] in set(self._tags(lab)) - before
+            assert "Baseline: earned" in body
+        else:
+            assert out.get("baseline", "") == ""
+            assert set(self._tags(lab)) == before, "no fleet snapshot over a skipped device"
+            assert ("Baseline: denied: not every inventory device was captured (r3 skipped)"
+                    in body), body
+
     def test_a_changed_save_still_baselines_on_its_own_commit(self, lab):
         """The pre-existing path is untouched."""
         from modules.nsot.repo import save_golden

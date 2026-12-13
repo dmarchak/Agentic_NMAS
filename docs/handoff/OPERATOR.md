@@ -123,6 +123,15 @@ and the next session unblocks the item and moves the entry to Answered.
   comes back on Needs attention; (b) leave it. **Recommendation:** (b) unless you remember it
   as real: nothing measured since says it was.
 
+### c2239-reload-key
+
+- **Asked (2026-12-13 ~05:3x UTC, 22:3x Denver on the 12th):** C2239 (why r8's served SSH key
+  changed across a Reload, B2) needs one planned Reload of a router keeping two saved key pairs
+  (r1 or r3; measured read-only at 05:1x: both serve the host-named pair, the one Mercury holds;
+  r8 now keeps one pair). The agent reads the served key before and after; the Reload's confirm is
+  a verified person's. **Options:** (a) Reload r3 from its page in a declared window, outside
+  02:30 to 03:30 Denver, and say when; (b) leave C2239 as measured. **Recommendation:** (a), r3.
+
 ## Answered
 
 ### gate-refusal-reason
