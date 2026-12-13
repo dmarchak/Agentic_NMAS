@@ -14,7 +14,7 @@ import ast
 import collections
 import os
 
-from tests.source_index import nodes, tracked
+from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,13 +50,16 @@ def _repeated(walked) -> list:
 
 
 def test_no_dict_literal_repeats_a_key():
-    """Each file's tree is the process's one parse and walk of it (tests/source_index.py,
-    C3594): this scan parsed every file twice itself, 4,133 parses and 5.9 s on the laptop."""
+    """Each file is parsed once, its dict literals kept for both the count and the check
+    (C3594: it parsed every file twice, 4,133 parses and 5.9 s on the laptop; the process's
+    shared walk, `source_index.nodes`, measured slower here, 29.1 s to 30.7 s beside two other
+    scans, since this scan alone keeps every node of every file)."""
     found, scanned = [], 0
     for path in _python_files():
-        walked = nodes(path)
-        scanned += sum(1 for n in walked if isinstance(n, ast.Dict))
-        found += [(os.path.relpath(path, ROOT), line, dup) for line, dup in _repeated(walked)]
+        with open(path, encoding="utf-8") as fh:
+            dicts = [n for n in ast.walk(ast.parse(fh.read())) if isinstance(n, ast.Dict)]
+        scanned += len(dicts)
+        found += [(os.path.relpath(path, ROOT), line, dup) for line, dup in _repeated(dicts)]
     assert scanned >= 4000, scanned            # measured 4,530 with constant keys
     assert found == [], found
 

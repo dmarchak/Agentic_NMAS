@@ -29,13 +29,31 @@ def dotted(path: str) -> str:
     return rel[:-len(".__init__")] if rel.endswith(".__init__") else rel
 
 
+#: Each module `sources()` read last, as {dotted name: (its text, its path)}. A source that IS
+#: that text (the same object, not an equal one) is the file as read, so its tree is the
+#: process's one parse and walk of it (tests/source_index.py, C3594: this file parsed every
+#: module once or twice in each of its tests, 4,300 parses and 9.8 s on the laptop); any
+#: other source, a planted one, is parsed itself.
+_READ: dict = {}
+
+
+def _walked(source: str, module: str):
+    """The nodes of *source*'s tree, in `ast.walk`'s order."""
+    from tests import source_index
+
+    text, path = _READ.get(module, (None, None))
+    if text is source:
+        return source_index.nodes(path)
+    return ast.walk(ast.parse(source))
+
+
 def imported(source: str, module: str = "") -> set:
     """Every module *source* imports (dotted), wherever the import stands, and every string
     that is a dotted name under ``modules.`` (``importlib.import_module("modules.x")``, a
     ``"modules.x:f"`` reference); *module* resolves a relative import."""
     out = set()
     package = module.rsplit(".", 1)[0] if module else ""
-    for node in ast.walk(ast.parse(source)):
+    for node in _walked(source, module):
         if isinstance(node, ast.Import):
             out |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom):
@@ -52,10 +70,10 @@ def imported(source: str, module: str = "") -> set:
     return out
 
 
-def declares_a_family(source: str) -> list:
+def declares_a_family(source: str, module: str = "") -> list:
     """Each call constructing a read family or one of its operations (`ReadFamily(`,
     `Operation(`), by its line."""
-    return [n.lineno for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call) and (
+    return [n.lineno for n in _walked(source, module) if isinstance(n, ast.Call) and (
         (isinstance(n.func, ast.Attribute) and n.func.attr in ("ReadFamily", "Operation")) or
         (isinstance(n.func, ast.Name) and n.func.id in ("ReadFamily", "Operation")))]
 
@@ -69,6 +87,7 @@ def sources() -> dict:
     for path in source_index.tracked("modules", "routes", suffix=".py"):
         with open(path, encoding="utf-8") as fh:
             out[dotted(path)] = fh.read()
+        _READ[dotted(path)] = (out[dotted(path)], path)
     return out
 
 
@@ -96,7 +115,7 @@ class TestTheReadLoopNeverReachesNetBox:
     def test_netbox_reads_is_not_of_the_read_loop(self):
         src = sources()[NETBOX]
         assert LOOP not in imported(src, NETBOX)
-        assert declares_a_family(src) == []
+        assert declares_a_family(src, NETBOX) == []
 
     @pytest.mark.parametrize("planted", [
         "from modules.ai import netbox_reads\n",
