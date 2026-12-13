@@ -20,6 +20,7 @@ import threading
 import pytest
 
 from modules import connection as C
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -321,7 +322,7 @@ class TestThereIsOneOpener:
                 if not (path.endswith(".py") or base == "scripts"):
                     continue
                 try:
-                    tree = ast.parse(open(path, encoding="utf-8").read())
+                    tree = source_index.tree(path)     # one parse a process (C3594)
                 except (SyntaxError, UnicodeDecodeError):
                     continue
                 rel = os.path.relpath(path, ROOT)
@@ -331,7 +332,7 @@ class TestThereIsOneOpener:
                         name_ = getattr(f, "id", getattr(f, "attr", ""))
                         if name_ in ("ConnectHandler", "open_ssh"):
                             found.setdefault(name_, []).append(rel)
-        app = ast.parse(open(os.path.join(ROOT, "app.py"), encoding="utf-8").read())
+        app = source_index.tree(os.path.join(ROOT, "app.py"))
         for node in ast.walk(app):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "ConnectHandler":
                 found.setdefault("ConnectHandler", []).append("app.py")
@@ -548,11 +549,12 @@ class TestAPlainAccountHostIsNeverElevated:
         assert FakeConn.opened == [], "no connection was made"
 
 
-def elevations_unguarded(source: str) -> list:
+def elevations_unguarded(source) -> list:
     """Each function that opens a session declared plain (`open_ssh(..., plain=...)`) and
-    calls `.enable()` outside an `if` whose test names `plain`: `(function, line)`."""
+    calls `.enable()` outside an `if` whose test names `plain`: `(function, line)`. *source*
+    is a module's text or its parsed tree."""
     out = []
-    for fn in ast.walk(ast.parse(source)):
+    for fn in ast.walk(source if isinstance(source, ast.AST) else ast.parse(source)):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         declares = any(isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", ""))
@@ -580,7 +582,8 @@ class TestEveryPlainDeclarationGuardsItsEnable:
             with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
                 source = fh.read()
             declaring += source.count("plain=plain")
-            bad += [(path, *b) for b in elevations_unguarded(source)]
+            bad += [(path, *b) for b in elevations_unguarded(
+                source_index.tree(os.path.join(ROOT, path)))]     # one parse a process (C3594)
         assert declaring >= 3, "the three generic paths declare plain"
         assert bad == [], bad
 

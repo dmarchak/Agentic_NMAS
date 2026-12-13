@@ -19,6 +19,7 @@ import subprocess
 
 import pytest
 
+from tests import source_index
 from tests.source_index import tracked
 from tests.test_intent_match import R2
 from tests.test_seed_intent import LIST, build_seed_lab
@@ -188,11 +189,12 @@ TREES = {"golden", "host_vars", "templates", ".nsot", "intended", "infra"}
 WRITERS = {"_commit_paths", "save_golden", "save_templates", "save_host_vars", "stage_exactly"}
 
 
-def _tree_staging(src: str) -> list:
+def _tree_staging(src) -> list:
     """Each `git(..., "add", ..., <tree>)` and each writer call passing a
-    tree literal (positionally or as `paths=` / `extra_paths=`)."""
+    tree literal (positionally or as `paths=` / `extra_paths=`); *src* is a
+    module's text or its parsed tree."""
     found = []
-    for node in ast.walk(ast.parse(src)):
+    for node in ast.walk(src if isinstance(src, ast.AST) else ast.parse(src)):
         # A path list built first and passed later: restore built
         # `extra_paths = ["host_vars"]` and handed over the name, which a scan
         # of call literals alone did not see (its control passed).
@@ -221,24 +223,26 @@ def _tree_staging(src: str) -> list:
 
 
 def _sources():
+    """``(rel, tree)`` for each Python source: the process's one parse of it
+    (tests/source_index.py, C3594: this parsed each file twice, once to see it
+    parse and once to scan it)."""
     for top in ("modules", "routes", "scripts"):
         for path in tracked(top):
             f = os.path.basename(path)
             rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
             if f.endswith(".py") or (top == "scripts" and "." not in f):
                 try:
-                    text = open(path, encoding="utf-8").read()
-                    ast.parse(text)
+                    tree = source_index.tree(path)
                 except (SyntaxError, UnicodeDecodeError, ValueError):
                     continue
-                yield rel, text
-    yield "app.py", open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+                yield rel, tree
+    yield "app.py", source_index.tree(os.path.join(ROOT, "app.py"))
 
 
 class TestNoWriterStagesATree:
     def test_nothing_stages_a_tree_but_the_declared_migration(self):
-        offenders = [(rel, hit) for rel, text in _sources() if rel not in DECLARED
-                     for hit in _tree_staging(text)]
+        offenders = [(rel, hit) for rel, tree in _sources() if rel not in DECLARED
+                     for hit in _tree_staging(tree)]
         assert offenders == []
 
     def test_the_scan_finds_something(self):

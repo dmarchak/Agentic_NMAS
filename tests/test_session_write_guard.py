@@ -20,6 +20,7 @@ import pytest
 
 from modules import connection as C
 from modules.nsot import device_ops as D
+from tests import source_index
 from tests.source_index import tracked
 
 IP, HOST, LIST = "192.0.2.12", "r2", "Default"
@@ -362,7 +363,7 @@ def _scan_writer_sites():
         full = path if os.path.isabs(path) else os.path.join(root, path)
         rel = os.path.relpath(full, root)
         try:
-            tree = ast.parse(open(full, encoding="utf-8").read())
+            tree = source_index.tree(full)        # one parse a process (C3594); read only
         except (SyntaxError, UnicodeDecodeError):
             continue                          # a shell script
         parents = {}

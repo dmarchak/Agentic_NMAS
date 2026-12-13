@@ -13,6 +13,7 @@ import os
 import pytest
 import yaml
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,8 +37,9 @@ def direct_loads(sources: dict) -> list:
     for rel, src in sorted(sources.items()):
         if rel == "modules/yaml_load.py":
             continue
-        text = src if "\n" in src else open(src, encoding="utf-8").read()
-        for node in ast.walk(ast.parse(text)):
+        # A path is the process's one parse of it (tests/source_index.py, C3594); a planted
+        # source's text is parsed here.
+        for node in ast.walk(ast.parse(src) if "\n" in src else source_index.tree(src)):
             f = getattr(node, "func", None)
             if (isinstance(node, ast.Call) and isinstance(f, ast.Attribute)
                     and f.attr in LOADS and isinstance(f.value, ast.Name)
@@ -52,7 +54,7 @@ def callers(sources: dict) -> int:
     """How many calls of `yaml_load.safe_load` the sources make."""
     n = 0
     for rel, src in sources.items():
-        for node in ast.walk(ast.parse(open(src, encoding="utf-8").read())):
+        for node in ast.walk(source_index.tree(src)):
             f = getattr(node, "func", None)
             if (isinstance(node, ast.Call) and isinstance(f, ast.Attribute)
                     and f.attr == "safe_load" and isinstance(f.value, ast.Name)

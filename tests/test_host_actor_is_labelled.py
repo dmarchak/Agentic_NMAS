@@ -45,7 +45,7 @@ def getuser_calls(paths, root=ROOT) -> dict:
     for path in paths:
         if not _python(path):
             continue
-        tree = ast.parse(open(path, encoding="utf-8").read(), filename=path)
+        tree = source_index.tree(path)                 # one parse a process (C3594)
         for fn in [tree] + [n for n in ast.walk(tree)
                             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
             body = fn.body if fn is not tree else [n for n in tree.body if not isinstance(

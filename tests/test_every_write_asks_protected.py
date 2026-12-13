@@ -28,6 +28,7 @@ import sys
 
 import pytest
 
+from tests import source_index
 from tests.source_index import tracked
 from tests.test_session_write_guard import _writer_sites
 
@@ -152,8 +153,8 @@ HTTP_VERBS = ("request", "post", "put", "patch", "delete")
 
 
 def _parse(rel: str):
-    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
-        return ast.parse(fh.read())
+    """*rel*'s tree: the process's one parse of it (tests/source_index.py, C3594), read only."""
+    return source_index.tree(os.path.join(ROOT, rel))
 
 
 def _functions(tree) -> dict:

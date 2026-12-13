@@ -20,6 +20,7 @@ import os
 
 import pytest
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,8 +103,10 @@ def reader_calls(tree, readers: dict) -> list:
 
 
 def _parse(path):
-    with open(path, encoding="utf-8") as fh:
-        return ast.parse(fh.read(), filename=path)
+    """*path*'s tree: the process's one parse of it (tests/source_index.py, C3594: the two scans
+    here parsed each module themselves in each test, 2,416 parses and 5.9 s on the laptop).
+    `reader_calls` only reads it."""
+    return source_index.tree(path)
 
 
 def default_layer_calls(paths) -> dict:

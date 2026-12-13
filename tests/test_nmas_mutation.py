@@ -1186,15 +1186,14 @@ class TestTheMeasurementIsChecked:
         finds the canary's `in_process` called by tests/test_mutation_canary.py."""
         import ast
 
-        from tests.source_index import tracked
+        from tests.source_index import tracked, tree as parsed
 
         def callers(name):
             out = []
             for p in tracked("tests", suffix=".py", recursive=False):
                 if not os.path.basename(p).startswith("test_"):
                     continue
-                with open(p, encoding="utf-8") as fh:
-                    tree = ast.parse(fh.read())
+                tree = parsed(p)                   # one parse a process (C3594)
                 for n in ast.walk(tree):
                     f = getattr(n, "func", None) if isinstance(n, ast.Call) else None
                     if (isinstance(f, ast.Name) and f.id == name) or \

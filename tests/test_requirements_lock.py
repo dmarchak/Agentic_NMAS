@@ -16,6 +16,7 @@ import sys
 
 from packaging.requirements import Requirement
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,8 +62,7 @@ def static_imports(root=ROOT):
     found = {}
     for path in paths:
         try:
-            with open(path, encoding="utf-8") as fh:
-                tree = ast.parse(fh.read())
+            tree = source_index.tree(path)             # one parse a process (C3594)
         except (SyntaxError, UnicodeDecodeError, OSError):
             continue
         rel = os.path.relpath(path, root)
