@@ -72,15 +72,18 @@ class _File:
     def __init__(self, src, name, exports=None):
         self.src, self.name, self.exports = src, name, exports or {}
         self.tree = _parsed(src, name)
+        # One walk of the tree, in `ast.walk`'s order, read by every pass below (C3594: the
+        # passes walked it again each, most of the survey's time).
+        self.nodes = list(ast.walk(self.tree))
         self.parent = {}
-        for n in ast.walk(self.tree):
+        for n in self.nodes:
             for c in ast.iter_child_nodes(n):
                 self.parent[c] = n
         self.locals = {}            # scope node -> set of names bound in it
         self.funcs = {}             # name -> [FunctionDef]
         self.modules = {}           # alias -> module ("os", "glob", "pathlib", "tests.x")
         self.imported = []          # (scope, alias, module, name)
-        for n in ast.walk(self.tree):
+        for n in self.nodes:
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 if not isinstance(n, ast.Lambda):
                     self.funcs.setdefault(n.name, []).append(n)
@@ -219,9 +222,17 @@ class _File:
                 keys.add(("attr", n.attr))
         return keys
 
+    #: The nodes `_flows` reads a flow from: only these need their scope (C3594: asking
+    #: `scope` of every node was 3.9 million calls and about a third of the survey's time).
+    _FLOW_NODES = (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For,
+                   ast.AsyncFor, ast.comprehension, ast.withitem, ast.Return, ast.FunctionDef,
+                   ast.AsyncFunctionDef, ast.Call)
+
     def _flows(self):
         out = []
-        for n in ast.walk(self.tree):
+        for n in self.nodes:
+            if not isinstance(n, self._FLOW_NODES):
+                continue
             s = self.scope(n)
             if isinstance(n, ast.Assign):
                 for t in n.targets:
@@ -283,7 +294,7 @@ class _File:
             if tok.type == tokenize.COMMENT and EXEMPT.match(tok.string):
                 reasons[tok.start[0]] = tok.string
         out = []
-        for n in ast.walk(self.tree):
+        for n in self.nodes:
             if not isinstance(n, ast.Call):
                 continue
             name, f, path = self._callee(n.func), n.func, None

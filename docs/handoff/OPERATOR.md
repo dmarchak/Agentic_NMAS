@@ -123,6 +123,17 @@ and the next session unblocks the item and moves the entry to Answered.
   comes back on Needs attention; (b) leave it. **Recommendation:** (b) unless you remember it
   as real: nothing measured since says it was.
 
+### c3660-gate-message-first
+
+- **Asked (2026-12-13 ~06:4x UTC, 23:4x Denver on the 12th):** C3660 (noted 2026-12-13): the
+  gate runs the commit message's checks only at its commit step, so a missing trailer costs a
+  whole second suite (C924's gate: 28 minutes passed, refused for one `Premise-Corrected:`
+  line, run again). The change: run the commit-msg checks with `--message` before the suite and
+  refuse at once. `scripts/nmas-gate` is a protected guard. **Options:** (a) your words, for
+  example: "c3660-gate-message-first: (a). I authorise nmas-gate running the commit-msg
+  message checks before its suite, and its tests. No other change to nmas-gate."; (b) leave
+  it. **Recommendation:** (a), after c3006-gate-local-files lands (the same file).
+
 ### c2239-reload-key
 
 - **Asked (2026-12-13 ~05:3x UTC, 22:3x Denver on the 12th):** C2239 (why r8's served SSH key
