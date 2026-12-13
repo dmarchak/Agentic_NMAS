@@ -629,7 +629,8 @@ def strip_for_roundtrip(text: str) -> list:
     own ``bgp log-neighbor-changes`` (C1182), banner blocks, boot markers, licence UDI
     lines, and the ``show version`` preamble NMAS prefixes
     to a golden config. Everything else is left alone — including lines the
-    parser does not yet model, which must stay visible so coverage is honest.
+    parser does not yet model, which must stay visible so coverage is honest —
+    but a VLAN list, read as its members (`vlan_members`, C1660).
     """
     out = []
     in_block = False
@@ -674,6 +675,30 @@ def strip_for_roundtrip(text: str) -> list:
 
         out.append(line)
 
+    return vlan_members(out)
+
+
+def vlan_members(lines: list) -> list:
+    """*lines* with each global ``vlan`` line naming several VLANs and holding nothing under it
+    (``vlan 99-100``, ``vlan 10,20,30-32``) written as one ``vlan N`` line per member, in
+    order, in its place (C1660). A switch in VTP transparent mode prints consecutive unnamed
+    VLANs as one range (a switch's `vlan 99-100`, measured 2026-10-24, read again 2026-12-13),
+    and intent holds them one by one, so a line-by-line comparison read the switch as departing
+    from intent and re-sent the VLANs on every deploy. Every comparison of a configuration
+    with intent (the render's report, the intent check, the program, the parser) reads it
+    through here, so both forms are one set of VLANs. A range with lines under it is left
+    whole: the device never prints one, so it is never one VLAN each. The members are
+    `deploy.vlan_ids`, the one reader of a VLAN line."""
+    from modules.nsot.deploy import vlan_ids
+
+    out = []
+    for at, line in enumerate(lines):
+        after = lines[at + 1] if at + 1 < len(lines) else ""
+        ids = None if line[:1].isspace() or after[:1].isspace() else vlan_ids(line)
+        if ids and len(ids) > 1:
+            out.extend(f"vlan {n}" for n in sorted(ids))
+        else:
+            out.append(line)
     return out
 
 

@@ -1503,6 +1503,55 @@ class TestAVtpServersVlansAreNeverRemoved:
         assert deploy.rollback_commands(["vlan 99-100"], running) == []
 
 
+class TestAVlanListIsReadAsItsMembers:
+    """C1660: a switch in VTP transparent mode prints consecutive unnamed VLANs as one range
+    (s3's golden, read through nmas-config-read 2026-12-13: `vlan 99-100`), while intent holds
+    them one by one, so the switch read as departing from intent and every deploy sent the
+    VLANs again. The render's report (the intent check and the baseline gate), the program and
+    the parser read the two forms as one set of VLANs."""
+
+    def _printed(self, vlans):
+        """s3's capture as it prints in VTP transparent mode, holding *vlans*' lines."""
+        return (TestAVtpServersVlansAreNeverRemoved()._local("transparent")
+                .replace("vtp mode transparent\n", "vtp mode transparent\n" + vlans))
+
+    def test_the_program_sends_no_vlan_the_switch_prints_inside_a_range(self):
+        running = self._printed("vlan 99-100\n")
+        assert "\nvlan 99-100\n" in running
+        assert deploy.merge_commands(self._printed("vlan 99\nvlan 100\n"), running) == []
+        assert deploy.merge_commands(self._printed("vlan 99\nvlan 100\nvlan 101\n"),
+                                     running) == ["vlan 101"]
+
+    def test_the_render_report_reads_the_range_and_its_members_as_one(self):
+        from modules.nsot import roundtrip
+
+        report = roundtrip.compare(self._printed("vlan 99-100\n"),
+                                   self._printed("vlan 99\nvlan 100\n"))
+        assert (report["missing_from_render"], report["extra_in_render"]) == (0, 0)
+        report = roundtrip.compare(self._printed("vlan 99-100\n"), self._printed("vlan 99\n"))
+        assert (report["missing_from_render"], report["extra_in_render"]) == (1, 0)
+
+    def test_the_parser_reads_a_range_as_its_members(self):
+        from modules.nsot.parsers import get_parser
+
+        parsed = get_parser("cisco_ios").parse(self._printed("vlan 99-100\n"))
+        assert [v["id"] for v in parsed["vlans"]] == ["99", "100"]
+
+    @pytest.mark.parametrize("lines, read", [
+        (["vlan 10,20,30-32"], ["vlan 10", "vlan 20", "vlan 30", "vlan 31", "vlan 32"]),
+        # A range with lines under it is never printed, so never read as one VLAN each.
+        (["vlan 10-11", " name EDGE"], ["vlan 10-11", " name EDGE"]),
+        (["vlan 20", "vlan internal allocation policy ascending"],
+         ["vlan 20", "vlan internal allocation policy ascending"]),
+        # A port's VLAN list is not a global VLAN line.
+        (["interface Gi0/1", " vlan 30-31"], ["interface Gi0/1", " vlan 30-31"]),
+    ])
+    def test_only_a_global_list_holding_nothing_is_read_as_its_members(self, lines, read):
+        from modules.nsot import normalize
+
+        assert normalize.vlan_members(lines) == read
+
+
 class TestAHeaderCannotReachASettingKey:
     """Made unrepresentable, not documented for a fourth time.
 
