@@ -6325,3 +6325,36 @@ the final code.
 
 **The result: 23 mutants with the canary; 22 killed and one equivalent (M14), after the two
 dead branches the first run found were removed and the test it showed missing was added.**
+
+## 2026-12-13: Keep's value check takes the leak check's floor and names where a value stands (C4530), by hand
+
+**The change.** `modules/nsot/keep.py` `values_in_clear` (the irreversible tier's: it judges
+whether a value Keep would commit stands in clear) skips a value shorter than
+`hostvars.MIN_CHECKABLE_SECRET` (8). The commit's own leak check (`hostvars.assert_no_secret_values`)
+already skips such values. A value found is now named with the intent's line and the field
+`hostvars._locate` names, which is built never to print the value. The cause: on the host, Keep
+refused r3 and r4 because their 6-character SNMP community stood as a word in an interface's
+description.
+
+**The run.** Each mutant was applied by exact replacement in a throwaway worktree
+(scripts/nmas-control; the scripts are in the session's scratch: `c4530_hand_check.sh`,
+`c4530_mutants.json`, `c2075_mutate.py`). Each was run against tests/test_keep_device.py and
+tests/test_hostvars_secrets.py. The file was restored byte for byte after each. Run
+2026-12-13 02:27 to 02:29 UTC, after a first run left M4 alive. The test's two-value line was
+a TACACS line, whose first value `redact` reads as 27 characters. It became an SNMPv3 user's
+line: auth 7 characters, then priv 8.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: `values_in_clear` returns nothing | killed (1 failed) | `test_a_value_is_found_only_as_a_whole_token` |
+| M1 the floor removed | killed (1 failed) | `test_a_value_shorter_than_the_leak_check_s_floor_is_not_looked_for` |
+| M2 the floor's `<` as `<=` (a value at 8 skipped) | killed (1 failed) | the same |
+| M3 the floor lowered by 2 | killed (1 failed) | the same |
+| M4 a short value ends its line (`break` for `continue`) | killed (1 failed) | the same (its SNMPv3 line) |
+| M5 the place dropped from the words | killed (1 failed) | `test_a_value_is_found_only_as_a_whole_token` |
+| M6 the line number off by one | killed (1 failed) | the same |
+| M7 the field always "(list item)" | killed (1 failed) | `test_a_value_shorter_than_the_leak_check_s_floor_is_not_looked_for` |
+| M8 the capture's line returned unmasked | killed (1 failed) | `test_a_value_is_found_only_as_a_whole_token` |
+| M9 the found test inverted | killed (2 failed) | the same |
+
+**The result: 10 mutants with the canary, all killed.**

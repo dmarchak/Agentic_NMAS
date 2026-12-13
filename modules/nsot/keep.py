@@ -37,7 +37,8 @@ value); :func:`secrets_held` compares each parsed value, in memory and in consta
 the value Mercury already holds for the reference the effective intent names in its place
 (`hostvars.stored_value`, THE resolution a render hydrates through); and
 :func:`values_in_clear` refuses a kept document holding any value the capture holds in a
-secret position, beside :func:`lines_in_clear`, the configuration check's own per-line test
+secret position (one of the leak check's length or longer, `hostvars.MIN_CHECKABLE_SECRET`,
+C4530), naming the line and field it stands in, beside :func:`lines_in_clear`, the configuration check's own per-line test
 (`config_check.line_secrets`). A value that differs, a reference with no stored value, a secret
 committed intent has no reference for, or a value left in clear in the kept document (a
 modelled line's value is a reference since C2075, so the line test is the backstop for a shape
@@ -322,17 +323,27 @@ def values_in_clear(capture: str, text: str) -> list:
     """The irreversible tier's. Each line of *capture* (the device's configuration) one of whose
     values in a secret position (`config_check.secret_values`, redaction's own positions)
     stands in *text* as a whole token (the leak check's own token, `hostvars._locate`), masked
-    (`redact.redact_positional`): a secret the parser left in a line, which a commit of *text*
-    would put in git in clear. Values are compared in memory; only masked lines are returned."""
+    (`redact.redact_positional`), with where it stands (*text*'s line and the field `_locate`
+    names, built never to print the value): a secret the parser left in a line, which a commit
+    of *text* would put in git in clear. A value shorter than the leak check's floor
+    (`hostvars.MIN_CHECKABLE_SECRET`) is not looked for, as the leak check does not look for
+    it: a short value is ordinary text as often as a secret (C4530: a 6-character SNMP
+    community standing as a word in two interfaces' descriptions refused Keep on both
+    devices), and its own line is the configuration check's (`lines_in_clear`). Values are
+    compared in memory; only masked lines are returned."""
     from modules import redact
     from modules.nsot.config_check import secret_values
-    from modules.nsot.hostvars import _locate
+    from modules.nsot.hostvars import MIN_CHECKABLE_SECRET, _locate
 
     out = []
     for line in (capture or "").splitlines():
         for _label, value in secret_values(line):
-            if _locate(text, value):
-                out.append(redact.redact_positional(line.strip()))
+            if len(value) < MIN_CHECKABLE_SECRET:
+                continue
+            at = _locate(text, value)
+            if at:
+                out.append(f"{redact.redact_positional(line.strip())} (its value on line "
+                           f"{at[0]} of the intent, in field '{at[1]}')")
                 break
     return out
 

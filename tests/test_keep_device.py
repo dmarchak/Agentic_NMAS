@@ -529,7 +529,29 @@ class TestTheClearChecks:
         # A token goes on through an underscore (the leak check's own token, `hostvars._locate`).
         assert keep.values_in_clear(capture, "description Pl4ntedToken_two\n") == []
         assert keep.values_in_clear(capture, "- 'Pl4ntedToken'\n") == [
-            "snmp-server community <redacted:snmp_community> RO"]
+            "snmp-server community <redacted:snmp_community> RO (its value on line 1 of the "
+            "intent, in field '(list item)')"]
+
+    def test_a_value_shorter_than_the_leak_check_s_floor_is_not_looked_for(self):
+        """C4530: r3's and r4's 6-character SNMP community stood as a word in an interface's
+        description, so Keep refused both devices, naming only the SNMP lines. The leak check
+        looks for no value shorter than its floor (`hostvars.MIN_CHECKABLE_SECRET`): a short
+        value is ordinary text as often as a secret, and its own line is the configuration
+        check's. Keep's check takes the same floor; a value at it is still found, and named
+        with the line and field it stands in."""
+        from modules.nsot import keep
+        from modules.nsot.hostvars import MIN_CHECKABLE_SECRET
+        assert MIN_CHECKABLE_SECRET == 8
+        text = "interfaces:\n- name: GigabitEthernet2\n  description: Rack424 uplink Rack4242\n"
+        assert keep.values_in_clear("snmp-server community Rack424 RO\n", text) == []
+        assert keep.values_in_clear("snmp-server community Rack4242 RO\n", text) == [
+            "snmp-server community <redacted:snmp_community> RO (its value on line 3 of the "
+            "intent, in field 'description')"]
+        # A short value passed over is not the line's end: its other values are still looked for.
+        got = keep.values_in_clear(
+            "snmp-server user u g v3 auth sha Rack424 priv aes 128 Rack4242\n", text)
+        assert len(got) == 1 and "Rack42" not in got[0], got
+        assert got[0].endswith("(its value on line 3 of the intent, in field 'description')"), got
 
     def test_each_line_found_is_named_by_its_number_and_labels(self):
         from modules.nsot import keep
