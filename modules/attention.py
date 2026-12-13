@@ -108,6 +108,9 @@ ROW_KINDS = {
                                "the device prints in another form, plan again for one absent"),
     ("baseline", "denied"): ("the last fleet snapshot was not earned",
                              "resolve each difference from intent, then Save all configs"),
+    ("baseline", "differs"): ("a device's saved config differs from the last fleet snapshot, "
+                              "and the last commit covered part of the network",
+                              "Save all configs takes a new one"),
     ("baseline", "unusable"): ("no stored fleet snapshot can be re-applied", "take a current fleet snapshot"),
     ("authorisations", "repeated"): ("one line is authorised again and again",
                                      "read the reasons; move the line into intent, or its cause"),
@@ -519,6 +522,8 @@ CLEARS = {
                                "with a reason (a line the device prints in another form); a "
                                "later deploy that misses a line raises it again"),
     ("baseline", "denied"): (("resolves",), "a later save earns a fleet snapshot"),
+    ("baseline", "differs"): (("resolves",), "each device's saved config is back at the last "
+                              "fleet snapshot, or a later save earns a new one"),
     ("baseline", "unusable"): (("resolves",), "a stored fleet snapshot can be re-applied: a new one "
                                "is earned"),
     ("authorisations", "repeated"): (("acknowledge",), "a person acknowledges it with a reason; "
@@ -1982,6 +1987,39 @@ def _newest_baseline(lst: str) -> dict:
     return {}
 
 
+def _since_baseline(lst: str, tag: str) -> dict:
+    """Each device's saved config now against fleet snapshot *tag* (C924, the operator's design
+    of 2026-10-26: baseline status by STATE, not by commit lineage): ``{"differs": {device:
+    lines added and removed}, "commits": N}``, or ``{}`` when either read fails. A device added
+    since the snapshot differs (all its lines); one retired since differs too. Two git calls
+    for the network, never a read per device."""
+    import os
+
+    from modules.config import get_list_data_dir
+    from modules.nsot.repo import git
+
+    repo = os.path.join(get_list_data_dir(lst), "config_repo")
+    try:
+        rc, out, _ = git(repo, "diff", "--numstat", tag, "HEAD", "--", "golden")
+        rc_n, n, _ = git(repo, "rev-list", "--count", f"{tag}..HEAD")
+    except (OSError, RuntimeError) as exc:
+        log.info("attention: %s's configs against %s could not be read: %s", lst, tag, exc)
+        return {}
+    if rc != 0 or rc_n != 0 or not n.strip().isdigit():
+        return {}
+    differs = {}
+    for line in (out or "").splitlines():
+        added, removed, path = (line.split("\t", 2) + ["", ""])[:3]
+        name, ext = os.path.splitext(os.path.basename(path))
+        if ext == ".cfg":
+            differs[name] = sum(int(x) for x in (added, removed) if x.isdigit())
+    return {"differs": differs, "commits": int(n.strip())}
+
+
+def _commits_words(n: int) -> str:
+    return "1 commit" if n == 1 else f"{n} commits"
+
+
 def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
     """Each device's LATEST deploy or restore receipt, judged by the ONE
     decision the result screen uses (`preview_confirm.result_level`): a row
@@ -2383,7 +2421,39 @@ def baseline_source(log_fn=None, presence=None) -> dict:
     if partial:
         blocker.update(partial=partial, operation=_operation_words(source_line, body))
     usability = _baseline_usability_row(lst, blocker=blocker)
+    # A partial operation's decision is judged by STATE (C924, the operator's design of
+    # 2026-10-26): each device's saved config now against the newest earned fleet snapshot.
+    # Every one at it is no row, whatever commits came since (a change and its revert are net
+    # zero); one that differs is named. Unreadable, or no snapshot to compare: the row below.
+    state, newest = {}, {}
     if partial and not usability["rows"]:
+        newest = _newest_baseline(lst)
+        state = _since_baseline(lst, newest["tag"]) if newest else {}
+    if state and not state["differs"]:
+        over += (f"; every device's saved config is at fleet snapshot {newest['tag']} "
+                 f"({_commits_words(state['commits'])} since), so the partial operation "
+                 "leaves nothing to take")
+    elif state:
+        names = sorted(state["differs"])
+        named = (_and(names) if len(names) <= 3
+                 else f"{', '.join(names[:3])} and {len(names) - 3} more")
+        each =", ".join(f"{n} ({state['differs'][n]} line(s))" for n in names[:5]) + (
+            f" and {len(names) - 5} more" if len(names) > 5 else "")
+        rows.append(row(
+            source="baseline", kind="differs", key=f"{lst}:last", level="warning",
+            what=(f"{named} differ{'s' if len(names) == 1 else ''} from the last "
+                  f"fleet snapshot, {newest['tag']}"),
+            cause=(f"Saved configs changed since {newest['tag']}: {each}; "
+                   f"{_commits_words(state['commits'])} since it. The last commit "
+                   f"({blocker['operation']}, commit {blocker['commit']} at {blocker['at']}) "
+                   "covered part of the network, so it earned no new one"),
+            action={"label": "Save all configs takes a new one: it captures every device and earns "
+                             "a fleet snapshot if each is at its committed intent; if not, it "
+                             "records the denial and names the device and its lines"},
+            devices=names, since=at,
+            operands={"list": lst, "commit": sha[:10], "baseline": newest["tag"],
+                      "differs": len(names)}))
+    elif partial and not usability["rows"]:
         rows.append(row(
             source="baseline", kind="denied", key=f"{lst}:last", level="warning",
             what=(f"The last commit earned no fleet snapshot: {blocker['operation']} did not cover "

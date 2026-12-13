@@ -137,6 +137,48 @@ class TestAPartialOperation:
         assert A.baseline_source()["rows"] == []
 
 
+class TestTheStateDecides:
+    """C924 (the operator's design, 2026-10-26): after a partial operation, baseline status is
+    judged by STATE, each device's saved config against the newest earned fleet snapshot, never
+    by commit lineage. The operator saw "last commit earned no baseline" after a one-device walk
+    on a switch whose change was reverted: net zero, every golden at the snapshot."""
+
+    def _earned(self, captured):
+        out = _save_all(captured)
+        assert out["baseline"].startswith("baseline/"), out
+        return out["baseline"]
+
+    def test_a_change_and_its_revert_leave_no_row(self, nine):
+        _repo, captured = nine
+        tag = self._earned(captured)
+        _deploy_to_r2(_broken(captured))
+        _deploy_to_r2(captured)
+        got = A.baseline_source()
+        assert got["rows"] == []
+        assert (f"every device's saved config is at fleet snapshot {tag} (2 commits since)"
+                in got["checked"]), got["checked"]
+
+    def test_a_device_that_differs_is_named_with_its_lines(self, nine):
+        _repo, captured = nine
+        tag = self._earned(captured)
+        out = _deploy_to_r2(_broken(captured))
+        (r,) = A.baseline_source()["rows"]
+        assert r["kind"] == "differs" and r["devices"] == ["r2"]
+        assert r["what"] == f"r2 differs from the last fleet snapshot, {tag}"
+        assert f"Saved configs changed since {tag}: r2 (2 line(s)); 1 commit since it" \
+            in r["cause"]
+        assert f"(a deploy to r2, commit {out['commit'][:10]} at " in r["cause"]
+        assert "did not cover the network" not in r["what"]
+        assert r["action"]["label"].startswith("Save all configs takes a new one")
+
+    def test_with_no_snapshot_to_compare_the_row_stands(self, nine):
+        """Nothing earned yet: the partial operation's row, as before (C885)."""
+        _repo, captured = nine
+        _deploy_to_r2(captured)
+        (r,) = A.baseline_source()["rows"]
+        assert r["kind"] == "denied" and "did not cover the network" in r["what"]
+
+
 class TestTheControls:
     def test_a_save_all_denied_for_departures_keeps_its_remedy(self, nine, client,
                                                               monkeypatch):

@@ -522,8 +522,13 @@ denial one recorded before 2026-11-12 is passed over, and the decision before it
 Mercury's path to a device: that denial is recorded and drawn like any deploy's, and says to
 check the path and repair it. The row's remedy depends on why. A deploy or restore that did
 not cover the network (devices "not targeted", and nothing else) is a partial operation's
-decision, not a denial: the row says so ("the last commit (a deploy to edge2) did not cover
-the network, so it earned no fleet snapshot: Save all configs takes one"), and Save all configs alone takes one. A
+decision, not a denial, and it is judged by state: each device's saved config now against the
+newest earned fleet snapshot. When every one is at it (a change and its revert are net zero),
+there is no row, and What was checked says the network is at that snapshot and how many commits
+came since. When some differ, the row names them and their changed lines ("edge2 differs from
+the last fleet snapshot"), and Save all configs takes a new one. With no snapshot to compare,
+the row says what the commit was ("the last commit (a deploy to edge2) did not cover the
+network, so it earned no fleet snapshot: Save all configs takes one"). A
 save that did not capture every device says to capture the missing ones, naming each device
 it could not read or the count ("12 of 13"). A Save all configs denied because a device departs from
 its intent names

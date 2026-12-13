@@ -312,13 +312,16 @@ class TestTheRecordAlreadyWritten:
 
     def test_a_persons_one_device_deploy_denial_is_never_passed_over(self, nine):
         """C3167: "only heals exempt." The same record as a person's deploy is the row it
-        always was (C885's)."""
+        always was (C885's), judged by state since C924: r2 differs from the snapshot, so
+        the row names r2 and THIS record's commit."""
         repo, captured = nine
         assert _save_all(captured)["baseline"].startswith("baseline/")
-        _old_record(repo, "pipeline", "denied: 8 device(s) not targeted: ['r1', 'r3']")
+        _capture(_broken(captured))
+        sha = _old_record(repo, "pipeline", "denied: 8 device(s) not targeted: ['r1', 'r3']")
         out = A.baseline_source()
         r = _the_row(out)
-        assert r["what"].startswith("The last commit earned no fleet snapshot: a deploy to r2")
+        assert r["kind"] == "differs" and r["devices"] == ["r2"]
+        assert f"(a deploy to r2, commit {sha[:10]} at " in r["cause"]
         assert "passed over" not in out["checked"]
 
     def test_only_passed_over_denials_is_no_decision_and_no_row(self, nine):
