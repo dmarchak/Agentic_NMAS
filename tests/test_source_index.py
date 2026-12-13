@@ -69,12 +69,17 @@ def _parsed(src: str, name: str):
 class _File:
     """One test file's walks, with each walk's path resolved to the checkout or not."""
 
-    def __init__(self, src, name, exports=None):
+    def __init__(self, src, name, exports=None, on_disk=False):
         self.src, self.name, self.exports = src, name, exports or {}
-        self.tree = _parsed(src, name)
         # One walk of the tree, in `ast.walk`'s order, read by every pass below (C3594: the
-        # passes walked it again each, most of the survey's time).
-        self.nodes = list(ast.walk(self.tree))
+        # passes walked it again each, most of the survey's time). A file `survey` read from
+        # disk (*on_disk*) takes the process's one parse and walk of it (`source_index`),
+        # which `_import_order` and `test_the_population` read too.
+        if on_disk:
+            self.tree, self.nodes = source_index.tree(name), list(source_index.nodes(name))
+        else:
+            self.tree = _parsed(src, name)
+            self.nodes = list(ast.walk(self.tree))
         self.parent = {}
         for n in self.nodes:
             for c in ast.iter_child_nodes(n):
@@ -342,8 +347,8 @@ def survey(files=None):
         if got is not None and all(frozenset(exports.get(m, ())) == v
                                    for m, v in got[0].items()):
             return got[1], got[2]
-        f = _File(s, p, exports)
-        kept[p] = ({m: frozenset(exports.get(m, ())) for m in _reads(f)}, f.module_names(),
+        f = _File(s, p, exports, on_disk=True)
+        kept[p] =({m: frozenset(exports.get(m, ())) for m in _reads(f)}, f.module_names(),
                    f.walks())
         return kept[p][1], kept[p][2]
 
@@ -370,9 +375,12 @@ def _import_order(srcs) -> list:
     trees alone, never an answer."""
     by_module = {_module(p): p for p in srcs}
     deps = {}
-    for p, s in srcs.items():
+    for p in srcs:
         names = set()
-        for n in ast.walk(_parsed(s, p)):
+        # The process's one walk of the file (`source_index.nodes`), which
+        # `test_the_population` reads again, never a walk of its own (C3594). *srcs* holds
+        # what `survey` read from the same files.
+        for n in source_index.nodes(p):
             if isinstance(n, ast.ImportFrom) and n.module:
                 names.add(n.module if n.module.startswith("tests.") else f"tests.{n.module}")
             elif isinstance(n, ast.Import):
