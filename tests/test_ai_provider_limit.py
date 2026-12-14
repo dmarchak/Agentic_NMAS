@@ -541,13 +541,13 @@ def test_one_row_names_the_providers_words_the_moment_and_the_action(spend, cloc
     assert row["what"] == WORDS
     assert row["cause"] == (
         "The provider refused call ai-met at 2026-10-28T12:00:00Z (HTTP 400): "
-        f"“invalid_request_error: {MESSAGE}”. Mercury refuses every AI call until 1 November "
-        "2026 00:00 UTC, without asking the provider: people's presses and background "
+        f"“invalid_request_error: {MESSAGE}”. Mercury refuses every AI call until "
+        "2026-11-01T00:00:00Z, without asking the provider: people's presses and background "
         "features alike; the AI (hosted) card's Test still asks, and an answer clears it")
     assert row["action"]["label"] == (
         "An admin raises the workspace's usage limit in the provider's console, then presses "
         "Test on Settings › Installation › AI, the AI (hosted) card, which asks the "
-        "provider again; or wait until 1 November 2026 00:00 UTC")
+        "provider again; or wait until 2026-11-01T00:00:00Z")
     assert row["action"]["href"] == "/v2/settings/installation?tab=ai#card-ai"
     assert row["clears"] == {"ways": ["resolves", "time"],
                              "when": attention.CLEARS[("ai_spend", "workspace_limit")][1]}
@@ -575,7 +575,7 @@ def test_with_no_moment_the_row_clears_at_the_re_check_and_its_words_name_the_bo
     _hold("You have reached your specified workspace API usage limits.")
     (row,) = _limit_rows()[1]
     assert row["clears_at"] == "2026-10-28T12:10:00Z"
-    assert "until 28 October 2026 12:10 UTC, when Mercury asks the provider again" in row["cause"]
+    assert "until 2026-10-28T12:10:00Z, when Mercury asks the provider again" in row["cause"]
     minutes = provider_limit.RECHECK_S // 60
     assert f"{minutes} minutes after its refusal" in \
         attention.CLEARS[("ai_spend", "workspace_limit")][1]

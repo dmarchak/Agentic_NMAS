@@ -20,7 +20,7 @@
          hx-include="find .dev-form">
   {#- The redraw carries the person's ticks (C472, as Coverage does for C435). -#}
   {%- if d.error %}
-  <div class="notice notice-warn">{{ icon('warn') }}<p>{{ d.error }}.</p></div>
+  <div class="notice notice-warn">{{ icon('warn') }}<p>{{ d.error | times }}.</p></div>
   {%- endif %}
   {%- if not d.total %}
   <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet. {{ setup_step('devices', d.list) }}.</p>

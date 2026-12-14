@@ -240,11 +240,18 @@ class TestARowThatClearsByTime:
         monkeypatch.setattr(findings, "fights", lambda *a, **k: [])
         got = [r["what"] for r in attention._heal_finding_rows("Lab", [], now, [], mode={})
                if r["kind"] == "recurrence"]
-        hhmm = time.strftime("%H:%M", time.gmtime(now - 5 * 3600))
-        assert got == [f"edge2: its OSPF neighbour core1 went down, 4 times since {hhmm} UTC",
-                       f"core1: an alert Mercury has not classified yet, 4 times since {hhmm} "
-                       "UTC",
-                       f"edge1: Gi0/1 err disabled by bpdu_guard, 4 times since {hhmm} UTC"], got
+        # The instant as recorded (C3290): the page draws it in the viewer's zone, its date
+        # with it when it was not today there ("since 15:26 UTC" read a day earlier as today).
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 5 * 3600))
+        assert got == [f"edge2: its OSPF neighbour core1 went down, 4 times since {at}",
+                       f"core1: an alert Mercury has not classified yet, 4 times since {at}",
+                       f"edge1: Gi0/1 err disabled by bpdu_guard, 4 times since {at}"], got
+        from routes.v2 import times_text
+        from tests.test_local_times import zone
+        with zone("America/Denver"):
+            drawn = times_text(got[1])
+        assert "UTC" not in drawn and re.search(r"times since (\w{3} \d+ )?\d\d:\d\d M[SD]T$",
+                                                drawn), drawn
 
     def test_a_fight_never_says_self_healing_stops_while_nothing_stops_it(self, monkeypatch):
         """The correctness review's G2-L5 (2026-11-18; 70e89a47): round 2 retired the fight's

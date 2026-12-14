@@ -93,8 +93,9 @@ class TestTheJudgement:
     def test_the_words(self):
         (v,) = D.judge({"r2": "192.0.2.12"}, GOLDEN, _series()).values()
         v["since"] = 1791323880.0     # 2026-10-06T21:58:00Z
-        assert D.words(v) == ("no host traffic on Gi3 (in 0.0/s, out 0.1/s) since 21:58 UTC; "
-                              "management path GigabitEthernet2 not counted")
+        # The instant as recorded (C3290): a screen draws it in the viewer's zone.
+        assert D.words(v) == ("no host traffic on Gi3 (in 0.0/s, out 0.1/s) since "
+                              "2026-10-06T21:58:00Z; management path GigabitEthernet2 not counted")
 
 
 class TestTheGoldens:
@@ -329,7 +330,14 @@ class TestTheScreens:
     def test_the_header_and_the_list_draw_the_measurement(self, lab, drained_r2):  # noqa: F811
         page = lab["client"].get("/v2/device/r2").get_data(as_text=True)
         head = page[page.index('class="title-row"'):page.index('class="sub"')]
-        assert "Drained: no host traffic on Gi3 (in 0.0/s, out 0.0/s) since 21:58 UTC" in head
+        # The badge's time is the one clock's (C3290): the viewer's zone, UTC on its hover.
+        assert re.search(r'Drained: no host traffic on Gi3 \(in 0\.0/s, out 0\.0/s\) since '
+                         r'<time class="clock" datetime="2026-10-06T21:58:00Z" data-clock="date" '
+                         r'title="2026-10-06 21:58:00 UTC">Oct \d+ \d\d:\d\d', head), head
+        # Outside the clock's own element (which names the viewer's zone, UTC itself where
+        # that is the zone) and its hovers, no time is said in UTC.
+        visible = re.sub(r'title="[^"]*"|<time class="clock"[^>]*>[^<]*</time>', "", head)
+        assert not re.search(r"\d\d:\d\d UTC", visible), "a time said in UTC on the badge"
         assert "below the management-polling level" in head and "under 10 unicast pkt/s" in head
         assert re.search(r"; measured \d\d:\d\d UTC", head), "the held verdict draws its age"
         badge = lab["client"].get("/v2/device/r2/drained").get_data(as_text=True)

@@ -345,11 +345,13 @@ def _rate(v) -> str:
 
 
 def words(v: dict) -> str:
-    """"no host traffic on Gi3 since 21:58 UTC (in 0.0/s, out 0.0/s)"."""
+    """"no host traffic on Gi3 (in 0.0/s, out 0.0/s) since 2026-10-06T21:58:00Z; …": the
+    instant as recorded, ISO UTC, which a screen draws in the viewer's zone through `times`
+    (routes/v2.py, C3290), its date with it when it is not today there."""
     if v.get("words"):
         return v["words"]
     since = v.get("since")
-    when = (f"since {time.strftime('%H:%M', time.gmtime(since))} UTC" if since else
+    when = (f"since {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(since))}" if since else
             f"for at least {SINCE_LOOKBACK_SECONDS // 3600} h")
     parts = [f"{n} (in {_rate((v.get('rates') or {}).get(n, (None, None))[0])}, out "
              f"{_rate((v.get('rates') or {}).get(n, (None, None))[1])})"

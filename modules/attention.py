@@ -4840,8 +4840,11 @@ def sdn_loop_source(found=None, now: float = None) -> dict:
             source="sdn_loop", kind="restart_stopped", key=f"{network}:{stop.get('at')}",
             level="warning", since=at, clears_at=at + SDN_LOOP_ROW_S,
             what=f"The SDN loop on {network} was stopped by the app's restart",
+            # The instants as recorded, ISO UTC: the page draws them in the viewer's zone
+            # (`times`, C3290); "<instant> UTC" there read a local time named UTC.
             cause=(f"It was running when the app restarted (its last line at "
-                   f"{stop.get('last_at') or '?'} UTC, the stop recorded at {stop.get('at')}); "
+                   f"{stop.get('last_at') or 'an unrecorded time'}, the stop recorded at "
+                   f"{stop.get('at')}); "
                    "the loop does not start again by itself, so no detection on "
                    f"{network} is found or proposed until a person starts it"),
             operands={"network": network, "stopped_at": stop.get("at") or "",
@@ -8073,7 +8076,7 @@ def _heal_alert_after_fix_rows(lst: str, now: float, said: list, incidents_now=N
                   + "; ".join(rules) + ")"),
             cause=(f"{inc.get('id')} closed on its fix's own device check: run "
                    f"{str(fix.get('run') or '?')[-8:]} verified on {fix.get('device') or host} "
-                   f"at {time.strftime('%H:%M', time.gmtime(verified))} UTC. The same alert "
+                   f"at {_iso(verified)}. The same alert "
                    f"still fires {mins} minutes after it, past the {int(bound // 60)} minutes "
                    "an alert is given to clear. The device's check and the "
                    "alert disagree: the alert's rule or the port is wrong, and no incident is "
@@ -8162,8 +8165,7 @@ def _heal_finding_rows(lst: str, rows: list, now: float, said: list, mode=None) 
             source="heal", kind="recurrence", key=key, event=event,
             level="warning", devices=[device] if device else [], since=f["since"],
             what=(lead + (f" by {cause}" if cause and f"{cause}" not in lead else "")
-                  + f", {len(f['incidents'])} times since "
-                  f"{time.strftime('%H:%M', time.gmtime(f['since']))} UTC"),
+                  + f", {len(f['incidents'])} times since {_iso(f['since'])}"),
             cause=(f"The same problem opened {len(f['incidents'])} incidents within "
                    f"{hours} hours (at least {count} is a finding); fixes continue, each its "
                    "own run's checks"
@@ -9064,7 +9066,8 @@ def host_key_window_source(found=None) -> dict:
             source="host_key_windows", kind="window", key=s["window"], level="warning",
             what=hk.summary_words(s),
             cause=(f"The planned window declared by {s.get('by') or 'an unrecorded person'} "
-                   f"({hk.window_words(s)}; closed {hk.clock_words(s.get('closed_at'))} UTC) "
+                   f"({hk.window_words(s)}; closed "
+                   f"{s.get('closed_at') or 'at an unrecorded time'}) "
                    f"expected new SSH host keys, so Mercury kept each new key it met without a "
                    f"person reviewing it: {named}{more}.{fixed}"),
             action={"label": ("Review each device's new key and the one it replaced in "
@@ -9255,8 +9258,8 @@ def _ai_workspace_limit_row():
     if not hold:
         return None
     said = provider_limit.said(hold)
-    when = (f"until {said['until']['utc']} UTC" if said["until"] else
-            f"until {said['recheck']['utc']} UTC, when Mercury asks the provider again (it "
+    when = (f"until {said['until']['at']}" if said["until"] else
+            f"until {said['recheck']['at']}, when Mercury asks the provider again (it "
             "named no moment)")
     return row(
         source="ai_spend", kind="workspace_limit", key="workspace_limit", level="danger",
@@ -9357,7 +9360,6 @@ def _ai_approval_rows(due, now=None) -> list:
     for net, feature, entry, ends in due:
         name = background.FEATURES.get(feature, {}).get("words", feature)
         ends_iso = _iso(ends)
-        ends_words = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(ends))
         ended = at >= ends
         left = ends - at
         days = int(left // 86400)
@@ -9366,7 +9368,7 @@ def _ai_approval_rows(due, now=None) -> list:
         rows.append(row(
             source="ai_spend", kind="approval", key=f"{net}:{feature}:approval",
             level="danger" if ended else "warning", since=_ts(entry.get("at")),
-            what=(f"The approval of {name} on {net} ended {ends_words}" if ended else
+            what=(f"The approval of {name} on {net} ended {ends_iso}" if ended else
                   f"The approval of {name} on {net} ends {when}"),
             cause=(f"{name} was turned on for {net} by {entry.get('by') or 'an admin'} at "
                    f"{entry.get('at')}, approved for {background.APPROVAL_DAYS} days with the "
@@ -9381,7 +9383,7 @@ def _ai_approval_rows(due, now=None) -> list:
             action={"label": (f"Turn {name} on again for {net} in Settings › AI, accepting "
                               f"its current estimate (a new {background.APPROVAL_DAYS} days), "
                               "or turn it off"
-                              + ("" if ended else f"; else it stops {ends_words}")),
+                              + ("" if ended else f"; else it stops {ends_iso}")),
                     "open": "ai_spend_panel", "href": AI_SETTINGS_HREF}))
     return rows
 

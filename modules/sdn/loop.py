@@ -2100,8 +2100,10 @@ def _bound_words(reason: str, job: dict) -> str:
     minutes = f"{job['run_for_s'] / 60:g} minute{'s' if job['run_for_s'] != 60 else ''}"
     passes = job["passes"]["n"]
     if reason == "run_for":
-        return (f"stopped by itself: it ran for its bound of {minutes} (until {job['until']} "
-                f"UTC), {passes} pass{'es' if passes != 1 else ''}; start it again on SDN › "
+        # The instant as recorded, ISO UTC: the log draws it in the viewer's zone (`times`,
+        # C3290), where "<instant> UTC" read a local time named UTC.
+        return (f"stopped by itself: it ran for its bound of {minutes} (until {job['until']}"
+                f"), {passes} pass{'es' if passes != 1 else ''}; start it again on SDN › "
                 "Responses")
     return (f"stopped by itself: it reached its pass cap of {job['max_passes']} passes "
             f"(its {minutes} at every {job['interval']:g} s, and one more) before its bound; "
@@ -2198,8 +2200,8 @@ def after_restart(networks=None, now: float = None) -> list:
         got = _read(network, LOG_FILE)
         if got["state"] != "ok" or not ran_until_now(got["rows"]):
             continue
-        last = got["rows"][-1].get("at") or "?"
-        say(network, "stop", f"stopped by {RESTART_ACTOR}: its last line was at {last} UTC; "
+        last = got["rows"][-1].get("at") or "an unrecorded time"
+        say(network, "stop", f"stopped by {RESTART_ACTOR}: its last line was at {last}; "
                              "the loop does not start again by itself: start it on SDN › "
                              "Responses", now, by=RESTART_ACTOR, last_at=last)
         end_watches(network, now)

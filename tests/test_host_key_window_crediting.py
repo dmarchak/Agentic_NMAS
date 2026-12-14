@@ -191,33 +191,38 @@ class TestTheWindowIsDrawnByItsTimes:
         _reader(now + 3540 + restarts.PLANNED_SLACK_SECONDS + 5)
         row = _window_rows()[0]
         wid = HK.window_id(w2)
-        start = w2["from"].replace("T", " ").rstrip("Z")
-        # `until` carries its date when it falls on another day than `from`: this test runs at the
-        # real time, and a window recorded after 23:00 UTC ends the next day (the gate, 23:23 UTC,
-        # 2026-10-19; `test_a_window_past_midnight_names_its_until_date` pins that case).
-        until = (w2["until"][11:19] if w2["until"][:10] == w2["from"][:10]
-                 else w2["until"].replace("T", " ").rstrip("Z"))
-        assert row["operands"]["window"].startswith(f"from {start} until {until} UTC"), row
-        assert f"recorded {w2['recorded_at'].replace('T', ' ').rstrip('Z')} UTC" in \
-            row["operands"]["window"]
+        # The instants as recorded (C3290): the page draws each through the one clock.
+        assert row["operands"]["window"].startswith(
+            f"from {w2['from']} until {w2['until']}"), row
+        assert f"recorded {w2['recorded_at']}" in row["operands"]["window"]
         assert wid not in row["operands"]["window"] and wid not in row["cause"]
-        # The page a person reads: the id is the row's key and event (attributes), never text.
+        # The page a person reads: the id is the row's key and event (attributes), never text;
+        # the window's times in the viewer's zone, UTC on hover, never "UTC" in the sentence.
         html = net["client"].get("/v2/attention").get_data(as_text=True)
-        assert f"from {start} until {until} UTC" in html
+        assert re.search(rf'from <time class="clock" datetime="{w2["from"]}"[^>]*>[^<]+</time> '
+                         rf'until <time class="clock" datetime="{w2["until"]}"', html), \
+            "the window drawn by the clock"
         text = re.sub(r"<[^>]*>", " ", html)
         assert "1 new host key accepted" in text and wid not in text
+        assert not re.search(r"from [^.;]* until [^.;]* UTC", text), "a window said in UTC"
 
 
 def test_a_window_past_midnight_names_its_until_date():
     """A window's `until` on another day than its `from` is drawn with its date, never a bare
     time that reads as the same day (fixed times, so it does not depend on the clock)."""
+    from routes.v2 import times_text
+    from tests.test_local_times import zone
+
     same = HK.window_words({"from": "2026-10-19T19:25:29Z", "until": "2026-10-19T20:25:29Z",
                             "recorded_at": "2026-10-19T19:25:29Z"})
-    assert same == ("from 2026-10-19 19:25:29 until 20:25:29 UTC, "
-                    "recorded 2026-10-19 19:25:29 UTC")
+    assert same == ("from 2026-10-19T19:25:29Z until 2026-10-19T20:25:29Z, "
+                    "recorded 2026-10-19T19:25:29Z"), "the instants as recorded (C3290)"
     late = HK.window_words({"from": "2026-10-19T23:23:30Z", "until": "2026-10-20T00:23:30Z",
                             "recorded_at": "2026-10-19T23:23:30Z"})
-    assert late.startswith("from 2026-10-19 23:23:30 until 2026-10-20 00:23:30 UTC"), late
+    with zone("UTC"):
+        drawn = times_text(late)
+    # Drawn as a screen draws it (`times`), each instant not today with its date.
+    assert drawn.startswith("from Oct 19 23:23 UTC until Oct 20 00:23"), drawn
 
 
 def _old_crediting(monkeypatch, w1, hosts, keys):

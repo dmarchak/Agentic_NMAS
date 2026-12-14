@@ -32,7 +32,7 @@ def test_a_loop_running_at_the_restart_has_its_stop_recorded_once(networks):  # 
     last = LP._read(NET, LP.LOG_FILE)["rows"][-1]
     assert last["step"] == "stop" and last["by"] == LP.RESTART_ACTOR
     assert last["words"] == (f"stopped by the app's restart: its last line was at "
-                             f"{LP._iso(T0 - 20)} UTC; the loop does not start again by itself: "
+                             f"{LP._iso(T0 - 20)}; the loop does not start again by itself: "
                              "start it on SDN › Responses")
     assert LP.after_restart([NET], now=T0 + 5) == [], "a second start records nothing more"
     assert LP.status(NET) == {"running": False, "stopped": last}
@@ -52,7 +52,7 @@ def test_the_row_names_the_network_and_both_times_and_clears_on_a_start(networks
     (r,) = got["rows"]
     assert (r["source"], r["kind"], r["level"]) == ("sdn_loop", "restart_stopped", "warning")
     assert r["what"] == "The SDN loop on Default was stopped by the app's restart"
-    assert (f"its last line at {LP._iso(T0 - 20)} UTC, the stop recorded at {LP._iso(T0)}"
+    assert (f"its last line at {LP._iso(T0 - 20)}, the stop recorded at {LP._iso(T0)}"
             in r["cause"])
     assert r["action"]["href"] == "/v2/sdn/responses?list=Default"
     assert r["action"]["label"].startswith("Start the loop on Default's SDN › Responses")

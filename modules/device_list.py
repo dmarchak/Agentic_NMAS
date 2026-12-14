@@ -606,8 +606,9 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
             raise RuntimeError(drained_held["error"])
         drained_now = drained_held["verdicts"]
         if drained_held["error"]:
+            # The instant as recorded: the notice draws it in the viewer's zone (`times`, C3290).
             errors.append(f"the newest drained measurement failed ({drained_held['error']}): "
-                          f"Drained is as measured at {drained_held['at'][11:16]} UTC")
+                          f"Drained is as measured at {drained_held['at']}")
     except Exception as exc:                      # noqa: BLE001
         drained_held, drained_now = {"at": ""}, {}
         errors.append(f"whether a device is drained could not be measured ({exc})")

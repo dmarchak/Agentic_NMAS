@@ -3,4 +3,4 @@
     on any interface but the management path. Its own fragment, re-read on the drained reader's
     announcement (C3166): it draws what the reader holds, never measures, and its hover names
     when that was measured and a newer measurement that failed. -#}
-<span id="drained-badge" hx-get="{{ url_for('device_v2.drained', name=device.hostname) }}" hx-trigger="nmas:drained from:body" hx-swap="outerHTML">{% if drained %}{{ badge('Drained: ' ~ drained.words, 'warn', title=drained.hover) }}{% endif %}</span>
+<span id="drained-badge" hx-get="{{ url_for('device_v2.drained', name=device.hostname) }}" hx-trigger="nmas:drained from:body" hx-swap="outerHTML">{% if drained %}{{ badge(('Drained: ' ~ drained.words) | times, 'warn', title=drained.hover) }}{% endif %}</span>

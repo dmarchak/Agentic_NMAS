@@ -282,24 +282,19 @@ def window_id(p: dict) -> str:
     return f"{p.get('list', '')}|{p.get('recorded_at', '')}|{p.get('from', '')}"
 
 
-def clock_words(text: str) -> str:
-    """"2026-10-19 19:16:50" from "2026-10-19T19:16:50Z"; "?" when absent."""
-    return str(text or "?").replace("T", " ").rstrip("Z")
-
-
 def window_words(w: dict) -> str:
     """A window as a person reads it, by its own times (C1389: the raw id
-    "<network>|<recorded>|<from>" read as a start and an end that were equal):
-    "from 2026-10-19 19:25:29 until 20:25:29 UTC, recorded 2026-10-19 19:25:29 UTC", with
-    its early end when it had one."""
-    start, until = clock_words(w.get("from")), clock_words(w.get("until"))
-    if start[:10] == until[:10]:
-        until = until[11:]
-    out = f"from {start} until {until} UTC"
+    "<network>|<recorded>|<from>" read as a start and an end that were equal): "from
+    2026-10-19T19:25:29Z until 2026-10-19T20:25:29Z, recorded 2026-10-19T19:25:29Z", with its
+    early end when it had one. The instants as recorded, ISO UTC: the screens draw each in the
+    viewer's zone through `times` (routes/v2.py, C3290), its date with it when it is not today
+    there, so an `until` past midnight names its day."""
+    out = (f"from {w.get('from') or 'an unrecorded time'} "
+           f"until {w.get('until') or 'an unrecorded time'}")
     if w.get("ended_at"):
-        out += f", ended early at {clock_words(w['ended_at'])} UTC"
+        out += f", ended early at {w['ended_at']}"
     if w.get("recorded_at"):
-        out += f", recorded {clock_words(w['recorded_at'])} UTC"
+        out += f", recorded {w['recorded_at']}"
     return out
 
 
