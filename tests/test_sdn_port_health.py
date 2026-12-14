@@ -148,3 +148,33 @@ def test_a_port_with_bits_that_are_not_numbers_is_refused_not_read_as_up():
     body = json.dumps({"9": [{"port_no": 1, "name": "p1", "config": 0, "state": "LIVE"}]})
     got = _driver(Response(200, body)).port_desc(9)
     assert not got["ok"] and "whole number of OpenFlow bits" in got["error"]
+
+
+# ── C2686: the SDN reader keeps each switch's ports for SDN › Switches ──────────────────────
+
+def test_the_sdn_reader_keeps_each_ports_link_and_admin_state_from_the_recording():
+    """The reader's per-switch read (`_switch_extras`) asks the driver's `port_desc` where the
+    driver declares `read_port_desc`, and keeps each port's number, name and the two values a
+    health read reads, held to the capture's own bits; a switch whose ports cannot be read says
+    why, and a driver that declares none is asked nothing."""
+    from modules.readers import sdn_controllers as SDN
+
+    assert "read_port_desc" in RyuDriver.declaration()["capabilities"]
+    for dpid in CAPTURE.dpids():
+        got = SDN._switch_extras(CAPTURE.driver(), dpid, False, True)
+        assert got["port_desc_error"] == "", (dpid, got)
+        kept = {p["port_no"]: (p["link_up"], p["admin_up"]) for p in got["port_desc"]}
+        want = {n: (not s & LINK_DOWN, not c & PORT_DOWN) for n, (c, s) in _raw(dpid).items()}
+        assert kept == want, dpid
+        assert all(set(p) == {"port_no", "name", "link_up", "admin_up"}
+                   for p in got["port_desc"])
+    unconnected = [d for d in CAPTURE.dpids() if any(s & LINK_DOWN for _c, s in _raw(d).values())]
+    assert unconnected, "the capture's unconnected port is among the switches read"
+    dpid = unconnected[0]
+    rec = R.RecordedRyu()
+    del rec._answers[f"/stats/portdesc/{dpid}"]
+    failed = SDN._switch_extras(rec.driver(), dpid, False, True)
+    assert failed["port_desc"] is None and failed["port_desc_error"], failed
+    assert failed["desc_error"] == "", "the switch's other reads are kept"
+    none = SDN._switch_extras(CAPTURE.driver(), dpid, False, False)
+    assert none["port_desc"] is None and none["port_desc_error"] == ""

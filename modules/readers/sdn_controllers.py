@@ -10,7 +10,9 @@ page view (CLAUDE.md, "Enterprise scale"). Per network, every `sdn_controllers` 
   twice `SAMPLE_INTERVAL` apart, and the flow granularity found (``coverage``);
 - **per connection,** the driver's `test()` (the controller's version where it reports one);
 - **per switch,** what it says it is (`switch_desc`: its own name, ``dp_desc``), and where the
-  driver declares `read_meters`, its meters and its meter features, each read on its own;
+  driver declares `read_meters`, its meters and its meter features, and where it declares
+  `read_port_desc`, each port's link and admin state (`port_desc`, for SDN › Switches, C2686),
+  each read on its own;
 - **whose each flow is** (`flow_intent.classify` over the network's flow intent): Mercury's,
   Mercury's and not as recorded, the controller's own, or unauthorised; each of Mercury's flows
   not installed, missing or expired, and each of Mercury's recorded meters the switch does not
@@ -29,9 +31,10 @@ another network's never reads Default's (C1841), and one with none set is not re
 (`settings_scope.URL_KEYS`: its list is its "URL").
 
 **Calls per read**, a connection with N switches: the closed loop's 1 + 3N, `test()`'s 1, the
-topology's 1 (3 requests on Ryu: switches, links, hosts), and per switch its description, and
-its meters and meter features for a driver that reads meters (3N driver calls; 4N requests on
-Ryu, whose meters are two, configuration and statistics), else N: every switch's reads at once
+topology's 1 (3 requests on Ryu: switches, links, hosts), and per switch its description, its
+meters and meter features for a driver that reads meters, and its port descriptions for one
+that reads them (4N driver calls on Ryu, which declares both; 5N requests, its meters being
+two, configuration and statistics), else N: every switch's reads at once
 (`fanout.read_each`).
 """
 
@@ -51,6 +54,9 @@ INTERVAL_SECONDS = 30
 #: these screens draw no rate; the loop's own detection reads at its own interval (S10).
 SAMPLE_INTERVAL = 1.0
 STATES = ("connected", "partial", "not_answering", "not_built")
+#: What a port description keeps for SDN › Switches (C2686): its number and name, and the two
+#: values a health check reads (`drivers.base.PortDesc`: LINK_DOWN and PORT_DOWN, never LIVE).
+PORT_FIELDS = ("port_no", "name", "link_up", "admin_up")
 
 
 def _iso(epoch: float) -> str:
@@ -79,11 +85,20 @@ def _meter_owner(meter_id, flows, recorded: bool = False) -> dict:
     return {"owner": "mercury_unused" if recorded else "unused", "flows": 0}
 
 
-def _switch_extras(drv, dpid: int, reads_meters: bool) -> dict:
-    """What a switch says it is, and its meters and meter features where the driver reads
-    them: each read on its own, its failure said, never dropping the others."""
+def _switch_extras(drv, dpid: int, reads_meters: bool, reads_ports: bool = False) -> dict:
+    """What a switch says it is, its meters and meter features where the driver reads them, and
+    its ports' link and admin state where the driver reads port descriptions (C2686): each read
+    on its own, its failure said, never dropping the others."""
     out = {"name": "", "desc_error": "", "meters": None, "meters_error": "",
-           "meter_features": None, "features_error": ""}
+           "meter_features": None, "features_error": "", "port_desc": None,
+           "port_desc_error": ""}
+    if reads_ports:
+        got = drv.port_desc(dpid)
+        if got.get("ok"):
+            out["port_desc"] = [{k: p.get(k) for k in PORT_FIELDS}
+                                for p in got.get("ports") or []]
+        else:
+            out["port_desc_error"] = got.get("error") or "no answer"
     desc = drv.switch_desc(dpid)
     if desc.get("ok"):
         out["name"] = str(((desc.get("desc") or {}).get("dp_desc")) or "").strip()
@@ -223,8 +238,10 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
         entry.update(version=test.get("version"), version_note=test.get("version_note", ""))
         entry["topology"] = _topology(drv, decl, prior.get("topology") or {}, now_iso)
         reads_meters = "read_meters" in decl["capabilities"]
+        reads_ports = "read_port_desc" in decl["capabilities"]
         switches = got.get("switches") or []
-        extras = fanout.read_each(lambda s: _switch_extras(drv, s["dpid"], reads_meters),
+        extras = fanout.read_each(lambda s: _switch_extras(drv, s["dpid"], reads_meters,
+                                                           reads_ports),
                                   switches, name="sdn-switch")
         flows = [f for s in switches for f in s.get("flows") or []]
         judged = [s["dpid"] for s in switches if s.get("active_flows") is not None]
@@ -241,7 +258,8 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
             if isinstance(x, fanout.Failed):
                 x = {"name": "", "desc_error": f"the read raised {x}", "meters": None,
                      "meters_error": f"the read raised {x}", "meter_features": None,
-                     "features_error": ""}
+                     "features_error": "", "port_desc": None,
+                     "port_desc_error": f"the read raised {x}" if reads_ports else ""}
             sflows = by_dpid.get(s["dpid"], []) if classed.get("state") == "ok" else \
                 s.get("flows") or []
             ours = {r.get("meter_id") for r in meter_rows
@@ -262,7 +280,8 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                          "meters_error": x["meters_error"],
                          "meter_features": x["meter_features"],
                          "features_error": x["features_error"],
-                         "desc_error": x["desc_error"]})
+                         "desc_error": x["desc_error"], "port_desc": x["port_desc"],
+                         "port_desc_error": x["port_desc_error"]})
         entry.update(state="connected" if got["state"] == "ok" else "partial",
                      error=got.get("error", ""), switches=rows, last_good_at=now_iso,
                      classified=classed.get("state"),
@@ -279,11 +298,12 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
     what=("each network's SDN controller connections: whether each answers, its switches, "
-          "their flow tables with whose each flow is, their meters, for SDN › Controllers and "
-          "Flows (PHASE8_PLAN 17.1 S11)"),
+          "their flow tables with whose each flow is, their meters and their ports' state, "
+          "for SDN › Controllers, Flows and Switches (PHASE8_PLAN 17.1 S11; C2686)"),
     endpoints=("each connection's driver: test, the switch list, its topology (switches, "
                "links, hosts) where it declares read_topology, and per switch its flows, "
-               "port counters (twice), description, meters and meter features",
+               "port counters (twice), description, meters and meter features and port "
+               "descriptions",
                "the network's flow intent (flow_intent.jsonl or the records database)"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the lab's controller application idles its flows out after 30 s "

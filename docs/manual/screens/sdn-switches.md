@@ -29,8 +29,16 @@ controller does not list it; **connected as intended** when the controller lists
 
 Search by name, datapath id or address; filter by state and by platform. The switches are
 grouped by state, worst first, and each group shows at most 25 before it says how many more
-match. Expand a switch for its NetBox values, its driver, its last configuration and that run's
-checks.
+match. Expand a switch for its NetBox values, its ports, its driver, its last configuration and
+that run's checks.
+
+**Ports** is each port's state as the switch's port descriptions said at the SDN reader's last
+read (every 30 seconds, through its controller): how many are up, then each port whose link is
+down and each one an administrator turned off (admin down) by name, those NetBox tags `openflow`
+marked (OpenFlow). A link is down when the switch sets the port's LINK_DOWN bit; the LIVE bit is
+never read, since a working Arista port leaves it clear (hover for how it is read). A switch the
+controller does not list has no ports here, and a read that failed says why rather than drawing
+every port up.
 
 ## Configure from NetBox… and Preview the fix…
 

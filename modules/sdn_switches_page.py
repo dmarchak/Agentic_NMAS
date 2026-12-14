@@ -6,7 +6,8 @@ should be, what the controller lists and what Mercury last configured, joined on
 - the network's committed NSOT export (`modules/nsot/export.py`): every device with an
   interface tagged ``openflow``, and its OpenFlow values (`openflow_values.from_export`);
 - the SDN reader's stored switch list (`sdn_page.stored`): the datapath ids each controller
-  listed at its last good read;
+  listed at its last good read, and each listed switch's ports, link and admin state, as its
+  port descriptions said then (`port_health`, C2686);
 - the network's SDN operation record (`flow_intent.operations`): each switch's newest
   OpenFlow configuration (``response.kind`` ``openflow_config``);
 - the inventory (the switch's driver, so its template) and each template's status on the
@@ -75,11 +76,53 @@ def _listed(network: str) -> dict:
     from modules import sdn_page
     got = sdn_page.stored(network)
     out = {"state": got.get("state"), "dpids": {}, "at": got.get("value_at", ""),
-           "why": got.get("why", "") or got.get("failed", "")}
+           "why": got.get("why", "") or got.get("failed", ""), "ports": {}}
     for c in (got.get("value") or {}).get("controllers") or []:
         for s in c.get("switches") or []:
             if isinstance(s.get("dpid"), int):
                 out["dpids"][s["dpid"]] = c.get("name", "")
+                out["ports"][s["dpid"]] = dict(s, at=c.get("last_good_at") or "")
+    return out
+
+
+#: How a port's health is read, on hover (`drivers.base.HEALTH_FROM`'s words for a person).
+HEALTH_FROM = ("Read from the switch's port descriptions through its controller: link down is "
+               "the state's LINK_DOWN bit, admin down the config's PORT_DOWN bit (never the "
+               "LIVE bit, which a working Arista port leaves clear)")
+
+
+def port_health(switch: dict, of_ports: list) -> dict:
+    """A switch's ports as the SDN reader last read them (C2686): ``{"state", "at", "error",
+    "up", "link_down", "admin_down", "total"}``, each list of port names (or numbers), those
+    NetBox tags openflow marked. *switch* is the reader's stored switch (None when the
+    controller does not list it, ``not listed``): ``read``, ``not read yet`` (a store written
+    before the reader read ports), ``not declared`` (its driver declares no `read_port_desc`)
+    or ``could not read`` (with the error)."""
+    if not switch:
+        return {"state": "not listed"}
+    at = switch.get("at") or ""
+    if switch.get("port_desc_error"):
+        return {"state": "could not read", "at": at, "error": switch["port_desc_error"]}
+    if "port_desc" not in switch:
+        return {"state": "not read yet", "at": at}
+    ports = switch.get("port_desc")
+    if ports is None:
+        return {"state": "not declared", "at": at}
+    marked = {str(p) for p in of_ports or []}
+    out = {"state": "read", "at": at, "total": len(ports), "up": [], "link_down": [],
+           "admin_down": []}
+    def order(p):
+        n = p.get("port_no")
+        return (0, n, "") if isinstance(n, int) and not isinstance(n, bool) else (1, 0, str(n))
+    for p in sorted(ports, key=order):
+        name = str(p.get("name") or p.get("port_no"))
+        item = {"name": name, "openflow": name in marked}
+        if p.get("admin_up") is False:
+            out["admin_down"].append(item)
+        elif p.get("link_up") is False:
+            out["link_down"].append(item)
+        else:
+            out["up"].append(item)
     return out
 
 
@@ -158,14 +201,14 @@ def switches_view(network: str, args=None) -> dict:
            "platform": want_platform, "states": STATES, "platforms": PLATFORMS,
            "export": {"state": "none", "sha256": "", "error": ""}, "rows": [], "groups": [],
            "summary": {}, "unknown": [], "listed": {}, "templates": [], "records_error": "",
-           "ipv6_words": IPV6_WORDS, "shown": 0, "total": 0}
+           "ipv6_words": IPV6_WORDS, "shown": 0, "total": 0, "health_from": HEALTH_FROM}
     got = X.read(network)
     if got["ok"]:
         out["export"] = {"state": "ok", "sha256": got["sha256"], "error": ""}
     elif not got.get("absent"):
         out["export"] = {"state": "unreadable", "sha256": "", "error": got["error"]}
     listed = _listed(network)
-    out["listed"] = {k: v for k, v in listed.items() if k != "dpids"}
+    out["listed"] = {k: v for k, v in listed.items() if k not in ("dpids", "ports")}
     records, out["records_error"] = _records_by_switch(network)
     try:
         inventory = {d.get("hostname"): d for d in
@@ -204,6 +247,8 @@ def switches_view(network: str, args=None) -> dict:
             "defaults": vals.get("defaults") or [], "excluded": v.get("excluded") or [],
             "dpid": dpid_hex, "seen": dpid is not None and dpid in listed["dpids"],
             "seen_by": listed["dpids"].get(dpid, "") if dpid is not None else "",
+            "health": port_health(listed["ports"].get(dpid) if dpid is not None else None,
+                                  v.get("ports") or []),
             "record": _record_words(rec), "state": state,
             # What NetBox changed since the switch was configured, said with the state.
             "netbox": netbox_moved(network, rec, out["export"]["sha256"], export_commit(),

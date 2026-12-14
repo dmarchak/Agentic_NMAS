@@ -5430,7 +5430,14 @@ def _sdn_switches(client, _lab, _mp):
         mp.setattr("modules.sdn_page.stored", lambda network: {
             "state": "ok", "value_at": "2026-11-10T03:00:00Z", "failed": "",
             "value": {"controllers": [{"name": "lab-controller", "switches": [
-                {"dpid": d} for d in (2214744208935, 3, 999)]}]}})
+                # The Arista's ports as the reader keeps them (C2686): one up, one whose
+                # link is down, one an administrator turned off.
+                {"dpid": 2214744208935, "port_desc_error": "", "port_desc": [
+                    {"port_no": 18, "name": "Ethernet18", "link_up": True, "admin_up": True},
+                    {"port_no": 19, "name": "Ethernet19", "link_up": False, "admin_up": True},
+                    {"port_no": 20, "name": "Ethernet20", "link_up": False,
+                     "admin_up": False}]},
+                {"dpid": 3}, {"dpid": 999}]}]}})
         # What a plan was built from and what it changes, as `openflow_config` keeps them.
         source = {"export_sha256": sha, "export_commit": "a1b2c3d4e5" * 4, "origins": [
             {"value": "controller", "is": "192.0.2.1:6653",
@@ -5474,6 +5481,7 @@ def _sdn_switches(client, _lab, _mp):
         page = client.get(f"{base}?list=Lab").get_data(as_text=True)
         assert 'data-state="differs"' in page and "00000000000003e7" in page
         assert 'data-state="netbox_changed"' in page and "192.0.2.9:6653 → " in page
+        assert 'data-ports="read"' in page and ">Ethernet19</span> (OpenFlow)" in page
         assert client.get(f"{base}/view?list=Lab&q=arista").status_code == 200
         assert "Confirm arista_eos against" in client.post(f"{base}/template/preview", data={
             "list": "Lab", "template": "arista_eos", "capture": capture["name"]}).get_data(

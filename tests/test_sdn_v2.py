@@ -158,9 +158,13 @@ class TestTheReader:
         # 1 + 3N (the closed loop), test()'s 1, the topology's first request (S14: this
         # controller runs no topology application, so its 404 ends the read), and per switch
         # its description, meters (two requests on Ryu: their configuration and their
-        # statistics) and meter features.
-        assert sent == 4 + 1 + 1 + 4
+        # statistics), meter features and port descriptions (C2686).
+        assert sent == 4 + 1 + 1 + 5
         (c,) = value()["controllers"]
+        # This capture holds no port descriptions: the read is said as failed, the switch's
+        # other reads kept.
+        (s,) = c["switches"]
+        assert s["port_desc"] is None and s["port_desc_error"] and s["desc_error"] == ""
         assert c["topology"]["state"] == "could not read"
         assert "the topology app is not running" in c["topology"]["error"]
         for path in ("/v2/sdn", "/v2/sdn/flows", "/v2/sdn/view?tab=flows"):

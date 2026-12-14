@@ -304,6 +304,65 @@ class TestWhatNetBoxChanged:
         assert P.state_of(record, 7, {7}, "c" * 64) == want
 
 
+def _ports_cell(html: str, device: str) -> str:
+    """*device*'s Ports line in its detail, as text a person reads, and its state."""
+    row = re.search(rf'<tr class="of-row" data-switch="{device}" data-key="sw-{device}">(.*?)</tr>',
+                    html, re.S).group(1)
+    m = re.search(r'<dt>Ports</dt><dd data-ports="([^"]+)">(.*?)</dd>', row, re.S)
+    text = " ".join(unescape(re.sub(r"<[^>]+>", " ", m.group(2))).split())
+    return m.group(1), text.replace(" ,", ",")
+
+
+class TestThePortsOfASwitch:
+    """C2686: SDN › Switches draws each listed switch's ports, link and admin state, from the
+    SDN reader's stored port descriptions (LINK_DOWN and PORT_DOWN, never LIVE), with how it
+    is read on hover; a read that failed, a driver that reads none and a store from before the
+    read are each said, never drawn as every port up."""
+
+    def test_each_ports_state_is_drawn_from_the_stored_read(self, tab, monkeypatch):
+        from modules.nsot import export as X
+        from modules.sdn import openflow_values as V
+        a1, a2 = DPIDS["arista-sw1"], DPIDS["arista-sw2"]
+        tab["listed"]["dpids"] = [a1, a2, 3]
+        # Each Arista's datapath id, from its configuration's record.
+        _record("arista-sw1", "verified", tab["sha"], f"{a1:016x}")
+        _record("arista-sw2", "verified", tab["sha"], f"{a2:016x}")
+        of_port = V.from_export(X.read(LIST)["export"], "arista-sw1")["values"]["ports"][0]
+        ports = [{"port_no": 1, "name": of_port, "link_up": False, "admin_up": True},
+                 {"port_no": 2, "name": "Ethernet40", "link_up": True, "admin_up": True},
+                 {"port_no": 3, "name": "Ethernet41", "link_up": False, "admin_up": False},
+                 {"port_no": 4, "name": "Ethernet42", "link_up": True, "admin_up": True}]
+        switches = [
+            {"dpid": a1, "dpid_hex": f"{a1:016x}", "port_desc": ports, "port_desc_error": ""},
+            {"dpid": a2, "dpid_hex": f"{a2:016x}", "port_desc": None,
+             "port_desc_error": "the switch did not answer in 1 s"},
+            {"dpid": 3, "dpid_hex": f"{3:016x}", "port_desc": None, "port_desc_error": ""}]
+        monkeypatch.setattr("modules.sdn_page.stored", lambda network: {
+            "state": "ok", "value_at": "2026-11-10T03:00:00Z", "failed": "",
+            "value": {"controllers": [{"name": "ryu", "last_good_at": "2026-11-10T03:00:00Z",
+                                       "switches": switches}]}})
+        html = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
+        state, words = _ports_cell(html, "arista-sw1")
+        assert state == "read" and words.startswith(
+            f"4 ports: 2 up · link down: {of_port} (OpenFlow) · admin down: Ethernet41, read"), \
+            words
+        assert 'title="Read from the switch&#39;s port descriptions' in html
+        assert _ports_cell(html, "arista-sw2") == (
+            "could not read", "could not be read: the switch did not answer in 1 s, at "
+            + _ports_cell(html, "arista-sw2")[1].split(", at ", 1)[1])
+        assert _ports_cell(html, "ovs1") == (
+            "not declared", "not read: its controller's driver reads no port descriptions")
+        # A switch the controller does not list, and a store from before the read.
+        assert _ports_cell(html, "procurve-sw")[0] == "not listed"
+        switches[2].pop("port_desc")
+        switches[2].pop("port_desc_error")
+        again = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
+        assert _ports_cell(again, "ovs1") == (
+            "not read yet", "not read yet: the controllers' next read reads them")
+        # Drawing it asked no switch and no controller.
+        assert tab["opened"] == [] and tab["ctl"].reads == 0
+
+
 # --------------------------------------------------------------------------- configure
 
 class TestConfigureFromNetBox:
