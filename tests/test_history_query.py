@@ -342,7 +342,9 @@ class TestTheRestartRecord:
         got = H.restart_record("Default", "", 30 * 86400, now=NOW)
         assert [r["at"] for r in got["rows"]] == ["2026-10-02T08:45:01Z"]
         assert got["since"] == "2026-09-01T17:05:01Z"
-        assert got["rows"][0]["words"].startswith("r3 restarted unexpectedly at 08:45 UTC")
+        # The instant, written for the screen's one clock to say (C3290), never "08:45 UTC".
+        assert got["rows"][0]["words"].startswith(
+            "r3 restarted unexpectedly at 2026-10-02T08:45:01Z"), got["rows"][0]["words"]
 
     def test_a_window_recorded_before_it_makes_it_planned(self, record):
         from modules import history_query as H
@@ -366,7 +368,14 @@ class TestTheRestartRecord:
         html = web.get("/v2/history/query/metric/restarts?range=30d").get_data(as_text=True)
         assert "Mercury&#39;s restart record, 30 d</h3>" in html or \
             "Mercury's restart record, 30 d</h3>" in html
-        assert "unplanned</span> r3 restarted unexpectedly at 08:45 UTC on 02 Oct" in html
+        # The restart's instant by the one clock (C3290): the viewer's day and time, its UTC on
+        # the hover, never a written "UTC".
+        assert re.search(r'unplanned</span> r3 restarted unexpectedly at <time class="clock" '
+                         r'datetime="2026-10-02T08:45:01Z" data-clock="date" '
+                         r'title="2026-10-02 08:45:01 UTC">[A-Z][a-z]{2} \d{1,2} '
+                         r'\d{2}:\d{2}( [A-Z+0-9-]+)?</time>', html), \
+            html[html.find("r3 restarted"):][:300]
+        assert "08:45 UTC on 02 Oct" not in html
         # The record's first day by the one clock: the viewer's day, its UTC on the hover.
         assert re.search(r'The record begins <time class="clock" datetime="2026-09-01T[0-9:]+Z" '
                          r'data-clock="day" title="2026-09-01 [0-9:]+ UTC">[A-Z][a-z]{2} \d{1,2} '

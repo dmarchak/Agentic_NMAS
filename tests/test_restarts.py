@@ -431,3 +431,16 @@ class TestOnlyAPersonsWindowHoldsAHeal:
             got = restarts.explained_by_person("r4", "Lab", now + 10)
             assert got and got["how"] == "restarting", via
 
+
+
+class TestItsWordsWriteInstants:
+    """C3290: a restart's words write its instants (when it restarted, when it last answered)
+    for the screen's one clock to say in the viewer's zone; Python writes no "UTC" time."""
+
+    def test_both_times_are_the_record_s_own_instants(self):
+        from modules import restarts
+        got = restarts.words({"device": "r3", "at": "2026-10-02T08:45:01Z",
+                              "last_seen": "2026-10-02T08:41:30Z", "reason": "Reload command"})
+        assert got == ("r3 restarted unexpectedly at 2026-10-02T08:45:01Z (last answered "
+                       "2026-10-02T08:41:30Z) — reason: reload command"), got
+        assert " UTC" not in got

@@ -943,11 +943,12 @@ def append(row: dict) -> None:
 
 
 def words(r: dict) -> str:
-    """"r3 restarted unexpectedly at 08:34 UTC — reason: critical software exception (crash
-    file saved)"."""
-    when = time.strftime("%H:%M UTC on %d %b", time.gmtime(_epoch(r.get("at", ""))))
+    """"r3 restarted unexpectedly at 2026-10-02T08:34:00Z — reason: critical software exception
+    (crash file saved)". Its times are instants (C3290): Needs attention and History's restart
+    record draw them through the one clock, in the viewer's zone."""
+    when = _iso(_epoch(r.get("at", "")))
     if r.get("last_seen"):
-        when += time.strftime(" (last answered %H:%M)", time.gmtime(_epoch(r["last_seen"])))
+        when += f" (last answered {_iso(_epoch(r['last_seen']))})"
     how = "restarted as planned" if r.get("planned") else "restarted unexpectedly"
     reason = (r.get("reason") or "").strip()
     tail = (f" — reason: {lower_start(reason)}" if reason else
