@@ -302,10 +302,6 @@ def _healing_on(networks: list) -> list:
     return out
 
 
-def _clock(epoch: float) -> str:
-    return time.strftime("%H:%M UTC on %Y-%m-%d", time.gmtime(epoch))
-
-
 def action(network: str) -> dict:
     """The blind row's one action: where Loki's connection is tested for the network."""
     from urllib.parse import quote
@@ -350,7 +346,7 @@ def liveness(reader, got: dict, now: float) -> list:
                if attempt else "it has not read since Mercury started")
         return [dict(base, state="blind", since=since,
                      headline=(f"Self-healing can't see configuration changes on {words} since "
-                               f"{_clock(since)}"),
+                               f"{_iso(since)}"),
                      detail=(f"Detection reads Loki every {INTERVAL_SECONDS} s for the "
                              "configuration-change and link lines it decides on; "
                              f"{why}. Its last good read was "

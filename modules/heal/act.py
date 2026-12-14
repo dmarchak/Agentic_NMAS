@@ -400,10 +400,6 @@ def heartbeat_trigger(network: str, device: str, interval: int) -> dict:
     return t
 
 
-def _hms(epoch: float) -> str:
-    return time.strftime("%H:%M:%S UTC", time.gmtime(epoch))
-
-
 def heartbeat_seen(value: dict, device: str, since: float) -> tuple:
     """``(state, words)``: whether Coverage's reader's *value* holds a heartbeat from *device*
     after *since*: ``gone`` (the symptom, no heartbeat, is gone), ``present`` (none yet) or
@@ -419,12 +415,12 @@ def heartbeat_seen(value: dict, device: str, since: float) -> tuple:
         return "unreadable", f"Coverage's heartbeat source was not read ({down})"
     at = (value.get("heartbeat") or {}).get(device)
     if at is not None and float(at) - CR.STEP_SECONDS >= float(since):
-        return "gone", (f"{device}'s heartbeat arrived by {_hms(at)}, "
+        return "gone", (f"{device}'s heartbeat arrived by {_iso(float(at))}, "
                         f"{round(float(at) - float(since))} s after the heal began")
     if at is None:
         return "present", (f"none from {device} in Coverage's last "
                            f"{CR.LOOKBACK_SECONDS // 3600} h")
-    return "present", (f"{device}'s newest heartbeat was counted by {_hms(at)}, "
+    return "present", (f"{device}'s newest heartbeat was counted by {_iso(float(at))}, "
                        + ("before the heal began" if float(at) <= float(since) else
                           "in the minute the heal began, so it is not counted"))
 

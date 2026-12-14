@@ -235,8 +235,9 @@ class TestItsOwnRow:
                    error="RuntimeError: Loki did not answer within 5 s (loki/api/v1/query_range)")
         (row,) = D.liveness(D.READER, got, NOW)
         assert row["state"] == "blind" and row["unit"] == "self-healing:heal-detect"
+        # The instant, for Needs attention's one clock (and a notice's zone) to say (C3290).
         assert row["headline"] == ("Self-healing can't see configuration changes on Default "
-                                   f"since {time.strftime('%H:%M UTC on %Y-%m-%d', time.gmtime(last))}")
+                                   f"since {_iso(last)}")
         assert "Loki did not answer within 5 s" in row["detail"] and "Clears when" in row["detail"]
         assert row["action"]["href"] == "/v2/settings/network/Default?tab=integrations"
         assert A._JOB_STATES["blind"][1] == "warning"     # noqa: SLF001 (the level drawn)

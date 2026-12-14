@@ -27,6 +27,7 @@ No device, no network.
 import copy
 import os
 import re
+import time
 
 import pytest
 
@@ -229,6 +230,10 @@ class TestTheReadAgain:
             "the symptom is still there after 1050 s: no NMAS-HEARTBEAT line from r3 since "
             "its heartbeat applet was re-applied (r3's newest heartbeat was counted by ")
         assert got["words"].endswith(", before the heal began)")
+        # The heartbeat's instant, for the incident page's one clock to say (C3290).
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(at)))
+        assert f"(r3's newest heartbeat was counted by {when}, before" in got["words"], \
+            got["words"]
         assert set(clock.slept) == {A.POLL_SECONDS} and len(got["reads"]) == 1050 // 30 + 1
         assert {r["result"] for r in got["reads"]} == {"fail"}
 
