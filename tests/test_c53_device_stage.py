@@ -376,6 +376,24 @@ class TestTheRows:
             raise ValueError("Expecting value")
         assert job_health.startup_rows(read=boom)[0]["state"] == "unknown"
 
+    def test_a_device_checked_before_its_names_cut_is_no_row(self, monkeypatch):
+        """C1476's member (10): the hourly file is read by name, so a new device of a retired
+        name showed the retired one's "not safe to reboot" until the next run. A device
+        checked at or before its name's cut was an earlier device: no row of it; and a run
+        that checked only such devices is no "0 of 0" pass."""
+        from modules.nsot import retire
+        res = {"at": 900.0, "devices": [
+            {"list": "Default", "device": "s1", "state": "not_persisted", "detail": "old line"},
+            {"list": "Default", "device": "r1", "state": "persisted", "detail": ""}]}
+        assert [r["unit"] for r in self._rows(res)] == ["startup:Default/s1"], "the control"
+        monkeypatch.setattr(retire, "name_cuts", lambda l: {"s1": {
+            "name": "s1", "at": "", "epoch": 950, "why": "retired"}} if l == "Default" else {})
+        rows = self._rows(res)
+        assert [r["state"] for r in rows] == ["ok"] and "1 of 1" in rows[0]["detail"], rows
+        alone = {"at": 900.0, "devices": res["devices"][:1]}
+        (row,) = self._rows(alone)
+        assert row["state"] == "unknown" and "since left management" in row["detail"]
+
 
 def test_a_run_that_found_no_devices_is_not_ok():
     """The floor: "0 of 0" would read as coverage."""

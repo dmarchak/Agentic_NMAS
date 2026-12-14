@@ -201,9 +201,17 @@ def card_jobs(now: float = None) -> list:
 
 def for_device(list_name: str, device: str, card: str = "", now: float = None):
     """The newest kept job *device*'s page started in *list_name* (of *card* when named), or
-    None."""
-    return next((r for r in card_jobs(now) if r["list"] == list_name and r["device"] == device
-                 and (not card or r["card"] == card)), None)
+    None. A job started at or before the name's cut (`retire.of_an_earlier_device`: the
+    name's retirement, an abandoned onboarding, the current device's Create) was an earlier
+    device's, and so is every older one: None, so a new device of the name reopens no card
+    of the retired one's (C1476's member 11). The cut is read only when a job is kept."""
+    got = next((r for r in card_jobs(now) if r["list"] == list_name and r["device"] == device
+                and (not card or r["card"] == card)), None)
+    if got is not None:
+        from modules.nsot import retire
+        if retire.of_an_earlier_device(device, got["started_at"], list_name):
+            return None
+    return got
 
 
 def mark_opened(job_id: str, viewer: str) -> bool:

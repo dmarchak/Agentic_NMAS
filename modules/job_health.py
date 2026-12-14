@@ -1124,6 +1124,19 @@ def startup_rows(read=None, now: float = None) -> list:
                  "max_age_minutes": 0,
                  "detail": f"the last run (at {when}) found NO devices to check"}]
     rows = []
+    # C1476's member (10): a device the run checked at or before its name's cut (retired, an
+    # abandoned onboarding, or before the current device's Create) was an earlier device:
+    # no row of it, until the next run reads the device holding the name now.
+    from modules.nsot import retire
+    cuts = {}
+    devices = [d for d in devices if not retire.of_an_earlier_device(
+        d.get("device") or "", at, d.get("list") or "", cuts)]
+    if not devices:
+        return [{"unit": "startup-check", "what": what, "state": "unknown",
+                 "max_age_minutes": 0,
+                 "detail": (f"the last run (at {when}) checked only devices that have since "
+                            "left management or passed their name on; the next run reads "
+                            "the devices holding the names now")}]
     # A device the run could not READ is not a device that would boot the
     # wrong credential (the operator, 2026-10-01: at 06:03 seven slow reads
     # drew as Critical). They are ONE row naming them, with since when and what

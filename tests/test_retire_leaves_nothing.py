@@ -618,6 +618,24 @@ class TestRotationRows:
         assert age()["set_at"], "the new device's own rotation is its age"
 
 
+class TestDeviceCardJobs:
+    """C1476's member (11): a device's page reopens the newest kept job its card started, by
+    name, for 30 minutes, so a new device of a retired name reopened the retired one's card.
+    A job started at or before the name's cut is an earlier device's: none is reopened."""
+
+    def test_a_retired_devices_card_job_is_not_reopened_for_the_name(self, lab, monkeypatch):
+        from modules.nsot import capture_job, retire
+        job = capture_job.start("Lab", "a capture", ACTOR, lambda j: {"ok": True},
+                                kind="capture preview", device=HOST, card="capture")
+        assert capture_job.wait(job, 10)
+        got = capture_job.for_device("Lab", HOST, "capture")
+        assert got and got["job"] == job, "the control: before the cut, its card reopens"
+        monkeypatch.setattr(retire, "name_cuts", lambda l: {HOST.lower(): {
+            "name": HOST, "at": "", "epoch": got["started_at"], "why": "retired"}}
+            if l == "Lab" else {})
+        assert capture_job.for_device("Lab", HOST, "capture") is None
+
+
 class TestDriftRows:
     """C1476's member (7): the last drift run's drifted devices stand as Needs attention rows
     until the next run, by name, so a new device of a retired name showed the retired one's
