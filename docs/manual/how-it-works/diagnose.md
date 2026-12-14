@@ -29,6 +29,12 @@ The card opens in place of the tab. Choose what is wrong, then its target:
   the result. Where that read cannot say (a vIOS-L2 switch has no such read, or no neighbour
   holds the address), the path stops there, naming the devices, never guessing one. And the
   IPv6 access lists bound on the path are not read.
+- **A telemetry stream is lost:** every telemetry subscription the device's intent declares.
+  Each is read on the device (its subscriptions, its connections on IOS-XE, each
+  subscription's receiver, a ping to each collector), and on Mercury's host (the collector's
+  sockets on its port, and the stream's own series in Prometheus). This is the runbook
+  self-healing runs by itself before it tells the team about a lost stream. A device whose
+  intent declares no subscription is refused by name, with nothing read.
 
 Before anything is asked, the card lists every read the run will make on each device, the
 reads it makes at each hop for "can't reach", the logs it reads, its count against the cap of
@@ -52,6 +58,9 @@ still refuses by name if a diagnosis starts between the card and the press.
   device (an SDN detection's) says Diagnose… is not offered, and why.
 - **A can't-fix row:** the same, from the incident's first trigger (an alert, or an
   adjacency's other end).
+- **A lost stream's row on Needs attention:** where no diagnosis of this loss is recorded,
+  the row's **Diagnose…** opens "A telemetry stream is lost" on the stream's device. The
+  diagnosis it records is the one the row then draws.
 
 If what raised it names an adjacency the card does not offer, the card says so and chooses the
 first. Nothing is read until you press **Run the diagnosis**.

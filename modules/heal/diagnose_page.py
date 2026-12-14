@@ -31,7 +31,9 @@ ANNOUNCE_KEYS = ("diagnosis",)
 ANNOUNCER = "diagnosis"
 #: The two runbooks as the dialog offers them: (key, label, its rest).
 CHOICES = (("adjacency_down", "An adjacency is down", "with both ends at intent"),
-           ("cant_reach", "Can't reach", "a device or an address from"))
+           ("cant_reach", "Can't reach", "a device or an address from {host}"),
+           # C3067: the third runbook, which self-healing ran alone, offered to a person too.
+           ("stream_lost", "A telemetry stream is lost", "from {host} to its collector"))
 #: What Can't reach's IPv6 form does not do (the IPv6 rule: said on its screen by name). The
 #: key keeps its name, `ipv4_only`, which the signed-off card draws.
 IPV4_ONLY = ("An IPv6 address is followed with show ipv6 cef, but on a segment intent shares "
@@ -129,6 +131,9 @@ def target_of(host: str, runbook: str, adjacency: str, to: str, address: str) ->
         if ip is None:
             return None, f"{raw!r} is not one IPv4 or IPv6 address"
         return {"device": host, "address": str(ip)}, ""
+    if runbook == "stream_lost":
+        # Every subscription the device's intent declares (`diagnose_stream.plan`).
+        return {"device": host}, ""
     return None, f"{runbook!r} is not a runbook"
 
 
@@ -173,7 +178,7 @@ def card(network: str, host: str, back: str, args) -> dict:
         runbook = "adjacency_down"
     c = {"op": "diagnose", "state": "pick", "host": host, "list": network, "back": back,
          "runbook": runbook,
-         "choices": [{"value": k, "label": l, "rest": f"{r} {host}" if k == "cant_reach" else r}
+         "choices": [{"value": k, "label": l, "rest": r.format(host=host)}
                      for k, l, r in CHOICES],
          "adjacency": args.get("adjacency") or "", "to": args.get("to") or "",
          "address": (args.get("address") or "").strip(), "options": [], "not_offered": [],
@@ -189,7 +194,7 @@ def card(network: str, host: str, back: str, args) -> dict:
         if not c["adjacency"] and c["options"]:
             c["adjacency"], c["hint"] = _hinted(c["options"], args.get("interface") or "",
                                                 args.get("neighbour") or "")
-    else:
+    elif runbook == "cant_reach":
         c["options"], c["without"] = destinations(host, _all_lines(intents or {}))
         if not c["to"] and not c["address"] and c["options"]:
             c["to"] = c["options"][0]["value"]

@@ -938,7 +938,10 @@ class TestTheRow:
         assert ("Mercury's diagnosis: not read for this loss: no \"a telemetry stream lost\" "
                 "diagnosis of r2 is recorded since this loss began. Self-healing reads it by "
                 "itself, where it is on for the device's network, before it tells the team "
-                "about a lost stream; no control on this row reads it yet.") in said
+                "about a lost stream. Diagnose…") in said
+        # C3067: the row offers the runbook it says was not read, on the lost stream's device.
+        assert (f'href="/v2/device/r2?list={NET}&amp;op=diagnose&amp;runbook=stream_lost">'
+                "Diagnose…</a>") in drawn([row])
         assert "not found: no earlier lost telemetry on r2" in row["operands"]["seen_before"]
 
     def test_an_unreadable_store_is_said_on_the_row(self, world):

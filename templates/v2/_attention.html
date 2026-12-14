@@ -470,7 +470,7 @@
         <p class="fix-diag"><strong>Mercury's diagnosis:</strong>
           {%- if d.state == 'read' %} {{ d.words }} <span class="muted small">Read {{ stamp(d.at) }}{% if d.by %} by {{ d.by | people }}{% endif %}, with no AI{% if d.more %}; {{ d.more }} more hypothes{{ 'is' if d.more == 1 else 'es' }} in its record{% endif %}.</span>{% if d.next %} <span class="fix-next">Next, as the diagnosis says: {{ d.next }}.</span>{% endif %}
           {%- elif d.state == 'not_made' %} <span class="warn-text">not made. It was asked for {{ stamp(d.at) }}{% if d.by %} by {{ d.by | people }}{% endif %}, and answered: {{ d.why }}.</span>
-          {%- elif d.state == 'absent' %} <span class="muted">not read for this loss: {{ d.why }}. Self-healing reads it by itself, where it is on for the device's network, before it tells the team about a lost stream; no control on this row reads it yet.</span>
+          {%- elif d.state == 'absent' %} <span class="muted">not read for this loss: {{ d.why }}. Self-healing reads it by itself, where it is on for the device's network, before it tells the team about a lost stream.</span>{% if d.list %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.device', name=fx.device, list=d.list, op='diagnose', runbook='stream_lost') }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span>{% endif %}
           {%- else %} <span class="warn-text">couldn't be read: {{ d.why }}.</span>
           {%- endif %}
           {%- if d.list and d.state in ('read', 'not_made') %} <a href="{{ url_for('device_v2.device', name=fx.device, list=d.list, tab='history') }}">Open it on {{ fx.device }}'s History</a>{% endif %}</p>

@@ -72,6 +72,27 @@ class TestTheChoices:
         ll = card("r3", runbook="cant_reach", address="fe80::1")
         assert ll["plan"] is None and "is a link-local address" in ll["error"], ll["error"]
 
+    def test_a_lost_stream_is_offered_and_planned_from_intent(self, sources):
+        """C3067: the third runbook, which self-healing ran alone, is a person's choice too:
+        every subscription the device's intent declares, read on the device and at its
+        collector; a device whose intent declares none is refused by name, nothing read."""
+        c = card("r3", runbook="stream_lost")
+        assert {"value": "stream_lost", "label": "A telemetry stream is lost",
+                "rest": "from r3 to its collector"} in c["choices"]
+        assert {"value": "cant_reach", "label": "Can't reach",
+                "rest": "a device or an address from r3"} in c["choices"], "unchanged"
+        assert c["runbook"] == "stream_lost" and c["error"] == "" and c["options"] == []
+        p = c["plan"]
+        assert p["runbook"] == "stream_lost" and [r["device"] for r in p["rows"]] == ["r3"]
+        reads = p["rows"][0]["reads"]
+        assert [r for r in reads if "subscription 101" in r] and \
+            [r for r in reads if "subscription 102" in r], reads
+        assert p["count"] == len(reads) == p["rows"][0]["count"]
+        s1 = card("s1", runbook="stream_lost")
+        assert s1["plan"] is None and \
+            s1["error"] == "intent declares no telemetry subscription on s1, so no stream is " \
+                           "expected from it", s1["error"]
+
     @pytest.mark.parametrize("address", ["10.255.1.14; show run", "show running-config",
                                          "10.255.1.14 source Gi1", "fe80::1%Gi1", "192.0.2.0/24"])
     def test_a_target_is_one_address_never_a_command(self, address):
@@ -208,6 +229,33 @@ class TestThroughTheRoutes:
             "decisive" in done
         assert f'href="/v2/show-commands/run/{RUN}?list=Lab"' in done, \
             "the evidence opens its read's run on History › Reads"
+
+    def test_a_lost_stream_drawn_and_pressed_runs_its_runbook(self, page, sources,
+                                                               monkeypatch):
+        """C3067: the card as the row's Diagnose… opens it (``runbook=stream_lost``): its
+        streams said, the reads on the device and on Mercury's host listed, and the press
+        runs the lost-stream runbook on the device the card showed."""
+        import re
+
+        from modules.heal import diagnose as D
+        from modules.nsot import capture_job
+        c = page["client"]
+        body = c.get("/v2/device/r2/diagnose?back=overview&runbook=stream_lost") \
+            .get_data(as_text=True)
+        assert 'value="stream_lost" checked' in body and "<h3>Which streams</h3>" in body
+        assert "Every telemetry subscription r2's intent declares" in body
+        assert "<td>Mercury's host</td>" in body and "subscription 101" in body
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]{16})"', body).group(1)
+        ran = []
+        monkeypatch.setattr(D, "run", lambda network, runbook, target, actor: ran.append(
+            (network, runbook, target)) or dict(FAKE))
+        r = c.post("/v2/device/r2/diagnose/run", data={
+            "list": "Lab", "back": "overview", "runbook": "stream_lost", "fingerprint": fp})
+        running = r.get_data(as_text=True)
+        assert r.status_code == 200, running[:400]
+        job = re.search(r"/v2/device/r2/diagnose/job/([0-9a-f]+)", running).group(1)
+        assert capture_job.wait(job, 10)
+        assert ran == [("Lab", "stream_lost", {"device": "r2"})]
 
     def test_a_moved_plan_and_an_unknown_job_are_drawn_in_place(self, page, sources):
         c = page["client"]

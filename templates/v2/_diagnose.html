@@ -23,7 +23,7 @@
       <label class="op-choice" data-key="rb-{{ ch.value }}"><input type="radio" name="runbook" value="{{ ch.value }}"{{ ' checked' if ch.value == c.runbook }}> <strong>{{ ch.label }}</strong> {{ ch.rest }}</label>
       {%- endfor %}
     </div></div>
-    <div class="op-part"><h3>{{ 'Which adjacency' if c.runbook == 'adjacency_down' else 'Which device or address' }}</h3><div>
+    <div class="op-part"><h3>{{ 'Which adjacency' if c.runbook == 'adjacency_down' else 'Which streams' if c.runbook == 'stream_lost' else 'Which device or address' }}</h3><div>
       {%- if c.runbook == 'adjacency_down' %}
       <select name="adjacency" aria-label="Which adjacency">
         {%- for o in c.options %}<option value="{{ o.value }}"{{ ' selected' if o.value == c.adjacency }}>{{ o.words }}</option>{% endfor %}
@@ -35,6 +35,8 @@
         {%- for n in c.not_offered %}<li>{{ n.words }}: {{ n.why }}</li>{% endfor %}
       </ul></details>
       {%- endif %}
+      {%- elif c.runbook == 'stream_lost' %}
+      <p class="muted">Every telemetry subscription {{ c.host }}'s intent declares: each is read on {{ c.host }}, and its collector's side on Mercury's host.</p>
       {%- else %}
       <select name="to" aria-label="Which device">
         <option value=""{{ ' selected' if not c.to }}>an address, below</option>
@@ -55,6 +57,9 @@
       {%- endfor %}
       {%- if p.per_hop %}
       <tr><td>each routed hop, as the path reaches it</td><td>{{ p.per_hop | join(' · ') }}</td><td>about {{ p.per_hop | length + 1 }} a hop; about {{ p.hops_at_cap }} hops at the cap</td></tr>
+      {%- endif %}
+      {%- if c.runbook == 'stream_lost' %}
+      <tr><td>Mercury's host</td><td>its TCP sockets on each collector's port, and each stream's own series in Prometheus</td><td>one read a collector, one query a stream</td></tr>
       {%- endif %}
       <tr><td>Loki</td><td>each device's log of the last hour: its configuration lines</td><td>one query a device</td></tr>
     </tbody></table>
