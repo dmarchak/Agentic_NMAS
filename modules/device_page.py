@@ -1185,8 +1185,9 @@ def panel_data(dev: dict, list_name: str, uid: str, panel_id: int, range_text: s
             log.info("panel %s: the restart time could not be read: %s", panel_id, exc)
             at = None
         if at:
-            payload["implausible"]["words"] = (
-                f"Restarted about {time.strftime('%H:%M', time.gmtime(at))} UTC: measuring")
+            # The instant (C3290): the panel's route says it in the viewer's zone
+            # (`routes.v2.times_text`), as the script draws the words as they come.
+            payload["implausible"]["words"] = f"Restarted about {_iso(at)}: measuring"
             payload["implausible"]["restarted_at"] = _iso(at)
     payload["read_at"] = _iso(time.time())
     # A STOPPED STREAM STAYS VISIBLE AND RED: a telemetry-only panel with

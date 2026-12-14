@@ -318,18 +318,19 @@ def outage_words(hostname: str, at: float, value: dict = None, now: float = None
               if x.get("hostname") == hostname), None)
     if not d:
         return ""
-    hm = lambda t: time.strftime("%H:%M", time.gmtime(t))          # noqa: E731
+    # Each time is the instant (C3290): Needs attention draws it in the viewer's zone, with its
+    # date when it is not today there.
     if not d.get("answering"):
         since = _epoch(d.get("since"))
         if since is None:
             return ""
         return (f"not answering SSH yet: {hostname} has not answered Mercury since "
-                f"{hm(since)} UTC ({int((now - since) // 60)} min)")
+                f"{_iso(since)} ({int((now - since) // 60)} min)")
     down, back = _epoch(d.get("down_from")), _epoch(d.get("back_at"))
     if down is None or back is None or not down - 300 <= at <= back + BOOT_TAIL_SECONDS:
         return ""
-    return (f"not answering SSH yet: {hostname} did not answer Mercury from {hm(down)} to "
-            f"{hm(back)} UTC and this ran at {hm(at)}, while it was still coming up "
+    return (f"not answering SSH yet: {hostname} did not answer Mercury from {_iso(down)} to "
+            f"{_iso(back)} and this ran at {_iso(at)}, while it was still coming up "
             "(SSH answers last in a boot)")
 
 

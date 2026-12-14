@@ -129,8 +129,36 @@ class TestThePanelRouteSaysWhenItRestarted:
         assert code == 200, payload
         assert payload["value"] is None
         import time as _t
-        hhmm = _t.strftime("%H:%M", _t.gmtime(restart_at))       # the drop less its 30 s of uptime
-        assert payload["implausible"]["words"] == f"Restarted about {hhmm} UTC: measuring", payload
+        # The drop less its 30 s of uptime, as the instant (C3290): the route says it in the
+        # viewer's zone (`test_the_route_says_it_in_the_viewer_s_zone`).
+        at = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(restart_at))
+        assert payload["implausible"]["words"] == f"Restarted about {at}: measuring", payload
+
+    def test_the_route_says_it_in_the_viewer_s_zone(self, monkeypatch):
+        """C3290: the panel's script draws a reading's words as text, with no clock of its own,
+        so the route says each instant in them in the viewer's zone, the zone named, where the
+        words said "Restarted about 13:06 UTC" to a viewer in Denver."""
+        import app as APP
+        from modules import device_page
+        from tests.test_local_times import zone
+
+        monkeypatch.setattr(device_page, "find_device", lambda name: (
+            type("Ref", (), {"name": "Default"})(), {"hostname": name}))
+        monkeypatch.setattr(device_page, "streams_telemetry", lambda ref, dev: None)
+        monkeypatch.setattr(device_page, "panel_data", lambda *a, **k: (
+            {"ok": True, "value": None, "implausible": {
+                "words": "Restarted about 2026-10-01T13:06:00Z: measuring", "value": -24.75}},
+            200))
+        from routes.v2 import times_text
+        with zone("America/Denver"):
+            with APP.app.test_request_context("/v2/"):
+                said = times_text("Restarted about 2026-10-01T13:06:00Z: measuring")
+            got = APP.app.test_client().get("/v2/device/s3/panel/nmas-device/7").get_json()
+        # The one home's words for a script's text (C3416's `times_text`), and the route says
+        # exactly them: no second formatter.
+        assert said == "Restarted about Oct 1 07:06 MDT: measuring", said
+        assert got["implausible"]["words"] == said, got
+        assert got["implausible"]["value"] == -24.75, got
 
 
 class TestTheShippedClient:

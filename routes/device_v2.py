@@ -827,6 +827,12 @@ def panel(name, uid, panel_id):
     payload, code = device_page.panel_data(dev, ref.name, uid, panel_id,
                                            request.args.get("range", "1h"),
                                            streams=device_page.streams_telemetry(ref, dev))
+    # The script draws a reading's words as text, with no clock of its own: each instant in
+    # them is said here in the viewer's zone, the zone named (C3290, C3416's way).
+    if (payload.get("implausible") or {}).get("words"):
+        from routes.v2 import times_text
+        payload["implausible"] = dict(payload["implausible"],
+                                      words=times_text(payload["implausible"]["words"]))
     return jsonify(payload), code
 
 

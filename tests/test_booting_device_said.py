@@ -72,14 +72,22 @@ class TestTheWords:
         for k in range(RE.miss_threshold("Lab", "s3")):
             v = cycle({"192.0.2.13": True, "192.0.2.23": False}, v["devices"], T0 + 480 + 5 * k)
         w = RE.outage_words("s3", T0 + 600, value=v, now=T0 + 900)
-        assert w.startswith("not answering SSH yet: s3 has not answered Mercury since 16:48 UTC")
+        # Each time is the instant (C3290), which Needs attention draws in the viewer's zone;
+        # the words never say UTC themselves (a clock time with no day, in no viewer's zone).
+        since = v["devices"]["192.0.2.23"]["since"]
+        assert since.startswith("2026-10-01T16:48:"), since
+        assert w.startswith(f"not answering SSH yet: s3 has not answered Mercury since {since} ("), w
+        assert " UTC" not in w, w
 
     def test_a_check_that_ran_during_the_boot_is_said(self):
         v = _boot(T0 + 480, T0 + 1920)
+        d = v["devices"]["192.0.2.23"]
         w = RE.outage_words("s3", T0 + 2100, value=v, now=T0 + 2400)
-        assert w == ("not answering SSH yet: s3 did not answer Mercury from 16:48 to 17:12 UTC "
-                     "and this ran at 17:15, while it was still coming up (SSH answers last in "
-                     "a boot)")
+        assert d["down_from"].startswith("2026-10-01T16:48:") and \
+            d["back_at"] == "2026-10-01T17:12:00Z", d
+        assert w == (f"not answering SSH yet: s3 did not answer Mercury from {d['down_from']} to "
+                     f"{d['back_at']} and this ran at 2026-10-01T17:15:00Z, while it was still "
+                     "coming up (SSH answers last in a boot)")
 
     def test_a_failure_long_after_the_boot_is_not_explained_by_it(self):
         v = _boot(T0 + 480, T0 + 1920)
@@ -105,11 +113,13 @@ class TestTheRowsSayIt:
                 {"hostname": "s3", "reason": "SSH error: TCP connection to device failed"}]}}
 
     def test_drift_s_row_leads_with_the_boot(self, monkeypatch):
-        _plant(monkeypatch, _boot(T0 + 480, T0 + 1920))
+        v = _boot(T0 + 480, T0 + 1920)
+        d = v["devices"]["192.0.2.23"]
+        _plant(monkeypatch, v)
         res = A.drift_source(status=self._drift(T0 + 2100), now=T0 + 2400)
         r = next(r for r in res["rows"] if r["what"] == "s3 could not be checked for drift")
         assert r["cause"].startswith("Not answering SSH yet: s3 did not answer Mercury from "
-                                     "16:48 to 17:12 UTC")
+                                     f"{d['down_from']} to {d['back_at']} "), r["cause"]
         assert r["cause"].endswith("The check said: SSH error: TCP connection to device failed")
 
     def test_without_an_outage_the_row_is_the_reason_alone(self, monkeypatch):
@@ -119,13 +129,20 @@ class TestTheRowsSayIt:
         assert r["cause"] == "SSH error: TCP connection to device failed"
 
     def test_the_startup_check_s_unread_row_says_it(self, monkeypatch):
-        _plant(monkeypatch, _boot(T0 + 480, T0 + 1920))
+        v = _boot(T0 + 480, T0 + 1920)
+        d = v["devices"]["192.0.2.23"]
+        _plant(monkeypatch, v)
         res = {"at": T0 + 2100, "devices": [
             {"device": "r3", "list": "Lab", "state": "persisted"},
             {"device": "s3", "list": "Lab", "state": "unread", "since": T0 + 2100,
              "detail": "could not read the device: TCP connection to device failed"}]}
         rows = J.startup_rows(read=lambda: res, now=T0 + 2400)
         unread = next(r for r in rows if r["unit"] == "startup-check:unread")
-        assert ("s3: not answering SSH yet: s3 did not answer Mercury from 16:48 to 17:12 UTC"
-                in unread["detail"])
+        assert (f"s3: not answering SSH yet: s3 did not answer Mercury from {d['down_from']} to "
+                f"{d['back_at']} " in unread["detail"]), unread["detail"]
         assert "; the check said: " in unread["detail"]
+        # The run's and each device's times are the instants (C3290), where the host's local
+        # clock time named no zone ("(since 17:15)", "(checked 2026-10-01 17:15)").
+        assert "(since 2026-10-01T17:15:00Z)" in unread["detail"] and \
+            "(checked 2026-10-01T17:15:00Z)" in unread["detail"], unread["detail"]
+        assert "about 2026-10-01T18:15:00Z" in unread["action"]["label"], unread["action"]

@@ -31,6 +31,13 @@ import time
 
 log = logging.getLogger(__name__)
 
+
+def _iso(epoch: float) -> str:
+    """An instant as a row's words keep it (C3290): ISO UTC, which Needs attention draws in the
+    viewer's zone (the `times` filter), where the host's local clock time named no zone."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
+
+
 #: The jobs, what they are for, and how old their last success may get
 #: (a few missed runs, never one). A job added to the host without a line
 #: here is invisible -- adding it is part of installing it.
@@ -1072,7 +1079,7 @@ def ztp_responder_rows(run=None, get=None) -> list:
         return [{**row, "state": "failing",
                  "detail": (f"{len(failed)} request(s) the handler could not finish since the "
                             f"responder last started, the latest at "
-                            f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(failed[-1]))}. "
+                            f"{_iso(failed[-1])}. "
                             "A device that asked then has probably given up and needs a reload"),
                  "action": {"label": "Read the responder's own output on the host",
                             "command": "journalctl -u nmas-ztp-responder.service -n 50 "
@@ -1111,7 +1118,7 @@ def startup_rows(read=None, now: float = None) -> list:
     if not res:
         return []
     at = res.get("at") or 0
-    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+    when = _iso(at)
     devices = res.get("devices") or []
     if now - at > 3 * 3600:
         return [{"unit": "startup-check", "what": what, "state": "stale",
@@ -1150,12 +1157,12 @@ def startup_rows(read=None, now: float = None) -> list:
         first = min((d.get("since") or at) for d in unread)
         persisting = at - first >= UNREAD_PERSISTS_S
         names = ", ".join(d.get("device", "?") for d in unread)
-        nxt = time.strftime("%H:%M", time.localtime(at + 3600))
+        nxt = _iso(at + 3600)
         rows.append({
             "unit": "startup-check:unread", "what": what,
             "state": "unread_persisting" if persisting else "unread",
             "headline": (f"The startup check has not read {names} since "
-                         f"{time.strftime('%H:%M', time.localtime(first))}" if persisting else
+                         f"{_iso(first)}" if persisting else
                          f"The startup check could not read {len(unread)} of {len(devices)} "
                          f"device(s) this hour: {names}"),
             "devices": [d.get("device") for d in unread], "since": first,
@@ -1171,7 +1178,7 @@ def startup_rows(read=None, now: float = None) -> list:
                 + (f"{booting[d.get('device')]}; the check said: "
                    if booting[d.get("device")] else "")
                 + f"{startup_check.brief(d.get('detail'))} (since "
-                f"{time.strftime('%H:%M', time.localtime(d.get('since') or at))})"
+                f"{_iso(d.get('since') or at)})"
                 for d in unread) + f" (checked {when}). Not the same as a startup config "
                                    "that does not carry the credential: that is its own row."})
     for d in devices:
@@ -1279,7 +1286,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                     "not in it: compare one by hand with `nmas-breakglass "
                                     "verify <record> --against <digests>`, or export again")})
             continue
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(last.get("at", 0)))
+        when = _iso(last.get("at", 0))
         # What the host can know, by how the export left (the operator,
         # 2026-09-29): a browser download is known to have been SENT to a
         # person; a host export to have been WRITTEN. Neither says where it went.
