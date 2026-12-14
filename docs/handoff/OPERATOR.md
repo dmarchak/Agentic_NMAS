@@ -155,6 +155,22 @@ and the next session unblocks the item and moves the entry to Answered.
   after (turned off at once on any refusal); (b) first a screen for it on Settings ›
   Installation (a board); (c) leave it off. **Recommendation:** (a).
 
+### c1476-halt-retired
+
+- **Asked (2026-12-14 ~00:0x UTC, 2026-12-13 17:0x Denver):** C1476's member (4). Scheduled
+  rotation's timer halts when a run stops on a device's failure, and the halt clears only by
+  your rules of 2026-10-18 (C1168): a later clean run, or (before a second strike) a rotation
+  commit on that device after the stop. If that device is then retired, the halt stands and
+  its link opens whichever device holds the name next, which inherits nothing else now
+  (members 2, 3, 5 and 7 cut today). **Options:** (a) the halt stands as it is, its words
+  naming the retired device as retired and its link going to History, not to a device page;
+  (b) the device's retirement after the stop clears the halt as its rotation commit would,
+  first strike only; (c) leave it. **Recommendation:** (a): it changes no rule of yours, only
+  what the row says and where it links.
+- **Taken as recommended, (a), under the Phase 7 standing approval (2026-12-14, logged in
+  docs/STANDING_APPROVAL_LOG.md):** built with C1476's next commit. Say if you want (b)
+  instead; (b) changes when a halt clears, so it would wait for your words.
+
 ## Answered
 
 ### gate-refusal-reason

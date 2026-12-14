@@ -866,6 +866,32 @@ class TestTheSecondStrike:
         assert len(got["rows"]) == 1, "the halt stands with no row"
         assert got["rows"][0]["id"].endswith("run:1") and "s1" in got["rows"][0]["what"]
 
+    def test_a_halt_on_a_device_that_left_management_links_history_not_its_name(
+            self, monkeypatch):
+        """C1476's member (4), the operator's question c1476-halt-retired, recommended (a):
+        the halt still stands (C1168's rules unchanged), but a device retired after the stop
+        cannot be settled, so the row says so, names no device (a new device of the name
+        inherits nothing) and links the run on History."""
+        from modules import attention
+        from modules.nsot import retire
+        stop = self._stop("1", "s1", "2026-10-12T23:56:40Z")
+        monkeypatch.setattr(SR, "committed_rotations", lambda name: {})
+
+        def rows(cut_at):
+            monkeypatch.setattr(retire, "name_cuts", lambda l: {"s1": {
+                "name": "s1", "at": cut_at, "epoch": SR._epoch(cut_at), "why": "retired"}}
+                if l == "Lab" else {})
+            (r,) = attention.scheduled_rotation_source(found={"state": "ok",
+                                                              "rows": [stop]})["rows"]
+            return r
+        before = rows("2026-10-01T00:00:00Z")
+        assert before["action"]["href"] == "/v2/device/s1", "the control: retired before it"
+        got = rows("2026-10-13T08:00:00Z")
+        assert "has since left management" in got["what"] and got["devices"] == []
+        assert got["action"]["href"] == "/v2/history?kind=rotation"
+        assert "only a clean run clears this" in got["cause"]
+        assert SR.halted([stop]) is stop, "the halt itself is unchanged"
+
     def test_a_person_s_run_that_stops_is_not_the_timer_halting_again(self, monkeypatch):
         """The rule names the timer: a person's Rotate due devices now that stops after a stop
         is a stop of its own, cleared by its device's commit as the first was."""

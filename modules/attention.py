@@ -4766,12 +4766,20 @@ def scheduled_rotation_source(found=None) -> dict:
     if stop:
         last = stop
     f = last.get("failed") or {}
+    # C1476's member (4), the operator's question c1476-halt-retired taken as recommended (a):
+    # a device retired (or its name passed on) after the stop can no longer be settled, so the
+    # row says so and links the run on History, never the page of whichever device holds the
+    # name now. When the halt clears is unchanged (C1168).
+    from modules.nsot import retire
+    gone = bool(stop and f) and retire.of_an_earlier_device(
+        f.get("device", ""), last.get("finished") or "", f.get("list") or "")
     if stop and f:
         rows.append(row(
             source="scheduled_rotation", kind="stopped", key=f"run:{last.get('run')}",
-            level="danger", devices=[f.get("device", "?")], since=_ts(last.get("finished")),
+            level="danger", devices=[] if gone else [f.get("device", "?")],
+            since=_ts(last.get("finished")),
             what=(f"Scheduled credential rotation stopped: {f.get('device', '?')} failed at "
-                  f"{f.get('stage', '?')}"),
+                  f"{f.get('stage', '?')}" + (" and has since left management" if gone else "")),
             cause=(f"Run {last.get('run')} ({last.get('trigger')}, started "
                    f"{last.get('started')}) rotated {len(last.get('rotated') or [])} device(s), "
                    f"then {f.get('device', '?')} in {f.get('list', '?')} ended "
@@ -4779,17 +4787,23 @@ def scheduled_rotation_source(found=None) -> dict:
                    + (f" ({f['detail']})" if f.get("detail") else "")
                    + f"; {len(last.get('not_reached') or [])} device(s) were not reached. "
                    "The timer starts no scheduled run while this stands"
-                   + ("; this is the timer's second halt with no clean run between, so "
+                   + (f"; {f.get('device', '?')} has since left management (retired, or its "
+                      "onboarding withdrawn), so it cannot be settled: only a clean run "
+                      "clears this" if gone else
+                      "; this is the timer's second halt with no clean run between, so "
                       "settling the device no longer clears it: only a clean run does (C1168)"
                       if SR.second_strike(got["rows"]) else
                       "; settling the device clears it")),
             operands={"device": f.get("device", ""), "stage": f.get("stage", ""),
-                      "run": last.get("run", "")},
-            action={"label": f"Open {f.get('device', '?')}'s page and read its rotation "
-                             "result (a staged credential or an unpersisted rotation is named "
-                             "there with its button); settle it, then run Rotate due devices "
-                             "now on Credentials › Profiles",
-                    "href": f"/v2/device/{f.get('device', '')}"}))
+                      "run": last.get("run", ""), **({"left_management": True} if gone else {})},
+            action=({"label": "Read the stopped run on History, then run Rotate due devices now "
+                              "on Credentials › Profiles: a clean run clears this",
+                     "href": "/v2/history?kind=rotation"} if gone else
+                    {"label": f"Open {f.get('device', '?')}'s page and read its rotation "
+                              "result (a staged credential or an unpersisted rotation is named "
+                              "there with its button); settle it, then run Rotate due devices "
+                              "now on Credentials › Profiles",
+                     "href": f"/v2/device/{f.get('device', '')}"})))
     return source_result("scheduled_rotation", label, read_at=started, took_ms=took, rows=rows,
                          checked=(f"the last run ({ran.get('finished')}): "
                                   f"{str(ran.get('state')).replace('_', ' ')}, "
