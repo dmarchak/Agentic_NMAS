@@ -816,7 +816,8 @@ def collector_unit(address: str, port: int, proc: str = "/proc") -> dict:
     return {"unit": unit, "uid": uid, "why": ""}
 
 
-def collector_journal(unit: str, since: float, run=None) -> dict:
+def collector_journal(unit: str, since: float, run=None,
+                      since_words: str = "since the run started") -> dict:
     """The collector's own log lines since *since* (epoch seconds), from the journal of its
     service *unit* (`collector_unit`): ``{"state", "why", "unit", "lines", "total"}``, *state*
     ``read`` (*lines* the newest `JOURNAL_LINES`, each ``{"at", "text"}``, masked by
@@ -859,10 +860,44 @@ def collector_journal(unit: str, since: float, run=None) -> dict:
     if not rows:
         said = " ".join(str(err or "").split())[:160]
         return dict(base, state="empty", why=(
-            f"the journal holds no line of {unit} since the run started"
+            f"the journal holds no line of {unit} {since_words}"
             + (f" (journalctl said: {said})" if said else "")))
     return dict(base, state="read", why="", lines=rows[-JOURNAL_LINES:], total=len(rows),
                 total_is_least=len(rows) >= JOURNAL_READ)
+
+
+def collector_logs(units: dict, since: float, unit_of=None, journal=None) -> dict:
+    """The collector's own log for each receiver in *units* (``{(address, port):
+    subscription}``): each service measured once per receiver (`collector_unit`), each unit's
+    journal read once since *since* (`collector_journal`). ``{"state", "why", "units"}``:
+    *state* ``read`` (any unit read), ``empty`` (every one empty) or ``unread``; *units* each
+    ``{"unit", "state", "why", "lines", "total", "total_is_least"}``. The one read the AI's
+    pack (`fixit_troubleshoot`'s ``after_run:collector_log``) and a device's Monitoring tab
+    share (C3836). *unit_of* and *journal* replace the two reads (tests; *journal* a person's
+    words for the window)."""
+    if not units:
+        return {"state": "unread", "why": "no subscription's receiver is known from intent",
+                "units": []}
+    unit_of = unit_of or collector_unit
+    journal = journal or collector_journal
+    found, whys = {}, []
+    for (address, port), sub in units.items():
+        got = unit_of(address, port)
+        if got.get("unit"):
+            found.setdefault(got["unit"], sub)
+        else:
+            whys.append(f"subscription {sub}: {got.get('why')}")
+    if not found:
+        return {"state": "unread", "why": "; ".join(whys)[:400], "units": []}
+    reads = []
+    for unit in sorted(found):
+        got = journal(unit, since)
+        reads.append({"unit": unit, "state": got.get("state"), "why": got.get("why") or "",
+                      "lines": got.get("lines") or [], "total": got.get("total") or 0,
+                      "total_is_least": bool(got.get("total_is_least"))})
+    state = "read" if any(r["state"] == "read" for r in reads) else (
+        "empty" if all(r["state"] == "empty" for r in reads) else "unread")
+    return {"state": state, "why": "; ".join(whys)[:400], "units": reads}
 
 
 # ── The stream itself: its series in Prometheus (C2892) ─────────────────────────────────────

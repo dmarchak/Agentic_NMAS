@@ -1180,3 +1180,36 @@ class TestAGapsOverlookedSteps:
             "errdisable-recover"], "the line's keys, never its words"
         assert S._flagged({"words": words}) == ["errdisable-recover", "telemetry-readd"]
         assert S._flagged({"words": "no gap flagged"}) == []
+
+
+class TestAPersonsFixIsInTheTimings:
+    """C3198: a fix a person ran as an operation in the incident (here a Re-subscribe that read
+    no data back) is an attempt in its Timings and Events, beside self-healing's acts, and
+    while it is the newest thing done it is what Decided, Fixed and Verified say; where the
+    page said Decided "not yet" beside the section's failed attempt 1."""
+
+    def test_a_failed_resubscribe_is_an_attempt_line_and_its_cells(self, web):
+        from tests.test_incident_page import cell, text_of, timings, times_in
+        iid = plant()
+        rec = attempt(web)
+        _r, html = page(web, iid)
+        tm = timings(html)
+        (line,) = re.findall(r'<p class="inc-attempt[^"]*" data-attempt="1"[^>]*>.*?</p>', tm,
+                             re.S)
+        said = text_of(line)
+        assert "data-operation" in line and "inc-attempt-failed" in line, line
+        assert "Re-subscribe r2's telemetry (101, 102)" in said and "verify failed" in said
+        started = times_in(line)[0]
+        from modules import incident_page as IP
+        assert abs(IP._epoch(started) - FIRST) < 5, "applied when its run started"
+        assert started in times_in(cell(tm, "decided")), "Decided: when the person ran it"
+        assert "not yet" not in text_of(cell(tm, "decided"))
+        assert "not fixed" in text_of(cell(tm, "fixed"))
+        verified = cell(tm, "verified")
+        assert "inc-time-failed" in verified and times_in(verified), verified
+        assert "not repaired" in text_of(cell(tm, "ttr"))
+        events = html.split('class="card inc-events"', 1)[1].split("</details>", 1)[0]
+        ev = text_of(events)
+        assert "Re-subscribe r2's telemetry (101, 102), run by" in ev and ": started" in ev
+        assert ": it did not fix it" in ev, ev
+        assert rec["outcome"] == "not_back"

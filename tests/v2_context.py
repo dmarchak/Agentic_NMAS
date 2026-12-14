@@ -5155,9 +5155,18 @@ def _collector_sessions(client, _lab, _mp):
                    lambda name: ({"r3": intents["r2"]}, ""))
         mp.setattr(DS, "read_collector", lambda address, port, sources, proc=None, ss=None:
                    real(address, port, sources, proc=root, ss=lambda _p: (ss4, "")))
+        # The collector's own log (C3836): its service as measured, and one journal line
+        # through the real parser and mask in place of this host's journalctl.
+        mp.setattr(DS, "collector_unit", lambda address, port: {"unit": "telegraf.service",
+                                                                 "why": ""})
+        journal = DS.collector_journal
+        mp.setattr(DS, "collector_journal", lambda unit, since, **kw: journal(
+            unit, since, run=lambda argv: (0, "1796200000.250000 telegraf[812]: I! Loaded "
+                                              "inputs: cisco_telemetry_mdt\n", ""), **kw))
         r = client.get("/v2/device/r3/collector?list=Lab", headers={"HX-Request": "true"})
         body = r.get_data(as_text=True)
         assert r.status_code == 200 and "192.0.2.6 port 60235" in body, body[:400]
+        assert 'data-log="read"' in body and "Loaded inputs" in body
     finally:
         mp.undo()
         _shutil.rmtree(tmp, ignore_errors=True)

@@ -24,6 +24,7 @@ import pytest
 
 from tests.test_heal_diagnose import fleet
 from tests.test_heal_diagnose_stream import COLLECTOR, FIX, proc
+from tests.test_device_v2 import lab as device_lab  # noqa: F401 (the device page fixture)
 from tests.test_sdn_connections import networks  # noqa: F401 (the fixture)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1486,6 +1487,133 @@ class TestTheSeries:
         from modules.heal.diagnose_stream import series_of
         p = FakeProm([{"value": [0, "1"]}])
         assert series_of(device, sub, prom=p)["state"] == "unread" and p.asked == []
+
+
+class TestAPersonReadsTheStream:
+    """C3720: a device's Monitoring tab, its collector sessions opened, says whether each
+    subscription's stream has data in Prometheus now, by the read the AI's stream_series makes
+    (`diagnose_stream.series_of`, the lost-stream alert's own query), each answer in words."""
+
+    @pytest.mark.parametrize("result,ok,state,words", [
+        ([{"metric": {}, "value": [0, "2"]}], True, "present",
+         "Its data in Prometheus: 2 series with a sample in the last 90 s."),
+        ([], True, "absent",
+         "Its data in Prometheus: no sample in the last 90 s: the stream is lost."),
+        ([], False, "unread", "Its data in Prometheus: not asked: Prometheus could not be "
+                              "asked: connection refused.")])
+    def test_each_subscription_says_whether_its_stream_has_data(self, device_lab, monkeypatch,
+                                                                result, ok, state, words):
+        import re
+        from html import unescape
+
+        from modules.heal import diagnose_stream as DS
+        from tests import test_heal_diagnose_stream as T
+
+        _model, intents = fleet(T.at_collector())
+        monkeypatch.setattr("modules.neighbours.committed_intents_of",
+                            lambda name: ({"r3": intents["r2"]}, ""))
+        monkeypatch.setattr(DS, "device_collector", lambda hv: [
+            {"subscription": str(s["subscription"]), "receiver": "", "state": "elsewhere",
+             "why": "not on this host"} for s in hv.get("telemetry") or []])
+        p = FakeProm(result, ok=ok)
+        monkeypatch.setattr("modules.integrations.prometheus.PrometheusIntegration",
+                            lambda *a, **k: p)
+        body = device_lab["client"].get("/v2/device/r3/collector?list=Lab",
+                                 headers={"HX-Request": "true"}).get_data(as_text=True)
+        subs = [str(s["subscription"]) for s in intents["r2"]["telemetry"]]
+        assert subs, "the intent declares subscriptions"
+        assert [q["query"] for _path, q in p.asked] == [
+            DS.SERIES_QUERY.format(device="r3", sub=s, window=DS.ALERT_WINDOW_S) for s in subs]
+        lines = [" ".join(unescape(re.sub(r"<[^>]+>", " ", m)).split()).replace(" .", ".")
+                 for m in re.findall(r'<p class="limits" data-series="' + state + '"[^>]*>(.*?)</p>',
+                                     body, re.S)]
+        assert lines == [words] * len(subs), body[:600]
+
+    def test_the_collectors_own_log_is_read_as_the_ais_pack_reads_it(self, device_lab, monkeypatch):
+        """C3836: the collector's own log, its newest lines in the last hour, masked, through
+        `diagnose_stream.collector_logs` (the AI pack's read): the service measured for the
+        receiver, its journal asked since an hour ago, and an empty journal said."""
+        import re
+        import time
+        from html import unescape
+
+        from modules.heal import diagnose_stream as DS
+        from tests import test_heal_diagnose_stream as T
+
+        _model, intents = fleet(T.at_collector())
+        monkeypatch.setattr("modules.neighbours.committed_intents_of",
+                            lambda name: ({"r3": intents["r2"]}, ""))
+        monkeypatch.setattr(DS, "device_collector", lambda hv: [
+            {"subscription": str(s["subscription"]), "receiver": "", "state": "elsewhere",
+             "why": "not on this host"} for s in hv.get("telemetry") or []])
+        monkeypatch.setattr("modules.integrations.prometheus.PrometheusIntegration",
+                            lambda *a, **k: FakeProm([]))
+        units = []
+        monkeypatch.setattr(DS, "collector_unit", lambda address, port: (
+            units.append((address, port)) or {"unit": "telegraf.service", "why": ""}))
+        asked, real = [], DS.collector_journal
+        journal = {"out": "1796200000.250000 telegraf[812]: E! [inputs.cisco_telemetry_mdt] "
+                          "Error in plugin: username admin password 0 secret-pw-4471\n"}
+
+        def run(argv):
+            asked.append(argv)
+            return 0, journal["out"], ""
+        monkeypatch.setattr(DS, "collector_journal", lambda unit, since, **kw:
+                            real(unit, since, run=run, **kw))
+        t0 = time.time()
+        body = device_lab["client"].get("/v2/device/r3/collector?list=Lab",
+                                 headers={"HX-Request": "true"}).get_data(as_text=True)
+        rec = DS.receiver_of(intents["r2"]["telemetry"][0].get("settings") or [])
+        assert units == [(rec["address"], int(rec["port"]))], "each receiver measured once"
+        (argv,) = asked
+        assert argv[:3] == ["journalctl", "-u", "telegraf.service"]
+        since = float(argv[argv.index("--since") + 1].lstrip("@"))
+        assert t0 - 3600 - 5 <= since <= t0 - 3600 + 5, "the last hour"
+        log = re.search(r'<section class="card collector-log" data-log="read">(.*?)</section>',
+                        body, re.S).group(1)
+        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", log)).split())
+        assert "telegraf.service : its newest 1 of 1 line, masked." in text, text
+        assert "Error in plugin" in text and "secret-pw-4471" not in text
+        assert re.search(r'<time class="clock" datetime="2026-[^"]+"', log), "a clock, not UTC"
+        journal["out"] = ""
+        body = device_lab["client"].get("/v2/device/r3/collector?list=Lab",
+                                 headers={"HX-Request": "true"}).get_data(as_text=True)
+        assert "the journal holds no line of telegraf.service in the last hour" in body
+
+    def test_the_ais_pack_reads_the_collectors_log_through_the_same_read(self):
+        """C3836: the AI pack's ``after_run:collector_log`` piece is `collector_logs`'s answer
+        under the piece's own name and words: each receiver's service measured once, its
+        journal read since the run started, lines masked; no receiver, and no service, each
+        said as unread with its reason."""
+        from modules.ai import fixit_troubleshoot as FT
+        from modules.heal import diagnose_stream as DS
+
+        measured, read = [], []
+
+        def unit_of(address, port):
+            measured.append((address, port))
+            return ({"unit": "telegraf.service", "why": ""} if port == 57000
+                    else {"unit": "", "why": "nothing listens on it"})
+
+        def journal(unit, since):
+            read.append((unit, since))
+            return DS.collector_journal(unit, since, run=lambda argv: (
+                0, "1796200000.250000 telegraf[812]: E! username admin password 0 "
+                   "secret-pw-4471\n", ""))
+        units = {("192.0.2.9", 57000): "101", ("2001:db8::9", 57000): "102",
+                 ("192.0.2.9", 57001): "103"}
+        got = FT._collector_log_piece(units, 1796199000.0, "the run's start",
+                                      {"unit": unit_of, "journal": journal}, DS)
+        assert got["ref"].endswith(":collector_log") and got["state"] == "read", got
+        assert sorted(measured) == sorted(units), "each receiver measured once"
+        assert read == [("telegraf.service", 1796199000.0)], "one service, read once"
+        (u,) = got["units"]
+        assert u["unit"] == "telegraf.service" and u["total"] == 1
+        assert "secret-pw-4471" not in str(u["lines"]) and "E!" in str(u["lines"])
+        assert "subscription 103: nothing listens on it" in got["why"]
+        none = FT._collector_log_piece({}, 0.0, "x", {}, DS)
+        assert none["state"] == "unread" and "no subscription's receiver" in none["why"]
+        assert "units" not in none or none["units"] == []
 
 
 class TestTheSocketDiagnostics:

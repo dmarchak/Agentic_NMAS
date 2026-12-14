@@ -336,6 +336,14 @@ self-healing · policy set by" the name of the person who confirmed the network'
 yet", and one that was never needed reads "not needed". Then one line per attempt: "applied
 <time> · verified <time>", or "applied <time> · verify failed".
 
+**A fix a person ran is an attempt too.** A Re-subscribe or an approved plan run in the
+incident (the attempts Fixing it lists) is a line among self-healing's, in time order, naming
+the operation and who ran it. While the newest of them is newer than self-healing's last act
+and the incident stands, it is what the cells say: Decided when the first one started, Fixed
+when it started while it runs, and once it did not fix the problem, Fixed "not fixed",
+Verified "failed" with when, and TIME TO REPAIR "not repaired". Why it failed is said once, in
+Fixing it.
+
 **A failed verify never reads Fixed.** When a fix was applied and its verify failed, the state
 is Needs a person, the Fixed cell reads "not fixed", the Verified cell "failed" and when, and
 TIME TO REPAIR "not repaired"; hover over a cell for why.
@@ -348,7 +356,8 @@ whole of it). The timeline says each attempt's outcome ("attempt 1: rolled back"
 
 **Events**, a section of the page after the story: every recorded event of the incident, oldest
 first: each trigger, each device attached, each decision, an approval or a decline, each
-attempt's apply and verify, and its close. It is open on a resolved incident and collapsed on
+attempt's apply and verify, each fix a person ran (its start, and whether it verified or did
+not fix it), and its close. It is open on a resolved incident and collapsed on
 one still open. The page's other parts are sections beside it, each its one line until opened:
 **Timings** (its line the time to repair, in the stepper's one duration), What's wrong, What
 Mercury has done, Seen before and The record.

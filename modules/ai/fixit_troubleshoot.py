@@ -735,28 +735,12 @@ def _collector_log_piece(units: dict, since: float, at: str, fx_reads: dict, DS)
             "what": f"the collector's own log lines since the run started ({at}), from the "
                     "journal of its systemd service (the service measured from the listener's "
                     "owner on the receiver's port)"}
-    if not units:
-        return dict(base, state="unread", why="no subscription's receiver is known from intent")
-    unit_of = fx_reads.get("unit") or DS.collector_unit
-    journal = fx_reads.get("journal") or DS.collector_journal
-    found, whys = {}, []
-    for (address, port), sub in units.items():
-        got = unit_of(address, port)
-        if got.get("unit"):
-            found.setdefault(got["unit"], sub)
-        else:
-            whys.append(f"subscription {sub}: {got.get('why')}")
-    if not found:
-        return dict(base, state="unread", why="; ".join(whys)[:400])
-    reads = []
-    for unit in sorted(found):
-        got = journal(unit, since)
-        reads.append({"unit": unit, "state": got.get("state"), "why": got.get("why") or "",
-                      "lines": got.get("lines") or [], "total": got.get("total") or 0,
-                      "total_is_least": bool(got.get("total_is_least"))})
-    state = "read" if any(r["state"] == "read" for r in reads) else (
-        "empty" if all(r["state"] == "empty" for r in reads) else "unread")
-    return dict(base, state=state, why="; ".join(whys)[:400], units=reads)
+    # The one read a device's Monitoring tab shares (`diagnose_stream.collector_logs`, C3836).
+    got = DS.collector_logs(units, since, unit_of=fx_reads.get("unit"),
+                            journal=fx_reads.get("journal"))
+    if not got["units"]:
+        return dict(base, state=got["state"], why=got["why"])
+    return dict(base, **got)
 
 
 def seen_section(network: str, device: str, value: dict = None) -> dict:

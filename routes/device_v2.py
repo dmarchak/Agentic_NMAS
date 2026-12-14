@@ -739,6 +739,11 @@ def monitoring(name):
     return _strict(render_template("v2/_monitoring.html", **_monitoring_ctx(ref, dev)))
 
 
+#: How far back the collector's own log is read for a person (C3836): its newest lines in the
+#: last hour, enough to see a restart or a refused session without paging through a day.
+COLLECTOR_LOG_S = 3600
+
+
 @bp.route("/device/<name>/collector", methods=["GET"])
 def collector(name):
     """The collector's side of the device's streams (C3720; the operator, 2026-11-16): for each
@@ -746,8 +751,10 @@ def collector(name):
     addresses on the receiver's port, each with bytes received, sent and acked, the last
     receive, send and ACK, its path MTU and its timer, read now on Mercury's own host
     (`diagnose_stream.device_collector`, the reader the AI's ``collector_sessions`` reads
-    through). Drawn in the Monitoring tab when a person opens it, never on the tab's load: a
-    local read of this host's tables, no device and no service asked."""
+    through), and each subscription's stream in Prometheus now (`diagnose_stream.series_of`,
+    the AI's ``stream_series``). Drawn in the Monitoring tab when a person opens it, never on
+    the tab's load: a local read of this host's tables and one instant Prometheus query a
+    subscription; no device asked."""
     import time
 
     from modules.heal import diagnose_stream as DS
@@ -772,9 +779,28 @@ def collector(name):
             why = f"the collector's sessions could not be read ({type(exc).__name__})"
         if not rows and not why:
             why = f"{host}'s committed intent declares no telemetry subscription"
+    # Each subscription's stream in Prometheus now, by the lost-stream alert's own query: the
+    # read the AI's stream_series goes through (`diagnose_stream.series_of`, C3720), one
+    # instant query a subscription, asked only when a person opens the sessions.
+    for r in rows:
+        got = DS.series_of(host, r.get("subscription"))
+        r["series"] = {k: got.get(k) for k in ("state", "why")}
+    # The collector's own log for the receivers the device's subscriptions name, its newest
+    # lines in the last hour, masked: the read the AI's pack makes after a run
+    # (`diagnose_stream.collector_logs`, C3836).
+    logs = None
+    if rows:
+        units = {}
+        for s in (intents.get(host) or {}).get("telemetry") or []:
+            if isinstance(s, dict) and s.get("subscription") is not None:
+                rec = DS.receiver_of(s.get("settings") or [])
+                if not rec.get("why"):
+                    units.setdefault((rec["address"], int(rec["port"])), str(s["subscription"]))
+        logs = DS.collector_logs(units, time.time() - COLLECTOR_LOG_S, journal=lambda unit, since:
+                                 DS.collector_journal(unit, since, since_words="in the last hour"))
     # The fragment draws inside the device's own page, which names the device: only the
     # sessions and their words are carried (never the inventory row, which it would not draw).
-    return _strict(render_template("v2/_collector_sessions.html", rows=rows, why=why,
+    return _strict(render_template("v2/_collector_sessions.html", rows=rows, why=why, logs=logs,
                                    read_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
 
 

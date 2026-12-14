@@ -1,8 +1,10 @@
-{%- from "v2/_macros.html" import badge, stamp -%}
+{%- from "v2/_macros.html" import badge, stamp, clock -%}
 {#- The collector's side of a device's streams (C3720; the operator, 2026-11-16): each
     subscription its committed intent declares, the collector's sessions from the device on the
     receiver's port, read on Mercury's own host by the reader the AI's collector_sessions read
-    goes through (`diagnose_stream.device_collector`). Drawn in the Monitoring tab on open. -#}
+    goes through (`diagnose_stream.device_collector`), and whether its stream has data in
+    Prometheus now (`diagnose_stream.series_of`, the AI's stream_series). Drawn in the
+    Monitoring tab on open. -#}
 {%- macro ms(v) -%}{%- if v is none -%}<span class="muted">not printed</span>{%- elif v >= 60000 -%}{{ (v // 60000) }} min {{ ((v % 60000) // 1000) }} s{%- else -%}{{ '%.1f' % (v / 1000) }} s{%- endif -%}{%- endmacro -%}
 {%- macro n(v) -%}{%- if v is none -%}<span class="muted">not printed</span>{%- else -%}{{ '{:,}'.format(v) }}{%- endif -%}{%- endmacro -%}
 <div class="collector-sessions" id="collector-sessions-body">
@@ -15,6 +17,9 @@
     {%- if r.state == 'read' %}{% if r.sessions %}{{ badge(r.sessions|length ~ ' session' ~ ('' if r.sessions|length == 1 else 's'), 'info') }}{% else %}{{ badge('no session', 'warn') }}{% endif %}
     {%- elif r.state == 'elsewhere' %}{{ badge('not on this host', 'neutral') }}
     {%- else %}{{ badge("couldn't read", 'muted') }}{% endif %}</div>
+  {#- The stream itself in Prometheus now (C3720): the read the AI's stream_series asks. -#}
+  {%- set sr = r.series or {} %}
+  <p class="limits" data-series="{{ sr.state }}" title="By the lost-stream alert's own query, asked now: the read the AI's stream check makes">Its data in Prometheus: {% if sr.state == 'present' %}{{ sr.why }}{% elif sr.state == 'absent' %}<span class="tone-warn">{{ sr.why }}: the stream is lost</span>{% else %}not asked: {{ sr.why }}{% endif %}.</p>
   {%- if r.state != 'read' %}
   <p class="limits">{{ r.why }}</p>
   {%- else %}
@@ -38,5 +43,20 @@
   {%- endif %}
 </section>
 {%- endfor %}
+{#- The collector's own log (C3836): its newest lines in the last hour, masked, read by the
+    reads the AI's pack makes after a run (`diagnose_stream.collector_logs`). -#}
+{%- if logs %}
+<section class="card collector-log" data-log="{{ logs.state }}">
+  <div class="card-head"><h3>The collector's log <span class="muted">in the last hour</span></h3></div>
+  {%- if logs.why %}<p class="limits">{{ logs.why }}.</p>{% endif %}
+  {%- for u in logs.units %}
+  <p class="limits"><span class="mono">{{ u.unit }}</span>: {% if u.state == 'read' %}its newest {{ u.lines|length }} of {{ u.total }}{% if u.total_is_least %} or more{% endif %} line{{ '' if u.total == 1 else 's' }}, masked{% else %}{{ u.why }}{% endif %}.</p>
+  {%- if u.lines %}
+  <pre class="mono small">{% for l in u.lines %}{{ clock(l.at, 'seconds') }} {{ l.text }}
+{% endfor %}</pre>
+  {%- endif %}
+  {%- endfor %}
+</section>
+{%- endif %}
 <p class="card-foot">Read on Mercury's host {{ stamp(read_at) }} from the kernel's socket tables (ss). A session whose last ACK stays recent while its last receive grows is keepalives answered with no data: the stream is stalled on a session both ends still hold.</p>
 </div>

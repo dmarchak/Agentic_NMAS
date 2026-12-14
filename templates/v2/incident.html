@@ -224,7 +224,9 @@
       <dd><strong class="inc-ttr-n">{{ p.ttr.words }}</strong>{% if p.ttr.span %} <span class="muted">({{ p.ttr.span }})</span>{% endif %}{% if p.ttr.who %} <span class="inc-by"{% if p.ttr.no_human %} title="{{ p.ttr.no_human }}"{% endif %}>· {{ p.ttr.who | people }}</span>{% endif %}</dd></div>
   </dl>
   {%- for a in p.attempts %}
-  <p class="inc-attempt inc-attempt-{{ a.state }}" data-attempt="{{ a.n }}">Attempt {{ a.n }}:
+  <p class="inc-attempt inc-attempt-{{ a.state }}" data-attempt="{{ a.n }}"{% if a.what %} data-operation{% endif %}>Attempt {{ a.n }}:
+    {#- C3198: a fix a person ran as an operation names it, beside self-healing's acts. -#}
+    {%- if a.what %} {{ a.what }} ·{% endif %}
     {%- if a.state == 'running' %} running now{% if a.applied %}, applied {{ at(a.applied) }}{% endif %}
     {%- elif a.state == 'verified' %} applied {% if a.applied %}{{ at(a.applied) }}{% else %}at an unrecorded time{% endif %} · verified {% if a.at %}{{ at(a.at) }}{% else %}at an unrecorded time{% endif %}
     {#- Its state alone: why it failed is said once, in the stage it failed in (C3454). -#}

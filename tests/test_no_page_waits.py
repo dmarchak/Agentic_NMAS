@@ -140,6 +140,10 @@ UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/vi
 LATER_PARTS = {
     "logs_v2.older": ("Syslog by device's lines older than the logs-tail reader's buffer: one "
                       "Loki query of at most 50 lines, asked once the region has drawn"),
+    "device_v2.collector": ("a device's Monitoring tab's collector side, asked when a person "
+                            "opens it (toggle once): one instant Prometheus query a "
+                            "subscription, the AI's stream_series read (C3720), so whether "
+                            "its stream has data is now's; the tab waits on nothing"),
 }
 #: Slice 3's first piece (C3166): the header's Drained badge and Devices draw the drained
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).

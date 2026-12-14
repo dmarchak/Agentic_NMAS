@@ -372,6 +372,18 @@ that reason instead, the query on hover. A range longer than the live store keep
 default) is read from the history store when one is set (Thanos, for example), and each panel's
 foot line says so; with none set, such a range is refused, naming the setting.
 
+For a device whose committed intent declares telemetry subscriptions, **The collector's side of
+<device>'s streams** opens on a click (never on the tab's load). It shows the same reads the AI
+makes for a lost stream:
+- for each subscription, the collector's sessions from the device on Mercury's host, with bytes
+  received and the time since the last receive;
+- whether the stream has data in Prometheus now, by the lost-stream alert's own query ("2 series
+  with a sample in the last 90 s", or none, which says the stream is lost);
+- under them, the collector's own log: its newest lines in the last hour, masked, from the
+  journal of the service listening on each receiver.
+
+If Prometheus can't be asked, or the collector's service can't be told, it says why.
+
 ## Activity: Logs {#logs-tab}
 
 Activity's second view, **Logs** (`?tab=logs`).

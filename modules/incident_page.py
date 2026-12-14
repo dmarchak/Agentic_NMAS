@@ -926,6 +926,53 @@ def _attempts(ran: list, who: dict, kind: str) -> list:
     return out
 
 
+def operation_attempts(network: str, found: dict) -> list:
+    """C3198: the fixes a person ran as operations in the incident (a Re-subscribe, an
+    approved plan's run), oldest first, each as the incident's troubleshooting section draws
+    it (`fixit.incident.attempts`, `fixit.section._attempt`: ``{"state", "started",
+    "finished", "operation", "actor", ...}``), the read Needs attention's `_failed_here`
+    makes too. ``[]`` when it has none, or when they cannot be read (logged: the
+    troubleshooting card says so where it draws them)."""
+    from modules.fixit import incident as F
+    from modules.fixit import section
+
+    try:
+        inc = section.incident_of(network, found)["incident"]
+        if inc is None:
+            return []
+        return [section._attempt(a, {}, {}) for a in F.attempts(inc, None)["attempts"]]
+    except Exception as exc:                        # noqa: BLE001 (the timings keep the acts)
+        log.warning("incident page: %s's operation attempts cannot be read: %s",
+                    found.get("id"), exc)
+        return []
+
+
+def _with_operations(tries: list, tried: list) -> list:
+    """*tries* (self-healing's acts, `_attempts`) and *tried* (`operation_attempts`) as one
+    list of attempt lines in time order, numbered again: an operation's line is one of
+    `_attempts`'s with ``what``, the operation's words, and its person."""
+    lines = [(_epoch(a["applied"]) or 0, a) for a in tries]
+    for a in tried:
+        lines.append((_epoch(a["started"]) or 0, {
+            "state": {"passed": "verified"}.get(a["state"], a["state"]),
+            "applied": a["started"], "at": a["finished"], "what": a["operation"],
+            "who": f"by {_name(a['actor'])}"}))
+    lines.sort(key=lambda x: x[0])
+    return [dict(a, n=n) for n, (_e, a) in enumerate(lines, 1)]
+
+
+def _operation_events(tried: list) -> list:
+    """Each operation attempt's start and end as events (``{"at", "words", "epoch"}``)."""
+    out = []
+    for a in tried:
+        what = f"{a['operation']}, run by {_name(a['actor'])}"
+        out.append({"at": a["started"], "words": f"{what}: started"})
+        if a["finished"] and a["state"] != "running":
+            out.append({"at": a["finished"], "words": f"{what}: " + (
+                "verified" if a["state"] == "passed" else "it did not fix it")})
+    return out
+
+
 def _events(incident, entry: dict, decisions: list, ran: list, device: str) -> list:
     """Every recorded event, oldest first: ``[{"at", "words"}]``. The first `TRIGGERS_SHOWN`
     triggers and members are said one by one, the rest counted."""
@@ -988,13 +1035,17 @@ def _events(incident, entry: dict, decisions: list, ran: list, device: str) -> l
     return [{"at": e["at"], "words": e["words"]} for e in out]
 
 
-def timeline(incident, entry: dict, decisions: list, network: str = "") -> dict:
+def timeline(incident, entry: dict, decisions: list, network: str = "",
+             tried: list = ()) -> dict:
     """The header's times and what follows from them: ``{"detected", "decided", "fixed",
     "verified", "ttr", "attempts", "events", "who", "closed", "ended"}``. Each of the first
     four is a cell (`_cell`); ``ttr`` is ``{"seconds", "words", "span", "who", "hover"}``,
     *seconds* None unless a verify passed; ``closed`` when it closed (`closed_at`), ``ended``
     when a resolved one ended (`ended_at`). Every time is a record's own: nothing here reads a
-    clock."""
+    clock. *tried* (C3198): the fixes a person ran as operations in it
+    (`operation_attempts`), drawn with self-healing's acts in the attempts and the events,
+    and the newer of the two says Decided, Fixed and Verified while it stands; the page
+    passes them, the Incidents list (which draws no attempt) does not."""
     from modules import run_stepper
     from modules.heal import run_card
 
@@ -1014,7 +1065,17 @@ def timeline(incident, entry: dict, decisions: list, network: str = "") -> dict:
     at = _decided_at(chosen)
     declined = _declined(decisions)
     said_who = _who_words(who)
-    if at:
+    tried = list(tried or [])
+    # The newest operation a person ran, while it is newer than self-healing's newest act and
+    # the incident stands: what Decided, Fixed and Verified say (C3198).
+    op = tried[-1] if tried and state in ("open", "needs_person") else None
+    if op and last and (_epoch(last["applied_at"] or last["ended_at"]) or 0) > (
+            _epoch(op["started"]) or 0):
+        op = None
+    if op and not at:
+        decided = _cell("at", tried[0]["started"],
+                        hover=f"{tried[0]['operation']}, run by {_name(tried[0]['actor'])}")
+    elif at:
         decided = _cell("at", at)
     elif state == "cancelled":
         decided = _cell("none", (declined.get("taken") or {}).get("at") or "",
@@ -1065,6 +1126,14 @@ def timeline(incident, entry: dict, decisions: list, network: str = "") -> dict:
                          "verify, both from the run's own record")
     # Each fact once (C3454): a cell holds its state's words, and why on its hover; the reason
     # itself is said where it happened (a failed verify's in its stage, a decline in Decided).
+    elif op and op["state"] == "running":
+        fixed, verified = _cell("at", op["started"]), _cell("not_yet")
+    elif op and op["state"] == "failed":
+        why = "a fix a person ran did not fix it: AI troubleshooting says why"
+        fixed = _cell("none", words="not fixed", hover=f"Not fixed: {why}.")
+        verified = (_cell("failed", op["finished"], "failed") if op["finished"]
+                    else _cell("none", words="not recorded: its run kept no end"))
+        ttr.update(words="not repaired", hover=f"Not repaired: {why}.")
     elif failed and state == "needs_person":
         why = "its verify failed: What Mercury has done says why, in the stage it failed in"
         fixed = _cell("none", words="not fixed", hover=f"Not fixed: {why}.")
@@ -1086,8 +1155,11 @@ def timeline(incident, entry: dict, decisions: list, network: str = "") -> dict:
     closed = closed_at(incident, ran)
     out = {"detected": {k: detected[k] for k in ("state", "at", "words", "hover")},
            "decided": decided, "fixed": fixed, "verified": verified, "ttr": ttr,
-           "attempts": tries, "who": who, "closed": closed,
-           "events": _events(incident, entry, decisions, ran, device)}
+           "attempts": _with_operations(tries, tried) if tried else tries, "who": who,
+           "closed": closed, "events": _events(incident, entry, decisions, ran, device)}
+    if tried:
+        out["events"] = sorted(out["events"] + _operation_events(tried),
+                               key=lambda e: _epoch(e["at"]) or 0)
     out["ended"] = ended_at(state, out, closed)
     return out
 
@@ -1642,7 +1714,9 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     inc, entry, decisions = found["incident"] or {}, found["entry"], found["decisions"]
     device = inc.get("device") or entry.get("device") or ""
     ran = acts(entry)
-    tl = timeline(found["incident"], entry, decisions, network)
+    # C3198: a fix a person ran as an operation in it is in the timings and events too.
+    tl = timeline(found["incident"], entry, decisions, network,
+                  tried=operation_attempts(network, found))
     # Resolved: nothing is left for Mercury or a person to do. An incident whose heal ended
     # without a passed verify is closed in its own store and still needs a person.
     rule = state_of(found["incident"], entry, decisions)
