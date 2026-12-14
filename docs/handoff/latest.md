@@ -42,8 +42,9 @@
     routers (5 reads each, 0.14 s at most); the 5 switches are refused by name, their intent
     declaring no subscription. A deviation from artboards I and J (a third choice in their
     pattern), logged.
-  - f694cd2f: CI #2635 and #2636 fixed forward. 658e13ef, bdb318c0, fda584ee: C3594 narrowed
-    (test speed only).
+  - f694cd2f: CI #2635 and #2636 fixed forward. 658e13ef, bdb318c0, fda584ee and
+    233a0208: C3594 narrowed (test speed only; the last, the device-loop scan, beside two
+    shared-parse scans 21.5 s to 19.0 s, nothing to deploy).
 - **Measured and noted:** C4532 closed (mutation-nightly's late start was GitHub's); C3841
   re-measured (no held incident has an approved plan run now, so its last measurement waits
   for the next one); C3166's request log read (since 2026-12-10, only the deploy's smoke
@@ -53,7 +54,8 @@
   c2516-local-ci-refs, c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on,
   claude-md-ci-row (C4026), and the history read (C977, C2916).
 - **Register:** 1757 open (A 5, B 297, UNKNOWN 140, C 1315), down from 1768. CI was green
-  through 56ddf783 (#2654); #2655 (5da0e3d8) was running at the handoff.
+  through 828d60dc (#2657), the host's 5da0e3d8 (#2655) included; #2658 (233a0208, tests
+  only) was running at the handoff. The host runs 5da0e3d8.
 - **Next:** C3291 (History › Query's times drawn by the server in your zone): sized this
   session at more than an hour. Surveyed: `_history_ask_parts.html`'s `when` (24 uses in
   `_history_ask_logs.html` and `_history_ask_metrics.html`) and `zone` (one column head) move
