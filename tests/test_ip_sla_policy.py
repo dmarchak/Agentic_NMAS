@@ -640,6 +640,30 @@ def _as_printed(program):
     return "\n".join(l for l in program if l.strip() != "exit" and l.strip() not in dropped)
 
 
+class TestTheDeviceAProbeMeasures:
+    """C2816: the device a committed operation probes, by committed intent, on the real fleet:
+    r1's operation 1 probes r4's loopback and operation 2 s3's; an IPv6 target is found too
+    (r1's operation 1 edited to r4's IPv6 loopback); an operation intent does not hold, or one
+    whose target no device holds, probes no device."""
+
+    @pytest.mark.parametrize("prober,op,want", [("r1", "1", "r4"), ("r1", "2", "s3"),
+                                                 ("r4", "1", "r1"), ("r1", "7", "")])
+    def test_its_target_s_owner_in_the_fleet(self, fleet, prober, op, want):
+        from modules.nsot import ip_sla_policy as P
+        assert P.probe_target(fleet[0], prober, op) == want
+
+    def test_an_ipv6_target_and_an_address_no_device_holds(self, fleet):
+        from modules.nsot import ip_sla_policy as P
+        intents = fleet[0]
+
+        def aimed(to):
+            ops = [dict(o, settings=[re.sub(r"(icmp-echo )\S+", rf"\g<1>{to}", s)
+                                     for s in o["settings"]]) for o in intents["r1"]["ip_sla"]]
+            return dict(intents, r1=dict(intents["r1"], ip_sla=ops))
+        assert P.probe_target(aimed("2001:DB8:1::14"), "r1", "1") == "r4"
+        assert P.probe_target(aimed("192.0.2.200"), "r1", "1") == ""
+
+
 class TestTheProbeIsWhatTheDevicePrints:
     """C713: the probe Coverage's "Suggest IP SLA probes" leads to is committed, sent and
     captured as one text, and a scoped deploy whose device does not then equal its rendered

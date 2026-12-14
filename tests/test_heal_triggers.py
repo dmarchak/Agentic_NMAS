@@ -19,6 +19,7 @@ section 3 and N2, N12), no network, no device, a fake clock.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -628,6 +629,38 @@ def symptom(device, ts=T0):
         labels={"device": device, "n": str(ts)}, device=device, active_at=iso(ts))]}, now=ts)
 
 
+FLEET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "configs", "fleet")
+
+
+def _probes() -> list:
+    """r1's two IP SLA operations as the real parser reads its captured configuration, each
+    target edited to one of this world's devices (op 1 to leaf-c's IPv4 address, op 2 to
+    v6-d's IPv6 one)."""
+    from modules.nsot.parsers import get_parser
+
+    with open(os.path.join(FLEET, "r1.cfg"), encoding="utf-8") as fh:
+        ops = get_parser("cisco_iosxe").parse(fh.read())["ip_sla"]
+    assert [o["id"] for o in ops] == ["1", "2"], ops
+    to = {"1": "192.0.2.10", "2": "2001:db8:0:7::2"}
+    return [dict(o, settings=[re.sub(r"(icmp-echo )\S+", rf"\g<1>{to[o['id']]}", s)
+                              for s in o["settings"]]) for o in ops]
+
+
+def _probing(monkeypatch):
+    """This world's intent with edge-a's two probes committed."""
+    from modules import neighbours as N
+
+    intents = dict(INTENTS, **{"edge-a": dict(INTENTS["edge-a"], ip_sla=_probes())})
+    monkeypatch.setattr(N, "committed_intents", lambda repo: (intents, ""))
+
+
+def probe(op, ts=T0):
+    """The lab's rule "IP SLA probe failing" firing on edge-a's operation *op*."""
+    return T.from_alerts("grafana-alerts", {"instances": [alert(
+        rule="IP SLA probe failing", device="edge-a", active_at=iso(ts),
+        labels={"device": "edge-a", "rttMonCtrlAdminIndex": op})]}, now=ts)
+
+
 class TestTheFold:
     def test_a_symptom_inside_a_changed_devices_blast_radius_folds_into_it(self, world):
         cause("core-b")
@@ -648,6 +681,33 @@ class TestTheFold:
     def test_a_symptom_outside_the_radius_is_its_own(self, world):
         cause("leaf-c")
         symptom("edge-a", T0 + 30)
+        assert sorted(i["device"] for i in opened()) == ["edge-a", "leaf-c"]
+
+    @pytest.mark.parametrize("op,target", [("1", "leaf-c"), ("2", "v6-d")])
+    def test_a_probes_alert_folds_into_the_change_on_the_device_it_probes(
+            self, world, monkeypatch, op, target):
+        """C2816: edge-a is outside the changed device's radius, and its IP SLA operation
+        probes that device (IPv4 to leaf-c, IPv6 to v6-d): its alert is the change's."""
+        _probing(monkeypatch)
+        cause(target)
+        probe(op, T0 + 30)
+        (inc,) = opened()
+        assert inc["device"] == target
+        (m,) = inc["attached"]
+        assert m["device"] == "edge-a" and "IP SLA probe measures" in m["why"], m["why"]
+
+    def test_a_change_takes_in_the_probe_already_failing_toward_it(self, world, monkeypatch):
+        _probing(monkeypatch)
+        probe("1")
+        cause("leaf-c", T0 + 30)
+        (inc,) = opened()
+        assert inc["device"] == "leaf-c" and [m["device"] for m in inc["attached"]] == ["edge-a"]
+        assert "IP SLA probe measures" in inc["attached"][0]["why"]
+
+    def test_a_probe_intent_does_not_hold_stays_its_own(self, world, monkeypatch):
+        _probing(monkeypatch)
+        cause("leaf-c")
+        probe("9", T0 + 30)
         assert sorted(i["device"] for i in opened()) == ["edge-a", "leaf-c"]
 
     def test_a_path_over_ipv6_alone_is_not_judged_and_says_so(self, world):

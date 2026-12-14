@@ -163,8 +163,11 @@ a person resolves) keeps its incident open, **standing** on that decision, so on
 one incident however long it takes a person to deal with it:
 
 - **A symptom that arrives later on another device folds into it** by the usual rules: the
-  device is inside the changed device's blast radius, or at the far end of the link the symptom
-  names. A router whose path to the collector runs through the changed router, losing its
+  device is inside the changed device's blast radius, at the far end of the link the symptom
+  names, or the device an IP SLA probe's alert measures (its operation's target, by committed
+  intent): a wrong route on one router failing another router's probe of it is the change's,
+  wherever the prober sits. A change seen after such a probe started failing takes the probe's
+  incident in the same way. A router whose path to the collector runs through the changed router, losing its
   telemetry a minute later, is attached to the changed router's incident, not a can't-fix of
   its own, and the team is told once. This holds for about four minutes after the decision
   (250 seconds); a symptom on another device later than that is judged on its own, so a

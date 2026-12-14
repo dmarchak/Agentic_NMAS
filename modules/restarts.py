@@ -283,6 +283,11 @@ def record_planned(devices, start: float, end: float, by: str, why: str, via: st
                                       "why, and a window whose end is after its start"}
     row = {"devices": devices, "list": list_name, "from": _iso(start), "until": _iso(end),
            "by": by, "why": why.strip(), "via": via, "recorded_at": _iso(time.time())}
+    # How *by* was established, decided as a commit's `Actor-Verified:` is, by what the code
+    # knows at the moment (C3023: History drew the name alone, so a window nobody verified
+    # read like a verified person's). A window recorded before it reads as before.
+    from modules import identity
+    row["by_verified"] = identity.actor_verification(by)
     if new_host_keys:
         row["new_host_keys"] = True
     others = sorted({d for d in (unreachable or ()) if d and d not in devices})
@@ -552,6 +557,10 @@ def end_window(p: dict, at: float, why: str, by: str = "", via: str = "",
     moved = _move_silences(p, at + SETTLE_SECONDS, why)
     row = {"window": window_id(p), "ended_at": _iso(at), "why": why, "by": by,
            "silences": moved, "recorded_at": _iso(time.time())}
+    if by:
+        # How *by* was established, as a commit records it (C3023).
+        from modules import identity
+        row["by_verified"] = identity.actor_verification(by)
     if via:
         row["via"] = via
     if correction:
@@ -916,6 +925,7 @@ def _with_ends(rows: list) -> list:
         e = found.get(window_id(p))
         if e and _epoch(e.get("ended_at", "")) < _epoch(p.get("until", "")):
             p = dict(p, ended_at=e["ended_at"], ended_by=e.get("by", ""),
+                     ended_by_verified=e.get("by_verified", ""),
                      ended_why=e.get("why", ""), ended_via=e.get("via", ""))
             if e.get("correction"):
                 p["ended_correction"] = e["correction"]

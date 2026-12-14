@@ -62,6 +62,9 @@ SYSLOG_READER = "heal-detect"
 LEGACY_STORE = "logs-tail"
 #: The labels by which an alert names an interface.
 INTERFACE_LABELS = ("ifDescr", "ifName")
+#: The label by which an IP SLA alert names its operation (the SNMP exporter's rttMon index;
+#: the lab's rule "IP SLA probe failing", tests/fixtures/grafana/ruler.json).
+SLA_LABEL = "rttMonCtrlAdminIndex"
 CURSOR_DIR = "heal"
 CURSOR_FILE = "triggers.json"
 
@@ -602,6 +605,16 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
                 "rule": inst.get("rule") or "", "interface": iface, "alerted": device}
         if placed_at:
             base["address"] = placed_at
+        if labels.get(SLA_LABEL):
+            # An IP SLA probe's alert: the device its operation probes, by committed intent, so
+            # a change there takes it (C2816: a change on one router failed another's probe of
+            # it, and the prober, at intent, opened an incident of its own;
+            # `incidents._fold_target`).
+            from modules.nsot.ip_sla_policy import probe_target
+
+            target = probe_target(ctx.intents(network), device, labels[SLA_LABEL])
+            if target:
+                base["probe_target"] = target
         if inst.get("absence"):
             # An alert on its data's absence fires once its rule's whole window has held no
             # data, so its condition began about that window before it fired (C2869: a

@@ -174,6 +174,25 @@ class TestEachSourceReachesTheTab:
                                 band=3.24, value=3.19)
         assert "Acknowledged within its band: Interface output discards on r3" in _history(lab)
 
+    def test_a_window_says_how_its_planner_was_verified(self, lab):  # noqa: F811
+        """C3023: a window declared by a verified person through Mercury draws their name; one
+        recorded where nobody was verified (a background caller) says so beside the name."""
+        from modules import restarts
+        r = lab["client"].post("/restarts/planned", json={
+            "devices": ["r3"], "list": "Lab", "minutes": 10, "why": "IOS-XE upgrade"})
+        assert r.status_code == 200, r.get_data(as_text=True)
+        assert r.get_json()["record"]["by_verified"] == "access", r.get_json()["record"]
+        quiet = restarts.record_planned(["r3"], time.time(), time.time() + 600,
+                                        "alex@example.com", "a background caller", "test",
+                                        list_name="Lab")
+        assert quiet["ok"] and quiet["record"]["by_verified"] == "none", quiet
+        rows = [w for w in restarts.planned_rows() if w.get("list") == "Lab"]
+        assert sorted(w["by_verified"] for w in rows) == ["access", "none"], rows
+        text = _text(_history(lab))
+        assert "alex@example.com (not verified)" in text, text[:3000]
+        person = r.get_json()["record"]["by"]
+        assert f"{person} (" not in text, text[:3000]
+
     def test_a_window_an_acknowledgement_and_a_breakglass_export(self, lab):  # noqa: F811
         from modules import acknowledgements, config, restarts
         assert restarts.record_planned(["r3"], time.time(), time.time() + 600,

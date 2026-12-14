@@ -941,7 +941,7 @@ class TestObj6AllViaRest:
         self._add(k.me, "198.51.100.9")
         got = HS.timeline(listref.resolve(self.NET), kinds=["sdn"])
         (event,) = got["events"]
-        assert got["errors"] == [] and event["who"] == NAME, got
+        assert got["errors"] == [] and event["who"] == f"{NAME} (local account, kit)", got
         for url in (f"/v2/history?list={self.NET}&kind=sdn", f"/v2/sdn?list={self.NET}",
                     f"/v2/sdn/flows?list={self.NET}"):
             mine, theirs = k.me.get(url), k.nobody.get(url)

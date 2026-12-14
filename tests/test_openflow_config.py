@@ -1007,6 +1007,27 @@ class TestOvsEndToEnd:
         mine = H.sdn_operations(dict(ctx, device="srv6"))["events"]
         assert [e["what"] for e in mine] == [other["what"]]
 
+    def test_each_operation_says_how_its_person_was_verified(self, net):
+        """C3023: a row made by someone no access assertion verified (a host login, a record
+        from before verification was kept) says so beside the name; a verified person's row
+        draws the name alone, and the record keeps how either way."""
+        from modules.sdn import flow_intent
+        for n, how in enumerate(("access", "host-shell", "")):
+            flow_intent.record_operation(LIST, {
+                "id": f"ofcfg-v{n}", "actor": f"op{n}@example.invalid", "actor_verified": how,
+                "at": f"2026-11-05T04:0{n}:00Z", "outcome": "verified", "dpid_hex": "",
+                "sent": [], "response": {"kind": "openflow_config", "device": "srv1"}})
+        from modules import history_sources as H
+        from modules.nsot import listref
+        ctx = {"device": "", "ref": listref.resolve(LIST), "limit": 50,
+               "since": None, "until": None, "members": {"srv1"}}
+        got = {e["record"][0][1]: e for e in H.sdn_operations(ctx)["events"]}
+        assert got["ofcfg-v0"]["who"] == "op0@example.invalid"
+        assert got["ofcfg-v1"]["who"] == "op1@example.invalid (host login, not verified)"
+        assert got["ofcfg-v2"]["who"] == ("op2@example.invalid (before verification was "
+                                          "recorded)")
+        assert ("Verified by", "host-shell") in got["ofcfg-v1"]["record"]
+
     def test_a_flow_operation_names_its_switch_from_the_networks_stored_state(self, net,
                                                                               monkeypatch):
         """A flow change's record keeps a datapath id; its row says the switch's name, from

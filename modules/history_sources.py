@@ -910,7 +910,9 @@ def restart_windows(ctx):
                               if w.get("restarts") is False else
                               "Planned-restart window declared")
                              + (" (a correction)" if w.get("correction") else ""), devices,
-                             who=w.get("by", ""), detail=w.get("why", ""),
+                             # With how they were verified (C3023), as a commit's who is.
+                             who=_who(w.get("by", ""), w.get("by_verified", "")),
+                             detail=w.get("why", ""),
                              marks=["correction"] if w.get("correction") else [],
                              record=[("From", iso(w.get("from"))), ("Until", iso(w.get("until"))),
                                      ("Devices", ", ".join(w.get("devices") or [])),
@@ -922,7 +924,10 @@ def restart_windows(ctx):
                                      ("Via", w.get("via")), ("Correction", w.get("correction")),
                                      # Ended early (C1389): when, by whom, why.
                                      ("Ended early", (f"{iso(w['ended_at'])} by "
-                                                      f"{w.get('ended_by') or 'an unrecorded caller'}: "
+                                                      + (_who(w["ended_by"],
+                                                              w.get("ended_by_verified", ""))
+                                                         if w.get("ended_by") else
+                                                         "an unrecorded caller") + ": "
                                                       f"{w.get('ended_why', '')}"
                                                       + (f" (a correction: {w['ended_correction']})"
                                                          if w.get("ended_correction") else ""))
@@ -2498,11 +2503,12 @@ def _sdn_refusal(r: dict, switch: str, members) -> dict:
 
 
 def _sdn_auto_who(r: dict) -> str:
-    """Who an SDN operation was by: its actor, and for AUTO who turned it on, their reason and
-    the basis AUTO acted on for the source (C4154: NetBox's declaration, C4133, or the flows)."""
+    """Who an SDN operation was by: its actor, with how they were verified when that was not a
+    verified sign-in (C3023, `_who`), and for AUTO who turned it on, their reason and the basis
+    AUTO acted on for the source (C4154: NetBox's declaration, C4133, or the flows)."""
     who = r.get("actor", "")
     if r.get("mode") != "auto":
-        return who
+        return _who(who, r.get("actor_verified", ""))
     auto = r.get("autonomous") or {}
     return (f"{who} (autonomous: AUTO by {auto.get('by')}, {auto.get('reason')}"
             + (f"; its source: {auto['source']}" if auto.get("source") else "") + ")")
@@ -2608,7 +2614,7 @@ def sdn_operations(ctx):
                     ("Detection", (response.get("detection") or {}).get("words")),
                     ("Verify", checks),
                     ("Verify took", f"{seconds} s" if seconds is not None else ""),
-                    ("Error", r.get("error"))]))
+                    ("Error", r.get("error")), ("Verified by", r.get("actor_verified"))]))
         # Rule 2 (C2817): the ids and hashes under a collapsed "Details for the record".
         events[-1]["record_closed"] = True
         if configured:

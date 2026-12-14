@@ -268,6 +268,19 @@ def rip_peers(intents: dict, host: str) -> list:
     return out
 
 
+def probe_target(intents: dict, prober: str, op_id) -> str:
+    """The device *prober*'s committed icmp-echo operation *op_id* probes: its target address's
+    owner by committed intent (`_owner`, the rule `measured_paths` names), or "" when intent
+    commits no such operation or no other device holds its target. C2816: an IP SLA alert names
+    its operation by id, and a change on the device it probes explains it."""
+    want = str(op_id or "").strip()
+    for _host, oid, addr in existing_probes({prober: (intents or {}).get(prober) or {}}):
+        if want and oid == want:
+            owner = _owner(addr, intents or {})
+            return owner if owner != prober else ""
+    return ""
+
+
 def _owner(addr: str, intents: dict) -> str:
     from modules.neighbours import addresses
     try:

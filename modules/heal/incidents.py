@@ -367,13 +367,19 @@ def _fold_target(doc: dict, device: str, trigger: dict, radius_of, now: float = 
     if isinstance(began, (int, float)) and not isinstance(began, bool):
         now = min(now, float(began))
     related = set(trigger.get("related") or [])
+    # C2816: an IP SLA probe's alert folds into the device its operation probes, as a link's
+    # alert folds into its far end (`triggers` sets it from committed intent).
+    target = trigger.get("probe_target") or ""
     whys = []
     for inc in _open(doc):
-        if inc.get("device") in related:
+        if inc.get("device") in related or (target and inc.get("device") == target):
             late = _too_late(inc, now)
             if late:
                 whys.append(late)
                 continue
+            if inc.get("device") not in related:
+                return inc, (f"{target} is the device {device}'s IP SLA probe measures, by "
+                             "committed intent")
             return inc, (f"{inc['device']} is the far end of the link this "
                          f"{KIND_WORDS.get(trigger['kind'], trigger['kind'])} names")
     if trigger.get("kind") in PORT_EVENT_KINDS:
@@ -413,11 +419,15 @@ def _absorb(doc: dict, inc: dict, radius_of, now: float) -> list:
             continue
         linked = any(inc["device"] in (t.get("related") or []) for t in other.get("triggers")
                      or [])
+        # C2816: a probe's incident is taken by the device its probe measures.
+        probed = any(t.get("probe_target") == inc["device"] for t in other.get("triggers") or [])
         # C3845: an incident of port events alone is taken only by its port's link.
         ports_only = all(t.get("kind") in PORT_EVENT_KINDS for t in other.get("triggers") or [])
-        if not linked and (ports_only or not (cut and other["device"] in cut)):
+        if not (linked or probed) and (ports_only or not (cut and other["device"] in cut)):
             continue
         reason = (f"{inc['device']} is the far end of its link" if linked else
+                  f"{inc['device']} is the device {other['device']}'s IP SLA probe measures, by "
+                  "committed intent, and it changed" if probed else
                   f"{other['device']} is inside {inc['device']}'s blast radius ({why}), and "
                   f"{inc['device']} changed")
         # A member keeps its own fault-drill tag: the one its incident took at creation.
