@@ -188,12 +188,13 @@ def describe(holder: dict, now: float = None) -> str:
     now = time.time() if now is None else now
     word, detail = _words(holder)
     started_at = holder.get("started", 0) or 0
-    started = time.strftime("%H:%M:%S UTC", time.gmtime(started_at))
     progress = holder.get("progress") or {}
     moved = progress.get("at", started_at) or started_at
-    text = (f"{holder.get('device', '?')} is being {word} by {holder.get('actor') or 'unknown'}, "
-            f"started {started}" + (f" ({detail})" if detail else "")
-            + f", held for {_for(now - started_at)}")
+    # C3290: how long, never a clock time: these words reach some 35 operations' refusals,
+    # their records and the scripts that draw them as text, and an age needs no zone. It said
+    # "started 14:02:07 UTC (…), held for 3 min", the same moment twice.
+    text = (f"{holder.get('device', '?')} is being {word} by {holder.get('actor') or 'unknown'}"
+            + (f" ({detail})" if detail else "") + f", held for {_for(now - started_at)}")
     if progress.get("step"):
         text += f"; last progress: {progress['step']}, {_for(now - moved)} ago"
     if holder.get("pid"):

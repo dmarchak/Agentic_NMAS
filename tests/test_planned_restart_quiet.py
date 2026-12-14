@@ -276,8 +276,8 @@ class TestNeedsAttention:
         assert got["state"] == "planned", got
         # Board PS's words (C2274, 2026-11-01): the state, who (by display name, C3715; the
         # planned state's words through `display_names.people` since 93120b2f), and when it is
-        # back.
-        until = time.strftime("%H:%M UTC", time.gmtime(now - 120 + 21 * 60))
+        # back, its instant (C3290: each screen says it in the viewer's zone).
+        until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 120 + 21 * 60))
         shown = OPERATOR.split("@", 1)[0]
         assert got["text"] == f"Restarting as planned · by {shown} · back by ~{until}"
         assert got["link"] == "r6", "it opens r6's page, where its operation's card is"

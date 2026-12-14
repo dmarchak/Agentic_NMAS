@@ -578,8 +578,9 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
                 d = declines(intent or {}).get(section) or {}
                 if d.get("by"):
                     cell = {"state": "declined", "declined": d, "section": section,
-                            "words": (f"declined by {d['by']}, {d['at'][:16].replace('T', ' ')} "
-                                      f"UTC: \"{d['reason']}\"")}
+                            # C3290: the instant; the grid's hover says it in the viewer's
+                            # zone (`times_text`), its decliner by display name (`people`).
+                            "words": f"declined by {d['by']}, {d['at']}: \"{d['reason']}\""}
                 else:
                     cell = {"state": "excluded",
                             "words": f"excluded — {view['excluded'][section]}"}

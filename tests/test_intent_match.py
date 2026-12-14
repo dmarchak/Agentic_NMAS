@@ -187,7 +187,8 @@ class TestTheTrailerAndTheBaseline:
             child.wait(5)
         assert not out["baseline"], out
         (why,) = out["baseline_denied"]
-        assert why.startswith("r2 is being rotated by rotation@example.invalid, started "), why
+        # C3290: how long it has been held, never a clock time in UTC.
+        assert why.startswith("r2 is being rotated by rotation@example.invalid, held for "), why
         assert why.endswith(f"(process {child.pid}). It may be changing that device's intent "
                             "or Mercury's stored secrets, so this judgement is not of one "
                             "moment; Save All again once it ends"), why

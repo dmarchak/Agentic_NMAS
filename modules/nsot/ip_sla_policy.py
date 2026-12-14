@@ -503,7 +503,8 @@ def suggest(intents: dict, devices: dict, section: dict, chosen: list) -> dict:
         if d:
             skipped.append({"device": host, "declined": d, "why": (
                 f"declined{' by ' + d['by'] if d['by'] else ''}"
-                f"{', ' + d['at'][:10] if d['at'] else ''}: \"{d['reason']}\"")})
+                # C3290: the instant, drawn by IP SLA's page in the viewer's zone (`times`).
+                f"{', ' + d['at'] if d['at'] else ''}: \"{d['reason']}\"")})
             continue
         found, why = targets(intents, host, policy)
         if not found:

@@ -60,6 +60,40 @@ def test_under_an_operation_it_says_the_operation():
     assert got == {"lead": "r2: restarting as planned.", "rest": ""}
 
 
+def test_a_planned_operation_s_back_by_is_said_in_the_viewer_s_zone(lab, monkeypatch):  # noqa: F811
+    """C3290: a device under a planned operation said "back by ~00:27 UTC" in its status badge
+    and its Overview's sentence; the planned state now writes the instant, and each says it in
+    the viewer's zone (here Denver's, 2026-10-17T00:27:00Z being Oct 16 18:27 MDT)."""
+    from modules import device_page
+    from tests.test_local_times import zone
+
+    monkeypatch.setattr(device_page, "_planned", lambda host, list_name, row: {
+        "level": "plan", "words": "Restarting as planned · by ops · back by "
+                                  "~2026-10-17T00:27:00Z",
+        "title": "Inside the planned-restart window", "link": host})
+    with zone("America/Denver"):
+        _r, badge = _get(lab, "/v2/device/r3/status")
+        _r, overview = _get(lab, "/v2/device/r3/overview")
+    said = re.search(r'<p class="doc-summary overview-said" data-sentence><strong>(.*?)</strong>',
+                     overview)
+    assert said, overview[:1500]
+    lead = re.sub(r"<[^>]+>", "", said.group(1))
+    shown = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", badge))
+    got = [re.search(r"back by ~(\w{3} \d+ \d\d:\d\d)", t) for t in (shown, lead)]
+    # As the planned state holds it, in Denver: 00:27 UTC on 17 October is 18:27 the day before.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    held = re.search(r"back by ~(\S+)", device_page._planned("r3", "Lab", None)["words"])
+    # The planned state carries the instant (ISO UTC); only the screens say it for the viewer.
+    assert held and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", held.group(1)), held
+    when = datetime.fromisoformat(held.group(1).replace("Z", "+00:00")).astimezone(
+        ZoneInfo("America/Denver")).strftime("%b %-d %H:%M")
+    on_badge, in_sentence = got
+    assert on_badge and on_badge.group(1) == when, (shown, when)
+    assert in_sentence and in_sentence.group(1) == when, (lead, when)
+    assert "UTC" not in shown and "UTC" not in lead, (shown, lead)
+
+
 def test_the_overview_opens_with_the_sentence_of_what_it_draws(lab):  # noqa: F811
     import app as A
     from modules.device import load_saved_devices

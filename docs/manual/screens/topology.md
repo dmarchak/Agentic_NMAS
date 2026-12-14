@@ -31,7 +31,8 @@ network's shared layout puts them (see [Arranging the map](#arrange)), and where
 them, where the cabling's springs settle them, from a fixed seed. A refresh moves nothing.
 
 A device under a planned operation is drawn amber and dashed, its state under its name
-("Reloading · back by ~01:12 UTC", "Unreachable as expected · back by ~…"), the whole state on
+("Reloading · back by ~18:12 MST", "Unreachable as expected · back by ~…", the time in your own
+zone), the whole state on
 hover, and never with the red cross while that lasts; its page opens the operation
 ([Under a planned operation](devices#planned)). Past the operation's time, a device still down
 is crossed as any device not reachable is, and its page's header names the operation it
@@ -80,7 +81,7 @@ the card says what was read, never why a device might not send or hear LLDP.
 
 **Hover** on a link (or tab to it) for its card: both ends, the link's state and since when, a
 row per protocol with its area or the peer's AS, the state against intent ("2WAY, intended FULL;
-since 20:58 UTC"), what passes over the link, and links to each end's Neighbours tab
+since 13:58", in your own zone), what passes over the link, and links to each end's Neighbours tab
 (**<device>'s Neighbours**). **Click** a link
 to select it (or click its entry in Needs attention): it glows, its card stays open, and its
 entry is marked. To close it, click the card's **×**, click anywhere on the map's empty space, or

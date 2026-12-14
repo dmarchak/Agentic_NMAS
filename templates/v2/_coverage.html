@@ -107,7 +107,7 @@
             {%- elif cell.state == 'declined' %}
             {#- C1305: a person's decline is its own mark, who and why on hover; it opens its Undo
                 decline row below the grid. -#}
-            <td class="gc" data-state="declined"><a class="nr-link" href="#decl-{{ d.host }}-{{ cell.section }}" title="{{ at }}{{ cell.words }}. Opens its Undo decline row" aria-label="{{ at }}{{ cell.words }}. Opens its Undo decline row"><span class="m-decl" aria-hidden="true">declined</span></a></td>
+            <td class="gc" data-state="declined"><a class="nr-link" href="#decl-{{ d.host }}-{{ cell.section }}" title="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row" aria-label="{{ at }}{{ cell.words | times_text | people }}. Opens its Undo decline row"><span class="m-decl" aria-hidden="true">declined</span></a></td>
             {%- elif cell.state in ('not_applicable', 'excluded', 'unused') %}
             {#- C1305: never blank. Not applicable (the profile scopes it away from this platform
                 or role), an older exclusion, or a connector this network does not use: "n/a",

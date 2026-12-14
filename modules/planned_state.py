@@ -72,7 +72,9 @@ OVERDUE_DAYS = 7
 
 
 def _clock(epoch: float) -> str:
-    return time.strftime("%H:%M UTC", time.gmtime(epoch))
+    """The instant (C3290): each screen says it in the viewer's zone (`times_text`; topology's
+    plan line before its text is measured, `topology_page`)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 def read(list_name: str, now: float = None) -> dict:

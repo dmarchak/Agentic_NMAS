@@ -189,8 +189,8 @@ path between two devices. Self-healing runs it when a lost-stream alert raised t
 **A stream that outlived its cause is a different problem from a stale one.** When the change
 that broke the stream was put back longer ago than the lost-stream alert takes to clear (its
 window and its evaluation interval, about 150 s), and the stream is still lost, the result
-leads with that: "edge2's telemetry hasn't recovered since edge1 was put back at 20:05 UTC, 40
-minutes before this diagnosis". The stream is then stuck at the device or the collector, not waiting on
+leads with that: "edge2's telemetry hasn't recovered since edge1 was put back at 13:05 MST, 40
+minutes before this diagnosis" (the time in your own zone). The stream is then stuck at the device or the collector, not waiting on
 the path. When it was put back less than that ago, the stream may already be back and the
 alert not yet cleared: the result says so, and when to diagnose again.
 

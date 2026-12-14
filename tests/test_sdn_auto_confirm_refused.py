@@ -186,7 +186,9 @@ def test_a_switch_held_by_another_operation_awaits_a_person(lab, monkeypatch):  
     head = (f"AUTO could not confirm drop_source: refused: "
             f"{FO.hold_name('lab-controller', 1)} is being ")
     assert failed.startswith(head), failed
-    assert f" by {HOLDER}, started " in failed and "(1 request(s) to lab-controller)" in failed
+    # C3290: how long the switch has been held, never a clock time in UTC.
+    assert f" by {HOLDER} (1 request(s) to lab-controller), held for " in failed \
+        and "UTC" not in failed, failed
     assert failed.endswith("this one was refused, not queued, and nothing was sent to it"), \
         failed
     assert_awaits_a_person(out, lab["fake"].writes, failed, params={"source": H2})

@@ -133,7 +133,7 @@ ip sla schedule {{ s.schedule }}</pre>
   {%- if plan.skipped %}
   <h2 class="apply-h">Not suggested</h2>
   <ul class="apply-not" id="ipsla-skipped">
-    {%- for k in plan.skipped %}<li><strong>{{ k.device }}</strong>: {% if k.declined %}{{ badge('Declined', 'muted') }} {% endif %}{{ k.why }}{% if k.declined %} · <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=k.device, section='ip_sla', undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button>{{ how('decline-section', compact=True, op='a decline') }}{% endif %}</li>{% endfor %}
+    {%- for k in plan.skipped %}<li><strong>{{ k.device }}</strong>: {% if k.declined %}{{ badge('Declined', 'muted') }} {% endif %}{{ k.why | times | people }}{% if k.declined %} · <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=k.device, section='ip_sla', undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button>{{ how('decline-section', compact=True, op='a decline') }}{% endif %}</li>{% endfor %}
   </ul>
   {%- endif %}
   {%- endif %}

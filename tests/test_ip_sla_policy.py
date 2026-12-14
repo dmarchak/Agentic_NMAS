@@ -972,6 +972,40 @@ def test_a_network_mercury_does_not_hold_is_said_once_in_words(lab, monkeypatch)
     assert _head(lab) == before, "drawing it wrote nothing"
 
 
+def test_a_declined_device_s_time_is_in_the_viewer_s_zone_and_its_decliner_by_name(lab):
+    """C3290 and C4541: Not suggested's line for a device a person declined IP SLA on said the
+    decline's UTC date and the decliner's recorded email, visibly; it says the instant through
+    the one clock, in the viewer's zone, and the person by display name, as the record holds
+    them."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from modules import display_names
+    from modules.nsot import decline, hostvars
+    from tests.conftest import TEST_PERSON
+    from tests.test_local_times import zone
+
+    assert _policy(lab).status_code == 200
+    why = "s4's uplink carries the management path"
+    e = decline.entry("Lab", "s4", "ip_sla", reason=why, actor=TEST_PERSON,
+                      at="2026-10-13T14:05:00Z")
+    assert decline.apply("Lab", "s4", "ip_sla", e["hash"], actor=TEST_PERSON, reason=why,
+                         at=e["at"])["outcome"] == "declined"
+    with zone("America/Denver"):
+        _r, page = _page(lab, devices=("s4",))
+    line = re.search(r'id="ipsla-skipped">.*?<li><strong>s4</strong>:(.*?)</li>', page, re.S)
+    assert line, page[:600]
+    words = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html_mod.unescape(line.group(1))))
+    got = re.search(r"declined by (.*?), (\w{3} \d+ \d\d:\d\d)", words)
+    assert got, words
+    kept = decline.declines(hostvars.read_committed(lab["repo"], "s4"))["ip_sla"]
+    when = datetime.fromisoformat(kept["at"].replace("Z", "+00:00")).astimezone(
+        ZoneInfo("America/Denver"))
+    assert (got.group(1), got.group(2)) == (display_names.shown(kept["by"]),
+                                            when.strftime("%b %-d %H:%M")), words
+    assert "UTC" not in words and TEST_PERSON not in words, words
+
+
 def test_its_parts_are_sections_with_no_box(lab):
     """Stage 5 step 6 (the same layout pattern as Monitoring › Profile and Coverage beside it):
     the page's parts are sections of its tab body, which the stylesheet draws with no box;

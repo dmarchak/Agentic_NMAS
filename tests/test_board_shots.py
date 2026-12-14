@@ -1672,7 +1672,7 @@ def test_device_page(tmp_path, monkeypatch):
             else cached(reader, *a, **k)))
         monkeypatch.setattr(device_page, "_planned", lambda host, list_name, row: {
             "level": "plan", "words": "Restarting as planned · by person@example.invalid · "
-                                      "back by ~00:27 UTC",
+                                      "back by ~2026-10-17T00:27:00Z",
             "title": "Inside the planned-restart window", "link": host})
         for width, scale in _DEVICE_WIDTHS:
             with _DevicePage(served, width, scale) as p:

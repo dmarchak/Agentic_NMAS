@@ -58,7 +58,8 @@ def windows(monkeypatch):
 
 
 def _clock(epoch):
-    return time.strftime("%H:%M UTC", time.gmtime(epoch))
+    # C3290: the instant, which each screen says in the viewer's zone (`times_text`).
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 DOWN = {"answering": False, "since": None}

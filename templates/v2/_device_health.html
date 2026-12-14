@@ -16,7 +16,7 @@
     {%- if t.state == 'unreadable' %}
     <span class="home-tile-value">not read</span><span class="home-tile-sub">{{ t.why }}</span>
     {%- elif t.key == 'reachable' %}
-    <span class="home-tile-value"{% if t.last_result %} title="last probe {{ t.last_result }}"{% endif %}>{% if t.state == 'unknown' %}not probed yet{% elif t.since %}{{ 'since' if t.state == 'ok' else t.text ~ ' since' }} {{ stamp(t.since) }}{% else %}{{ t.text }}{% endif %}</span>
+    <span class="home-tile-value"{% if t.last_result %} title="last probe {{ t.last_result }}"{% endif %}>{% if t.state == 'unknown' %}not probed yet{% elif t.since %}{{ 'since' if t.state == 'ok' else t.text | times_text ~ ' since' }} {{ stamp(t.since) }}{% else %}{{ t.text | times }}{% endif %}</span>
     {%- if t.cells %}
     <span class="dev-health-cells" data-worst="{{ t.worst or 'none' }}" role="img" aria-label="{{ device.hostname }}'s last 24 hours, an hour a cell">{% for c in t.cells %}<i class="strip-cell strip-{{ c.state or 'none' }}" title="{{ c.ago }} h ago: {{ c.words }}"></i>{% endfor %}</span>
     <span class="dev-health-axis"><span>24 h ago</span><span>now</span></span>

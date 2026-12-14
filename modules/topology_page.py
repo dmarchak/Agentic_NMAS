@@ -1223,7 +1223,10 @@ def _svg(nodes, phys, links, weak, s, view_, bgp=()) -> dict:
                         {"answering": bool(n.get("answering"))})
                if n.get("managed") else None)
         if got and got["level"] == "plan":
-            plans[name] = got
+            # C3290: the line is SVG text, measured here, so its "back by" instant is said in
+            # the viewer's zone before it is measured (`times_text`, the screens' own filter).
+            from routes.v2 import times_text
+            plans[name] = dict(got, tag=times_text(got["tag"]))
     # Each device's icon, name, tags and planned line: what a link it does not join must not
     # cross (C659: a link drawn through a device, or under its name, reads as joining it), and
     # what a chip must not cover.

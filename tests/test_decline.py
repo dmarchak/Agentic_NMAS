@@ -188,7 +188,8 @@ def test_ip_sla_suggests_nothing_for_a_declined_device():
     assert got["suggestions"] == []
     [k] = got["skipped"]
     assert k["device"] == "r6" and k["declined"]["by"] == "op@example.invalid"
-    assert k["why"].startswith("declined by op@example.invalid, 2026-10-13:")
+    # C3290: the instant, which IP SLA's page draws in the viewer's zone (`times`).
+    assert k["why"].startswith("declined by op@example.invalid, 2026-10-13T14:05:00Z:")
 
 
 def test_coverage_draws_every_cell_s_meaning_and_the_profile_counts_the_decline(
@@ -232,13 +233,69 @@ def test_coverage_draws_every_cell_s_meaning_and_the_profile_counts_the_decline(
     declined = re.search(r'<td class="gc" data-state="declined"[^>]*>(.*?)</td>', html, re.S)
     assert declined, "the declined cell is drawn as its own state"
     anchor = f"decl-{HOST}-{section}"
-    assert f'href="#{anchor}"' in declined.group(1) and TEST_PERSON in declined.group(1) \
-        and WHY in html_mod.unescape(declined.group(1)), declined.group(1)
+    # The decliner by display name, as the Undo decline row draws them (C3290's slice).
+    assert f'href="#{anchor}"' in declined.group(1) and "declined by test-person," in \
+        declined.group(1) and WHY in html_mod.unescape(declined.group(1)), declined.group(1)
     assert f'id="{anchor}"' in html, "the Undo decline row is what the mark links"
     legend = re.search(r'<p class="cov-legend[^"]*">(.*?)</p>', html, re.S).group(1)
     assert "blank" not in legend and "n/a" in legend and "declined" in legend, legend
     held = MP._held(c, section)                                                # noqa: SLF001
     assert held.get("declined") == [HOST], held
+
+
+def test_a_declined_cell_s_hover_says_when_in_the_viewer_s_zone_and_who_by_name(
+        lab, monkeypatch):
+    """C3290: a declined cell's hover and its spoken label said the decline's time in UTC
+    ("2026-10-13 14:05 UTC") and its decliner as the recorded email; both now say the time in
+    the viewer's zone (`times_text`) and the person by display name (`people`), as the Undo
+    decline row beneath the grid does."""
+    import app as A
+    import routes.v2 as v2
+    from modules import monitoring_coverage as MC
+    from modules.nsot import decline, listref, profile
+    from tests.test_local_times import zone
+
+    ref = listref.resolve(LIST)
+
+    def fleet():
+        return MC.fleet(ref, devices=[(ref, dict(lab["device"]))],
+                        report=(None, "", "no reporting reader in this test"))
+
+    row = next(r for r in fleet()["devices"] if r["host"] == HOST)
+    col = next(k for k, _w in MC.COLUMNS
+               if MC._SECTION_OF_COLUMN.get(k) in profile.SECTIONS            # noqa: SLF001
+               and row["cells"][k]["state"] not in ("ok", "not_reporting", "unknown"))
+    section = MC._SECTION_OF_COLUMN[col]                                       # noqa: SLF001
+    e = decline.entry(LIST, HOST, section, reason=WHY, actor=TEST_PERSON,
+                      at="2026-10-13T14:05:00Z")
+    assert decline.apply(LIST, HOST, section, e["hash"], actor=TEST_PERSON, reason=WHY,
+                         at=e["at"])["outcome"] == "declined"
+    c = fleet()
+    monkeypatch.setattr(v2, "_coverage", lambda: c)
+    with zone("America/Denver"):
+        html = A.app.test_client().get(
+            f"/v2/monitoring/coverage?list={LIST}").get_data(as_text=True)
+    cell = re.search(r'<td class="gc" data-state="declined"><a [^>]*title="([^"]*)"'
+                     r'[^>]*aria-label="([^"]*)"', html)
+    assert cell, html[:400]
+    said = [re.match(r'.*?declined by (.*?), (.*?): "', html_mod.unescape(g))
+            for g in cell.groups()]
+    # As the record holds it: 14:05 UTC on 13 October is 08:05 in Denver, under daylight time.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from modules import display_names
+    from modules.nsot import hostvars
+    kept = decline.declines(hostvars.read_committed(lab["repo"], HOST))[section]
+    when = datetime.fromisoformat(kept["at"].replace("Z", "+00:00")).astimezone(
+        ZoneInfo("America/Denver"))
+    # The record keeps the instant in UTC and the identity as recorded; only the screen says
+    # them for its viewer.
+    assert (kept["at"], kept["by"]) == ("2026-10-13T14:05:00Z", TEST_PERSON), kept
+    expected = (display_names.shown(kept["by"]), when.strftime("%b %-d %H:%M %Z"))
+    hover, label = said
+    assert (hover.group(1), hover.group(2)) == expected, cell.groups()
+    assert (label.group(1), label.group(2)) == expected, cell.groups()
 
 
 def test_coverage_reads_a_decline_as_declined_with_who_when_and_why(lab):

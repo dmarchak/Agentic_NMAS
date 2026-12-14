@@ -71,8 +71,11 @@ class TestTheLock:
             with pytest.raises(D.DeviceBusy) as exc:
                 D.acquire("Lab", "r2", "deploy", "someone@example.invalid")
         msg = str(exc.value)
-        assert re.match(r"r2 is being restored by operator@example\.com, started "
-                        r"\d\d:\d\d:\d\d UTC \(re-apply baseline/20260925T201032Z\)", msg), msg
+        # C3290: how long it has been held, never a clock time in UTC (it said "started
+        # 14:02:07 UTC (…), held for 3 s", one moment twice).
+        assert re.match(r"r2 is being restored by operator@example\.com "
+                        r"\(re-apply baseline/20260925T201032Z\), held for \d+ s[.;]", msg), msg
+        assert "UTC" not in msg, msg
         assert "refused, not queued" in msg and "nothing was sent" in msg
 
     def test_it_is_free_again_when_the_holder_finishes(self):
