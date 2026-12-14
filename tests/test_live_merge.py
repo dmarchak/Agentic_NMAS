@@ -537,6 +537,12 @@ def attention_rows(monkeypatch):
         a = dict(real())
         a["rows"] = [dict(r) for r in state["rows"]]
         a["badge"] = dict(a.get("badge") or {}, n=len(state["rows"]))
+        # The summary above the list is the test's too (C4542): left to the background store,
+        # it gained or lost its "checked just now" and its unreadable sources' line between the
+        # page and the refresh whenever the store assembled in between (a slow runner: CI
+        # #2671 and #2672), so the reader's place moved by that line, not by the merge.
+        a["store"] = {"checked_at": "2026-11-08T02:01:00Z"}
+        a["unreadable"] = []
         return a
     monkeypatch.setattr(v2, "_attention", with_rows)
     return state
