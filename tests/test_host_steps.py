@@ -174,7 +174,11 @@ class TestWhatTheRunningReleaseOwes:
         text = _log(("7" * 40, "IBN 7\n\nHost-Step-After: [trap-label] a link flap sends the trap\n"))
         real = host_steps.owed
         monkeypatch.setattr(host_steps, "owed", lambda running, **kw: real(running, log_text=text))
-        html = A.app.test_client().get("/v2/update").get_data(as_text=True)
+        from tests.test_local_times import zone
+        # A viewer outside UTC (the host's zone, none kept): on a runner in UTC the clock
+        # itself says "04:02 UTC" (CI #2669), which is the viewer's zone there, not Python's.
+        with zone("America/Denver"):
+            html = A.app.test_client().get("/v2/update").get_data(as_text=True)
         card = html.split('id="update-checked-done"')[1].split("</section>")[0]
         assert "a link flap sends the trap" in card and "[trap-label]" in card
         # Said by the one clock, in the viewer's zone, its UTC on the hover (C3290).
