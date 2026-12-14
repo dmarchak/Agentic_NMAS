@@ -710,7 +710,7 @@ def operations_words(ops: list) -> str:
     """Each operation holding a device, in words: what a restart would cut off."""
     def one(h):
         started = h.get("started") or 0
-        at = time.strftime("%H:%M:%S UTC", time.gmtime(started)) if started else "?"
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started)) if started else "?"
         return (f"{h.get('device', '?')} ({h.get('operation', '?')} by "
                 f"{h.get('actor') or 'someone'} since {at}, list {h.get('list', '?')})")
     return "; ".join(one(h) for h in ops)

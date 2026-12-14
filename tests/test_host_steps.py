@@ -165,15 +165,23 @@ class TestWhatTheRunningReleaseOwes:
         from modules import host_steps
         from routes import health
         monkeypatch.setattr(health, "_COMMIT", "7" * 40)
+        # The check's own words, from its own builder: the instant written (C3290).
+        detail = host_steps._labelled({"state": "found", "at": 1792036920}, "trap",
+                                      "none")["detail"]
+        assert detail == "Loki's first trap arrived 2026-10-15T04:02:00Z", detail
         monkeypatch.setitem(host_steps.CHECKS, "trap-label", lambda root: {
-            "state": "done", "detail": "Loki's first trap arrived 2026-10-15 04:02 UTC"})
+            "state": "done", "detail": detail})
         text = _log(("7" * 40, "IBN 7\n\nHost-Step-After: [trap-label] a link flap sends the trap\n"))
         real = host_steps.owed
         monkeypatch.setattr(host_steps, "owed", lambda running, **kw: real(running, log_text=text))
         html = A.app.test_client().get("/v2/update").get_data(as_text=True)
         card = html.split('id="update-checked-done"')[1].split("</section>")[0]
         assert "a link flap sends the trap" in card and "[trap-label]" in card
-        assert "checked: Loki&#39;s first trap arrived 2026-10-15 04:02 UTC" in card
+        # Said by the one clock, in the viewer's zone, its UTC on the hover (C3290).
+        assert re.search(r'checked: Loki&#39;s first trap arrived <time class="clock" '
+                         r'datetime="2026-10-15T04:02:00Z"[^>]*title="2026-10-15 04:02:00 UTC">',
+                         card), card
+        assert "04:02 UTC" not in card
         assert 'id="update-owed"' not in html, "a checked step is not also owed"
 
     def test_no_person_records_nothing_and_an_unreadable_record_is_said(self, store):

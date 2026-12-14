@@ -60,9 +60,9 @@
   <p class="muted">Each is done on the host by a person, before the update runs. Where the tool can check a step it says what it found; tick the others once they are done.</p>
   <ul class="plain-list" id="update-host-steps">
     {%- for s in f.host_steps %}
-    {%- if s.check_state == 'done' %}<li data-host-step-state="done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('check', 14) }} {{ s.step }} <span class="muted">· checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
-    {%- elif s.check_state == 'not_done' %}<li data-host-step-state="not_done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('warn', 14) }} {{ s.step }} <span class="muted">· not done yet, checked: {{ s.check_detail }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
-    {%- else %}<li data-key="hs-{{ s.sha }}-{{ loop.index0 }}"><label><input type="checkbox" name="host_step" value="{{ s.sha }}" data-host-step="{{ s.sha }}"{% if s.sha in (host_steps_ticked or ()) %} checked{% endif %}> Done: {{ s.step }} <span class="muted mono">({{ s.sha[:10] }})</span></label>{% if s.check_state == 'unknown' %} <span class="muted">· the check could not answer: {{ s.check_detail }}</span>{% endif %}</li>
+    {%- if s.check_state == 'done' %}<li data-host-step-state="done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('check', 14) }} {{ s.step }} <span class="muted">· checked: {{ s.check_detail | times }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
+    {%- elif s.check_state == 'not_done' %}<li data-host-step-state="not_done" data-key="hs-{{ s.sha }}-{{ loop.index0 }}">{{ icon('warn', 14) }} {{ s.step }} <span class="muted">· not done yet, checked: {{ s.check_detail | times }} <span class="mono">({{ s.sha[:10] }})</span></span></li>
+    {%- else %}<li data-key="hs-{{ s.sha }}-{{ loop.index0 }}"><label><input type="checkbox" name="host_step" value="{{ s.sha }}" data-host-step="{{ s.sha }}"{% if s.sha in (host_steps_ticked or ()) %} checked{% endif %}> Done: {{ s.step }} <span class="muted mono">({{ s.sha[:10] }})</span></label>{% if s.check_state == 'unknown' %} <span class="muted">· the check could not answer: {{ s.check_detail | times }}</span>{% endif %}</li>
     {%- endif %}
     {%- endfor %}
   </ul>
@@ -80,7 +80,7 @@
        data-health-url="{{ url_for('health.health') }}" data-timeout="{{ updater_timeout_s }}"
        data-waiting="{{ 'yes' if p.waiting.target else 'no' }}"{% if p.following %} data-follow-id="{{ p.following }}"{% endif %}
        data-waiting-words="{% if p.waiting.target %}Waiting for CI: the update to {{ p.waiting.target[:10] }} starts when CI passes (asked by {{ p.waiting.requested_by | people }}, {{ p.waiting.requested_at }}).{% endif %}"
-       data-refusal="{{ refusal }}"{% if refusal %} data-update-hold="result"{% elif p.following %} data-update-hold="yes"{% endif %}>
+       data-refusal="{{ refusal | times_text }}"{% if refusal %} data-update-hold="result"{% elif p.following %} data-update-hold="yes"{% endif %}>
     <p>{{ confirm.statement }}</p>
     {%- if p.wait_ended %}
     <div class="notice notice-warn" id="update-wait-ended">{{ icon('warn') }}<p>The wait for CI ended {{ stamp(p.wait_ended.ended_at) }}: {{ p.wait_ended.words }}.</p></div>
@@ -120,7 +120,7 @@
   {#- Closed: "Not now" above says each check that holds it back, once; here is the evidence. -#}
   {% call doc_section('update-checks', 'Checks', (p.gates | length - failing | length) ~ ' of ' ~ (p.gates | length) ~ ' pass', ('ready' if not failing else (failing | length) ~ ' to look at'), ('ok' if not failing else 'warn')) %}
   <ul class="gate-list" id="update-gates">
-    {%- for g in p.gates %}<li class="gate-{{ g.state }}">{{ icon('check' if g.state == 'pass' else 'warn', 14) }} <strong>{{ g.name }}</strong><span class="muted"> · {{ g.detail }}</span></li>{% endfor %}
+    {%- for g in p.gates %}<li class="gate-{{ g.state }}">{{ icon('check' if g.state == 'pass' else 'warn', 14) }} <strong>{{ g.name }}</strong><span class="muted"> · {{ g.detail | times }}</span></li>{% endfor %}
   </ul>
   {% endcall %}
   {%- if f.commits %}
@@ -166,7 +166,7 @@
   <div id="update-owed">
   <h3 class="sub-head">Still to do on the host</h3>
   <ul class="plain-list" id="update-owed-steps">
-    {%- for s in owed.steps %}<li data-step-id="{{ s.id }}" data-key="ow-{{ s.id }}">{{ s.step }} <span class="muted">· {% if s.check_state == 'not_checkable' %}nothing can check it: say when it is done{% else %}checked: {{ s.check_detail }}{% endif %} <span class="mono">({% for x in s.shas or [s.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span>
+    {%- for s in owed.steps %}<li data-step-id="{{ s.id }}" data-key="ow-{{ s.id }}">{{ s.step }} <span class="muted">· {% if s.check_state == 'not_checkable' %}nothing can check it: say when it is done{% else %}checked: {{ s.check_detail | times }}{% endif %} <span class="mono">({% for x in s.shas or [s.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span>
       {%- if s.check_state == 'not_checkable' %}
       {#- The one confirm pattern (C850): htmx posts the step, busy on itself; the answer is this
           panel drawn again, the step moved under "Host steps said done", or the refusal below.
@@ -210,7 +210,7 @@
   {#- C795: the steps the tool's own check reads done, with what it read. -#}
   {%- if n_checked %}
   <ul class="plain-list update-settled" id="update-checked-done">
-    {%- for d in owed.checked_done %}<li data-step-id="{{ d.id }}" data-check="{{ d.check }}">{{ badge('checked done', 'ok') }} {{ d.step }} <span class="muted">· [{{ d.check }}] checked: {{ d.check_detail }} <span class="mono">({% for x in d.shas or [d.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span></li>{% endfor %}
+    {%- for d in owed.checked_done %}<li data-step-id="{{ d.id }}" data-check="{{ d.check }}">{{ badge('checked done', 'ok') }} {{ d.step }} <span class="muted">· [{{ d.check }}] checked: {{ d.check_detail | times }} <span class="mono">({% for x in d.shas or [d.sha] %}{{ x[:10] }}{{ ", " if not loop.last }}{% endfor %})</span></span></li>{% endfor %}
   </ul>
   {%- endif %}
 </section>
@@ -219,7 +219,7 @@
     asked for until Check again (the step may no longer be on the list above, so it is said
     here). -#}
 {%- if step_refusal %}
-<div class="notice notice-danger" id="update-step-refused" role="alert" data-update-hold="result">{{ icon('warn') }}<p>{% if step_refusal.decline %}Not declined{% else %}Not recorded as done{% endif %} ("{{ step_refusal.step }}"): {{ step_refusal.error }}</p></div>
+<div class="notice notice-danger" id="update-step-refused" role="alert" data-update-hold="result">{{ icon('warn') }}<p>{% if step_refusal.decline %}Not declined{% else %}Not recorded as done{% endif %} ("{{ step_refusal.step }}"): {{ step_refusal.error | times }}</p></div>
 {%- endif %}
 {%- if owed and not owed.ok %}
 <div class="notice notice-warn" id="update-owed-unread">{{ icon('warn') }}<p>Whether a release that runs now still owes a host step could not be read: {{ owed.error }}. This is not the same as none being owed.</p></div>

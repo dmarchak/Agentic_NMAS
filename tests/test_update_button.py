@@ -1019,6 +1019,28 @@ class TestALaptopKit:
                     "a laptop kit updates by `kit repin <sha>`") in body, when
         assert sorted(p.name for p in tmp_path.iterdir()) == []
 
+    def test_a_refusal_s_instant_is_said_in_the_viewer_s_zone(self, monkeypatch):
+        """C3290: a refusal's words carry instants (a held device's "since <iso>"); the panel's
+        script draws the refusal as text, so the route says each one in the viewer's zone
+        (`times_text`), never the raw instant or a written UTC."""
+        import html as _h
+
+        import app as A
+        from modules import update_op
+        from routes.v2 import times_text
+        reason = "the restart would end it half-applied: r1 (restore by p since " \
+                 "2026-10-15T04:02:00Z, list Lab)"
+        monkeypatch.setattr(update_op, "request",
+                            lambda *a, **k: {"ok": False, "reason": reason})
+        client = A.app.test_client()
+        r = client.post("/update/apply", data={"hash": "0" * 16, "when": ""})
+        body = _h.unescape(r.get_data(as_text=True))
+        assert r.status_code == 409, body[:600]
+        with A.app.test_request_context("/update/apply"):
+            said = times_text("Not requested: " + reason)
+        assert "2026-10-15T04:02:00Z" not in said, said
+        assert f'data-refusal="{said}"' in body, body[body.find("data-refusal"):][:300]
+
 
 class TestThePreview:
     def test_all_gates_pass_and_the_hash_is_stable(self):

@@ -105,7 +105,7 @@ def check_device_label(root: str = ROOT, since=None) -> dict:
         return {"state": "not_done", "detail": "Loki holds no line with a device label in the "
                                                "last 30 days (or could not say)"}
     return {"state": "done", "detail": "Loki's first line with a device label arrived "
-            + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(since))}
+            + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since))}
 
 
 def check_updater(root: str = ROOT) -> dict:
@@ -287,7 +287,7 @@ def _labelled(found: dict, what: str, missing: str) -> dict:
     if found["state"] == "none":
         return {"state": "not_done", "detail": missing}
     return {"state": "done", "detail": f"Loki's first {what} arrived "
-            + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(found["at"]))}
+            + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(found["at"]))}
 
 
 #: IBN decision 7's host step (scripts/host-steps/ibn7-severity-trap-label.sh): the labels Alloy

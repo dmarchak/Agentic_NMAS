@@ -115,6 +115,12 @@ class TestTheUpdateWaitsForOperations:
             assert gate["state"] == "fail" and not p["selectable"]
             assert "r1 (restore by a@example.invalid" in gate["detail"]
             assert "half-applied" in gate["detail"]
+            # Since when, as the hold's own instant, for the Update panel's clock (C3290).
+            import time
+            started = next(h["started"] for h in ops.held_anywhere() if h["device"] == "r1")
+            since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started))
+            assert f"a@example.invalid since {since}, list {LIST})" in gate["detail"], gate
+            assert " UTC" not in gate["detail"]
             refused = update_op.request(p["hash"], [], "person@example.invalid",
                                         **{k: v for k, v in _plan_kw().items()
                                            if k != "operations"})

@@ -161,7 +161,7 @@ class TestUpdatesAfterStepChecks:
                           (host_steps.check_trap_label, '{job="snmptrapd", trap_oid=~".+"}')):
             seen = []
             done = fn(ask=_loki([2_000_000_000 * 10**9], seen))
-            assert done["state"] == "done" and "2033-05-18 03:33 UTC" in done["detail"]
+            assert done["state"] == "done" and "arrived 2033-05-18T03:33:20Z" in done["detail"]
             assert seen == [query]
 
     def test_none_is_not_done_and_a_failed_ask_is_unknown(self):

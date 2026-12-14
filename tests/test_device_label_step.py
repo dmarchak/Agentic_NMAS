@@ -128,7 +128,7 @@ def test_the_host_step_s_check_reads_the_measurement():
 
     assert "device-label" in host_steps.CHECKS
     done = host_steps.check_device_label(since=2_000_000_000.0)
-    assert done["state"] == "done" and "2033-05-18 03:33 UTC" in done["detail"]
+    assert done["state"] == "done" and "arrived 2033-05-18T03:33:20Z" in done["detail"]
     assert host_steps.check({"check": "device-label"})["state"] in ("unknown", "not_done")
 
 
