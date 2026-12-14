@@ -31,9 +31,9 @@ ROOT = Path(__file__).resolve().parents[1]
 V2 = ROOT / "templates" / "v2"
 
 #: Where an element the browser writes in the viewer's zone is built: `clock` and
-#: `clock_option` (every screen), and History › Query's answer (`when`, its spans and its
-#: column heads' zone, static/js/nmas_logq.js), all the viewer's zone with UTC on hover.
-BROWSER_WRITTEN = {"data-clock": {"_macros.html"}, "data-lq-when": {"_history_ask_parts.html"}}
+#: `clock_option` (every screen, History › Query's answers included since C3291), the viewer's
+#: zone with UTC on hover.
+BROWSER_WRITTEN = {"data-clock": {"_macros.html"}}
 
 CLOCK_SLICES = {(11, 16), (11, 19), (5, 10)}
 
@@ -154,6 +154,8 @@ class TestTheScanFindsWhatItRefuses:
         ("<p>since {{ b.started }} UTC by</p>", 1),
         ("<td>{{ l.at_iso[5:10] }}</td>", 1),
         ('<time datetime="{{ x }}" title="{{ x }}">{{ x[11:16] }} UTC</time>', 2),
+        # History › Query's old `when` (C3291): a time drawn in UTC for a script to rewrite.
+        ('<time datetime="{{ w.iso }}" data-lq-when="dt">{{ w.words }} UTC</time>', 1),
     ])
     def test_a_bare_utc_time_is_found(self, src, found):
         assert len(bare_utc_times(src)) == found, bare_utc_times(src)
@@ -163,7 +165,6 @@ class TestTheScanFindsWhatItRefuses:
         "<p>{{ clock(r.at) }}, summed by UTC day</p>",
         "<p>from {{ x.first_day }} to {{ x.last_day }} (UTC).</p>",
         '<time class="clock" datetime="{{ w.iso }}" data-clock>{{ w.iso[11:16] }} UTC</time>',
-        '<time datetime="{{ w.iso }}" data-lq-when="dt">{{ w.words }}{% if 1 %} UTC{% endif %}</time>',
         "{#- {{ r.at[11:16] }} UTC -#}<p>{{ sha[:10] }}</p>",
         "<!-- {{ r.at[11:16] }} UTC -->",
         '<input placeholder="2026-11-20 18:00 UTC">',
@@ -189,8 +190,8 @@ class TestEveryTemplate:
                           + "\n".join(f"{f}:{n}: {w}" for f, g in bare.items() for n, w in g))
 
     def test_the_browser_written_time_is_built_in_its_one_place(self):
-        """A template writes ``data-clock`` (or History › Query's ``data-lq-when``) only in
-        the macro that owns it: every other template calls `clock`."""
+        """A template writes ``data-clock`` only in the macro that owns it: every other
+        template calls `clock`."""
         stray = []
         for p in templates():
             src = p.read_text()
@@ -229,7 +230,8 @@ class TestTheServersWords:
 
     @pytest.mark.parametrize("mode, words", [
         ("", "19:41 UTC"), ("seconds", "19:41:07 UTC"), ("date", "Nov 8 19:41 UTC"),
-        ("date-seconds", "Nov 8 19:41:07 UTC"), ("day", "Nov 8 2026")])
+        ("date-seconds", "Nov 8 19:41:07 UTC"), ("date-year", "Nov 8 2026 19:41 UTC"),
+        ("day", "Nov 8 2026")])
     def test_each_mode(self, mode, words):
         from routes.v2 import clock_words
         with zone("UTC"):

@@ -31,9 +31,6 @@ from tests.utc_drawn import scan
 #: done here. ONLY SHRINKS: a template fixed leaves the list (`test_each_known_gap_is_still_one`
 #: says when), and a new one is never added to get a change through.
 KNOWN_GAPS = {
-    # History › Query's answers write their own times in the browser over UTC words.
-    "v2/history_ask_logs.html": "C3291: History › Query's own way of drawing a time",
-    "v2/_history_ask_logs.html": "C3291: History › Query's own way of drawing a time",
     # The manual quotes screens' words, and the screens it quotes that the walk does not reach
     # still write UTC words (C3290's remainder): its examples change with them.
     "v2/help.html": "C3290: the manual quotes screens whose words are still in UTC",

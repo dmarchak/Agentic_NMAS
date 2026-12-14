@@ -481,10 +481,11 @@ answer's title spans the whole windows inside the range, and a window that cross
 names both dates. Hovering the chart names the window under the pointer.
 
 **One time zone per view.** Every time in an answer (its title, when it was read, the legend's
-windows, the Lines view's times, whose column head names the zone) and the builder's read
-times are in your browser's time zone, named after each time; hover a time for the same
-instant in UTC, and the chart's hover gives both. The chart's axis is in the same zone.
-This view still draws its times in your browser's zone, not the one kept for you, a known gap. **From… to…** is typed in UTC, your local time shown beside each. These are reads:
+windows, the Lines view's times) and the builder's read times are in the time zone kept for
+you, as on every screen, the zone named beside the first; hover a time for the same instant
+in UTC. A span names both dates, and a read that may be a year old keeps its year. The
+chart's axis and hover are in your browser's zone, which is the same zone unless you chose
+another in Settings (a known gap). **From… to…** is typed in UTC, your local time shown beside each. These are reads:
 nothing is written, and nothing reaches a device. **Edit as code** from Counts over time opens
 Code mode with the count query, drawn there on the same chart.
 

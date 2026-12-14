@@ -13,24 +13,14 @@
       local time beside, the fit line, the limits the caller draws, Apply and Cancel);
     - actions: Ask (busy on itself), Save this view…, Copy the link, and the (i);
     - state: one of the answer's states (refused, the store not answering, nothing in range);
-    - when and zone: a time in the viewer's zone, UTC on hover;
+    - (every time the answers draw is `_macros.clock`'s, as on every screen: the viewer's kept
+      zone, named once, UTC on hover; C3291);
     - left: the mark on a builder Ask in words did not fill (the operator's walk of
       2026-10-26: Ask answered the previous question), with the one click that keeps its
       choices as they are;
     - unseen: a chosen value the range's lists no longer hold, kept and marked;
     - clashes: filters no line can match together, each with the one click that drops the
       leftover. -#}
-
-{#- when: an instant, or the span *ts* to *to*, written in UTC and named so, which
-    static/js/nmas_logq.js writes again in the viewer's zone, named, the UTC on hover (one zone
-    per view, the operator, 2026-10-26); *bare* leaves the zone's name to a column's head
-    (`zone()`). -#}
-{%- macro when(ts, fmt='dt', to=none, bare=false) -%}
-{%- set w = ts | utc_when(fmt, to) -%}
-<time datetime="{{ w.iso }}"{% if to is not none %} data-lq-to="{{ w.to_iso }}"{% endif %} data-lq-when="{{ 'span' if to is not none else fmt }}"{% if bare %} data-lq-bare{% endif %}>{{ w.words }}{% if not bare %} UTC{% endif %}</time>
-{%- endmacro %}
-
-{%- macro zone() -%}<span class="lq-zone" data-lq-zone>UTC</span>{%- endmacro %}
 
 {%- macro unseen() -%}<span class="lq-unseen">not seen in this range</span>{%- endmacro %}
 

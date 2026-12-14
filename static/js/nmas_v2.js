@@ -1752,13 +1752,15 @@
      every time in the viewer's kept zone (`_macros.clock`, routes/v2.clock_words), so this
      script writes none, but on a viewer's first visit (`firstVisitZone`). Its forms, the
      server's: data-clock '' "19:00", "seconds" "19:00:12", "date" "Oct 31 19:00",
-     "date-seconds" "Oct 31 19:00:12", "day" "Oct 31 2026". */
+     "date-seconds" "Oct 31 19:00:12", "date-year" "Oct 31 2026 19:00", "day" "Oct 31 2026". */
   function clockWords(t, mode) {
     var opts = mode === 'day' ? {year: 'numeric'} : {hour: '2-digit', minute: '2-digit', hour12: false};
-    if (mode === 'date' || mode === 'date-seconds' || mode === 'day') { opts.month = 'short'; opts.day = 'numeric'; }
+    if (mode === 'date' || mode === 'date-seconds' || mode === 'date-year' || mode === 'day') { opts.month = 'short'; opts.day = 'numeric'; }
+    if (mode === 'date-year') { opts.year = 'numeric'; }
     if (mode === 'seconds' || mode === 'date-seconds') { opts.second = '2-digit'; }
     try {
-      return new Intl.DateTimeFormat('en-US', opts).format(new Date(t)).replace(',', '');
+      // en-US writes "Oct 31, 2026, 19:00": every comma out, as the server writes it.
+      return new Intl.DateTimeFormat('en-US', opts).format(new Date(t)).replace(/,/g, '');
     } catch (e) {
       return null;
     }

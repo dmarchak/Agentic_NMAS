@@ -410,7 +410,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_history_ask_logs.py::TestDiscovered::test_the_page_says_how_each_is_matched",
     "tests/test_history_ask_logs.py::TestFiltersThatCannotMatchTogether::test_the_page_warns_with_the_one_click_that_drops_the_leftover",
     "tests/test_history_ask_logs.py::TestLokisOwnWords::test_the_page_says_lokis_reason_masked",
-    "tests/test_history_ask_logs.py::TestOneZonePerView::test_every_time_in_an_answer_is_one_the_script_writes_in_the_viewer_s_zone",
     "tests/test_history_ask_logs.py::TestScopeFirst::test_a_kind_and_a_device_the_range_does_not_hold_are_kept_and_marked",
     "tests/test_history_ask_logs.py::TestScopeFirst::test_the_rows_run_range_kind_devices_then_the_choices",
     "tests/test_history_ask_logs.py::TestTheAnswer::test_a_secret_in_a_line_is_masked",

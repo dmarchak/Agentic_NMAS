@@ -7,8 +7,6 @@
  *  - on a click on the counts chart, names the window and the series under the pointer and
  *    offers that window's lines (`data-lq-pick`, each series' `href` from the server), the
  *    window the one the count is drawn over (its close a step after the time the chart holds);
- *  - writes each answer's times in the viewer's zone, named, with UTC on hover
- *    (`time[data-lq-when]`, `data-lq-zone`; one zone per view, the operator, 2026-10-26);
  *  - fills Ask in words' timezone inputs (`data-lq-tz`: the browser's IANA name, and its
  *    offset east of UTC in minutes as the fallback), drawn and refilled with the region and
  *    again as the form is sent, so the server can say whose midnight "today" began at (C1724;
@@ -94,40 +92,6 @@
       ' · ' + n + ' line' + (n === 1 ? '' : 's') + ' in this window';
   }
 
-  /* PURE (one zone per view, the operator, 2026-10-26): a `<time data-lq-when>`'s words in the
-     zone *offOf* and *zoneOf* give: *fmt* 'dt', 't', 'dts' or 'dty' for the instant *a*, 'span' for
-     *a* to *b*; the zone's name after it unless *bare* (a column whose head names it). */
-  function timeText(fmt, a, b, offOf, zoneOf, bare) {
-    var P = panels();
-    var text = fmt === 'span' ? P.spanWords(a, b, offOf(a), offOf(b)) : P.whenWords(a, offOf(a), fmt);
-    return bare ? text : text + ' ' + zoneOf(fmt === 'span' ? b : a);
-  }
-
-  /* Every time the server wrote in UTC, written again in the viewer's zone, the server's UTC
-     words kept on hover; and every `data-lq-zone` names the viewer's zone. The server's words
-     stay where this cannot run. */
-  function times(scope) {
-    var P = panels();
-    if (!P || !P.whenWords) return;
-    var list = (scope || root.document).querySelectorAll('time[data-lq-when]');
-    for (var i = 0; i < list.length; i++) {
-      var node = list[i];
-      if (!node.getAttribute('data-lq-utc')) node.setAttribute('data-lq-utc', node.textContent);
-      var a = Date.parse(node.getAttribute('datetime')) / 1000;
-      var b = node.getAttribute('data-lq-to') ? Date.parse(node.getAttribute('data-lq-to')) / 1000 : a;
-      if (a !== a || b !== b) continue;
-      node.textContent = timeText(node.getAttribute('data-lq-when'), a, b, P.viewerOffset,
-                                  P.viewerZone, node.hasAttribute('data-lq-bare'));
-      node.title = node.getAttribute('data-lq-utc');
-    }
-    var zs = (scope || root.document).querySelectorAll('[data-lq-zone]');
-    var now = Date.now() / 1000;
-    for (var j = 0; j < zs.length; j++) {
-      zs[j].textContent = P.viewerZone(now);
-      zs[j].title = 'Your browser’s time zone; hover a time for UTC';
-    }
-  }
-
   function zones(scope) {
     var list = (scope || root.document).querySelectorAll('[data-lq-tz]');
     var intl = root.Intl && root.Intl.DateTimeFormat ? function () { return root.Intl.DateTimeFormat(); } : null;
@@ -178,8 +142,8 @@
   }
 
   if (root.document && root.document.addEventListener) {
-    root.document.addEventListener('DOMContentLoaded', function () { refresh(); zones(); times(); });
-    root.document.addEventListener('htmx:afterSettle', function (e) { refresh(e.target); zones(e.target); times(e.target); });
+    root.document.addEventListener('DOMContentLoaded', function () { refresh(); zones(); });
+    root.document.addEventListener('htmx:afterSettle', function (e) { refresh(e.target); zones(e.target); });
     /* Capture: before htmx reads the form's values on its own submit handler. */
     root.document.addEventListener('submit', function (e) {
       if (e.target && e.target.querySelector && e.target.querySelector('[data-lq-tz]')) zones(e.target);
@@ -210,5 +174,5 @@
 
   root.NMAS_LOGQ = {parseUtc: parseUtc, localWords: localWords, windowOf: windowOf,
                     pickHref: pickHref, nearest: nearest, stamp: stamp, tzValue: tzValue,
-                    timeText: timeText, pickWords: pickWords};
+                    pickWords: pickWords};
 })(typeof window !== 'undefined' ? window : this);

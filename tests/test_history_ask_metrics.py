@@ -31,6 +31,7 @@ import pytest
 
 from modules import history_promq as P
 from tests.test_history_ask_logs import FakeLoki, go_unquote, tokens
+from tests.test_local_times import zone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROM = os.path.join(ROOT, "tests", "fixtures", "prometheus")
@@ -525,7 +526,8 @@ def _si(v, suffix):
 
 class TestTheAnswer:
     def test_the_board_s_question_now_highest_and_lowest_from_the_capture(self, web):
-        html = _page(web, ask="1", **BOARD)
+        with zone("UTC"):
+            html = _page(web, ask="1", **BOARD)
         asked = _ranges(web)
         assert len(asked) == 1 and asked[0]["query"] == ROLE["query"]
         assert asked[0]["step"] == "300" and int(asked[0]["start"]) == ROLE["start"]
@@ -536,12 +538,12 @@ class TestTheAnswer:
                               html, re.S).group(1)
             for v in (vals[-1], max(vals), min(vals)):
                 assert _si(v, "b/s") in cells, (role, _si(v, "b/s"), cells)
-        # Each time is written in UTC and named so, for the script to write again in the
-        # viewer's zone (one zone per view, the operator, 2026-10-26); the title's UTC words
-        # are its hover.
-        assert "2 series · answered in" in html and "Now (06:00 UTC)" in _text(html)
-        assert "Bytes in per role, in bits per second, 12 Oct 06:00 to 15 Oct 06:00 UTC" in \
-            _text(html)
+        # Each time is the one clock's (C3291): drawn by the server in the viewer's zone (here
+        # UTC), the zone named once, UTC on hover; the title's UTC words are its hover.
+        assert "2 series · answered in" in html
+        assert re.search(r"Now \(06:00( UTC)?\)", _text(html)), "the series' last instant"
+        assert re.search(r"Bytes in per role, in bits per second, Oct 12 06:00( UTC)? to "
+                         r"Oct 15 06:00", _text(html)), "the answer's span"
         assert 'title="Bytes in per role, in bits per second, 12 Oct 06:00 to 15 Oct 06:00 UTC"' \
             in html
 
@@ -677,9 +679,11 @@ class TestTheAnswer:
 
     def test_no_samples_is_said_against_what_prometheus_keeps(self, web):
         web.prom.empty = True
-        html = _page(web, ask="1", **dict(BOARD, **{"from": "2026-06-01 06:00",
-                                                     "to": "2026-07-01 06:00"}))
-        assert "No samples between 1 Jun 2026 06:00 UTC and 1 Jul 2026 06:00 UTC" in _text(html)
+        with zone("UTC"):
+            html = _page(web, ask="1", **dict(BOARD, **{"from": "2026-06-01 06:00",
+                                                         "to": "2026-07-01 06:00"}))
+        assert re.search(r"No samples between Jun 1 2026 06:00( UTC)? and Jul 1 2026 06:00\b",
+                         _text(html)), "the range's ends, each with its year (C3291)"
         assert "Prometheus holds ifHCInOctets from 17 Jul 2026" in html and "(90 days)" in html
         assert "This is not the same as a zero." in html and "Start the range at 17 Jul" in html
 

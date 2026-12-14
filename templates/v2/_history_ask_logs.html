@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, icon, info, how, stamp -%}
+{%- from "v2/_macros.html" import integrations_link, clock, icon, info, how, stamp -%}
 {%- import "v2/_history_ask_parts.html" as part with context -%}
 {#- History › Query › Ask your own, the logs builder (board F3, QueryBuilderLogs3 and its phone
     board, approved 2026-10-15; compared in docs/fidelity/history-ask-logs.md). One region,
@@ -38,7 +38,7 @@
 {%- if d.state == 'not_configured' %}
 <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ d.error | capital }}: there are no logs to ask here (its Loki card, on {{ integrations_link(q.list) }}).</p></div>
 {%- elif d.state == 'error' %}
-{%- call part.state('danger', 'Loki not answering') %}<p><strong>Couldn't load: {{ d.error }}</strong>, asked {{ part.when(q.now, 't') }}. The choices below are the address's; Loki's jobs, devices and labels could not be read.</p><div>{{ go(dict(change), 'Ask again', 'btn btn-small') }}</div>{% endcall %}
+{%- call part.state('danger', 'Loki not answering') %}<p><strong>Couldn't load: {{ d.error }}</strong>, asked {{ clock(q.now) }}. The choices below are the address's; Loki's jobs, devices and labels could not be read.</p><div>{{ go(dict(change), 'Ask again', 'btn btn-small') }}</div>{% endcall %}
 {%- elif d.state == 'reading' %}
 {#- C3166: the choices come from the loki-labels reader; before its first value lands this
     notice redraws the region when the reader announces. -#}
@@ -60,7 +60,7 @@
   <div class="lq-row"><span class="lq-lab">Range</span><div class="lq-col">
     {%- set fit %}<p class="lq-ok{{ ' lq-over' if q.fit.words != 'within every limit below' }}">{{ q.range_words }}{% if s.show == 'counts' %} · every {{ q.windows[s.every][0] }} · {{ '{:,}'.format(q.fit.windows) }} windows{% endif %} · {{ q.fit.words }}</p>{% endset %}
     {%- call part.range_chips(q, here, region, s, rng, change, hidden(('range', 'within', 'from', 'to')), fit) %}
-            <h4>Limits{% if lim.read_at and not lim.error %} <span class="faint">(Loki's read {{ part.when(lim.read_at, 'dty') }})</span>{% endif %}</h4>
+            <h4>Limits{% if lim.read_at and not lim.error %} <span class="faint">(Loki's read {{ clock(lim.read_at, 'date-year') }})</span>{% endif %}</h4>
             <table class="lq-lim">
               <tr><th scope="row">Loki</th><td>{% if lim.error %}its bounds could not be read ({{ lim.error }}); it refuses what passes them, and the refusal is drawn{% else %}one ask spans at most {{ lim.max_query_length.text if lim.max_query_length else '(not stated)' }} (<span class="mono">max_query_length</span>); lines kept {{ lim.retention_period.text if lim.retention_period else '(not stated)' }} (<span class="mono">retention_period</span>), read from Loki's /config{% endif %}</td></tr>
               <tr><th scope="row">Mercury</th><td>{{ q.page }} lines a page; at most {{ '{:,}'.format(q.max_windows) }} windows a series; the {{ q.max_series }} series with the most lines drawn</td></tr>
@@ -74,7 +74,7 @@
       {%- if lim.query_timeout %} · {{ lim.query_timeout.words }} an ask (Loki's <span class="mono">query_timeout</span>){% endif %}
       {%- if lim.max_entries_limit_per_query %} · at most {{ '{:,}'.format(lim.max_entries_limit_per_query.n) }} lines (<span class="mono">max_entries_limit_per_query</span>){% endif %}
       {%- if lim.max_query_series %} and {{ lim.max_query_series.n }} series (<span class="mono">max_query_series</span>) an ask{% endif %}
-      {%- if lim.retention_period %} · lines kept {{ lim.retention_period.words }} (Loki's <span class="mono">retention_period {{ lim.retention_period.text }}</span>){% endif %}. Loki's values read from its /config {{ part.when(lim.read_at, 'dty') }}. Lines are masked; revealing one is recorded.
+      {%- if lim.retention_period %} · lines kept {{ lim.retention_period.words }} (Loki's <span class="mono">retention_period {{ lim.retention_period.text }}</span>){% endif %}. Loki's values read from its /config {{ clock(lim.read_at, 'date-year') }}. Lines are masked; revealing one is recorded.
       {%- endif %}</p>
   </div></div>
 
@@ -85,7 +85,7 @@
       {{- go(dict(change, job=[], hl='job'), 'every job', 'seg-btn' ~ (' on' if not s.job), not s.job) }}
     </div>
     {%- if q.unseen.job %}<span class="lq-hint">{{ part.unseen() }}: {{ q.unseen.job | join(', ') }}, chosen and kept; Loki holds no line of {{ 'it' if q.unseen.job | length == 1 else 'them' }} over {{ rng.words }}.</span>{% endif %}
-    <span class="lq-hint">{% if d.state == 'ok' %}The values Loki's <span class="mono">job</span> label holds over {{ rng.words }}, read {{ part.when(d.read_at, 't') }}: {{ d['values']['job'] | length }}. Choose one or more, or every job.{% else %}Loki's jobs could not be read, so none is offered.{% endif %}</span>
+    <span class="lq-hint">{% if d.state == 'ok' %}The values Loki's <span class="mono">job</span> label holds over {{ rng.words }}, read {{ clock(d.read_at) }}: {{ d['values']['job'] | length }}. Choose one or more, or every job.{% else %}Loki's jobs could not be read, so none is offered.{% endif %}</span>
   </div></div>
 
   <div class="lq-row"><span class="lq-lab">Devices</span><div class="lq-col">
@@ -106,7 +106,7 @@
       {%- for role, n in q.roles if role != s.role %}{{ go(dict(change, role=role, hl='dev'), 'by role: ' ~ role, 'lq-chip') }}{% endfor %}
       {{- go(dict(change, dev=[], role='', hl='dev'), 'all ' ~ d['values']['device'] | length, 'lq-chip' ~ (' on' if not q.devices), not q.devices) }}
     </div>
-    <span class="lq-hint">{% if 'device' in d.labels %}The devices Loki holds lines from over {{ rng.words }}{% if s.job %}, of {{ 'the kind' if s.job | length == 1 else 'the kinds' }} chosen{% endif %}. {% endif %}{% if 'device' not in d.labels %}Loki holds no <span class="mono">device</span> label over {{ rng.words }}: a device chosen is matched by its own name in the line.{% elif b.modes.dev == 'line' %}The <span class="mono">device</span> label's first line is {% if d.since.device %}{{ part.when(d.since.device, 'dty') }}{% else %}not known{% endif %}, after this range starts: a device chosen is matched by its own name before the line's timestamp, which reads older lines too.{% else %}By the <span class="mono">device</span> label Loki holds (its first line {{ part.when(d.since.device, 'dty') }}), never by a pattern over the line.{% endif %}</span>
+    <span class="lq-hint">{% if 'device' in d.labels %}The devices Loki holds lines from over {{ rng.words }}{% if s.job %}, of {{ 'the kind' if s.job | length == 1 else 'the kinds' }} chosen{% endif %}. {% endif %}{% if 'device' not in d.labels %}Loki holds no <span class="mono">device</span> label over {{ rng.words }}: a device chosen is matched by its own name in the line.{% elif b.modes.dev == 'line' %}The <span class="mono">device</span> label's first line is {% if d.since.device %}{{ clock(d.since.device, 'date-year') }}{% else %}not known{% endif %}, after this range starts: a device chosen is matched by its own name before the line's timestamp, which reads older lines too.{% else %}By the <span class="mono">device</span> label Loki holds (its first line {{ clock(d.since.device, 'date-year') }}), never by a pattern over the line.{% endif %}</span>
   </div></div>
 
   <div class="lq-row"><label class="lq-lab" for="lq-sev">Severity</label><div class="lq-line">
@@ -115,7 +115,7 @@
       <option value=""{% if not s.sev %} selected{% endif %}>any severity</option>
       {%- for n in range(8) %}<option value="{{ n }}"{% if s.sev == n | string %} selected{% endif %}>{{ n }} {{ q.severities[n] }}</option>{% endfor %}
     </select>
-    {%- if s.sev %}<span class="lq-hint">{% if b.modes.sev == 'label' %}By Loki's <span class="mono">severity</span> label (its first line {{ part.when(d.since.severity, 'dty') }}); a line with none, a trap, is left out.{% else %}By the digit in each line's mnemonic{% if d.since.severity %}: the <span class="mono">severity</span> label's first line is {{ part.when(d.since.severity, 'dty') }}, after this range starts{% elif 'severity' not in d.labels %}: Loki holds no <span class="mono">severity</span> label here{% endif %}.{% endif %}</span>{% endif %}
+    {%- if s.sev %}<span class="lq-hint">{% if b.modes.sev == 'label' %}By Loki's <span class="mono">severity</span> label (its first line {{ clock(d.since.severity, 'date-year') }}); a line with none, a trap, is left out.{% else %}By the digit in each line's mnemonic{% if d.since.severity %}: the <span class="mono">severity</span> label's first line is {{ clock(d.since.severity, 'date-year') }}, after this range starts{% elif 'severity' not in d.labels %}: Loki holds no <span class="mono">severity</span> label here{% endif %}.{% endif %}</span>{% endif %}
   </div></div>
 
   <div class="lq-row"><span class="lq-lab">Mnemonic</span><div class="lq-col">
@@ -184,7 +184,7 @@
 {% endcall %}
 {%- elif a.state == 'error' %}
 {%- call part.state('danger', 'Loki not answering') %}
-  <p><strong>Couldn't load: {{ a.error }}</strong>, asked {{ part.when(a.asked_at, 't') }}. Nothing is drawn from an earlier answer.</p>
+  <p><strong>Couldn't load: {{ a.error }}</strong>, asked {{ clock(a.asked_at) }}. Nothing is drawn from an earlier answer.</p>
   <p class="muted">{% if a.last_good %}Its last good read (the live tail's, every 5 s) was {{ stamp(a.last_good) }}.{% else %}The live tail has no good read of it either.{% endif %} If Loki stays down, Needs attention carries it as a row (its probe runs every 60 s).</p>
   <div>{{ go({'ask': '1'}, 'Ask again', 'btn btn-small') }}</div>
 {% endcall %}
@@ -198,24 +198,24 @@
 {% endcall %}
 {%- elif s.show == 'counts' %}
 <section class="card lq-card" aria-label="The answer, counts over time">
-  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ part.when(q.answer_span[0], 'dt', q.answer_span[1]) }}</strong><span class="faint">{{ a.series_total }} series · answered in {{ a.took_ms }} ms · read {{ part.when(a.read_at, 't') }}</span></div>
+  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ clock(q.answer_span[0], 'date') }} to {{ clock(q.answer_span[1], 'date') }}</strong><span class="faint">{{ a.series_total }} series · answered in {{ a.took_ms }} ms · read {{ clock(a.read_at) }}</span></div>
   <section class="panel lq-panel" data-panel-json='{{ a.payload | tojson }}' data-panel-h="9" data-lq-pick aria-label="{{ a.series_total }} series of lines per {{ a.window_words }}">
     <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
   </section>
   <p class="lq-pick" aria-live="polite" hidden></p>
   <div class="table-wrap"><table class="table lq-legend" aria-label="The series">
     <thead><tr><th scope="col">Series</th><th scope="col" class="num">Lines in range</th><th scope="col" class="num">Most in a window</th><th scope="col">Last window with a line</th></tr></thead>
-    <tbody>{% for sr in a.series %}<tr><td><span class="swatch s{{ loop.index0 % 6 }}" aria-hidden="true"></span> <span class="mono">{{ sr.label }}</span></td><td class="num">{{ '{:,}'.format(sr.total) }} line{{ 's' if sr.total != 1 }}</td><td class="num">{{ sr.most }} per {{ a.window_words }}</td><td>{% if sr.last %}{{ part.when(sr.last_from, 'dt', sr.last) }}{% else %}{{ sr.last_words }}{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for sr in a.series %}<tr><td><span class="swatch s{{ loop.index0 % 6 }}" aria-hidden="true"></span> <span class="mono">{{ sr.label }}</span></td><td class="num">{{ '{:,}'.format(sr.total) }} line{{ 's' if sr.total != 1 }}</td><td class="num">{{ sr.most }} per {{ a.window_words }}</td><td>{% if sr.last %}{{ clock(sr.last_from, 'date') }} to {{ clock(sr.last, 'date') }}{% else %}{{ sr.last_words }}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {%- if a.series_total > a.series | length %}<p class="lq-hint">{{ a.series_total }} series: the {{ a.series | length }} with the most lines are drawn.</p>{% endif %}
   <span class="lq-hint">Counts are drawn on the metrics chart, the same as a PromQL answer. Click a point for that window's lines: they open in the Lines view, filtered to the window.</span>
 </section>
 {%- else %}
 <section id="lines" class="card lq-card" aria-label="The Lines view">
-  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ part.when(q.answer_span[0], 'dt', q.answer_span[1]) }}</strong><span class="faint">{% if a.total is not none %}{{ '{:,}'.format(a.total) }} line{{ 's' if a.total != 1 }} · {% endif %}answered in {{ a.took_ms }} ms · read {{ part.when(a.read_at, 't') }}</span></div>
+  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ clock(q.answer_span[0], 'date') }} to {{ clock(q.answer_span[1], 'date') }}</strong><span class="faint">{% if a.total is not none %}{{ '{:,}'.format(a.total) }} line{{ 's' if a.total != 1 }} · {% endif %}answered in {{ a.took_ms }} ms · read {{ clock(a.read_at) }}</span></div>
   <div class="table-wrap"><table class="table lq-lines">
-    <thead><tr><th scope="col">Time ({{ part.zone() }})</th><th scope="col">Device</th><th scope="col">Severity</th><th scope="col">Kind</th><th scope="col">Line (masked)</th><th scope="col"><span class="sr">Reveal</span></th></tr></thead>
-    <tbody>{% for r in a.rows %}<tr><td class="lq-nw mono">{{ part.when(r.iso, 'dts', bare=true) }}</td><td class="mono">{{ r.device or '—' }}</td><td>{% if r.sev is not none %}<span class="lq-sev{{ ' s3' if r.sev <= 3 else ' s4' if r.sev == 4 }}">{{ r.sev }} {{ r.sev_word }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono small lq-nw">{{ r.kind }}</td><td class="lq-l">{% for piece, masked in r.text | masked_parts %}{% if masked %}<span class="lq-mask">{{ piece }}</span>{% else %}{{ piece }}{% endif %}{% endfor %}{% if r.reveal %}<div class="lq-rv-out" id="{{ r.reveal.slot }}"></div>{% endif %}</td><td class="lq-rv">{% if r.reveal %}{{ reveal_form(r) }}{% endif %}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th scope="col">Time</th><th scope="col">Device</th><th scope="col">Severity</th><th scope="col">Kind</th><th scope="col">Line (masked)</th><th scope="col"><span class="sr">Reveal</span></th></tr></thead>
+    <tbody>{% for r in a.rows %}<tr><td class="lq-nw mono">{{ clock(r.iso, 'date-seconds') }}</td><td class="mono">{{ r.device or '—' }}</td><td>{% if r.sev is not none %}<span class="lq-sev{{ ' s3' if r.sev <= 3 else ' s4' if r.sev == 4 }}">{{ r.sev }} {{ r.sev_word }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono small lq-nw">{{ r.kind }}</td><td class="lq-l">{% for piece, masked in r.text | masked_parts %}{% if masked %}<span class="lq-mask">{{ piece }}</span>{% else %}{{ piece }}{% endif %}{% endfor %}{% if r.reveal %}<div class="lq-rv-out" id="{{ r.reveal.slot }}"></div>{% endif %}</td><td class="lq-rv">{% if r.reveal %}{{ reveal_form(r) }}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   <div class="lq-foot"><span class="muted">Lines {{ a.at + 1 }} to {{ a.at + a.rows | length }}{% if a.total is not none %} of {{ '{:,}'.format(a.total) }}{% endif %}, newest first. A line's time is when the collector received it, never the device's clock.</span>
     <span class="lq-line">{% if a.at %}{{ go({'ask': '1', 'before': '', 'at': ''}, '‹ Newest', 'btn btn-small') }}{% endif %}{% if a.more %}{{ go({'ask': '1', 'before': a.next_before, 'at': a.at + a.rows | length}, 'Older ›', 'btn btn-small') }}{% endif %}</span></div>

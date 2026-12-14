@@ -223,36 +223,13 @@ def answer_text(value):
     return AT.render(value)
 
 
-@bp.app_template_filter("utc_when")
-def utc_when(ts, fmt="dt", to=None) -> dict:
-    """An instant (epoch seconds or an ISO time), or the span *ts* to *to*, as History › Query's
-    `when()` draws it (templates/v2/_history_ask_parts.html): ``{"iso", "to_iso", "words"}``,
-    the words in UTC (*fmt* 'dt', 't', 'dts', 'dty'; a span writes the end's date when it is
-    another day's), which static/js/nmas_logq.js writes again in the viewer's zone."""
-    from datetime import datetime
-
-    from modules import history_ask
-
-    def epoch(v):
-        if isinstance(v, (int, float)):
-            return float(v)
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
-
-    a = epoch(ts)
-    if to is not None:
-        b = epoch(to)
-        return {"iso": history_ask.iso(a), "to_iso": history_ask.iso(b),
-                "words": history_ask.span(a, b)}
-    pyfmt = {"t": "%H:%M", "dts": "%-d %b %H:%M:%S", "dty": "%-d %b %Y %H:%M"}.get(fmt,
-                                                                                  "%-d %b %H:%M")
-    return {"iso": history_ask.iso(a), "to_iso": "", "words": history_ask.utc(a, pyfmt)}
-
-
 #: `clock`'s modes (templates/v2/_macros.html) as the server words them, the browser's own
 #: forms (static/js/nmas_v2.js `clockWords`): "19:41", "19:41:07", "Nov 8 19:41",
-#: "Nov 8 19:41:07", "Nov 8 2026" (a day carries no zone).
+#: "Nov 8 19:41:07", "Nov 8 2026 19:41" (a read that may be a year old, History › Query's
+#: limits and a label's first line, C3291), "Nov 8 2026" (a day carries no zone).
 CLOCK_FORMS = {"": "%H:%M", "seconds": "%H:%M:%S", "date": "%b %-d %H:%M",
-               "date-seconds": "%b %-d %H:%M:%S", "day": "%b %-d %Y"}
+               "date-seconds": "%b %-d %H:%M:%S", "date-year": "%b %-d %Y %H:%M",
+               "day": "%b %-d %Y"}
 
 
 def instant(value):

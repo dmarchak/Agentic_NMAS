@@ -410,7 +410,7 @@ class TestTheAnswer:
         html = _page(web, ask="1", range="1h")
         q = _logs_asked(web)[0]
         assert q["limit"] == 200 and "!~ \"%HA_EM-" in q["query"]
-        times = re.findall(r'<td class="lq-nw mono"><time datetime="([0-9T:Z-]+)"', html)
+        times = re.findall(r'<td class="lq-nw mono"><time class="clock" datetime="([0-9T:Z-]+)"', html)
         assert times and times == sorted(times, reverse=True)
         assert "%OSPF-5-ADJCHG: Process 1, Nbr 192.0.2.21" in html
         assert ">network_syslog</td>" in html and "5 notice" in html
@@ -601,14 +601,14 @@ def test_the_builder_in_a_browser(web):  # noqa: F811
         pick = b.js("var p = document.querySelector('.lq-pick'); var a = p.querySelector('a');"
                     "var s = p.querySelector('span');"
                     "return [p.textContent, a ? a.getAttribute('href') : '', s.title]")
-        # One zone per view (the operator, 2026-10-26): the title's span and the legend's
-        # windows in the browser's zone, named, UTC on hover; the chart's counts over their
-        # windows (the first drawn time a step before the first count's close).
-        zone = b.js("var t = document.querySelector('.lq-top time[data-lq-when=span]');"
+        # One zone per screen (C3291): the title's span is the one clock's, drawn by the server,
+        # UTC on hover, and no script writes it again; the chart's counts over their windows
+        # (the first drawn time a step before the first count's close).
+        zone = b.js("var t = document.querySelectorAll('.lq-top time');"
                     "var c = document.querySelector('.lq-panel').__nmasChart;"
                     "var p = document.querySelector('.lq-panel').__nmasLast;"
-                    "return [t.textContent, t.title, window.NMAS_PANELS.viewerZone("
-                    "Date.parse(t.getAttribute('data-lq-to')) / 1000),"
+                    "return [t.length, t[0].className, t[0].getAttribute('data-clock'), t[1].title,"
+                    " document.querySelectorAll('[data-lq-when],[data-lq-zone]').length,"
                     " c.data[0][0], p.series[0].times[0], p.step,"
                     " c.data[0].length, p.series[0].times.length]")
         b.js("var d = document.querySelector('.lq-pickbox'); d.open = true;"
@@ -631,8 +631,9 @@ def test_the_builder_in_a_browser(web):  # noqa: F811
     assert re.search(r'device="(r1|s1)" · \d+ \w{3} \d\d:\d\d to (\d+ \w{3} )?\d\d:\d\d \S+ · '
                      r'\d+ lines? in this window', words), words
     assert re.search(r' UTC · \d+ lines? in this window$', utc_words), utc_words
-    text, title, name, first_drawn, first_close, step, drawn_n, closes_n = zone
-    assert text.endswith(" " + name) and title.endswith(" UTC"), (text, title, name)
+    spans, cls, mode, title, rewritten, first_drawn, first_close, step, drawn_n, closes_n = zone
+    assert spans >= 2 and (cls, mode) == ("clock", "date") and title.endswith(" UTC"), zone
+    assert rewritten == 0, "a time a script writes again"
     assert first_drawn == first_close - step and drawn_n == closes_n + 1, zone
     assert "show=counts" not in href and "range=custom" in href and "from=" in href and "to=" in href
     assert re.search(r"dev=(r1|s1)(&|$)", href) and "ask=1" in href, href
@@ -859,22 +860,52 @@ class TestACountIsDrawnOverTheWindowItCounts:
         monkeypatch.setattr("modules.history_logq._client", lambda list_name, wait=65.0: loki)
         monkeypatch.setattr("modules.history_logq._now", lambda: WALK_NOW)
         html = _page(web, show="counts", every="1d", range="7d", ask="1")
-        assert re.search(r'<td><time datetime="2026-10-22T00:00:00Z" data-lq-to="2026-10-23T'
-                         r'00:00:00Z" data-lq-when="span">22 Oct 00:00 to 23 Oct 00:00 UTC</time>'
-                         r'</td>', html), "the legend's last window"
+        assert re.search(r'<td><time class="clock" datetime="2026-10-22T00:00:00Z" '
+                         r'data-clock="date" title="2026-10-22 00:00:00 UTC">[^<]+</time> to '
+                         r'<time class="clock" datetime="2026-10-23T00:00:00Z" data-clock="date" '
+                         r'title="2026-10-23 00:00:00 UTC">[^<]+</time></td>', html), \
+            "the legend's last window"
 
 
 class TestOneZonePerView:
-    def test_every_time_in_an_answer_is_one_the_script_writes_in_the_viewer_s_zone(self, web):
-        html = _page(web, ask="1", range="1h")
-        top = re.search(r'<div class="lq-top">(.*?)</div>', html, re.S).group(1)
+    """C3291: an answer's times are `_macros.clock`'s, as on every screen: drawn by the server
+    in the viewer's zone, named once, UTC on hover; no script writes them again."""
+
+    def test_every_time_in_an_answer_is_the_one_clock_s_in_the_viewer_s_zone(self, web,
+                                                                              monkeypatch):
+        from routes.v2 import clock_words
+        from tests.test_local_times import zone
+
+        with zone("America/Denver"):
+            lines = _page(web, ask="1", range="1h")
+            loki = EventLoki()
+            monkeypatch.setattr("modules.history_logq._client",
+                                lambda list_name, wait=65.0: loki)
+            monkeypatch.setattr("modules.history_logq._now", lambda: WALK_NOW)
+            counts = _page(web, show="counts", every="1d", range="7d", ask="1")
+            # The one clock's words, outside a request: the zone always named.
+            said = clock_words("2026-10-22T00:00:00Z", "date")
+        assert said["words"] == "Oct 21 18:00 MDT", said
+        # The Lines view: every answer time is clock's, in the viewer's zone, none in UTC.
+        top = re.search(r'<div class="lq-top">(.*?)</div>', lines, re.S).group(1)
         assert "UTC" not in re.sub(r"<time [^>]*>[^<]*</time>|title=\"[^\"]*\"", "", top), \
-            "a time written outside a <time> the script redraws"
+            "a time written outside a <time>"
         assert re.search(r'<strong title="The lines, every device, \d+ Oct \d\d:\d\d to '
                          r'\d\d:\d\d UTC">', top), "the title's UTC words are its hover"
-        assert '<th scope="col">Time (<span class="lq-zone" data-lq-zone>UTC</span>)</th>' in html
-        assert re.search(r'<td class="lq-nw mono"><time datetime="[0-9T:-]+Z" '
-                         r'data-lq-when="dts" data-lq-bare>\d+ Oct \d\d:\d\d:\d\d</time>', html)
+        assert re.findall(r"<time [^>]*>", top) and all(
+            t.startswith('<time class="clock" ') for t in re.findall(r"<time [^>]*>", top)), top
+        assert '<th scope="col">Time</th>' in lines, "the zone is named by the times, once"
+        assert re.search(r'<td class="lq-nw mono"><time class="clock" datetime="[0-9T:-]+Z" '
+                         r'data-clock="date-seconds" title="[0-9-]+ [0-9:]+ UTC">'
+                         r'[A-Z][a-z]{2} \d+ \d\d:\d\d:\d\d( M[SD]T)?</time>', lines)
+        for html in (lines, counts):
+            assert not re.search(r"data-lq-(when|zone|bare|to)\b|>[^<]* UTC</time>", html), \
+                "a time drawn in UTC for a script to write again"
+        # The counts' legend: the last window in the viewer's zone, the zone named once.
+        assert re.search(r'title="2026-10-22 00:00:00 UTC">Oct 21 18:00( MDT)?</time> to '
+                         r'<time [^>]*title="2026-10-23 00:00:00 UTC">Oct 22 18:00</time></td>',
+                         counts), "the legend's last window, in the viewer's zone"
+        assert counts.count(" MDT</time>") == 1, "the zone named once"
 
     def test_the_words_in_a_zone_six_hours_west(self):
         got = _panels("var P = window.NMAS_PANELS, L = window.NMAS_LOGQ;"
@@ -882,16 +913,13 @@ class TestOneZonePerView:
                       "[P.whenWords(1792627200, -360, 'dt'), P.whenWords(1792627200, 0, 't'),"
                       " P.spanWords(1792627200, 1792713600, -360, -360),"
                       " P.spanWords(1792656000, 1792659600, -360, -360),"
-                      " L.timeText('span', 1792627200, 1792713600, west, z, false),"
-                      " L.timeText('dts', 1792674005, 0, west, z, true),"
                       " P.tipWhen(1792627200, {stepped: true, window_close: true, step: 86400},"
                       "           west, z),"
                       " P.tipWhen(1792627200, {hover_utc: true}, west, z),"
                       " L.pickWords('device=\"r1\"', 1792627200, 1792713600, 3, west, z),"
                       " P.offsetWords(-360), P.offsetWords(330), P.offsetWords(0)]")
         assert got == ["21 Oct 18:00", "00:00", "21 Oct 18:00 to 22 Oct 18:00",
-                       "22 Oct 02:00 to 03:00", "21 Oct 18:00 to 22 Oct 18:00 MDT",
-                       "22 Oct 07:00:05",
+                       "22 Oct 02:00 to 03:00",
                        ["21 Oct 18:00 to 22 Oct 18:00 MDT", "22 Oct 00:00 to 23 Oct 00:00 UTC"],
                        ["21 Oct 18:00 MDT", "22 Oct 00:00 UTC"],
                        'device="r1" · 21 Oct 18:00 to 22 Oct 18:00 MDT · 3 lines in this window',
