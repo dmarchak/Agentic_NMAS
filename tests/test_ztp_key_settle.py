@@ -38,7 +38,8 @@ class TestTheWait:
     def test_0d_s_preview_32_s_after_the_fetch_is_refused_naming_both_times(self):
         why = _settling(after=32)
         assert "fetched its bootstrap at 2026-10-19T21:41:13Z (32 s ago)" in why
-        assert "waits until 21:43:13 UTC" in why and "89 s from now" in why
+        # C3290: the instant; the pending page draws it in the viewer's zone (`times`).
+        assert "waits until 2026-10-19T21:43:13Z" in why and "89 s from now" in why
         assert "Nothing was reached" in why
 
     def test_at_the_bound_it_goes_ahead(self):

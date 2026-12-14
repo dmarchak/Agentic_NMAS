@@ -3712,8 +3712,10 @@ def ztp_key_settling(entry: dict, list_name: str, *, hostname: str = "", now=Non
             f"({int(now - at)} s ago), and a ZTP'd device can make a new SSH key while it "
             "applies it (measured: 32 to 49 s after the fetch); Verify keeps the first key it "
             "meets, so it waits until "
-            f"{time.strftime('%H:%M:%S', time.gmtime(ready))} UTC ({KEY_SETTLE_S} s after the "
-            f"fetch, {int(ready - now) + 1} s from now). Nothing was reached")
+            # C3290: the instants; the pending page draws the refusal through `times`.
+            f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(ready))} "
+            f"({KEY_SETTLE_S} s after the fetch, {int(ready - now) + 1} s from now). "
+            "Nothing was reached")
 
 
 def phase_two_plan(repo: str, hostname: str, list_name: str, *, online=None, reach=None,

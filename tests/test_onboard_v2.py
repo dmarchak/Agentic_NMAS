@@ -323,6 +323,35 @@ class TestAPendingDevice:
         assert r.status_code == 409 and "Not verified:" in html
         assert "did not answer" in html and "it has not booted" in html
 
+    def test_a_settling_key_s_times_are_said_by_the_clock(self, client, monkeypatch):
+        """C3290: a ZTP device's key-settle refusal (`onboard.ztp_key_settling`) says when it
+        fetched and when Verify may go ahead by the one clock, in the viewer's zone, never
+        the raw instant or "HH:MM:SS UTC"."""
+        import re
+
+        from modules.nsot import onboard as O
+        from routes import onboard
+        why = O.ztp_key_settling(
+            {"name": "zr4", "address_source": "ztp", "reserved_address": "192.0.2.94"},
+            "Default", hostname="zr4", now=1792036920.0 + 32,
+            progress=lambda entry, list_name="": {
+                "fetch": {"state": "fetched", "at": "2026-10-15T04:02:00Z"}},
+            held=lambda ip: None)
+        assert "waits until 2026-10-15T04:04:00Z" in why, why
+        monkeypatch.setattr(onboard, "verify_preview_of", lambda name, data, req: (
+            {"ok": False, "error": why, "causes": []}, 409))
+        html = client.post("/v2/onboard/zr4/verify/preview",
+                           data={"list_name": "probe"}).get_data(as_text=True)
+        said = html[html.find("Not verified:"):][:1500]
+        assert re.search(r'fetched its bootstrap at <time class="clock" '
+                         r'datetime="2026-10-15T04:02:00Z"', said), said
+        assert re.search(r'waits until <time class="clock" datetime="2026-10-15T04:04:00Z"',
+                         said), said
+        assert "04:04:00 UTC (" not in said
+        # The instant the builder wrote is the one the clock draws.
+        drawn = re.search(r'waits until <time class="clock" datetime="([^"]+)"', said).group(1)
+        assert drawn == why.split("waits until ", 1)[1][:20], (drawn, why)
+
     def test_verify_confirms_through_the_core(self, client, person, monkeypatch):
         from routes import onboard
 
