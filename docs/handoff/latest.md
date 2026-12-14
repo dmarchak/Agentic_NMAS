@@ -55,8 +55,15 @@
 - **Register:** 1757 open (A 5, B 297, UNKNOWN 140, C 1315), down from 1768. CI was green
   through 56ddf783 (#2654); #2655 (5da0e3d8) was running at the handoff.
 - **Next:** C3291 (History › Query's times drawn by the server in your zone): sized this
-  session at more than an hour. It retires nmas_logq.js's rewrite, whose duktape tests go
-  with it under a Test-Weakened trailer; then the next open B row.
+  session at more than an hour. Surveyed: `_history_ask_parts.html`'s `when` (24 uses in
+  `_history_ask_logs.html` and `_history_ask_metrics.html`) and `zone` (one column head) move
+  to the viewer's zone through `routes/v2.py` `clock_words`; a span and the 'dty' form need
+  modes `CLOCK_FORMS` and nmas_v2.js `clockWords` lack, and 'dt' reads "22 Oct 13:00" where
+  `clock` reads "Oct 22 13:00", a visible change. It retires nmas_logq.js's `times` and
+  `timeText`, so tests/test_history_ask_logs.py's `TestOneZonePerView` (three tests, one of
+  them duktape on `timeText`), its legend regex and its browser test's zone read change, and
+  tests/test_local_times.py's `BROWSER_WRITTEN` loses `data-lq-when`; a removed duktape case
+  takes a Test-Weakened trailer. Then the next open B row.
 - **Uncommitted, by design:** scripts/nmas-gate, tests/test_nmas_gate.py, scripts/nmas-worktree
   and docs/TESTING.md's row (C3006), scripts/nmas-local-ci and tests/test_local_ci.py (C2516):
   protected guards, waiting on your words.
