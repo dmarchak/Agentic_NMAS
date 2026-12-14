@@ -840,3 +840,117 @@ class TestTheIntentRowBesideADriftedDevice:
                      "intent: 1 line(s)"}, {"name": "Intent", "state": "unknown",
                                             "text": "no committed golden"}):
             assert intent_beside(dict(row), drift) == row
+
+
+class TestADepartureIsANeedsAttentionRow:
+    """C1822: a capture that took in a change from outside Mercury leaves the device departing
+    from its intent while the drift check, comparing with that saved config, finds nothing;
+    only the device page said it. The intent-departs reader judges each device by the Devices
+    list's own intent state, and Needs attention raises a row for each departing one from the
+    reader's stored value, saying nothing twice: a device on an open self-healing incident is
+    that incident's row, and a state the measurement no longer vouches for is none. On the real
+    repository; the expected words come from git."""
+
+    @pytest.fixture
+    def judged(self, inv, monkeypatch):
+        """``judge()``: the reader's judgement of Lab now, with *drift* as its last drift run
+        and *incidents* as its self-healing incidents."""
+        from modules.heal import incidents as INC
+        # Lab registered as a network is (its slug the one its folder already has), so its one
+        # id answers (C1903) and a person reads its display name.
+        monkeypatch.setattr("modules.device._load_device_lists_config",
+                            lambda: {"lists": {"Lab": "lab"}})
+        world = {"drift": {}, "incidents": []}
+        monkeypatch.setattr("modules.device_page._drift_last", lambda ref: world["drift"])
+        monkeypatch.setattr(INC, "read", lambda name: {"incidents": world["incidents"]})
+
+        def judge(drift=None, incidents=None):
+            world["drift"], world["incidents"] = drift or {}, incidents or []
+            # Imported in the body's call, so before the reader it is red, never a setup error.
+            from modules.readers import intent_departs
+            # Keyed by the network's id (C1903), as every per-network reader value is.
+            return intent_departs.read(lists=["Lab"])["lists"]["lab"]
+        return judge
+
+    @staticmethod
+    def _source(net):
+        from modules import attention
+        return attention.intent_departs_source(
+            cached={"state": "ok", "doc": {"stale_after_seconds": 750, "last_good": {
+                "value_at": "2026-12-14T16:00:00Z", "value": {"lists": {"lab": net}}}}},
+            presence=lambda name: {"state": "some"})
+
+    def test_a_departing_capture_is_one_row_naming_its_measurement_and_two_answers(
+            self, inv, judged):
+        _capture("r6", inv["r6"].replace("\nend", "\nlogging buffered 8192\nend"))
+        sha, at = _git(inv["repo"], "log", "-1", "--format=%h %ct", "--",
+                       "golden/r6.cfg").split()
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(at)))
+        net = judged()
+        assert [d["device"] for d in net["departing"]] == ["r6"], net
+        assert (net["departing"][0]["at"], net["departing"][0]["sha"]) == (when, sha)
+        got = self._source(net)
+        assert got["state"] == "read", got
+        r = got["rows"][0]
+        assert [x["devices"] for x in got["rows"]] == [["r6"]]
+        assert (r["source"], r["kind"], r["level"]) == ("intent", "departs", "warning")
+        assert r["what"] == "r6 departs from its intent" and r["since"] == when
+        assert f"(a capture, at {when}, {sha}) read its saved config" in r["cause"], r
+        # The one line the capture took in, said as the Devices list says it on hover.
+        assert ("differing from its committed intent: 1 line on the device not in intent. "
+                in r["cause"]), r["cause"]
+        assert r["action"]["open"] == "drift_back" and r["action"]["device"] == "r6"
+        assert "Put it back to intent, or keep it" in r["action"]["label"]
+        assert got["checked"].startswith(
+            f"{net['with_intent']} device(s) with intent in 1 network(s) against their newest "
+            "measurement: 1 departing"), got["checked"]
+
+    def test_an_open_incident_on_the_device_is_its_row_and_a_closed_one_is_not(
+            self, inv, judged):
+        _capture("r6", inv["r6"].replace("\nend", "\nlogging buffered 8192\nend"))
+        net = judged(incidents=[{"device": "r6", "state": "standing"}])
+        assert net["departing"] == [] and net["on_incident"] == ["r6"], net
+        got = self._source(net)
+        assert got["rows"] == []
+        assert ": 0 departing, and 1 more on a self-healing incident's row" in got["checked"]
+        net = judged(incidents=[{"device": "r6", "state": "fixed"}])
+        assert [d["device"] for d in net["departing"]] == ["r6"]
+
+    def test_a_device_the_drift_check_read_changed_since_is_the_drift_row_s(
+            self, inv, judged):
+        _capture("r6", inv["r6"].replace("\nend", "\nlogging buffered 8192\nend"))
+        at = int(_git(inv["repo"], "log", "-1", "--format=%ct", "--", "golden/r6.cfg"))
+        before = {"drifted_devices": [{"hostname": "r6", "read_at": at - 60,
+                                       "changed_lines": 2}]}
+        assert len(judged(drift=before)["departing"]) == 1, \
+            "a read before the measurement says nothing"
+        after = {"drifted_devices": [{"hostname": "r6", "read_at": at + 60,
+                                      "changed_lines": 2}]}
+        assert judged(drift=after)["departing"] == []
+
+    def test_an_intent_commit_after_the_measurement_is_no_row(self, inv, judged):
+        _capture("r2", inv["captured"].replace("\nend", f"\n{NTP}\nend"))
+        assert [d["device"] for d in judged()["departing"]] == ["r2"]
+        _ntp_into_intent(inv)
+        assert judged()["departing"] == []
+
+    def test_an_unreadable_history_is_the_network_s_row_never_no_rows(self, inv, judged,
+                                                                      monkeypatch):
+        monkeypatch.setattr("modules.device_list._with_intent",
+                            lambda repo, only=None: (set(), "ls-tree failed"))
+        net = judged()
+        assert net == {"error": "RuntimeError: ls-tree failed"}, net
+        got = self._source(net)
+        assert got["state"] == "unreadable", got
+        assert got["rows"][0]["cause"].startswith(
+            "no network's devices could be judged: Lab (RuntimeError: ls-tree failed). "), got
+
+    def test_an_unread_drift_record_is_said_beside_the_rows(self, inv, judged):
+        _capture("r6", inv["r6"].replace("\nend", "\nlogging buffered 8192\nend"))
+        net = judged(drift={"_error": "the drift record could not be read (OSError)"})
+        assert [d["device"] for d in net["departing"]] == ["r6"]
+        got = self._source(net)
+        assert ("; Lab's its last drift run could not be read" not in got["checked"]
+                and "; Lab's last drift run could not be read (the drift record could not be "
+                    "read (OSError)), so a departure may be said beside its row"
+                in got["checked"]), got["checked"]

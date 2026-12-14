@@ -400,7 +400,13 @@ mid-run); a device's SSH host key that changed (**Accept new host key…** on it
 planned window kept; the records database's stores that do not match or do not answer; the
 scheduled rotation's timer, stopped on a failure; templates behind the shipped version in a
 way that drops lines, or that stops a bound device's round trip the shipped version passes
-(so no deploy plan renders it), each with **Bring in the shipped version on Templates**; the
+(so no deploy plan renders it), each with **Bring in the shipped version on Templates**; a
+device whose newest measurement (a capture, a deploy or **Save all configs**) read its saved
+configuration departing from its committed intent, when nothing else here says so (a capture
+that took in a change made outside {{product}} leaves the drift check nothing to find), with
+**Put it back to intent, or keep it: add it to intent**; a device on an open self-healing
+incident is that incident's row instead, and it clears when the next measurement reads the
+device at its intent or its intent is changed to what it runs; the
 log redaction found unhealthy; and, under **Mercury itself**
 (above), never in the list or its counts: the CI verdict on the running commit (a warning, since the release keeps running: when its runs disagree, such as one run that
 passed and a later one that failed, it lists each run with its attempt, names the failed job

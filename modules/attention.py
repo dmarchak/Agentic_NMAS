@@ -209,6 +209,9 @@ ROW_KINDS = {
                              "do it, then say so, or decline it with a reason"),
     ("templates", "behind_drops"): ("a template behind the shipped version drops a section of the profile",
                                     "bring in the shipped version on Templates"),
+    ("intent", "departs"): ("a device's saved config departs from its committed intent, and "
+                            "nothing else here says so (a capture took the change in)",
+                            "put it back to intent, or keep it by adding it to intent"),
     ("templates", "behind_blocks"): ("a template behind the shipped version stops a device's "
                                      "round trip the shipped version passes",
                                      "bring in the shipped version on Templates"),
@@ -609,6 +612,9 @@ CLEARS = {
                                 "set-up"),
     ("templates", "behind_drops"): (("resolves",), "the template is brought to the shipped version, or "
                                     "the profile no longer has the section it drops"),
+    ("intent", "departs"): (("resolves",), "the device's next measurement (Restore intent, a "
+                            "deploy, a capture or Save all configs) reads it at its intent, or "
+                            "its intent is changed to what it runs"),
     ("templates", "behind_blocks"): (("resolves",), "the template is brought to the shipped "
                                      "version, or the device's round trip passes on it"),
     ("host_steps", "owed"): (("resolves", "acknowledge"), "its check finds it done, or a person "
@@ -6183,6 +6189,106 @@ def template_behind_source(ref=None) -> dict:
                          checked=f"{ref.name}'s templates against the shipped ones")
 
 
+def intent_departs_source(cached=None, presence=None) -> dict:
+    """A device whose newest measurement read its saved config DEPARTING from its committed
+    intent, with nothing else on this page saying so (C1822): after a capture took in a
+    change from outside Mercury, the drift check compares the device with that saved config
+    and finds nothing, and only the device page said the departure. One row per such device,
+    with C2824's two answers, Put it back to intent and Keep it: add it to intent
+    (`_drift_back_action`). Read from the intent-departs reader's stored value
+    (modules/readers/intent_departs.py), which judges each device by the Devices list's own
+    intent state, never per request.
+
+    Nothing is said twice: the reader judges with the network's last drift run, so a device
+    that run found changed after its measurement is the drift row's, and keeps a device on an
+    open self-healing incident only as a count, that incident's row saying it. A network with
+    no devices is its own line, as intent formatting's is (`intent_format_source`)."""
+    from modules import reader_job
+
+    started = time.time()
+    label = "Devices departing from their intent"
+    got = reader_job.read_cached("intent-departs") if cached is None else cached
+    doc = got.get("doc") or {}
+    good = doc.get("last_good") or {}
+    took = int((time.time() - started) * 1000)
+    if got["state"] != "ok" or not good:
+        why = (got.get("why") if got["state"] != "ok" else
+               "the reader has never stored a value; its last attempt: "
+               + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
+        return source_result("intent", label, read_at=started, took_ms=took,
+                             reader="intent-departs", error=f"not read yet: {why}")
+    v = good.get("value") or {}
+    value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
+    rows, judged, devices, held, failed, empty, partly = [], 0, 0, 0, [], [], []
+    from modules import device
+
+    judge = presence if presence is not None else (device.presence if cached is None else None)
+    from modules.nsot import listref
+    for nid, net in sorted((v.get("lists") or {}).items()):
+        # Keyed by the network's id (C1903); a person reads its display name.
+        try:
+            name = listref.display_name(nid)
+        except Exception:                               # noqa: BLE001 - a network since removed
+            name = nid
+        why = _no_devices_why(name, judge) if judge else ""
+        if why:
+            empty.append({"check": name, "mark": NO_DEVICES,
+                          "why": f"{why}, so no device can depart from its intent"})
+            continue
+        if net.get("error"):
+            failed.append(f"{name} ({net['error']})")
+            continue
+        judged += 1
+        devices += int(net.get("with_intent") or 0)
+        held += len(net.get("on_incident") or [])
+        for what, key in (("last drift run", "drift_error"),
+                          ("self-healing incidents", "incidents_error")):
+            if net.get(key):
+                partly.append(f"{name}'s {what} could not be read ({net[key]})")
+        for d in net.get("departing") or []:
+            host = d.get("device") or ""
+            rows.append(row(
+                source="intent", kind="departs", key=f"{name}:{host}", level="warning",
+                devices=[host], since=_ts(d.get("at")), read_at=value_at,
+                what=f"{host} departs from its intent",
+                cause=(f"its newest measurement ({d.get('how') or 'a save'}, at "
+                       f"{d.get('at') or 'an unrecorded time'}, "
+                       f"{d.get('sha') or 'an unrecorded commit'}) read its saved config "
+                       f"differing from its committed intent: {d.get('why') or 'differs'}. The "
+                       f"drift check compares {host} with that saved config, so it finds "
+                       "nothing, and no self-healing incident is open on it"),
+                operands={"network": name, "measured_at": d.get("at") or "",
+                          "sha": d.get("sha") or ""},
+                action=_drift_back_action(host, name)))
+    if failed and not judged:
+        return source_result("intent", label, read_at=started, took_ms=took,
+                             reader="intent-departs",
+                             error="no network's devices could be judged: " + "; ".join(failed))
+    for which in failed:
+        # One network unreadable is not "nothing departs" there: said as a row.
+        rows.append(row(
+            source="intent", kind="unreadable", key=f"unreadable:{which}",
+            level="unknown", read_at=value_at,
+            what=f"Whether devices depart from their intent could not be read for "
+                 f"{which.split(' (', 1)[0]}",
+            cause=(f"{which}. Whether its devices depart from their intent is unknown until "
+                   "it can be read"),
+            action={"label": "Find why the repository cannot be read: the cause above names "
+                             "what git answered", "known": False}))
+    departing = sum(1 for r in rows if r["kind"] == "departs")
+    return source_result(
+        "intent", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
+        stale_after_seconds=promise, reader="intent-departs", not_applicable=empty,
+        checked=(f"{devices} device(s) with intent in {judged} network(s) against their newest "
+                 f"measurement: {departing} departing"
+                 + (f", and {held} more on a self-healing incident's row" if held else "")
+                 + (f"; {'; '.join(partly)}, so a departure may be said beside its row"
+                    if partly else "")
+                 + (f"; not read: {'; '.join(failed)}" if failed else "")
+                 + (f"; {len(empty)} network(s) with {NO_DEVICES} (each on its own line)"
+                    if empty else "")))
+
+
 def restart_source(cached=None) -> dict:
     """An UNPLANNED restart (the operator, 2026-10-02: five passed silently): one row per
     restart for `restarts.ATTENTION_DAYS` days, DANGER when the device saved a crash file,
@@ -9535,7 +9641,8 @@ SOURCES = (job_health_source, drift_source, approvals_source, pending_onboarding
            netbox_lag_source, console_ztp_source, intent_format_source,
            ai_spend_source, ai_withheld_source, sdn_loop_source, sdn_responses_source,
            sdn_mitigation_source, sdn_controllers_source, notify_source, heal_source,
-           controller_python_source, controller_deploy_source, sdn_links_source)
+           controller_python_source, controller_deploy_source, sdn_links_source,
+           intent_departs_source)
 
 
 #: What can move each source's rows: the data keys (modules/invalidation.VOCABULARY) whose
@@ -9586,6 +9693,9 @@ SOURCE_KEYS = {
     "dashboard_roles_source": ("dashboards", "settings"),
     # A template brought in, or a profile committed (C566).
     "template_behind_source": ("templates", "intent"),
+    # The intent-departs reader's new value, which it announces as intent (it is woken by a
+    # golden, intent, template, drift or heal decision: modules/reader_wakes.py).
+    "intent_departs_source": ("intent",),
     # The reader's stored check, and a move or move back (which changes the settings).
     "records_source": ("records", "settings"),
     # A list refreshed by hand (its route invalidates the inventory) or its source changed.

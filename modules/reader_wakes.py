@@ -57,6 +57,11 @@ WOKEN_BY = {
     # C1693: each network's committed host_vars at HEAD, judged for the round trip: an intent
     # commit (Normalise's, or any edit, which saves in Mercury's own formatting) clears a row.
     "intent-format": ("intent",),
+    # C1822: each network's measurements and committed intent as the Devices list reads them,
+    # its last drift run and its self-healing incidents: a capture's, deploy's or save's
+    # golden, an intent or template commit, a drift run, or a heal's decision (which announces
+    # drift and heal_decisions) moves a departure.
+    "intent-departs": ("goldens", "intent", "templates", "drift", "heal_decisions"),
     # Board R: each network's committed intent and goldens, its inventory and the credential
     # store's read-only account names: an Add or any intent commit, a deploy's or a capture's
     # golden, an import, an account set or a profile changed. Never woken by `read_account`,
