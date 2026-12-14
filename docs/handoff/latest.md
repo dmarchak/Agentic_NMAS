@@ -1,6 +1,67 @@
-# Handoff: findings worked, fleet snapshots judged by state, a red CI fixed forward (2026-12-13, 09:30 UTC)
+# Handoff: findings worked, each deployed and walked on the host (2026-12-14, 09:30 UTC)
 
-## The session of 2026-12-12 15:40 UTC to 2026-12-13 09:30 UTC: read this first
+## The session of 2026-12-13 18:55 UTC to 2026-12-14 09:30 UTC: read this first
+
+- **CRITICAL, read on the host at 08:03 UTC:** none, on any network. Default holds 4
+  warnings: AI troubleshooting's automatic start at 698% of its estimate; s1 and s2, alerts
+  not classified (the known vIOS lines, C534); s2, "something is wrong, and its configuration
+  matches intent". Heal mode as the deploy read it: Default auto, SDN lab off.
+- **Scheduled failures:** mutation-nightly #125, now C4537 (C). The weekly measurement ran
+  and ended red on 136 new open verdict survivors in five functions (`dhcp_leases.committed`
+  62, `drift_check.run_drift_check` 46, `attention_record.present` 22, two others 3 each). Its
+  canary died whole. Registered, not worked, as the standing rule says, unless you direct a
+  campaign.
+- **Findings worked (your ask: "keep working through open findings"):** every product commit
+  gated (14 steps, full scope), pushed, deployed with SMOKE OK and walked on the host
+  read-only. Details are in the session's report.
+  - 48185c4a to c70d387a, de1e8c15: C1476 in five parts (a new device of a retired name
+    inherits nothing of the old one's: rotation, credential age, restarts, drift, halts,
+    cards, the Ask tab, interrupted operations); c1476-halt-retired's recommended option
+    taken.
+  - 7e2c738e, e1d7850a, 322ca644: C3082 and C3529 (Capture's record, Add the read-only
+    account and the SDN configure run as jobs; a job's end listed until opened), and C4531
+    (a running console run is one row under In progress, not two).
+  - 1cc6e653: C2522 narrowed (a write from the address people open Mercury by counts as
+    its own); turning the check on is c2522-same-origin-on, yours.
+  - 5941d4a7: C1993 (a page opened for one network names no other network's device).
+  - 53af6843: C2816 and C2390 (a probe's alert folds into the device it probes); C3023
+    narrowed.
+  - 25c6cf21: C2324 (a network never inherits Default's fleet dashboard).
+  - 88a90c14: C2686 (SDN › Switches draws each switch's ports). The SDN lab's controller has
+    no switch attached now, so it has nothing to draw yet.
+  - 73c6c800: C3720, C3836 and C3198 (a device's collector side reads each stream's data and
+    the collector's log; a fix a person ran is in the incident's timings).
+  - 1e34a00e: C1531 (a ZTP device that fetched its config never reads as not having asked).
+  - be82d608: C4536, the two defects the C3198 walk found (a run after the incident's close
+    is not its attempt; Decided says when a person's run started). Walked: the cleared
+    incident and a fixed one whose run came 2,848 s after its fix now draw no attempt.
+  - 56ddf783: C2874 (a self-healing proposal names each device folded into its incident,
+    can't tell). Default's one proposal has none folded in.
+  - 5da0e3d8: C3067 (Diagnose… offers "A telemetry stream is lost"; a lost stream's row
+    whose diagnosis was not read opens it). Walked: the card plans it for all 7 Default
+    routers (5 reads each, 0.14 s at most); the 5 switches are refused by name, their intent
+    declaring no subscription. A deviation from artboards I and J (a third choice in their
+    pattern), logged.
+  - f694cd2f: CI #2635 and #2636 fixed forward. 658e13ef, bdb318c0, fda584ee: C3594 narrowed
+    (test speed only).
+- **Measured and noted:** C4532 closed (mutation-nightly's late start was GitHub's); C3841
+  re-measured (no held incident has an approved plan run now, so its last measurement waits
+  for the next one); C3166's request log read (since 2026-12-10, only the deploy's smoke
+  check on a just-started process waited over 2 s). Registered C: C4533, C4534, C4535,
+  C4537.
+- **Waiting on you (docs/handoff/OPERATOR.md), unchanged:** c3006-gate-local-files,
+  c2516-local-ci-refs, c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on,
+  claude-md-ci-row (C4026), and the history read (C977, C2916).
+- **Register:** 1757 open (A 5, B 297, UNKNOWN 140, C 1315), down from 1768. CI was green
+  through 56ddf783 (#2654); #2655 (5da0e3d8) was running at the handoff.
+- **Next:** C3291 (History › Query's times drawn by the server in your zone): sized this
+  session at more than an hour. It retires nmas_logq.js's rewrite, whose duktape tests go
+  with it under a Test-Weakened trailer; then the next open B row.
+- **Uncommitted, by design:** scripts/nmas-gate, tests/test_nmas_gate.py, scripts/nmas-worktree
+  and docs/TESTING.md's row (C3006), scripts/nmas-local-ci and tests/test_local_ci.py (C2516):
+  protected guards, waiting on your words.
+
+## The session of 2026-12-12 15:40 UTC to 2026-12-13 09:30 UTC
 
 - **CRITICAL, read on the host at 08:3x UTC:** one, on Default: "2 devices (s1, s2): 2
   alerts: Critical syslog received", since 07:53:50 UTC. The lines are the known vIOS
