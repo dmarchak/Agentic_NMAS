@@ -34,7 +34,8 @@ Compared again 2026-12-05 (C4457): `_macros.html` gained one macro, `network_gon
 Compared again 2026-12-11 (C1811): `_macros.html`'s `INTENT_KIND` gains one state, `changed_since_measured` (amber), which only the Devices list and the device page draw; this page draws no intent state, so nothing on it moves. Compared by the template's diff, not by new shots. Templates sha256 before: `bc8383f176acca769e2de9bd2e849cc4f62d6bf55abdb43c7040cb96c62adcd4`.
 Compared again 2026-12-11 (C1811's age half): `INTENT_KIND` gains `at_intent_old` (grey), which only the Devices list and the device page draw; nothing on this page moves. Compared by the template's diff. Templates sha256 before: `ede3f9be1b47c55353f44c50e2569d11a4144e9184e39383e5acbff56ce2e439`.
 Compared again 2026-12-14 (C3291): `_macros.html`'s `clock` comment names its new 'date-year' form, which only History › Query draws; nothing on this page moves. Compared by the template's diff. Templates sha256 before: `4e044d94bd6860eb78addcd88be0623e2fe17c0198fa3ff935c15526322871d2`.
-Templates sha256: `4a6366a1eb0768e8cdd2aceffd2dfd258271a89a6025fce4f61db657295d9c5a`
+Compared again 2026-12-14 (C3562): `_macros.html`'s `icon` says its stroke (no fill, the text's colour, 2 wide, round ends and joins) once in the stylesheet's `.ico` rule rather than on every icon's tag; every icon draws as before and nothing moves. Compared by the template's and the stylesheet's diff, not a new shot. Templates sha256 before: `4a6366a1eb0768e8cdd2aceffd2dfd258271a89a6025fce4f61db657295d9c5a`.
+Templates sha256: `38950f9059fb4cd3215ad33e436a61ad80abd8f71080eb2bb49f083f6ea0f448`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.

@@ -154,6 +154,32 @@ class TestThePage:
             assert m in src
 
 
+class TestTheIcons:
+    """An icon is drawn as a line in the text's colour, its stroke said once in the stylesheet's
+    `.ico` rule rather than on every icon's tag (C3562: 105 bytes an icon, 44 icons on a device
+    page, the page within 611 bytes of its ceiling). An icon whose tag and rule both lack the
+    stroke draws as a solid black shape (SVG's defaults: fill black, no stroke)."""
+
+    STROKE = {"fill": "none", "stroke": "currentColor", "stroke-width": "2",
+              "stroke-linecap": "round", "stroke-linejoin": "round"}
+
+    def test_each_icon_s_stroke_is_drawn_by_its_tag_or_its_rule(self):
+        import app as A
+        from flask import get_template_attribute
+
+        with A.app.test_request_context("/v2/"):
+            tag = re.match(r"<svg[^>]*>", str(get_template_attribute(
+                "v2/_macros.html", "icon")("search"))).group(0)
+        on_tag = dict(re.findall(r'\s([\w-]+)="([^"]*)"', tag))
+        rule = re.search(r"(?m)^\.ico \{([^}]*)\}", open(CSS, encoding="utf-8").read())
+        in_rule = dict((k.strip(), v.strip()) for k, v in
+                       (d.split(":", 1) for d in rule.group(1).split(";") if ":" in d))
+        for prop, value in self.STROKE.items():
+            assert on_tag.get(prop, in_rule.get(prop)) == value, (prop, tag, rule.group(0))
+        # Said once: in the rule, not again on every icon's tag.
+        assert not set(self.STROKE) & set(on_tag), tag
+
+
 class TestTheCharts:
     PANEL_STUB = """
 var window = {
