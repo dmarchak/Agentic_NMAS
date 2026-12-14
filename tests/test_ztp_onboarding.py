@@ -280,6 +280,13 @@ class TestThePendingRow:
         (_ProgressKea(), [], "leased_not_fetched"),
         (_ProgressKea(), [REFUSED], "asked_not_served"),
         (_ProgressKea(), [SERVED, REFUSED], "fetched_not_reached"),
+        # C1531: a fetch recorded is never undone by a later Kea read: its lease ended as its
+        # static address took over, or Kea could not be asked, and it still fetched. A
+        # reservation known missing still leads (a fault of its own).
+        (_ProgressKea(lease="none"), [SERVED], "fetched_not_reached"),
+        (_ProgressKea(lease="unknown"), [SERVED], "fetched_not_reached"),
+        (_ProgressKea(reservation="unknown"), [SERVED], "fetched_not_reached"),
+        (_ProgressKea(reservation="not_reserved"), [SERVED], "reservation_missing"),
     ])
     def test_each_stage_is_derived_from_its_facts(self, kea, fetches, stage):
         from modules.nsot import ztp

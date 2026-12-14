@@ -89,6 +89,8 @@ How to tell where it is: the device's pending page shows its ZTP stage, each fro
 - `asked_not_served`: it asked and was refused, with how many times and the last reason; act within AutoInstall's window or reload it;
 - `fetched_not_reached`: it fetched its file; Verify must now reach it over SSH.
 
+A fetch the responder recorded is never undone by a later read: once the device has fetched its file, its stage stays `fetched_not_reached` when its lease ends (its configured address takes over) or Kea cannot be asked, and no stop is marked on it. Only a reservation that is missing or reserves another address still leads, because that is a fault of its own.
+
 Only requests recorded from this onboarding's Create on count. A name abandoned and created again is a new onboarding with a new credential, and the first one's fetch is still in the responder's record under the same name; it is not this one's.
 
 The responder has its own row on Needs attention (`nmas-ztp-responder`): its socket down, not installed, or failing since it last started.

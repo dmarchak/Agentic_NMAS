@@ -1307,7 +1307,21 @@ def progress(entry: dict, *, kea=None, fetches=None, list_name: str = "") -> dic
         out["fetch"] = {"state": "none"}
 
     res, ls, fe = out["reservation"]["state"], out["lease"]["state"], out["fetch"]["state"]
-    if res == "unknown" or ls == "unknown":
+    # C1531: a fetch the responder recorded is a fact no later Kea read undoes. Its lease ends
+    # as the bootstrap's static address takes over (or Kea cannot be asked), and the stage
+    # read "reserved, not leased: the device has not asked" of a device that had fetched its
+    # config twelve times, the stop notice beside it. Only a reservation known missing or
+    # different still leads: that is a fault of its own, whatever the device fetched.
+    if fe == "fetched" and res not in ("missing", "differs"):
+        # NO CLAIM THAT VERIFY WILL REACH IT: M4 fetched and applied its
+        # config and still refused SSH. Fetched is a fact; reachable is what
+        # Verify finds out.
+        f = out["fetch"]
+        out["stage"] = "fetched_not_reached"
+        out["summary"] = (f"fetched its config {f['count']} time(s) between {f['first']} "
+                          f"and {f['at']} (sha256 {f['sha256'][:12]}); next, Verify must "
+                          "reach it over SSH with the staged credential")
+    elif res == "unknown" or ls == "unknown":
         out["summary"] = ("Kea could not be asked: "
                           + (out["reservation"].get("error") or out["lease"].get("error") or ""))
     elif res != "written":
@@ -1328,19 +1342,10 @@ def progress(entry: dict, *, kea=None, fetches=None, list_name: str = "") -> dic
         out["summary"] = (f"leased {out['lease']['address']}; it ASKED {f['count']} time(s) "
                           f"between {f['first']} and {f['at']} and was not served "
                           f"(last reason: {f['reason']}). {AUTOINSTALL_PATIENCE}")
-    elif fe != "fetched":
+    else:
         out["stage"] = "leased_not_fetched"
         out["summary"] = (f"leased {out['lease']['address']}; it has not asked for its "
                           "config yet (the responder has recorded nothing from it)")
-    else:
-        # NO CLAIM THAT VERIFY WILL REACH IT: M4 fetched and applied its
-        # config and still refused SSH. Fetched is a fact; reachable is what
-        # Verify finds out.
-        f = out["fetch"]
-        out["stage"] = "fetched_not_reached"
-        out["summary"] = (f"fetched its config {f['count']} time(s) between {f['first']} "
-                          f"and {f['at']} (sha256 {f['sha256'][:12]}); next, Verify must "
-                          "reach it over SSH with the staged credential")
     return out
 
 
