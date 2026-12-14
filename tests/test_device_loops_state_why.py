@@ -28,6 +28,7 @@ What is mechanised, and what cannot be:
 import ast
 import os
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -161,6 +162,12 @@ def _calls(node) -> set:
 def scan_source(text: str, rel: str) -> set:
     """``{(rel, qualified function)}`` for every loop in *text* that calls
     the device layer directly."""
+    return scan_tree(ast.parse(text), rel)
+
+
+def scan_tree(tree, rel: str) -> set:
+    """`scan_source` over a parsed module (C3594: a file read from disk takes the process's
+    one parse of it, `source_index.tree`; a planted source is parsed by itself)."""
     found = set()
 
     def visit(node, qual):
@@ -173,7 +180,7 @@ def scan_source(text: str, rel: str) -> set:
                 found.add((rel, ".".join(qual) or "<module>"))
             visit(ch, qual)
 
-    visit(ast.parse(text), [])
+    visit(tree, [])
     return found
 
 
@@ -181,8 +188,7 @@ def scan() -> tuple:
     found, parsed = set(), 0
     for path in _files():
         try:
-            text = open(path, encoding="utf-8").read()
-            found |= scan_source(text, os.path.relpath(path, ROOT))
+            found |= scan_tree(source_index.tree(path), os.path.relpath(path, ROOT))
             parsed += 1
         except (SyntaxError, UnicodeDecodeError, ValueError):
             continue                      # a shell script is not Python
