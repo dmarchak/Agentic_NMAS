@@ -1195,6 +1195,9 @@ def page_view(now=None) -> dict:
             "groups": [{"key": k, "words": w, "rows": rows, "count": len(rows)}
                        for k, w, rows in groups],
             "due": sum(1 for s in states if s["due"]), "total": len(states),
+            # The installation's rotation (profiles are the installation's): every network's
+            # devices, so the summary names the networks it counts (C1993).
+            "networks": sorted({s.get("list") or "" for s in states} - {""}),
             "covered": sum(1 for s in states if s["on"]), "error": error,
             "runs_error": got.get("error", ""), "last": last,
             "stopped": halted(got["rows"]) is not None,      # the same rule as the timer
