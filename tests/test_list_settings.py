@@ -57,6 +57,34 @@ class TestResolving:
         # Another group is untouched: still inherited.
         assert L.resolve("Branch", "prometheus_url")[1] in (L.INHERITED, L.UNSET_EVERYWHERE)
 
+    def test_the_fleet_dashboard_is_never_inherited_and_the_rest_of_its_group_is(self, store):
+        """C2324: Default's fleet dashboard names Default's devices, so a network that sets
+        none has none, while the device dashboard (drawn per hostname) inherits with its group;
+        a network's own is its own."""
+        from modules import device_page
+        with open(config.USER_SETTINGS_FILE, encoding="utf-8") as fh:
+            settings = json.load(fh)
+        settings.update(grafana_fleet_dashboard_uid="rcn-lab-overview",
+                        grafana_device_dashboard_uid="nmas-device")
+        with open(config.USER_SETTINGS_FILE, "w", encoding="utf-8") as fh:
+            json.dump(settings, fh)
+        assert L.resolve("Default", "grafana_fleet_dashboard_uid") == ("rcn-lab-overview",
+                                                                       L.SET_HERE)
+        assert L.resolve("Branch", "grafana_device_dashboard_uid") == ("nmas-device",
+                                                                       L.INHERITED)
+        assert L.resolve("Branch", "grafana_fleet_dashboard_uid") == ("", L.NEVER_DEFAULTS)
+        assert device_page.fleet_dashboard_uid("Branch") == ""
+        assert device_page.fleet_dashboard_uid("Default") == "rcn-lab-overview"
+        # The Grafana dashboards card draws each field's origin: the fleet's is said.
+        from modules import settings_page
+        drawn = {f["key"]: f["origin"]
+                 for f in settings_page.card("Branch", "grafana_roles")["fields"]}
+        assert drawn["grafana_fleet_dashboard_uid"] == L.NEVER_DEFAULTS
+        assert drawn["grafana_device_dashboard_uid"] == L.INHERITED
+        assert L.write("Branch", {"grafana_fleet_dashboard_uid": "branch-fleet"})["ok"] is True
+        assert L.resolve("Branch", "grafana_fleet_dashboard_uid") == ("branch-fleet", L.SET_HERE)
+        assert device_page.fleet_dashboard_uid("Branch") == "branch-fleet"
+
     def test_a_secret_set_here_is_encrypted_at_rest_and_read_back(self, store):
         L.write("Branch", {"grafana_url": "http://192.0.2.20:3000", "grafana_token": "branch-t"})
         raw = (store / "lists" / "branch" / "settings.json").read_text(encoding="utf-8")

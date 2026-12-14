@@ -14,7 +14,10 @@ network-scoped key for a list, with where the answer came from:
   a list that sets its own Grafana URL never sends Default's token to it;
 - **unset everywhere**: unset here and in Default: the schema's default;
 - **not configured for this network**: the group is this network's own and nothing of it is
-  set here, so it reads its schema default and never Default's (below).
+  set here, so it reads its schema default and never Default's (below);
+- **never Default's**: a key never inherited (`settings_scope.OWN_ONLY_KEYS`, C2324) in a
+  group that inherits, unset here: its schema default, while the rest of its group is
+  Default's.
 
 **Inheriting is a choice** (the operator, 2026-10-05; boards I and J): a network INHERITS from
 Default (every network that exists, and the store's absent ``mode``) or is STANDALONE, taking
@@ -45,6 +48,7 @@ INHERITED = "inherited from Default"
 UNSET_HERE = "unset here"
 UNSET_EVERYWHERE = "unset everywhere"
 NOT_CONFIGURED = "not configured for this network"
+NEVER_DEFAULTS = "never Default's"
 HOST = "host-wide"
 STORE = "settings.json"
 RECORD = "settings_record.jsonl"
@@ -152,9 +156,10 @@ def resolve(list_name: str, key: str, store: dict = None) -> tuple:
     The order (NSOT_P8_DESIGN section 8): host-wide; the Default network's own layer; not
     applicable here; set here; a group that is this network's own reads its schema default,
     never Default's (UNSET_HERE when something of it is set, NOT_CONFIGURED when nothing
-    is); otherwise Default's, inherited."""
+    is); a key never inherited (`settings_scope.OWN_ONLY_KEYS`) reads its schema default,
+    NEVER_DEFAULTS; otherwise Default's, inherited."""
     from modules.settings_schema import DEFAULTS, get_setting, load_user_settings
-    from modules.settings_scope import NETWORK, group_keys, scope_of
+    from modules.settings_scope import NETWORK, OWN_ONLY_KEYS, group_keys, scope_of
 
     scope, group = scope_of(key)
     if scope != NETWORK:
@@ -169,6 +174,9 @@ def resolve(list_name: str, key: str, store: dict = None) -> tuple:
     if group_choice(store, group) == OWN:
         set_any = any(k in store["values"] for k in group_keys(group))
         return DEFAULTS.get(key), (UNSET_HERE if set_any else NOT_CONFIGURED)
+    if key in OWN_ONLY_KEYS:
+        # Never inherited (C2324), though the rest of its group is.
+        return DEFAULTS.get(key), NEVER_DEFAULTS
     in_default = key in load_user_settings()
     return get_setting(key), (INHERITED if in_default else UNSET_EVERYWHERE)
 
@@ -196,8 +204,8 @@ def value(list_name: str, key: str, default=None):
         raise NoListCarried(f"{key}: a network setting read needs its list (P.8); a read "
                             "that means the Default network calls list_settings.default_layer")
     got, origin = resolve(list_name, key)
-    if got is None or (origin in (UNSET_EVERYWHERE, NOT_APPLICABLE, NOT_CONFIGURED)
-                       and got == ""):
+    if got is None or (origin in (UNSET_EVERYWHERE, NOT_APPLICABLE, NOT_CONFIGURED,
+                                  NEVER_DEFAULTS) and got == ""):
         return default if default is not None else got
     return got
 

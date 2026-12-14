@@ -22,7 +22,7 @@ import pytest
 from modules import device
 
 from tests.test_device_v2 import (FILTERING_FIXTURE, _fixture, _get, _get_json,  # noqa: F401
-                                  _text, lab)
+                                  _text, lab, own_fleet)
 
 FLEET = "rcn-lab-overview"
 NOT_DRAWN_HERE = {2: "alertlist", 20: "text", 17: "logs", 18: "logs"}
@@ -48,7 +48,7 @@ class TestTheFleetPage:
         assert f'href="/v2/monitoring?list=Lab&amp;dashboard={FLEET}&amp;range=1h"' in html
 
     def test_the_labs_fleet_dashboard_draws_every_panel_in_its_place(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, "/v2/monitoring")
         model = _fixture("dashboards", f"{FLEET}.json")
         native = [p["id"] for p in model["panels"] if p["type"] not in ("row", *NOT_DRAWN_HERE.values())]
@@ -63,7 +63,8 @@ class TestTheFleetPage:
                          r' <span class="badge badge-info">default</span>', html)
 
     def test_a_panel_grafana_draws_links_to_it_where_grafanas_address_is_known(self, lab):
-        lab["settings"].update(grafana_fleet_dashboard_uid=FLEET, grafana_url="http://grafana.example.invalid:3000")
+        own_fleet(lab, FLEET)
+        lab["settings"].update(grafana_url="http://grafana.example.invalid:3000")
         _r, html = _get(lab, "/v2/monitoring")
         for pid in NOT_DRAWN_HERE:
             assert f'href="http://grafana.example.invalid:3000/d/{FLEET}?viewPanel={pid}"' in html
@@ -80,13 +81,14 @@ class TestTheFleetPage:
         assert "4 panels left out" in _text(dev) and "left out" not in _text(html)
 
     def test_choosing_a_dashboard_changes_the_view_never_the_setting(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, f"/v2/monitoring?dashboard={FILTERING_FIXTURE}")
         assert f"/v2/monitoring/panel/{FILTERING_FIXTURE}/" in html and f"/panel/{FLEET}/" not in html
-        assert lab["settings"]["grafana_fleet_dashboard_uid"] == FLEET
+        from modules import list_settings as L
+        assert L.resolve("Lab", "grafana_fleet_dashboard_uid") == (FLEET, L.SET_HERE)
 
     def test_a_uid_grafana_says_is_gone_is_said_as_its_answer(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = "no-such-dashboard"
+        own_fleet(lab, "no-such-dashboard")
         _r, html = _get(lab, "/v2/monitoring")
         text = _text(html)
         assert ("Grafana holds no dashboard with UID no-such-dashboard" in text
@@ -94,7 +96,7 @@ class TestTheFleetPage:
         assert _panels(html) == []
 
     def test_a_panel_is_the_dashboards_own_query(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, "/v2/monitoring")
         src = _panels(html)[0]
         code, body = _get_json(lab, src)
@@ -147,7 +149,7 @@ class TestThePageCarriesItsNetwork:
         return asked
 
     def test_the_title_and_every_link_name_the_network(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, "/v2/monitoring")
         assert len(_panels(html)) == 10, "the panels' own requests are among the links"
         assert "<h1>Monitoring · Lab" in html
@@ -165,7 +167,12 @@ class TestThePageCarriesItsNetwork:
             [u for u in rest if "list=Lab" not in u]
 
     def test_another_network_is_its_own_grafana(self, lab, branch):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        from modules import list_settings as L
+
+        own_fleet(lab, FLEET)
+        # Branch names the same UID as its own (it never inherits one, C2324): only Lab's
+        # Grafana holds it.
+        assert L.write("Branch", {"grafana_fleet_dashboard_uid": FLEET})["ok"]
         _r, html = _get(lab, "/v2/monitoring?list=Branch")
         text = re.sub(r"\s+", " ", _text(html)).replace("( ", "(").replace(" )", ")")
         assert "Monitoring · Branch" in text and branch == ["Branch"], branch
@@ -239,7 +246,7 @@ class TestTheTabsAndTheSidebar:
     def test_no_note_sits_under_the_controls(self, lab):
         """The operator, 2026-10-02: the retention and step note under the range controls
         crowded the dashboard selector. They are on the controls' hover and behind the (i)."""
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, "/v2/monitoring")
         assert '<p class="limits">' not in html and "Prometheus serves up to" not in html
         assert re.search(r'<div class="seg" role="group" aria-label="Time range" '
@@ -249,7 +256,7 @@ class TestTheTabsAndTheSidebar:
         assert re.search(r"class=\"btn btn-select\"[^>]*title=\"Grafana's dashboard list, read ", html)
 
     def test_a_range_past_the_limit_is_refused_at_the_control(self, lab):
-        lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+        own_fleet(lab, FLEET)
         _r, html = _get(lab, "/v2/monitoring?range=last+120d")
         form = re.search(r'<form class="range-custom".*?</form>', html, re.S).group(0)
         assert 'value="last 120d" aria-invalid="true"' in form

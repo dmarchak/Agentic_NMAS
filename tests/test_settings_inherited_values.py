@@ -100,6 +100,23 @@ class TestTheCard:
                 assert TITLES[to].format(label=label, net=net) in prev, (net, to)
         assert _files(networks) == before, "a choice's link saved something"
 
+    def test_the_fleet_dashboard_says_it_is_never_defaults_in_a_card_that_inherits(self, networks):
+        """C2324: Default's fleet dashboard names Default's devices, so an inheriting network's
+        Grafana dashboards card draws its fleet field unset and never Default's, with Override,
+        while the device dashboard beside it is Default's."""
+        assert L.write("Default", {"grafana_fleet_dashboard_uid": "default-fleet",
+                                   "grafana_device_dashboard_uid": "nmas-device"})["ok"]
+        card = _card(_page(networks, "Lab-3"), "grafana_roles")
+        over = _overrides(card)
+        assert over["grafana_device_dashboard_uid"][0] == "from Default", over
+        assert unescape(over["grafana_fleet_dashboard_uid"][0]) == (
+            "not set here, and never taken from Default (Default's names Default's devices): "
+            "Override sets Lab-3's own"), over
+        assert "default-fleet" not in card and "nmas-device" in card
+        text = unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", card)))
+        assert "Every value here but the one never Default's is Default's." in text
+        assert L.resolve("Lab-3", "grafana_fleet_dashboard_uid") == ("", L.NEVER_DEFAULTS)
+
     def test_a_group_not_applicable_or_not_configured_has_no_override(self, networks):
         prev = networks["client"].get(
             "/v2/settings/network/Lab-3/group/kea/switch?to=not_applicable").get_data(as_text=True)

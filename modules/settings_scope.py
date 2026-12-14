@@ -304,6 +304,12 @@ CARDLESS = ("sdn_controllers", "sdn_detection", "sdn_responses", "sdn_response_p
 #: team would be told about every network that inherits.
 OWN_ONLY = ("sdn_controllers", "network_stage", "heal_policy", "heal_notify",
             "ai_device_state", "ai_configuration", "code_repository")
+#: The keys never inherited from Default inside a group that is (`OWN_ONLY`'s rule for one key):
+#: the fleet dashboard names one network's devices, so a network that sets none has none, while
+#: the rest of its group (the device dashboard, drawn per hostname, the history datasource and
+#: the live retention) inherits as the connection does (C2324, the operator, 2026-11-03: "the
+#: connection may inherit; the dashboard choice must not").
+OWN_ONLY_KEYS = ("grafana_fleet_dashboard_uid",)
 
 #: The key whose value says a group's outside service is configured at all: with it empty
 #: nothing can be asked, so a reader skips the configuration and says "not configured"

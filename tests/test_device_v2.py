@@ -161,6 +161,12 @@ def lab_setup(tmp_path, monkeypatch):
     # lists reaches (`modules.device.get_device_lists`).
     for bound in ("modules.device", "modules.inventory", "modules.inventory.source_config"):
         monkeypatch.setattr(f"{bound}.get_list_data_dir", lambda name: str(list_dir))
+    # Lab's own settings (`own_fleet`) in Lab's folder: the store resolves its path by
+    # `config.list_data_path`, which names the store's lists folder, not this one.
+    from modules import list_settings
+    real_path = list_settings.path
+    monkeypatch.setattr(list_settings, "path", lambda name: (
+        str(list_dir / list_settings.STORE) if name == "Lab" else real_path(name)))
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda ctx: None)
     settings = dict(SETTINGS)
     monkeypatch.setattr("modules.settings_schema.get_setting",
@@ -184,6 +190,17 @@ def lab_setup(tmp_path, monkeypatch):
            "repo": str(list_dir / "config_repo")}
     for name in ("grafana-dashboards", "reachability", "freshness", "grafana-alerts", "integrations"):
         _unstore(name)
+
+
+def own_fleet(lab, uid):
+    """Lab's OWN fleet dashboard: a network never inherits Default's (C2324), so it is set in
+    Lab's settings, with the rest of the dashboards group as the installation's, which setting
+    one key of the group makes Lab's own."""
+    from modules import list_settings as L
+    from modules.settings_scope import group_keys
+
+    rest = {k: lab["settings"][k] for k in group_keys("grafana_roles") if k in lab["settings"]}
+    assert L.write("Lab", dict(rest, grafana_fleet_dashboard_uid=uid))["ok"] is True
 
 
 def _get(lab, url):

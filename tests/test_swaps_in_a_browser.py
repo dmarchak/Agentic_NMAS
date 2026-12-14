@@ -19,7 +19,7 @@ import json
 
 import pytest
 
-from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
+from tests.test_device_v2 import lab, own_fleet  # noqa: F401 (the fixture)
 
 FLEET = "rcn-lab-overview"
 SETTLED = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
@@ -95,7 +95,7 @@ def _browser_or_skip():
 def served(lab, monkeypatch):  # noqa: F811
     browser = _browser_or_skip()
     import app as A
-    lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+    own_fleet(lab, FLEET)
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})

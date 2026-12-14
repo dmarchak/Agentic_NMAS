@@ -245,7 +245,9 @@ class TestAPageReadsItsOwnNetworksGrafana:
         assert (m["network"], m["default"], m["grafana_url"]) == (
             "Branch", "branch-overview", "http://192.0.2.60:3000")
         assert [d["uid"] for d in m["offered"]] == ["branch-device", "branch-overview"]
-        assert DP.fleet_monitoring("Lab-3", client=_NoLiveAsk())["default"] == "rcn-lab-overview"
+        # Lab-3 inherits Default's Grafana, never its fleet dashboard (C2324): none is chosen.
+        lab3 = DP.fleet_monitoring("Lab-3", client=_NoLiveAsk())
+        assert (lab3["default"], lab3["grafana_url"]) == ("", "http://192.0.2.10:3000"), lab3
 
     def test_each_page_says_whose_grafana_it_read(self):
         """A network inheriting Default's Grafana says so; one that declared Grafana not
@@ -352,9 +354,9 @@ class TestAMissingDashboardIsARow:
         held, why = GD.roles({"nmas-device": {}}, g, "")
         assert why == "" and g.asked == ["rcn-lab-overview"], "only the UID the list lacks"
         got = {(r["list"], r["role"]): (r["uid"], r["from"], r["state"]) for r in held}
+        # Lab-3 inherits Default's device dashboard, never its fleet dashboard (C2324).
         assert got == {("Default", "fleet"): ("rcn-lab-overview", "Default", "absent"),
                        ("Default", "device"): ("nmas-device", "Default", "present"),
-                       ("Lab-3", "fleet"): ("rcn-lab-overview", "Default", "absent"),
                        ("Lab-3", "device"): ("nmas-device", "Default", "present")}
         held, _ = GD.roles({}, _Grafana(held={"branch-overview"}), "Branch")
         # Branch set a role, so it owns the roles group: its device UID is the schema's empty
@@ -365,17 +367,24 @@ class TestAMissingDashboardIsARow:
         from modules import attention as A
         from modules.readers import grafana_dashboards as GD
 
-        held, _ = GD.roles({"nmas-device": {}}, _Grafana(held=set()), "")
+        held, _ = GD.roles({}, _Grafana(held=set()), "")
         self._store("default", held)
         res = A.dashboard_roles_source()
-        (r,) = res["rows"]
-        assert r["id"] == "dashboards:default:Default:grafana_fleet_dashboard_uid:rcn-lab-overview"
-        assert r["what"] == "Default and Lab-3's fleet dashboard is missing from its Grafana"
-        assert "grafana_fleet_dashboard_uid names rcn-lab-overview (set in Default's settings, " \
+        rows = {r["id"]: r for r in res["rows"]}
+        assert len(rows) == 2, rows
+        # The device dashboard, which Lab-3 inherits: one row naming both networks.
+        r = rows["dashboards:default:Default:grafana_device_dashboard_uid:nmas-device"]
+        assert r["what"] == "Default and Lab-3's device dashboard is missing from its Grafana"
+        assert "grafana_device_dashboard_uid names nmas-device (set in Default's settings, " \
                "which Lab-3 inherit), and http://192.0.2.10:3000 answered" in r["cause"]
-        assert r["action"]["label"].startswith("Choose Default and Lab-3's fleet dashboard in "
+        assert r["action"]["label"].startswith("Choose Default and Lab-3's device dashboard in "
                                                "Settings › Default, the Grafana card")
         assert r["clears"]["ways"] == ["resolves"] and r["level"] == "warning"
+        # The fleet dashboard is never inherited (C2324): Default's alone.
+        r = rows["dashboards:default:Default:grafana_fleet_dashboard_uid:rcn-lab-overview"]
+        assert r["what"] == "Default's fleet dashboard is missing from its Grafana"
+        assert "grafana_fleet_dashboard_uid names rcn-lab-overview (set in Default's " \
+               "settings), and http://192.0.2.10:3000 answered" in r["cause"]
         assert "branch" in res["checked"].lower(), "Branch's store unread is said, not a row"
 
     def test_the_row_leaves_when_the_setting_moves(self):

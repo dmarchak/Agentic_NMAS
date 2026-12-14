@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
+from tests.test_device_v2 import lab, own_fleet  # noqa: F401 (the fixture)
 
 PAGES = ["/v2/monitoring", "/v2/monitoring/coverage", "/v2/devices", "/v2/device/r3",
          "/v2/device/r3?tab=intent", "/v2/device/r3?tab=history", "/v2/device/r3?tab=monitoring",
@@ -82,7 +82,7 @@ def _ids(answer: str) -> set:
 
 
 def _survey(lab):  # noqa: F811
-    lab["settings"]["grafana_fleet_dashboard_uid"] = FLEET
+    own_fleet(lab, FLEET)
     problems, checked = [], 0
     for page_url in PAGES:
         r = lab["client"].get(page_url)

@@ -59,7 +59,9 @@ page shows, the address's when it names one, and choosing another there opens th
 Monitoring; the page has no network menu of its own.
 
 Everything on the Dashboards tab is that network's:
-- its fleet dashboard (Fleet dashboard UID, in its settings);
+- its fleet dashboard (Fleet dashboard UID, in its settings), never Default's: a fleet
+  dashboard names one network's devices, so a network that sets none draws none, even when
+  it inherits Default's Grafana;
 - the Grafana it reads, named under the toolbar ("from Default's Grafana, which Branch
   inherits" when the network has not set its own);
 - that Grafana's dashboards and data;
