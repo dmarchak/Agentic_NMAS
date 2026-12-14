@@ -3606,15 +3606,18 @@ def runs(events: list, alike=None) -> list:
 def name_reused(ref, device: str):
     """The newest retirement of *device*'s name while a live device holds the name again
     (C1420): ``{"sha", "at", "epoch", "who"}`` (*who* its Actor), or None (no retirement, the
-    name not in the inventory
-    now, or either unreadable: then nothing is cut). Name-keyed records before it are the
-    retired device's, which a device onboarded again under the name inherits nothing of."""
-    from modules.nsot import retire
+    name in neither the inventory nor the manifest now, or either unreadable: then nothing is
+    cut). Name-keyed records before it are the retired device's, which a device onboarded
+    again under the name inherits nothing of; a device still being onboarded (in the
+    manifest, not yet the inventory) is live too (C1476's member 12)."""
+    from modules.nsot import manifest, retire
 
     try:
         from modules.device import load_saved_devices
 
         live = {d.get("hostname", "") for d in load_saved_devices(ref.csv_path)}
+        live |= {e.get("name") or "" for e in
+                 (manifest.load(ref.repo_dir).get("devices") or {}).values()}
         rec = retire.retired_record(ref.repo_dir, device) if device in live else None
     except Exception as exc:                          # noqa: BLE001 (nothing cut, logged)
         log.warning("history: whether %s's name was used before could not be read: %s",

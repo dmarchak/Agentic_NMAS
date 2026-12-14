@@ -196,6 +196,26 @@ class TestRun:
         assert "- GigabitEthernet1 is up, line protocol is up" in cmp
         assert "+ GigabitEthernet1 is administratively down, line protocol is down" in cmp
 
+    def test_an_earlier_devices_runs_are_neither_listed_nor_compared(self, ask, monkeypatch):
+        """C1476's member (8): the Ask tab listed every run by the device's name and offered
+        the newest earlier answer for comparison, so a new device of a retired name was
+        offered the retired one's runs. A run started at or before the name's cut
+        (`retire.name_cuts`) is an earlier device's: not listed, never compared; the record
+        keeps it."""
+        from modules import reads_page
+        from modules.nsot import reads, retire
+        _run(ask, "show ip interface")
+        (first,) = reads.runs("Lab")["runs"]
+        assert [r["id"] for r in reads_page.recent("Lab", "r3")["rows"]] == [first["id"]], \
+            "the control: before the cut, the run is listed"
+        monkeypatch.setattr(retire, "name_cuts", lambda l: {"r3": {
+            "name": "r3", "at": "", "epoch": first["started_at"], "why": "retired"}}
+            if l == "Lab" else {})
+        assert reads_page.recent("Lab", "r3")["rows"] == []
+        html, _ = _run(ask, "show ip interface")
+        assert "Compare with the last answer" not in html
+        assert len(reads.runs("Lab")["runs"]) == 2, "the record keeps the earlier run"
+
     def test_a_device_another_operation_holds_is_read_beside_it(self, ask):
         """C3832 (the operator, 2026-11-16: "A device hold blocks operations that change the
         device, never read-only show commands"): a person's read of a device a deploy holds

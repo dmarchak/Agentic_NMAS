@@ -136,13 +136,24 @@ def planted(lab, tmp_path, monkeypatch):  # noqa: F811
 
 def _retire_later(repo, device, seconds):
     """A retirement of *device*'s name, its commit dated *seconds* from now (the planted
-    records all come before it): its golden removed, the trailer Retire writes."""
+    records all come before it): its golden and its manifest entry removed, as Retire's
+    commit removes both, with the trailer Retire writes."""
     import subprocess
+
+    from modules.nsot import manifest
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + seconds))
     env = dict(os.environ, GIT_COMMITTER_DATE=stamp, GIT_AUTHOR_DATE=stamp,
                GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
     subprocess.run(["git", "-C", repo, "rm", "-q", f"golden/{device}.cfg"], check=True, env=env)
+    data = manifest.load_for_write(repo)
+    gone = [k for k, e in data["devices"].items() if (e.get("name") or "") == device]
+    for k in gone:
+        del data["devices"][k]
+    if gone:
+        manifest.save(repo, data)
+        subprocess.run(["git", "-C", repo, "add", manifest.manifest_path(repo)], check=True,
+                       env=env)
     subprocess.run(["git", "-C", repo, "commit", "-q", "-m",
                     f"retire: {device}\n\nSource: retire\nActor: alex@example.com\n"
                     f"Retired-Device: {device}"], check=True, env=env)
@@ -201,6 +212,20 @@ class TestANameOnboardedAgainStartsAtItsRetirement:
         after = device_page.history(planted, {"hostname": "r4"})["events"]
         assert len(after) == len(before) + 1
         assert not any("retired device's" in (e.get("detail") or "") for e in after)
+
+    def test_a_pending_device_of_the_name_starts_at_the_retirement(self, lab, planted):
+        """C1476's member (12): a device being onboarded again under the retired name is in
+        the manifest and not yet the inventory, so the cut, which asked the inventory alone,
+        gave its page the retired device's records. The manifest counts as live too."""
+        from modules import device_page
+        from modules.nsot import manifest
+        before = device_page.history(planted, {"hostname": "r4"})["events"]
+        sha = _retire_later(lab["repo"], "r4", 60)
+        manifest.upsert_device(lab["repo"], manifest.new_device_uid(), "r4",
+                               mgmt_ip="192.0.2.44", platform="cisco_iosxe")
+        after = device_page.history(planted, {"hostname": "r4"})["events"]
+        assert len(before) >= 2, "the floor: r4 has records before the retirement"
+        assert [e["sha"] for e in after] == [sha], [(e["kind"], e["what"]) for e in after]
 
 
 class TestOneReaderTheSameRows:
