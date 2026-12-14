@@ -926,13 +926,14 @@ def _attempts(ran: list, who: dict, kind: str) -> list:
     return out
 
 
-def operation_attempts(network: str, found: dict) -> list:
+def operation_attempts(network: str, found: dict, resolved: float = None) -> list:
     """C3198: the fixes a person ran as operations in the incident (a Re-subscribe, an
     approved plan's run), oldest first, each as the incident's troubleshooting section draws
     it (`fixit.incident.attempts`, `fixit.section._attempt`: ``{"state", "started",
     "finished", "operation", "actor", ...}``), the read Needs attention's `_failed_here`
-    makes too. ``[]`` when it has none, or when they cannot be read (logged: the
-    troubleshooting card says so where it draws them)."""
+    makes too. *resolved*: when the incident resolved (epoch seconds), the window's end as
+    the section's own read takes it; None while it stands. ``[]`` when it has none, or when
+    they cannot be read (logged: the troubleshooting card says so where it draws them)."""
     from modules.fixit import incident as F
     from modules.fixit import section
 
@@ -940,7 +941,7 @@ def operation_attempts(network: str, found: dict) -> list:
         inc = section.incident_of(network, found)["incident"]
         if inc is None:
             return []
-        return [section._attempt(a, {}, {}) for a in F.attempts(inc, None)["attempts"]]
+        return [section._attempt(a, {}, {}) for a in F.attempts(inc, resolved)["attempts"]]
     except Exception as exc:                        # noqa: BLE001 (the timings keep the acts)
         log.warning("incident page: %s's operation attempts cannot be read: %s",
                     found.get("id"), exc)
@@ -1067,12 +1068,15 @@ def timeline(incident, entry: dict, decisions: list, network: str = "",
     said_who = _who_words(who)
     tried = list(tried or [])
     # The newest operation a person ran, while it is newer than self-healing's newest act and
-    # the incident stands: what Decided, Fixed and Verified say (C3198).
+    # the incident stands: what Fixed and Verified say (C3198).
     op = tried[-1] if tried and state in ("open", "needs_person") else None
     if op and last and (_epoch(last["applied_at"] or last["ended_at"]) or 0) > (
             _epoch(op["started"]) or 0):
         op = None
-    if op and not at:
+    if tried and not at and state != "cancelled":
+        # A person's run is the decision whatever the incident's state now (measured on the
+        # host 2026-12-14: two incidents a person's plan fixed read Decided "not yet" beside
+        # their Fixed and Verified times).
         decided = _cell("at", tried[0]["started"],
                         hover=f"{tried[0]['operation']}, run by {_name(tried[0]['actor'])}")
     elif at:
@@ -1714,12 +1718,17 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     inc, entry, decisions = found["incident"] or {}, found["entry"], found["decisions"]
     device = inc.get("device") or entry.get("device") or ""
     ran = acts(entry)
-    # C3198: a fix a person ran as an operation in it is in the timings and events too.
-    tl = timeline(found["incident"], entry, decisions, network,
-                  tried=operation_attempts(network, found))
     # Resolved: nothing is left for Mercury or a person to do. An incident whose heal ended
     # without a passed verify is closed in its own store and still needs a person.
     rule = state_of(found["incident"], entry, decisions)
+    # C3198: a fix a person ran as an operation in it is in the timings and events too, read
+    # up to its close as its troubleshooting section reads them below (measured on the host
+    # 2026-12-14: read to now, a cleared incident took a run on its device 3 h after it closed).
+    shut = closed_at(found["incident"], ran)
+    tl = timeline(found["incident"], entry, decisions, network,
+                  tried=operation_attempts(network, found, resolved=(
+                      (_epoch(shut) if shut else None) or time.time())
+                      if rule in RESOLVED else None))
     lap(laps, "timeline and state")
     # C4084 (the operator, 2026-11-18): resolved by this rule alone. One its store closed that
     # the rule does not read resolved (a past close with no proof, C3876) stays open and needs

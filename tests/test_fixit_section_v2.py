@@ -1213,3 +1213,37 @@ class TestAPersonsFixIsInTheTimings:
         assert "Re-subscribe r2's telemetry (101, 102), run by" in ev and ": started" in ev
         assert ": it did not fix it" in ev, ev
         assert rec["outcome"] == "not_back"
+
+    def test_a_close_on_a_persons_verified_fix_says_when_they_decided(self):
+        """Measured on the host 2026-12-14: two incidents a person's plan fixed read Decided
+        "not yet" beside their Fixed and Verified times. A person's run is the decision
+        whatever the incident's state now; a declined fix keeps its own Decided."""
+        from modules import incident_page as IP
+        started, finished = "2026-11-09T18:36:40Z", "2026-11-09T18:38:02Z"
+        run = {"state": "passed", "started": started, "finished": finished,
+               "operation": "Re-subscribe edge1's telemetry (101)", "actor": ACTOR}
+        closed = {"state": "closed", "device": "edge1", "fixed": {"at": finished},
+                  "triggers": [dict(stream_alert("101"), epoch=DETECTED)]}
+        assert IP.state_of(closed, {}, []) == "fixed"
+        tl = IP.timeline(closed, {}, [], "", tried=[run])
+        assert tl["decided"]["state"] == "at" and tl["decided"]["at"] == started, tl["decided"]
+        assert "Re-subscribe edge1's telemetry (101), run by" in tl["decided"]["hover"]
+        (line,) = tl["attempts"]
+        assert line["state"] == "verified" and line["what"] and line["applied"] == started
+        assert IP.timeline(closed, {}, [], "")["decided"]["state"] == "not_yet", \
+            "without the person's run, as before"
+
+    def test_a_run_after_its_close_is_not_its_attempt(self, web):
+        """Measured on the host 2026-12-14: read to now, a cleared incident took a run on its
+        device that started 3 h after it closed. The runs are read up to its close, as its
+        troubleshooting section reads them."""
+        from modules import incident_page as IP
+        from modules.heal import incidents
+        iid = plant()
+        incidents.close(NET, iid, "the alert cleared", now=FIRST - 60)
+        attempt(web)
+        found = IP.resolve(NET, iid)
+        assert len(IP.operation_attempts(NET, found)) == 1, "read to now, it is taken"
+        assert IP.operation_attempts(NET, found, resolved=FIRST - 60) == []
+        p = IP.page(NET, iid)
+        assert p["attempts"] == [] and not any("run by" in e["words"] for e in p["events"])

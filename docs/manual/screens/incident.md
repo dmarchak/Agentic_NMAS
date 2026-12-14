@@ -338,8 +338,9 @@ yet", and one that was never needed reads "not needed". Then one line per attemp
 
 **A fix a person ran is an attempt too.** A Re-subscribe or an approved plan run in the
 incident (the attempts Fixing it lists) is a line among self-healing's, in time order, naming
-the operation and who ran it. While the newest of them is newer than self-healing's last act
-and the incident stands, it is what the cells say: Decided when the first one started, Fixed
+the operation and who ran it. Where self-healing recorded no decision, Decided is when the
+first of them started, whatever the incident's state now. While the newest of them is newer
+than self-healing's last act and the incident stands, it is what Fixed and Verified say: Fixed
 when it started while it runs, and once it did not fix the problem, Fixed "not fixed",
 Verified "failed" with when, and TIME TO REPAIR "not repaired". Why it failed is said once, in
 Fixing it.
