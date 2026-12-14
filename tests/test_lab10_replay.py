@@ -152,10 +152,12 @@ def test_a_removed_description_is_restored_and_closes_healed(heal_lab, device): 
 # ── s1: BPDU guard err-disable fixed by the saved script, no AI ────────────────────────────
 
 SCRIPT = "BPDU guard recovery (access ports)"
-#: Every take's s1 close, as recorded: "nothing: fixed: saved script <name>'s run <last 8 of its
-#: id> verified on s1 at HH:MM UTC (decision hd-...)".
+#: Every take's s1 close, as recorded then: "nothing: fixed: saved script <name>'s run <last 8
+#: of its id> verified on s1 at HH:MM UTC (decision hd-...)"; since C3290 the time is the
+#: instant itself (ISO UTC), which the page draws in the viewer's zone.
 SCRIPT_CLOSED = re.compile(r"nothing: fixed: saved script " + re.escape(SCRIPT)
-                           + r"'s run (?P<run>[0-9a-f]{8}) verified on s1 at \d\d:\d\d UTC "
+                           + r"'s run (?P<run>[0-9a-f]{8}) verified on s1 at "
+                             r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ "
                              r"\(decision hd-[0-9a-f]{12}\)")
 
 

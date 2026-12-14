@@ -1765,7 +1765,7 @@ def _cleared(network: str, incident_id: str, d: dict, *, wait=None, symptom=None
         return decide.end_standing(
             network, incident_id,
             (f"nothing to heal: every symptom the incident named has cleared by itself at "
-             f"{decide._hhmm(now)} UTC, nothing to do: Mercury's diagnosis "
+             f"{_iso(now)}, nothing to do: Mercury's diagnosis "
              f"{d.get('id') or ''} read {gone}, each symptom reads gone from its store, and "
              f"nothing was logged for {minutes} minutes since its last trigger; no \"could not "
              "fix\" message was sent"),

@@ -78,8 +78,8 @@
     no control of its own is its words on the line, the whole on hover; an action not known is
     how the row clears. Hidden while the row is open, whose What to do says them (each fact
     once), in place, so nothing on the line moves. -#}
-{%- elif r.action and r.action.label and r.action.known != false %}<span class="att-said" title="{{ r.action.label }}">{{ r.action.label }}</span>
-{%- elif r.clears and r.clears.when %}<span class="att-said att-said-clears" title="Clears when {{ r.clears.when }}">Clears when {{ r.clears.when }}</span>
+{%- elif r.action and r.action.label and r.action.known != false %}<span class="att-said" title="{{ r.action.label | times_text }}">{{ r.action.label }}</span>
+{%- elif r.clears and r.clears.when %}<span class="att-said att-said-clears" title="Clears when {{ r.clears.when | times_text }}">Clears when {{ r.clears.when }}</span>
 {%- endif %}
 {%- endmacro -%}
 {#- A moment a record holds, in the viewer's own zone with its date, the UTC on hover (the one
@@ -197,7 +197,7 @@
             alert's, its rule's label in Grafana), drawn here as that label; the incident's row
             above is at its problem's impact. -#}
         <span class="att-level"{% if r.evidence_of %} data-evidence-of="{{ r.evidence_of }}" title="This item's own level (an alert's is its rule's label), drawn as evidence: the incident's severity is its problem's impact"{% endif %}>{{ LEVEL_WORDS.get(r.level, r.level) }}</span>
-        <h2 class="att-what" title="{{ r.what }}">{{ r.what }}</h2>
+        <h2 class="att-what" title="{{ r.what | times_text }}">{{ r.what }}</h2>
         {#- C3790 (the operator's R2, 2026-11-15: "the first line is the problem title, then the
             impact, then the action; the AI's status goes under it, one line"): the title, its
             age and its action are the line; under the title, a held run's words, then the

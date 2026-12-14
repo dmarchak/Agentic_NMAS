@@ -10,6 +10,8 @@ that keeps fixing what something keeps undoing is never found).
 
 No device, no network; the decision's sources are tests/test_heal_decide.py's `Fake`.
 """
+import time
+
 from tests.test_heal_decide import DC, GOLDEN, I, ROUTE4, Fake, lab, settle  # noqa: F401
 from tests.test_heal_policy import T0
 from tests.test_sdn_connections import networks  # noqa: F401 (the fixture `lab` builds on)
@@ -35,6 +37,35 @@ def test_script_fix_counts_as_fix(lab):  # noqa: F811
     assert len(got) == 1, (got, next(i for i in incs if i["id"] == inc["id"]).get("fixed"))
     at, device, _operation, _inc = got[0]
     assert device == "edge-b" and at > 0
+
+
+def test_a_script_fix_s_close_says_its_moment_as_the_instant(lab):  # noqa: F811
+    """C3290: the close's words carry the moment its run verified as the instant it recorded
+    (ISO UTC), which the incident page draws in the viewer's zone and a notice in the
+    installation's; the words never say UTC themselves, a clock time with no day."""
+    from modules.nsot import saved_plans
+
+    inc = settle(RUNNING, device="edge-b", claim=False)
+    DC.run(NET, now=T0, sources=Fake(RUNNING))
+    saved_plans.close_fixed(NET, inc["id"], {"id": "run-0002", "device": "edge-b"},
+                            {"key": "sp-1", "name": "restore the route"}, by="a saved script")
+    (got,) = [i for i in I.read(NET)["incidents"] if i["id"] == inc["id"]]
+    words = got["closed_why"]
+    assert f"verified on edge-b at {got['fixed']['at']}" in words, (words, got["fixed"])
+    assert " UTC" not in words, words
+
+
+def test_a_fight_s_notice_says_since_as_the_instant():
+    """C3290: a fight's notice says when it began as the instant (ISO UTC), which the message
+    says in the installation's zone (`notify.message.localised`), never a bare "HH:MM UTC"
+    that a fight crossing midnight would put on the wrong day."""
+    from modules.heal import findings
+
+    f = {"device": "edge-b", "what": "a route", "operation": "a heal", "times": 3,
+         "first": T0, "back": [{"id": "hi-f1"}]}
+    happened = findings.notice(NET, f, stop=False)["happened"]
+    first = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(T0))
+    assert happened.endswith(f"came back 3 times since {first}"), happened
 
 
 def _healed_then(reopened: bool):

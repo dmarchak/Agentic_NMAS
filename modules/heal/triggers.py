@@ -938,7 +938,7 @@ def clean_ended(network: str, result: dict, now: float) -> list:
             d = decide.end_standing(
                 network, inc["id"],
                 (f"nothing to heal: the drift check ({by}) read {host} at its saved config at "
-                 f"{decide._hhmm(at)} UTC, after its decision {s.get('decision') or '?'}, so "
+                 f"{_iso(at)}, after its decision {s.get('decision') or '?'}, so "
                  + ("what it stood on, that the device could not be read, no longer stands"
                     if incidents.unreadable_stand(s) else
                     "the departure it judged no longer stands")),

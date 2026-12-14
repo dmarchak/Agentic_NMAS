@@ -75,11 +75,9 @@ STEP_LABELS = {"claim": "Take incident", "stops": "Check stops",
 
 
 def _iso(epoch: float) -> str:
+    """An instant as a decision's words keep it (C3290): ISO UTC, drawn in the viewer's zone by
+    the page's `times` filter and said in the installation's zone by a notice."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
-
-
-def _hhmm(epoch: float) -> str:
-    return time.strftime("%H:%M", time.gmtime(float(epoch)))
 
 
 def _config_line_count(program) -> int:
@@ -663,7 +661,7 @@ def _decide_one(network: str, incident: dict, *, now: float, sources=None, mode=
         if symptom:
             return dict(base, outcome="nothing",
                         words=(f"nothing to heal: every symptom the incident named has cleared "
-                               f"by itself at {_hhmm(now)} UTC, nothing to do: {device} is at "
+                               f"by itself at {_iso(now)}, nothing to do: {device} is at "
                                "its saved config, which matches its intent (each symptom read again "
                                "after it)"))
         return dict(base, outcome="nothing",

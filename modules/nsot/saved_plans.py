@@ -1841,17 +1841,16 @@ def close_fixed(network: str, incident_id: str, run: dict, e: dict, by: str) -> 
                      "holds %s", network, incident_id, run.get("id"), port, "; ".join(left))
             return {}
     now = time.time()
-    hhmm = time.strftime("%H:%M", time.gmtime(now))
     rid = str(run.get("id") or "")
     return decide.end_standing(
         network, incident_id,
         (f"fixed: saved script {e.get('name')}'s run {rid[-8:]} verified on "
-         f"{run.get('device') or '?'} at {hhmm} UTC"), now=now, by=by, also_watching=True,
+         f"{run.get('device') or '?'} at {_iso(now)}"), now=now, by=by, also_watching=True,
         read_words=f"the script's run {rid} read the device back and verified",
         # The correctness review's G4-D5: the moment its verify passed (``epoch``) and the fix
         # that made it (``operation``), as every verified fix's proof carries them, so the
         # findings count it (`heal.findings._fixes`: a later fix, a fight).
-        fixed={"run": rid, "device": run.get("device") or "", "at": _iso(), "epoch": now,
+        fixed={"run": rid, "device": run.get("device") or "", "at": _iso(now), "epoch": now,
                "operation": f"saved script {e.get('name') or e.get('key') or '?'}",
                "script": e.get("key") or "", "name": e.get("name") or ""})
 

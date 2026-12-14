@@ -420,9 +420,12 @@ class TestW5:
         assert got["outcome"] == "nothing", got
         assert heal_notice.due("Default", now=T0 + 1) == [], "no could-not-fix message"
         assert [e["outcome"] for e in SL.incidents("Default")["entries"]] == ["nothing"]
-        # C2813's wording (the operator): "at HH:MM" for a time Mercury measured.
-        assert f"cleared by itself at {time.strftime('%H:%M', time.gmtime(T0))} UTC, " \
+        # C2813's wording (the operator): "at" for a time Mercury measured; the time is the
+        # instant (C3290), which the page draws in the viewer's zone and a notice in the
+        # installation's, so the words never say UTC themselves.
+        assert f"cleared by itself at {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(T0))}, " \
                "nothing to do" in got["words"], got["words"]
+        assert " UTC" not in got["words"], got["words"]
         assert "itself by" not in got["words"], "never 'by' for a time Mercury read"
         assert I.read("Default")["incidents"][0]["state"] == "closed"
 

@@ -82,11 +82,9 @@ FAILED_STATES = ("no_fix", "held")
 
 
 def _iso(epoch: float) -> str:
+    """An instant as a retry's words keep it (C3290): ISO UTC, drawn in the viewer's zone by
+    the page's `times` filter and said in the installation's zone by a notice."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
-
-
-def _hhmm(epoch: float) -> str:
-    return time.strftime("%H:%M", time.gmtime(float(epoch)))
 
 
 def times(n: int) -> str:
@@ -354,13 +352,13 @@ def run(network: str, trigger: str, *, instance: str, script: str = "", how: str
             if plan["kind"] == "skip":
                 h = plan["hold"] or {}
                 rec.update(state="skipped", failed=False, done_epoch=now,
-                           words=(f"Retried at {_hhmm(now)} UTC: {words}; not tried: guard "
+                           words=(f"Retried at {_iso(now)}: {words}; not tried: guard "
                                   f"{h.get('guard') or g} still holds"
                                   + (f" ({h['words']})" if h.get("words") else "")))
                 out["skipped"].append(inc["id"])
             else:
                 rec.update(state="deciding", failed=False,
-                           words=f"Retried at {_hhmm(now)} UTC: {words}; deciding again")
+                           words=f"Retried at {_iso(now)}: {words}; deciding again")
                 # Back for a fresh decision, as a settled incident is (`incidents.settle`):
                 # its grace's settlement kept, never a second decision path.
                 # An act's standing is kept as ``stood`` (the review, finding 5): a re-decision
@@ -511,7 +509,7 @@ def finish(network: str, incident_id: str, retry_id: str, d: dict, fires: list, 
             if r.get("id") == retry_id:
                 r.update(state="done", fixes=fixes, failed=failed, done_epoch=now,
                          done_at=_iso(now),
-                         words=(f"Retried at {_hhmm(float(r.get('epoch') or now))} UTC: "
+                         words=(f"Retried at {_iso(float(r.get('epoch') or now))}: "
                                 f"{r.get('trigger_words') or 'a retry'}; "
                                 + "; ".join(said(x) for x in fixes)))
                 break
@@ -588,8 +586,8 @@ def reason(network: str, record: dict) -> str:
             parts.append(f"Mercury has no fix of its own for this (decided {times(no_fix)})")
     if rs:
         last = rs[-1]
-        at = _hhmm(float(last.get("epoch") or 0))
-        parts.append(f"Not retried at {at} UTC ({last.get('trigger_words')}): a guard still "
+        at = _iso(float(last.get("epoch") or 0))
+        parts.append(f"Not retried at {at} ({last.get('trigger_words')}): a guard still "
                      "holds" if last.get("state") == "skipped" else
-                     f"Retried at {at} UTC: {last.get('trigger_words')}")
+                     f"Retried at {at}: {last.get('trigger_words')}")
     return ". ".join(parts) + ". The AI can investigate"

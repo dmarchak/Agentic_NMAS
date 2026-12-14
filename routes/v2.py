@@ -393,6 +393,7 @@ INSTANT_IN_WORDS = re.compile(r"(?<![\w:.+-])\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?
                               r"(?:Z|[+-]\d\d:\d\d)(?!\w|:\d)")
 
 
+@bp.app_template_filter("times_text")
 def times_text(text: str) -> str:
     """Words a builder wrote, each instant in them as plain words in the viewer's zone
     (`clock_words`; the time of day when it is today there, else the date and time), for an

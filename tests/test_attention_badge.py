@@ -253,6 +253,32 @@ class TestARowThatClearsByTime:
         assert "UTC" not in drawn and re.search(r"times since (\w{3} \d+ )?\d\d:\d\d M[SD]T$",
                                                 drawn), drawn
 
+    def test_a_row_s_hover_copy_of_its_words_says_their_times_as_the_line_does(self):
+        """C3290 (walked on the host, 2026-12-14, after da0d60a2): a row's heading, its action's
+        words and its clearing, cut short on the line, say the whole on hover. A recurrence's
+        "times since <instant>" drew its line through the clock and its hover as the raw
+        instant, "2026-12-13T15:26:00Z", where it had said "15:26 UTC". Each hover copy says
+        its times as the line does: in the viewer's zone, the zone named, no ISO left."""
+        from flask import render_template
+
+        import app as APP
+        from tests.test_local_times import zone
+
+        at = "2026-12-13T15:26:00Z"
+        row = {"id": "heal:recurrence:x", "source": "heal", "kind": "recurrence",
+               "level": "warning", "devices": ["edge1"], "since": at,
+               "what": f"edge1: an alert Mercury has not classified yet, 4 times since {at}",
+               "cause": "", "action": {"label": f"Approve it before {at}", "known": True},
+               "clears": {"when": f"none since {at}"}}
+        with APP.app.test_request_context("/v2/"), zone("America/Denver"):
+            html = render_template("v2/_attention.html", a={
+                "ok": True, "rows": [row], "sources": [], "headline": "1", "counts": {},
+                "badge": {"n": 1, "level": "warning"}})
+        titles = re.findall(r'title="([^"]*(?:times since|before|none since)[^"]*)"', html)
+        assert titles, html
+        for t in titles:
+            assert "2026-12-13T" not in t and re.search(r"Dec 13 08:26 MST", t), titles
+
     def test_a_fight_never_says_self_healing_stops_while_nothing_stops_it(self, monkeypatch):
         """The correctness review's G2-L5 (2026-11-18; 70e89a47): round 2 retired the fight's
         stop (`guards.g11_fight` holds nothing), yet with ``heal_fight_stop`` on the fight row

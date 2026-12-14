@@ -115,7 +115,11 @@ class TestWhoIsSentBack:
         assert (r["key"], r["trigger"], r["state"]) == ("switched_on:on-1", "switched_on",
                                                        "deciding"), r
         assert r["from"]["outcome"] == "cant_fix"
-        assert r["words"].startswith("Retried at ") and "self-healing switched on" in r["words"]
+        # The instant itself (C3290): the page draws it in the viewer's zone, a notice in the
+        # installation's, so the words never say UTC themselves.
+        assert r["words"].startswith(f"Retried at {r['at']}: ") \
+            and "self-healing switched on" in r["words"], r["words"]
+        assert " UTC" not in r["words"], r["words"]
         assert inc["retry_pending"] == r["id"]
 
     def test_held_by_a_guard_still_holding_is_recorded_not_tried_and_once_cleared_sent_back(

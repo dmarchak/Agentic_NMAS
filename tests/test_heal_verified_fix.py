@@ -223,11 +223,14 @@ class TestClosedOnItsVerifiedFix:
         inc = I.read(NET)["incidents"][0]
         assert inc["state"] == "closed" and inc["fixed"]["run"] == rec["id"], inc
         finished = float(inc["fixed"]["epoch"])
-        hhmm = time.strftime("%H:%M", time.gmtime(finished))
+        # The instant itself (C3290): the page draws it in the viewer's zone, a notice in the
+        # installation's, so the words never say UTC themselves.
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(finished))
         last = DS.decisions(NET)[-1]
         assert last["outcome"] == "nothing" and last["fixed"]["run"] == rec["id"]
-        assert (f"fixed: the plan's run {rec['id'][-8:]} verified on s1 at {hhmm} UTC"
+        assert (f"fixed: the plan's run {rec['id'][-8:]} verified on s1 at {when} (attempt"
                 in last["words"]), last["words"]
+        assert " UTC" not in last["words"], last["words"]
 
     def test_a_trigger_after_the_fixs_check_is_the_problem_back(self, world):
         from modules.heal import incidents as I

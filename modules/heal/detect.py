@@ -530,7 +530,7 @@ def _standing(network, incidents_now, out, mode, now, by, symptom=None) -> None:
             from modules.heal import act
             act.request_confirm(network, inc["id"], (
                 f"every symptom {inc['id']} named read gone from its store at "
-                f"{decide._hhmm(now)} UTC"))
+                f"{_iso(now)}"))
             continue
         # C4109 (ruling 0): at a golden departing from intent (or unknown) the device is off
         # its intent, so its symptom gone ends nothing: the interim's Tier 3 can't-fix stands.
@@ -547,7 +547,7 @@ def _standing(network, incidents_now, out, mode, now, by, symptom=None) -> None:
         d = decide.end_standing(
             network, inc["id"],
             (f"nothing to heal: every symptom the incident named has cleared by itself at "
-             f"{decide._hhmm(now)} UTC, nothing to do: {inc['device']} is at its saved config"),
+             f"{_iso(now)}, nothing to do: {inc['device']} is at its saved config"),
             now=now, by=by,
             read_words=f"every symptom {inc['id']} named read again from its store: gone")
         if d:
@@ -644,11 +644,10 @@ def _close_on_fix(network, inc, trig, now, by, *, also_watching: bool = False) -
             log.info("heal: %s's %s is not closed on run %s's verify on %s: it holds %s",
                      network, inc["id"], fix["run"], fix["interface"], "; ".join(left))
             return {}
-    when = time.strftime("%H:%M", time.gmtime(fix["epoch"]))
     d = decide.end_standing(
         network, inc["id"],
         (f"fixed: the plan's run {fix['run'][-8:] or '?'} verified on {fix['device']} at "
-         f"{when} UTC (attempt {fix['attempt']}, {fix['operation']}): the incident closes on "
+         f"{_iso(fix['epoch'])} (attempt {fix['attempt']}, {fix['operation']}): the incident closes on "
          "its fix's own device check, not on its alerts clearing"),
         now=now, by=by, also_watching=also_watching,
         read_words=(f"{inc['id']}'s attempt {fix['attempt']} (run {fix['run']}) passed its "

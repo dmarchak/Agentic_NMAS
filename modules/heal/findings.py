@@ -38,8 +38,10 @@ def _epoch(iso) -> float:
         return 0.0
 
 
-def _hhmm(epoch: float) -> str:
-    return time.strftime("%H:%M", time.gmtime(float(epoch)))
+def _iso(epoch: float) -> str:
+    """An instant as a fight's words keep it (C3290): ISO UTC, said in the installation's zone
+    by the notice (`notify.message.localised`)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
 
 
 def started(inc: dict) -> float:
@@ -274,7 +276,7 @@ def notice(network: str, f: dict, *, stop: bool) -> dict:
     return {"incident": str(newest.get("id") or "")[:80], "event": EVENT, "network": network,
             "device": f["device"], "title": headline(f)[:120],
             "happened": (f"{f['operation']} fixed {f['what']} on {f['device']} and it came "
-                         f"back {f['times']} times since {_hhmm(f['first'])} UTC"),
+                         f"back {f['times']} times since {_iso(f['first'])}"),
             # The fight's stop holds nothing since round 2 (`guards.g11_fight`; the
             # correctness review's G2-L5), so *stop* changes nothing said.
             "outcome": "self-healing keeps fixing it",
