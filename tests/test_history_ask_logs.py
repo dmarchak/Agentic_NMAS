@@ -354,6 +354,9 @@ class TestDiscovered:
         assert 'severity=~"[0-5]"' in q1["built"]["query"]
         q7 = Q.view("Lab", {"dev": ["r1"], "range": "7d"}, now=NOW, client=web.loki)
         assert "device=" not in q7["built"]["query"] and r"\\sr1:\\s" in q7["built"]["query"]
+        # When the label began, as its instant, for the page's one clock (C3290).
+        assert re.search(r"the device label began 2026-10-13T\d\d:\d\d:\d\dZ, after this range "
+                         r"starts", str(q7["built"])), q7["built"]
 
     def test_the_page_says_how_each_is_matched(self, web):
         html = _page(web, dev="r1", sev="5", range="7d")

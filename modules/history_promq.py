@@ -1136,7 +1136,7 @@ def _finish(out: dict, spec: dict, client=None, lim=None, disc=None) -> dict:
         ans["probe"] = _probe(out["list"])
     kept_from = out["kept_from"]
     ans["inside_kept"] = bool(kept_from) and rng["start"] >= kept_from
-    ans["kept_from_words"] = utc(kept_from, "%-d %b %Y %H:%M UTC") if kept_from else ""
+    ans["kept_from_words"] = utc(kept_from, "%Y-%m-%dT%H:%M:%SZ") if kept_from else ""
     if kept_from and rng["start"] < kept_from:
         start = int(-(-kept_from // 3600) * 3600)
         ans["start_at"] = {"words": utc(start, "%-d %b"), "over": {

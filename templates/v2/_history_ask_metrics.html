@@ -252,7 +252,7 @@
 {%- elif a.state == 'empty' %}
 {%- call part.state('', 'No data in range', 'status') %}
   <p><strong>No samples between {{ clock(q.answer_span[0], 'date-year') }} and {{ clock(q.answer_span[1], 'date-year') }}</strong> for <span class="mono">{{ s.m }}</span>{% if s.dev or s.role or s.f or s['if'] %}, as filtered{% endif %}.</p>
-  <p class="muted">{% if a.inside_kept %}The range is inside what Prometheus keeps ({{ q.kept_words }}), so this is an answer: nothing matched then.{% elif a.kept_from_words %}Prometheus holds {{ s.m }} from {{ a.kept_from_words }} ({{ q.kept_words }}){% if not q.stores.history %}, and no long-term store is set{% endif %}: nothing older is held here.{% else %}How long Prometheus keeps is not known here.{% endif %} This is not the same as a zero.</p>
+  <p class="muted">{% if a.inside_kept %}The range is inside what Prometheus keeps ({{ q.kept_words }}), so this is an answer: nothing matched then.{% elif a.kept_from_words %}Prometheus holds {{ s.m }} from {{ a.kept_from_words | times }} ({{ q.kept_words }}){% if not q.stores.history %}, and no long-term store is set{% endif %}: nothing older is held here.{% else %}How long Prometheus keeps is not known here.{% endif %} This is not the same as a zero.</p>
   {%- if a.start_at %}<div>{{ go(a.start_at.over, 'Start the range at ' ~ a.start_at.words, 'btn btn-small') }}</div>{% endif %}
 {% endcall %}
 {%- else %}
@@ -266,7 +266,7 @@
     <tbody>{% for sr in a.series %}<tr><td><span class="swatch s{{ loop.index0 % 6 }}" aria-hidden="true"></span> <span class="mono">{{ sr.label }}</span></td><td class="num"><span class="pq-k">now </span>{{ sr.now_words }}</td><td class="num"><span class="pq-k">highest </span>{{ sr.high_words }}</td><td class="num"><span class="pq-k">lowest </span>{{ sr.low_words }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {%- if a.series_total > a.series | length %}<p class="lq-hint">{{ a.series_total }} series answer: the {{ a.series | length }} highest in range are drawn; the other {{ a.series_total - a.series | length }} are counted, not drawn. Only the top, a group or a filter narrows it.</p>{% endif %}
-  {%- if not a.inside_kept and a.kept_from_words %}<p class="lq-hint">Part of the range is older than Prometheus keeps ({{ q.kept_words }}, from {{ a.kept_from_words }}): nothing there is held.</p>{% endif %}
+  {%- if not a.inside_kept and a.kept_from_words %}<p class="lq-hint">Part of the range is older than Prometheus keeps ({{ q.kept_words }}, from {{ a.kept_from_words | times }}): nothing there is held.</p>{% endif %}
 </section>
 {%- endif %}
 </div>

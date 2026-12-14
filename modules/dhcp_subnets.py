@@ -809,9 +809,10 @@ def _host(lease: dict) -> str:
 
 
 def _iso(ts) -> str:
+    """The instant (C3290): the preview draws it through `times`, in the viewer's zone."""
     import time
     try:
-        return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(ts)))
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(ts)))
     except (TypeError, ValueError, OverflowError):
         return "?"
 

@@ -20,7 +20,8 @@ draw the same seven, Overview marked. Compared by the template's diff, not by ne
 Templates sha256 before: `1f5881c31bd6c352a9c0f6df8ce1a794a2a9409f2ddd92011a8f8fd219f46b21`.
 Templates compared: templates/v2/_monitoring_overview.html, templates/v2/_monitoring_tabs.html
 Compared again 2026-12-04 (C4452 step 10c, board monitoring-logs): Monitoring's Logs tab is marked current on the Logs page, which now draws the tabs; on this page nothing drawn moves, every verdict unchanged. Compared by the template's diff. Templates sha256 before: `929e9aa02e2eb0ea77ad9004416e1e0bd96e2d4b32350f662c39a3e94e67bd56`.
-Templates sha256: `e09723eb53f355b3d8bd2d2d66b9bbc16195df133d09a6f8cf2ba6b5155ea230`
+Compared again 2026-12-14 (C3290): the availability legend's lowest hour ("lowest 50% (02:00 UTC)") is drawn by the one clock through `times`, in the viewer's zone with its UTC on the hover, and the chart's label says it in plain zone words (`times_text`); the legend's words and place are unchanged, every verdict stands. Compared by the template's diff and tests/test_monitoring_overview.py. Templates sha256 before: `e09723eb53f355b3d8bd2d2d66b9bbc16195df133d09a6f8cf2ba6b5155ea230`.
+Templates sha256: `d647b0e0b55b2d94b597f0ac44a1debfc94e63a054aaa3aeef24004576fd30de`
 
 The page around it (templates/v2/monitoring.html: the heading, the Dashboards and Alerts tabs'
 bodies) is still on the UNCHECKED list (tests/test_board_fidelity.py); this record holds the

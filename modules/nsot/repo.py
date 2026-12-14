@@ -1151,7 +1151,7 @@ def _supersede_drift_items(list_name: str, hosts: list, sha: str, source: str,
         return []
     from modules.approval_queue import supersede_drift
 
-    at = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     what = f"commit {sha[:10]}" if sha else "a capture that found it unchanged"
     # The stored drift run's rows for these devices are answered too: the new
     # golden is the device as captured (the operator, 2026-10-01).

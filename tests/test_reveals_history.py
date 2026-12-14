@@ -88,7 +88,7 @@ class TestEveryKindIsARow:
         whats = [e["what"] for e in got["events"]]
         sha = _head(lab["repo"])
         assert whats == [
-            "Log line revealed: r2 at 2025-10-09 08:53:20 UTC",
+            "Log line revealed: r2 at 2025-10-09T08:53:20Z",
             "Bootstrap config served to r2 over TFTP",
             "Bootstrap config revealed: r2",
             f"Saved config diff revealed: r2, {sha}..{sha}",
@@ -98,7 +98,7 @@ class TestEveryKindIsARow:
             assert e["kind"] == "reveal" and e["devices"] == ["r2"], e
             assert e["at"].startswith("20") and e["who"], e
         by = {e["what"]: e for e in got["events"]}
-        log_line = by["Log line revealed: r2 at 2025-10-09 08:53:20 UTC"]
+        log_line = by["Log line revealed: r2 at 2025-10-09T08:53:20Z"]
         assert log_line["detail"] == "check the community this change set"
         assert dict(log_line["record"])["Reason"] == "check the community this change set"
         assert 'job="network_syslog"' in dict(log_line["record"])["Line"]

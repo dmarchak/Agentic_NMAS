@@ -612,8 +612,8 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     except Exception as exc:                      # noqa: BLE001
         drained_held, drained_now = {"at": ""}, {}
         errors.append(f"whether a device is drained could not be measured ({exc})")
-    drained_at = (f"; measured {drained_held['at'][11:16]} UTC"
-                  if len(drained_held.get("at") or "") >= 16 else "")
+    # The instant as measured: the badge's hover says it in the viewer's zone (C3290).
+    drained_at = (f"; measured {drained_held['at']}" if drained_held.get("at") else "")
 
     startup = _startup_states(ref.name, errors)
     # A device under a planned operation (board PS): ONE read of the network's holds and

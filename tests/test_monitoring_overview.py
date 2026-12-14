@@ -241,6 +241,27 @@ class TestThePage:
             charts[c[0]]["payload"] for c in F.CHARTS], "each held answer, in the board's order"
         assert html.count('datetime="2026-10-15T12:00:00Z"') == 4, "each chart's age"
 
+    def test_the_lowest_hour_is_said_in_the_viewer_s_zone(self, held):
+        # C3290: the availability legend's lowest hour is drawn by the one clock (its UTC on
+        # the hover) and said in plain zone words in the chart's label, never "HH:MM UTC".
+        import re
+        import time
+        from tests.test_local_times import zone
+        lowest = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(HOUR - 2 * 3600))
+        # A viewer outside UTC (the host's zone, none kept), so its words and "UTC" differ.
+        with zone("America/Denver"):
+            _r, html = _get(held, f"/v2/monitoring/overview?list=Lab&range={'24h'}")
+        legend = html.split('<p class="mo-legend">', 1)[1].split("</p>", 1)[0]
+        # The builder writes the hour's instant, never its own "HH:MM UTC", and the legend's
+        # clock is that instant.
+        words = MO.availability("Lab", "24h", NOW, REACH)["words"]
+        assert words.endswith(f"({lowest})") and f'datetime="{words[-21:-1]}"' in legend, words
+        assert re.search(rf'lowest 50% \(<time class="clock" datetime="{lowest}"', legend), legend
+        label = html.split('data-mo-chart="availability"', 1)[1].split("<section", 1)[1]
+        label = re.search(r'aria-label="([^"]*)"', label).group(1)
+        assert re.match(r"Devices answering each hour: 100% now · lowest 50% \("
+                        r"(?:[A-Z][a-z]{2} \d+ )?\d\d?:\d\d M[SD]T\)", label), label
+
     def test_a_refusal_is_drawn_in_its_chart_s_place(self, held, monkeypatch):
         # The reader reads again with no answer for the CPU question: the store refuses it.
         monkeypatch.delitem(CAPTURES, "topk(5, max by (device) (cpmCPUTotal5minRev))")

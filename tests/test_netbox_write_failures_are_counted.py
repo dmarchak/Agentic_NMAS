@@ -288,5 +288,17 @@ class TestTheOutcomeReachesTheScreen:
         assert summary.replace("'", "&#39;") in row, (summary, row)
         other = re.search(r"<tr> <td>Default</td>.*?</tr>", html).group(0)
         assert "never imported" in other
+        # C3290: the import's time by the one clock, in the viewer's zone with its UTC on the
+        # hover; a record kept before (the host's local time, UTC there, no zone) reads the same.
+        kept = nb.sync_status_with_results()["lists"]["Branch"]["timestamp"]
+        assert kept == "2026-09-27 12:00:00" and re.search(
+            r'<time class="clock" datetime="2026-09-27T12:00:00Z" data-clock="date-seconds" '
+            r'title="2026-09-27 12:00:00 UTC">', row), row
+        path.write_text(_json.dumps({"lists": {"Branch": self._summary(
+            timestamp="2026-10-15T04:02:00Z")}}), encoding="utf-8")
+        html = re.sub(r"\s+", " ", networks["client"].get("/v2/netbox").get_data(as_text=True))
+        row = re.search(r"<tr> <td>Branch</td>.*?</tr>", html).group(0)
+        assert re.search(r'<time class="clock" datetime="2026-10-15T04:02:00Z" '
+                         r'data-clock="date-seconds" title="2026-10-15 04:02:00 UTC">', row), row
         # The write path never persists a result: the file is unchanged.
         assert "result" not in _json.loads(path.read_text())["lists"]["Branch"]

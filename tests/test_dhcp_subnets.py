@@ -380,6 +380,9 @@ class TestTheSubnetPlan:
         assert ("+", 'pools: [{"pool": "10.10.10.101 - 10.10.10.149"}]') in p["change"]
         stranded = [n for n in p["leases"] if n.startswith("10.10.10.100 ")]
         assert stranded and "keeps it until its lease ends 2027-10-" in stranded[0]
+        # C3290: the instant, which the preview draws in the viewer's zone (`times`).
+        assert re.search(r"until its lease ends 2027-10-\d\dT\d\d:\d\d:\d\dZ ", stranded[0]), \
+            stranded[0]
         assert "Kea answers its renewals with silence: measured on Kea 2.4.1" in stranded[0]
         assert not any(n.startswith("10.10.10.102") for n in p["leases"]), "inside the pool"
         assert ("pass", "the gateway equals intent's VRRP address (10.10.10.1)") in p["checks"]

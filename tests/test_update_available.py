@@ -89,7 +89,8 @@ class TestTheDecision:
         got = attention.update_available(_value(behind_since="2026-10-02T14:05:00Z"),
                                          last=NO_UPDATE_ASKED, now=now)
         assert got["title"].startswith("3 commits to install from origin/main (aaaaaaa → bbbbbbb)")
-        assert "CI passed" in got["title"] and "since 2026-10-02 14:05 UTC" in got["title"]
+        # C3290: the builder writes the instant; the chip says it in the viewer's zone.
+        assert "CI passed" in got["title"] and "since 2026-10-02T14:05:00Z" in got["title"]
         one = attention.update_available(_value(behind=1), last=NO_UPDATE_ASKED)
         assert one["title"].startswith("1 commit to install")
 
@@ -131,6 +132,13 @@ class TestTheTopBar:
         assert r.status_code == 200 and 'class="update-pill"' in body
         assert 'href="/v2/update"' in body and "Update" in body and "available" in body
         assert 'title="3 commits to install from origin/main' in body
+        # C3290: its hover and label say since when in the viewer's zone, never the raw
+        # instant or Python's "YYYY-MM-DD HH:MM UTC".
+        import re
+        for attr in ("title", "aria-label"):
+            said = re.search(rf'{attr}="([^"]*)"', body).group(1)
+            assert re.search(r"ahead since [^;]*\d\d?:\d\d", said), said
+            assert not re.search(r"\dT\d\d:\d\d:\d\dZ|\d{4}-\d\d-\d\d \d\d:\d\d UTC", said), said
         assert "warn" not in body and "danger" not in body         # neutral, not a problem
         assert "script-src" in (r.headers.get("Content-Security-Policy") or "")
 

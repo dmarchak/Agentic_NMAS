@@ -594,9 +594,12 @@ class TestACommittedProbeNotOnItsDeviceStaysListed:
                  "at": "2026-10-20T01:00:00Z"}]})
         _r, again = _page(lab)
         text = html_mod.unescape(again)
-        assert ("Its last send failed at 2026-10-21 06:35:30 UTC: Pre-snapshot failed for 1 "
-                "device(s) — aborting before deploy: r2 (192.0.2.12): _Silent (no message).") \
-            in text, text[text.find("ipsla-unsent"):][:1500]
+        # C3290: when, by the one clock (the viewer's zone, its UTC on the hover).
+        assert re.search(r'Its last send failed at <time class="clock" '
+                         r'datetime="2026-10-21T06:35:30Z" data-clock="date-seconds" title="2026-10-21 06:35:30 UTC">[^<]+</time>'
+                         + re.escape(": Pre-snapshot failed for 1 device(s) — aborting before "
+                                     "deploy: r2 (192.0.2.12): _Silent (no message)."), text), \
+            text[text.find("ipsla-unsent"):][:1500]
 
 
 class TestTheScopeIsCarried:

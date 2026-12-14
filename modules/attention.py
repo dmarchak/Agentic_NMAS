@@ -5656,8 +5656,8 @@ def update_available(v: dict, last: dict = None, now: float = None):
     n = _upto(v, target)
     behind = (f"{n} commit{'' if n == 1 else 's'} to install" if n is not None
               else "a number of commits not yet counted to install")
+    # The instant as recorded (C3290): the chip says it in the viewer's zone (`times_text`).
     since = str(v.get("behind_since") or "")
-    since = f"{since[:16].replace('T', ' ')} UTC" if len(since) >= 16 else since
     from modules.readers import app_pushed
     later = app_pushed.beyond_words(app_pushed.beyond(v, target))
     return {"tip": target[:7], "running": str(v.get("running") or "")[:7],

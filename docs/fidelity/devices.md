@@ -42,7 +42,8 @@ Compared again 2026-12-04 (C4452 step 6, the fork only; board setup-checklist, i
 Templates sha256 before: `ab9eb877f3131a7c6a849407db3fb189f624af386196c6012ac0f74e43b152f2`.
 Compared again 2026-12-05 (C4461, board run-pick B): the selection bar's Actions menu gains "Run commands on the (N) ticked…", after Change across the ticked, a GET to Run commands with the ticked rows (or, with every row shown ticked, the search and filters, as the menu's other rows send), asking nothing; its (i) opens How Run commands works. No other region moved. Compared by the template's diff, not by new shots. Templates sha256 before: `68508307ad7416b692fae4d60e71bac34038bb7915530fdc75f401cce0cb5960`.
 Compared again 2026-12-14 (C3290): the list's notice draws its words through `times`, so an instant in them (the drained measurement's "as measured at") is drawn by the one clock in the viewer's zone, where it said "HH:MM UTC". No element moves; compared by the template's diff. Templates sha256 before: `2138d21ac8397f8f4c22127e4eb62c95077dac04666e13536e35bd462a774b9c`.
-Templates sha256: `64d996d599f2530baab353a14d8bc7a8e50095647d87814541fbd0c33e886584`
+Compared again 2026-12-14 (C3290, the Drained badge's hover): a row's Drained badge says when its verdict was measured in the viewer's zone (`times_text`), where its hover said "measured 21:58 UTC". A hover's words only; no element moves; compared by the template's diff and tests/test_drained.py. Templates sha256 before: `64d996d599f2530baab353a14d8bc7a8e50095647d87814541fbd0c33e886584`.
+Templates sha256: `032c680dd80a899c0436c1d560a9127e49b270a04b12154ebbcc88c383e76304`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_console_kick.html` and `_in_progress_panel.html`, each

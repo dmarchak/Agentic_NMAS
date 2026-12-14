@@ -232,7 +232,11 @@ def test_test_send_to_one_of_the_teams_addresses(n):
     assert f'value="{team}:{dest}"' in card and "noc@example.com" in card
     r, card = _post(n, BASE + "/relay/test", {"to": f"{team}:{dest}"})
     assert r.status_code == 200 and "Test sent" in card and len(n.mail) == 1
-    assert "last sent" in card
+    # C3290: the relay's chip says when, through the one clock (the viewer's zone, its UTC on
+    # the hover), never Python's "HH:MM UTC".
+    assert re.search(r'last sent <time class="clock" datetime="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"'
+                     r' data-clock title="[^"]+ UTC">\d\d?:\d\d', card), card
+    assert not re.search(r"last sent \d\d:\d\d UTC", card)
 
 
 # ── Teams ─────────────────────────────────────────────────────────────────────────────────
@@ -244,6 +248,10 @@ def test_an_address_is_verified_by_its_code_then_on(n):
     team = next(iter(teams.read()["teams"]))
     r, tab = _post(n, f"{BASE}/teams/{team}/email", {"address": "noc@example.com"})
     assert r.status_code == 200 and "Its code sent" in tab and "code sent" in tab
+    # C3290: the destination's chip says when its code went, in the viewer's zone (a bare
+    # "18:31" before, its zone unsaid).
+    assert re.search(r'code sent <time class="clock" datetime="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"',
+                     tab), tab
     code = _code_in(n.mail[-1])
     assert code not in tab
     dest = next(iter(teams.read()["teams"][team]["destinations"]))

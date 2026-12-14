@@ -22,10 +22,10 @@
     <div class="mo-head"><h2>Availability</h2><span class="faint">{% if o.reach_at %}checked {{ stamp(o.reach_at) }}{% endif %}</span></div>
     {%- if o.availability is none %}{{ not_read_yet('Reachability', form='sentence') }}
     {%- else %}
-    <section class="panel mo-panel" data-panel-json='{{ o.availability.payload | tojson }}' data-panel-h="5" aria-label="{{ o.availability.words }}">
+    <section class="panel mo-panel" data-panel-json='{{ o.availability.payload | tojson }}' data-panel-h="5" aria-label="{{ o.availability.words | times_text }}">
       <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
     </section>
-    <p class="mo-legend">{{ o.availability.words }}{% if o.availability.subset %} {{ o.availability.subset }}{% endif %}</p>
+    <p class="mo-legend">{{ o.availability.words | times }}{% if o.availability.subset %} {{ o.availability.subset }}{% endif %}</p>
     {%- endif %}
   </section>
   {%- if o.configured is not sameas false %}

@@ -1,5 +1,5 @@
 {%- extends "v2/base.html" -%}
-{%- from "v2/_macros.html" import icon, badge, how, info -%}
+{%- from "v2/_macros.html" import icon, badge, how, info, clock -%}
 {#- Source of truth › NetBox (cutover blocker 2, 2026-10-10; the board drawn under the Phase 7
     mode, docs/STANDING_APPROVAL_LOG.md): NetBox's connection and the master switch, then every
     network with its devices and its last import's result, each with Import into NetBox… and
@@ -38,7 +38,7 @@
     <tr>
       <td>{{ n.name }}</td>
       <td>{{ n.devices }}{% if n.from_netbox %} <span class="muted small">from NetBox</span>{% endif %}</td>
-      <td>{% if n.last %}{{ badge({'success': 'complete', 'partial': 'PARTIAL', 'failed': 'FAILED', 'nothing': 'nothing to do'}.get(n.last.level, n.last.level), {'success': 'ok', 'partial': 'warn', 'failed': 'danger'}.get(n.last.level, 'neutral')) }} <span class="small">{{ n.last.happened.summary }}</span>{% if n.last_at %} <span class="muted small">{{ n.last_at }}</span>{% endif %}{% else %}<span class="muted small">never imported</span>{% endif %}</td>
+      <td>{% if n.last %}{{ badge({'success': 'complete', 'partial': 'PARTIAL', 'failed': 'FAILED', 'nothing': 'nothing to do'}.get(n.last.level, n.last.level), {'success': 'ok', 'partial': 'warn', 'failed': 'danger'}.get(n.last.level, 'neutral')) }} <span class="small">{{ n.last.happened.summary }}</span>{% if n.last_at %} <span class="muted small">{{ clock(n.last_at, 'date-seconds') }}</span>{% endif %}{% else %}<span class="muted small">never imported</span>{% endif %}</td>
       <td>{% if n.removals_unreadable %}{{ badge('record unreadable', 'warn') }}{% elif n.removals %}<a href="{{ url_for('netbox_v2.removals', list=n.name) }}" hx-get="{{ url_for('netbox_v2.removals', list=n.name) }}" hx-target="#netbox-job" hx-swap="outerHTML">{{ n.removals }} recorded</a>{% else %}<span class="muted small">none</span>{% endif %}</td>
       <td class="nowrap">
         <form class="inline" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">

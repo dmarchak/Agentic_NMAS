@@ -126,9 +126,10 @@ def _closed_words(owed: dict, sha: str, step: str) -> str:
                 from modules import display_names       # board E2a: a person by display name
 
                 who = display_names.people(s.get("by") or "") or "an unnamed person"
+                # The instant as recorded (C3290): the panel draws the refusal through
+                # `times`, in the viewer's zone.
                 return (f"that step was already {verb} by {who} "
-                        f"at {str(s.get('at') or 'an unrecorded time').replace('T', ' ')[:16]}"
-                        f"{' UTC' if s.get('at') else ''}"
+                        f"at {s.get('at') or 'an unrecorded time'}"
                         + (f": {s['why']}" if s.get("why") else ""))
     for s in owed.get("checked_done") or []:
         if sha in (s.get("shas") or [s.get("sha")]) and s.get("step") == step:

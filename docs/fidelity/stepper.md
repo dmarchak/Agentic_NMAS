@@ -108,7 +108,8 @@ stepper the cards draw (`from_record`, `_run_stepper.html`, `nmas_stepper.js`) i
 as it was; no region's verdict moved. Read from the diff and tests/test_run_outcomes.py
 (`test_an_undeclared_inner_step_never_takes_the_run_s_place`), not a new shot. Templates sha256
 before: `76c0bdf9ddcc61abea5fbe95bd276b224902d94ea2944a41bd69f2904f533602`.
-Templates sha256: `73e15df40450d5789db09a0807d9d3325212a1c83d218d3d9301a39995c93e9c`
+Compared again 2026-12-14 (C3290): a step's hover (its title, or a running step's "waits on …") says an instant in it in the viewer's zone (`times_text`), where out-of-band onboarding's "until 00:20:00 UTC" was Python's. A hover's words only; nothing drawn moves; compared by the template's diff and tests/test_run_progress.py. Templates sha256 before: `73e15df40450d5789db09a0807d9d3325212a1c83d218d3d9301a39995c93e9c`.
+Templates sha256: `abc37654c34ed457af76f4a0d91e69f5ec57ff1514c89b4ec7603f25f55acecc`
 
 **Hashed again 2026-11-11 after the operator's test of the first slice on the host** ("2. Say
 the failure once. The red summary box and 'Failed at' carry it; the steps list shows each

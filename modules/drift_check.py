@@ -448,7 +448,7 @@ def answer_by_golden(list_name: str, hosts, why: str) -> list:
             last["drifted"] = len(last["drifted_devices"])
             last["clean"] = int(last.get("clean") or 0) + len(gone)
             last["checked"] = int(last.get("checked") or 0) + len(golden_now)
-            at = time.strftime("%Y-%m-%d %H:%M:%S")
+            at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             last.setdefault("answered", []).extend(
                 {"hostname": h, "at": at, "why": why} for h in answered)
             last["summary"] = ((last.get("summary") or "")

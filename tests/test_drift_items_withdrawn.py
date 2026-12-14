@@ -164,6 +164,12 @@ class TestARecordedGoldenAnswersTheDriftRow:
         assert (last["drifted"], last["clean"]) == (1, 1)
         assert last["answered"][0]["hostname"] == "r2"
         assert last["answered"][0]["why"].startswith("recorded by commit ")
+        # Instants, for the screens' one clock to say (C3290): never the host's own local time
+        # without its zone, nor a written UTC.
+        import re
+        iso = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+        assert re.fullmatch(iso, last["answered"][0]["at"]), last["answered"][0]
+        assert re.search(rf" at {iso}$", last["answered"][0]["why"]), last["answered"][0]
         assert "Since this run: r2 at its saved config" in last["summary"]
         res = A.drift_source(status=lambda: {"list": "Lab", "last_ts": time.time() - 720,
                                              "last_run": last})

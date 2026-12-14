@@ -47,7 +47,7 @@
         {%- for d in n.webhooks %}
         <tr id="ntf-dest-{{ d.id }}"><td>{{ d.label }} <span class="set-origin">{{ d.team_name }}</span><div class="mono faint small" title="the rest of the URL is never drawn: it may be the receiver's token">{{ d.url_shown }}</div></td>
           <td>{{ d.format_words }} ·</td>
-          <td><span class="muted">last:</span> <span class="{{ {'ok': 'ntf-ok', 'danger': 'ntf-bad'}.get(d.last_words.kind, 'muted') }}">{{ d.last_words.words }}{% if d.last_words.error %}: {{ d.last_words.error }}{% endif %}</span></td>
+          <td><span class="muted">last:</span> <span class="{{ {'ok': 'ntf-ok', 'danger': 'ntf-bad'}.get(d.last_words.kind, 'muted') }}">{{ d.last_words.words | times }}{% if d.last_words.error %}: {{ d.last_words.error }}{% endif %}</span></td>
           <td class="set-row-acts">
             <span class="op-act"><button type="button" class="btn btn-small" data-op="notifications" hx-post="{{ url_for('notify_v2.dest_test', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Test send</span><span class="op-busy">Sending…</span></button>{{ how('notifications', 'destinations', compact=True, op='a test send') }}</span>
             <span class="op-act"><a data-op="settings" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('notify_v2.webhook_edit_form', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">Edit…</a>{{ how('settings', 'notifications', compact=True, op='editing a webhook') }}</span>
@@ -95,7 +95,7 @@
         {#- Board E2a: a destination is a setting's value, read whole to check it, never a
             person Mercury names: each element that draws one says so (`data-address`). -#}
         <tr data-key="dest-{{ d.id }}"><td><span data-address="destination">{{ d.label }}</span>{% if d.channel == 'webhook' %} <span class="faint">(webhook)</span>{% endif %}</td>
-          <td>{{ badge(d.chip[0], d.chip[1]) }}</td>
+          <td>{{ badge(d.chip[0] | times, d.chip[1]) }}</td>
           <td class="set-row-acts"{% if o.what == 'remove' and o.dest == d.id %} data-holds-live="1"{% endif %}>
             {%- if o.what == 'remove' and o.dest == d.id %}
             <span class="small">Remove <span data-address="destination">{{ d.label }}</span>? It receives nothing{% if d.channel == 'webhook' %} and its signing secret is erased{% endif %}; its delivery log rows stay in History.</span>

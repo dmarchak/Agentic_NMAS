@@ -429,7 +429,7 @@ def build(spec: dict, disc: dict, rng: dict, devices: list) -> dict:
             pat = (r"\s(?:" + alternation(devices) + r"):\s" if len(devices) > 1 else
                    r"\s" + literal(devices[0]) + r":\s")
             pipe.append((f"|~ {string(pat)}", "dev"))
-            began = _utc(since["device"], "%-d %b %H:%M UTC") if since.get("device") else ""
+            began = _utc(since["device"], "%Y-%m-%dT%H:%M:%SZ") if since.get("device") else ""
             explain["dev"] = (f"keeps the lines {names} sent, by the device's own name before "
                               "its timestamp: " + (f"the device label began {began}, after "
                                                   "this range starts" if began else
@@ -446,7 +446,7 @@ def build(spec: dict, disc: dict, rng: dict, devices: list) -> dict:
         else:
             pipe.append((f"|~ {string('%' + mnemonic(f'[0-{n}]'))}",
                          "sev"))
-            began = _utc(since["severity"], "%-d %b %H:%M UTC") if since.get("severity") else ""
+            began = _utc(since["severity"], "%Y-%m-%dT%H:%M:%SZ") if since.get("severity") else ""
             explain["sev"] = (f"keeps the lines whose mnemonic carries severity {n} "
                               f"({SEVERITY[n]}) or worse, read from the line: "
                               + (f"the severity label began {began}, after this range starts"

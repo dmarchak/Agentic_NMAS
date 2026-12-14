@@ -2198,7 +2198,10 @@ def _reveal_drawn(r) -> tuple:
     if what == "log_line":
         stream = ", ".join(f'{k}="{m(v)}"' for k, v in sorted((r.get("stream") or {}).items()))
         at = m(r.get("line_at"))
-        return (f"Log line revealed: {dev or 'a line'} at {at[:19].replace('T', ' ')} UTC",
+        # C3290: the line's instant to the second (its nanoseconds stay in the record), which
+        # the timeline draws in the viewer's zone (`times`).
+        said = at[:19] + "Z" if re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", at) else at
+        return (f"Log line revealed: {dev or 'a line'} at {said}",
                 [("Line", f"{{{stream}}} at {at}"),
                  ("What was shown", f"the masked line, sha256 {m(r.get('shown_sha256'))}")])
     if what == "golden_config":

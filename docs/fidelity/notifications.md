@@ -19,7 +19,8 @@ Replace… and Test send to…) is held through that redraw (`data-holds-live`);
 attributes, nothing drawn moves, no deviation. Compared by the templates' diff and
 tests/test_notify_v2.py's browser case, not by new shots. Templates sha256 before:
 `502c6c326404db0370a92164d4d58014fb773d4b83bd52179389e59f5e86ba11`.
-Templates sha256: `fd4e6eff7f7d3323b4985ff7083e152276834e7bdaae44a52658167c7096db16`
+Compared again 2026-12-14 (C3290): the relay's chip ("last sent 18:31 UTC"), a destination's chip ("code sent 18:31", its zone unsaid) and its last delivery ("delivered 18:31") draw their instant through `times`, in the viewer's zone with its UTC on the hover, the board's words otherwise as they were; the chips' words and places are unchanged, no deviation. Compared by the templates' diff and tests/test_notify_v2.py. Templates sha256 before: `fd4e6eff7f7d3323b4985ff7083e152276834e7bdaae44a52658167c7096db16`.
+Templates sha256: `f20f61cf356069a8b8bbf025e1adfdf782961e35d7421eaa304057d98e50c684`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_notify_relay.html`, who set the relay's password is now

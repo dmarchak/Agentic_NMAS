@@ -55,10 +55,6 @@ _PROCESS = {"router ospf": "OSPF", "ipv6 router ospf": "OSPFv3", "router ospfv3"
             "router bgp": "BGP"}
 
 
-def hhmm(epoch) -> str:
-    return time.strftime("%H:%M", time.gmtime(float(epoch)))
-
-
 def _iso(epoch) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
 
@@ -645,12 +641,12 @@ def _cap(text: str) -> str:
 
 
 def _clause(f: dict) -> str:
-    return f"At {hhmm(f['epoch'])} UTC, {f['text']}" if f.get("epoch") else _cap(f["text"])
+    return f"At {_iso(f['epoch'])}, {f['text']}" if f.get("epoch") else _cap(f["text"])
 
 
 def sentence(cause: dict) -> str:
-    """The cause as one paragraph for a record or a message: each fact "At HH:MM UTC, …", then
-    the hypothesis, labelled."""
+    """The cause as one paragraph for a record or a message: each fact "At <instant>, …" (C3290:
+    the screen and a message say it in their zone), then the hypothesis, labelled."""
     if not cause:
         return ""
     out = [_clause(f) + "." for f in cause.get("facts") or []]

@@ -42,7 +42,7 @@
     {%- if q.left %}<span class="lq-leftmark">{{ 'left from your previous question' if q.left.previous else "the builder's defaults, not your words" }}</span>{% endif %}
     <pre class="lq-q{{ ' lq-q-left' if q.left }}">{% for text, key in b.parts %}{% if key and key == hl %}{{ ' ' if text.startswith(' ') }}<mark>{{ text.lstrip(' ') }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% if marked %}
 <span class="lq-dim">the last choice:</span> <mark>{{ marked | join(' … ') }}</mark>{% endif %}</pre>
-    <p class="lq-say">{% if hl and b.explain[hl] %}<strong>{{ marked | join(' … ') if marked else 'The range' if hl == 'range' else 'Start from' }}</strong> {{ b.explain[hl] }}. {% endif %}The whole query reads: {{ b.reads }}.</p>
+    <p class="lq-say">{% if hl and b.explain[hl] %}<strong>{{ marked | join(' … ') if marked else 'The range' if hl == 'range' else 'Start from' }}</strong> {{ b.explain[hl] | times }}. {% endif %}The whole query reads: {{ b.reads }}.</p>
     <span class="lq-hint">Formed as you choose; <a href="{{ code_href }}">Edit as code</a> hands it to Code mode{{ tail }}</span>
 {%- endmacro %}
 

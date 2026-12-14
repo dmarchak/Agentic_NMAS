@@ -20,6 +20,7 @@ On the two real commits whose AFTER steps the host owes (8bd25396's runner insta
 """
 
 import json
+import re
 
 import pytest
 
@@ -160,8 +161,12 @@ class TestRefusals:
         r = _decline(RUNNER, INSTALL, why="a second reason for the same step")
         html = r.get_data(as_text=True)
         assert r.status_code == 409
-        assert f"that step was already declined by {SHOWN} at 20" in html
-        assert f"UTC: {REASON}" in html
+        # C3290: when, by the one clock (the viewer's zone, its UTC on the hover).
+        assert re.search(rf'that step was already declined by {SHOWN} at <time class="clock" '
+                         r'datetime="20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ"[^>]*>[^<]+</time>: '
+                         + re.escape(REASON), html), html[html.find("already"):][:400]
+        held = [r for r in _rows(host / "done.jsonl") if r.get("why")][0]
+        assert f'datetime="{held["at"]}"' in html, held
         assert len(_rows(host / "done.jsonl")) == 1
 
     def test_a_step_already_said_done_names_who_and_when(self, host):
@@ -169,7 +174,8 @@ class TestRefusals:
                               data={"sha": SLICE, "step": STEPS[3]}).status_code == 200
         r = _decline(SLICE, STEPS[3])
         assert r.status_code == 409
-        assert f"that step was already said done by {SHOWN} at 20" in r.get_data(as_text=True)
+        assert re.search(rf'that step was already said done by {SHOWN} at <time class="clock" '
+                         r'datetime="20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ"', r.get_data(as_text=True))
         assert len(_rows(host / "done.jsonl")) == 1
 
     def test_a_step_not_owed_is_refused(self, host):

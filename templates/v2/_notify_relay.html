@@ -8,7 +8,7 @@
 {%- set r = rl.relay -%}
 {%- set k = rl.card -%}
 <section class="card set-card ntf-card" id="card-relay" aria-labelledby="h-relay">
-  <div class="card-head"><h2 id="h-relay">{{ k.title }}</h2>{{ badge(r.chip[0], r.chip[1]) }}</div>
+  <div class="card-head"><h2 id="h-relay">{{ k.title }}</h2>{{ badge(r.chip[0] | times, r.chip[1]) }}</div>
   {%- if r.record_state == 'unreadable' %}
   <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The installation's settings record could not be read, so who set the password and when is not shown.</p></div>
   {%- endif %}

@@ -144,10 +144,11 @@ class TestTheCause:
         got = cause(changed((GI2, GI2 + " ip access-group EDGE-IN in\n")) + ACL4,
                     dropped("Gi2"))
         said = S.sentence(got)
-        t1, t2 = time.strftime("%H:%M", time.gmtime(T0 - 40)), time.strftime(
-            "%H:%M", time.gmtime(T0))
-        assert said.startswith(f"At {t1} UTC, edge-b's configuration was changed")
-        assert said.index(f"At {t2} UTC, edge-b lost") < said.index(
+        # C3290: each fact leads with its instant; the screen and a message say it in a zone.
+        t1, t2 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(T0 - 40)), time.strftime(
+            "%Y-%m-%dT%H:%M:%SZ", time.gmtime(T0))
+        assert said.startswith(f"At {t1}, edge-b's configuration was changed")
+        assert said.index(f"At {t2}, edge-b lost") < said.index(
             "Likely cause (a hypothesis, not checked): this ACL drops OSPF")
 
     def test_a_device_s_name_keeps_its_case_where_a_sentence_starts(self):
@@ -203,7 +204,8 @@ class TestTheDecisionsWords:
             d = DC.decide_one("Default", inc, now=T0,           # 2026-12-12 (C2870)
                               sources=Fake(running))
         assert d["outcome"] == "cant_fix" and d["cause"]["hypothesis"], d["words"]
-        assert d["words"].startswith(f"At {time.strftime('%H:%M', time.gmtime(T0 - 40))} UTC, "
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(T0 - 40))
+        assert d["words"].startswith(f"At {at}, "
                                      "edge-b's configuration was changed outside Mercury")
         assert "Likely cause (a hypothesis, not checked): this ACL drops OSPF on " \
                "GigabitEthernet2" in d["words"]
@@ -526,3 +528,17 @@ def test_a_time_is_drawn_in_the_viewer_s_zone_with_utc_on_hover():
     assert got == ('<time class="clock" datetime="2026-11-08T19:41:07Z" data-clock '
                    'title="2026-11-08 19:41:07 UTC">12:41 MST</time>|'
                    '<span class="clock">at an unrecorded time</span>')
+
+
+def test_a_cause_s_facts_write_their_instants():
+    """C3290: each fact of a cause leads with its instant ("At <iso>, …"), for the incident
+    page's clock and a message's zone to say; Python writes no "HH:MM UTC"."""
+    from modules.heal import said
+    epoch = 1795000020.0
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+    got = said.sentence({"facts": [{"epoch": epoch, "text": "edge-b logged a change"},
+                                   {"text": "the ACL was added"}],
+                         "hypothesis": {"label": "Likely", "text": "a person added it"}})
+    assert got == (f"At {iso}, edge-b logged a change. The ACL was added. Likely: a person "
+                   "added it."), got
+    assert " UTC" not in got

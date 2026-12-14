@@ -1,5 +1,5 @@
 {%- extends "v2/base.html" -%}
-{%- from "v2/_macros.html" import icon, badge, info, how -%}
+{%- from "v2/_macros.html" import icon, badge, info, how, clock -%}
 {#- IP SLA probes (P.9 d4, the ADD path; routes/v2._ip_sla_ctx), reached from
     Coverage's IP SLA cells until it folds into the profile's proposal: the
     profile's policy, then the probes it suggests for the devices chosen on
@@ -67,7 +67,7 @@
   <ul class="apply-not">
     {%- for d in unsent %}
     <li><strong>{{ d.on }}</strong>: {% for r in d.ops %}ip sla {{ r.id }} probes <code>{{ r.target }}</code> every {{ r.want }} s in intent; {% if not r.has %}the device runs no such operation{% elif r.elsewhere %}the device's probes <code>{{ r.has.target }}</code> every {{ r.has.frequency }} s{% else %}the device's runs every {{ r.has.frequency }} s{% endif %}{{ '. ' if loop.last else '; ' }}{% endfor %}
-      {%- if d.last %}Its last send {{ d.last.words }} at {{ d.last.at }}{% if d.last.reason %}: {{ d.last.reason }}{% endif %}. {% endif %}
+      {%- if d.last %}Its last send {{ d.last.words }} at {{ clock(d.last.at, 'date-seconds') }}{% if d.last.reason %}: {{ d.last.reason }}{% endif %}. {% endif %}
       <a class="btn btn-small" id="ipsla-retry-{{ d.on }}" data-op="monitoring-templates" href="{{ url_for('v2.profile_apply', list=list_name, scope='ip_sla', device=d.on) }}">Retry {{ d.on }}</a>{{ how('monitoring-templates', compact=True) }}</li>
     {%- endfor %}
   </ul>

@@ -3953,7 +3953,9 @@ def _sync_list_to_netbox_impl(list_name: str, devices: list[dict],
         # holder, for the import's preview to offer freeing (C1504).
         "held_by_retired": list(ipam_stats.get("held_by_retired") or []),
         "notes":      provisioning_notes + _drain_ensure_failures(),
-        "timestamp":  time.strftime("%Y-%m-%d %H:%M:%S"),
+        # The instant (C3290): the NetBox page draws it by the one clock; a record kept before
+        # says the host's local time with no zone (the host's zone is UTC), drawn the same.
+        "timestamp":  time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "netbox_url": f"{base}/dcim/sites/{site['id']}/",
         "ipam_url":   f"{base}/ipam/prefixes/",
     }
@@ -4525,7 +4527,7 @@ def sync_all_lists_to_netbox(lists_with_devices: list[tuple[str, list[dict]]],
         if not res.get("ok"):
             overall_ok = False
     out = {"ok": overall_ok, "results": results,
-           "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     if dry_run:
         out["dry_run"] = True
         out["plan"] = _merge_plans(r.get("plan") for r in results)

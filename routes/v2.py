@@ -3225,7 +3225,8 @@ def _ip_sla_unsent(ref, name: str) -> tuple:
     for on, ops in by_on.items():
         last = newest.get(on)
         if last and last.get("outcome") != "deployed":
-            last = {"at": (last.get("at") or "").replace("T", " ").replace("Z", " UTC"),
+            # The instant as recorded: the page draws it by the one clock (C3290).
+            last = {"at": last.get("at") or "",
                     "words": OUTCOME_WORDS.get(last.get("outcome"), last.get("outcome", "")),
                     "reason": " ".join(str(last.get("reason") or "").split())}
         else:

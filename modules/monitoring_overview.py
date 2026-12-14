@@ -83,8 +83,9 @@ def availability(network: str, rng: str, now: float, reach: dict) -> dict:
         words = "No device was probed in this range."
     else:
         low, at = min(held, key=lambda x: x[0])
+        # C3290: the hour's instant, which the page draws in the viewer's zone (`times`).
         words = (f"Devices answering each hour: {held[-1][0]:g}% now · lowest {low:g}% "
-                 f"({time.strftime('%H:%M', time.gmtime(at))} UTC)")
+                 f"({time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(at))})")
     shared = sum(1 for s in path_hours if s in ("down", "missed"))
     if shared:
         words += (f" · no device answered some probes in {shared} "

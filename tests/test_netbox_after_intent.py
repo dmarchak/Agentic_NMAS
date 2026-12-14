@@ -198,6 +198,15 @@ def ops(monkeypatch):
 
 # ------------------------------------------------------------------ the fact
 
+class TestTheImportIsKept:
+    def test_its_record_says_when_as_the_instant(self, world):
+        """C3290: the import's kept record says when as the instant (ISO UTC), which the NetBox
+        page draws by the one clock; it was the host's local time with no zone."""
+        import re
+        kept = world.nbc.load_sync_status()["lists"][LIST]["timestamp"]
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", kept), kept
+
+
 class TestTheLagIsCounted:
     def test_r3_lacks_its_new_interface_both_addresses_and_the_cable(self, world):
         net = _lag(world)["networks"][LIST]

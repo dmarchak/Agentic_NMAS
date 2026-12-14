@@ -18,7 +18,7 @@
   <div class="op-part"><h3>What happened</h3><div>
     {{ run_stepper(op.run) }}
     <p>Written to Mercury's file for subnet {{ p.subnet_id }} (<span class="mono">{{ p.path }}</span>), Kea reloaded through its API, and read back: {{ r.read_back }}.</p>
-    {%- for n in p.not_done %}<p class="muted">{{ n }}</p>{% endfor %}</div></div>
+    {%- for n in p.not_done %}<p class="muted">{{ n | times }}</p>{% endfor %}</div></div>
   <div class="op-part"><h3>Recorded</h3><div>
     <p>Commit <span class="mono">{{ (r.commit or '')[:7] }}</span> "{{ p.subject }}", Actor: {{ op.actor | people }}, Source: dhcp, your reason in its body, in <span class="mono">dhcp/reservations.yml</span>. In History.</p></div></div>
 </section>
@@ -27,7 +27,7 @@
   <div class="op-hd"><h2 id="dh-op-h">{% if p and p.title %}{{ p.title }}{% elif s.op == 'edit' %}Edit a reservation{% elif s.op == 'remove' %}Remove a reservation{% else %}Reserve an address{% endif %}</h2>
     <div class="op-hd-actions">{{ how('dhcp-reservation') }}{% if not (p and p.ok and may.may) %}<button type="button" class="btn" hx-get="{{ back }}" hx-target="#dhcp" hx-swap="outerHTML">Cancel</button>{% endif %}</div></div>
   {%- if op.state == 'refused' %}
-  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>{{ op.said }}</strong> {{ op.result.error }}</p></div>
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>{{ op.said }}</strong> {{ op.result.error | times }}</p></div>
   {%- if op.run %}{{ run_stepper(op.run) }}{% endif %}
   {%- endif %}
   {%- if s.op != 'remove' %}
@@ -52,7 +52,7 @@
   </form>
   {%- endif %}
   {%- if p and not p.ok %}
-  <div class="op-part"><h3>Not {{ 'removed' if s.op == 'remove' else 'reserved' }}</h3><div class="dh-refuse" role="alert"><p>{{ p.refused }}</p></div></div>
+  <div class="op-part"><h3>Not {{ 'removed' if s.op == 'remove' else 'reserved' }}</h3><div class="dh-refuse" role="alert"><p>{{ p.refused | times }}</p></div></div>
   {%- elif p %}
   {#- Board B draws the change under the fields, one part; a removal has no fields. #}
   <div class="op-part{{ ' dh-cont' if s.op != 'remove' }}"><h3>{{ 'Change' if s.op == 'remove' }}</h3><div>
@@ -63,7 +63,7 @@
   {%- call op_details_rows(p.checks | check_summary) %}<ul class="op-gates">{% for state, text in p.checks %}<li>{{ badge({'pass': 'pass', 'apply': 'at confirm', 'note': 'note', 'fail': 'fail'}[state], {'pass': 'ok', 'apply': '', 'note': 'warn', 'fail': 'danger'}[state]) }}<span>{{ text | times }}</span></li>{% endfor %}</ul>{%- endcall %}
   {%- endif %}
   <div class="op-part"><h3>{{ 'What survives' if s.op == 'remove' else 'Not done' }}</h3><div>
-    {%- for n in p.not_done %}<p>{{ n }}</p>{% else %}<p class="muted">Nothing left out: the client is given this address at its next request.</p>{% endfor %}</div></div>
+    {%- for n in p.not_done %}<p>{{ n | times }}</p>{% else %}<p class="muted">Nothing left out: the client is given this address at its next request.</p>{% endfor %}</div></div>
   <form class="op-ft" method="post" action="{{ url_for('dhcp_v2.reservation_confirm', list=g.list) }}" hx-post="{{ url_for('dhcp_v2.reservation_confirm', list=g.list) }}" hx-target="#dhcp" hx-swap="outerHTML">
     {%- for k in ('op', 'family', 'subnet', 'key', 'identity', 'address', 'hostname', 'was') %}<input type="hidden" name="{{ k }}" value="{{ s[k] }}">{% endfor %}
     <input type="hidden" name="list" value="{{ g.list }}"><input type="hidden" name="hash" value="{{ p.hash }}">

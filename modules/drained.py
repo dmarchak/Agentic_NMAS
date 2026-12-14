@@ -363,7 +363,9 @@ def held_words(v: dict) -> str:
     """The hover for a held verdict: what drained is measured against, when this verdict was
     measured, and a newer measurement that failed (so a held value never reads as now)."""
     at = (v or {}).get("measured_at") or ""
-    out = HOVER + (f"; measured {at[11:16]} UTC" if len(at) >= 16 else "")
+    # C3290: the instant as measured; the badge's hover says it in the viewer's zone
+    # (`times_text`).
+    out = HOVER + (f"; measured {at}" if at else "")
     if (v or {}).get("refresh_error"):
         out += (f"; the newest measurement failed ({v['refresh_error']}), so this is the last "
                 "good one")

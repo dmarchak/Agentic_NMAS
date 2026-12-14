@@ -700,6 +700,10 @@ def test_the_preview_draws_the_change_its_checks_and_its_hash(board_b):
 def test_a_refused_preview_names_both_operands_and_offers_no_confirm(board_b):
     html = _card(board_b, **dict(ADD, address="10.10.20.101")).get_data(as_text=True)
     assert "Not reserved: 10.10.20.101 is leased to another client." in html
+    # C3290: when the lease ends, by the one clock (the viewer's zone, its UTC on the hover).
+    assert re.search(r'until <time class="clock" datetime="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"'
+                     r'[^>]*>[^<]+</time>\. Read just now', html), \
+        html[html.find("Not reserved"):][:600]
     assert 'name="hash"' not in html
 
 

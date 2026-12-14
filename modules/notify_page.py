@@ -24,13 +24,6 @@ PASSWORD_KIND = "card_replace"
 RELAY_CARD = "relay"
 
 
-def hhmm(iso: str) -> str:
-    """``2026-11-03T18:31:05Z`` as ``18:31``; anything else as it is."""
-    try:
-        return time.strftime("%H:%M", time.strptime(str(iso), "%Y-%m-%dT%H:%M:%SZ"))
-    except (TypeError, ValueError):
-        return str(iso or "")
-
 
 def day(iso: str) -> str:
     """``2026-11-03T18:31:05Z`` as ``3 Nov``."""
@@ -65,7 +58,8 @@ def _state(dest: dict) -> tuple:
             return (f"verified {day(dest['verified_at'])}", "ok")
         return (f"verified {day(dest['verified_at'])}, off", "muted")
     if dest.get("code_waiting"):
-        return (f"code sent {hhmm((dest.get('code_at') or ''))}".strip(), "warn")
+        # C3290: the instant itself; the tab draws it through `times`, in the viewer's zone.
+        return (f"code sent {dest.get('code_at') or ''}".strip(), "warn")
     return ("not verified", "warn")
 
 
@@ -75,7 +69,7 @@ def _last(dest: dict) -> dict:
     if not outcome:
         return {"words": "nothing sent yet", "kind": "muted", "error": ""}
     words = {"sent": "delivered", "failed": "failed", "refused": "refused"}.get(outcome, outcome)
-    return {"words": f"{words} {hhmm(last.get('at'))}", "error": last.get("error", ""),
+    return {"words": f"{words} {last.get('at') or ''}".strip(), "error": last.get("error", ""),
             "kind": "ok" if outcome == "sent" else "danger"}
 
 
@@ -164,9 +158,9 @@ def _relay(store_rows: list) -> dict:
     elif newest is None:
         chip = ("nothing sent yet", "muted")
     elif newest.get("outcome") == "sent":
-        chip = (f"last sent {hhmm(newest.get('at'))} UTC", "ok")
+        chip = (f"last sent {newest.get('at') or ''}".strip(), "ok")
     else:
-        chip = (f"last {newest.get('outcome')} {hhmm(newest.get('at'))} UTC", "danger")
+        chip = (f"last {newest.get('outcome')} {newest.get('at') or ''}".strip(), "danger")
     got = I.changes(kinds=(PASSWORD_KIND,))
     rows = [r for r in got.get("rows") or [] if r.get("card") == RELAY_CARD]
     set_by = rows[0] if rows else None

@@ -333,7 +333,9 @@ class TestTheCantFixEmail:
         # incident page's timeline says it, local.
         assert (f"Detected: a configuration change from outside Mercury at "
                 f"{_local(T0 - 1000)}\n") in text, "detected, local"
-        assert f"At {_local(T0 - 1000, day=False)}, {HOST}'s configuration" in text, \
+        # Premise corrected (C3290): the cause's fact carries its instant now, so the message
+        # says it as every recorded instant, its date and time in the installation's zone.
+        assert f"At {_local(T0 - 1000)}, {HOST}'s configuration" in text, \
             "what happened, its recorded UTC time said locally"
         card = client.get(f"/v2/device/{HOST}?list={NET}&tab=history&result={inc}").get_data(
             as_text=True)

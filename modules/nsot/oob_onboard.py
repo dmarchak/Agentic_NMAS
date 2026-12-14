@@ -165,7 +165,8 @@ def _digest(value) -> str:
 
 
 def _clock(epoch) -> str:
-    return time.strftime("%H:%M:%S", time.gmtime(epoch)) + " UTC"
+    """The instant (C3290): the run's stepper says it in the viewer's zone (`times_text`)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 # ── the profile ────────────────────────────────────────────────────────────────────────────

@@ -262,7 +262,8 @@ def _lease_ends(lease: dict) -> str:
     import time
     cltt, valid = lease.get("cltt"), lease.get("valid-lft")
     if isinstance(cltt, int) and isinstance(valid, int):
-        return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(cltt + valid))
+        # The instant (C3290): the preview and a refusal draw it through `times`.
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cltt + valid))
     return "an unknown time"
 
 

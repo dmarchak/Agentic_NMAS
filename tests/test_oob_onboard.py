@@ -653,8 +653,9 @@ class TestStopWords:
 
     def test_the_settle_is_said_until_it_ends(self):
         rec = {"device": "edge1", "address": ADDRESS, "settle_until": 1200.0}
+        # C3290: the instant; the run's stepper says it in the viewer's zone.
         assert O.settle_words(rec, now=1100.0) == ("waiting for edge1's SSH key to settle, "
-                                                   "until 00:20:00 UTC")
+                                                   "until 1970-01-01T00:20:00Z")
         assert O.settle_words(rec, now=1200.0) == f"SSH at {ADDRESS} to answer"
 
 

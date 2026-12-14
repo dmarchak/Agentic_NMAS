@@ -536,6 +536,26 @@ def step_tables():
     return out
 
 
+class TestAWaitSaysItsTimeInTheViewersZone:
+    def test_a_running_step_s_wait_until_an_instant_is_said_in_the_zone(self):
+        """C3290: a running step's wait (out-of-band onboarding's "the SSH key to settle,
+        until <instant>") is said on its hover in the viewer's zone, never the raw instant or
+        "HH:MM:SS UTC"."""
+        from modules import run_stepper as RS
+        from modules.nsot import oob_onboard as O
+        from tests.test_local_times import zone
+        waits = O.settle_words({"device": "edge1", "settle_until": 1792036920.0},
+                               now=1792036900.0)
+        assert waits.endswith("until 2026-10-15T04:02:00Z"), waits
+        model = RS.single([{"key": "answering", "words": "Answering", "state": "running",
+                            "waits": waits}], "edge1", "Onboard")
+        with zone("America/Denver"):
+            html = drawn(model)
+        title = re.search(r'data-step="answering"[^>]*title="([^"]*)"', html).group(1)
+        assert re.search(r"until (?:[A-Z][a-z]{2} \d+ )?\d\d?:\d\d M[SD]T", title), title
+        assert "2026-10-15T" not in title and " UTC" not in title, title
+
+
 class TestStepColumnsAreShort:
     """The operator, 2026-11-11: "The stepper: short labels (2-4 words: 'Read intent', 'Hold
     r7', 'Remove 101', 'Wait 10 s', 'Re-add', 'Verify 101', 'Record'), the long text on hover

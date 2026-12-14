@@ -684,7 +684,13 @@ class TestTheAnswer:
                                                          "to": "2026-07-01 06:00"}))
         assert re.search(r"No samples between Jun 1 2026 06:00( UTC)? and Jul 1 2026 06:00\b",
                          _text(html)), "the range's ends, each with its year (C3291)"
-        assert "Prometheus holds ifHCInOctets from 17 Jul 2026" in html and "(90 days)" in html
+        # From when Prometheus holds it, as its instant drawn by the one clock (C3290: the
+        # viewer's zone, UTC on the hover), never a written "UTC". Premise corrected: it read
+        # "from 17 Jul 2026 06:00 UTC", the builder's own words.
+        assert re.search(r'Prometheus holds ifHCInOctets from <time class="clock" '
+                         r'datetime="2026-07-17T\d\d:\d\d:\d\dZ"[^>]*title="2026-07-17 '
+                         r'\d\d:\d\d:\d\d UTC">[^<]+</time> \(90 days\)', html), \
+            html[html.find("Prometheus holds ifHCInOctets"):][:300]
         assert "This is not the same as a zero." in html and "Start the range at 17 Jul" in html
 
 

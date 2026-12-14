@@ -237,6 +237,10 @@ class TestEditAndRemove:
                            "was": "hw-address=aa:c1:ab:3e:11:70"}, kea=FakeKea(kea_dir["files"]))
         assert p["ok"] and p["after"] is None
         assert p["not_done"][0].startswith("h2 keeps 10.10.20.101 until its lease ends")
+        # C3290: the lease's end as the instant, which the preview draws in the viewer's zone.
+        assert re.match(r"h2 keeps 10\.10\.20\.101 until its lease ends "
+                        r"\(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\)\.", p["not_done"][0]), \
+            p["not_done"][0]
         assert "stays in the repository's history (dhcp/reservations.yml)" in p["not_done"][1]
 
     def test_only_mercury_s_reservations_are_changed(self, kea_dir):
