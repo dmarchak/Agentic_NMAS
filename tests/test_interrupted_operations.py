@@ -307,6 +307,25 @@ class TestNeedsAttentionSaysIt:
         page = attention.needs_attention(sources=[attention.interrupted_source])
         assert [x for x in page["rows"] if f"|{pid2}|" in x["id"]]
 
+    def test_an_earlier_devices_interruption_is_no_row_of_the_name(self, monkeypatch):
+        """C1476's member (9): interrupted operations stood until acknowledged, by device
+        name, so a new device of a retired name inherited the retired one's row and its
+        "read the device as it is now" action. One started at or before the name's cut is
+        an earlier device's: no row; another device of the same operation keeps its own."""
+        from modules import attention
+        from modules.nsot import retire
+
+        recs = [{"list": LIST, "device": d, "pid": 4242, "operation": "deploy",
+                 "actor": "person@example.invalid", "started": 1000.0,
+                 "progress": {"step": "verify", "at": 1010.0}} for d in ("r1", "r2")]
+        (row,) = attention.interrupted_source(found=recs)["rows"]
+        assert row["devices"] == ["r1", "r2"], "the control: both devices, before any cut"
+        monkeypatch.setattr(retire, "name_cuts", lambda l: {"r1": {
+            "name": "r1", "at": "", "epoch": 2000, "why": "retired"}} if l == LIST else {})
+        (row,) = attention.interrupted_source(found=recs)["rows"]
+        assert row["devices"] == ["r2"], row["devices"]
+        assert attention.interrupted_source(found=recs[:1])["rows"] == []
+
     def test_nothing_interrupted_says_what_it_looked_at(self):
         from modules import attention
 

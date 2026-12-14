@@ -6259,7 +6259,16 @@ def interrupted_source(found=None) -> dict:
                              took_ms=int((time.time() - started) * 1000),
                              error=f"the device holds could not be read: {exc}")
     groups = {}
+    # C1476's member (9): an operation started at or before its device's name cut (the name's
+    # retirement, an abandoned onboarding, the current device's Create) was on an earlier
+    # device; a new device of the name inherits no row of it. A hold records its network by
+    # name (`device_ops.hold`), which the cut is kept by.
+    from modules.nsot import retire
+    cuts = {}
     for r in recs:
+        if retire.of_an_earlier_device(r.get("device") or "", r.get("started") or "",
+                                       str(r.get("list") or ""), cuts):
+            continue
         key = (str(r.get("list") or ""), r.get("pid"), r.get("operation") or "?",
                r.get("actor") or "")
         groups.setdefault(key, []).append(r)
