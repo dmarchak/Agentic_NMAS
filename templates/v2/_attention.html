@@ -197,7 +197,9 @@
             alert's, its rule's label in Grafana), drawn here as that label; the incident's row
             above is at its problem's impact. -#}
         <span class="att-level"{% if r.evidence_of %} data-evidence-of="{{ r.evidence_of }}" title="This item's own level (an alert's is its rule's label), drawn as evidence: the incident's severity is its problem's impact"{% endif %}>{{ LEVEL_WORDS.get(r.level, r.level) }}</span>
-        <h2 class="att-what" title="{{ r.what | times_text }}">{{ r.what }}</h2>
+        {#- C3290: a headline's instant (a link down since, an approval ended, the AI provider's
+            limit until) drawn by the one clock in the viewer's zone, its hover in plain words. -#}
+        <h2 class="att-what" title="{{ r.what | times_text }}">{{ r.what | times }}</h2>
         {#- C3790 (the operator's R2, 2026-11-15: "the first line is the problem title, then the
             impact, then the action; the AI's status goes under it, one line"): the title, its
             age and its action are the line; under the title, a held run's words, then the

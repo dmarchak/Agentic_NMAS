@@ -9370,7 +9370,8 @@ def _ai_workspace_limit_row():
     return row(
         source="ai_spend", kind="workspace_limit", key="workspace_limit", level="danger",
         since=_ts(hold["since"]), clears_at=_ts(hold["recheck_at"]),
-        what=said["words"],
+        # C3290: its moment an instant, the headline drawn in the viewer's zone.
+        what=said["screen"],
         cause=(f"The provider refused call {hold.get('call_id') or '(not recorded)'} at "
                f"{hold['since']}"
                + (f" (HTTP {hold['status']})" if hold.get("status") else "")

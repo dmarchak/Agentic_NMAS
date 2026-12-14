@@ -65,6 +65,8 @@ MESSAGE = ("You have reached your specified workspace API usage limits. You will
 #: What every screen says of it.
 WORDS = ("AI is unavailable: the provider's workspace usage limit is reached, until 1 November "
          "2026 00:00 UTC; an admin raises it in the provider's console")
+#: The same words as the chip says them to a viewer in Denver (C3290).
+DENVER_WORDS = WORDS.replace("1 November 2026 00:00 UTC", "Oct 31 18:00 MDT")
 PING = {"content": [{"type": "text", "text": '{"echo": "w"}'}], "stop_reason": "end_turn",
         "usage": {"input_tokens": 100, "output_tokens": 5}}
 
@@ -483,23 +485,33 @@ def _hold(message=MESSAGE):
 
 
 def test_the_chip_says_ai_is_unavailable_until_when_in_red(spend, clock):
+    from tests.test_local_times import zone
     _hold()
-    _r, html = _get(spend, CHIP)
+    with zone("America/Denver"):
+        _r, html = _get(spend, CHIP)
+    # The hold keeps the provider's moment as its instant; the chip says it in the viewer's
+    # zone, here Denver's (C3290: it said "1 Nov 00:00 UTC" to everyone).
+    assert provider_limit.holding()["until"] == "2026-11-01T00:00:00Z"
     c = _chip(html)
     assert (c["state"], c["level"]) == ("unavailable", "red")
-    assert c["label"] == "AI unavailable until 1 Nov 00:00 UTC"
-    assert c["text"] == "unavailable until 1 Nov 00:00 UTC" and c["short"] == "unavailable"
+    assert c["label"] == "AI unavailable until Oct 31 18:00 MDT"
+    assert c["text"] == "unavailable until Oct 31 18:00 MDT" and c["short"] == "unavailable"
     assert c["title"] == (
-        f"{WORDS}. The provider refused a call: “invalid_request_error: {MESSAGE}”. Until "
-        "then Mercury refuses every AI call itself, without asking the provider; the AI "
+        f"{DENVER_WORDS}. The provider refused a call: “invalid_request_error: {MESSAGE}”. "
+        "Until then Mercury refuses every AI call itself, without asking the provider; the AI "
         "(hosted) card's Test still asks, and any answer clears it.")
+    assert "UTC" not in c["label"] + c["text"]
 
 
 def test_the_chip_with_no_moment_named_says_so(spend, clock):
+    from tests.test_local_times import zone
     _hold("You have reached your specified workspace API usage limits.")
-    c = _chip(_get(spend, CHIP)[1])
+    with zone("America/Denver"):
+        c = _chip(_get(spend, CHIP)[1])
+    hold = provider_limit.holding()
+    assert (hold.get("until"), hold["recheck_at"]) == (None, "2026-10-28T12:10:00Z")
     assert c["label"] == "AI unavailable: the provider's usage limit" and c["level"] == "red"
-    assert "Mercury asks it again from 28 October 2026 12:10 UTC" in c["title"]
+    assert "Mercury asks it again from Oct 28 06:10 MDT)" in c["title"], c["title"]
 
 
 def test_the_chip_returns_to_the_spend_after_the_moment(spend, clock):
@@ -520,7 +532,18 @@ def test_ai_off_is_still_ai_off(spend, clock):
 def test_the_panel_says_it_above_what_was_spent(spend, clock):
     _hold()
     _r, html = _get(spend, PANEL)
-    assert f"{WORDS}. Nothing is sent to a model; what was spent before is below." in html
+    assert provider_limit.holding()["until"] == "2026-11-01T00:00:00Z"
+    note = re.search(r'<p class="ai-sec ai-off-note">(.*?)</p>', html, re.S)
+    assert note, html
+    # Its moment drawn by the one clock, in the viewer's zone with its UTC on the hover
+    # (C3290: it said "1 November 2026 00:00 UTC").
+    assert re.fullmatch(
+        r"AI is unavailable: the provider's workspace usage limit is reached, until "
+        r"[A-Z][a-z]{2} \d{1,2} \d\d:\d\d( \S+)?; an admin raises it in the provider's "
+        r"console\. Nothing is sent to a model; what was spent before is below\.",
+        _text(note.group(1)).strip()), note.group(1)
+    assert ('datetime="2026-11-01T00:00:00Z" data-clock="date" '
+            'title="2026-11-01 00:00:00 UTC"') in note.group(1)
 
 
 # ── Needs attention ────────────────────────────────────────────────────────────────────────
@@ -538,7 +561,8 @@ def test_one_row_names_the_providers_words_the_moment_and_the_action(spend, cloc
     assert len(rows) == 1
     (row,) = rows
     assert row["id"] == "ai_spend:workspace_limit" and row["level"] == "danger"
-    assert row["what"] == WORDS
+    # Its moment the instant (C3290): the headline says it in the viewer's zone.
+    assert row["what"] == WORDS.replace("1 November 2026 00:00 UTC", "2026-11-01T00:00:00Z")
     assert row["cause"] == (
         "The provider refused call ai-met at 2026-10-28T12:00:00Z (HTTP 400): "
         f"“invalid_request_error: {MESSAGE}”. Mercury refuses every AI call until "
@@ -553,6 +577,25 @@ def test_one_row_names_the_providers_words_the_moment_and_the_action(spend, cloc
                              "when": attention.CLEARS[("ai_spend", "workspace_limit")][1]}
     assert row["clears_at"] == "2026-11-01T00:00:00Z"
     assert row["operands"]["provider"] == f"invalid_request_error: {MESSAGE}"
+
+
+def test_the_row_s_headline_says_the_moment_in_the_viewer_s_zone(spend, clock):
+    """C3290: Needs attention's headline drew its words as written, so the limit's moment read
+    "1 November 2026 00:00 UTC" to everyone; it is drawn by the one clock, here in Denver's
+    zone, its UTC on the hover."""
+    from tests.test_local_times import zone
+    _hold()
+    with zone("America/Denver"):
+        r, html = _get(spend, "/v2/attention")
+    assert provider_limit.holding()["until"] == "2026-11-01T00:00:00Z"
+    assert r.status_code == 200
+    head = re.search(r'<h2 class="att-what" title="([^"]*)">(.*?)</h2>',
+                     html[html.index('data-attention-row="ai_spend:workspace_limit"'):], re.S)
+    assert head, html
+    assert head.group(1) == DENVER_WORDS, head.group(1)
+    assert _text(head.group(2)).strip() == DENVER_WORDS, head.group(2)
+    assert ('datetime="2026-11-01T00:00:00Z" data-clock="date" '
+            'title="2026-11-01 00:00:00 UTC"') in head.group(2)
 
 
 def test_the_row_clears_at_the_moment(spend, clock):

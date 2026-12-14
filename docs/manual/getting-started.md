@@ -145,7 +145,8 @@ so what AI costs is seen where you work, not only in Settings. It is never blank
   Hovering it says which. Nothing is sent to a model.
 - **"AI spend unknown"** (red): the record of AI calls cannot be read. Today's spend is then
   unknown, never drawn as $0, and every AI call is refused until the record can be read.
-- **"AI unavailable until 1 Nov 00:00 UTC"** (red): the provider refused a call because the
+- **"AI unavailable until Oct 31 18:00 MDT"** (red; the provider's moment in your own zone):
+  the provider refused a call because the
   workspace's own usage limit is reached. That limit is not Mercury's day cap: an admin sets
   it in the provider's console, and the provider says when access returns ("You will regain
   access on 2026-11-01 at 00:00 UTC"). Until then every AI call is refused, people's presses

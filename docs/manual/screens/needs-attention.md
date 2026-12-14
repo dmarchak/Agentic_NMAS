@@ -651,8 +651,8 @@ panel**, which opens the top bar's spend panel in place on the page you are on (
   for another 14 days), or turn it off. It clears only then, never by time, so an ended
   approval is never silent.
 - **The provider's workspace usage limit**, while hosted AI is on: "AI is unavailable: the
-  provider's workspace usage limit is reached, until 1 November 2026 00:00 UTC; an admin
-  raises it in the provider's console", critical. Its cause quotes the provider's refusal
+  provider's workspace usage limit is reached, until Oct 31 18:00 MDT; an admin raises it in
+  the provider's console" (the moment in your own zone, its UTC on hover), critical. Its cause quotes the provider's refusal
   (which call, when, and the provider's own words) and says every AI call is refused until
   then without asking the provider, people's presses and background features alike. Its
   action: an admin raises the workspace's usage limit in the provider's console, then presses

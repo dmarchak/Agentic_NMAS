@@ -155,6 +155,20 @@ def test_the_chip_says_todays_spend_coloured_by_its_share_of_the_day_cap(spend, 
                                "the provider bills what is spent.")
 
 
+def test_the_chip_says_when_it_read_the_record_in_the_viewer_s_zone(spend):
+    """C3290: the hover said "Read from the record of AI calls at HH:MM:SS UTC" to everyone;
+    it says the read's time of day in the viewer's zone, named, here Denver's."""
+    from modules.ai import calls
+    from tests.test_local_times import zone
+    with zone("America/Denver"):
+        c = _chip(_get(spend, CHIP)[1])
+    # The day cap's boundary is its own setting's zone, UTC by default, and stays named so:
+    # only the read's moment moves to the viewer's zone.
+    assert calls.boundary() == "UTC"
+    read = re.search(r"Read from the record of AI calls at (.*?), priced from", c["title"])
+    assert read and re.fullmatch(r"\d\d:\d\d M[SD]T", read.group(1)), c["title"]
+
+
 def test_the_chip_counts_the_background_features_on(spend):
     _turn_on(spend)
     c = _chip(_get(spend, CHIP)[1])

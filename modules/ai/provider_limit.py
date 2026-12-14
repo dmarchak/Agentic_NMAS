@@ -212,29 +212,40 @@ def clear(sent_at: float, *, call_id: str = "") -> bool:
 def moment(iso: str) -> dict:
     """A moment as the screens draw it: ``{"at", "utc"}``, *at* the instant
     (``YYYY-MM-DDTHH:MM:SSZ``, drawn in the viewer's own time in the browser: nmas_v2.js
-    `drawClock`) and *utc* its words in UTC ("1 November 2026 00:00"); *brief* the chip's
-    shorter form ("1 Nov 00:00")."""
+    `drawClock`) and *utc* its words in UTC ("1 November 2026 00:00")."""
     t = _epoch(iso)
     d = datetime.datetime.fromtimestamp(t, datetime.timezone.utc)
-    return {"at": iso, "utc": f"{d.day} {MONTHS[d.month - 1]} {d.year} {d:%H:%M}",
-            "brief": f"{d.day} {MONTHS[d.month - 1][:3]} {d:%H:%M}"}
+    return {"at": iso, "utc": f"{d.day} {MONTHS[d.month - 1]} {d.year} {d:%H:%M}"}
 
 
 def said(hold: dict) -> dict:
     """What every screen says of *hold*: ``{"lead", "until", "recheck", "tail", "words",
     "short", "provider"}``. *until* is `moment` of the provider's moment, or None when it
     named none; then *recheck* is when Mercury asks again. *words* is the whole sentence in
-    UTC (the gateway's refusal, Needs attention's row); *short* the chip's ("AI unavailable
-    until 1 Nov 00:00 UTC"); *provider* the provider's own words."""
+    UTC (the gateway's refusal, Needs attention's row); *screen* the same sentence with the
+    moment as its instant, for a screen to draw through `times` or `times_text` in the
+    viewer's zone (C3290: the chip and the spend panel); *short* the chip's, its moment an
+    instant too ("AI unavailable until 2026-11-01T00:00:00Z"); *provider* the provider's own
+    words. *words* keeps UTC's words while the AI cards draw a refusal's detail as written
+    (C3290's remainder: about 600 template sites draw a detail without `times`)."""
     until = moment(hold["until"]) if hold.get("until") else None
     recheck = None if until else moment(hold["recheck_at"])
-    if until:
-        when = f"until {until['utc']} UTC"
-        short = f"AI unavailable until {until['brief']} UTC"
-    else:
-        when = (f"and it named no time access returns (Mercury asks it again from "
-                f"{recheck['utc']} UTC)")
-        short = "AI unavailable: the provider's usage limit"
+
+    def when(said):
+        if until:
+            return f"until {said(until)}"
+        return (f"and it named no time access returns (Mercury asks it again from "
+                f"{said(recheck)})")
+
+    def utc(m):
+        return f"{m['utc']} UTC"
+
+    def at(m):
+        return m["at"]
+
+    short = (f"AI unavailable until {until['at']}" if until
+             else "AI unavailable: the provider's usage limit")
     return {"lead": LEAD, "until": until, "recheck": recheck, "tail": TAIL,
-            "words": f"{LEAD}, {when}; {TAIL}", "short": short,
+            "words": f"{LEAD}, {when(utc)}; {TAIL}",
+            "screen": f"{LEAD}, {when(at)}; {TAIL}", "short": short,
             "provider": hold.get("said") or ""}

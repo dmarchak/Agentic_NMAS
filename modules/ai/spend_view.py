@@ -66,7 +66,8 @@ def _unavailable() -> str:
     from modules.ai import provider_limit
 
     hold = provider_limit.holding()
-    return f"{provider_limit.said(hold)['words']}." if hold else ""
+    # C3290: its moment an instant, drawn in the viewer's zone by the panel (`times`).
+    return f"{provider_limit.said(hold)['screen']}." if hold else ""
 
 
 def feature_words(name: str) -> str:
@@ -124,7 +125,7 @@ def _chip(now=None) -> dict:
         # what lifts it, on hover.
         u = c["unavailable"]
         return dict(out, text=c["words"][len("AI "):], short="unavailable", title=(
-            f"{u['words']}. The provider refused a call: “{u['provider']}”. Until then "
+            f"{u['screen']}. The provider refused a call: “{u['provider']}”. Until then "
             "Mercury refuses every AI call itself, without asking the provider; the AI "
             "(hosted) card's Test still asks, and any answer clears it."))
     if c["state"] == "unreadable":
@@ -138,7 +139,9 @@ def _chip(now=None) -> dict:
     n = c.get("calls_today", 0)
     title = (f"{_money.usd(usd)} in {n} call{'' if n == 1 else 's'} since midnight {zone} (the day "
              f"cap's boundary), {of_cap}. Read from the record of AI calls at "
-             f"{now.strftime('%H:%M:%S')} UTC, priced from Mercury's table as of "
+             # C3290: the instant; the chip draws its hover in the viewer's zone.
+             f"{now.astimezone(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}, priced from "
+             f"Mercury's table as of "
              f"{profiles.PRICES_AS_OF}; the provider bills what is spent.")
     return dict(out, text=c["words"][len("AI "):], short=f"{_money.usd(usd)}", title=title)
 
