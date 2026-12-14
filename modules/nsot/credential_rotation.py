@@ -1938,6 +1938,21 @@ def rotation_records() -> list:
     return out
 
 
+def without_earlier_devices(records: list, names: set, cuts: dict = None) -> list:
+    """*records* (rotation rows) less each one about an EARLIER device of its name (C1476):
+    a device known now (*names*, lower-cased) holds the name, and the row was made at or
+    before the name's cut in its network (`retire.name_cuts`: the name's retirement, its
+    abandoned onboarding, or its current device's Create). That device inherits none of it.
+    A name no device holds keeps its rows, so a departed device is still said (C54). *cuts*:
+    `retire.of_an_earlier_device`'s, by network, read once per call when not given."""
+    from modules.nsot import retire
+
+    cuts = {} if cuts is None else cuts
+    return [rec for rec in records
+            if not ((rec.get("device") or "").lower() in names and retire.of_an_earlier_device(
+                rec.get("device") or "", rec.get("at", ""), rec.get("list") or "", cuts))]
+
+
 def rotation_records_as_known() -> list:
     """Every row as what is KNOWN of it: a row `record_exceptions.ROW_EXCEPTIONS` corrects
     reads its corrected `state`, with `recorded_state` (what the row says, never rewritten)

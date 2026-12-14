@@ -158,6 +158,27 @@ class TestTheReader:
         assert not record_planned(["s3"], 10, 0, "who", "why", "t")["ok"]
         assert not record_planned([], 0, 10, "who", "why", "t")["ok"]
 
+    def test_a_restart_at_or_before_its_names_cut_is_no_recent_row(self, store, monkeypatch):
+        """C1476's member (5): Needs attention's unplanned restarts were kept 7 days by name,
+        so a new device of a retired name showed the retired one's restart. A restart at or
+        before the name's cut (`retire.name_cuts`) is an earlier device's: no row; the
+        record keeps it."""
+        from modules.nsot import retire
+        from modules.restarts import _epoch, events
+        (r,) = _read()["recent_unplanned"]
+        at = _epoch(r["at"])
+
+        def cut_at(epoch):
+            monkeypatch.setattr(retire, "name_cuts", lambda l: {"s3": {
+                "name": "s3", "at": "", "epoch": epoch, "why": "retired"}} if l == "Lab"
+                else {})
+        cut_at(at - 60)
+        assert [x["device"] for x in _read()["recent_unplanned"]] == ["s3"], \
+            "the control: a restart after the name's cut is the device's own"
+        cut_at(at + 60)
+        assert _read()["recent_unplanned"] == []
+        assert len(events("s3")["rows"]) == 1, "the record keeps it"
+
     def test_an_unreadable_record_is_a_failed_read_never_nothing_restarted(self, store):
         (store / "restarts.jsonl").write_text("{not json\n")
         with pytest.raises(RuntimeError, match="restart record could not be read"):

@@ -230,13 +230,14 @@ def grafana(now: float) -> list:
 
 def device_ages(now: float) -> list:
     """Each managed device's login credential, by its last rotation (the rotation record);
-    a device with no record of one is listed, no row."""
+    a device with no record of one is listed, no row. A rotation of an earlier device of
+    the name (retired, or an abandoned onboarding) is not this device's (C1476)."""
     from modules.nsot import credential_rotation as cr
     from modules.job_health import known_devices
 
     names, _why = known_devices()
     last = {}
-    for r in cr.rotation_records():
+    for r in cr.without_earlier_devices(cr.rotation_records(), names):
         if r.get("phase") == "rotate" and str(r.get("state", "")).startswith("rotated"):
             try:
                 last[r.get("device")] = _parse_time(r.get("at"))

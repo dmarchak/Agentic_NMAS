@@ -791,7 +791,8 @@ def _held_devices() -> set:
         return set()
 
 
-def rotation_rows(records: list = None, known: tuple = None, held: set = None) -> list:
+def rotation_rows(records: list = None, known: tuple = None, held: set = None,
+                  cuts: dict = None) -> list:
     """One row per device with a recorded rotation, from its LATEST record.
 
     s1's rotation of an exposed credential left its boot file holding that
@@ -807,11 +808,16 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None) -
     have read `not_safe_to_reboot` for ever, uncleared by anything. A device
     in no list's inventory or manifest is `departed`, its last record named
     as history. When the known set cannot be established, no row is called
-    departed (the verdict stands, and the reason is said)."""
+    departed (the verdict stands, and the reason is said).
+
+    **A new device of a retired name inherits none of it** (C1476): a record made at or
+    before its name's cut is an earlier device's and is left out
+    (`credential_rotation.without_earlier_devices`; *cuts* its own)."""
     from modules.nsot import credential_rotation as cr
 
     records = cr.rotation_records_as_known() if records is None else records
     names, why_not = known_devices() if known is None else known
+    records = cr.without_earlier_devices(records, names, cuts)
     # The newest row per device, except that a save which could not be judged
     # (`SAVE_UNVERIFIED`) says nothing of the device and so keeps the last answer: a failed
     # read keeps the last good value. Alone, it is the row (unknown).

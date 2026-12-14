@@ -563,6 +563,85 @@ class TestRotationPolicies:
                    for n in p["not_doing"]), p["not_doing"]
 
 
+class TestRotationRows:
+    """C1476's member (2): job health's `rotation:<device>` row read the newest rotation
+    record per name, so a new device of a retired name inherited the retired one's (a "not
+    safe to reboot" it never had); now it inherits none, and its own record is its row."""
+
+    def _rec(self, at, state=None):
+        from modules.nsot import credential_rotation as cr
+        return {"device": HOST, "list": "Lab", "at": at, "phase": "persist",
+                "state": state or cr.SAVE_NOT_PERSISTED}
+
+    def _rows(self, recs, known=True):
+        from modules import job_health as J
+        names = {HOST.lower()} if known else set()
+        return [r for r in J.rotation_rows(records=recs, known=(names, ""), held=set())
+                if r["unit"] == f"rotation:{HOST}"]
+
+    def test_a_retired_devices_rotation_is_no_row_of_a_new_device(self, lab):
+        recs = [self._rec(_iso(-86400))]
+        _retire()
+        (row,) = self._rows(recs, known=False)
+        assert row["state"] == "departed", "the control: the retired device is said departed"
+        _new_device(lab)
+        assert self._rows(recs) == [], "the new device inherited the retired one's rotation"
+
+    def test_a_new_devices_own_rotation_is_its_row(self, lab):
+        from modules.nsot import credential_rotation as cr
+        recs = [self._rec(_iso(-86400), cr.ROTATED_PERSISTED)]
+        _retire()
+        _new_device(lab)
+        recs.append(self._rec(_iso(3600)))
+        (row,) = self._rows(recs)
+        assert row["state"] == "not_safe_to_reboot", row
+
+    def test_a_retired_devices_rotation_age_is_not_a_new_devices_age(self, lab, monkeypatch):
+        """C1476's member (3): Needs attention's credential age read the newest rotation
+        by name, so a new device of the name showed the retired one's age."""
+        from modules import job_health as J
+        from modules.nsot import credential_rotation as cr
+        from modules.readers import credential_health as CH
+        recs = [dict(self._rec(_iso(-86400), cr.ROTATED_PERSISTED), phase="rotate")]
+        monkeypatch.setattr(cr, "rotation_records", lambda: list(recs))
+        monkeypatch.setattr(J, "known_devices", lambda: ({HOST.lower()}, ""))
+
+        def age():
+            (row,) = [r for r in CH.device_ages(time.time()) if r["id"] == f"device:{HOST}"]
+            return row
+        assert age()["set_at"], "the control: before retirement, its age is its rotation's"
+        _retire()
+        _new_device(lab)
+        got = age()
+        assert not got["set_at"] and "no rotation is recorded" in got["why"], got
+        recs.append(dict(self._rec(_iso(3600), cr.ROTATED_PERSISTED), phase="rotate"))
+        assert age()["set_at"], "the new device's own rotation is its age"
+
+
+class TestDriftRows:
+    """C1476's member (7): the last drift run's drifted devices stand as Needs attention rows
+    until the next run, by name, so a new device of a retired name showed the retired one's
+    drift. A device read at or before its name's cut is an earlier device: no row."""
+
+    def _rows(self, read_at):
+        from modules import attention as A
+        last = {"ok": True, "checked": 1, "inventory": 1, "no_golden": [], "skipped": [],
+                "errors": [], "drifted_devices": [
+                    {"hostname": HOST, "changed_lines": 3, "read_at": read_at}]}
+        st = {"list": "Lab", "state": "idle", "disabled": False, "last_run": last,
+              "last_ts": read_at}
+        got = A.drift_source(status=lambda: st, now=time.time())
+        return [r for r in got["rows"] if HOST in r["what"] and "drifted" in r["what"]]
+
+    def test_a_retired_devices_drift_is_no_row_of_a_new_device(self, lab):
+        old = time.time() - 600
+        assert self._rows(old), "the control: before retirement, its drift is a row"
+        _retire()
+        _new_device(lab)
+        assert self._rows(old) == []
+        assert self._rows(time.time() + 5), "the new device's own drift is a row"
+
+
 # ----------------------------------------------------------------------------- C1337
 
 class TestTemplateOverride:

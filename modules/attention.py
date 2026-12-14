@@ -1580,8 +1580,14 @@ def drift_source(status=None, now=None, presence=None) -> dict:
     outside = _outside_drift_words(last.get("excluded"))
     # C2824: what self-healing holds about each changed device, read once for the run's rows.
     cases = _drift_cases(lst) if last.get("drifted_devices") else {}
+    cuts = {}
     for d in last.get("drifted_devices") or []:
         host = d["hostname"]
+        # C1476: a device read at or before its name's cut (retired, an abandoned onboarding,
+        # or before the current device's Create) was an earlier device: no row for it.
+        from modules.nsot import retire
+        if retire.of_an_earlier_device(host, d.get("read_at") or last_ts or "", lst, cuts):
+            continue
         # C2319: the lines that differ and when THIS device was read, where the run recorded
         # them; a run from before says its diff's length and the run's time, as it did.
         n_lines = (f"{d['changed_lines']} changed line(s)" if "changed_lines" in d

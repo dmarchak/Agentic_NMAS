@@ -270,6 +270,24 @@ def name_cuts_everywhere() -> dict:
     return out
 
 
+def of_an_earlier_device(name: str, at, list_name: str = "", cuts: dict = None) -> bool:
+    """Is a record about *name* made at *at* in network *list_name* an EARLIER device's (a
+    retired one, an abandoned onboarding, or one before the current device's Create)?
+    :func:`before_retirement` against :func:`name_cuts` (every network's,
+    :func:`name_cuts_everywhere`, when *list_name* is empty). *cuts* is a dict the caller
+    keeps across one pass, so each network's cuts are read once; a network whose cuts cannot
+    be read cuts nothing, logged."""
+    cuts = {} if cuts is None else cuts
+    if list_name not in cuts:
+        try:
+            cuts[list_name] = name_cuts(list_name) if list_name else name_cuts_everywhere()
+        except Exception as exc:                       # noqa: BLE001 (a read, logged)
+            log.warning("name cuts: %s's could not be read: %s",
+                        list_name or "every network", exc)
+            cuts[list_name] = {}
+    return before_retirement(cuts[list_name], name, at)
+
+
 def _norm(value) -> str:
     return json.dumps(value, sort_keys=True, default=str)
 

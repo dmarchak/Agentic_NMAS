@@ -180,8 +180,15 @@ def read(previous=None, clock=time.time, source=None, devices=None, reason=None)
     keep = {h: list(pt) for h, pt in kept.items() if h in managed}
     keep.update({h: [float(pt[0]), float(pt[1])] for h, pt in latest.items() if h in managed})
     horizon = now - R.ATTENTION_DAYS * 86400
+    # C1476: a restart at or before its name's cut (the name's retirement, abandoned
+    # onboarding or current device's Create) was an earlier device's: no row for the device
+    # holding the name now, nor for a retired one. The record keeps it (History).
+    from modules.nsot import retire
+    cuts = {}
     recent = [r for r in R.judged(rows, planned["rows"])
-              if not r.get("planned") and R._epoch(r.get("at", "")) >= horizon]
+              if not r.get("planned") and R._epoch(r.get("at", "")) >= horizon
+              and not retire.of_an_earlier_device(r.get("device", ""), r.get("at", ""),
+                                                  r.get("list", ""), cuts)]
     recent.sort(key=lambda r: R._epoch(r.get("at", "")), reverse=True)
     return {"configured": True, "last_read_at": _iso(now), "window": window, "cut": cut,
             "new": new, "recent_unplanned": recent, "unmanaged": sorted(set(unmanaged)),
