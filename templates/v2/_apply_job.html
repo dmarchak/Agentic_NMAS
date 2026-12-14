@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, info, how -%}
+{%- from "v2/_macros.html" import icon, badge, info, how, clock -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The batch Apply, after the confirm (P.9 step d2): where it is, in the
     rollout order, then its result, drawn from the receipts the apply wrote
@@ -60,15 +60,15 @@
   {%- if arrivals %}
   <h3 class="apply-sub">Arrival {{ info('monitoring-templates', 'arrival') }}</h3>
   {%- if arrivals.ended %}
-  <p>Watched for {{ arrivals.minutes }} min after the batch ({{ arrivals.started_words }} to {{ arrivals.deadline_words }}): {{ arrivals.arrived }} arrived{% if arrivals.missing %}, <strong>{{ arrivals.missing }} did not</strong>, each with where its cause is looked for{% endif %}. The configuration that read back stays either way.</p>
+  <p>Watched for {{ arrivals.minutes }} min after the batch ({{ clock(arrivals.started, 'date-seconds') }} to {{ clock(arrivals.deadline, 'date-seconds') }}): {{ arrivals.arrived }} arrived{% if arrivals.missing %}, <strong>{{ arrivals.missing }} did not</strong>, each with where its cause is looked for{% endif %}. The configuration that read back stays either way.</p>
   {%- else %}
-  <p>Watching each sent template for its first data until {{ arrivals.deadline_words }} ({{ arrivals.minutes }} min after the batch). This never blocks and never rolls back: the configuration that read back stays.</p>
+  <p>Watching each sent template for its first data until {{ clock(arrivals.deadline, 'date-seconds') }} ({{ arrivals.minutes }} min after the batch). This never blocks and never rolls back: the configuration that read back stays.</p>
   {%- endif %}
   <ul class="arrival">
     {%- for r in arrivals.rows %}
     <li><strong class="mono">{{ r.device }}</strong>
       {%- for c in r.cells %}
-      <span class="arrival-cell arrival-{{ c.state }}">{{ c.label }}: {{ c.words }}{% if c.state == 'missing' %} · <a href="{{ url_for('device_v2.device', name=r.device, tab=c.where) }}">Diagnose on its {{ c.where | capital }} tab</a>{% endif %}</span>
+      <span class="arrival-cell arrival-{{ c.state }}">{{ c.label }}: {{ c.words | times('date-seconds') }}{% if c.state == 'missing' %} · <a href="{{ url_for('device_v2.device', name=r.device, tab=c.where) }}">Diagnose on its {{ c.where | capital }} tab</a>{% endif %}</span>
       {%- endfor %}</li>
     {%- endfor %}
   </ul>

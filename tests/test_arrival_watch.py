@@ -22,6 +22,7 @@ the batch's end placed before or after it:
 
 import copy
 import re
+import time
 
 import pytest
 
@@ -73,7 +74,12 @@ class TestArrival:
             "snmp": "arrived", "syslog": "arrived", "heartbeat": "arrived", "ip_sla": "arrived"}
         hb = cells[("r2", "heartbeat")]
         assert hb["at"] == value["heartbeat"]["r2"]
-        assert hb["words"].startswith("arrived by ") and " s after the batch" in hb["words"]
+        # The first sighting as the instant (C3290), which the job's card draws in the
+        # viewer's zone; the words never say UTC themselves.
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(hb["at"]))
+        assert hb["words"].startswith(f"arrived by {at}, ") and " s after the batch" in \
+            hb["words"], hb["words"]
+        assert " UTC" not in hb["words"], hb["words"]
 
     def test_the_first_sighting_is_kept(self, read):  # noqa: F811
         value, _p, _l = read()
@@ -149,6 +155,12 @@ class TestEndToEnd:
         assert list(started[0]) == ["r6"] and "ip_sla" in started[0]["r6"], started
         frag = lab["client"].get(out["url"]).get_data(as_text=True)
         assert "Watching each sent template for its first data until" in frag
+        # The watch's span through the one clock (C3290): the viewer's zone, its date and
+        # seconds, UTC on hover, where it said "HH:MM:SS UTC".
+        deadline = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                 time.gmtime(AW.state(out["job"])["deadline"]))
+        assert re.search(r'first data until <time class="clock" datetime="'
+                         + re.escape(deadline) + r'" data-clock="date-seconds"', frag), frag
         assert 'hx-trigger="nmas:deploy_job from:body"' in frag, "re-read while watching"
         assert "IP SLA: not yet" in frag
         AW.observe(out["job"], value=r2_snmp_down,

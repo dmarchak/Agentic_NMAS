@@ -52,8 +52,11 @@ def _every() -> float:
     return float(INTERVAL_SECONDS)
 
 
-def _hhmm(ts: float) -> str:
-    return time.strftime("%H:%M:%S UTC", time.gmtime(ts))
+def _iso(ts: float) -> str:
+    """An instant as a cell's words keep it (C3290): ISO UTC, drawn by the job's page through
+    the `times` filter in the viewer's zone, where "HH:MM:SS UTC" carried no day and no zone
+    of the viewer's."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
 
 
 def arrival(column: str, host: str, value, since: float) -> tuple:
@@ -102,7 +105,7 @@ def start(job_id: str, sent: dict, *, started: float = None, thread: bool = True
         _watches[job_id] = {"started": started, "deadline": started + WATCH_SECONDS,
                             "ended": not cells, "cells": cells}
     log.info("arrival watch %s: %d device(s), until %s", job_id, len(cells),
-             _hhmm(started + WATCH_SECONDS))
+             _iso(started + WATCH_SECONDS))
     if thread and cells:
         threading.Thread(target=_loop, args=(job_id,), name=f"arrival-{job_id}",
                          daemon=True).start()
@@ -131,7 +134,7 @@ def observe(job_id: str, value=None, now: float = None, *, read=True) -> bool:
                 at, why = arrival(col, host, value, w["started"])
                 if at is not None:
                     new = {"state": "arrived", "at": at,
-                           "words": f"arrived by {_hhmm(at)}, "
+                           "words": f"arrived by {_iso(at)}, "
                                     f"{int(round(at - w['started']))} s after the batch"}
                 elif now >= w["deadline"]:
                     new = {"state": "missing", "at": None, "where": WHERE.get(col, "monitoring"),
@@ -192,5 +195,4 @@ def state(job_id: str):
                     counts[cell["state"]] += 1
             rows.append({"device": host, "cells": cells})
         return {"started": w["started"], "deadline": w["deadline"], "ended": w["ended"],
-                "started_words": _hhmm(w["started"]), "deadline_words": _hhmm(w["deadline"]),
                 "minutes": WATCH_SECONDS // 60, "rows": rows, **counts}
