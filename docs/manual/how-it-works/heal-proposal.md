@@ -31,7 +31,9 @@ plain words:
   drops and how long the adjacencies took to form again where it was measured ("back within
   about 6 s"). It also says what the reset does not change.
 - **How Mercury checks it worked.** Each check is listed. A check Mercury does not make yet
-  says **can't tell**, never a pass. The card also says what happens if a step fails before
+  says **can't tell**, never a pass. Each other device folded into the incident is named
+  this way too: the fix should bring it back, but Mercury does not read it again yet. The
+  card also says what happens if a step fails before
   the reset: Mercury puts the change back, and a reset cannot be undone.
 - **If you don't.** The device keeps the change, the symptom stays, and the proposal is
   withdrawn if the device changes again.

@@ -347,7 +347,7 @@ def view(network: str, decision_id: str, *, now: float = None, sources=None) -> 
                                        "rollback", "measured", "bound_s", "settle_s", "refused")}
              if plan else None)
     program = list(d.get("program") or [])
-    said_ = _plain(d, device, reset)
+    said_ = _plain(d, device, reset, members=_members(network, d.get("incident") or ""))
     # H17 (19.3, N14; artboard E's insert): Mercury's diagnosis, run once the proposal was
     # made, drawn beside Approve…; running while its device is held for it. Never withdraws.
     from modules.heal import auto_diagnose
@@ -367,7 +367,22 @@ def view(network: str, decision_id: str, *, now: float = None, sources=None) -> 
             "withdrawn": dict(d["withdrawn"]) if d.get("withdrawn") else None, **said_}
 
 
-def _plain(d: dict, device: str, reset: dict) -> dict:
+def _members(network: str, incident_id: str):
+    """The devices folded into incident *incident_id* (its blast radius, C2813), in the order
+    they were attached, or the words saying they cannot be read (C2874). A read of Mercury's
+    records; it creates nothing."""
+    from modules.heal import incidents
+
+    if not incident_id:
+        return []
+    got = incidents.read(network)
+    if got["state"] == "unreadable":
+        return got["error"]
+    inc = next((i for i in got["incidents"] if i.get("id") == incident_id), {})
+    return [m["device"] for m in inc.get("attached") or [] if m.get("device")]
+
+
+def _plain(d: dict, device: str, reset: dict, members=()) -> dict:
     """The card's plain words (C2817, the mocks' first template): ``{"headline", "cause",
     "fix", "checks", "if_not", "reason_needed"}``. *cause* is the decision's (C2823), *fix*
     what approving does, *checks* each check Mercury makes after it, ``(words, state)`` with
@@ -392,6 +407,15 @@ def _plain(d: dict, device: str, reset: dict) -> dict:
             checks.append((f"{f['text']}: read again once {device} is released", "checked"))
         elif f.get("kind") not in ("config_change", "departure", "acl"):
             checks.append((f"{f['text']}: Mercury does not read this again yet", "cant_tell"))
+    # C2874: a device folded into the incident is one the fix should bring back; the act
+    # reads again only the incident's own symptoms, so each is named, "can't tell".
+    if isinstance(members, str):
+        checks.append((f"whether the devices folded into this incident answer again: {members}",
+                       "cant_tell"))
+        members = ()
+    for m in dict.fromkeys(x for x in members or () if x != device):
+        checks.append((f"{m} answers again (folded into this incident): Mercury does not read "
+                       "this yet", "cant_tell"))
     symptoms = [f["text"] for f in facts if f.get("kind") not in ("config_change", "departure",
                                                                   "acl")]
     if_not = (f"{device} keeps the change ({said.changes_words(units) or 'as it is now'})"

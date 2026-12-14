@@ -329,6 +329,39 @@ class TestTheProposalCard:
                 "cant_tell") in plain["checks"]
         assert plain["checks"][0][1] == "checked"
 
+    def test_a_device_folded_into_the_incident_is_named_can_t_tell(self, app_client, measured):
+        """C2874: the mock's "r7 answers" check, not built, says "can't tell" for each device
+        the incident folded in (C2813); the proposal's own device is never one of them, and an
+        unreadable incident store says so rather than drawing no member."""
+        from modules.heal import incidents as I
+        from modules.heal import propose
+        from tests.test_heal_propose import FakeApproved
+        d = proposed()
+        src = FakeApproved(R8)
+        before = propose.view("Default", d["id"], now=T0 + 1, sources=src)["checks"]
+        assert not [c for c in before if "folded into" in c[0]]
+
+        def attach(doc):
+            inc = next(i for i in doc["incidents"] if i["id"] == d["incident"])
+            for dev in ("edge-c", "edge-b", "edge-c", "edge-d"):
+                inc.setdefault("attached", []).append(I._member(
+                    "Default", dev, {"kind": "adjacency_down", "key": "a:" + dev}, T0 - 5,
+                    f"{dev} is inside edge-b's blast radius"))
+        I._mutate("Default", attach)
+        checks = propose.view("Default", d["id"], now=T0 + 1, sources=src)["checks"]
+        folded = [c for c in checks if "folded into" in c[0]]
+        assert folded == [
+            ("edge-c answers again (folded into this incident): Mercury does not read this "
+             "yet", "cant_tell"),
+            ("edge-d answers again (folded into this incident): Mercury does not read this "
+             "yet", "cant_tell")]
+        assert checks[:len(before)] == before, "the incident's own checks come first, unchanged"
+        with open(I.path("Default"), "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        checks = propose.view("Default", d["id"], now=T0 + 1, sources=src)["checks"]
+        (gone,) = [c for c in checks if "folded into" in c[0]]
+        assert gone[1] == "cant_tell" and "cannot be read" in gone[0], gone
+
     def test_approve_needs_no_reason_and_decline_does(self, app_client, measured):
         d = proposed()
         _r, html = _card(app_client, d)
