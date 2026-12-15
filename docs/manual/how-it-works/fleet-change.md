@@ -82,6 +82,7 @@ no approval.
 7. **The batches.** After a pause, the card names the devices left and offers **Go on: the N
    left** (a verified person's decision, each device's program checked again before it is
    sent) or **Leave it paused**, which sends nothing more: the shared settings stay committed,
-   so those devices show intent unmet until they run. The first device that does not deploy and
+   so those devices show intent unmet until they run. A paused run waits for Go on however
+   long; a server restart loses its place (it is held in this server's memory). The first device that does not deploy and
    verify stops the run; the devices after it are not attempted, and the card says which. A
    finished run offers **Back to shared settings**.

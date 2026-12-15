@@ -178,12 +178,15 @@ def _path(network: str) -> str:
 
 def read(network: str) -> dict:
     """*network*'s records, oldest first: ``{"state": "ok"|"absent"|"unreadable", "rows",
-    "error"}``. Absent (nothing installed yet) and unreadable are different answers."""
+    "error"}``. Absent (nothing installed yet) and unreadable are different answers. Every
+    reader needs every row (an install of long ago may still be expected), so the file's rows
+    are kept in the process and a read parses only the lines appended since the last
+    (`records_migrate.store_rows_kept`, C3047)."""
     from modules import records_migrate
 
     if not network:
         return {"state": "unreadable", "rows": [], "error": "no network was named"}
-    got = records_migrate.store_rows(STORE, _path(network), network=_network(network))
+    got = records_migrate.store_rows_kept(STORE, _path(network), network=_network(network))
     if got["state"] == "unreadable":
         log.error("flow_intent: %s's store is unreadable (%s)", network, got["error"])
     return got

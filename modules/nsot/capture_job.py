@@ -14,7 +14,8 @@ and its GET says so ("unknown"), never an empty preview. A finished job is
 kept for `KEEP_S`, long enough for a person to read a preview and confirm it.
 Keeping it longer buys nothing: the confirm is bound to each device's capture
 hash, and the apply reads every device again, so an old preview is refused
-device by device, never applied.
+device by device, never applied. A job that ended paused for a person's Continue is kept until
+continued (`_paused`, C3528); a restart still loses it.
 """
 
 import logging
@@ -33,14 +34,24 @@ _jobs: dict = {}
 _lock = threading.Lock()
 
 
+def _paused(job: dict) -> bool:
+    """*job* ended paused for a person's Continue (a fleet change's or the read-only account's
+    rollout after its canary, C3528): its place is its record, so it is kept until continued,
+    however long the pause, and never dropped for room. Keeping it is safe: the Continue checks
+    each device's program against the confirmed one again before it is sent."""
+    payload = job.get("payload")
+    return isinstance(payload, dict) and payload.get("state") == "paused"
+
+
 def _purge(now: float) -> None:
     for k in [k for k, v in _jobs.items()
-              if v.get("finished_at") and now - v["finished_at"] > KEEP_S]:
+              if v.get("finished_at") and now - v["finished_at"] > KEEP_S and not _paused(v)]:
         del _jobs[k]
     while len(_jobs) > _MAX:
-        oldest = next((k for k, v in _jobs.items() if v.get("finished_at")), None)
+        oldest = next((k for k, v in _jobs.items()
+                       if v.get("finished_at") and not _paused(v)), None)
         if oldest is None:
-            break                      # never drop a job still running
+            break                      # never drop a job still running, or one paused
         del _jobs[oldest]
 
 

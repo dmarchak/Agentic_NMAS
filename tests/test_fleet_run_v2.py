@@ -140,6 +140,33 @@ class TestPausedAfterTheCanary:
         said = [f for f in in_flight.chip([], "op")["finished"] if "continued" in f.get("words", "")]
         assert said and said[0]["level"] == "ok", (said, rows)
 
+    def test_a_pause_past_the_keep_and_the_room_still_goes_on(self, page, sent, monkeypatch):  # noqa: F811
+        """C3528: a paused run's place is its job's record, which the registry dropped
+        `KEEP_S` (30 minutes) after the pause, or sooner once `_MAX` later jobs ended, so Go on
+        then said "no record" and the devices left could not be run. A paused job is kept until
+        continued; a job that ended any other way still goes at its time and for room."""
+        from modules.nsot import fleet_change as F
+        plan = _plan_of(["r2", "r3"], monkeypatch)
+        job = F.run_start("Lab", plan, "abc123", [["r2"], ["r3"]], after_canary="pause",
+                          actor="op", actor_kind="person")
+        assert "data-fc-paused" in _run(page, job)
+        ended = capture_job.start("Lab", "ended", "op", lambda j: {"state": "done"})
+        assert capture_job.wait(ended, 10)
+        for j in (job, ended):
+            capture_job._jobs[j]["finished_at"] -= capture_job.KEEP_S + 1
+        assert capture_job.get(ended) is None
+        later = []
+        for _ in range(capture_job._MAX + 1):
+            later.append(capture_job.start("Lab", "later", "op", lambda j: {"state": "done"}))
+            assert capture_job.wait(later[-1], 10)
+        assert capture_job.get(later[0]) is None, "a job that ended goes for room"
+        r = page.post("/v2/intent/change/go-on", data={"job": job, "list": "Lab",
+                                                       "layer": "tag-blind-lab"})
+        assert r.status_code == 200, r.get_data(as_text=True)
+        rest = r.get_data(as_text=True).split("/v2/intent/change/run/", 1)[1].split("?", 1)[0]
+        assert "data-fc-done" in _run(page, rest)
+        assert sent["calls"] == [["r2"], ["r3"]]
+
     def test_go_on_for_a_run_that_is_not_paused_is_refused(self, page, sent):  # noqa: F811
         r = page.post("/v2/intent/change/go-on", data={"job": "nosuchjob", "list": "Lab",
                                                        "layer": "tag-blind-lab"})

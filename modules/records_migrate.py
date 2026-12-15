@@ -551,6 +551,32 @@ def store_rows_since(store: str, path: str, since, slack_s: float,
     return {"state": "ok", "error": "", "rows": kept}
 
 
+#: The floor of a kept read that keeps every row of the file (`store_rows_kept`).
+_EVERY = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+
+def store_rows_kept(store: str, path: str, skip_unparsable: bool = False,
+                    network: str = "") -> dict:
+    """`store_rows`, its file's rows kept in this process (`_tail_rows_kept` over the whole
+    file): a read parses only the lines appended since the last one, where `store_rows` parses
+    every line at every call (C3047: a store of 100,000 rows, 772 ms a read). The same answer:
+    ``{"state", "rows", "error"}``, every row oldest first, each a copy of what is kept; the
+    records database is read as `store_rows` reads it. What is kept is the whole store for as
+    long as the process runs, so it serves a store whose readers need every row, which each read
+    held anyway."""
+    from modules import records_db
+
+    if records_db.backend(store) == records_db.POSTGRES:
+        return store_rows(store, path, skip_unparsable, network)
+    if not os.path.exists(path):
+        return {"state": "absent", "rows": [], "error": ""}
+    try:
+        rows = _tail_rows_kept(path, _EVERY, skip_unparsable)
+    except (OSError, ValueError) as exc:
+        return {"state": "unreadable", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
+    return {"state": "ok", "rows": [r for _, r in rows], "error": ""}
+
+
 def store_append(store: str, path: str, row: dict, network: str = ""):
     """Append *row* to a line store: its file, owner-only and under its cross-process lock
     (C1328), or, once moved, the records database. Raises naming why when it could not be kept:

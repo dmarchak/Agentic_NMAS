@@ -171,6 +171,17 @@ and the next session unblocks the item and moves the entry to Answered.
   docs/STANDING_APPROVAL_LOG.md):** built with C1476's next commit. Say if you want (b)
   instead; (b) changes when a halt clears, so it would wait for your words.
 
+### c4546-gate-own-scope
+
+- **Asked (2026-12-15 ~17:3x UTC, 10:3x Denver):** C4546. The gate caps the systemd scope it
+  runs in at 11.1 GiB (`cap_for_waves`, `own_scope` in scripts/nmas-gate). Started from the
+  editor's shell, that scope is VS Code's, and at 05:52:58 UTC an overrun made the kernel end
+  VS Code with the gate. Since then every gate starts under `systemd-run --user --scope`, so it
+  caps only itself. **Options:** (a) the gate refuses, naming the scope, to cap any scope but
+  one named `nmas-gate-*`, and says to start it that way; (b) the gate starts its waves in a
+  scope of its own; (c) leave it to practice. **Recommendation:** (a). nmas-gate is protected,
+  so this needs your words. BLOCKED until then; gates run in their own scope in the meantime.
+
 ## Answered
 
 ### gate-refusal-reason

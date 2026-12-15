@@ -151,6 +151,60 @@ class TestTheStore:
         assert F.intent("Default")["flows"] == []
         assert [r["cookie"] for r in F.intent("Branch")["flows"]] == [MERCURY_1]
 
+    def test_a_read_parses_only_the_lines_appended_since_the_last(self, store, monkeypatch):
+        """C3047: every plan, the policy check, the SDN reader each cycle and each append read
+        the store whole; a read parses only what was appended since the process's last one,
+        counted as lines parsed (100,000 rows were 772 ms a read)."""
+        from types import SimpleNamespace
+
+        from modules import records_migrate
+        record(DROP)
+        record(LIMIT)
+        assert len(F.read("Default")["rows"]) == 2
+        parsed = []
+        monkeypatch.setattr(records_migrate, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        assert len(F.read("Default")["rows"]) == 2
+        assert parsed == []
+        F.record_withdrawn("Default", MERCURY_1, connection="ctl-1", actor="op",
+                           why="rolled back", at=T0 + 5)
+        parsed.clear()
+        got = F.intent("Default", "ctl-1")
+        assert [r["cookie"] for r in got["flows"]] == [MERCURY_2]
+        assert len(parsed) == 1 and json.loads(parsed[0])["kind"] == "withdrawn"
+
+    def test_a_kept_read_answers_as_a_whole_read_of_the_same_bytes(self, store):
+        """The rows kept in the process are the file's as a whole read takes them, after
+        appends and after the file is rewritten in place (shorter, then another file in its
+        place): the store is append-only, and a change it never makes is still read."""
+        from modules import records_migrate
+        path = str(store / "lists" / "default" / "flow_intent.jsonl")
+
+        def whole():
+            return records_migrate.store_rows(F.STORE, path, network="default")["rows"]
+
+        record(DROP)
+        assert F.read("Default")["rows"] == whole()
+        record(LIMIT)
+        F.record_withdrawn("Default", MERCURY_1, connection="ctl-1", actor="op",
+                           why="rolled back", at=T0 + 5)
+        assert F.read("Default")["rows"] == whole() and len(whole()) == 3
+        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(lines[1] + "\n")
+        assert [r["cookie"] for r in F.intent("Default")["flows"]] == [MERCURY_2]
+        other = store / "other.jsonl"
+        other.write_text(lines[0] + "\n" + lines[1] + "\n", encoding="utf-8")
+        other.replace(path)
+        assert F.read("Default")["rows"] == whole() and len(whole()) == 2
+
+    def test_a_row_a_reader_changes_changes_nothing_kept(self, store):
+        """Each read hands out copies: a reader that sets a key on a row it was given does not
+        change what the next reader is given."""
+        record(DROP)
+        F.read("Default")["rows"][0]["kind"] = "withdrawn"
+        assert [r["cookie"] for r in F.intent("Default")["flows"]] == [MERCURY_1]
+
     def test_it_is_a_records_store_with_its_switch(self):
         from modules import records_db, records_migrate
         from modules.settings_schema import DEFAULTS

@@ -1,6 +1,40 @@
-# Handoff: findings worked, each deployed and walked on the host (2026-12-14, 09:30 UTC)
+# Handoff: findings worked; the editor's crash found and guarded (2026-12-15, written 17:3x UTC)
 
-## The session of 2026-12-13 18:55 UTC to 2026-12-14 09:30 UTC: read this first
+## The session of 2026-12-14 13:01 UTC to 2026-12-15 (continuing): read this first
+
+- **Written late:** VS Code crashed at 05:52:58 UTC, so the 09:30 UTC handoff was missed. This
+  section covers the session up to 17:3x UTC. The full one follows at 2026-12-16 09:30 UTC.
+- **The crash, C4546 (B):** a gate started from the editor's shell caps the editor's own scope
+  at 11.1 GiB, and a wave's overrun made the kernel end VS Code with the gate. Every gate now
+  starts in its own `systemd-run --user --scope`, and a RAM watchdog runs. The durable fix is
+  in nmas-gate, which is protected: **c4546-gate-own-scope in OPERATOR.md, waiting on your
+  words.**
+- **Findings worked (your ask: "keep working through open findings"):** each gated, pushed and
+  deployed where it was a product change. Details are in the session's report.
+  - ee2408b0: C3291 fixed.
+  - da0d60a2 to 04b73069: C3290 narrowed across about a dozen commits, with two fixed forward
+    (3853fb3e, 2e5a248d, C4542).
+  - 261bb2df: C1822 fixed.
+  - d08c702b: C3562 fixed.
+  - 962c0f51 and 67f98e9d: C3594 narrowed.
+  - 494cc486: C3590 narrowed.
+  - 1604816c: C2517 and C2497 closed on CI #2680.
+  - 3071716c: C4543, the hourly heartbeat check that queued about 2,000 Loki pieces ahead of
+    every other read, now reads two devices at a time. Closed on twelve checks measured on
+    the host.
+- 56aa53fc: C2806 narrowed (a device attached to an incident folds its symptoms under it),
+  gated in its own scope and deployed with SMOKE OK. The walk waits for an incident with an
+  attached member; none is open.
+- **Registered:** C4545 (UNKNOWN: Mercury's wider Loki callers) and C4546. C4544 was closed
+  as not a defect.
+- **CI:** green through 3071716c (#2681), which is the host's release.
+- **Waiting on you (docs/handoff/OPERATOR.md):**
+  - New: c4546-gate-own-scope.
+  - Unchanged: c3006-gate-local-files, c2516-local-ci-refs, c3660-gate-message-first,
+    c2239-reload-key, c2522-same-origin-on, claude-md-ci-row (C4026), and the history read
+    (C977, C2916).
+
+## The session of 2026-12-13 18:55 UTC to 2026-12-14 09:30 UTC
 
 - **CRITICAL, read on the host at 08:03 UTC:** none, on any network. Default holds 4
   warnings: AI troubleshooting's automatic start at 698% of its estimate; s1 and s2, alerts
