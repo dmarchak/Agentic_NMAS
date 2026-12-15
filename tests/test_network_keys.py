@@ -58,8 +58,6 @@ KNOWN_GAPS = {
         "the baseline-usability reader's previous value, by list name",
     ("modules/readers/baseline_usability.py", "read", "write"):
         "the baseline-usability reader's value, by list name",
-    ("modules/readers/endpoints.py", "read", "write"):
-        "the endpoint reader's value, by list name (read through `listref.keyed` since C1903)",
     ("modules/readers/intent_format.py", "read", "read"):
         "the intent-format reader's previous value, by list name",
     ("modules/readers/intent_format.py", "read", "write"):

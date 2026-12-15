@@ -214,16 +214,39 @@ def test_the_read_joins_reads_leases_and_the_last_value(monkeypatch, tmp_path):
                  clock=lambda: 1000, previous_fn=lambda n: [],
                  leases_fn=lambda n: {"leases": LEASES, "said": []},
                  ports_fn=lambda n, hosts: S1_PORTS)
-    lab = got["lists"]["Lab"]
+    assert list(got["lists"]) == ["lab"], "keyed by the network's id (C1944)"
+    lab = got["lists"]["lab"]
     (h1,) = E.find(lab["endpoints"], "h1")
     assert (h1["device"], h1["interface"]) == ("s1", "GigabitEthernet1/0")
     assert lab["devices"]["r1"]["error"] == "could not ask: OSError: timed out"
     assert lab["devices"]["s1"]["read"] == {"mac_table": 6, "arp": 12, "ipv6_neighbors": 0}
 
 
-def test_each_network_is_read_at_its_own_interval():
+def test_a_value_keyed_by_id_or_stored_by_name_is_read_under_either(monkeypatch, tmp_path):
+    """C1944: the reader keys its value by the network's id; `endpoints.stored` finds it
+    asked by the display name or the id, and a value stored before (keyed by the display
+    name, expand then contract) is read the same way, so a rollback reads either."""
+    from modules import reader_job
+    register(monkeypatch, tmp_path, "Lab")
+    items = [("Lab", {"hostname": "s1"}, "cisco_ios")]
+    got = R.read(population_fn=lambda: items, clock=lambda: 1000, previous_fn=lambda n: [],
+                 read_fn=lambda row, d: dict(_reads("s1", "cisco_ios", H1_ON_GI10), error="",
+                                             not_supported=[]),
+                 leases_fn=lambda n: {"leases": LEASES, "said": []},
+                 ports_fn=lambda n, hosts: S1_PORTS)
+    for value in (got, {"lists": {"Lab": got["lists"]["lab"]}}):
+        cached = {"state": "ok", "doc": {"last_good": {"value": value}}}
+        monkeypatch.setattr(reader_job, "read_cached", lambda name, c=cached: c)
+        for asked in ("Lab", "lab"):
+            held = E.stored(asked)
+            assert held["state"] == "read" and E.find(held["endpoints"], "h1"), (value, asked)
+
+
+def test_each_network_is_read_at_its_own_interval(monkeypatch, tmp_path):
     """The operator's ruling of 2026-10-26: the read interval is the network's setting. A
-    network whose interval has not passed is not asked, and keeps its value as read."""
+    network whose interval has not passed is not asked, and keeps its value as read, each
+    under the network's id (C1944)."""
+    register(monkeypatch, tmp_path, "Lab", "Edge")
     items = [("Lab", {"hostname": "s1"}, "cisco_ios"), ("Edge", {"hostname": "e1"},
                                                           "cisco_ios")]
     asked = []
@@ -242,12 +265,13 @@ def test_each_network_is_read_at_its_own_interval():
                       leases_fn=lambda n: {"leases": [], "said": []},
                       ports_fn=lambda n, hosts: {})
     got = go(1000 + 10 * 60)
-    assert asked == [] and got["not_due"] == {"Lab": 15, "Edge": 60}
-    assert got["lists"]["Lab"] == {k: v for k, v in last["Lab"].items()
+    assert asked == [] and got["not_due"] == {"lab": 15, "edge": 60}
+    assert got["lists"]["lab"] == {k: v for k, v in last["Lab"].items()
                                    if k not in ("state", "why")}, "kept as read"
     got = go(1000 + 15 * 60)
-    assert asked == ["s1"] and got["not_due"] == {"Edge": 60}
-    assert got["lists"]["Lab"]["read_at"] == "1970-01-01T00:31:40Z"
+    assert asked == ["s1"] and got["not_due"] == {"edge": 60}
+    assert sorted(got["lists"]) == ["edge", "lab"]
+    assert got["lists"]["lab"]["read_at"] == "1970-01-01T00:31:40Z"
     assert go(1000 + 60 * 60)["not_due"] == {} and sorted(asked) == ["e1", "s1"]
 
 

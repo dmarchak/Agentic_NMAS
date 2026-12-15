@@ -169,6 +169,7 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
     from modules import lease_sources
     from modules.fanout import Failed, read_each
     from modules.neighbours import committed_intents
+    from modules.nsot import listref
     from modules.readers.adjacencies import lists
 
     everyone = (population_fn or population)()
@@ -211,13 +212,16 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
         mine = ctl.get(network) or {"hosts": [], "said": ""}
         located = E.locate(reads, lease["leases"], skip, previous=prev, now=now,
                            controller=mine["hosts"])
-        out[network] = dict(located, leases_said=lease["said"],
+        # Keyed by the network's id (C1944, C1903's rule); `endpoints.stored` reads either key.
+        out[listref.network_id(network)] = dict(located, leases_said=lease["said"],
                             controller_said=mine["said"], devices={
             h: {"error": r.get("error", ""), "not_supported": r.get("not_supported", []),
                 "read": {k: len(r.get(k) or []) for k in E.READS if k in r},
                 "read_at": _iso(now)} for h, r in sorted(reads.items())})
-    out.update(kept)
-    return {"lists": out, "devices": len(items), "not_due": {n: minutes[n] for n in kept}}
+    for network, value in kept.items():
+        out[listref.network_id(network)] = value
+    return {"lists": out, "devices": len(items),
+            "not_due": {listref.network_id(n): minutes[n] for n in kept}}
 
 
 READER = reader_job.register(reader_job.Reader(
