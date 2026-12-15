@@ -700,7 +700,8 @@ def detection_pack(network: str, key: str) -> tuple:
     got = detect.read_state()
     pid = ""
     if got["state"] == "ok":
-        net = (got["doc"].get("networks") or {}).get(network) or {}
+        nets = got["doc"].get("networks") or {}
+        net = nets.get(detect.state_key(nets, network)) or {}
         pid = ((net.get("firing") or {}).get(key) or {}).get("pack") or ""
     if pid:
         pack, _state, _err = EP.find(pid)

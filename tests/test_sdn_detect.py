@@ -123,6 +123,60 @@ class TestEvidenceIds:
             "ctl-1", 1, dict(dotted, match={"ipv6_src": "2001:db8::/64"}))
 
 
+@pytest.mark.usefixtures("lab")
+class TestTheStateKey:
+    """C1944, the first of two releases (expand, then contract): the detection state is read
+    and written back under whichever spelling of the network it already holds, its id or its
+    display name, and a network it holds nothing for starts under its name, as the release
+    before; so the next release, writing the id, can be rolled back to this one."""
+
+    def _rekey(self, key):
+        with open(D._path(), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["networks"] = {key: doc["networks"].pop("Default")}
+        with open(D._path(), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+
+    def _keys(self):
+        with open(D._path(), encoding="utf-8") as fh:
+            return list(json.load(fh)["networks"])
+
+    @pytest.mark.parametrize("key", ["default", "Default"])
+    def test_an_entry_under_either_spelling_is_read_and_written_back(self, key):
+        observe(T0)
+        self._rekey(key)
+        older = observe(T0 - 100)
+        assert "older than the one last judged" in older["error"], older
+        assert observe(T0 + 10)["ok"]
+        assert self._keys() == [key]
+
+    def test_the_key_is_the_one_held_whichever_spelling_is_asked(self):
+        held = {"SDN lab": {}, "Edge": {}}
+        assert D.state_key(held, "sdn_lab") == "SDN lab"
+        assert D.state_key({"sdn_lab": {}}, "SDN lab") == "sdn_lab"
+        assert D.state_key(held, "SDN lab") == "SDN lab"
+        assert D.state_key(held, "Core") == "Core", "another network's entry is never taken"
+        assert D.state_key({}, "SDN lab") == "SDN lab"
+
+    def test_a_network_held_nowhere_starts_under_its_name(self):
+        observe(T0)
+        assert self._keys() == ["Default"]
+
+    @pytest.mark.parametrize("key", ["default", "Default"])
+    def test_a_firing_detection_s_pack_is_found_under_either_spelling(self, key, monkeypatch):
+        """`closed_loop.detection_pack` reads the firing entry's pack id by the same key: the
+        pack is found by that id, never by the packs' own search, its fallback."""
+        out = observe(T0, flows=scan_flows(30))
+        fired = out["fired"]
+        assert fired, out
+        self._rekey(key)
+        asked, real = [], EP.find
+        monkeypatch.setattr(EP, "find", lambda pid: asked.append(pid) or real(pid))
+        pack, why = CL.detection_pack("Default", fired[0])
+        assert pack is not None, why
+        assert asked and asked[0] == pack["id"], "found by the firing entry's own pack id"
+
+
 # ───────────────────────────────────────────────────────────────────────────── scan
 
 @pytest.mark.usefixtures("lab")

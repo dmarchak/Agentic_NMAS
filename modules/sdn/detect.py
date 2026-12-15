@@ -1410,6 +1410,19 @@ def _empty_network() -> dict:
             "firing": {}, "unrecorded": []}
 
 
+def state_key(networks: dict, network: str) -> str:
+    """The key *networks* (the state's per-network map) holds *network*'s state under: by its
+    id (C1944) or by its display name, whichever the store already has, matched by the slug,
+    never the registry; *network* as given when it holds neither. Expand, then contract
+    (C1944): this release reads and writes back either spelling and starts a new network under
+    the name, as the release before it does; the next writes the id, carrying a name's entry
+    across, so a rollback to this release reads what the next one wrote."""
+    from modules.config import list_slug
+
+    nid = list_slug(str(network or ""))
+    return next((k for k in networks if isinstance(k, str) and list_slug(k) == nid), network)
+
+
 def read_state() -> dict:
     """The state, for a reader: ``{"state": "ok"|"absent"|"unreadable", "doc", "error"}``."""
     path = _path()
@@ -1660,7 +1673,8 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
             if doc.get("schema") != SCHEMA:
                 raise StoreUnreadable(f"{STATE_FILE} is schema {doc.get('schema')!r}; this "
                                       f"release writes {SCHEMA}")
-            net = doc.setdefault("networks", {}).setdefault(network, _empty_network())
+            nets = doc.setdefault("networks", {})
+            net = nets.setdefault(state_key(nets, network), _empty_network())
             last = _epoch(net.get("collected_at"))
             if last is not None and at < last:
                 raise Refused(f"this collection ({collected['collected_at']}) is older than the "
