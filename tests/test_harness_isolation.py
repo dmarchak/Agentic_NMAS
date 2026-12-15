@@ -104,8 +104,8 @@ class TestTheStoreIsElsewhere:
 
 def _data_literal_joins(path):
     """Calls that join a literal "data" path component."""
-    with open(path, encoding="utf-8") as fh:
-        tree = ast.parse(fh.read())
+    from tests import source_index
+    tree = source_index.tree(path)              # one parse a process (C3594)
     return [n.lineno for n in ast.walk(tree)
             if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "join"
             and any(isinstance(a, ast.Constant) and a.value == "data" for a in n.args)]

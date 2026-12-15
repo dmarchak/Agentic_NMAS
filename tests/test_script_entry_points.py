@@ -29,11 +29,27 @@ blueprint's path looks right. Scripts had no such check.
 
 import ast
 import builtins
+import functools
 import os
 
 import pytest
 
+# Each script's tree is the process's one shared parse (C3594): the tests below ask of
+# every script four or five times. Read it, never change it.
+from tests import source_index
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@functools.lru_cache(maxsize=None)
+def _tree_of(source: str):
+    """*source*'s tree, or None when it is no Python (a shell script): parsed once per text in
+    a process (C3594: the bootstrap checks ask of each script's text more than once; a
+    refusal is kept too, which a cached exception would not be). Shared: never changed."""
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        return None
 SCRIPTS = os.path.join(ROOT, "scripts")
 
 #: Directories under scripts/ that are not scripts.
@@ -81,7 +97,7 @@ def definitions_below_the_guard(path: str) -> list:
     executed and returned. It is not dead code — it is code that exists for
     every reader and every test and not for the program.
     """
-    tree = ast.parse(open(path, encoding="utf-8").read())
+    tree = source_index.tree(path)
     guard = _guard_line(tree)
     if guard is None:
         return []
@@ -99,7 +115,7 @@ def unresolved_calls(path: str) -> list:
     and it does catch the case this exists for — a call to a function that
     is simply not there.
     """
-    tree = ast.parse(open(path, encoding="utf-8").read())
+    tree = source_index.tree(path)
     bound = set(dir(builtins))
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
@@ -135,7 +151,7 @@ class TestNoScriptCallsWhatItCannotReach:
         scan that read nothing is indistinguishable from a clean one."""
         paths = _script_paths()
         assert len(paths) >= 20, f"only {len(paths)} scripts found"
-        total = sum(len(ast.parse(open(p, encoding="utf-8").read()).body)
+        total = sum(len(source_index.tree(p).body)
                     for p in paths)
         assert total >= 200, f"only {total} top-level statements parsed"
 
@@ -160,8 +176,7 @@ class TestNoScriptCallsWhatItCannotReach:
     def test_at_least_one_script_really_has_a_guard(self):
         """Otherwise the ordering check above passes by finding no guards."""
         with_guard = [p for p in _script_paths()
-                      if _guard_line(ast.parse(
-                          open(p, encoding="utf-8").read())) is not None]
+                      if _guard_line(source_index.tree(p)) is not None]
         assert len(with_guard) >= 10, \
             f"only {len(with_guard)} scripts have a __main__ guard"
 
@@ -224,7 +239,7 @@ class TestTheRepairScriptSpecifically:
 
     def test_and_main_really_does_call_it(self):
         """Reachable and uncalled would satisfy the test above."""
-        tree = ast.parse(open(self.PATH, encoding="utf-8").read())
+        tree = source_index.tree(self.PATH)
         main = next(n for n in tree.body
                     if isinstance(n, ast.FunctionDef) and n.name == "main")
         called = {n.func.id for n in ast.walk(main)
@@ -259,9 +274,8 @@ def _has_path_bootstrap(source: str) -> bool:
     """
     import ast
 
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+    tree = _tree_of(source)
+    if tree is None:
         return False
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -290,9 +304,8 @@ def _imports_modules(source: str) -> bool:
     inside a function — which is where this project puts them."""
     import ast
 
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+    tree = _tree_of(source)
+    if tree is None:
         return False
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "modules":
@@ -436,7 +449,7 @@ def _help_words(path: str) -> str:
     import ast
 
     try:
-        doc = ast.get_docstring(ast.parse(open(path, encoding="utf-8").read()))
+        doc = ast.get_docstring(source_index.tree(path))
     except SyntaxError:
         return None
     return doc.strip().splitlines()[0].strip() if doc else None
@@ -454,7 +467,7 @@ def test_every_python_script_answers_help_and_does_nothing(tmp_path):
     def runs(path):
         # A script runs something when run: a __main__ guard or a call at module level. A
         # module the other scripts only import (nmas_coverage.py, pydefs.py) has no --help.
-        tree = ast.parse(open(path, encoding="utf-8").read())
+        tree = source_index.tree(path)
         return _guard_line(tree) is not None or any(
             isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) for n in tree.body)
 

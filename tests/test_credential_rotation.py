@@ -2443,6 +2443,7 @@ def test_nothing_runs_oxidizeds_router_db_helper():
     (`credential_rotation.HELPER_INSTALLED`) and listed (`host_helpers`, which reports the
     installed copy for removal), never in a call."""
     import ast
+    from tests import source_index
     from tests.source_index import tracked
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2451,7 +2452,7 @@ def test_nothing_runs_oxidizeds_router_db_helper():
     uses, scanned = [], 0
     for path in tracked("modules", "routes", "app.py", suffix=".py"):
         rel = os.path.relpath(path, root).replace(os.sep, "/")
-        tree = ast.parse(open(path, encoding="utf-8").read())
+        tree = source_index.tree(path)          # one parse a process (C3594)
         scanned += 1
         parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
         for node in ast.walk(tree):

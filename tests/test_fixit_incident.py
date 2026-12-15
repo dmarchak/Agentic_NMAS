@@ -652,7 +652,8 @@ def references(sources: dict, modules: set = None) -> dict:
     AI-never scan): such a unit is referenced only where a read of it is not shadowed."""
     from tests.test_ai_never import _names_in_scope
 
-    trees = {T._dotted(rel): ast.parse(text) for rel, text in sources.items()}
+    # The process's one shared tree of a file on disk, a planted text its own (C3594).
+    trees = {T._dotted(rel): T._shared_tree(rel, text) for rel, text in sources.items()}
     modules = module_names(sources) if modules is None else modules
     out = {}
     for mod, parsed in trees.items():
@@ -682,7 +683,7 @@ def effect_homes(sources: dict) -> set:
             rel, name = home.rsplit(":", 1)
             if rel not in sources:
                 continue
-            for node in ast.parse(sources[rel]).body:
+            for node in T._shared_tree(rel, sources[rel]).body:
                 if isinstance(node, _DEFS) and any(
                         isinstance(n, _FUNCS) and n.name == name for n in ast.walk(node)):
                     out.add((T._dotted(rel), node.name))

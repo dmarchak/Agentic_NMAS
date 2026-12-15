@@ -16,6 +16,7 @@ every function: no parameter named for a community has a default.
 import ast
 import os
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,7 +36,7 @@ class TestNoDefaultAnywhere:
     def test_no_parameter_named_community_has_a_default(self):
         found, scanned = [], 0
         for path in self._sources():
-            tree = ast.parse(open(path, encoding="utf-8").read())
+            tree = source_index.tree(path)       # one parse a process (C3594)
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     scanned += 1

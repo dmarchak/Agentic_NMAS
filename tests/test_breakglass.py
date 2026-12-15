@@ -510,7 +510,7 @@ class TestEveryStoreIsOneRegistry:
         `fernet.encrypt(...)` in the program and its scripts is in a module `WRITERS` names
         (with its store), and every module named still seals. Floor: nine writers."""
         import ast
-        from tests.source_index import tracked
+        from tests.source_index import tracked, tree as shared
         found = set()
         files = tracked("modules", "routes", "scripts")
         files = [p for p in files if p.endswith(".py") or (
@@ -518,8 +518,8 @@ class TestEveryStoreIsOneRegistry:
             b"python" in open(p, "rb").readline())]
         for path in files:
             try:
-                tree = ast.parse(open(path, encoding="utf-8").read())
-            except (SyntaxError, UnicodeDecodeError):
+                tree = shared(path)             # one parse a process (C3594)
+            except (SyntaxError, UnicodeDecodeError, ValueError):
                 continue
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
