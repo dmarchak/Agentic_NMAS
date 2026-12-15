@@ -3,7 +3,8 @@
 
 Each RUN_DIR holds one CI run's JUnit files (`junit-<shard>.xml`, the `coverage-<shard>`
 artifacts, any depth below it). A file's seconds are the sum of its test cases' times in a run,
-and its weight is the median over the runs that ran it. It prints each shard's load under the
+divided by its shard's runner speed (each JUnit file is one shard on its own runner; C2497), and
+its weight is the median over the runs that ran it. It prints each shard's load under the
 weights today and under the measured ones (`scripts/nmas-shards`' own placement), so the
 imbalance it removes is named before anything changes. `--write` rewrites
 tests/shard_weights.json: each measured file at its runner seconds; a file no run measured keeps
@@ -48,25 +49,68 @@ def test_file(classname: str) -> str:
     return ""
 
 
-def run_seconds(run_dir: str) -> dict:
-    """``{test file: seconds}`` summed over every JUnit file below *run_dir*."""
-    out = {}
+# A shard's runner speed is read from at least this many of its files that take a second or
+# more (C2497: a real shard holds about 100 such files; fewer reads as speed 1.0, uncorrected).
+SPEED_FLOOR = 20
+
+
+def shard_seconds(run_dir: str) -> list:
+    """One ``{test file: seconds}`` per JUnit file below *run_dir*: each is one shard, which
+    ran on its own runner."""
+    out = []
     for base, _dirs, names in os.walk(run_dir):
         for n in sorted(names):
             if not (n.startswith("junit") and n.endswith(".xml")):
                 continue
+            one = {}
             for case in ET.parse(os.path.join(base, n)).iter("testcase"):
                 f = test_file(case.get("classname", ""))
                 if f:
-                    out[f] = out.get(f, 0.0) + float(case.get("time") or 0)
+                    one[f] = one.get(f, 0.0) + float(case.get("time") or 0)
+            out.append(one)
     return out
 
 
-def measured(run_dirs: list) -> dict:
-    """``{test file: median seconds over the runs that ran it}``."""
-    runs = [run_seconds(d) for d in run_dirs]
+def run_seconds(run_dir: str) -> dict:
+    """``{test file: seconds}`` summed over every JUnit file below *run_dir*."""
+    out = {}
+    for one in shard_seconds(run_dir):
+        for f, s in one.items():
+            out[f] = out.get(f, 0.0) + s
+    return out
+
+
+def _median_over(runs: list) -> dict:
     files = sorted({f for r in runs for f in r})
     return {f: statistics.median(r[f] for r in runs if f in r) for f in files}
+
+
+def speed(shard: dict, typical: dict):
+    """A shard's runner against the typical one: the median of its files' seconds over their
+    typical seconds, from the files of a second or more; None, not read, under SPEED_FLOOR of
+    them (its seconds are then taken as they are)."""
+    ratios = [s / typical[f] for f, s in shard.items() if typical.get(f, 0) >= 1.0]
+    return statistics.median(ratios) if len(ratios) >= SPEED_FLOOR else None
+
+
+def measured(run_dirs: list, speeds: list = None) -> dict:
+    """``{test file: median seconds over the runs that ran it}``, each shard's seconds first
+    divided by its runner's speed (C2497: runners measured 0.7 to 1.8 times the typical one,
+    so one slow runner in a run moved its files' weights by up to 80%). *speeds*, given a list,
+    collects each shard's speed."""
+    shards = [shard_seconds(d) for d in run_dirs]
+    typical = _median_over([run for run in (run_seconds(d) for d in run_dirs)])
+    runs = []
+    for run in shards:
+        corrected = {}
+        for one in run:
+            v = speed(one, typical)
+            if speeds is not None:
+                speeds.append(v)
+            for f, s in one.items():
+                corrected[f] = corrected.get(f, 0.0) + s / (v or 1.0)
+        runs.append(corrected)
+    return _median_over(runs)
 
 
 def loads(mod, weights: dict, seconds: dict = None) -> dict:
@@ -97,7 +141,8 @@ def main(argv=None) -> int:
     ap.add_argument("--write", action="store_true", help="rewrite tests/shard_weights.json")
     ap.add_argument("--source", default="", help="the runs, for the note (e.g. 'runs #1114-#1116')")
     a = ap.parse_args(argv)
-    new = measured(a.runs)
+    speeds = []
+    new = measured(a.runs, speeds)
     if not new:
         sys.stderr.write("nmas-shard-weights: no JUnit test case under " + ", ".join(a.runs) + "\n")
         return 1
@@ -113,11 +158,17 @@ def main(argv=None) -> int:
     for name, ld in (("placed today", before), ("placed measured", after)):
         print(f"{name:15} " + "  ".join(f"{s} {v}" for s, v in ld.items())
               + f"  (max/min {max(ld.values()) / min(ld.values()):.2f}, runner seconds)")
+    read = [v for v in speeds if v is not None]
+    print(f"runner speeds of {len(speeds)} shard runs: "
+          + (f"{min(read):.2f} to {max(read):.2f}, {sum(v >= 1.2 for v in read)} at 1.2 or "
+             f"slower, each shard's seconds divided by its own" if read
+             else f"none read (under {SPEED_FLOOR} files of a second or more), uncorrected"))
     print(f"files measured {len(new)}, kept and scaled {scaled}, of {len(files)}")
     if a.write:
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         doc["measured"] = (f"{today}, CI's runner (ubuntu-24.04, -n auto), each file's JUnit "
-                           f"seconds, the median over {len(a.runs)} runs"
+                           f"seconds over its shard's runner speed, the median over "
+                           f"{len(a.runs)} runs"
                            + (f" ({a.source})" if a.source else "")
                            + f" (scripts/nmas-shard-weights, C1637); {scaled} files no run "
                            "measured kept their earlier weight, scaled to the runner's")

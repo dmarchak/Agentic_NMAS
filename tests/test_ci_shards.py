@@ -98,6 +98,33 @@ def test_the_weights_tool_sums_each_file_and_takes_the_median_over_runs(tmp_path
     assert got == {"tests/test_x.py": 3.0, "tests/test_w.py": 4.0, "tests/test_z.py": 9.0}
 
 
+def test_a_slow_runner_s_shard_is_divided_by_its_speed(tmp_path):
+    """C2497: each JUnit file is one shard on its own runner, and runners measured 0.7 to 1.8
+    times the typical one. Three runs share 25 files of 2 s; the third ran on a runner twice
+    as slow, where a file only it ran took 8 s: that file weighs 4 s, the typical runner's.
+    A shard with fewer than SPEED_FLOOR files of a second or more is not read: its seconds
+    stand."""
+    t = _weights_tool()
+    common = [(f"tests.test_c{i}", 2.0) for i in range(25)]
+    _junit(tmp_path / "r1" / "junit-a.xml", common)
+    _junit(tmp_path / "r2" / "junit-a.xml", common)
+    _junit(tmp_path / "r3" / "junit-a.xml",
+           [(c, s * 2) for c, s in common] + [("tests.test_new", 8.0)])
+    speeds = []
+    got = t.measured([str(tmp_path / r) for r in ("r1", "r2", "r3")], speeds)
+    assert got["tests/test_new.py"] == 4.0, got["tests/test_new.py"]
+    assert got["tests/test_c0.py"] == 2.0 and speeds == [1.0, 1.0, 2.0], speeds
+
+    few = common[:t.SPEED_FLOOR - 2]  # with test_new, one short of the floor
+    _junit(tmp_path / "s1" / "junit-a.xml", few)
+    _junit(tmp_path / "s2" / "junit-a.xml", few)
+    _junit(tmp_path / "s3" / "junit-a.xml", [(c, s * 2) for c, s in few]
+           + [("tests.test_new", 8.0)])
+    speeds = []
+    got = t.measured([str(tmp_path / r) for r in ("s1", "s2", "s3")], speeds)
+    assert got["tests/test_new.py"] == 8.0 and speeds == [None, None, None], speeds
+
+
 def test_today_s_placement_is_read_in_the_runner_s_seconds():
     """The imbalance a push meets: the files placed by today's weights, each shard's load in
     the runner's seconds (a placement read in its own weights is balanced by construction)."""

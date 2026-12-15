@@ -348,13 +348,15 @@ class TestTheScreens:
         # the raw instant or Python's "HH:MM UTC".
         said = r"; measured (?:[A-Z][a-z]{2} \d+ )?\d\d?:\d\d M[SD]T\b"
         assert re.search(said, head), "the held verdict draws its age"
-        assert "; measured 20" not in head and "UTC;" not in head.split("; measured", 1)[1][:40]
+        # A raw instant is "; measured 2026-..."; the viewer's own "; measured 20:10" is not one.
+        assert not re.search(r"; measured \d{4}-", head)
+        assert "UTC;" not in head.split("; measured", 1)[1][:40]
         badge = lab["client"].get("/v2/device/r2/drained").get_data(as_text=True)
         assert 'hx-trigger="nmas:drained from:body"' in badge and "Drained: " in badge
         r2 = listing[listing.index(">r2<"):listing.index(">r2<") + 600]
         assert ">Drained<" in r2 and "no host traffic on Gi3" in r2
         assert "below the management-polling level" in r2
-        assert re.search(said, r2) and "; measured 20" not in r2, r2
+        assert re.search(said, r2) and not re.search(r"; measured \d{4}-", r2), r2
         s9 = listing[listing.index(">s9<"):listing.index(">s9<") + 400]
         assert ">Drained<" not in s9
 

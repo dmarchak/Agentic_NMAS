@@ -299,6 +299,51 @@ from tests.data_folders import DATA_FOLDERS  # noqa: E402
 
 collect_ignore = [f.removeprefix("tests/").rstrip("/") for f in DATA_FOLDERS]
 
+def _named_files(config):
+    """``(files, folders)`` as real paths when every argument of this run names a Python file
+    (a CI shard's 170 of them, `scripts/nmas-shards`), else None; read once, kept on the run's
+    config. A node id's file is its part before ``::``. A folder, a glob or anything else among
+    the arguments names no file list, and nothing is ignored."""
+    if not hasattr(config, "_nmas_named"):
+        base = str(config.invocation_params.dir)
+        files = set()
+        for arg in config.args:
+            path = os.path.realpath(os.path.join(base, str(arg).split("::", 1)[0]))
+            if not (path.endswith(".py") and os.path.isfile(path)):
+                files = None
+                break
+            files.add(path)
+        folders = None
+        if files:
+            folders = set()
+            for path in files:
+                folder = os.path.dirname(path)
+                while folder not in folders and folder != os.path.dirname(folder):
+                    folders.add(folder)
+                    folder = os.path.dirname(folder)
+        config._nmas_named = (files, folders) if files else None
+    return config._nmas_named
+
+
+def pytest_ignore_collect(collection_path, config):
+    """C2517: given a list of test files, pytest 9 still made a Module for every file in each
+    one's folder, once per argument (browser1's 170 arguments: 146,896 Modules, 16 of its 38
+    collection seconds in `relative_to`, and every xdist worker repeats it). With every
+    argument a file, a test module that is not one of them, and a folder holding none of
+    them, is ignored, so only the named files are collected; a package's ``__init__.py`` and a
+    ``conftest.py`` are never ignored. None leaves the choice to pytest's own rules."""
+    named = _named_files(config)
+    if named is None:
+        return None
+    files, folders = named
+    path = os.path.realpath(str(collection_path))
+    if os.path.isdir(path):
+        return None if path in folders else True
+    name = os.path.basename(path)
+    if path.endswith(".py") and name not in ("__init__.py", "conftest.py") and path not in files:
+        return True
+    return None
+
 
 def pytest_configure(config):
     # This session's own id (C395), decided from the config, before xdist starts the workers
