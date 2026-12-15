@@ -49,12 +49,7 @@ MAP_KEYS = {"networks", "lists"}
 FILES_FLOOR = 450
 
 #: (file, function, kind) -> the store, still keyed by the display name: they only shrink.
-KNOWN_GAPS = {
-    ("modules/sdn/closed_loop.py", "detection_pack", "read"):
-        "the SDN detection state, by network name (S7's classify, landed beside C1903)",
-    ("modules/sdn/detect.py", "observe", "write"):
-        "the SDN detection state, by network name",
-}
+KNOWN_GAPS = {}
 
 #: (file, function) -> why: the device-list registry, keyed by the display name by definition.
 REGISTRY_EXEMPT = {

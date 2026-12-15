@@ -1414,9 +1414,10 @@ def state_key(networks: dict, network: str) -> str:
     """The key *networks* (the state's per-network map) holds *network*'s state under: by its
     id (C1944) or by its display name, whichever the store already has, matched by the slug,
     never the registry; *network* as given when it holds neither. Expand, then contract
-    (C1944): this release reads and writes back either spelling and starts a new network under
-    the name, as the release before it does; the next writes the id, carrying a name's entry
-    across, so a rollback to this release reads what the next one wrote."""
+    (C1944): the release before this one read and wrote back either spelling; this one
+    (`observe`) writes the id, carrying an entry stored by the display name across, so a
+    rollback to that release reads what this one wrote. Readers take either spelling through
+    `listref.keyed` (`closed_loop.detection_pack`)."""
     from modules.config import list_slug
 
     nid = list_slug(str(network or ""))
@@ -1611,6 +1612,7 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
     awaiting a person, `mark_replies`' (C4195)."""
     from modules import alert_history, evidence_pack
     from modules.filestore import PathLock, StoreUnreadable, read_json_for_write, write_atomic
+    from modules.nsot import listref
     from modules.sdn import flow_intent, link_failure
 
     out = {"ok": False, "error": "", "network": network, "collected_at": "",
@@ -1674,7 +1676,12 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
                 raise StoreUnreadable(f"{STATE_FILE} is schema {doc.get('schema')!r}; this "
                                       f"release writes {SCHEMA}")
             nets = doc.setdefault("networks", {})
-            net = nets.setdefault(state_key(nets, network), _empty_network())
+            held = state_key(nets, network)
+            if held in nets and held != listref.network_id(network):
+                # Stored by the display name before C1944: carried across under the id, its
+                # baseline and firing detections kept.
+                nets[listref.network_id(network)] = nets.pop(held)
+            net = nets.setdefault(listref.network_id(network), _empty_network())
             last = _epoch(net.get("collected_at"))
             if last is not None and at < last:
                 raise Refused(f"this collection ({collected['collected_at']}) is older than the "

@@ -695,13 +695,16 @@ def detection_pack(network: str, key: str) -> tuple:
     *network*: the one its firing entry names, else (it resolved since) the newest SDN pack of
     the network whose alert is that detection."""
     from modules import evidence_pack as EP
+    from modules.nsot import listref
     from modules.sdn import detect
 
     got = detect.read_state()
     pid = ""
     if got["state"] == "ok":
-        nets = got["doc"].get("networks") or {}
-        net = nets.get(detect.state_key(nets, network)) or {}
+        try:    # keyed by the network's id since C1944, by its display name before
+            net = listref.keyed(got["doc"].get("networks"), network) or {}
+        except listref.UnknownList:
+            net = {}
         pid = ((net.get("firing") or {}).get(key) or {}).get("pack") or ""
     if pid:
         pack, _state, _err = EP.find(pid)

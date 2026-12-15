@@ -125,15 +125,16 @@ class TestEvidenceIds:
 
 @pytest.mark.usefixtures("lab")
 class TestTheStateKey:
-    """C1944, the first of two releases (expand, then contract): the detection state is read
-    and written back under whichever spelling of the network it already holds, its id or its
-    display name, and a network it holds nothing for starts under its name, as the release
-    before; so the next release, writing the id, can be rolled back to this one."""
+    """C1944, expand then contract: the release before this one read and wrote back either
+    spelling of the network, so a rollback to it reads what this one writes. This one writes
+    the detection state under the network's id, an entry stored by the display name carried
+    across with its state, and a firing entry's pack is read under either spelling."""
 
     def _rekey(self, key):
         with open(D._path(), encoding="utf-8") as fh:
             doc = json.load(fh)
-        doc["networks"] = {key: doc["networks"].pop("Default")}
+        (held,) = doc["networks"].values()
+        doc["networks"] = {key: held}
         with open(D._path(), "w", encoding="utf-8") as fh:
             json.dump(doc, fh)
 
@@ -142,13 +143,15 @@ class TestTheStateKey:
             return list(json.load(fh)["networks"])
 
     @pytest.mark.parametrize("key", ["default", "Default"])
-    def test_an_entry_under_either_spelling_is_read_and_written_back(self, key):
+    def test_an_entry_under_either_spelling_is_carried_to_the_id(self, key):
+        """Its state goes with it: a collection older than the one it last judged is refused,
+        and the next is judged, under the id alone."""
         observe(T0)
         self._rekey(key)
         older = observe(T0 - 100)
         assert "older than the one last judged" in older["error"], older
         assert observe(T0 + 10)["ok"]
-        assert self._keys() == [key]
+        assert self._keys() == ["default"]
 
     def test_the_key_is_the_one_held_whichever_spelling_is_asked(self):
         held = {"SDN lab": {}, "Edge": {}}
@@ -158,9 +161,19 @@ class TestTheStateKey:
         assert D.state_key(held, "Core") == "Core", "another network's entry is never taken"
         assert D.state_key({}, "SDN lab") == "SDN lab"
 
-    def test_a_network_held_nowhere_starts_under_its_name(self):
+    def test_a_network_held_nowhere_starts_under_its_id(self):
         observe(T0)
-        assert self._keys() == ["Default"]
+        assert self._keys() == ["default"]
+
+    def test_a_firing_detection_survives_the_carry(self):
+        """A detection firing under the display name is still firing, once, under the id: never
+        resolved and fired again by the move."""
+        first = observe(T0, flows=scan_flows(30))
+        assert first["fired"], first
+        self._rekey("Default")
+        again = observe(T0 + 10, flows=scan_flows(30, first=2000))
+        assert again["fired"] == [] and again["resolved"] == [], again
+        assert self._keys() == ["default"] and again["firing"] == len(first["fired"])
 
     @pytest.mark.parametrize("key", ["default", "Default"])
     def test_a_firing_detection_s_pack_is_found_under_either_spelling(self, key, monkeypatch):
@@ -334,7 +347,7 @@ class TestFlood:
         baseline_runs(5)
         for t in (50, 60, 70, 80):
             observe(T0 + t, second=rx(10000))
-        state = D.read_state()["doc"]["networks"]["Default"]
+        state = D.read_state()["doc"]["networks"]["default"]
         assert state["baseline"]["port:ctl-1:0000000000000001:1"]["samples"] == [100.0] * 5
 
     def test_a_collection_under_the_threshold_clears_the_wait(self):
@@ -483,7 +496,7 @@ class TestThePack:
         out = observe(T0, **kw)
         assert out["ok"], out["error"]
         d = next(d for d in out["detections"] if d["rule"] == rule)
-        inst = D.read_state()["doc"]["networks"]["Default"]["firing"][d["key"]]
+        inst = D.read_state()["doc"]["networks"]["default"]["firing"][d["key"]]
         return EP.find(inst["pack"])[0], d
 
     def test_its_sdn_section_holds_what_the_detection_rests_on_captured(self):

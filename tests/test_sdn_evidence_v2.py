@@ -107,7 +107,7 @@ def scan_pack(src):
     out = TD.observe(TD.T0, flows=TD.scan_flows(25, src))
     assert out["ok"], out["error"]
     d = next(d for d in out["detections"] if d["rule"] == "scan")
-    return EP.find(D.read_state()["doc"]["networks"]["Default"]["firing"][d["key"]]["pack"])[0]
+    return EP.find(D.read_state()["doc"]["networks"]["default"]["firing"][d["key"]]["pack"])[0]
 
 
 def flood_pack(family, url):
@@ -120,7 +120,7 @@ def flood_pack(family, url):
         TD.observe(TD.T0 + t, second=TD.rx(10000), **kw)
     out = TD.observe(TD.T0 + 80, second=TD.rx(10000), **kw)
     (d,) = [d for d in out["detections"] if d["rule"] == "flood"]
-    return EP.find(D.read_state()["doc"]["networks"]["Default"]["firing"][d["key"]]["pack"])[0]
+    return EP.find(D.read_state()["doc"]["networks"]["default"]["firing"][d["key"]]["pack"])[0]
 
 
 @pytest.fixture
