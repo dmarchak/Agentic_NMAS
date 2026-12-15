@@ -255,16 +255,20 @@ def _preview_callers(root: str, extra: dict = None) -> dict:
         name = os.path.basename(rel)
         if name.endswith(".py") or (rel.startswith("scripts/") and "." not in name):
             files[rel] = path
-    sources = {rel: open(p, encoding="utf-8", errors="replace").read()
-               for rel, p in files.items()}
-    sources.update(extra or {})
+    extra = extra or {}
+
+    def parsed_of(rel):
+        # A file on disk is the process's one shared tree (C3594: the other scans parse it
+        # too); a planted source, which replaces a file of its name, parses itself.
+        return ast.parse(extra[rel]) if rel in extra else source_index.tree(files[rel])
+
     found, parsed = {}, 0
-    for rel, text in sources.items():
+    for rel in dict.fromkeys([*files, *extra]):
         if rel == "modules/ai/fixit_troubleshoot.py":
             continue
         try:
-            tree = ast.parse(text)
-        except SyntaxError:
+            tree = parsed_of(rel)
+        except (SyntaxError, UnicodeDecodeError, ValueError):
             continue                    # a shell script in scripts/
         parsed += 1
         aliases, hits = set(), []

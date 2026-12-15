@@ -126,6 +126,20 @@ Func = collections.namedtuple("Func", "name decorator_list")
 _FACTS: dict = {}
 
 
+def _shared_tree(rel: str, text: str):
+    """*text*'s tree: the process's one shared tree of the file at *rel* when *text* is that
+    file as it is on disk (C3594: the other scans parse the same files), else its own parse
+    (a planted module, or one replaced by a planted text)."""
+    from tests import source_index
+    path = os.path.join(ROOT, rel)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            on_disk = fh.read() == text
+    except (OSError, UnicodeDecodeError):
+        on_disk = False
+    return source_index.tree(path) if on_disk else ast.parse(text)
+
+
 def module_facts(rel: str, text: str) -> dict:
     """What the route scans need of one module, parsed once per text in a process (the
     week plan's Stage 2: the scans parsed and walked every module again for each answer):
@@ -134,7 +148,7 @@ def module_facts(rel: str, text: str) -> dict:
     key = hashlib.sha256(f"{rel}\0{text}".encode("utf-8")).hexdigest()
     got = _FACTS.get(key)
     if got is None:
-        tree = ast.parse(text)
+        tree = _shared_tree(rel, text)
         routed = rel.startswith("routes") or rel == "app.py"
         defs = (ast.FunctionDef, ast.AsyncFunctionDef)
         top = [n for n in tree.body if isinstance(n, defs)]

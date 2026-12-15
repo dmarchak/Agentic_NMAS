@@ -47,6 +47,7 @@ a send inside one confirmed run (Re-subscribe's re-add is sent once more if it d
 which its preview states).
 """
 import ast
+import functools
 import hashlib
 import importlib
 import inspect
@@ -739,7 +740,7 @@ class TestToARun:
         # view's own module's helpers it calls are its body too (Approve's press is timed
         # around `_approve`, C3912).
         view = inspect.unwrap(app.view_functions[op.confirm_endpoint])
-        tree = ast.parse(inspect.getsource(inspect.getmodule(view)))
+        tree = _tree(os.path.relpath(inspect.getsourcefile(view), ROOT))
         defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
         todo, seen_defs, reached = [view.__name__], set(), set()
         while todo:
@@ -756,7 +757,7 @@ class TestToARun:
             # catalog step's apply is the operation's own run.
             from modules import plan_engine as PE
             assert "modules.plan_engine.start" in reached, (op.confirm_endpoint, reached)
-            engine = ast.parse(inspect.getsource(PE))
+            engine = _tree(os.path.relpath(inspect.getsourcefile(PE), ROOT))
             apply_ = next(n for n in engine.body if isinstance(n, ast.FunctionDef)
                           and n.name == "_catalog_apply")
             pe_reached = {ref for _line, ref in references(ast.unparse(apply_))}
@@ -791,11 +792,25 @@ def _calls(node) -> set:
     return out
 
 
-def reaching(source: str, seeds: set) -> set:
-    """The module-level functions and classes of *source* that hold a function named in
+@functools.lru_cache(maxsize=None)
+def _parse(source: str):
+    """*source*'s tree, parsed once per text in a process (C3594: the parametrized cases ask
+    of the same files; shared: read it, never change it)."""
+    return ast.parse(source)
+
+
+def _tree(rel: str):
+    """A product file's tree, the process's one shared parse (C3594: the other scans parse
+    the same files; read it, never change it)."""
+    from tests import source_index
+    return source_index.tree(os.path.join(ROOT, rel))
+
+
+def reaching(tree, seeds: set) -> set:
+    """The module-level functions and classes of *tree* that hold a function named in
     *seeds*, or that call, by the file's own names, one that does (to a fixed point)."""
     units = {}
-    for node in ast.parse(source).body:
+    for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             inner = {n.name for n in ast.walk(node)
                      if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -813,7 +828,7 @@ def starters(run: str) -> set:
     """The functions of a run function's module that call it (its job starter), dotted."""
     module, _, name = run.rpartition(".")
     rel = module.replace(".", "/") + ".py"
-    return {f"{module}.{n}" for n in reaching(_source(rel), {name})} - {run}
+    return {f"{module}.{n}" for n in reaching(_tree(rel), {name})} - {run}
 
 
 def senders() -> dict:
@@ -870,7 +885,7 @@ def run_functions(app) -> dict:
         module = _module(rel)
         if not module:
             continue
-        for name in reaching(_source(rel), names):
+        for name in reaching(_tree(rel), names):
             out.setdefault(f"{module}.{name}", f"sends, or reaches a send in {rel}")
     for name in hold_entries():
         out.setdefault(name, "takes the device hold")
@@ -925,7 +940,7 @@ def references(source: str, package: str = "") -> list:
     (never matched as text; a docstring or a comment names nothing): each import, each
     attribute of a bound name (`resolved`), a ``getattr(c, "d")`` of a constant (``a.b.d``),
     and an ``import_module("a.b")`` or ``__import__("a.b")`` of a constant (``a.b.*``)."""
-    tree = ast.parse(source)
+    tree = _parse(source)
     bound, out = bindings(tree, package)
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
@@ -1002,7 +1017,7 @@ class TestNothingElseReachesARun:
         files = {DOOR: _source(DOOR), CATALOG_FILE: _source(CATALOG_FILE)}
         assert reached(files, run) == []
         for rel, source in files.items():
-            tree = ast.parse(source)
+            tree = _parse(source)
             loads = [n.lineno for n in ast.walk(tree)
                      if isinstance(n, ast.Attribute) and n.attr == "runs"]
             lookups = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
@@ -1102,7 +1117,7 @@ def run_calls(source: str, module: str, run: str) -> list:
     ``except`` or ``finally``, or the run function itself; ``""`` otherwise. In the run's own
     module a call by its bare name counts; anywhere, one resolved through the imports."""
     run_module, _, name = run.rpartition(".")
-    tree = ast.parse(source)
+    tree = _parse(source)
     parents = _parents(tree)
     bound, _imported = bindings(tree, module.rpartition(".")[0])
     out = []

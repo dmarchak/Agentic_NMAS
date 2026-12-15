@@ -11,6 +11,7 @@ every NMAS write there is the operator's token (C100).
 import ast
 import os
 
+from tests import source_index
 from tests.source_index import tracked
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +44,10 @@ def _calls(tree, names):
 
 
 def _missing_actor(source_text, names, label="x"):
-    tree = ast.parse(source_text)
+    return _missing_in(ast.parse(source_text), names, label)
+
+
+def _missing_in(tree, names, label):
     found, missing = 0, []
     for call in _calls(tree, names):
         found += 1
@@ -59,7 +63,9 @@ def _scan(names):
             text = open(path, encoding="utf-8").read()
             if "def " not in text and "import" not in text:
                 continue
-            f, m = _missing_actor(text, names, os.path.relpath(path, ROOT))
+            # The process's one shared tree of the file (C3594: the other scans parse it too,
+            # and both tests here ask of every file).
+            f, m = _missing_in(source_index.tree(path), names, os.path.relpath(path, ROOT))
         except (SyntaxError, UnicodeDecodeError):
             continue
         found += f
