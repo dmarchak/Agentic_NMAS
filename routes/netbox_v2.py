@@ -55,13 +55,17 @@ def _networks() -> list:
     from modules import netbox_guard
     from modules.device import get_device_lists
     from modules.netbox_client import sync_status_with_results
+    from modules.nsot import listref
 
     lists = (sync_status_with_results().get("lists") or {})
     out = []
     for entry in get_device_lists():
         name = entry["name"]
         removals = netbox_guard.read_removals(name)
-        last = lists.get(name) or {}
+        try:    # keyed by the network's id since C1944, by its display name before
+            last = listref.keyed(lists, name) or {}
+        except listref.UnknownList:
+            last = {}
         count, from_netbox = _devices(entry)
         out.append({"name": name, "devices": count, "from_netbox": from_netbox,
                     "last": last.get("result"), "last_at": str(last.get("timestamp") or ""),

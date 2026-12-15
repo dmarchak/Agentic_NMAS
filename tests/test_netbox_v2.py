@@ -610,6 +610,9 @@ class TestTheImportIsInHistory:
         assert "previewed_by" in done, done
         said = done["results"]["Branch"]["happened"]["summary"]
         assert said.startswith("1 of 1 device(s) imported into NetBox (1 created"), said
+        import modules.netbox_client as nbc
+        # C1944: the status is stored under the network's id; the job names its display name.
+        assert set(nbc.load_sync_status()["lists"]) == {"branch"}
 
         rows = [e for e in HS.timeline(listref.resolve("Branch"))["events"]
                 if e["kind"] == "netbox"]
@@ -675,3 +678,62 @@ class TestTheImportIsInHistory:
         assert any(who == "sam@example.invalid" and what.startswith(
             "NetBox: stopped tracking: Mercury forgot 1 object(s)") for who, what in rows), rows
         assert len(rows) == 2, "Default's removal is not Branch's"
+
+
+class TestTheSyncStatusIsKeyedByTheNetworksId:
+    """C1944: each network's last import and its running flag are stored under the network's
+    id. A status stored before by the display name is replaced on the next import, never kept
+    beside it, still read by the NetBox page meanwhile, and dropped with the network."""
+
+    @pytest.fixture
+    def status(self, monkeypatch, tmp_path):
+        import modules.netbox_client as nbc
+        from tests.registered_networks import register
+
+        register(monkeypatch, tmp_path, "Lab Two")
+        path = tmp_path / "netbox_sync_status.json"
+        monkeypatch.setattr(nbc, "_SYNC_STATUS_FILE", str(path))
+        return path
+
+    def _stored(self, path, doc=None):
+        if doc is not None:
+            path.write_text(json.dumps(doc), encoding="utf-8")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_an_import_and_its_flag_are_stored_by_id_replacing_the_name(self, status):
+        import modules.netbox_client as nbc
+
+        self._stored(status, {"lists": {"Lab Two": {"timestamp": "old"}},
+                              "running": {"Lab Two": True}})
+        nbc._record_sync_status("Lab Two", {"timestamp": "2026-12-15T20:00:00Z"})
+        nbc.set_sync_running("Lab Two", False)
+        doc = self._stored(status)
+        assert doc["lists"] == {"lab_two": {"timestamp": "2026-12-15T20:00:00Z"}}
+        assert doc["running"] == {"lab_two": False}
+
+    def test_a_name_no_network_answers_to_is_still_recorded_under_its_slug(self, status):
+        """A cache of the last result: a write is never lost to the registry."""
+        import modules.netbox_client as nbc
+
+        nbc._record_sync_status("Not Registered", {"timestamp": "t"})
+        assert self._stored(status)["lists"] == {"not_registered": {"timestamp": "t"}}
+
+    def test_clearing_drops_either_spelling(self, status):
+        import modules.netbox_client as nbc
+
+        self._stored(status, {"lists": {"Lab Two": {}, "lab_two": {}, "Other": {}},
+                              "running": {"lab_two": True}})
+        nbc._clear_sync_status("Lab Two")
+        doc = self._stored(status)
+        assert doc["lists"] == {"Other": {}} and doc["running"] == {}
+
+    @pytest.mark.parametrize("key", ["lab_two", "Lab Two"])
+    def test_the_netbox_page_reads_either_spelling(self, status, monkeypatch, key):
+        from routes import netbox_v2
+
+        self._stored(status, {"lists": {key: {"timestamp": "2026-12-15T20:00:00Z"}}})
+        # Its folder is not made: the page counts no devices and creates none.
+        monkeypatch.setattr("modules.device.get_device_lists",
+                            lambda: [{"name": "Lab Two", "filename": "lab_two"}])
+        (net,) = netbox_v2._networks()
+        assert net["name"] == "Lab Two" and net["last_at"] == "2026-12-15T20:00:00Z", key

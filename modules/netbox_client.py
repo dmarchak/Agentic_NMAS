@@ -4495,11 +4495,36 @@ def _update_sync_status(change, what: str) -> None:
         log.warning("netbox: could not %s in the sync status: %s", what, exc)
 
 
+def _drop_network(per_network: dict, list_name: str) -> None:
+    """Remove every entry *per_network* holds for the network *list_name*: the one keyed by
+    its id (C1944) and one stored before by its display name. Matched by the slug, never the
+    registry, so a network already removed is still dropped."""
+    from modules.config import list_slug
+
+    nid = list_slug(str(list_name or ""))
+    for key in [k for k in per_network if isinstance(k, str) and list_slug(k) == nid]:
+        per_network.pop(key, None)
+
+
+def _status_key(list_name: str) -> str:
+    """The key the sync status stores *list_name*'s entries under: the network's id
+    (`listref.network_id`, C1944), or, for a name no network answers to, its slug, which is
+    what `network_id` gives any network on disk. The status is a cache of the last result:
+    a write is never lost to the registry, whatever name its caller passed."""
+    from modules.config import list_slug
+    from modules.nsot import listref
+
+    try:
+        return listref.network_id(list_name)
+    except listref.UnknownList:
+        return list_slug(str(list_name or ""))
+
+
 def _clear_sync_status(list_name: str) -> None:
     """Drop a list's entry from the persisted sync-status file."""
     def change(data):
-        data.get("lists",   {}).pop(list_name, None)
-        data.get("running", {}).pop(list_name, None)
+        _drop_network(data.get("lists", {}), list_name)
+        _drop_network(data.get("running", {}), list_name)
 
     _update_sync_status(change, f"drop {list_name}")
 
@@ -4567,9 +4592,15 @@ def _merge_plans(plans) -> dict:
 # ---------------------------------------------------------------------------
 
 def _record_sync_status(list_name: str, summary: dict) -> None:
-    """Persist the latest sync summary per list to disk."""
+    """Persist the latest sync summary per list to disk, keyed by the network's id
+    (`_status_key`, C1944); an entry stored before by its display name is replaced, never
+    kept beside it."""
+    key = _status_key(list_name)
+
     def change(data):
-        data.setdefault("lists", {})[list_name] = summary
+        lists = data.setdefault("lists", {})
+        _drop_network(lists, list_name)
+        lists[key] = summary
         data["last_sync"] = summary.get("timestamp")
 
     _update_sync_status(change, f"record {list_name}'s sync")
@@ -4601,10 +4632,16 @@ def sync_status_with_results() -> dict:
 
 
 def set_sync_running(list_name: str, running: bool) -> None:
-    """Mark a list's sync as in-progress or done (for UI spinner state)."""
-    _update_sync_status(
-        lambda data: data.setdefault("running", {}).__setitem__(list_name, bool(running)),
-        f"mark {list_name}'s sync {'running' if running else 'done'}")
+    """Mark a list's sync as in-progress or done (for UI spinner state), keyed by the
+    network's id (`_status_key`, C1944)."""
+    key = _status_key(list_name)
+
+    def change(data):
+        flags = data.setdefault("running", {})
+        _drop_network(flags, list_name)
+        flags[key] = bool(running)
+
+    _update_sync_status(change, f"mark {list_name}'s sync {'running' if running else 'done'}")
 
 
 # ---------------------------------------------------------------------------

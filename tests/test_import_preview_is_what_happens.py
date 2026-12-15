@@ -53,7 +53,7 @@ class TestAPreviewRecordsNoImport:
 
         box, status = nb
         sync_list_to_netbox("probe-c134", [], authority="test: declared by the test (C155)")
-        assert "probe-c134" in json.loads(status.read_text())["lists"]
+        assert "probe_c134" in json.loads(status.read_text())["lists"], "under its id (C1944)"
 
     def test_a_preview_leaves_an_existing_record_alone(self, nb):
         """The host's case: the real import's record was there first."""

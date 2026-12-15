@@ -233,6 +233,19 @@ def in_networks(names, name) -> bool:
     return keyed(dict.fromkeys(names or (), True), name, False)
 
 
+def by_display_name(per_network) -> list:
+    """A per-network value as ``[(display name, value)]``, sorted by the name: the reverse of
+    `keyed`, for a screen or record a person reads. Keys may be ids (C1903, C1944) or display
+    names stored before; a network since removed keeps the key it was stored under."""
+    shown = {}
+    for key, value in (per_network or {}).items():
+        try:
+            shown[display_name(key)] = value
+        except UnknownList:                             # a network since removed
+            shown[key] = value
+    return sorted(shown.items())
+
+
 def names() -> list:
     """Every registered network's display name, sorted. A deleted network is unregistered, so
     it is not one of them. Unlike :func:`_registry`, a registry that cannot be read RAISES:

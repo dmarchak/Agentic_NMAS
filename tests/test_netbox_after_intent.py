@@ -204,7 +204,7 @@ class TestTheImportIsKept:
         """C3290: the import's kept record says when as the instant (ISO UTC), which the NetBox
         page draws by the one clock; it was the host's local time with no zone."""
         import re
-        kept = world.nbc.load_sync_status()["lists"][LIST]["timestamp"]
+        kept = world.nbc.load_sync_status()["lists"][NID]["timestamp"]
         assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", kept), kept
 
 

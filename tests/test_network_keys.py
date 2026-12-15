@@ -50,14 +50,10 @@ FILES_FLOOR = 450
 
 #: (file, function, kind) -> the store, still keyed by the display name: they only shrink.
 KNOWN_GAPS = {
-    ("modules/netbox_jobs.py", "start_import.on_end", "read"):
-        "NetBox sync status, by list name",
     ("modules/sdn/closed_loop.py", "detection_pack", "read"):
         "the SDN detection state, by network name (S7's classify, landed beside C1903)",
     ("modules/sdn/detect.py", "observe", "write"):
         "the SDN detection state, by network name",
-    ("routes/netbox_v2.py", "_networks", "read"):
-        "NetBox sync status, by list name",
 }
 
 #: (file, function) -> why: the device-list registry, keyed by the display name by definition.
@@ -249,3 +245,17 @@ def test_the_registry_exemption_names_the_registrys_own_reads():
         raw = {fn for fn, _k, _l in scan(fh.read())}
     assert {fn for _f, fn in REGISTRY_EXEMPT} <= raw
     assert {f for f, _fn in REGISTRY_EXEMPT} == {"modules/device.py"}
+
+
+def test_a_per_network_value_is_read_back_by_display_name(monkeypatch, tmp_path):
+    """Purpose: the one place a per-network value becomes what a person reads
+    (`listref.by_display_name`, C1944): an id and a display name stored before both come back
+    as the display name, sorted by it; a network since removed keeps the key it was stored
+    under, never dropped and never raising."""
+    from modules.nsot import listref
+    from tests.registered_networks import register
+
+    register(monkeypatch, tmp_path, "Lab Two", "Edge")
+    got = listref.by_display_name({"lab_two": 1, "Edge": 2, "gone_since": 3})
+    assert got == [("Edge", 2), ("Lab Two", 1), ("gone_since", 3)]
+    assert listref.by_display_name(None) == []

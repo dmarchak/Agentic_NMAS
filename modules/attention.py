@@ -38,6 +38,8 @@ import time
 from urllib.parse import urlencode
 
 from modules import money as _money
+# A reader's per-network value, keyed by the network's id, as a person reads it (C1944).
+from modules.nsot.listref import by_display_name
 from modules.words import lower_start
 
 log = logging.getLogger(__name__)
@@ -1053,22 +1055,6 @@ def _still_waiting(doc: dict, what: str) -> list:
 #: 2026-11-05): said under What was checked, never a row, on any installation; the network's
 #: first device makes the check a real row again, unchanged.
 NO_DEVICES = "no devices yet"
-
-
-def by_display_name(per_network) -> list:
-    """A reader's per-network value as ``[(display name, value)]``, sorted by the name. A
-    reader keys its value by the network's id (C1903, C1944), or by the display name in a
-    value stored before; a person reads the display name either way, and a row's key and
-    operands stay the name's. A network since removed keeps the key it was stored under."""
-    from modules.nsot import listref
-
-    shown = {}
-    for key, value in (per_network or {}).items():
-        try:
-            shown[listref.display_name(key)] = value
-        except Exception:                               # noqa: BLE001 - a network since removed
-            shown[key] = value
-    return sorted(shown.items())
 
 
 def _no_devices_why(lst: str, presence=None) -> str:

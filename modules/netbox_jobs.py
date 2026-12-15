@@ -275,11 +275,20 @@ def start_import(job_id: str, data: dict, actor: str) -> dict:
 
     def on_end(outcome):
         from modules.netbox_client import sync_status_with_results
+        from modules.nsot import listref
 
         status = sync_status_with_results()
+        # Keyed by the network's id since C1944 (by its display name before); the job's
+        # record names each network by its display name.
         lists = status.get("lists") or {}
-        names = ([n for n in lists] if operation == "import_all" else [list_name])
-        results = {n: (lists.get(n) or {}).get("result") for n in names if lists.get(n)}
+        if operation == "import_all":
+            shown = listref.by_display_name(lists)
+        else:
+            try:
+                shown = [(list_name, listref.keyed(lists, list_name))]
+            except listref.UnknownList:
+                shown = []
+        results = {n: s.get("result") for n, s in shown if s}
         _write(job_id, dict(job, state="imported" if outcome == "done" else "failed",
                             outcome=outcome, results=results, token=""))
         # Its `netbox` announcement wakes the NetBox-behind-the-golden reader (reader_wakes,
