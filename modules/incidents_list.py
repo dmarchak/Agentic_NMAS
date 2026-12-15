@@ -201,6 +201,13 @@ def _group(st: dict, tl: dict, how: dict = None) -> str:
     return st["state"]
 
 
+def attached_devices(inc, device: str) -> list:
+    """The devices self-healing attached to the incident *inc* as its symptoms
+    (`heal.incidents`' ``attached`` members), sorted, its own *device* never among them."""
+    return sorted({m.get("device") for m in (inc or {}).get("attached") or []
+                   if m.get("device") and m.get("device") != device})
+
+
 def _row(network: str, found: dict, fixit_ids: set) -> dict:
     """One incident's row, from its own records and THE functions its page draws by."""
     from modules import identity
@@ -254,6 +261,9 @@ def _row(network: str, found: dict, fixit_ids: set) -> dict:
     by = ((identity.display_name(who["actor"]) if who["actor"] else "a person not recorded")
           if who["kind"] == "person" else "Mercury" if who["kind"] == "none" else "")
     out = {"id": found["id"], "device": device,
+            # The devices self-healing attached to it as its symptoms (C2806): Needs attention
+            # folds their unreachability and device-wide alerts under its row.
+            "attached": attached_devices(inc, device),
             # THE incident's address (`incident_href`); "" for one that names no device, whose
             # row then says its id and links nowhere.
             "href": incidents.incident_href(network, found["id"], device=device),

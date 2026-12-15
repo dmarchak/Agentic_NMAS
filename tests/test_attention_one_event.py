@@ -115,3 +115,95 @@ class TestWhatFollows:
         (r,) = _page(monkeypatch, _drift(), _queued(), _heal("proposal"))["rows"]
         assert r["kind"] == "proposal" and r["action"]["open"] == "heal_proposal"
         assert sorted(x["source"] for x in r["attached"]) == ["approvals", "drift"]
+
+
+class TestAnAttachedDeviceFoldsItsSymptoms:
+    """C2806, the rest (H11 W2: r8's one change raised s5's "is not answering" and "could not be
+    checked for drift" as rows of their own while self-healing held s5 in r8's incident): a
+    device self-healing attached to an open incident folds its symptoms under that incident's
+    row, as the incident's own device's rows fold (C3843). Its own drift is a change of its own
+    and stays its row; a device with an open incident of its own folds under that one."""
+
+    IID = "hi-0000000000a1"
+
+    def parent(self, iid=None, host="r8"):
+        top = _heal("cant_fix", host=host, key=f"hd-{host}00000000a1")
+        top["incident_page"] = {"id": iid or self.IID, "list": NET}
+        return top
+
+    def listed(self, attached=("s5",), more=()):
+        rows = [{"id": self.IID, "device": "r8", "resolved": False, "since": NOW - 400,
+                 "attached": list(attached)}]
+        return {"unreadable": [], "rows": rows + list(more)}
+
+    @staticmethod
+    def not_answering(host="s5"):
+        return A.row(source="reachability", kind="not-answering", key="not-answering",
+                     level="danger", what=f"{host} is not reachable", cause="3 misses",
+                     action={"label": "Check its path"}, devices=[host], since=NOW - 200)
+
+    @staticmethod
+    def unchecked(host="s5"):
+        return A.row(source="drift", kind="unreachable", key=f"{NET}:unreachable:{host}",
+                     level="warning", what=f"{host} could not be checked for drift",
+                     cause="no answer", action={"label": "Check the device answers"},
+                     devices=[host], since=NOW - 200)
+
+    @staticmethod
+    def alert(host="s5", since=NOW - 200):
+        return A.row(source="grafana", kind="incident", key=f"grafana:{host}", level="danger",
+                     what=f"Device unreachable (SNMP) is alerting on {host}", cause="firing",
+                     action={"label": "Read the rule"}, devices=[host], since=since,
+                     operands={"members": [{"rule": "Device unreachable (SNMP)",
+                                            "device": host, "interface": ""}]})
+
+    def fold(self, rows, listed=None):
+        return A._fold_device_rows_into_incidents(rows, lst=NET, listed=listed or self.listed())
+
+    def test_its_unreachability_its_unread_drift_and_its_alert_fold_under_the_incident(self):
+        top = self.parent()
+        got = self.fold([top, self.not_answering(), self.unchecked(), self.alert()])
+        assert got == [top], [r["what"] for r in got]
+        assert top["folded_evidence"] == 3
+        assert {r["evidence_of"] for r in top["folded"]} == {self.IID}
+        assert [r["level"] for r in top["folded"]] == ["danger", "warning", "danger"]
+
+    def test_its_own_drift_is_its_own_change_and_stays(self):
+        drifted = _drift("s5")
+        got = self.fold([self.parent(), drifted])
+        assert drifted in got and "evidence_of" not in drifted
+
+    def test_a_device_not_attached_keeps_its_rows(self):
+        row = self.not_answering("s4")
+        got = self.fold([self.parent(), row])
+        assert row in got and "evidence_of" not in row
+
+    def test_a_row_about_several_devices_stays_whole(self):
+        row = self.not_answering()
+        row["devices"] = ["s5", "s4"]
+        got = self.fold([self.parent(), row])
+        assert row in got and "evidence_of" not in row
+
+    def test_an_alert_older_than_the_incident_stays_its_own_row(self):
+        old = self.alert(since=NOW - 400 - A.DEVICE_ALERT_SLACK_S - 60)
+        got = self.fold([self.parent(), old])
+        assert old in got and "evidence_of" not in old
+
+    def test_a_device_with_its_own_open_incident_folds_under_that_one(self):
+        own = {"id": "hi-0000000000b2", "device": "s5", "resolved": False, "since": NOW - 250,
+               "attached": []}
+        theirs, mine = self.parent(), self.parent(iid="hi-0000000000b2", host="s5")
+        row = self.alert()
+        got = self.fold([theirs, mine, row], listed=self.listed(more=[own]))
+        assert row not in got and row["evidence_of"] == "hi-0000000000b2"
+        assert "folded" not in theirs
+
+    def test_the_incident_list_names_the_attached_devices(self):
+        """The list row's ``attached`` (`incidents_list.attached_devices`): each attached
+        member's device once, sorted, the incident's own device never among them."""
+        from modules import incidents_list
+
+        inc = {"device": "r8", "attached": [{"device": "s5"}, {"device": "s2"},
+                                            {"device": "s5"}, {"device": "r8"}, {}]}
+        assert incidents_list.attached_devices(inc, "r8") == ["s2", "s5"]
+        assert incidents_list.attached_devices(None, "r8") == []

@@ -7683,6 +7683,15 @@ def _fold_device_rows_into_incidents(rows: list, lst: str = None, listed=None) -
       (`heal.incidents`), so a device-wide alert while it is open is that incident's evidence.
       An alert naming an interface is `_fold_signals_into_problems`' to judge (the problem's
       port), never folded here, and an alert older than the incident stays its own row.
+    - C2806 (the operator, H11 W2: one change on a router raised a switch's "Device unreachable
+      (SNMP)", "is not answering" and "could not be checked for drift" as three rows of their
+      own while self-healing held the switch in the router's incident): a device self-healing ATTACHED to an open incident
+      as its symptom (the list row's ``attached``) folds its symptoms under that incident too:
+      its not-answering row and its drift row that could not be read (``drift``/
+      ``unreachable``), when the row is about that device alone, and its device-wide Grafana
+      rows on the rule above. Its own drift (``drifted``) is a change of its own and never
+      folds under another device's incident. A device with an open incident of its own folds
+      under that one.
     Each folded row keeps its own level, drawn in the evidence. *listed* is
     `incidents_list.rows`' answer. An unreadable list changes nothing."""
     lst = lst or _page_network()
@@ -7703,6 +7712,11 @@ def _fold_device_rows_into_incidents(rows: list, lst: str = None, listed=None) -
                                       and top.get("kind") != "held"):
                 parents[iid] = top
     by_device = {opened[iid]["device"]: (iid, top) for iid, top in parents.items()}
+    # C2806: an attached member's device; read only when it has no open incident of its own.
+    member_of = {}
+    for iid, top in sorted(parents.items()):
+        for dev in opened[iid].get("attached") or []:
+            member_of.setdefault(dev, (iid, top))
     taken = set()
     for other in rows:
         if other.get("incident_page") or other.get("evidence_of") or len(
@@ -7710,13 +7724,20 @@ def _fold_device_rows_into_incidents(rows: list, lst: str = None, listed=None) -
             continue
         dev = other["devices"][0]
         hit = by_device.get(dev)
+        member = hit is None
+        hit = hit or member_of.get(dev)
         if hit is None:
             continue
         iid, top = hit
         if other is top:
             continue
         ops = other.get("operands") or {}
-        if (other.get("source"), other.get("kind")) == ("drift", "drifted"):
+        pair = (other.get("source"), other.get("kind"))
+        if member and pair in (("reachability", "not-answering"), ("drift", "unreachable")):
+            pass
+        elif member and other.get("source") != "grafana":
+            continue
+        elif pair == ("drift", "drifted"):
             if ops.get("list") and ops["list"] != lst:
                 continue
         elif other.get("source") == "grafana":
