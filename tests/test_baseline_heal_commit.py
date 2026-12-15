@@ -37,6 +37,7 @@ from modules import attention as A
 from modules import history_sources as HS
 from modules.nsot import repo as R
 from modules.nsot.deploy import DEPLOYED
+from tests.registered_networks import register
 from tests.test_intent_match import _broken, lab  # noqa: F401 (the fixture)
 
 #: A nine-device inventory, r2 among them (the lab's one device with a golden here).
@@ -55,7 +56,8 @@ ROUTE = "\nip route 192.0.2.0 255.255.255.0 Null0\nend"
 
 
 @pytest.fixture
-def nine(lab, monkeypatch):  # noqa: F811
+def nine(lab, monkeypatch, tmp_path):  # noqa: F811
+    register(monkeypatch, tmp_path, "Lab")    # the readers key their values by its id (C1944)
     monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Lab")
     monkeypatch.setattr("modules.nsot.restore._devices_of",
                         lambda list_name: [{"hostname": h} for h in NINE])

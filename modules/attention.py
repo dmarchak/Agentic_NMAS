@@ -1055,6 +1055,22 @@ def _still_waiting(doc: dict, what: str) -> list:
 NO_DEVICES = "no devices yet"
 
 
+def by_display_name(per_network) -> list:
+    """A reader's per-network value as ``[(display name, value)]``, sorted by the name. A
+    reader keys its value by the network's id (C1903, C1944), or by the display name in a
+    value stored before; a person reads the display name either way, and a row's key and
+    operands stay the name's. A network since removed keeps the key it was stored under."""
+    from modules.nsot import listref
+
+    shown = {}
+    for key, value in (per_network or {}).items():
+        try:
+            shown[listref.display_name(key)] = value
+        except Exception:                               # noqa: BLE001 - a network since removed
+            shown[key] = value
+    return sorted(shown.items())
+
+
 def _no_devices_why(lst: str, presence=None) -> str:
     """Why network *lst*'s device-level checks are marked `NO_DEVICES`, or "": only when its
     inventory is READ and holds no device (`device.presence`, no per-device work). An
@@ -2575,10 +2591,14 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
     8 to 9 s on the host); a reader that has not answered is job health's row,
     so this says only what it read."""
     from modules import reader_job
+    from modules.nsot import listref
 
     got = reader_job.read_cached("baseline-usability") if cached is None else cached
     good = ((got.get("doc") or {}).get("last_good") or {})
-    value = ((good.get("value") or {}).get("lists") or {}).get(lst)
+    try:        # keyed by the network's id since C1944, by its display name before
+        value = listref.keyed((good.get("value") or {}).get("lists"), lst)
+    except listref.UnknownList:
+        value = None
     if got.get("state") != "ok" or value is None:
         return {"rows": [], "checked": "whether a fleet snapshot can be re-applied: not judged yet"}
     if value.get("error"):
@@ -4446,7 +4466,7 @@ def intent_format_source(cached=None, presence=None) -> dict:
     from modules import device
 
     judge = presence if presence is not None else (device.presence if cached is None else None)
-    for name, net in sorted((v.get("lists") or {}).items()):
+    for name, net in by_display_name(v.get("lists")):
         why = _no_devices_why(name, judge) if judge else ""
         if why:
             empty.append({"check": name, "mark": NO_DEVICES,
@@ -4546,7 +4566,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
     off = not (writes_allowed() if writes is None else writes)
     rows, checked, judged, empty = [], 0, 0, []
     judge = presence if presence is not None else (device.presence if cached is None else None)
-    for name, net in sorted((v.get("networks") or {}).items()):
+    for name, net in by_display_name(v.get("networks")):
         why = _no_devices_why(name, judge) if judge else ""
         if why:
             empty.append({"check": name, "mark": NO_DEVICES,
@@ -5945,18 +5965,9 @@ def remote_source(cached=None) -> dict:
         return source_result("remote", "Publication to the remote", read_at=started,
                              took_ms=took, reader=P.READER.name, error=f"not read yet: {why}")
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
-    from modules.nsot import listref
-
     rows, fine, waits = [], [], []
-    shown = {}
-    for nid, pub in ((good.get("value") or {}).get("lists") or {}).items():
-        # Keyed by the network's id since C1944 (by its display name before); a person reads
-        # the display name, and the row's key stays the name's.
-        try:
-            shown[listref.display_name(nid)] = pub
-        except Exception:                               # noqa: BLE001 - a network since removed
-            shown[nid] = pub
-    for name, pub in sorted(shown.items()):
+    shown = by_display_name((good.get("value") or {}).get("lists"))
+    for name, pub in shown:
         said = P.describe(pub, now=started)
         if said["state"] == "not_asked" and pub.get("unanswered"):
             # C2241: a remote is optional, so one that did not answer at all is a line under
@@ -6232,13 +6243,7 @@ def intent_departs_source(cached=None, presence=None) -> dict:
     from modules import device
 
     judge = presence if presence is not None else (device.presence if cached is None else None)
-    from modules.nsot import listref
-    for nid, net in sorted((v.get("lists") or {}).items()):
-        # Keyed by the network's id (C1903); a person reads its display name.
-        try:
-            name = listref.display_name(nid)
-        except Exception:                               # noqa: BLE001 - a network since removed
-            name = nid
+    for name, net in by_display_name(v.get("lists")):
         why = _no_devices_why(name, judge) if judge else ""
         if why:
             empty.append({"check": name, "mark": NO_DEVICES,

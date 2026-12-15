@@ -22,6 +22,8 @@ import subprocess
 import pytest
 import yaml
 
+from tests.registered_networks import register
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 COMMITTED = os.path.join(FIXTURES, "committed")
@@ -167,12 +169,28 @@ class TestTheReader:
 
     def test_each_network_is_judged_and_a_failure_is_said_per_network(self, repo, monkeypatch,
                                                                      tmp_path):
+        """Each keyed by the network's id (C1944)."""
         from modules.readers import intent_format
+        register(monkeypatch, tmp_path, "Lab", "Gone")
         monkeypatch.setattr(intent_format, "_repo_for",
                             lambda name: repo if name == "Lab" else str(tmp_path / "none"))
         got = intent_format.read(lists=["Lab", "Gone"], previous={})
-        assert got["lists"]["Lab"]["hand"] == ["r2"]
-        assert "rev-parse" in got["lists"]["Gone"]["error"]
+        assert set(got["lists"]) == {"lab", "gone"}
+        assert got["lists"]["lab"]["hand"] == ["r2"]
+        assert "rev-parse" in got["lists"]["gone"]["error"]
+
+    def test_the_previous_value_is_read_under_either_spelling(self, repo, monkeypatch,
+                                                             tmp_path):
+        """C1944: a previous value keyed by the id, or stored before by the display name
+        (expand, then contract), spares the blobs it judged: nothing is read again."""
+        from modules.readers import intent_format
+        register(monkeypatch, tmp_path, "Lab")
+        monkeypatch.setattr(intent_format, "_repo_for", lambda name: repo)
+        first = intent_format.judge(repo)
+        for key in ("lab", "Lab"):
+            got = intent_format.read(lists=["Lab"], previous={"lists": {key: first}})
+            assert got["lists"]["lab"]["read"] == 0, key
+            assert got["lists"]["lab"]["hand"] == ["r2"], key
 
 
 def _stored(value):
@@ -197,6 +215,19 @@ class TestTheRow:
             r["clears"]["when"]
         assert "2 committed intent document(s) in 1 network(s), 1 hand-formatted" in \
             got["checked"]
+
+    def test_a_value_keyed_by_id_or_stored_by_name_names_the_network(self, repo, monkeypatch,
+                                                                     tmp_path):
+        """C1944: the reader keys by the network's id; the row names its display name, its
+        key and link unchanged, whichever spelling the stored value holds."""
+        from modules import attention as A
+        from modules.readers import intent_format
+        register(monkeypatch, tmp_path, "Lab")
+        judged = intent_format.judge(repo)
+        for key in ("lab", "Lab"):
+            (r,) = A.intent_format_source(cached=_stored({"lists": {key: judged}}))["rows"]
+            assert r["id"] == "intent-format:Lab:r2", key
+            assert r["action"]["href"] == "/v2/device/r2?tab=intent&normalise=1&list=Lab", key
 
     def test_no_row_when_every_document_round_trips(self):
         from modules import attention as A

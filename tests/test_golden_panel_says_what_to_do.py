@@ -21,6 +21,7 @@ import os
 import pytest
 
 from modules.nsot import repo as R
+from tests.registered_networks import register
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = "Lab"
@@ -68,6 +69,7 @@ def build_golden_panel_lab(monkeypatch, tmp_path):
     # A module that imported the function by name keeps its own binding;
     # LISTS_DIR is read at call time by every caller (CLAUDE.md's rule).
     monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path / "lists"))
+    register(monkeypatch, tmp_path, LIST)     # the readers key its values by its id (C1944)
     monkeypatch.setattr("modules.config.get_current_list_name", lambda: LIST)
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda ctx: None)
     monkeypatch.setattr("modules.device.load_saved_devices", lambda p: [dict(d) for d in INVENTORY])
@@ -126,7 +128,7 @@ def _baselines(lab):
     judgement (today's /golden/baselines, which the Baselines panel read, left at 7.8)."""
     from modules.readers import baseline_usability as BU
 
-    v = BU.read(lists=[LIST], previous={})["lists"][LIST]
+    v = BU.read(lists=[LIST], previous={})["lists"]["lab"]   # keyed by the id (C1944)
     assert "error" not in v, v
     return {b["tag"]: b for b in v["baselines"]}
 
@@ -233,10 +235,18 @@ class TestNoUsableBaselineIsANeedsAttentionRow:
     """The operator (2026-09-28): the fleet had no usable baseline and the
     panel said it twelve times without saying it once."""
 
+    @pytest.fixture(autouse=True)
+    def _registered(self, monkeypatch, tmp_path):
+        """The reader's value is keyed by the network's id, which a registered network has
+        (C1944)."""
+        register(monkeypatch, tmp_path, LIST)
+
     def test_the_reader_judges_each_baseline_and_names_the_usable_one(self, lab):
         from modules.readers import baseline_usability as BU
 
-        v = BU.read(lists=[LIST], previous={})["lists"][LIST]
+        got = BU.read(lists=[LIST], previous={})["lists"]
+        assert set(got) == {"lab"}, "keyed by the network's id (C1944)"
+        v = got["lab"]
         assert v["usable"] == "baseline/20260926T000000Z" and v["count"] == 3
         judged = {b["tag"]: b for b in v["baselines"]}
         assert judged["baseline/20260927T000000Z"]["withdrawn"]
@@ -272,6 +282,22 @@ class TestNoUsableBaselineIsANeedsAttentionRow:
         assert "baseline/20260925T201032Z" in r["cause"] and "s1" in r["cause"]
         assert "Withdrawn: baseline/20260927T154517Z" in r["cause"]
         assert "Save all configs" in r["action"]["label"]
+
+    def test_a_value_keyed_by_id_or_stored_by_name_is_read_under_either(self):
+        """C1944: the reader keys by the network's id; the row finds it asked by the display
+        name or the id, and a value stored before (keyed by the display name; expand, then
+        contract) is read the same way. A name no network answers to is not judged."""
+        from modules.attention import _baseline_usability_row
+
+        for key in ("lab", LIST):
+            cached = {"state": "ok", "doc": {"last_good": {
+                "value": {"lists": {key: self._none_usable()}},
+                "value_at": "2026-09-28T20:00:00Z"}}}
+            for asked in (LIST, "lab"):
+                (r,) = _baseline_usability_row(asked, cached=cached)["rows"]
+                assert r["what"] == "No stored fleet snapshot can be re-applied", (key, asked)
+        out = _baseline_usability_row("Nowhere", cached=self._cached(self._none_usable()))
+        assert out["rows"] == [] and "not judged yet" in out["checked"]
 
     def test_a_usable_baseline_is_no_row(self):
         from modules.attention import _baseline_usability_row

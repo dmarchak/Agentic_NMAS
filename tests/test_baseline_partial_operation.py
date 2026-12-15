@@ -29,6 +29,7 @@ import pytest
 from modules import attention as A
 from modules import history_sources as HS
 from modules.nsot.repo import GoldenItem, not_targeted_only, save_golden
+from tests.registered_networks import register
 from tests.test_intent_match import _broken, lab  # noqa: F401 (the fixture)
 
 #: The walk's nine, r2 among them (the lab's one device with a golden here).
@@ -38,7 +39,8 @@ HOST_TRAILER = "denied: 8 device(s) not targeted: ['r1', 'r2']"
 
 
 @pytest.fixture
-def nine(lab, monkeypatch):  # noqa: F811
+def nine(lab, monkeypatch, tmp_path):  # noqa: F811
+    register(monkeypatch, tmp_path, "Lab")    # the readers key their values by its id (C1944)
     monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Lab")
     monkeypatch.setattr("modules.nsot.restore._devices_of",
                         lambda list_name: [{"hostname": h} for h in NINE])

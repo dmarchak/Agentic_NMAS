@@ -50,30 +50,14 @@ FILES_FLOOR = 450
 
 #: (file, function, kind) -> the store, still keyed by the display name: they only shrink.
 KNOWN_GAPS = {
-    ("modules/attention.py", "_baseline_usability_row", "read"):
-        "the baseline-usability reader's value, by list name",
     ("modules/netbox_jobs.py", "start_import.on_end", "read"):
         "NetBox sync status, by list name",
-    ("modules/readers/baseline_usability.py", "read", "read"):
-        "the baseline-usability reader's previous value, by list name",
-    ("modules/readers/baseline_usability.py", "read", "write"):
-        "the baseline-usability reader's value, by list name",
-    ("modules/readers/intent_format.py", "read", "read"):
-        "the intent-format reader's previous value, by list name",
-    ("modules/readers/intent_format.py", "read", "write"):
-        "the intent-format reader's value, by list name",
-    ("modules/readers/netbox_lag.py", "read", "write"):
-        "the NetBox-lag reader's value, by network name",
-    ("modules/readers/netbox_lag.py", "stored_for", "read"):
-        "the NetBox-lag reader's value, by network name",
     ("modules/sdn/closed_loop.py", "detection_pack", "read"):
         "the SDN detection state, by network name (S7's classify, landed beside C1903)",
     ("modules/sdn/detect.py", "observe", "write"):
         "the SDN detection state, by network name",
     ("routes/netbox_v2.py", "_networks", "read"):
         "NetBox sync status, by list name",
-    ("routes/v2.py", "_history_ctx", "read"):
-        "the baseline-usability reader's value, by the page's network name",
 }
 
 #: (file, function) -> why: the device-list registry, keyed by the display name by definition.

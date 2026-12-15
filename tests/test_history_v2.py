@@ -21,6 +21,7 @@ import pytest
 
 from modules import history_sources as HS
 from modules.nsot import repo as R
+from tests.registered_networks import register
 from tests.test_golden_repo import _seed, lab  # noqa: F401  (the fixture)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -171,9 +172,10 @@ class TestTheChangeIsMasked:
 
 
 @pytest.fixture
-def client(repo, monkeypatch):
+def client(repo, monkeypatch, tmp_path):
     import app as A
     from modules.nsot import listref
+    register(monkeypatch, tmp_path, "Lab")    # the readers key their values by its id (C1944)
     monkeypatch.setattr(listref, "active", lambda: _ref(repo))
     monkeypatch.setattr("modules.device.load_saved_devices",
                         lambda *a, **k: [{"hostname": "r2"}, {"hostname": "s4"}])

@@ -237,9 +237,12 @@ def network_lag(list_name: str, hosts, goldens: dict, held: dict, stored: dict,
 
 def read(population=None, ready=None, goldens_for=None, links_for=None,
          excluded=None) -> dict:
-    """``{"configured", "networks": {list: network_lag or {"error"}}}``. Raises when NetBox is
-    configured and does not answer. Each argument stands in for its store in a test."""
+    """``{"configured", "networks": {network id: network_lag or {"error"}}}``, each keyed by
+    the network's id (C1944; by its display name before, which `stored_for` still reads).
+    Raises when NetBox is configured and does not answer. Each argument stands in for its
+    store in a test."""
     from modules import netbox_client as N
+    from modules.nsot import listref
     from modules.readers.adjacencies import lists
 
     ok, why, session, base = (ready or N._nb_ready)()
@@ -250,24 +253,32 @@ def read(population=None, ready=None, goldens_for=None, links_for=None,
     for list_name, ref, hosts in (population or lists)():
         goldens, ids, err = (goldens_for or goldens_by_device)(list_name, ref, hosts)
         if err:
-            networks[list_name] = {"error": err}
+            networks[listref.network_id(list_name)] = {"error": err}
             continue
         held = netbox_holds(session, base, list_name, ids, set(hosts))
         stored = (links_for or N.stored_lldp_links)(list_name)
-        networks[list_name] = network_lag(list_name, hosts, goldens, held, stored, skip)
+        networks[listref.network_id(list_name)] = network_lag(list_name, hosts, goldens, held,
+                                                              stored, skip)
     return {"configured": True, "networks": networks}
 
 
 def stored_for(list_name: str, host: str, cached=None) -> dict:
     """The stored answer for one device, for its NetBox tab: ``{"state": "behind" | "level" |
-    "not_judged" | "unread", "lag", "value_at", "why"}``. Read from the store, never NetBox."""
+    "not_judged" | "unread", "lag", "value_at", "why"}``. Read from the store, never NetBox,
+    by either spelling (`listref.keyed`): a value stored before C1944 is keyed by the display
+    name."""
+    from modules.nsot import listref
+
     got = reader_job.read_cached(NAME) if cached is None else cached
     good = (got.get("doc") or {}).get("last_good") or {}
     if not good:
         return {"state": "unread", "lag": None, "value_at": "",
                 "why": got.get("why") or "the reader has stored no value yet"}
     v = good.get("value") or {}
-    net = (v.get("networks") or {}).get(list_name)
+    try:
+        net = listref.keyed(v.get("networks"), list_name)
+    except listref.UnknownList:
+        net = None
     at = good.get("value_at", "")
     if not v.get("configured") or net is None or net.get("error") or not net.get("in_netbox"):
         why = (v.get("why") if not v.get("configured") else (net or {}).get("error")

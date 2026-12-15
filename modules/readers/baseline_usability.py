@@ -66,7 +66,11 @@ def judge(repo: str, list_name: str, baselines: list) -> dict:
 
 
 def read(lists=None, previous=None) -> dict:
+    """``{"lists": {network id: judgement or {"error"}}}``, each keyed by the network's id
+    (C1944). The previous value is read by either spelling (`listref.keyed`): one stored
+    before C1944 is keyed by the display name."""
     from modules.device import get_device_lists
+    from modules.nsot import listref
     from modules.nsot.repo import git, list_baselines
 
     names = lists if lists is not None else [d["name"] for d in get_device_lists()]
@@ -84,14 +88,16 @@ def read(lists=None, previous=None) -> dict:
             # "v2": rows carry what each baseline earned (History, 2026-10-02); "v3": and
             # which claim it makes (2026-10-15). A stored answer from before is recomputed once.
             key = f"v3|{head}|{','.join(sorted(tags))}"
-            before = (previous.get("lists") or {}).get(name) or {}
+            before = listref.keyed(previous.get("lists"), name) or {}
             if before.get("key") == key and "usable" in before:
-                out[name] = before          # nothing moved: the stored answer stands
+                # Nothing moved: the stored answer stands.
+                out[listref.network_id(name)] = before
                 continue
-            out[name] = {"key": key, "head": head[:12],
-                         **judge(repo, name, list_baselines(repo))}
+            out[listref.network_id(name)] = {"key": key, "head": head[:12],
+                                             **judge(repo, name, list_baselines(repo))}
         except Exception as exc:                     # noqa: BLE001
-            out[name] = {"error": f"the judgement raised {type(exc).__name__}: {exc}"}
+            out[listref.network_id(name)] = {
+                "error": f"the judgement raised {type(exc).__name__}: {exc}"}
     return {"lists": out}
 
 

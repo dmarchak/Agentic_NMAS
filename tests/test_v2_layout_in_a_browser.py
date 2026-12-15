@@ -25,6 +25,7 @@ import urllib.error
 import pytest
 
 from tests import browser
+from tests.registered_networks import register
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 
 R2 = {"hostname": "r2", "ip": "203.0.113.12", "device_type": "cisco_xe",
@@ -82,10 +83,16 @@ BASELINES = {"state": "ok", "doc": {"last_good": {"value_at": "2026-10-02T09:00:
 
 
 @pytest.fixture
-def served(lab, monkeypatch):  # noqa: F811
+def served(lab, monkeypatch, tmp_path):  # noqa: F811
     ok, why = browser.available()
     if not ok:
         pytest.skip(f"no real browser here ({why})")
+    # BASELINES' network: the reader's value is read by the network's id (C1944). Registered
+    # only where the lab has not: a lab that keeps its own registry (tests/test_device_v2's,
+    # whose file a test adds a network to) keeps it.
+    from modules.nsot import listref
+    if not listref.exists("Lab"):
+        register(monkeypatch, tmp_path, "Lab")
     from modules import csp, device_page, reader_job
     from routes import v2
     rows = [dict(R2), dict(R6)]

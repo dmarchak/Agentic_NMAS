@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FLEET = os.path.join(HERE, "fixtures", "configs", "fleet")
 TOPO = os.path.join(HERE, "fixtures", "topology")
 LIST = "probe-after-intent"
+NID = "probe_after_intent"      # LIST's id, the key of the reader's value (C1944)
 BASE = "http://127.0.0.1:9"
 AUTHORITY = "test: declared by the test (C155)"
 DEVICES = [{"hostname": "r3", "ip": "192.0.2.13", "platform": "cisco_iosxe", "role": "router"},
@@ -209,7 +210,7 @@ class TestTheImportIsKept:
 
 class TestTheLagIsCounted:
     def test_r3_lacks_its_new_interface_both_addresses_and_the_cable(self, world):
-        net = _lag(world)["networks"][LIST]
+        net = _lag(world)["networks"][NID]
         assert net["in_netbox"] and net["checked"] == 2
         r3 = net["devices"]["r3"]
         assert r3["interfaces"] == ["GigabitEthernet4"], r3
@@ -224,7 +225,7 @@ class TestTheLagIsCounted:
         """The golden NetBox was imported from: nothing to add, and the LLDP link is no cable
         the import could make (r3's Gi4 is neither in NetBox nor in its golden)."""
         world.goldens["r3"] = _before(_fleet("r3"))
-        assert _lag(world)["networks"][LIST]["devices"] == {}
+        assert _lag(world)["networks"][NID]["devices"] == {}
 
     def test_an_unmanaged_neighbour_is_never_a_cable(self):
         """The rule itself, on the captured r3 Gi2 to r5 Gi2 link, given as reported by both
@@ -241,7 +242,7 @@ class TestTheLagIsCounted:
     def test_a_network_not_in_netbox_is_not_judged(self, world):
         world.fake.store["dcim/sites"] = []
         world.fake.store["dcim/devices"] = []
-        net = _lag(world)["networks"][LIST]
+        net = _lag(world)["networks"][NID]
         assert not net["in_netbox"] and net["devices"] == {}
 
 
@@ -351,7 +352,7 @@ class TestTheConfirm:
         assert created["dcim/cables"][0]["authority"].startswith("v2's NetBox page")
         # The row clears: the reader, read again, finds NetBox holding the golden.
         after = _lag(world)
-        assert after["networks"][LIST]["devices"] == {}, after
+        assert after["networks"][NID]["devices"] == {}, after
         assert attention.netbox_lag_source(cached=_cached(after), writes=True)["rows"] == []
 
     def test_control_writes_off_refuses_the_confirm_and_writes_nothing(self, world, ops):
@@ -413,6 +414,43 @@ class TestTheTab:
         world.goldens["r3"] = _before(_fleet("r3"))
         html = self._render(netbox_lag.stored_for(LIST, "r3", cached=_cached(_lag(world))))
         assert "NetBox holds less" not in html and "NetBox holds the interfaces" in html
+
+
+class TestTheNetworkKey:
+    """C1944: the reader keys each network's value by the network's id. A device's NetBox
+    tab (`stored_for`) finds it asked by the display name or the id, a value stored before
+    (keyed by the display name; expand, then contract) is read the same way, and Needs
+    attention names the network by its display name either way."""
+
+    LAG = {"in_netbox": True, "checked": 1, "devices": {
+        "r3": {"interfaces": ["GigabitEthernet4"], "addresses": [], "cables": [],
+               "netbox_id": 7}}}
+
+    def test_the_read_keys_each_network_by_its_id(self, monkeypatch, tmp_path):
+        from modules.readers import netbox_lag
+        register(monkeypatch, tmp_path, "Lab")
+        out = netbox_lag.read(population=lambda: [("Lab", None, ["r3"])],
+                              ready=lambda: (True, "", None, "http://netbox.invalid"),
+                              goldens_for=lambda name, ref, hosts: ({}, {}, "unreadable"),
+                              excluded=set())
+        assert out["networks"] == {"lab": {"error": "unreadable"}}
+
+    def test_a_value_keyed_by_id_or_stored_by_name_is_read_under_either(self, monkeypatch,
+                                                                       tmp_path):
+        from modules import attention
+        from modules.readers import netbox_lag
+        register(monkeypatch, tmp_path, "Lab")
+        for networks in ({"lab": self.LAG}, {"Lab": self.LAG}):
+            value = {"configured": True, "networks": networks}
+            for asked in ("Lab", "lab"):
+                got = netbox_lag.stored_for(asked, "r3", cached=_cached(value))
+                assert got["state"] == "behind", (networks, asked)
+            (row,) = attention.netbox_lag_source(cached=_cached(value), writes=True)["rows"]
+            assert row["id"] == "netbox-lag:Lab:r3" and row["operands"]["network"] == "Lab"
+            assert row["action"]["href"] == "/v2/device/r3?tab=netbox&list=Lab", networks
+        value = {"configured": True, "networks": {"lab": self.LAG}}
+        assert netbox_lag.stored_for("Nowhere", "r3", cached=_cached(value))["state"] == \
+            "not_judged"
 
 
 from tests.test_profile_apply import lab  # noqa: E402,F401 (the fixture)

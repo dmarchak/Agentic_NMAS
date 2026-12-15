@@ -68,8 +68,11 @@ def judge(repo: str, known: dict = None) -> dict:
 
 
 def read(lists=None, previous=None) -> dict:
-    """``{"lists": {name: judge(...) or {"error"}}}`` for every registered network."""
+    """``{"lists": {network id: judge(...) or {"error"}}}`` for every registered network, each
+    keyed by the network's id (C1944). The previous value is read by either spelling
+    (`listref.keyed`): one stored before C1944 is keyed by the display name."""
     from modules.device import get_device_lists
+    from modules.nsot import listref
 
     names = lists if lists is not None else [d["name"] for d in get_device_lists()]
     if not names:
@@ -79,11 +82,11 @@ def read(lists=None, previous=None) -> dict:
         previous = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
     out = {}
     for name in names:
-        before = (previous.get("lists") or {}).get(name) or {}
+        before = listref.keyed(previous.get("lists"), name) or {}
         try:
-            out[name] = judge(_repo_for(name), before.get("blobs"))
+            out[listref.network_id(name)] = judge(_repo_for(name), before.get("blobs"))
         except Exception as exc:                     # noqa: BLE001 - said per network
-            out[name] = {"error": f"{type(exc).__name__}: {exc}"}
+            out[listref.network_id(name)] = {"error": f"{type(exc).__name__}: {exc}"}
     return {"lists": out}
 
 

@@ -1152,7 +1152,10 @@ def _history_ctx(request) -> dict:
     elif tab == "baselines":
         got = reader_job.read_cached("baseline-usability")
         good = (got.get("doc") or {}).get("last_good") or {}
-        ctx["b"] = (((good.get("value") or {}).get("lists") or {}).get(ref.name) or {})
+        try:    # keyed by the network's id since C1944, by its display name before
+            ctx["b"] = listref.keyed((good.get("value") or {}).get("lists"), ref.name) or {}
+        except listref.UnknownList:
+            ctx["b"] = {}
         ctx["b_at"] = good.get("value_at")
     elif tab == "export":
         from modules import history_export

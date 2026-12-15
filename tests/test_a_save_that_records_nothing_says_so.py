@@ -26,6 +26,7 @@ import subprocess
 
 import pytest
 
+from tests.registered_networks import register
 from tests.test_capture import build_capture_lab
 from tests.test_intent_match import _broken
 
@@ -111,7 +112,8 @@ class TestTheResultAndTheRecord:
         assert "Baseline: denied: r2 does not match its committed intent" in body
         assert "load-interval 30" in body
 
-    def test_needs_attention_then_names_the_blocker_not_save_all(self, cap, monkeypatch):
+    def test_needs_attention_then_names_the_blocker_not_save_all(self, cap, monkeypatch,
+                                                                 tmp_path):
         """With no stored baseline usable, the remedy is the denial's, never "Save All" again.
         Today's Baselines panel said it from /golden/baselines' last decision until both left at
         7.8 (2026-10-17); Needs attention's baseline row reads the same decision from the
@@ -121,6 +123,7 @@ class TestTheResultAndTheRecord:
 
         self._apply_fleet(cap)
         _usable_none(monkeypatch)
+        register(monkeypatch, tmp_path, "Lab")    # the stored value is read by its id (C1944)
         (r,) = A.baseline_source()["rows"]
         assert r["what"] == ("No stored fleet snapshot can be re-applied, and a new one cannot be "
                              "earned yet")
@@ -169,9 +172,10 @@ class TestTheWorkIsNamedAsWellAsTheOutcome:
 
 
 class TestNeedsAttentionNamesTheBlocker:
-    def test_one_row_when_denied_and_none_usable(self, monkeypatch):
+    def test_one_row_when_denied_and_none_usable(self, monkeypatch, tmp_path):
         from modules import attention, reader_job
 
+        register(monkeypatch, tmp_path, "Lab")    # the stored value is read by its id (C1944)
         monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Lab")
         monkeypatch.setattr(reader_job, "read_cached", lambda name: {
             "state": "ok", "doc": {"last_good": {"value_at": "2026-09-28T20:00:00Z", "value": {

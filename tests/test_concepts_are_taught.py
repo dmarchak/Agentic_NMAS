@@ -146,14 +146,18 @@ def _baselines_tab(request):
     from tests.test_golden_repo import _seed
     from tests.test_history_v2 import R2
 
+    from tests.registered_networks import register
+
     repo = request.getfixturevalue("golden_lab")
     mp = request.getfixturevalue("monkeypatch")
+    # The reader keys its value by the network's id (C1944).
+    register(mp, request.getfixturevalue("tmp_path"), "Lab")
     _seed("Lab", [R.GoldenItem("r2", R2, "203.0.113.12", platform="cisco_ios"),
                   R.GoldenItem("s4", R2.replace("hostname r2", "hostname s4"), "203.0.113.24",
                                platform="cisco_ios")],
           source="save_all", actor="test-person@example.invalid")
     value = baseline_usability.read(lists=["Lab"], previous={})
-    assert value["lists"]["Lab"].get("baselines"), value
+    assert value["lists"]["lab"].get("baselines"), value    # keyed by the id (C1944)
     mp.setattr(reader_job, "read_cached", lambda name: {"doc": {"last_good": {
         "value_at": "2026-10-15T03:00:00Z", "value": value}}} if name == "baseline-usability"
         else {})
