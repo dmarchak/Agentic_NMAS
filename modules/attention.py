@@ -5945,9 +5945,18 @@ def remote_source(cached=None) -> dict:
         return source_result("remote", "Publication to the remote", read_at=started,
                              took_ms=took, reader=P.READER.name, error=f"not read yet: {why}")
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
-    lists = (good.get("value") or {}).get("lists") or {}
+    from modules.nsot import listref
+
     rows, fine, waits = [], [], []
-    for name, pub in sorted(lists.items()):
+    shown = {}
+    for nid, pub in ((good.get("value") or {}).get("lists") or {}).items():
+        # Keyed by the network's id since C1944 (by its display name before); a person reads
+        # the display name, and the row's key stays the name's.
+        try:
+            shown[listref.display_name(nid)] = pub
+        except Exception:                               # noqa: BLE001 - a network since removed
+            shown[nid] = pub
+    for name, pub in sorted(shown.items()):
         said = P.describe(pub, now=started)
         if said["state"] == "not_asked" and pub.get("unanswered"):
             # C2241: a remote is optional, so one that did not answer at all is a line under
@@ -6019,7 +6028,7 @@ def remote_source(cached=None) -> dict:
     return source_result(
         "remote", "Publication to the remote", read_at=started, took_ms=took, rows=rows,
         value_at=value_at, stale_after_seconds=promise, reader=P.READER.name, waiting=waits,
-        checked=(f"{len(lists)} list repository(ies) compared with their remote's branch; "
+        checked=(f"{len(shown)} list repository(ies) compared with their remote's branch; "
                  f"published: {', '.join(fine) or 'none'}"))
 
 

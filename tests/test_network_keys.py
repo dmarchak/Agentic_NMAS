@@ -66,10 +66,6 @@ KNOWN_GAPS = {
         "the NetBox-lag reader's value, by network name",
     ("modules/readers/netbox_lag.py", "stored_for", "read"):
         "the NetBox-lag reader's value, by network name",
-    ("modules/readers/remote_publication.py", "read", "write"):
-        "the remote-publication reader's value, by list name",
-    ("modules/readers/remote_publication.py", "status_for", "read"):
-        "the remote-publication reader's value, by list name",
     ("modules/sdn/closed_loop.py", "detection_pack", "read"):
         "the SDN detection state, by network name (S7's classify, landed beside C1903)",
     ("modules/sdn/detect.py", "observe", "write"):

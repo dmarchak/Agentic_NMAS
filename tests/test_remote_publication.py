@@ -173,7 +173,7 @@ class TestEachStateFromRealRepositories:
         monkeypatch.setattr("modules.config.LISTS_DIR", str(lab["tmp"] / "lists"))
         _commit(lab["repo"], "a")
         out = P.read(lists={"Default": "default", "Empty": "empty"})
-        assert set(out["lists"]) == {"Default"}, "a list with no repository is not read"
+        assert set(out["lists"]) == {"default"}, "a list with no repository is not read; keyed by its id (C1944)"
 
 
 class TestTheSentence:
@@ -214,6 +214,27 @@ class TestNeedsAttention:
         assert "History's header" in r["action"]["label"]
         assert r["action"]["href"] == "/v2/history?list=Default"
         assert r["level"] == "warning" and r["since"]
+
+    def test_a_value_keyed_by_id_or_stored_by_name_is_read_under_either(self, monkeypatch,
+                                                                       tmp_path):
+        """C1944: the reader keys its value by the network's id. History's header
+        (`status_for`) finds it asked by the display name or the id, a value stored before
+        (keyed by the display name; expand, then contract) is read the same way, and Needs
+        attention names the network by its display name either way."""
+        from modules.attention import remote_source
+        from tests.registered_networks import register
+
+        register(monkeypatch, tmp_path, "Lab")
+        pub = {"state": "ahead", "ahead": 1, "remote": "acct/nsot", "record": "ok",
+               "oldest_sha": "7a72258", "oldest_at": time.time() - 60}
+        for lists in ({"lab": pub}, {"Lab": pub}):
+            cached = self._cached(lists)
+            for asked in ("Lab", "lab"):
+                assert P.status_for(asked, cached=cached)["ahead"] == 1, (lists, asked)
+            (r,) = remote_source(cached=cached)["rows"]
+            assert r["what"] == "1 commit(s) on Lab not pushed to acct/nsot", lists
+            assert r["action"]["href"] == "/v2/history?list=Lab", lists
+        assert P.status_for("Nowhere", cached=self._cached({"lab": pub})) == {}
 
     #: Each state a row is drawn for, as the reader stores it.
     ROWS = {

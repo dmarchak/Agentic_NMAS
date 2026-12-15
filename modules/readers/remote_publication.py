@@ -173,7 +173,10 @@ def _judge_heads(repo: str, list_dir: str) -> dict:
 
 
 def read(lists=None) -> dict:
+    """``{"lists": {network id: judge(...)}}``: each network keyed by its id (C1944, C1903's
+    rule); `status_for` and Needs attention read it by either spelling."""
     from modules.config import LISTS_DIR
+    from modules.nsot import listref
 
     names = _lists() if lists is None else lists
     out = {}
@@ -183,18 +186,25 @@ def read(lists=None) -> dict:
         if not os.path.isdir(os.path.join(repo, ".git")):
             continue
         try:
-            out[name] = judge(repo, list_dir)
+            out[listref.network_id(name)] = judge(repo, list_dir)
         except Exception as exc:                     # noqa: BLE001
-            out[name] = {"state": "not_asked",
-                         "reason": f"the check raised {type(exc).__name__}: {exc}"}
+            out[listref.network_id(name)] = {
+                "state": "not_asked", "reason": f"the check raised {type(exc).__name__}: {exc}"}
     return {"lists": out}
 
 
 def status_for(list_name: str, cached=None) -> dict:
-    """The stored answer for one list, with the read's age. {} before any read."""
+    """The stored answer for one list, with the read's age. {} before any read, and for a
+    name no network answers to. Read by either spelling (`listref.keyed`): a value stored
+    before C1944 is keyed by the display name."""
+    from modules.nsot import listref
+
     got = reader_job.read_cached(READER.name) if cached is None else cached
     good = ((got.get("doc") or {}).get("last_good") or {})
-    value = ((good.get("value") or {}).get("lists") or {}).get(list_name)
+    try:
+        value = listref.keyed((good.get("value") or {}).get("lists"), list_name)
+    except listref.UnknownList:
+        value = None
     if value is None:
         return {}
     return {**value, "value_at": good.get("value_at"),
