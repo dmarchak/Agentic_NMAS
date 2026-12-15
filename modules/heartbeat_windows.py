@@ -102,7 +102,7 @@ def plan(H=None, installed_path: str = "") -> dict:
     "heartbeat", "not_expected", "changes"}``. Raises Refused for what the
     script calls UNPROVEN (no Loki, a failed read, no datasource UID)."""
 
-    from modules.fanout import Failed, read_each
+    from modules.fanout import Failed
 
     installed_path = installed_path or INSTALLED
     H = H or _script()
@@ -151,8 +151,8 @@ def plan(H=None, installed_path: str = "") -> dict:
         raise Refused(f"where each device's own heartbeats begin could not be read ({exc}): a "
                       "window measured from an earlier device of the name is a guess") from exc
     restarts = {h: H.restarts_since(w, since.get(h)) for h, w in restarts.items()}
-    got = read_each(lambda h: H.measure_device(loki, h, job, restarts.get(h, ()), since.get(h)),
-                    hosts, name="heartbeat-remeasure")
+    # The check's own fan-out, bounded for Loki's queue (C4543).
+    got = H.measure_all(loki, job, hosts, restarts, since, name="heartbeat-remeasure")
     failed = next((g for g in got if isinstance(g, Failed)), None)
     if failed is not None:
         raise Refused(f"Loki could not be read for every device ({failed.error}): a window "

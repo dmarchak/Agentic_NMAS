@@ -765,3 +765,52 @@ class TestTheSyslogJobIsMeasured:
             H.build({"r1": TestRefusals.INFO}, "uid", INTERVAL, "")
         with pytest.raises(ValueError, match="no query"):
             H.loki_arrivals("http://loki.invalid", "r1", query="")
+
+
+class TestTheLokiReadsAreBounded:
+    """C4543: Loki splits a range read into 1 h pieces and runs 4 at a time, so the hourly
+    check's 12 devices read at once (each over its 168 h) queued about 2,000 pieces ahead of
+    Mercury's own 5 s reads, which timed out inside every run. The check and Settings'
+    Remeasure read through `measure_all`: across devices at once, at most
+    LOKI_DEVICES_AT_ONCE devices' reads in flight, each answer in its device's place."""
+
+    def test_at_most_the_bound_s_reads_are_in_flight(self, monkeypatch):
+        import threading
+        import time
+
+        lock, live, most, asked = threading.Lock(), [0], [0], []
+
+        class R:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"data": {"result": []}}
+
+        def get(url, params=None, timeout=None):
+            with lock:
+                live[0] += 1
+                most[0] = max(most[0], live[0])
+                asked.append(params["query"])
+            time.sleep(0.02)
+            with lock:
+                live[0] -= 1
+            return R()
+        monkeypatch.setattr("requests.get", get)
+        hosts = [f"d{i}" for i in range(12)]
+        got = H.measure_all("http://loki.invalid", SYSLOG, hosts, {}, {})
+        assert got == [H.gaps_from([], [], []) for _ in hosts], got
+        assert len(asked) == 2 * len(hosts), "each device's heartbeats and configuration changes"
+        assert H.LOKI_DEVICES_AT_ONCE == 2 and most[0] == H.LOKI_DEVICES_AT_ONCE, most
+
+    def test_settings_remeasure_reads_through_the_same_path(self):
+        """Two entry points, one code path: the app's Remeasure calls `measure_all` and starts
+        no fan-out of its own."""
+        import ast
+        import pathlib
+
+        path = pathlib.Path(__file__).resolve().parents[1] / "modules" / "heartbeat_windows.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        called = {n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
+                  for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        assert "measure_all" in called and "read_each" not in called, sorted(called)

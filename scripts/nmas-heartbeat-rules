@@ -314,6 +314,28 @@ def measure_device(loki_url: str, hostname: str, job: str, restarts=(), since=No
                      restarts_since(restarts, since))
 
 
+#: Devices whose Loki reads run at once (C4543). Loki splits a range read into 1 h pieces
+#: (`split_queries_by_interval`, 1h on the host's Loki 3.3) and its querier runs 4 pieces at a
+#: time (`max_concurrent`), so one device's LOOKBACK_HOURS read is 168 pieces; the hourly
+#: check's 12 devices at once queued about 2,000 of them ahead of Mercury's own 5 s reads, which
+#: timed out inside each check's run (measured 2026-12-15: 12 to 24 reads over 5 s, each burst
+#: inside the check's 14 to 20 s). Two at a time leaves those reads a short queue; the whole run
+#: is bound by Loki's work either way, so it takes about as long.
+LOKI_DEVICES_AT_ONCE = 2
+
+
+def measure_all(loki_url: str, job: str, hosts: list, restarts: dict, since: dict, *,
+                name: str = "heartbeat-measure") -> list:
+    """Each of *hosts*' gaps (:func:`measure_device`, or a `fanout.Failed`), in their order:
+    across devices concurrently, LOKI_DEVICES_AT_ONCE at a time (the bound stated above). The
+    check and Settings' Remeasure both measure through it."""
+    from modules.fanout import read_each
+
+    return read_each(lambda h: measure_device(loki_url, h, job, restarts.get(h, ()),
+                                              since.get(h)),
+                     hosts, name=name, max_workers=LOKI_DEVICES_AT_ONCE)
+
+
 def restarts_since(windows, since=None) -> list:
     """A device's restart windows (:func:`restart_windows`) that end after *since*: one
     before its name's cut was an earlier device's."""
@@ -703,18 +725,16 @@ def main() -> int:
     heartbeat = int(get_setting("syslog_heartbeat_seconds") or 0)
     try:
         expected, not_expected = expected_devices()
-        # Every device's two Loki queries AT ONCE (the concurrency rule, C199).
-        # Any one failing is still UNPROVEN for the whole run: a window
+        # The devices' Loki queries concurrently (the concurrency rule, C199), bounded
+        # (measure_all, C4543). Any one failing is still UNPROVEN for the whole run: a window
         # computed from the devices that answered is a guess about the rest.
-        from modules.fanout import Failed, read_each
+        from modules.fanout import Failed
         hosts = sorted(expected)
         restarts, restart_note = prometheus_restarts(hosts)
         # Each device from its own life only (C1476): its name's cut.
         since = measured_since(hosts)
         restarts = {h: restarts_since(w, since.get(h)) for h, w in restarts.items()}
-        got = read_each(lambda h: measure_device(loki, h, job, restarts.get(h, ()),
-                                                 since.get(h)),
-                        hosts, name="heartbeat-measure")
+        got = measure_all(loki, job, hosts, restarts, since)
         failed = next((g for g in got if isinstance(g, Failed)), None)
         if failed is not None:
             raise failed.error
