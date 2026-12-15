@@ -89,5 +89,6 @@ reopens this card where you left it.
    intent", with the lines), the heading counts them, and the card is not drawn green.
 
 Every press needs a verified person: the confirm and a Continue are deploys. A paused run waits
-for its Continue however long the pause. A server restart loses a running or paused run's place (it is held in this server's memory): what it did is in
-each device's History, and a new preview starts from what is committed.
+for its Continue however long the pause, across a server restart too (its place is kept on
+disk). A server restart loses a running run's place (it is held in this server's memory):
+what it did is in each device's History, and a new preview starts from what is committed.

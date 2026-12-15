@@ -167,6 +167,62 @@ class TestPausedAfterTheCanary:
         assert "data-fc-done" in _run(page, rest)
         assert sent["calls"] == [["r2"], ["r3"]]
 
+    def test_a_pause_survives_a_restart_and_goes_on_once(self, page, sent, monkeypatch):  # noqa: F811
+        """C3528: every deploy restarts Mercury, and a paused run's place lived only in the
+        process's registry, so a deploy during a pause lost the devices left. A paused job's
+        record is kept on disk, owner only, and put back after a restart: its card offers Go on
+        again, Go on runs the rest once, and the record goes once it is not paused."""
+        import os
+        import stat
+
+        from modules.nsot import fleet_change as F
+        plan = _plan_of(["r2", "r3"], monkeypatch)
+        job = F.run_start("Lab", plan, "abc123", [["r2"], ["r3"]], after_canary="pause",
+                          actor="op", actor_kind="person")
+        assert "data-fc-paused" in _run(page, job)
+        path = capture_job._paused_path(job)
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        # The restart: a new process's registry, empty, reading the data folder once.
+        monkeypatch.setattr(capture_job, "_jobs", {})
+        monkeypatch.setattr(capture_job, "_restored_from", None)
+        html = page.get(f"/v2/intent/change/run/{job}?list=Lab&layer=tag-blind-lab") \
+            .get_data(as_text=True)
+        assert "data-fc-paused" in html and "Go on: the 1 left" in html, html
+        assert any(r["job"] == job for r in capture_job.card_jobs()), "In progress lists it"
+        form = {"job": job, "list": "Lab", "layer": "tag-blind-lab"}
+        first = page.post("/v2/intent/change/go-on", data=form)
+        second = page.post("/v2/intent/change/go-on", data=form)
+        assert second.status_code == 409, second.status_code
+        rest = first.get_data(as_text=True).split("/v2/intent/change/run/", 1)[1].split("?", 1)[0]
+        assert "data-fc-done" in _run(page, rest)
+        assert sent["calls"] == [["r2"], ["r3"]]
+        assert not os.path.exists(path), "a run continued keeps no paused record"
+
+    def test_a_kept_record_that_is_unreadable_or_not_paused_is_passed_by(self, page,
+                                                                         monkeypatch, caplog):
+        """A record torn, another job's, or of a run no longer paused is said and never put in
+        the registry; the registry still answers."""
+        import json
+        import os
+
+        torn, other, done = "a" * 32, "b" * 32, "c" * 32
+        folder = os.path.dirname(capture_job._paused_path(torn))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"{torn}.json"), "w", encoding="utf-8") as fh:
+            fh.write("{torn")
+        for name, job, state in ((other, "d" * 32, "paused"), (done, done, "done")):
+            with open(os.path.join(folder, f"{name}.json"), "w", encoding="utf-8") as fh:
+                json.dump({"job": job, "payload": {"state": state}, "finished_at": 1.0}, fh)
+        monkeypatch.setattr(capture_job, "_jobs", {})
+        monkeypatch.setattr(capture_job, "_restored_from", None)
+        assert [capture_job.get(j) for j in (torn, other, done)] == [None, None, None]
+        said = caplog.text
+        assert f"the paused run {torn} cannot be read" in said
+        assert f"the paused run {other} is not a paused job's record" in said
+        assert f"the paused run {done} is not a paused job's record" in said
+        for name in (torn, other, done):
+            os.remove(os.path.join(folder, f"{name}.json"))
+
     def test_go_on_for_a_run_that_is_not_paused_is_refused(self, page, sent):  # noqa: F811
         r = page.post("/v2/intent/change/go-on", data={"job": "nosuchjob", "list": "Lab",
                                                        "layer": "tag-blind-lab"})

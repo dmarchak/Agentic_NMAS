@@ -15,10 +15,12 @@ kept for `KEEP_S`, long enough for a person to read a preview and confirm it.
 Keeping it longer buys nothing: the confirm is bound to each device's capture
 hash, and the apply reads every device again, so an old preview is refused
 device by device, never applied. A job that ended paused for a person's Continue is kept until
-continued (`_paused`, C3528); a restart still loses it.
+continued (`_paused`, C3528), its record on disk too (`PAUSED_DIR`), so a restart puts it back.
 """
 
+import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -33,6 +35,72 @@ ANNOUNCER = "capture-preview"
 _jobs: dict = {}
 _lock = threading.Lock()
 
+#: A paused job's record kept on disk (C3528), one file a job in the data folder's
+#: `paused_runs/`, so a restart (every deploy is one) does not lose a rollout's place.
+PAUSED_DIR = "paused_runs"
+#: What a paused job's record keeps: the job as `get` draws it, never its thread.
+_KEPT = ("job", "list", "state", "kind", "announcer", "started_at", "finished_at", "payload",
+         "error", "device", "card", "actor", "actor_kind", "page")
+#: The data folder whose paused records are in the registry (read once a folder).
+_restored_from = None
+
+
+def _paused_path(job: str) -> str:
+    from modules import config
+    return os.path.join(config.DATA_DIR, PAUSED_DIR, f"{job}.json")
+
+
+def _keep(job: dict) -> None:
+    """Under `_lock`: *job*'s record written while it is paused, removed once it is not, owner
+    only and replaced whole (`filestore.write_atomic`). Never raised: a record that cannot be
+    kept leaves the pause in this process's memory alone, as before, and says so."""
+    from modules.filestore import write_atomic
+
+    path = _paused_path(job["job"])
+    try:
+        if _paused(job):
+            write_atomic(path, json.dumps(dict({k: job.get(k) for k in _KEPT},
+                                               keys=list(job.get("keys") or ()))))
+        elif os.path.exists(path):
+            os.remove(path)
+    except (OSError, TypeError, ValueError) as exc:
+        log.error("%s %s: its paused place is not kept across a restart: %s: %s",
+                  job.get("kind"), job.get("job"), type(exc).__name__, exc)
+
+
+def _restore() -> None:
+    """Under `_lock`: the paused records of this data folder put back in the registry, once a
+    folder (a restart's first read). A record that cannot be read is said and passed by."""
+    global _restored_from
+    from modules import config
+
+    folder = os.path.join(config.DATA_DIR, PAUSED_DIR)
+    if _restored_from == folder:
+        return
+    _restored_from = folder
+    try:
+        names = sorted(os.listdir(folder))
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        log.error("the paused runs in %s cannot be listed: %s", folder, exc)
+        return
+    for name in names:
+        jid = job_id(name[:-5]) if name.endswith(".json") else ""
+        if not jid or jid in _jobs:
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                kept = json.load(fh)
+        except (OSError, ValueError) as exc:
+            log.error("the paused run %s cannot be read: %s", jid, exc)
+            continue
+        if not isinstance(kept, dict) or kept.get("job") != jid or not _paused(kept):
+            log.error("the paused run %s is not a paused job's record; passed by", jid)
+            continue
+        _jobs[jid] = dict({k: kept.get(k) for k in _KEPT}, keys=tuple(kept.get("keys") or ()),
+                          announced=None, thread=None, opened=set())
+
 
 def _paused(job: dict) -> bool:
     """*job* ended paused for a person's Continue (a fleet change's or the read-only account's
@@ -44,6 +112,7 @@ def _paused(job: dict) -> bool:
 
 
 def _purge(now: float) -> None:
+    _restore()
     for k in [k for k, v in _jobs.items()
               if v.get("finished_at") and now - v["finished_at"] > KEEP_S and not _paused(v)]:
         del _jobs[k]
@@ -121,6 +190,8 @@ def start(list_name: str, label: str, actor: str, work, *, kind: str = "capture 
             if job is not None:
                 job.update(state=state, payload=payload, error=error,
                            finished_at=time.time())
+                if _paused(job):
+                    _keep(job)
         op_progress.finish(job_id, state)
         _announce(job_id, state == "done")
         _announce_moved()
@@ -243,14 +314,17 @@ def take_over(job_id: str, state: str, payload: dict) -> bool:
     """Compare and set (C4235): *job_id*'s finished payload replaced by *payload* only while it
     still says *state*, under the jobs' one lock, so two presses that continue one job (a paused
     fleet change's Go on, from two people, tabs or In progress's link) act once. The job lives in
-    this process's memory, as every press that can name it does. False when it does not say
-    *state* (or this server has no record of it)."""
+    this process's memory, as every press that can name it does, a paused one's record kept on
+    disk too (`_keep`: written while it is paused again, removed once it is not). False when it
+    does not say *state* (or this server has no record of it)."""
     with _lock:
+        _restore()
         job = _jobs.get(job_id)
         if job is None or job.get("finished_at") is None \
                 or (job.get("payload") or {}).get("state") != state:
             return False
         job["payload"] = payload
+        _keep(job)
     _announce_moved()
     return True
 
