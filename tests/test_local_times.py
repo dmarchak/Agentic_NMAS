@@ -266,6 +266,35 @@ class TestTheServersWords:
                        '<span class="clock">—</span>|<span class="clock">soon</span>')
 
 
+class TestMomentsSaidInUtc:
+    """Words kept elsewhere too (the AI gateway's usage-limit refusal: its record, the model's
+    conversation, an export, an email) say a moment in UTC by name with its date; a screen
+    draws them through `times` or `times_text` in the viewer's zone, as it draws an instant
+    (C3290's remainder, `routes.v2.UTC_IN_WORDS`)."""
+
+    @pytest.mark.parametrize("said", [
+        "until 1 November 2026 00:00 UTC; ask", "until 2026-11-01 00:00 UTC; ask",
+        "until 2026-11-01 00:00:00 UTC; ask", "until 2026-11-01T00:00:00Z; ask"])
+    def test_each_form_is_the_one_instant(self, said):
+        import app as A
+        from routes.v2 import times, times_text
+        with zone("America/Denver"), A.app.test_request_context("/v2/"):
+            drawn, text = str(times(said)), times_text(said)
+        assert ('<time class="clock" datetime="2026-11-01T00:00:00Z" data-clock="date" '
+                'title="2026-11-01 00:00:00 UTC">Oct 31 18:00') in drawn, drawn
+        assert drawn.startswith("until <time") and drawn.endswith("</time>; ask"), drawn
+        assert text == "until Oct 31 18:00 MDT; ask", text
+
+    @pytest.mark.parametrize("said", [
+        "since 14:02 UTC", "the day 2026-11-01 in UTC", "1 Novembers 2026 00:00 UTC",
+        "v2026-11-01 00:00 UTC", "32 November 2026 00:00 UTC is no day"])
+    def test_a_time_without_its_whole_date_is_left(self, said):
+        import app as A
+        from routes.v2 import times, times_text
+        with zone("America/Denver"), A.app.test_request_context("/v2/"):
+            assert str(times(said)) == said and times_text(said) == said
+
+
 # ── The viewer's kept zone (modules/time_zones.py, routes/settings_v2.time_zone) ─────────────
 
 from tests.conftest import TEST_PERSON  # noqa: E402

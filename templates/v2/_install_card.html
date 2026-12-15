@@ -50,7 +50,7 @@
   {%- endif %}
   {%- if tested %}
   <div class="notice notice-{{ 'muted' if tested.ok else 'danger' }} set-result" role="status">{{ icon('tick' if tested.ok else 'warn', 16) }}<div>
-    <strong>Test {{ 'passed' if tested.ok else 'failed' }}</strong> {{ stamp(tested.at_iso) }}: {{ tested.message if tested.ok else tested.error }}.</div></div>
+    <strong>Test {{ 'passed' if tested.ok else 'failed' }}</strong> {{ stamp(tested.at_iso) }}: {{ (tested.message if tested.ok else tested.error) | times }}.</div></div>
   {%- endif %}
   {%- if confirm %}
   {#- The day cap's confirmation (the operator, 2026-10-27): nothing is written until its Save

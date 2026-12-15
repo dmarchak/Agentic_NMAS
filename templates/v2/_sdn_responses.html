@@ -140,7 +140,7 @@
     {%- if a.call_id %}{% with fb=ai_feedback(a.call_id) %}{% include "v2/_ai_feedback.html" %}{% endwith %}{% endif %}
   </div>
   {%- else %}
-  <p class="small faint">{{ r.classified }}.{% if r.refused_call %} <a href="{{ url_for('v2.history_page', call=r.refused_call) }}" title="The prompt as sent and the answer the check refused">The refused answer in History</a>.{% endif %}</p>
+  <p class="small faint">{{ r.classified | times }}.{% if r.refused_call %} <a href="{{ url_for('v2.history_page', call=r.refused_call) }}" title="The prompt as sent and the answer the check refused">The refused answer in History</a>.{% endif %}</p>
   {%- endif %}
   {%- if r.action %}
   <p class="small"><strong>Proposed:</strong> <span title="Catalogue action {{ r.action }}">{{ r.label }}</span> on <span class="mono" title="{{ r.dpid_hex }}">{{ r.switch or r.dpid_hex }}</span> (risk {{ r.risk }}): {{ r.action_words }}.{% if r.why %} <span class="faint">{{ r.why }}.</span>{% endif %}</p>

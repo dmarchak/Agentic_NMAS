@@ -226,8 +226,10 @@ def said(hold: dict) -> dict:
     moment as its instant, for a screen to draw through `times` or `times_text` in the
     viewer's zone (C3290: the chip and the spend panel); *short* the chip's, its moment an
     instant too ("AI unavailable until 2026-11-01T00:00:00Z"); *provider* the provider's own
-    words. *words* keeps UTC's words while the AI cards draw a refusal's detail as written
-    (C3290's remainder: about 600 template sites draw a detail without `times`)."""
+    words. *words* says UTC by name because it also leaves the screens (the call's record, the
+    model's conversation, an export, a can't-fix message); every screen drawing a refusal's
+    detail draws it through `times` or `times_text`, which read its moment in UTC's words
+    (`routes.v2.UTC_IN_WORDS`) in the viewer's zone (C3290's remainder)."""
     until = moment(hold["until"]) if hold.get("until") else None
     recheck = None if until else moment(hold["recheck_at"])
 

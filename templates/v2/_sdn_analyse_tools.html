@@ -29,7 +29,7 @@
 </div>
 {{ ai.reason(ct) }}
 {%- if said.ask_tools and not said.ask_tools.ok %}
-<p class="small notice notice-warn" role="alert">Couldn't analyse with the trace tool: {{ said.ask_tools.detail or said.ask_tools.error }}. Nothing of an answer is used.</p>
+<p class="small notice notice-warn" role="alert">Couldn't analyse with the trace tool: {{ (said.ask_tools.detail or said.ask_tools.error) | times }}. Nothing of an answer is used.</p>
 {%- endif %}
 {%- if y and y.ok %}
 <div class="sdn-ctl-hd" data-technique="{{ y.technique }}"><h2 id="sdn-an-t">With the trace tool: {{ y.findings | length }} finding{{ 's' if y.findings | length != 1 }}</h2><span class="faint small">answered {{ stamp(y.at) }} by {{ y.model }}{% if y.prompts %}, asked {{ y.prompts }},{% endif %} for {{ y.actor | people }} after {{ y.passes }} pass{{ 'es' if y.passes != 1 }}, {{ y.calls | length }} call{{ 's' if y.calls | length != 1 }} · <a href="{{ url_for('v2.history_page', call=y.call_id) }}" title="{{ y.calls | join(', ') }}, {{ (y.cost_usd or 0) | usd(true) }} in all">the call</a>{% if an.planted %} · {{ t.found }} found · {{ t.missed }} missed{% if y.rechecked %}, marked from the answer as checked again (no new AI call){% endif %}{% endif %}</span></div>
@@ -70,7 +70,7 @@
 </div>
 {%- elif y %}
 <div class="sdn-ctl-hd"><h2 id="sdn-an-t">With the trace tool: no findings</h2><span class="faint small">asked {{ stamp(y.at) }} by {{ y.actor | people }}{% if y.call_id %} · <a href="{{ url_for('v2.history_page', call=y.call_id) }}" title="{{ y.calls | join(', ') }}, {{ (y.cost_usd or 0) | usd(true) }} in all">the call</a>{% endif %}</span></div>
-<p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ y.snapshot_id }} with the trace tool: {{ y.detail or y.error }}. Nothing of an answer is used; {{ y.model }}, collected {{ y.collected_at }}.</p>
+<p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ y.snapshot_id }} with the trace tool: {{ (y.detail or y.error) | times }}. Nothing of an answer is used; {{ y.model }}, collected {{ y.collected_at }}.</p>
 {%- else %}
 <div class="sdn-ctl-hd"><h2 id="sdn-an-t">With the trace tool</h2></div>
 <p class="muted">Not analysed yet: Analyse with the trace tool asks about the latest snapshot, the model asking Mercury for reads of it.</p>

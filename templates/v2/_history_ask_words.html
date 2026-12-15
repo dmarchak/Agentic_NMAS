@@ -34,7 +34,7 @@
 <div class="notice lq-guide" role="status">{{ icon('info', 16) }}<div><p><strong>Mercury answered this itself</strong>, with no AI call ($0): {% if g.unmatched %}no metric of the {{ g.searched }} {{ g.among }} matches “{{ g.unmatched | join('”, “') }}”{% else %}none of your words names something to measure{% endif %}. Name what to measure, in a metric's words (CPU, memory, interface errors, bytes in, BGP sessions, uptime), and which devices (a device's name, or a role){% if g.devices %}; you named {{ g.devices | join(', ') }}{% endif %}, then fill again.{% if q.presets %} Or start from one of these:{% endif %}</p>
 {%- if q.presets %}{% include "v2/_history_ask_chips.html" %}{% endif %}</div></div>
 {%- elif w %}
-<div class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<p>Not filled: {{ w.detail }}.</p></div>
+<div class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<p>Not filled: {{ w.detail | times }}.</p></div>
 {%- endif %}
 {#- Not filled, the builder below still holds what it held before these words, and Ask would
     answer that (the operator's walk, 2026-10-26): it is marked, and Ask is off until one click

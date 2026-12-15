@@ -391,6 +391,29 @@ def _in_viewer_zone(value):
 #: more of a time.
 INSTANT_IN_WORDS = re.compile(r"(?<![\w:.+-])\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?"
                               r"(?:Z|[+-]\d\d:\d\d)(?!\w|:\d)")
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December")
+#: A moment words kept elsewhere wrote in UTC, its date whole (C3290's remainder): words that
+#: also leave Mercury (an email, the model's conversation, an export) or are kept at rest say
+#: UTC by name ("until 1 November 2026 00:00 UTC", "2026-11-01 00:00 UTC"), and a screen draws
+#: them as it draws an instant. A time without its date ("14:02 UTC") names no day, so it is
+#: never read as one.
+UTC_IN_WORDS = re.compile(
+    r"(?<![\w:.+-])(?:(?P<iso>\d{4}-\d\d-\d\d)[ T]|(?P<day>\d{1,2}) (?P<month>"
+    + "|".join(_MONTHS) + r") (?P<year>\d{4}) )(?P<hm>\d\d:\d\d(?::\d\d)?) UTC\b")
+#: Either: what `times` and `times_text` read as a moment in words.
+MOMENT_IN_WORDS = re.compile(f"{INSTANT_IN_WORDS.pattern}|{UTC_IN_WORDS.pattern}")
+
+
+def _moment_iso(m) -> str:
+    """The ISO instant a `MOMENT_IN_WORDS` match names (``…Z`` for one said in UTC's words)."""
+    if m.group("hm") is None:
+        return m.group(0)
+    hm = m.group("hm") if m.group("hm").count(":") == 2 else f"{m.group('hm')}:00"
+    if m.group("iso"):
+        return f"{m.group('iso')}T{hm}Z"
+    month = _MONTHS.index(m.group("month")) + 1
+    return f"{m.group('year')}-{month:02d}-{int(m.group('day')):02d}T{hm}Z"
 
 
 @bp.app_template_filter("times_text")
@@ -406,16 +429,17 @@ def times_text(text: str) -> str:
     tz = viewer_zone()
 
     def said(m):
-        at = instant(m.group(0))
+        iso = _moment_iso(m)
+        at = instant(iso)
         if at is None:
             return m.group(0)
         d = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(
             at).astimezone()
         now = datetime.now(tz) if tz is not None else datetime.now().astimezone()
-        got = clock_words(m.group(0), "" if d.date() == now.date() else "date", named=True)
+        got = clock_words(iso, "" if d.date() == now.date() else "date", named=True)
         return got["words"] if got else m.group(0)
 
-    return INSTANT_IN_WORDS.sub(said, raw)
+    return MOMENT_IN_WORDS.sub(said, raw)
 
 
 @bp.app_template_filter("times")
@@ -424,7 +448,9 @@ def times(text, clock_mode=None):
     2026-11-13: "every time a person sees, in the page or in record details, goes through the
     viewer's zone"). Python builds no time words for a screen: it writes the instant (ISO UTC)
     into its words, and the screen draws it here, in the viewer's zone with its UTC on the hover,
-    through the one clock. A value that IS an instant (a record's "Saved in Grafana") is drawn
+    through the one clock; words also kept for elsewhere, which say a moment in UTC by name with
+    its date (`UTC_IN_WORDS`: the AI gateway's usage-limit refusal), are drawn the same way. A
+    value that IS an instant (a record's "Saved in Grafana") is drawn
     'date-seconds'; an instant inside a sentence '' when it is today in the viewer's zone, else
     'date'; *clock_mode* names one instead. Every other word is left as written: escaped, or as
     the Markup it came as (the `people` filter's)."""
@@ -436,7 +462,7 @@ def times(text, clock_mode=None):
     if text is None or text == "":
         return text
     raw = str(text)
-    found = list(INSTANT_IN_WORDS.finditer(raw))
+    found = list(MOMENT_IN_WORDS.finditer(raw))
     if not found:
         return text
     clock = get_template_attribute("v2/_macros.html", "clock")
@@ -457,9 +483,11 @@ def times(text, clock_mode=None):
 
     def drawn(words: str) -> str:
         out, at = [], 0
-        for m in INSTANT_IN_WORDS.finditer(words):
+        for m in MOMENT_IN_WORDS.finditer(words):
             out.append(words[at:m.start()])
-            out.append(str(clock(m.group(0), mode(m.group(0)))))
+            iso = _moment_iso(m)
+            # A date no calendar holds ("32 November") is no moment: its words stay.
+            out.append(m.group(0) if instant(iso) is None else str(clock(iso, mode(iso))))
             at = m.end()
         return "".join(out) + words[at:]
 

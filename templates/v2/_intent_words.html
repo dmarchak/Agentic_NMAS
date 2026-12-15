@@ -156,8 +156,8 @@
     the draft creates or changes (C1933); refused before any preview, naming it. -#}
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not drafted: the two ends would not match.</strong> {{ w.detail.split(': ', 1)[1] if ': ' in w.detail else w.detail }}.</p></div>
 {%- elif w and w.error == 'intent' %}
-<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Nothing drafted:</strong> {{ w.detail }}.</p></div>
+<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Nothing drafted:</strong> {{ w.detail | times }}.</p></div>
 {%- elif w %}
-<div class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<p><strong>Nothing drafted:</strong> {{ w.detail or w.error }}.</p></div>
+<div class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<p><strong>Nothing drafted:</strong> {{ (w.detail or w.error) | times }}.</p></div>
 {%- endif %}
 </div>

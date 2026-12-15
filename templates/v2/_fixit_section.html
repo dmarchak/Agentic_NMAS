@@ -531,10 +531,10 @@
     {%- with got=x.analysis, incident=x.id %}{% include "v2/_heal_analysis.html" %}{% endwith %}
     {%- endif %}
     {%- for a in ran_adv %}
-    <p class="inc-advisory"><strong>AI analysis (advisory; self-healing never reads it)</strong>{% if a.at %}, {{ clock(a.at) }}{% endif %}: {{ a.words }}</p>
+    <p class="inc-advisory"><strong>AI analysis (advisory; self-healing never reads it)</strong>{% if a.at %}, {{ clock(a.at) }}{% endif %}: {{ a.words | times }}</p>
     {%- endfor %}
     {%- for a in unrun_adv %}
-    <p class="small muted inc-advisory-not-run" data-advisory="not-run" title="{{ a.words }}">The background AI analysis was not run{% if a.at %} ({{ clock(a.at) }}){% endif %}: nothing was sent.</p>
+    <p class="small muted inc-advisory-not-run" data-advisory="not-run" title="{{ a.words | times_text }}">The background AI analysis was not run{% if a.at %} ({{ clock(a.at) }}){% endif %}: nothing was sent.</p>
     {%- endfor %}
   </details>
   {%- endif %}

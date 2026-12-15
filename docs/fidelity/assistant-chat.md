@@ -35,7 +35,8 @@ Compared again 2026-11-29 (the two above, merged: build/ai-cost onto main e2c7e6
 Compared again 2026-12-01 (C4411): the plan card the chat draws shows an intent change as a diff under its step (docs/fidelity/plan.md's line of the same date); the chat's own regions do not move. Every verdict unchanged. Templates sha256 before:
 `e8d62c72533b834bc69870a0eef6e7c11500eb76f0bd01b5ac61a468c36f86ef`.
 Compared again 2026-12-01 (C4415, the operator's order of that day: "Don't limit what the assistant can do"): the question box's `maxlength` is 200,000 characters (`assistant.MAX_QUESTION`; it was 600), so a pasted configuration or log fits. An attribute only: nothing drawn moves, every verdict stands. Compared by the template's diff and tests/test_assistant_unbounded.py, not by shots. Templates sha256 before: `a1a34564991e3da15985435d37a2853f354cb3b8d018040204757550cbf9bad9`.
-Templates sha256: `601e3926c9e22d008970f7542addf19438a77347b50712c5a52fc5f8a38115b0`
+Compared again 2026-12-15 (C3290, the viewer's zone): `_assistant_answer.html`'s "Couldn't answer: …" and the reads' note draw their words through `times`, so a moment they say in UTC by name (the AI gateway's usage-limit refusal; `routes.v2.UTC_IN_WORDS`) reads in the viewer's zone by the one clock, its UTC on the hover. No element moves and no region's verdict changed; compared by the template's diff, not by new shots. Templates sha256 before: `601e3926c9e22d008970f7542addf19438a77347b50712c5a52fc5f8a38115b0`.
+Templates sha256: `b9ac9bfb36a1b48728e58297ac55e467646eb470e2b87c4e590bc2917a446bf0`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step, named).

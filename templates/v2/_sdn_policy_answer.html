@@ -30,7 +30,7 @@
 {%- elif a.state == 'question' %}
 <div class="notice notice-warn pol-question" role="status">{{ icon('info', 16) }}<p><strong>{{ a.title }}:</strong> {{ a.words }} Answer it in the policy's words, and draft again; nothing was sent.</p></div>
 {%- else %}
-<div class="notice notice-danger pol-refusal" role="alert">{{ icon('warn', 16) }}<div><p><strong>{{ a.title or 'Refused' }}:</strong> {{ a.words }}. Nothing was sent.</p>
+<div class="notice notice-danger pol-refusal" role="alert">{{ icon('warn', 16) }}<div><p><strong>{{ a.title or 'Refused' }}:</strong> {{ a.words | times }}. Nothing was sent.</p>
 {%- if a.refusal %}{% if a.refusal.kept %}<p class="small pol-refusal-kept">This refusal is recorded in <a href="{{ url_for('v2.history_page', list=a.network, kind='sdn') }}">History</a>, as you: the policy asked and each protected flow that refused it.</p>{% elif a.refusal.unverified %}<p class="small pol-refusal-kept">This refusal is not recorded: {{ a.refusal.error }}. Sign in, and a refusal like this one is recorded in History.</p>{% else %}<p class="small pol-refusal-kept"><strong>This refusal could not be recorded:</strong> {{ a.refusal.error }}.</p>{% endif %}{% endif %}
 {%- if a.offers and a.policy %}
 <form class="pol-offers" hx-post="{{ url_for('sdn_policies_v2.check') }}" hx-target="#pol-answer" hx-swap="innerHTML"><input type="hidden" name="list" value="{{ a.network }}"><input type="hidden" name="policy" value="{{ a.policy }}"><span class="small">Offer:</span>

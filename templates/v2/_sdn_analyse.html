@@ -71,7 +71,7 @@
 </details>
 {%- endif %}
 {%- if said.ask and not said.ask.ok %}
-<p class="small notice notice-warn" role="alert">Couldn't analyse: {{ said.ask.detail or said.ask.error }}. Nothing of an answer is used.</p>
+<p class="small notice notice-warn" role="alert">Couldn't analyse: {{ (said.ask.detail or said.ask.error) | times }}. Nothing of an answer is used.</p>
 {%- endif %}
 {#- A re-check refused is said beside the control that asked (on its card, below); one that
     names neither card's analysis (a newer one was kept since the card was drawn) is said here. -#}
@@ -122,7 +122,7 @@
   </div>
   {%- elif x %}
   <div class="sdn-ctl-hd"><h2 id="sdn-an-f">No findings</h2><span class="faint small">asked {{ stamp(x.at) }} by {{ x.actor | people }}{% if x.call_id %} · <a href="{{ url_for('v2.history_page', call=x.call_id) }}" title="{{ x.call_id }}, {{ (x.cost_usd or 0) | usd(true) }}">the call</a>{% endif %}</span></div>
-  <p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ x.snapshot_id }}: {{ x.detail or x.error }}. Nothing of an answer is used{% if x.findings %} ({{ x.findings | length }}){% endif %}{% if x.dropped %}, {{ x.dropped }} dropped{% endif %}{% if x.dropped_words %} ({{ x.dropped_words }}){% endif %}{% if x.removed_ids %}; {{ x.removed_ids }} ids removed{% endif %}; {{ x.model }}, collected {{ x.collected_at }}.</p>
+  <p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ x.snapshot_id }}: {{ (x.detail or x.error) | times }}. Nothing of an answer is used{% if x.findings %} ({{ x.findings | length }}){% endif %}{% if x.dropped %}, {{ x.dropped }} dropped{% endif %}{% if x.dropped_words %} ({{ x.dropped_words }}){% endif %}{% if x.removed_ids %}; {{ x.removed_ids }} ids removed{% endif %}; {{ x.model }}, collected {{ x.collected_at }}.</p>
   {%- else %}
   <div class="sdn-ctl-hd"><h2 id="sdn-an-f">Findings</h2></div>
   <p class="muted">Not analysed yet: Analyse this network asks about the latest snapshot.</p>

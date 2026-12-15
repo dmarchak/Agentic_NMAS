@@ -34,7 +34,7 @@
     {%- endif %}
   {%- endfor %}</ul>
   {%- endif %}
-  {%- if got.note %}<p class="small warn-text" data-reads-note>{{ got.note }}.</p>{% endif %}
+  {%- if got.note %}<p class="small warn-text" data-reads-note>{{ got.note | times }}.</p>{% endif %}
   {%- if got.plan_dropped %}<p class="small warn-text" data-plan-dropped>{{ got.plan_dropped }}.</p>{% endif %}
   {%- if got.handoff_dropped %}<p class="small warn-text" data-handoff-dropped>{{ got.handoff_dropped }}.</p>{% endif %}
   {%- if got.no_tool %}
@@ -88,7 +88,7 @@
   {%- elif got.state == 'lost' %}
   <p class="small notice notice-warn" role="alert" data-lost>{{ got.detail }}.</p>
   {%- else %}
-  <p class="small notice notice-warn" role="alert">Couldn't answer: {{ got.detail | replace("Couldn't answer: ", "") }}</p>
+  <p class="small notice notice-warn" role="alert">Couldn't answer: {{ got.detail | replace("Couldn't answer: ", "") | times }}</p>
   {%- endif %}
   {%- if got.reads %}
   <details class="asst-reads" data-keep="asst-reads-{{ got.call_id or 'none' }}"><summary>Ran {{ got.reads | length }} read{{ '' if got.reads | length == 1 else 's' }}</summary>

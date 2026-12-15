@@ -60,7 +60,7 @@
       {#- Each line ONE line, never overflowing its box (the operator, 2026-11-15): cut with an
           ellipsis by the stylesheet (`.ip-line`, and the row's small line), the whole on the
           row's hover. -#}
-      <span class="ip-what" title="{{ f.full or (f.words ~ ' · ' ~ f.device ~ ' · ' ~ f.name) }}"><span class="ip-line">{{ badge(f.words, f.level) }} <strong>{{ f.device }}</strong> · {{ f.name }}</span>
+      <span class="ip-what" title="{{ (f.full or (f.words ~ ' · ' ~ f.device ~ ' · ' ~ f.name)) | times_text }}"><span class="ip-line">{{ badge(f.words, f.level) }} <strong>{{ f.device }}</strong> · {{ f.name }}</span>
         <small>{{ f.outcome }}{% if f.at %} at {{ clock(f.at) }}{% endif %} · {{ f.who | people }} · {{ f.list }}{% if f.steps %} · {{ f.steps }} step{{ 's' if f.steps != 1 }} recorded{% endif %}</small></span>
       {#- C3081: opening or dismissing it is kept for this person (`seen_runs`), so it leaves
           their list and chip for good; with nobody verified, or the store unreadable, there

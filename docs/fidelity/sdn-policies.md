@@ -43,7 +43,8 @@ Compared again 2026-11-27 (C4286): the policy field's words and its AI mark are 
 `54e15dcf4b61f9331c94abf2afb54230ef9793a0d00992c9899be34e99531f1e`.
 Compared again 2026-11-30 (Stage 5 step 6, the survey's Policies line: "lead with 'No policy can be drafted yet: export first'; the form as a section"): with no committed export, the page's sentence under its tabs says "No policy can be drafted yet: <network> has no committed NSOT export to check one against. Export it from NetBox on SDN › Apps." (the link), where a warning box said it; Describe a policy and Committed policies are sections with a rule above each and no box (the stylesheet), the preview in their slot keeping its card; Draft's hover points at "the sentence above". Every region's content and order unchanged; the board's card frames are the deviation logged ("SDN › Policies leads with its sentence"). Templates sha256 before:
 `a78c07864a27b4fced227f9256aafcd3938febab7d5ee5590317f76d4f449bae`.
-Templates sha256: `37763f999abdae3a1f40734127960057bcd0a9e8acf57fcd0c4f6f6a7aea368c`
+Compared again 2026-12-15 (C3290, the viewer's zone): `_sdn_policy_answer.html`'s refusal and `_sdn_op.html`'s "Classified:" draw their words through `times`, so a moment they say in UTC by name (the AI gateway's usage-limit refusal; `routes.v2.UTC_IN_WORDS`) reads in the viewer's zone by the one clock, its UTC on the hover. No element moves and no region's verdict changed; compared by the template's diff, not by new shots. Templates sha256 before: `37763f999abdae3a1f40734127960057bcd0a9e8acf57fcd0c4f6f6a7aea368c`.
+Templates sha256: `f84b229168c167d0269eaadb2ca1e2ce1e11d41dc9ea8fb89fbb73393303f097`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_sdn_policies.html`, the policies table's "by" column

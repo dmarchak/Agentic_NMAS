@@ -154,7 +154,7 @@
   <p class="muted small">{{ icon('info', 14) }} Not explained: hosted AI is off until it is allowed (Settings › Installation › AI). The pack below is the whole of what Mercury gathered.</p>
   {{- provenance(x) }}
 {%- else %}
-  <p class="refusal" role="alert">Not explained: {{ x.detail }}.</p>
+  <p class="refusal" role="alert">Not explained: {{ x.detail | times }}.</p>
   {{- provenance(x) }}
 {%- endif %}
 </div>

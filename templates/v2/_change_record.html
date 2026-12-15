@@ -53,8 +53,8 @@
 {{- ai.reason(aic) }}
 {%- if cr and not cr.ok %}
 <div class="notice notice-warn cr-refused" role="status" data-cr-state="{{ cr.state }}">{{ icon('warn', 16) }}<p>
-  {%- if cr.state == 'unreadable' %}The draft this preview carried cannot be drawn: {{ cr.detail }}.
-  {%- elif cr.detail.startswith("Couldn't draft") %}{{ cr.detail }}
-  {%- else %}Couldn't draft: {{ cr.detail }}.{% if cr.call_id %} The call is in History.{% endif %}{% endif %}</p></div>
+  {%- if cr.state == 'unreadable' %}The draft this preview carried cannot be drawn: {{ cr.detail | times }}.
+  {%- elif cr.detail.startswith("Couldn't draft") %}{{ cr.detail | times }}
+  {%- else %}Couldn't draft: {{ cr.detail | times }}.{% if cr.call_id %} The call is in History.{% endif %}{% endif %}</p></div>
 {%- endif %}
 {%- endif %}

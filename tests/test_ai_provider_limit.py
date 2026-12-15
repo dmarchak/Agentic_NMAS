@@ -422,10 +422,33 @@ def _text(html):
     return re.sub(r" ([,.;:)])", r"\1", text)
 
 
+def _not_filled(html):
+    """The "Not filled:" notice's words, and its drawn HTML: the gateway's refusal, kept in
+    UTC's words (they also reach the record and the model), drawn in the viewer's zone (C3290's
+    remainder: `routes.v2.UTC_IN_WORDS`)."""
+    got = re.search(r"<p>Not filled: (.*?)</p>", html, re.S)
+    assert got, "no Not filled notice"
+    return _text(got.group(1)).strip(), got.group(1)
+
+
+#: The refusal as a viewer in Denver reads it ("MDT" once per response, the first clock's).
+DENVER_NOT_FILLED = re.compile(
+    r"AI is unavailable: the provider's workspace usage limit is reached, until Oct 31 18:00"
+    r"( MDT)?; an admin raises it in the provider's console\.")
+
+
 def test_after_a_press_ask_in_words_says_so_and_the_next_press_sends_nothing(nl_site):
-    r, html = _words_page(nl_site)
+    from tests.test_local_times import zone
+    with zone("America/Denver"):
+        r, html = _words_page(nl_site)
     assert r.status_code == 200
-    assert f"Not filled: {WORDS}." in html
+    words, drawn = _not_filled(html)
+    assert DENVER_NOT_FILLED.fullmatch(words), words
+    assert ('datetime="2026-11-01T00:00:00Z" data-clock="date" '
+            'title="2026-11-01 00:00:00 UTC"') in drawn
+    # What is kept says UTC by name (the record, the model's conversation, an export).
+    assert nl_site.provider.sent and provider_limit.said(provider_limit.holding())[
+        "words"] == WORDS
     # The row is drawn again with the press's answer: its control disabled, its reason the
     # same words with the moment in the viewer's time, its UTC on the hover (the one clock).
     reason = re.search(r'<p class="ai-off" role="note" data-ai-off-reason="ask_in_words">(.*?)'
@@ -437,9 +460,10 @@ def test_after_a_press_ask_in_words_says_so_and_the_next_press_sends_nothing(nl_
         _text(reason.group(1)).strip()), reason
     assert ('datetime="2026-11-01T00:00:00Z" data-clock="date" '
             'title="2026-11-01 00:00:00 UTC"') in reason.group(1)
-    _r, again = _words_page(nl_site)
+    with zone("America/Denver"):
+        _r, again = _words_page(nl_site)
     assert len(nl_site.provider.sent) == 1, "the second press reached the provider"
-    assert f"Not filled: {WORDS}." in again
+    assert DENVER_NOT_FILLED.fullmatch(_not_filled(again)[0])
 
 
 def test_in_a_browser_the_moment_is_the_viewers_own_time_with_utc_beside_it(site, clock,
