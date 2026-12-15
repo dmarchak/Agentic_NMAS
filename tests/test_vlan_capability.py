@@ -76,6 +76,8 @@ def net(monkeypatch, tmp_path):
     monkeypatch.setattr("modules.nsot.retire.name_cuts", lambda name: {})
     devices = []
     monkeypatch.setattr(vlan_capability, "_inventory", lambda name: [dict(d) for d in devices])
+    # The model Mercury reads itself (C3590) names nothing unless a test gives one.
+    page_model(monkeypatch, ("", ""))
     return devices
 
 
@@ -305,6 +307,108 @@ class TestWhereTheAnswerComesFrom:
         assert dev["_model"] == "C8000V" and "_model" not in inventory.strip_metadata(dev)
         (bare,), _s, _w = netbox_source.adapt_devices([dict(raw, device_type=None)])
         assert bare["_model"] == ""
+
+
+# ── the model Mercury reads itself, where NetBox names none (C3590) ──────────
+
+#: The device page's answers on the deployment host (read 2026-12-15): a C8000V router's
+#: committed capture names its chassis on its udi line; a vIOS-L2 switch's names none, so its
+#: own SNMP sysDescr's image names it.
+UDI_READ = ("C8000V", "the saved config's license udi line")
+SNMP_READ = ("vios_l2", "the device's SNMP sysDescr, as Prometheus holds it (the image; the "
+                        "device reports no chassis model)")
+BARE_ROUTER = {"hostname": "edge-1", "platform": "cisco_iosxe"}
+
+
+def page_model(monkeypatch, read, asked=None):
+    """The device page's model (`device_page.hardware`, the one home `_model_of` asks) answers
+    *read*, ``(model, basis)``, or raises it when it is an exception; each device it is asked
+    for is appended to *asked*."""
+    def hardware(ref, dev):
+        if asked is not None:
+            asked.append(dev["hostname"])
+        if isinstance(read, Exception):
+            raise read
+        return {"model": read[0], "model_from": read[1]}
+
+    monkeypatch.setattr("modules.device_page.hardware", hardware)
+
+
+class TestTheModelMercuryReads:
+    def test_a_router_whose_capture_names_its_chassis_is_declared_without_one(self, net,
+                                                                             monkeypatch):
+        from modules.nsot import vlan_capability
+        page_model(monkeypatch, UDI_READ)
+        net.append(BARE_ROUTER)
+        got = vlan_capability.of("Lab", "edge-1")
+        assert (got["has"], got["source"], got["device_type"]) == (False, "declared", "C8000V")
+        assert got["device_type_from"] == "the saved config's license udi line"
+        assert got["words"].startswith(
+            "declared: no VLAN database (Mercury's platform table, cisco_iosxe device type "
+            "C8000V, read from the saved config's license udi line, documented: ")
+
+    def test_a_switch_whose_snmp_names_its_image_is_declared_with_one(self, net, monkeypatch):
+        from modules.nsot import vlan_capability
+        page_model(monkeypatch, SNMP_READ)
+        net.append(PLAIN_SWITCH)
+        got = vlan_capability.of("Lab", "core-switch-1")
+        assert (got["has"], got["source"], got["device_type"]) == (True, "declared", "vios_l2")
+        assert ", read from the device's SNMP sysDescr, as Prometheus holds it" in got["words"]
+        # And so an added VLAN is allowed on it, by the one check every write path asks.
+        assert vlan_capability.judge("Lab", "core-switch-1", {"vlans": []},
+                                     {"vlans": [{"id": 40, "name": "GUESTS"}]},
+                                     subject="the change")["ok"] is True
+
+    def test_netbox_s_device_type_is_read_first_and_the_model_is_not_read(self, net,
+                                                                          monkeypatch):
+        from modules.nsot import vlan_capability
+        asked = []
+        page_model(monkeypatch, SNMP_READ, asked)
+        net.append(dict(PLAIN_SWITCH, _model="IOSv-L2"))
+        got = vlan_capability.of("Lab", "core-switch-1")
+        assert (got["has"], got["device_type"]) == (None, "IOSv-L2") and asked == []
+        assert got["device_type_from"] == "NetBox's device type"
+
+    def test_the_declaration_alone_where_the_caller_says_not_to_measure(self, net,
+                                                                        monkeypatch):
+        """A network with no data folder holds no capture: its model is not read there."""
+        from modules.nsot import vlan_capability
+        asked = []
+        page_model(monkeypatch, SNMP_READ, asked)
+        net.append(PLAIN_SWITCH)
+        got = vlan_capability.of("Lab", "core-switch-1", measure=False)
+        assert (got["has"], got["source"], asked) == (None, "unknown", [])
+
+    def test_a_model_that_cannot_be_read_leaves_it_unknown_and_said(self, net, monkeypatch):
+        from modules.nsot import vlan_capability
+        page_model(monkeypatch, OSError("the capture could not be read"))
+        net.append(PLAIN_SWITCH)
+        got = vlan_capability.of("Lab", "core-switch-1")
+        assert (got["has"], got["source"], got["device_type"]) == (None, "unknown", "")
+        assert got["words"].startswith("not declared and not measured: run `show vlan id 1`")
+
+    def test_the_model_is_the_device_page_s(self, monkeypatch):
+        """One home for a device's model (`device_page.hardware`): the seam asks it, with the
+        network's own reference and the inventory's row."""
+        from modules import device_page
+        from modules.nsot import listref, vlan_capability
+        seen = []
+        monkeypatch.setattr(listref, "resolve", lambda name: f"ref:{name}")
+        monkeypatch.setattr(device_page, "hardware", lambda ref, dev: seen.append(
+            (ref, dev["hostname"])) or {"model": " vios_l2 ", "model_from": SNMP_READ[1]})
+        assert vlan_capability._model_of("Lab", PLAIN_SWITCH) == SNMP_READ
+        assert seen == [("ref:Lab", "core-switch-1")]
+
+    def test_each_declared_yes_s_capture_reads_yes_by_the_check(self):
+        """A "yes" joins only by measurement: its fixture is an answer the check itself reads
+        as a VLAN database."""
+        from modules.nsot import vlan_capability
+        table = vlan_capability._table()["vlan_database"]
+        yes = [(d, m, e) for d, types in table.items() for m, e in types.items() if e["has"]]
+        assert ("cisco_ios", "vios_l2") in [(d, m) for d, m, _e in yes]
+        for dialect, model, entry in yes:
+            got = vlan_capability.read_answer(capture(*entry["fixture"].split("/")))
+            assert got["has"] is True, (dialect, model, got)
 
 
 # ── the patch refuses ────────────────────────────────────────────────────────

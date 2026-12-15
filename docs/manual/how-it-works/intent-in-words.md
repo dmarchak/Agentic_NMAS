@@ -183,11 +183,14 @@ the draft at `preview`, with nothing previewed, saying where the answer came fro
 
 1. **Declared**, by the device's platform and device type: {{product}}'s platform table names
    device types with and without a VLAN database (a Catalyst 8000V, a virtual router, has
-   none), keyed by the device type as NetBox names it (its model). A device type the table
-   does not name is not declared.
+   none; a vIOS-L2 switch has one), keyed by the device type as NetBox names it (its model).
+   Where NetBox names none, {{product}} reads the model itself, as the device's page shows it:
+   the chassis its saved configuration names, else the image its own SNMP description names.
+   A device type the table does not name is not declared.
 2. **Else measured**: the device's own answer to `show vlan id 1`, run on it through
    [Show commands](show-commands), or **Ask the device** on its page, and kept with its time.
-   A device that lists VLAN 1 has a VLAN database; one that refuses the command
+   A device that lists VLAN 1 on a port has a VLAN database (a router lists VLAN 1 on no
+   port, which counts as no answer); one that refuses the command
    (`% Invalid input detected`) has none; any other answer counts as no answer. The newest
    readable answer counts, and an answer from before the device's name was last retired or
    onboarded belongs to an earlier device, so it does not count.

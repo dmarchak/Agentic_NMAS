@@ -7,7 +7,9 @@ intent holds ``vlans: []`` all the same, so the intent patch alone could not tel
 1. **A declaration**, per config dialect and device type: Mercury's platform table
    (`platform_capabilities.json`, ``vlan_database``), keyed by the device's dialect
    (`platform.platform_for_device`) and its device type as NetBox names it (the inventory's
-   ``_model``, NetBox's ``device_type.model``). A device type not listed is not declared.
+   ``_model``, NetBox's ``device_type.model``), else as Mercury reads it itself (C3590:
+   `_model_of`, the device page's model: the committed capture's chassis or udi line, else
+   the image its own SNMP sysDescr names). A device type not listed is not declared.
 2. **Else a measurement**: the device's own answer to :data:`CHECK`, as Show commands (or Ask
    the device) recorded it (`reads`), the newest readable one, with its time and its run. A
    recorded answer from before the name's cut (`retire.name_cuts`: its retirement, abandon or
@@ -32,7 +34,8 @@ which leaves the device unknown and the VLAN refused. A wrong "no" refuses; only
 with VLAN 1 on a port says "yes".
 
 Read once per request, from stored data only: the inventory (served from memory for a NetBox
-list), the table, and the network's recorded Show commands runs. Never a device read.
+list), the table, the device's committed capture and the platform-facts store (its model,
+where NetBox names none), and the network's recorded Show commands runs. Never a device read.
 
 **One check for every intent write path** (C2043, C2044): :func:`judge` refuses a change that
 ADDS a VLAN (an entry of ``vlans`` present after and not before) to a device whose answer is
@@ -157,13 +160,27 @@ def _inventory(list_name: str) -> list:
     return load_saved_devices(listref.resolve(list_name).csv_path)
 
 
+def _model_of(list_name: str, device: dict) -> tuple:
+    """``(model, basis)``: *device*'s model as Mercury reads it itself, where NetBox names no
+    device type (C3590): the device page's (`device_page.hardware`: its committed capture's
+    chassis or udi line, else the image its own SNMP sysDescr names, as the platform-facts
+    reader stored it). Stored data only, never a device read. A seam for tests."""
+    from modules import device_page
+    from modules.nsot import listref
+
+    got = device_page.hardware(listref.resolve(list_name), device)
+    return (got.get("model") or "").strip(), got.get("model_from") or ""
+
+
 def of(list_name: str, hostname: str, *, measure: bool = True) -> dict:
     """*hostname*'s VLAN database, and where the answer came from: ``{"hostname", "platform",
-    "device_type", "has": True | False | None, "source": declared | measured | unknown,
-    "words", "at", "check"}``. *words* says the answer and its source, for a refusal or a
-    preview to quote. *measure* False reads the declaration alone (a network with no data
-    folder has recorded no run, and reading its runs would make the folder): an undeclared
-    device is then unknown."""
+    "device_type", "device_type_from", "has": True | False | None, "source": declared |
+    measured | unknown, "words", "at", "check"}``. *words* says the answer and its source, for
+    a refusal or a preview to quote. The device type is NetBox's (the inventory's ``_model``),
+    else the model Mercury reads itself (`_model_of`, C3590: an inventory naming no device
+    type left every device undeclared). *measure* False reads the declaration by NetBox's
+    device type alone (a network with no data folder has recorded no run and holds no
+    capture, and reading them would make the folder): an undeclared device is then unknown."""
     from modules.nsot import platform
 
     try:
@@ -173,16 +190,27 @@ def of(list_name: str, hostname: str, *, measure: bool = True) -> dict:
         device = {}
     dialect = platform.platform_for_device(device) if device else ""
     model = str(device.get("_model") or "").strip()
-    out = {"hostname": hostname, "platform": dialect, "device_type": model, "has": None,
-           "source": UNKNOWN, "at": "", "check": CHECK}
+    model_from = "NetBox's device type" if model else ""
+    if device and not model and measure:
+        try:
+            model, model_from = _model_of(list_name, device)
+        except Exception as exc:                      # noqa: BLE001 (no model, said below)
+            log.info("vlan capability: %s's model unreadable: %s", hostname, exc)
+            model, model_from = "", ""
+        model_from = model_from if model else ""
+    out = {"hostname": hostname, "platform": dialect, "device_type": model,
+           "device_type_from": model_from, "has": None, "source": UNKNOWN, "at": "",
+           "check": CHECK}
     entry = declared(dialect, model)
     if entry is not None:
         state = "a VLAN database" if entry["has"] else "no VLAN database"
         owed = f"; owed: {entry['owed']}" if entry.get("owed") else ""
+        read = ("" if model_from in ("", "NetBox's device type")
+                else f", read from {model_from}")
         return dict(out, has=entry["has"], source=DECLARED, words=(
             f"declared: {state} (Mercury's platform table, {dialect} device type "
-            f"{entry['device_type']}, {entry.get('basis', '')}: {entry.get('source', '')}"
-            f"{owed})"))
+            f"{entry['device_type']}{read}, {entry.get('basis', '')}: "
+            f"{entry.get('source', '')}{owed})"))
     try:
         seen = measured(list_name, hostname) if measure else None
     except Exception as exc:                         # noqa: BLE001 (unknown, said)

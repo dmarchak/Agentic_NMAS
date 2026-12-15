@@ -51,6 +51,14 @@ def _inventory(monkeypatch, *devices):
                         lambda name: [dict(d) for d in devices])
 
 
+def _model_unread(monkeypatch):
+    """A device whose model Mercury cannot read itself (C3590): the fixture's r2 capture names
+    C8000V on its udi line, which would declare it; an unknown router names no model there
+    (the device page's model, `device_page.hardware`, the one home `_model_of` asks)."""
+    monkeypatch.setattr("modules.device_page.hardware",
+                        lambda ref, dev: {"model": "", "model_from": ""})
+
+
 def _no_read(monkeypatch):
     from modules.nsot import vlan_capability
     monkeypatch.setattr(vlan_capability, "of",
@@ -144,6 +152,7 @@ class TestTheEditor:
                                                                      monkeypatch):
         from modules.nsot import intent_edit
         _inventory(monkeypatch, DEVICES["r2"], DEVICES["s1"])
+        _model_unread(monkeypatch)
         text, base = _edit(host, "r2", add=GUESTS)
         got = intent_edit.commit("Lab", "r2", text, "add guests", base, "a.person")
         assert got["stage"] == "capability"
@@ -153,6 +162,22 @@ class TestTheEditor:
             "commands, or Ask the device on its page) to measure it, or name its device type "
             "in NetBox, by which Mercury's platform table declares a VLAN database (none is "
             "named). A VLAN is added only where a VLAN database is declared or measured")
+
+    def test_a_router_whose_capture_names_its_chassis_is_refused_as_declared(  # noqa: F811
+            self, host, monkeypatch):
+        """C3590, the model read for real: NetBox names no device type for r2, and its
+        committed capture (tests/fixtures/committed, its udi line) names C8000V, which the
+        platform table declares without a VLAN database; nothing is committed."""
+        from modules.nsot import intent_edit
+        _inventory(monkeypatch, DEVICES["r2"], DEVICES["s1"])
+        before = _head(host["repo"])
+        text, base = _edit(host, "r2", add=GUESTS)
+        got = intent_edit.commit("Lab", "r2", text, "add guests", base, "a.person")
+        assert got["stage"] == "capability"
+        assert ("r2 (cisco_iosxe, device type C8000V) has no VLAN database: declared: no VLAN "
+                "database (Mercury's platform table, cisco_iosxe device type C8000V, read from "
+                "the saved config's license udi line, documented: ") in got["error"]
+        assert _head(host["repo"]) == before, "nothing was committed"
 
     def test_a_measured_switch_takes_it(self, host):  # noqa: F811
         from modules.nsot import hostvars, intent_edit
@@ -263,6 +288,7 @@ class TestTheEditorsCheck:
                                                                 monkeypatch):
         from modules.nsot import intent_edit
         _inventory(monkeypatch, DEVICES["r2"], DEVICES["s1"])
+        _model_unread(monkeypatch)
         text, _base = _edit(host, "r2", add=GUESTS)
         p = intent_edit.preview("Lab", "r2", text)
         assert p["ok"] and p["vlan_database"]["ok"] is False
@@ -677,6 +703,7 @@ class TestTheRevert:
     def test_an_unknown_router_is_refused_naming_what_would_answer_it(  # noqa: F811
             self, host, monkeypatch):
         _inventory(monkeypatch, DEVICES["r2"], DEVICES["s1"])
+        _model_unread(monkeypatch)
         removal = _history(host, "r2", BARE)
         entry, out = _revert("r2", removal)
         assert entry["error"] == (
@@ -707,11 +734,14 @@ class TestTheRevert:
         assert out["outcome"] == "reverted", out
         assert BARE in hostvars.read_committed(host["repo"], "s1")["vlans"]
 
-    def test_a_measured_device_takes_its_only_named_vlan_back(self, host):  # noqa: F811
+    def test_a_measured_device_takes_its_only_named_vlan_back(self, host,  # noqa: F811
+                                                              monkeypatch):
         """C2194: r2's only VLAN, named, taken off and reverted: the revert asks the check and
         puts the VLAN back (it used to set GUESTS's fields into a list that no longer held it,
-        skip them in silence, and delete `vlans`)."""
+        skip them in silence, and delete `vlans`). The device is undeclared, so its measurement
+        answers: its model is not read (a declaration is read before a measurement)."""
         from modules.nsot import hostvars
+        _model_unread(monkeypatch)
         measure("Lab", "r2", SWITCH_ANSWERS[0])
         removal = _history(host, "r2", GUESTS)
         entry, out = _revert("r2", removal)
