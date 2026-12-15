@@ -78,7 +78,9 @@ RANGE_OPS = {"rate": "rate per second", "increase": "increase over the window"}
 #: 2026-10-26: "Which devices rebooted this week?" was refused as no metric records reboots).
 CHANGES_OPS = {"changes": "changes: times the value changed",
                "resets": "resets: times the value fell"}
-UNIT_OPS = {"bits": "× 8, bytes to bits", "per_min": "per minute (× 60)"}
+#: Each operation that reads a window of samples, and the windows it takes.
+WINDOWED = {**{k: WINDOWS for k in RANGE_OPS}, **{k: CHANGES_WINDOWS for k in CHANGES_OPS}}
+UNIT_OPS ={"bits": "× 8, bytes to bits", "per_min": "per minute (× 60)"}
 AGGS = {"sum": "sum", "avg": "avg", "min": "min", "max": "max", "count": "count"}
 #: What a group does, said under the query, and in the whole query's sentence.
 AGG_WORDS = {"sum": ("adds up the series into", "added up into"),
@@ -313,6 +315,18 @@ def preset_on(spec: dict) -> str:
 def window(spec: dict, now: float) -> dict:
     """The range asked, to the minute (history_ask.window over this builder's chips)."""
     return history_ask.window(spec, now, RANGES)
+
+
+def whole_range(spec: dict, rng: dict) -> bool:
+    """Whether the chain's windowed operation reads the range's own length ("OSPF neighbour
+    state changes per device, 7 days": changes over 7 d across 7 d). Its answer is then one
+    number per series, asked as ONE instant evaluation at the range's end, never a line of
+    windows each reaching back before the range (C2403)."""
+    for token in spec.get("op") or []:
+        got = parse_op(token)
+        if got and got[0] in WINDOWED:
+            return WINDOWED[got[0]][got[1]][1] == int(rng.get("seconds") or 0)
+    return False
 
 
 # ---------------------------------------------------------------------------- Prometheus
@@ -786,8 +800,8 @@ def refusals(spec: dict, built: dict, rng: dict, step: int, lim: dict, jobs: lis
     ops = [parse_op(t) for t in spec["op"]]
     # A rate, an increase or a count of changes each read the samples in a window: each needs
     # two in it, and each loads them all.
-    windows = {**{k: WINDOWS for k in RANGE_OPS}, **{k: CHANGES_WINDOWS for k in CHANGES_OPS}}
-    win = next((windows[k][a][1] for k, a in ops if k in windows), 0)
+    windows = WINDOWED
+    win =next((windows[k][a][1] for k, a in ops if k in windows), 0)
     longest = max((lim.get("scrape") or {}).get(j) or lim.get("scrape_default") or 0
                   for j in jobs) if jobs else 0
     if win and longest and win < 2 * longest:
@@ -804,7 +818,8 @@ def refusals(spec: dict, built: dict, rng: dict, step: int, lim: dict, jobs: lis
                     f"scrapes, {duration_words(2 * longest)}.",
                     [(f"{k.capitalize()} over {windows[k][fit][0]}", {"op": fixed})] if fit
                     else []))
-    points = int(rng["seconds"] // step) + 1
+    whole = whole_range(spec, rng)
+    points = 1 if whole else int(rng["seconds"] // step) + 1
     per = max(1, win // longest) if win and longest else 1
     most = (lim.get("query.max-samples") or {}).get("n")
     sel = counts.get("selector")
@@ -815,19 +830,73 @@ def refusals(spec: dict, built: dict, rng: dict, step: int, lim: dict, jobs: lis
     # samples; all three answered under a query.max-samples of 50,000,000).
     load = sel * points + per if sel is not None else 0
     if most and sel is not None and load > most:
+        # The question kept first: the same count over the whole range, one number per series
+        # (C2403, the operator's fix), before a shorter range, which asks another question.
+        fixes = []
+        idx = next((i for i, (k, _a) in enumerate(ops) if k in windows), None)
+        if idx is not None and not whole:
+            k = ops[idx][0]
+            own = next((w for w, (_w, s) in windows[k].items()
+                        if s == int(rng["seconds"])), None)
+            if own:
+                fixed = list(spec["op"])
+                fixed[idx] = op_token(k, own)
+                per_what = ("device" if any(a == DEVICE_LABEL for g, a in ops if g in AGGS)
+                            else "series")
+                fixes.append((f"Ask as one number per {per_what}", {"op": fixed}))
+        if rng["seconds"] > 86400:
+            fixes.append(("Narrow to the last 24 h", {"range": "24h", "within": "", "from": "",
+                                                      "to": ""}))
         out.append((f"Refused: one ask loads at most {most:,} samples (Prometheus's "
                     f"query.max-samples). This ask loads at least {load:,} "
-                    f"({sel:,} series × {points:,} points"
+                    f"({sel:,} series × {points:,} point{'' if points == 1 else 's'}"
                     + (f", and the {per:,} samples of a window" if per > 1 else "") + ").",
-                    [("Narrow to the last 24 h", {"range": "24h", "within": "", "from": "",
-                                                  "to": ""})]
-                    if rng["seconds"] > 86400 else []))
+                    fixes))
     n = counts.get("answer")
     if n is not None and n > panels.MAX_SERIES:
         out.append((f"Refused: at most {panels.MAX_SERIES} series an answer (Mercury's bound). "
                     f"This query answers {n:,} series at the range's end.",
                     [] if spec["top"] == "10" else [("Only the top 10", {"top": "10"})]))
     return out
+
+
+def _varying(result: list) -> list:
+    """The labels a series is named by: those whose values differ across *result* (every label
+    when none does), the device's first, then the interface's and the role's."""
+    keys = sorted({k for r in result for k in (r.get("metric") or {}) if k != "__name__"})
+    varying = [k for k in keys
+               if len({(r.get("metric") or {}).get(k) for r in result}) > 1] or keys
+    first = [DEVICE_LABEL, *INTERFACE_LABELS, ROLE_LABEL]
+    return sorted(varying, key=lambda k: (first.index(k) if k in first else 9, k))
+
+
+def answer_whole(client, built: dict, rng: dict, now: float) -> dict:
+    """A count over the whole range (`whole_range`): ONE instant evaluation at the range's end,
+    a table of one number per series, highest first; the `DRAWN` highest drawn, the rest
+    counted. No chart: there is no line over time to draw (C2403)."""
+    t0 = time.time()
+    end = int(rng["end"])
+    data, err = _json(client, "api/v1/query", query=built["query"], time=str(end))
+    took = int((time.time() - t0) * 1000)
+    if err:
+        return {"state": "error", "error": err, "asked_at": iso(now)}
+    if (data or {}).get("resultType") != "vector":
+        return {"state": "error", "asked_at": iso(now),
+                "error": f"Prometheus answered {(data or {}).get('resultType')}, not one "
+                         "number per series"}
+    result = (data or {}).get("result") or []
+    varying = _varying(result)
+    series = [{"label": _series_label(r.get("metric") or {}, varying),
+               "value":_float((r.get("value") or [None, None])[1])} for r in result]
+    series.sort(key=lambda s: (-(s["value"] if s["value"] is not None else -math.inf),
+                               s["label"]))
+    shown = series[:DRAWN]
+    for s in shown:
+        s["value_words"] = fmt_value(s["value"], built["chart_unit"])
+    return {"state": "ok" if any(s["value"] is not None for s in series) else "empty",
+            "whole": True, "series": shown, "series_total": len(series), "took_ms": took,
+            "read_at": iso(now), "asked": [built["query"]], "end_at": end,
+            "end_words": utc(end, "%H:%M")}
 
 
 def answer(client, built: dict, rng: dict, step: int, now: float) -> dict:
@@ -844,11 +913,7 @@ def answer(client, built: dict, rng: dict, step: int, now: float) -> dict:
                 "error": f"Prometheus answered {(data or {}).get('resultType')}, not series"}
     grid = list(range(int(rng["start"]), int(rng["end"]) + 1, step))
     result = (data or {}).get("result") or []
-    keys = sorted({k for r in result for k in (r.get("metric") or {}) if k != "__name__"})
-    varying = [k for k in keys
-               if len({(r.get("metric") or {}).get(k) for r in result}) > 1] or keys
-    first = [DEVICE_LABEL, *INTERFACE_LABELS, ROLE_LABEL]
-    varying = sorted(varying, key=lambda k: (first.index(k) if k in first else 9, k))
+    varying = _varying(result)
     series = []
     for r in result:
         got = {}
@@ -999,7 +1064,7 @@ def view(list_name: str, values, now: float = None, client=None) -> dict:
            "cat": {"names": [], "meta": {}, "state": ""}, "pick": {"rows": [], "total": 0},
            "presets_held": {}, "kind": "", "unit": "", "unit_where": "", "help": "",
            "disc": {"labels": [], "values": {}, "iface": "", "state": ""}, "built": None,
-           "fe_count": None, "op_rows": [], "menu": {}, "unseen_m": "",
+           "fe_count": None, "op_rows": [], "menu": {}, "unseen_m": "", "whole": False,
            "unseen": {"dev": [], "if": []}}
     for item in lim.values():
         if isinstance(item, dict) and "seconds" in item:
@@ -1072,8 +1137,12 @@ def view(list_name: str, values, now: float = None, client=None) -> dict:
     out["notes"] = notes
     out["op_rows"], out["menu"] = op_rows(ops, kind, out["unit"], disc["labels"])
     built = build(spec, kind, out["unit"], disc["iface"], ops, out["help"])
-    built["explain"]["range"] = (f"the range is not part of the query: Prometheus is asked for "
-                                 f"{rng['words']}, a point every {out['step_words']}")
+    out["whole"] = whole_range(spec, rng)
+    built["explain"]["range"] = (
+        f"the window is the range's own length, so Prometheus is asked once, at the range's "
+        f"end: one number per series over {rng['words']}" if out["whole"] else
+        f"the range is not part of the query: Prometheus is asked for {rng['words']}, a point "
+        f"every {out['step_words']}")
     built["explain"]["start"] = "the Start-from chip set every choice below"
     out["built"] = built
     # The open filter editor: how many series the filter being written keeps or leaves out.
@@ -1131,7 +1200,8 @@ def _finish(out: dict, spec: dict, client=None, lim=None, disc=None) -> dict:
     if refused:
         out["answer"] = {"state": "refused", "refusals": refused, "asked_at": now}
         return out
-    ans = answer(client, built, rng, step, out["now_ts"])
+    ans = (answer_whole(client, built, rng, out["now_ts"]) if out.get("whole") else
+           answer(client, built, rng, step, out["now_ts"]))
     if ans["state"] == "error":
         ans["probe"] = _probe(out["list"])
     kept_from = out["kept_from"]

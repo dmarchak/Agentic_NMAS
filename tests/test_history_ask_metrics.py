@@ -49,6 +49,8 @@ LABELS = _fx("ask_labels.json")
 ROLE = _fx("ask_range_role.json")
 PER_IF = _fx("ask_range_per_interface.json")
 CONFIG = _fx("status_config.json")
+#: A count over the whole range, asked as one instant evaluation (C2403), and its answer.
+INSTANT = _fx("ask_instant_changes.json")
 #: The read: the end of the per-interface capture (a whole minute).
 NOW = PER_IF["end"]
 #: The board's question, as the builder forms it, and its range (the role capture's).
@@ -153,8 +155,10 @@ class FakeProm:
         if '=~"("' in q:
             bad = LABELS["bad_regex"]["answer"]
             return {"ok": False, "error": "HTTP 400", "status": 400, "detail": bad["error"]}
+        if path == "api/v1/query" and q == INSTANT["query"]:
+            return self._ok(copy.deepcopy(INSTANT["answer"]))
         if path == "api/v1/query":
-            inner = re.fullmatch(r"count\((.*)\)", q, re.S).group(1)
+            inner =re.fullmatch(r"count\((.*)\)", q, re.S).group(1)
             if inner == ROLE["query"]:
                 n = len(ROLE["answer"]["data"]["result"])
             else:
@@ -488,22 +492,116 @@ class TestChanges:
                                     "window") and "A window of 1 min is shorter than two " \
             "scrapes, 2 min." in got[0][0], got
         assert got[0][1] == [("Changes over 5 minutes", {"op": ["changes:5m"]})]
-        day = P.ask({"m": GAUGE, "op": ["changes:1d"], "range": "24h"})[0]
+        # A day's window across 7 days is a line over the range, asked as a range (a window
+        # the range's own length is one number a series, asked once: TestTheWholeRange).
+        day = P.ask({"m": GAUGE, "op": ["changes:1d"], "range": "7d"})[0]
+        rng = P.window(day, NOW)
         # Prometheus holds every series' points and ONE series' window at a time, never a
         # window per point (C1705, measured: 7 d of changes over 7 d answered at a peak of
         # 17,481 samples, where series × points × window was 74 million): 100 series × 289
-        # points + 1,440 samples of a day's window at a 1 min scrape is 30,340.
+        # points (7 days at a 35 min step) + 1,440 samples of a day's window at a 1 min
+        # scrape is 30,340.
         most = dict(lim, **{"query.max-samples": {"n": 30_339}})
-        got = P.refusals(day, {}, rng, 300, most, ["snmp"], {"selector": 100})
+        got = P.refusals(day, {}, rng, 2100, most, ["snmp"], {"selector": 100})
         assert got[0][0].endswith("This ask loads at least 30,340 (100 series × 289 points, "
                                   "and the 1,440 samples of a window)."), got
         most = dict(lim, **{"query.max-samples": {"n": 30_340}})
-        assert P.refusals(day, {}, rng, 300, most, ["snmp"], {"selector": 100}) == []
+        assert P.refusals(day, {}, rng, 2100, most, ["snmp"], {"selector": 100}) == []
         # The measured ask itself: 11 series, changes over 7 d across 7 d at a 15 min step.
         week = P.ask({"m": GAUGE, "op": ["changes:7d"], "range": "7d"})[0]
         most = dict(lim, **{"query.max-samples": {"n": 50_000_000}})
         assert P.refusals(week, {}, P.window(week, NOW), 900, most, ["snmp"],
                           {"selector": 11}) == []
+
+
+#: "OSPF neighbour state changes per device, 7 days" in the builder's choices, on the gauge the
+#: stand-in holds labels for (C2403): a count of changes whose window is the range's length.
+WHOLE = {"m": GAUGE, "op": ["changes:7d", "sum:device"], "range": "7d"}
+#: The capture's answer, highest first, as the lab's Prometheus gave it (INSTANT, read by hand).
+WHOLE_ROWS = [('device="r3"', 10265.0), ('device="r7"', 10106.0), ('device="r4"', 10061.0),
+              ('device="r2"', 9966.0), ('device="r1"', 9912.0), ('device="r8"', 9824.0),
+              ('device="r6"', 9799.0)]
+
+
+class TestTheWholeRange:
+    """C2403: an operation whose window is the range's own length answers one number per
+    series over the whole range, asked as ONE instant evaluation at the range's end; a
+    refusal's remedies keep that question before offering a shorter range."""
+
+    def test_a_window_the_range_s_own_length_is_a_whole_range(self):
+        for op, rng, want in ((["changes:7d"], "7d", True), (["changes:1d"], "7d", False),
+                              (["changes:1d"], "24h", True),
+                              (["resets:30d", "sum:device"], "30d", True),
+                              (["increase:1h"], "1h", True), (["rate:5m"], "1h", False),
+                              (["max:device"], "7d", False), ([], "7d", False)):
+            spec = P.ask({"m": GAUGE, "op": op, "range": rng})[0]
+            assert P.whole_range(spec, P.window(spec, NOW)) is want, (op, rng)
+
+    def test_it_is_asked_once_at_the_range_s_end_never_as_a_range(self, web):
+        q = P.view("Lab", dict(WHOLE, ask="1"), now=NOW, client=web.prom)
+        assert q["errors"] == [] and q["built"]["query"] == INSTANT["query"], q["errors"]
+        assert q["whole"] and not _ranges(web), _ranges(web)
+        asked = [p for path, p in web.asked
+                 if path == "api/v1/query" and p["query"] == INSTANT["query"]]
+        assert asked == [{"query": INSTANT["query"], "time": str(int(NOW))}], asked
+        a = q["answer"]
+        assert a["state"] == "ok" and a["whole"] and a["series_total"] == 7, a
+        assert [(s["label"], s["value"]) for s in a["series"]] == WHOLE_ROWS
+        assert q["built"]["explain"]["range"] == (
+            "the window is the range's own length, so Prometheus is asked once, at the "
+            "range's end: one number per series over the last 7 days")
+
+    def test_the_page_draws_one_number_a_series_and_no_chart(self, web):
+        html = _page(web, ask="1", **WHOLE)
+        # Ask asked Prometheus once, at the range's end, and never for a range.
+        assert [p for path, p in web.asked if path == "api/v1/query_range"] == []
+        assert [p["time"] for path, p in web.asked
+                if path == "api/v1/query" and p["query"] == INSTANT["query"]] == [str(int(NOW))]
+        assert 'aria-label="One number per series"' in html, "the table"
+        assert "data-panel-json" not in html, "no chart: there is no line over time"
+        assert '<th scope="col" class="num">Changes per 7 days</th>' in html
+        assert "asked once, at its end · one number a series" in html
+        rows = re.findall(r'<tr><td><span class="mono">([^<]+)</span></td>'
+                          r'<td class="num">([^<]+)</td></tr>', html)
+        assert [r[0] for r in rows] == [label for label, _v in WHOLE_ROWS], rows
+        # Written as every value the builder draws is (three significant figures, `_si`).
+        assert [r[1] for r in rows] == [_si(v, "").strip() for _l, v in WHOLE_ROWS], rows
+
+    def test_a_shorter_window_is_still_a_line_over_the_range(self, web):
+        q = P.view("Lab", dict(WHOLE, op=["changes:1d", "sum:device"], ask="1"), now=NOW,
+                   client=web.prom)
+        assert not q["whole"] and len(_ranges(web)) == 1, web.asked
+        assert "a point every" in q["built"]["explain"]["range"]
+
+    def _refused(self, op, rng="7d", selector=100, most=1000):
+        spec = P.ask({"m": GAUGE, "op": op, "range": rng})[0]
+        lim = {"scrape": {"snmp": 60}, "scrape_default": 60,
+               "query.max-samples": {"n": most}}
+        return P.refusals(spec, {}, P.window(spec, NOW), 900, lim, ["snmp"],
+                          {"selector": selector})
+
+    def test_the_refusal_offers_the_question_kept_before_a_shorter_range(self):
+        narrow = ("Narrow to the last 24 h", {"range": "24h", "within": "", "from": "",
+                                              "to": ""})
+        got = self._refused(["changes:1d", "sum:device"])
+        assert [f for _w, f in got] == [[("Ask as one number per device",
+                                          {"op": ["changes:7d", "sum:device"]}), narrow]], got
+        got = self._refused(["resets:1h"])
+        assert [f for _w, f in got] == [[("Ask as one number per series",
+                                          {"op": ["resets:7d"]}), narrow]], got
+        # No window the range's length to take (a rate's longest is 1 h), or none at all:
+        # only the shorter range is offered.
+        assert [f for _w, f in self._refused(["rate:5m"])] == [[narrow]]
+        assert [f for _w, f in self._refused(["max:device"])] == [[narrow]]
+
+    def test_a_whole_range_ask_loads_one_point_a_series(self):
+        # 100 series × 1 point + the 10,080 samples of 7 days' window at a 1 min scrape.
+        got = self._refused(["changes:7d", "sum:device"], most=10_179)
+        assert got[0][0].endswith("This ask loads at least 10,180 (100 series × 1 point, and "
+                                  "the 10,080 samples of a window)."), got
+        assert [f for _w, f in got] == [[("Narrow to the last 24 h", {
+            "range": "24h", "within": "", "from": "", "to": ""})]], "already the question"
+        assert self._refused(["changes:7d", "sum:device"], most=10_180) == []
 
 
 # ---------------------------------------------------------------------------- the answer

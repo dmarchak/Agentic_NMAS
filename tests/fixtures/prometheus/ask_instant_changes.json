@@ -1,0 +1,21 @@
+{
+ "about": "A count over the whole range asked as one instant evaluation (C2403): the lab's Prometheus asked through Mercury's own client on the NMAS host, read-only, 2026-12-15T22:43:38Z. The range form of the same query over 7 days at a 15 min step answered the same 7 series in 990 ms at a peak of 24,868 samples; this instant form in 64 ms at 20,164.",
+ "read_at": "2026-12-15T22:43:38Z",
+ "query": "sum by (device) (changes(cpmCPUTotal5minRev[7d]))",
+ "time": 1797374618,
+ "answer": {
+  "status": "success",
+  "data": {
+   "resultType": "vector",
+   "result": [
+    {"metric": {"device": "r1"}, "value": [1797374618, "9912"]},
+    {"metric": {"device": "r2"}, "value": [1797374618, "9966"]},
+    {"metric": {"device": "r3"}, "value": [1797374618, "10265"]},
+    {"metric": {"device": "r4"}, "value": [1797374618, "10061"]},
+    {"metric": {"device": "r6"}, "value": [1797374618, "9799"]},
+    {"metric": {"device": "r7"}, "value": [1797374618, "10106"]},
+    {"metric": {"device": "r8"}, "value": [1797374618, "9824"]}
+   ]
+  }
+ }
+}

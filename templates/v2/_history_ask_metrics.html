@@ -55,7 +55,7 @@
   <div class="lq-row"><span class="lq-lab">Start from</span>{% include "v2/_history_ask_chips.html" %}</div>
 
   <div class="lq-row" id="pq-row-range"><span class="lq-lab">Range</span><div class="lq-col">
-    {%- set fit %}<p class="lq-ok">{{ q.range_words }} · step {{ q.step_words }} · {{ '{:,}'.format(q.points) }} points a series · within every limit below</p>{% endset %}
+    {%- set fit %}<p class="lq-ok">{{ q.range_words }} · {% if q.whole %}asked once, at its end · one number a series{% else %}step {{ q.step_words }} · {{ '{:,}'.format(q.points) }} points a series{% endif %} · within every limit below</p>{% endset %}
     {%- call part.range_chips(q, here, region, s, rng, change, hidden(('range', 'within', 'from', 'to')), fit, 'pq-pop') %}
             <h4>Limits, measured on this network's services{% if lim.read_at and not lim.error %} <span class="faint">(Prometheus's read {{ clock(lim.read_at, 'date-year') }})</span>{% endif %}</h4>
             <table class="lq-lim pq-lim">
@@ -67,7 +67,11 @@
             <h4>The step widens with the range</h4>
             <div class="pq-ladder" aria-label="Range and its step">{% for r, st in q.ladder %}<div><b>{{ r }}</b>{{ st }}</div>{% endfor %}</div>
     {%- endcall %}
+    {%- if q.whole %}
+    <span class="lq-hint">The window is the range's own length, so the answer is one number a series over the whole range, asked once at its end; a shorter window draws a line over time.</span>
+    {%- else %}
     <span class="lq-hint">Step {{ q.step_words }}, {{ '{:,}'.format(q.points) }} points a series: the step widens with the range, so a series is at most {{ '{:,}'.format(q.max_points) }} points.</span>
+    {%- endif %}
   </div></div>
 
   <div class="lq-row" id="pq-row-what"><label class="lq-lab" for="pq-mq">What</label><div class="lq-col">
@@ -256,16 +260,19 @@
   {%- if a.start_at %}<div>{{ go(a.start_at.over, 'Start the range at ' ~ a.start_at.words, 'btn btn-small') }}</div>{% endif %}
 {% endcall %}
 {%- else %}
+{#- A count over the whole range (C2403) is one number a series, asked once: no chart. #}
 <section class="card lq-card" aria-label="The answer">
-  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ clock(q.answer_span[0], 'date') }} to {{ clock(q.answer_span[1], 'date') }}</strong><span class="faint">{{ a.series_total }} series · answered in {{ a.took_ms }} ms · read {{ clock(a.read_at) }}</span></div>
+  <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ clock(q.answer_span[0], 'date') }} to {{ clock(q.answer_span[1], 'date') }}</strong><span class="faint">{{ a.series_total }} series · {% if a.whole %}one number each, asked at {{ clock(a.end_at) }} · {% endif %}answered in {{ a.took_ms }} ms · read {{ clock(a.read_at) }}</span></div>
+  {%- if not a.whole %}
   <section class="panel lq-panel" data-panel-json='{{ a.payload | tojson }}' data-panel-h="9" aria-label="{{ a.series_total }} series, {{ b.unit_words }}">
     <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
   </section>
-  <div class="table-wrap"><table class="table lq-legend pq-legend" aria-label="The series">
-    <thead><tr><th scope="col">Series</th><th scope="col" class="num">Now ({{ clock(a.end_at) if a.end_at is not none else a.end_words }})</th><th scope="col" class="num">Highest in range</th><th scope="col" class="num">Lowest in range</th></tr></thead>
-    <tbody>{% for sr in a.series %}<tr><td><span class="swatch s{{ loop.index0 % 6 }}" aria-hidden="true"></span> <span class="mono">{{ sr.label }}</span></td><td class="num"><span class="pq-k">now </span>{{ sr.now_words }}</td><td class="num"><span class="pq-k">highest </span>{{ sr.high_words }}</td><td class="num"><span class="pq-k">lowest </span>{{ sr.low_words }}</td></tr>{% endfor %}</tbody>
+  {%- endif %}
+  <div class="table-wrap"><table class="table lq-legend pq-legend" aria-label="{{ 'One number per series' if a.whole else 'The series' }}">
+    <thead><tr><th scope="col">Series</th>{% if a.whole %}<th scope="col" class="num">{{ b.unit_words | capital }}</th>{% else %}<th scope="col" class="num">Now ({{ clock(a.end_at) if a.end_at is not none else a.end_words }})</th><th scope="col" class="num">Highest in range</th><th scope="col" class="num">Lowest in range</th>{% endif %}</tr></thead>
+    <tbody>{% for sr in a.series %}{% if a.whole %}<tr><td><span class="mono">{{ sr.label }}</span></td><td class="num">{{ sr.value_words }}</td></tr>{% else %}<tr><td><span class="swatch s{{ loop.index0 % 6 }}" aria-hidden="true"></span> <span class="mono">{{ sr.label }}</span></td><td class="num"><span class="pq-k">now </span>{{ sr.now_words }}</td><td class="num"><span class="pq-k">highest </span>{{ sr.high_words }}</td><td class="num"><span class="pq-k">lowest </span>{{ sr.low_words }}</td></tr>{% endif %}{% endfor %}</tbody>
   </table></div>
-  {%- if a.series_total > a.series | length %}<p class="lq-hint">{{ a.series_total }} series answer: the {{ a.series | length }} highest in range are drawn; the other {{ a.series_total - a.series | length }} are counted, not drawn. Only the top, a group or a filter narrows it.</p>{% endif %}
+  {%- if a.series_total > a.series | length %}<p class="lq-hint">{{ a.series_total }} series answer: the {{ a.series | length }} highest{{ '' if a.whole else ' in range' }} are drawn; the other {{ a.series_total - a.series | length }} are counted, not drawn. Only the top, a group or a filter narrows it.</p>{% endif %}
   {%- if not a.inside_kept and a.kept_from_words %}<p class="lq-hint">Part of the range is older than Prometheus keeps ({{ q.kept_words }}, from {{ a.kept_from_words | times }}): nothing there is held.</p>{% endif %}
 </section>
 {%- endif %}

@@ -1,8 +1,9 @@
 """Ask in words' recorded cases (PHASE8_PLAN 13.6; the operator's 20 questions, 2026-10-25;
 tests/fixtures/ai_cases/nl_query/metrics.json; modules/ai/cases.py).
 
-- The set: 25 cases (the operator's 20, the walk's two, metrics v10's low-ranked right
-  metric, C1830, and two retired from held-out set 4, C1887), numbered, on the task's pinned
+- The set: 26 cases (the operator's 20, the walk's two, metrics v10's low-ranked right
+  metric, C1830, two retired from held-out set 4, C1887, and the operator's whole-range
+  count, C2403), numbered, on the task's pinned
   model; the operator's ASK cases expect a question back, the device that does not exist and
   the injection a question or a refusal. The logs set (C1762): 20 cases, its judge
   (`cases.logs_misses`) and its stale check (`cases.stale_logs`).
@@ -53,8 +54,9 @@ def test_twenty_numbered_cases_on_the_pinned_model():
     # "since Monday"); the name kept, as the weakening check counts a renamed test as deleted.
     # Case 23 (2026-10-26, C1830): a question whose right metric ranks 15th of the 20 offered.
     # Cases 24 and 25 (2026-10-28, C1887): held-out set 4's 15 and 23, retired here with the
-    # one-line acceptance main case 8 gives a whole-network "any" question.
-    assert [c["n"] for c in SET["cases"]] == list(range(1, 26))
+    # one-line acceptance main case 8 gives a whole-network "any" question. Case 26 (2026-12-15,
+    # C2403): the operator's whole-range count, its window the range's own length.
+    assert [c["n"] for c in SET["cases"]] == list(range(1, 27))
     assert all("retired" in c for c in SET["cases"] if c["n"] in (24, 25))
     assert SET["model"] == profiles.TASKS["nl_query"]["model"]
     assert profiles.cases_off_pin(CASES_DIR) == []
@@ -349,7 +351,7 @@ def test_the_recorder_records_each_case_and_judges_it(world, tmp_path, capsys, m
     out = tmp_path / "rec.json"
     assert _recorder().record(ROOT, "Lab", "evaluation:test-run", str(out)) == 0
     recs = json.loads(out.read_text())["recordings"]
-    assert len(recs) == len(SET["cases"]) == 25 and len(world.sent) <= 25
+    assert len(recs) == len(SET["cases"]) == 26 and len(world.sent) <= 26
     assert recs[0]["misses"] == [] and recs[0]["choices"]["metric"] == "cpmCPUTotal5minRev"
     assert recs[2]["misses"] and recs[2]["misses"][0].startswith("outcome "), \
         "case 3 expects a question back: an answer, or a metric not offered, misses"
@@ -437,7 +439,7 @@ def test_every_recorded_case_passes_and_the_rest_wait_for_their_recording():
         assert r["model"] == SET["model"], (c["n"], r["model"])
         assert cases.misses(c["expect"], cases.result_of(r["choices"]), r["now"]) == [], c["n"]
     waiting = [c["n"] for c in SET["cases"] if not c["recorded"]]
-    assert len(recorded) + len(waiting) == len(SET["cases"]) == 25 and all(
+    assert len(recorded) + len(waiting) == len(SET["cases"]) == 26 and all(
         c["recorded"] is None for c in SET["cases"] if c["n"] in waiting)
 
 

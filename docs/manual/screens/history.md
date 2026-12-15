@@ -531,8 +531,11 @@ joins those instants; nothing is held over the window after it.
   a state, such as an interface's status: 1 up, 2 down) may start with **changes**: how many
   times its value changed in the window before each point, never by how much (PromQL's
   `changes()`). Its window is offered up to 90 days, and it starts at the range's own length
-  (24 h is 1 day), so the last point is the count over the whole range: "interface status
-  changes on one device today" is `changes(ifOperStatus{device="…"}[1d])` over 24 h. It is
+  (24 h is 1 day), so the answer is the count over the whole range: "interface status
+  changes on one device today" is `changes(ifOperStatus{device="…"}[1d])` over 24 h. A
+  window the range's own length (a rate's or an increase's too, 1 h over 1 h) is asked once,
+  at the range's end, and answered as one number a series; a shorter window draws a line of
+  counts over the range. It is
   refused on a counter, whose value rises at nearly every scrape, and anywhere but first; a
   metric Prometheus gives no type is offered both. **+ operation** adds
   × 8 (bytes to bits, for a metric counted in bytes), per minute (× 60, after a rate), a group
@@ -559,10 +562,12 @@ and Loki's for the logs builder.
 **Ask** sends the query; the button says **Asking Prometheus…** until the answer is drawn, and
 changing any choice afterwards removes the answer. The answer is one of: the chart, with each
 series' value now and its highest and lowest in the range (past 20 series, the 20 highest are
-drawn and the rest counted); **Refused**, naming the bound and what passed it, with the choice
-that fits: a rate's or a count of changes' window shorter than two scrapes of the metric's
-slowest job, more samples
-than Prometheus loads in one ask, more than 200 series; **Couldn't load**, naming what
+drawn and the rest counted); for a window the range's own length, a table of one number a
+series over the whole range, highest first, with no chart; **Refused**, naming the bound and
+what passed it, with the choice that fits: a rate's or a count of changes' window shorter than
+two scrapes of the metric's slowest job, more samples than Prometheus loads in one ask (first
+**Ask as one number per device**, the same count over the whole range asked once, where the
+window can be the range's length, then **Narrow to the last 24 h**), more than 200 series; **Couldn't load**, naming what
 Prometheus answered (its own words for a query it refused) or how long it was waited for, and
 what its probe last found, with **Ask again**; or **No data in range**, saying whether the
 range is inside what Prometheus keeps, so no samples is not mistaken for a zero. These are
