@@ -395,6 +395,15 @@ class TestTheReview:
         assert [t for _s, t in prog["read_back"]] == [c + "\r" for c in p["read_back"]]
         assert [t for _s, t in prog["copy"]] == [p["copy"] + "\r"]
 
+    def test_what_it_creates_names_the_default_route_beside_the_gateway(self, world):
+        """C1639: the pending intent Create commits carries the default route beside the
+        gateway (C1606), so the review's sentence of what the run creates names both."""
+        p = world.review()
+        assert p["ok"], p["refusals"]
+        assert p["creates"][1].endswith(
+            f"default gateway {GATEWAY} and a default route to it "
+            f"(ip route 0.0.0.0 0.0.0.0 {GATEWAY})"), p["creates"][1]
+
     def test_the_hash_moves_with_what_the_console_is_sent(self, world):
         before = world.review()["hash"]
         world.ip["address"] = "192.0.2.18/30"

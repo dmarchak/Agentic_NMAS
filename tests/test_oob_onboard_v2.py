@@ -148,6 +148,13 @@ class TestTheReview:
                       "Planned in NetBox (id", "no Kea subnet, reservation or MAC rule",
                       "this driver speaks no SSH"):
             assert words in html, words
+        # C1639: the Address part and what the run creates name the default route the pending
+        # intent carries beside the default gateway (the console program types the gateway only;
+        # the route reaches the device in the copied bootstrap).
+        assert ("192.0.2.13</span>, and a default route to it: "
+                '<span class="mono">ip route 0.0.0.0 0.0.0.0 192.0.2.13</span>') in html
+        assert ("default gateway 192.0.2.13 and a default route to it "
+                "(ip route 0.0.0.0 0.0.0.0 192.0.2.13)") in html
         assert len(_hidden(html)["hash"]) == 64 and 'name="reason"' in html
 
     def test_the_console_server_s_whole_fingerprint_is_drawn(self, world, client,

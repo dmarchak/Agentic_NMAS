@@ -617,8 +617,11 @@ def preview(list_name: str, fields: dict, *, session=None, base: str = "", value
             f"the static bootstrap for {out['device']} ({out['plan']['bootstrap_lines']} lines,"
             " its one-time credential minted at Create, never on the console), served only by "
             "the responder's narrowed gate",
+            # C1639: the default route the kick-start types beside the gateway, and the
+            # pending intent carries (C1606), is named too.
             f"its pending intent, static: {d['address']} {d['mask']} on {d['interface']}, "
-            f"default gateway {d['gateway']}",
+            f"default gateway {d['gateway']} and a default route to it "
+            f"(ip route 0.0.0.0 0.0.0.0 {d['gateway']})",
             f"its manifest entry, pending, with NetBox id {d['netbox_id']}",
             "no Kea subnet, reservation or MAC rule; nothing in NetBox until Verify",
         ]

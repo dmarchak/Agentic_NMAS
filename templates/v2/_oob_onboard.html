@@ -75,7 +75,7 @@
       <dt>Address</dt><dd><span class="mono">{{ d.address }} {{ d.mask }}</span><span class="oob-from">{{ (d['from'] or {}).get('address', '') }}</span></dd>
       <dt>Interface, VLAN</dt><dd><span class="mono">{{ d.interface or 'not derived' }} · VLAN {{ d.vlan }}</span><span class="oob-from">{{ (d['from'] or {}).get('interface', '') }}; VLAN {{ (d['from'] or {}).get('vlan', '') }}</span></dd>
       <dt>Uplink</dt><dd><span class="mono">{{ d.uplink or 'not known' }}</span><span class="oob-from">{{ (d['from'] or {}).get('uplink', '') }}</span></dd>
-      <dt>Default gateway</dt><dd><span class="mono">{{ d.gateway or 'not derived' }}</span><span class="oob-from">{{ (d['from'] or {}).get('gateway', '') }}</span></dd>
+      <dt>Default gateway</dt><dd><span class="mono">{{ d.gateway or 'not derived' }}</span>{% if d.gateway %}, and a default route to it: <span class="mono">ip route 0.0.0.0 0.0.0.0 {{ d.gateway }}</span>{% endif %}<span class="oob-from">{{ (d['from'] or {}).get('gateway', '') }}</span></dd>
       <dt>MAC</dt><dd>read from the device, after the kick-start (<span class="mono">show interfaces {{ d.interface or 'its interface' }}</span>), and recorded</dd>
       {%- if d.server %}<dt>Bootstrap from</dt><dd><span class="mono">{{ d.server }} · {{ d.filename }}</span>{% if p.gate %}<span class="oob-from">{{ p.gate }}</span>{% endif %}</dd>{% endif %}
     </dl></div></div>
@@ -136,7 +136,7 @@
   <div class="op-part"><h3>What happened</h3><div>
     <p>{{ r.reason or r.outcome }}</p>
     <dl class="op-ops">
-      <dt>Address</dt><dd class="mono">{{ r.address }} {{ r.mask }} on {{ r.interface }}, default gateway {{ r.gateway }}</dd>
+      <dt>Address</dt><dd class="mono">{{ r.address }} {{ r.mask }} on {{ r.interface }}, default gateway {{ r.gateway }} and a default route to it</dd>
       <dt>MAC in use</dt><dd class="mono">{{ r.mac or 'not read' }}{% if r.mac_record_error %} <span class="badge badge-warn">not recorded: {{ r.mac_record_error }}</span>{% endif %}</dd>
       {%- if r['copy'] %}<dt>Copy</dt><dd class="mono">{{ r['copy'].why }}</dd>{% endif %}
       {%- if r.answering %}<dt>Reachable</dt><dd>{{ r.answering.claim }} ({{ r.answering.tries }} tr{{ 'y' if r.answering.tries == 1 else 'ies' }})</dd>{% endif %}
