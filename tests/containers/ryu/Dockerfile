@@ -3,8 +3,10 @@
 # PYTHON (major.minor, no default: scripts/nmas-harness passes the network's recorded version).
 # Each supported version has its measured constraints file, constraints-<PYTHON>.txt; a version
 # without one fails the build at the COPY, naming the file.
+# The base image comes from mirror.gcr.io, Docker Hub's library images read without a login
+# (C2934; tests/containers/ovs/Dockerfile says why).
 ARG PYTHON
-FROM python:${PYTHON}-slim
+FROM mirror.gcr.io/library/python:${PYTHON}-slim
 ARG PYTHON
 COPY constraints-${PYTHON}.txt /etc/harness/constraints.txt
 RUN pip install --no-cache-dir -c /etc/harness/constraints.txt pip setuptools \

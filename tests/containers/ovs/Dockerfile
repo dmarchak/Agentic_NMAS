@@ -7,7 +7,12 @@
 # The install is tried three times (C2934): a security.ubuntu.com node answered 404 for packages
 # its own index named (CI #2712 and #2714, 2026-12-16), so after a failed try the security pocket
 # is fetched from archive.ubuntu.com, which carries the same pool, and the lists read again.
-FROM ubuntu:24.04
+#
+# The base image comes from mirror.gcr.io, the public pull-through cache of Docker Hub's library
+# images, read without a login (C2934): Docker Hub's token service refused GitHub's runners on
+# 2026-12-16 (401 "incorrect username or password", then 429, CI #2715 and #2716), and the
+# mirror's digest for this tag was Docker Hub's own when compared that day.
+FROM mirror.gcr.io/library/ubuntu:24.04
 RUN for try in 1 2 3; do \
       apt-get update \
       && apt-get install -y --no-install-recommends openvswitch-switch \

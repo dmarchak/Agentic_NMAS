@@ -184,11 +184,34 @@ def test_the_interpreter_has_no_default_anywhere():
                                                                    text))
     docker = _read("ryu", "Dockerfile")
     assert re.findall(r"^ARG PYTHON.*$", docker, re.M) == ["ARG PYTHON", "ARG PYTHON"]
-    assert re.findall(r"^FROM .*$", docker, re.M) == ["FROM python:${PYTHON}-slim"]
+    assert re.findall(r"^FROM .*$", docker, re.M) == [
+        "FROM mirror.gcr.io/library/python:${PYTHON}-slim"]
     harness = _script()
     with pytest.raises(SystemExit):
         harness.parse(["up"])
     assert harness.parse(["up", "--python", "3.5"]).python == "3.5"
+
+
+#: Where the harness's base images come from: Docker Hub's library images through the public
+#: pull-through cache, read without a login (C2934: Docker Hub's token service refused GitHub's
+#: runners on 2026-12-16, 401 then 429, and every harness job failed at its first FROM).
+MIRROR = "mirror.gcr.io/library/"
+
+
+def test_every_base_image_is_pulled_without_a_docker_hub_login():
+    """Each Dockerfile's FROM names the mirror or a harness image built here first, so no build
+    asks Docker Hub's token service (floor: the three images that pull a base)."""
+    pulled = []
+    for name in sorted(os.listdir(HERE)):
+        path = os.path.join(HERE, name, "Dockerfile")
+        if not os.path.isfile(path):
+            continue
+        for image in re.findall(r"^FROM\s+(\S+)", _read(name, "Dockerfile"), re.M):
+            if image.startswith("mercury-harness-"):
+                continue
+            pulled.append(image)
+            assert image.startswith(MIRROR), f"{name}/Dockerfile pulls {image}, not {MIRROR}…"
+    assert len(pulled) >= 3, pulled
 
 
 @pytest.mark.parametrize("given, words", [
