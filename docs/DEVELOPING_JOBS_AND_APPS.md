@@ -376,7 +376,11 @@ that network, never a fixed version (`modules/apps/python_versions.py`):
   measured it (the Linux host capture list's `/opt/<folder>/bin/python --version`), the host,
   and when. It is a measurement, so it is neither a setting nor NetBox data, and it is kept
   outside the network's configuration repository, which the app gate never reads. There is
-  no default.
+  no default. **Measuring it is one read in Show commands:** run that read on the controller
+  host, and the run records it (`controller_runtime.record_from_run`, C2654), measured, by
+  `read run <id>`; any read run does the same, and only a host the network's committed NSOT
+  export names as a controller (the parent of its `openflow` Service) is recorded. The same
+  read on any other host records nothing.
 - **Provisional, then measured:** a record may hold a provisional value (an earlier read's
   answer that is not the app runtime's own interpreter, with a note saying why), which the
   check targets and marks "(provisional)", naming its source. The interpreter read's

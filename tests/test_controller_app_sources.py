@@ -535,3 +535,49 @@ def test_the_post_checks_reads_are_of_the_controller_as_netbox_names_it(given, m
     [receipt] = deploy_receipts.read(NET)["rows"]
     assert receipt["outcome"] == "deployed", receipt.get("error")
     assert seen and all(c.get("unit") == UNIT and "connection" in c for c in seen), seen
+
+
+# ── the controller's Python, measured by any read run (C2654) ────────────────────────────────
+
+PY_READ = "/opt/ryu-venv/bin/python --version"
+
+
+def _python_run(host, hosts, answer="Python 3.9.20\n"):
+    from modules.sdn import controller_runtime as CR
+    host["answers"][PY_READ] = answer
+    rec = reads.run(NET, hosts, [PY_READ], "op@example.invalid")
+    return rec, CR.read(NET)
+
+
+def test_the_interpreter_read_answered_by_the_controller_records_its_python_measured(host):
+    import time
+    rec, got = _python_run(host, [CTL])
+    assert rec["state"] == "done" and rec["results"][CTL]["state"] == reads.ANSWERED, rec
+    assert got["state"] == "measured", got
+    p = got["python"]
+    assert (p["version"], p["answer"], p["read"], p["host"], p["by"]) == (
+        "3.9", "Python 3.9.20", PY_READ, CTL, f"read run {rec['id']}")
+    [answer] = rec["results"][CTL]["answers"]
+    assert p["at"] == time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(answer["at"]))
+
+
+def test_the_same_read_on_a_host_that_is_not_the_controller_records_nothing(host, lab):
+    lab["inventory"].append(dict(HOST, hostname="ovs1", ip="192.0.2.31"))
+    rec, got = _python_run(host, ["ovs1"])
+    assert rec["results"]["ovs1"]["state"] == reads.ANSWERED, rec
+    assert got["state"] == "absent", got
+
+
+def test_a_run_with_no_interpreter_read_never_reads_the_export(host, monkeypatch):
+    from modules.sdn import controller_runtime as CR
+    asked = []
+    monkeypatch.setattr(CR, "_controller_names", lambda network: asked.append(network) or {CTL})
+    got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
+    assert got["state"] == "ok", got["error"]
+    assert asked == [] and CR.read(NET)["state"] == "absent"
+
+
+def test_an_answer_that_is_not_a_version_records_nothing_and_the_run_stands(host):
+    rec, got = _python_run(host, [CTL], answer="-bash: /opt/ryu-venv/bin/python: No such file")
+    assert rec["state"] == "done" and rec["results"][CTL]["state"] == reads.ANSWERED, rec
+    assert got["state"] == "absent", got

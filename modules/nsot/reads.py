@@ -967,6 +967,13 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
     _write(list_name, record)
     log.info("reads: %s ran %d command(s) on %d device(s) in %s: %s", holder, len(commands),
              len(hosts), list_name, record["summary"]["words"])
+    try:
+        # An interpreter read answered by the network's controller is its Python, measured
+        # (C2654): recorded here, never a host command.
+        from modules.sdn import controller_runtime
+        controller_runtime.record_from_run(list_name, record)
+    except Exception:                                 # noqa: BLE001 (the run stands)
+        log.warning("reads: run %s's controller Python not recorded", run_id, exc_info=True)
     return record
 
 

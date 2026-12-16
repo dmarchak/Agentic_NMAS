@@ -39,8 +39,11 @@ The version is the MINOR, derived from the answer, never typed.
   same minor replacing it records no change.
 
 **Who writes it:** the controller host's read (the inventory entry's host kind, the SDN design's
-9a, P1b; its capture list already declares the command) records a measurement; a provisional
-value is recorded by the operator (no v2 control yet). Nothing here dials a host. Each write
+9a, P1b; its capture list already declares the command) records a measurement: every read run
+(`reads.run`, Show commands' among them) hands its finished record to `record_from_run`, which
+records each answered interpreter read on a host the network's committed NSOT export names as
+a controller (C2654: it was a host command before); a provisional value is recorded by the
+operator (no v2 control yet). Nothing here dials a host. Each write
 holds the store's cross-process lock across its read and its write, replaces the file
 atomically, owner-only, refuses on a store it cannot read, and announces `sdn` where the
 process can (a write outside the app's process is read at the page's next read).
@@ -245,6 +248,57 @@ def record_python(network: str, *, answer: str, read_command: str, host: str, at
     log.info("controller_runtime: %s's controller runs Python %s (%s, recorded by %s)",
              network, row["version"], "provisional" if provisional else "measured", row["by"])
     out["announced"] = _announce(f"controller-runtime:{row['by']}")
+    return out
+
+
+def _controller_names(network: str) -> set:
+    """The case-folded host names of *network*'s controllers, as the controller app deploy
+    lists them (`apps.sources.Wired.controllers`: each parent of a Service named ``openflow``
+    in the committed NSOT export), or an empty set when the export says none or cannot be
+    read."""
+    from modules.apps import sources
+
+    got = sources.Wired().controllers(network)
+    if got.get("state") != "ok":
+        log.info("controller_runtime: %s's controllers not read (%s): no interpreter read "
+                 "recorded", network, got.get("error") or got.get("state"))
+        return set()
+    return {str((c.get("dev") or {}).get("hostname") or c.get("name") or "").lower()
+            for c in got.get("controllers") or []} - {""}
+
+
+def record_from_run(network: str, record: dict, controllers=None) -> list:
+    """Record what a finished read run learned of *network*'s controller Python (C2654):
+    each answered interpreter read (`discovery.is_python_read`) on a host *controllers*
+    (``controllers(network) -> set`` of case-folded host names; by default
+    `_controller_names`, read only when such an answer exists) names, as a measurement by
+    ``read run <id>`` at the answer's own time. A host that is not a controller records
+    nothing. Returns ``[{"host", "version"} or {"host", "refused"}]``; a refusal is logged
+    and said, never raised, so the run it came from stands."""
+    from modules import discovery
+
+    found = []
+    for host, res in sorted(((record or {}).get("results") or {}).items()):
+        for a in (res or {}).get("answers") or []:
+            if a.get("state") == "answered" and discovery.is_python_read(a.get("command")):
+                found.append((host, a))
+    if not found:
+        return []
+    names = (controllers or _controller_names)(network)
+    out = []
+    for host, a in found:
+        if str(host).lower() not in names:
+            continue
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(a.get("at") or time.time())))
+        try:
+            got = record_python(network, answer=a.get("answer", ""),
+                                read_command=a.get("command", ""), host=host, at=at,
+                                by=f"read run {(record or {}).get('id') or 'unnamed'}")
+            out.append({"host": host, "version": got["python"]["version"]})
+        except RuntimeRefused as exc:
+            log.warning("controller_runtime: %s's interpreter read on %s not recorded: %s",
+                        network, host, exc)
+            out.append({"host": host, "refused": str(exc)})
     return out
 
 
