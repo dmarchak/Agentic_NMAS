@@ -230,9 +230,12 @@ copy, versioned):
 `ln -sf ~/python/Agentic_NMAS/scripts/nmas-deploy ~/bin/nmas-deploy`. On a
 machine that cannot reach GitHub, `nmas-deploy --offline` runs the whole suite
 here against the target instead. There is no flag that deploys an unverified
-commit. `nmas-deploy --wait` follows a run that is still going (every 45 s, at
-most 1100 s, printing what it is doing) and deploys when it passes; the gate is
-unchanged, only the retrying moves from you to the tool.
+commit. `nmas-deploy --wait` follows a run that is still going (every 110 s, at
+most 2900 s, printing what it is doing) and deploys when it passes; the gate is
+unchanged, only the retrying moves from you to the tool. Run seconds after a push,
+before GitHub has registered the push's run, it asks again every 10 s for at most
+30 s (about 2.5x the measured 10 to 12 s) and then follows the run; a commit that
+still has none is refused, saying how long it waited (C1721).
 
 **The verdict is of the SET of runs for the commit** (C124). A commit can have
 several runs (a push can start two in the same second, and the workflow

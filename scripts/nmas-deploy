@@ -162,6 +162,14 @@ LOCK_REL = os.path.join("data", "update", "lock")
 #: longest wait 27.
 WAIT_BOUND_S = 2900
 WAIT_POLL_S = 110
+#: C1721: how long `--wait` gives GitHub to REGISTER a run for a commit pushed seconds ago
+#: before a missing run is refused (a deploy 9 s after its push was refused, 2026-10-25).
+#: Measured 2026-12-16 (`nmas-ci-log runs`, #2684 to #2692): each run was created 10 to 12 s
+#: after its commit's own time, the push included; 30 s is about 2.5x the slower. Polled
+#: every 10 s, so a commit that never gets a run costs three more calls.
+REGISTER_BOUND_S = 30
+REGISTER_POLL_S = 10
+REGISTER_MEASURED = "a run appears 10 to 12 s after its push, measured 2026-12-16"
 MEASURED_TYPICAL = "typically 13.5 to 19.5 min, the slowest job up to 18.1 min (measured 2026-11-12)"
 
 
@@ -1918,6 +1926,9 @@ def _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, un
         code, message = (offline_verdict(repo, target, run) if args.offline
                          else ci_verdict(repo, target, get, store, override))
     print(message)
+    if args.wait and not args.offline and code == COULD_NOT_ASK:
+        code, message = _wait_for_a_run(repo, target, get, clock, sleep, row, (code, message),
+                                         store, override)
     if args.wait and not args.offline and code == CI_PENDING:
         code, message = _wait_for_ci(repo, target, get, clock, sleep, row, store, override)
     if not args.offline and not (fast or back):
@@ -2134,6 +2145,37 @@ def _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, un
     return finish(OK, f"{what}, restarted: pid {before['MainPID']} -> {state.get('MainPID')}, "
                       f"running {target[:10]} since {state.get('start')} (systemd). {message}"
                       + pruned)
+
+
+def _wait_for_a_run(repo, target, get, clock, sleep, row, first, store=None, override=None):
+    """C1721: a verdict that could not be given because GitHub has no run for *target* YET
+    (asked by `github_own`, never read from the sentence) is asked again every
+    `REGISTER_POLL_S` for `REGISTER_BOUND_S`, so `--wait` run seconds after a push follows the
+    run once GitHub registers it. Any other could-not-ask (GitHub unreachable, a run that
+    exists) is returned at once, unchanged; past the bound the refusal says how long it
+    waited, so "not pushed" is told from "not registered yet". Each poll is one request
+    (`github_own`); the whole verdict is asked again only once a run exists."""
+    code, message = first
+    start = clock()
+    if github_own(repo, target, get)[0] != "NO RUN":
+        return code, message
+    while True:
+        waited = clock() - start
+        if waited >= REGISTER_BOUND_S:
+            row["waited_for_run_s"] = round(waited)
+            stem = message[:-len(" Refused.")] if message.endswith(" Refused.") else message
+            return code, (f"{stem.rstrip('.')}. GitHub registered no run for {target[:10]} in "
+                          f"{round(waited)} s of waiting (the bound, {REGISTER_BOUND_S} s, is "
+                          f"about 2.5x the measured delay: {REGISTER_MEASURED}): was it "
+                          "pushed? Refused.")
+        print(f"waiting {round(waited)} s of at most {REGISTER_BOUND_S} s for GitHub to "
+              f"register a run for {target[:10]} ({REGISTER_MEASURED})")
+        sleep(REGISTER_POLL_S)
+        if github_own(repo, target, get)[0] != "NO RUN":
+            code, message = ci_verdict(repo, target, get, store, override)
+            row["waited_for_run_s"] = round(clock() - start)
+            print(f"waited {row['waited_for_run_s']} s for GitHub's run: {message}")
+            return code, message
 
 
 def _wait_for_ci(repo, target, get, clock, sleep, row, store=None, override=None):

@@ -407,6 +407,64 @@ class TestNoRunFound:
         assert "paths-ignore" in capsys.readouterr().out
 
 
+class TestAPushJustMadeWaitsForItsRun:
+    """C1721: `--wait` run seconds after a push refused "no CI run for ..." because GitHub had
+    not registered the run yet (2026-10-25). It now asks again for a bounded time, about 2.5x
+    the measured registration delay, before a missing run is refused."""
+
+    @staticmethod
+    def _late(sha, appears, passes):
+        """GitHub's runs for *sha*: none before the *appears*-th question, running before the
+        *passes*-th, then passed."""
+        def runs(n):
+            if n < appears:
+                return []
+            return _run_entry(sha) if n >= passes else _run_entry(sha, conclusion=None,
+                                                                  status="in_progress")
+        return runs
+
+    def test_a_run_registered_after_the_first_question_is_followed_to_its_pass(self, world, capsys):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, restarted, _ = _run(world, {sha: self._late(sha, appears=4, passes=6)},
+                                  passed=[world.base], wait=True)
+        out = capsys.readouterr().out
+        assert code == 0 and _head(world) == sha and restarted, out
+        assert f"for GitHub to register a run for {sha[:10]}" in out
+        assert 10 <= _record(world)[-1]["waited_for_run_s"] <= 11   # one poll, the clock's steps
+
+    def test_without_wait_a_missing_run_is_refused_at_once(self, world):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, _, calls = _run(world, {sha: self._late(sha, appears=4, passes=4)},
+                              passed=[world.base])
+        assert code == 2 and _head(world) == world.base
+        assert "waited_for_run_s" not in _record(world)[-1]
+
+    def test_a_run_never_registered_is_refused_at_the_bound_saying_how_long(self, world, capsys):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, _, calls = _run(world, {}, passed=[world.base], wait=True)
+        err = capsys.readouterr().err
+        assert code == 2 and _head(world) == world.base
+        waited = _record(world)[-1]["waited_for_run_s"]
+        assert 30 <= waited <= 31, waited                  # three polls, the clock's steps
+        assert (f"GitHub registered no run for {sha[:10]} in {waited} s of waiting (the bound, "
+                "30 s,") in err, err
+        assert err.rstrip().endswith("was it pushed? Refused.") and ".." not in err, err
+        own = [c for c in calls if f"head_sha={sha}" in c]
+        assert len(own) == 1 + 1 + 3, own     # the verdict, then one question a poll
+
+    def test_github_unreachable_is_not_waited_for(self, world, capsys):
+        world.advance({"app.py": "v = 2\n"})
+        code, _, calls = _run(world, {}, passed=[world.base], wait=True, reachable=False)
+        assert code == 2 and _head(world) == world.base
+        assert "register a run" not in capsys.readouterr().out
+        assert "waited_for_run_s" not in _record(world)[-1]
+
+    def test_the_bound_is_about_two_and_a_half_times_the_measured_delay(self):
+        mod = _script()
+        assert 2.2 <= mod.REGISTER_BOUND_S / 12 <= 2.8, mod.REGISTER_BOUND_S
+        assert mod.REGISTER_BOUND_S // mod.REGISTER_POLL_S <= 3, "three more calls at most"
+
+
 class TestTheWalkAsksEachAncestor:
     """The operator's finding, 2026-09-28: 4ec7ffb (docs only) on 6991b32
     (#148 passed) was refused with "no passing ancestor within 100 commits".

@@ -452,6 +452,11 @@ WAITS = {
         "the exact sha's CI verdict, asked every WAIT_POLL_S",
         "within WAIT_BOUND_S, which its words name; 110 s keeps a run's calls few",
         "reasoned", True, ("WAIT_POLL_S",)),
+    "scripts/nmas-deploy::_wait_for_a_run": _w(
+        "GitHub to register a run for a commit just pushed, asked every REGISTER_POLL_S",
+        "within REGISTER_BOUND_S, 2.5 times the 12 s within which runs #2684 to #2692 were "
+        "created after their commit (measured 2026-12-16, C1721)",
+        "measured", True, ("REGISTER_POLL_S",)),
     "scripts/nmas-deploy::restart_checkout_units": _w(
         "each restarted unit to run a new main process", "the caller's timeout and interval",
         "caller", True),
