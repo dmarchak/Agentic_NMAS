@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### ci-log-token
+
+- **Asked (2026-12-16 06:35 UTC, 23:35 Denver on the 15th):** the CI-log token that
+  `scripts/nmas-ci-log` reads expires 2026-12-30; it warns at every run. A new read-only token
+  (Actions: read on the repository), typed by you where the current one is kept; the agent
+  never sees its value. **Options:** (a) renew it before 2026-12-30; (b) let it lapse, and a failing
+  run's log then needs you to open it on GitHub. **Recommendation:** (a), so a red CI's log stays
+  readable without you.
+
 ### c3006-gate-local-files
 
 - **Asked (2026-12-11 ~01:0x UTC, 18:0x Denver on the 10th):** C3006's fix, your design of

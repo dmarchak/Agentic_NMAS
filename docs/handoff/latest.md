@@ -1,6 +1,50 @@
-# Handoff: findings worked; the editor's crash found and guarded (2026-12-15, written 17:3x UTC)
+# Handoff: findings worked through the night (2026-12-16, written 09:2x UTC)
 
-## The session of 2026-12-14 13:01 UTC to 2026-12-15 (continuing): read this first
+## The session from 2026-12-15 17:3x UTC to 2026-12-16 09:30 UTC: read this first
+
+- **CRITICAL:** none on any network (Needs attention computed live on the host, read-only).
+  Default holds 3 warnings: AI troubleshooting's automatic start over its estimate, and s1
+  and s2, alerts not classified (the known vIOS lines, C534).
+- **Findings worked (your ask: "keep working through open findings"):** every commit went
+  through the gate in its own scope and was pushed. Every product change was deployed with
+  SMOKE OK. Details are in the session's report.
+  - feb60fa4 and 50c235db: C3047 narrowed and C3528 fixed. A paused rollout keeps its place
+    across a restart.
+  - 356d8025 to 71569e90 (six commits): C1944 fixed. Every network-keyed reader value is
+    keyed by the network's id, expanded first, then contracted.
+  - c64ee440: C2403 fixed (a count over the whole range is asked once).
+  - ab0d91fc, ac9d41d9, 4c615062, a031bb96: C3594, C3592 and C1721 fixed, and C3660's
+    pre-gate half done. All laptop tooling.
+  - 5f659bed and ab88fddc: C2364. 21 tests now press the control they assert is drawn. The
+    rest were surveyed and each is pressed somewhere, so the row closes in the session-end
+    commit.
+  - b1abbe48: C2654 narrowed (a read run records the controller's Python). Its walk waits on
+    the kit.
+  - f17581cb: C2026 narrowed (a rate limit never meters toward a host on a gone switch).
+  - 6363b345: C2820 fixed (heal's fix kinds and refusals say each kind in words).
+  - 3e79e300, b38ad98e, 47ab46e4 and 4b4879ab: C4234 narrowed. 137
+    register codes were taken out of refusals, heal steps, checks, readers' and templates'
+    words. Two tests now hold the readers and every v2 template's own words to the screens'
+    code pattern.
+  - 5b9b1756 and d19f82ad: C3290 narrowed. Self-healing's switch-on name is drawn in your
+    zone, and the manual quotes the times its screens now draw locally.
+  - C3056 widened: three more board-fidelity records are checked by nothing.
+- **The host:** it runs 4b4879ab (SMOKE OK, 08:26 UTC). Heal mode as the deploy read it:
+  Default dry run, SDN lab off. CI is green through 47ab46e4 (#2705); #2706 (4b4879ab) was
+  running at the handoff. The scheduled failure is mutation-nightly #125, which is C4537 (C).
+- **Closed in the session-end commit:** C2364, C2328, C2646 and C3070. Notes were added to
+  C551, C2908, C2739, C454 and C3290.
+- **Waiting on you (docs/handoff/OPERATOR.md):**
+  - New: ci-log-token. The CI-log token expires 2026-12-30; renew it before then.
+  - Unchanged: c4546-gate-own-scope, c3006-gate-local-files, c2516-local-ci-refs,
+    c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on, claude-md-ci-row
+    (C4026), and the history read (C977, C2916).
+- **Uncommitted on purpose:** the protected-guard work waiting on your words.
+  - Changed: scripts/nmas-gate, scripts/nmas-local-ci, tests/test_nmas_gate.py,
+    tests/test_local_ci.py, and docs/TESTING.md's guard hunk.
+  - New: scripts/nmas-worktree.
+
+## The session of 2026-12-14 13:01 UTC to 2026-12-15 17:3x UTC
 
 - **Written late:** VS Code crashed at 05:52:58 UTC, so the 09:30 UTC handoff was missed. This
   section covers the session up to 17:3x UTC. The full one follows at 2026-12-16 09:30 UTC.
