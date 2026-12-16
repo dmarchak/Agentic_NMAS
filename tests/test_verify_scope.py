@@ -165,6 +165,31 @@ class TestTheReadBack:
                         "ipv6 access-list PBR-WEB6-OUT",
                         "permit ipv6 2001:DB8:20::/64 host 2001:4860:4860::8844", "exit"], sent
 
+    #: A router's saved config, read 2026-12-16 (C4551): a standard list's `deny` padded to
+    #: the width of `permit`, three spaces (its addresses replaced by documentation ones).
+    PADDED = ("ip access-list standard NAT-PRIVATE\n"
+              " 5 deny   192.0.2.0 0.0.0.255\n"
+              " 6 deny   198.51.100.0 0.0.0.255\n"
+              " 10 permit 192.0.2.128 0.0.0.127\n")
+
+    def test_a_padded_deny_is_held_sent_never_and_reads_back(self):
+        """C4551: the device prints `deny   …` and intent renders `deny …`; the entry is one,
+        so the program sends nothing, the read-back finds what a deploy sent, and the plan
+        leaves nothing behind. A new deny is still sent; a remark keeps its own spacing."""
+        from modules.nsot.deploy import acl_entry_form, merge_commands, merge_diff
+        intent = self.PADDED.replace("deny   ", "deny ")
+        assert intent != self.PADDED, "floor: the two differ only in the padding"
+        assert merge_commands(intent, self.PADDED) == []
+        assert merge_diff(intent, self.PADDED)["removal_warnings"] == []
+        sent = ["ip access-list standard NAT-PRIVATE", " 5 deny 192.0.2.0 0.0.0.255", "exit"]
+        assert V.read_back(sent, self.PADDED)["missing"] == []
+        more = intent.replace(" 6 deny", " 7 deny 203.0.113.0 0.0.0.255\n 6 deny")
+        assert [c.strip() for c in merge_commands(more, self.PADDED)] == [
+            "ip access-list standard NAT-PRIVATE", "7 deny 203.0.113.0 0.0.0.255", "exit"]
+        header = ("ip access-list standard NAT-PRIVATE",)
+        assert (acl_entry_form(header, " remark two  spaces")
+                != acl_entry_form(header, " remark two spaces"))
+
     def test_every_new_vty_line_reads_back_from_the_merged_config(self):
         rb = V.read_back(VTY, MERGED)
         assert rb == {"missing": [], "skipped": [], "checked": 4, "unread": []}

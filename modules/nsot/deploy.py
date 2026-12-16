@@ -1637,9 +1637,17 @@ def acl_entry_form(chain, line: str) -> str:
     C4429, 2026-12-01: a switch printed `permit ip <prefix> <wildcard> host <address>` for the
     sent `10 permit ...`, and a router printed `sequence 10 permit ipv6 ...` for the sent
     `permit ipv6 ...`; each verify failed and each Intent check said "differs"). An entry's
-    place in the list is the device's to number; the entry is what intent asks for."""
+    place in the list is the device's to number; the entry is what intent asks for.
+
+    A permit, deny or evaluate entry compares by its words, not its spacing (C4551): a router
+    prints a standard list's `deny` padded to the width of `permit` (`5 deny   <prefix>
+    <wildcard>`, read from a router's saved config, 2026-12-16), where intent renders one
+    space, and the CLI reads both as one entry. A remark's text is kept as typed."""
     if chain and _ACL_HEADER.match(str(chain[0])):
-        return _ACL_NUMBER.sub("", line.strip(), count=1)
+        entry = _ACL_NUMBER.sub("", line.strip(), count=1)
+        if entry.split()[:1] == ["remark"]:
+            return entry
+        return " ".join(entry.split())
     return line
 
 
