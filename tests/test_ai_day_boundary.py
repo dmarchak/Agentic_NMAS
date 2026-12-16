@@ -9,8 +9,8 @@ default).
 - The AI card states the boundary beside the cap, saves a zone and refuses a name the zone
   database lacks, and says "resets" with the same instant the counter uses; an AI control's
   day-cap reason says it too.
-- In Firefox, its zone America/Denver: "resets 18:00 MDT (00:00 UTC)" on 26 Oct, "17:00 MST
-  (00:00 UTC)" on 1 Nov.
+- In Firefox, its zone America/Denver: "resets 18:00 MDT" on 26 Oct, "17:00 MST" on 1 Nov,
+  each with its UTC (00:00) on the hover.
 """
 import datetime
 import json

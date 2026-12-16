@@ -137,8 +137,8 @@ such as America/Denver, its daylight-saving changes followed. The field is a tim
 the same one the Time zone card draws: it offers your own time zone first, then UTC, then every
 zone this host knows, chosen from the list or typed to narrow it; beside it is the instant the
 day next begins, in your time zone. **Spent today** says when the
-count starts again, "resets 18:00 MDT (00:00 UTC)": your own time first, from your browser,
-and UTC's beside it. It is the same instant the gateway counts by. The card's **Test**
+count starts again, "resets 17:00 MST": in your time zone, with its UTC and the zone the day
+begins in on hover. It is the same instant the gateway counts by. The card's **Test**
 is one small, real call: the model is given a word Mercury chose and must give it back, so a
 passing Test means the allowance, the key, the mask, the caps, the model and the record all
 held. Then it sends each answer format AI troubleshooting asks for (its two passes), once

@@ -6,7 +6,7 @@ Needs attention. This module says the same thing where people look: the device p
 Devices and Topology draw ONE amber state, linked to the operation, for
 
 - a device an operation holds (`device_ops`): "Reloading · by <person> · step 4 of 6 (wait) ·
-  back by ~01:12 UTC", its words the operation's (`STATE_WORDS`), its steps its card's stepper
+  back by ~<instant>", its words the operation's (`STATE_WORDS`), its steps its card's stepper
   (`device_actions.job_steps`), "back by" its planned window's end when it declared one;
 - a device inside a planned-restart window with no hold (a window a person or the lab's
   redeploy declared), while it is not answering: "Restarting as planned · by <person> · back
@@ -17,7 +17,8 @@ Devices and Topology draw ONE amber state, linked to the operation, for
   drawn as answering, never as an expectation that did not happen;
 
 and red once a device is still not answering past that time, naming the operation it outlasted:
-"Not reachable · overdue after edge1's reload (back by 01:31 UTC)".
+"Not reachable · overdue after edge1's reload (back by <instant>)", each instant written as
+ISO UTC for the screen to draw in the viewer's zone (`_clock`).
 
 The same function the sources consult decides it (`restarts.window_end`, `SETTLE_SECONDS`, the
 window's own and expected devices), never a second list. A READ: holds, windows and their ends

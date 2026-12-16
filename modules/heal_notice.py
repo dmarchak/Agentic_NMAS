@@ -33,7 +33,7 @@ runs one.
 **Cleared by itself, never told** (C2825, H11 W5): a diagnosis that reads the symptom gone
 (`auto_diagnose.symptom_gone`) is waited out to the flap window since the incident's last
 trigger (`_cleared`); still standing, quiet and read gone from its stores, the incident ends
-"cleared by itself at HH:MM UTC, nothing to do" (C2813's wording: "at" for a time Mercury
+"cleared by itself at <instant>, nothing to do" (C2813's wording: "at" for a time Mercury
 measured, "by" only for an estimate or a deadline), with no analysis and no message. And an
 incident whose newest decision is nothing to heal by the time it would be told is not told
 (`_withheld`). A can't-fix is told once per incident (``asked``): one standing and judged again

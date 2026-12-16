@@ -44,7 +44,7 @@ incident every 30 seconds, and at once when a trigger arrives. One pass, per net
 8. `standing`: each incident standing on a symptom is judged again, no device read:
    - **First, a verified fix.** One whose fix a person approved under AI troubleshooting, run
      in this incident, that passed its own check on the device ends Fixed: "fixed: the plan's
-     run … verified on <device> at HH:MM UTC …: the incident closes on its fix's own device
+     run … verified on <device> at <time> …: the incident closes on its fix's own device
      check, not on its alerts clearing". An approved plan's run ends it at once when the run
      ends, and this pass ends any it missed. Only a run this incident's own troubleshooting
      started counts (a run on the same device that names no incident may have fixed another
@@ -63,7 +63,7 @@ incident every 30 seconds, and at once when a trigger arrives. One pass, per net
      port that did not fire on that port's own log line): it stands on those,
      and the incident ends once they are gone.
    - **Otherwise its symptoms** are read again from the readers' stored values: every one gone
-     ends it at once, "cleared by itself at HH:MM UTC, nothing to do", and its item leaves
+     ends it at once, "cleared by itself at <time>, nothing to do", and its item leaves
      Needs attention; a symptom present, stale or not read leaves it standing. A port problem
      is judged on its device read: not err-disabled closes it, "No problem found". An incident
      standing on a heal that did not heal is never closed so: its symptom read gone asks for
@@ -189,7 +189,7 @@ one incident however long it takes a person to deal with it:
   nothing to heal; a drift check that read the device at its saved config after the decision (the
   check names each device it read clean, and only a read counts, never a device missing from
   the list); for a can't-fix at its saved config on a symptom, the symptom read gone, by the detect
-  pass or by Mercury's own diagnosis before its notice ("cleared by itself at HH:MM UTC,
+  pass or by Mercury's own diagnosis before its notice ("cleared by itself at <time>,
   nothing to do"); or a verified fix ([Detect](#detect), step 8). A can't-fix whose saved config
   departs from its intent (or whose intent state is unknown) is not ended by a read at that
   saved config, nor by its symptom read gone, and an incident standing on a
@@ -374,7 +374,7 @@ stops no fix:
 
 - **Recurrence**: the same problem (the same device, object, condition and cause) opened 3
   times or more within 24 hours. One warning on Needs attention, "<device>: <what> <condition>
-  by <cause> happened N times since HH:MM UTC", saying fixes continue; its action opens its
+  by <cause> happened N times since <time>", saying fixes continue; its action opens its
   newest incident to find what keeps causing it.
 - **Fight**: the same fix (the same operation on the same device and object) verified, then the
   same problem back within 10 minutes, 3 times or more within the 24 hours. One warning on Needs

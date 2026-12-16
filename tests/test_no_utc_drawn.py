@@ -31,10 +31,12 @@ from tests.utc_drawn import scan
 #: done here. ONLY SHRINKS: a template fixed leaves the list (`test_each_known_gap_is_still_one`
 #: says when), and a new one is never added to get a change through.
 KNOWN_GAPS = {
-    # The manual quotes screens' words, and the screens it quotes that the walk does not reach
-    # still write UTC words (C3290's remainder): its examples change with them.
-    "v2/help.html": "C3290: the manual quotes screens whose words are still in UTC",
-    "v2/_help_panel.html": "C3290: the manual quotes screens whose words are still in UTC",
+    # The manual quotes UTC where the words are UTC on purpose (C3290's remainder, re-read
+    # 2026-12-16): the AI provider's own refusal, a workflow cron's zone, Ask in words' note
+    # giving its span in UTC beside the local one, and the forms the Logs and Show commands
+    # fields accept. A screen that now draws its instant in the viewer's zone is quoted so.
+    "v2/help.html": "C3290: the manual quotes words that are UTC on purpose",
+    "v2/_help_panel.html": "C3290: the manual quotes words that are UTC on purpose",
 }
 
 
