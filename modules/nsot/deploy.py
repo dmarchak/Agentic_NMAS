@@ -548,9 +548,15 @@ def merge_diff(intended_config: str, running_config: str) -> dict:
     intended = _section_chains(intended_config)
     running_keys = {(tuple(chain), line) for line, chain in
                     _section_chains(running_config)}
+    # An access list's entry the device holds under its own number is held (C4549): the
+    # program compares it as `classify_diff` does (`acl_entry_form`), so an entry intent sends
+    # as `10 permit …` and the device prints bare (or `sequence 10 permit …` for a bare one) is
+    # not sent again on every deploy.
+    running_forms = {(chain, acl_entry_form(chain, line)) for chain, line in running_keys}
     to_add_keyed = [(tuple(chain), line) for line, chain in intended
                     if line.strip() not in _NOT_A_COMMAND
                     and (tuple(chain), line) not in running_keys
+                    and (tuple(chain), acl_entry_form(tuple(chain), line)) not in running_forms
                     and (tuple(chain), line) not in held_defaults]
     to_add = [line for _chain, line in to_add_keyed]
 

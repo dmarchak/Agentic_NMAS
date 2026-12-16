@@ -139,6 +139,32 @@ class TestTheReadBack:
         assert (roundtrip._sections(intent, entries_unnumbered=True)
                 == roundtrip._sections(running, entries_unnumbered=True))
 
+    def test_the_program_sends_no_entry_the_device_holds_numbered_otherwise(self):
+        """C4549: C4429's rule reached the plan's preview (`classify_diff`) but not its program:
+        `merge_commands` sent `10 permit …` and `permit ipv6 …` again on every deploy (read on
+        the NMAS host, 2026-12-16: six of twelve devices). A new entry is still sent."""
+        from modules.nsot.deploy import merge_commands
+        running = ("ip access-list extended PBR-WEB-OUT\n"
+                   " permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                   "ipv6 access-list PBR-WEB6-OUT\n"
+                   " sequence 10 permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n")
+        intent = ("ip access-list extended PBR-WEB-OUT\n"
+                  " 10 permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                  "ipv6 access-list PBR-WEB6-OUT\n"
+                  " permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n")
+        assert merge_commands(intent, running) == []
+        more = intent.replace(" 10 permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n",
+                              " 10 permit ip 10.10.10.0 0.0.0.255 host 8.8.8.8\n"
+                              " 20 permit ip 10.10.20.0 0.0.0.255 host 8.8.4.4\n").replace(
+            " permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n",
+            " permit ipv6 2001:DB8:10::/64 host 2001:4860:4860::8888\n"
+            " permit ipv6 2001:DB8:20::/64 host 2001:4860:4860::8844\n")
+        sent = [c.strip() for c in merge_commands(more, running)]
+        assert sent == ["ip access-list extended PBR-WEB-OUT",
+                        "20 permit ip 10.10.20.0 0.0.0.255 host 8.8.4.4", "exit",
+                        "ipv6 access-list PBR-WEB6-OUT",
+                        "permit ipv6 2001:DB8:20::/64 host 2001:4860:4860::8844", "exit"], sent
+
     def test_every_new_vty_line_reads_back_from_the_merged_config(self):
         rb = V.read_back(VTY, MERGED)
         assert rb == {"missing": [], "skipped": [], "checked": 4, "unread": []}
