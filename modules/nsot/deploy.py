@@ -597,7 +597,7 @@ def config_line_count(commands) -> int:
                if s and s not in NOT_A_LINE and not s.startswith("exit-"))
 
 
-def residue_in_context(residue: list, running_config: str) -> list:
+def residue_in_context(residue: list, running_config: str, keyed: list = None) -> list:
     """Residue lines WITH the section each lives in, as config reads.
 
     ``classify_diff`` reports residue as leaf lines, so a stanza the device
@@ -608,6 +608,10 @@ def residue_in_context(residue: list, running_config: str) -> list:
     ancestor chain from the running config, once per contiguous group, the
     way `merge_commands` gives an added line its headers. Nothing here is
     sent; it is what a person reads.
+
+    *keyed* (`classify_diff`'s ``residue_keyed``, C4550): each residue line with its own
+    headers, so a line is placed only where it is left, never under another section holding the
+    same text (intent dropping Gi2's `ip ospf cost 20` and keeping Gi3's named both).
     """
     wanted = {r.rstrip() for r in residue or []}
     if not wanted:
@@ -615,9 +619,12 @@ def residue_in_context(residue: list, running_config: str) -> list:
     from modules.nsot import ifnames
 
     wanted_canonical = {ifnames.canonicalise_line(r) for r in wanted} | wanted
+    at = None if keyed is None else {(tuple(chain), line) for chain, line in keyed}
     out, open_chain = [], []
     for line, ancestors in _section_chains(running_config or ""):
         if line not in wanted_canonical:
+            continue
+        if at is not None and (tuple(ancestors), line) not in at:
             continue
         for depth, header in enumerate(ancestors):
             if len(open_chain) > depth and open_chain[depth] == header:

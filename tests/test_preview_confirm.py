@@ -311,6 +311,52 @@ class TestResidueIsDrawnInItsSection:
 
         assert residue_in_context([" no such line"], "hostname x\n") == [" no such line"]
 
+    def test_a_line_left_on_one_interface_is_placed_there_alone(self):
+        """C4550: r3 holds ` no mop enabled` on four interfaces; intent dropping it from
+        Gi3 leaves it there only, and the preview names Gi3, not all four. Text alone
+        placed it under every interface holding the same line."""
+        from modules.nsot.deploy import merge_diff, residue_in_context
+
+        running = open(self.R3, encoding="utf-8").read()
+        held = [l for l in running.splitlines() if l == " no mop enabled"]
+        assert len(held) >= 4, "floor: the line is on several interfaces"
+        out, section = [], None
+        for l in running.splitlines():
+            section = l if not l.startswith(" ") else section
+            if section == "interface GigabitEthernet3" and l == " no mop enabled":
+                continue
+            out.append(l)
+        m = merge_diff("\n".join(out) + "\n", running)
+        got = residue_in_context(m["removal_warnings"], running, keyed=m["residue_keyed"])
+        assert got == ["interface GigabitEthernet3", " no mop enabled"]
+
+    def test_the_deploy_plan_places_it_there_alone(self, monkeypatch):
+        """C4550 through THE deploy plan (`tests/deploy_core.py`), so the route passes the
+        planner's keyed residue, not the text alone."""
+        import routes.deploy as rd
+        from modules.nsot.render_artifact import build_artifact
+        from tests import deploy_core
+
+        running = open(self.R3, encoding="utf-8").read()
+        out, section = [], None
+        for l in running.splitlines():
+            section = l if not l.startswith(" ") else section
+            if section == "interface GigabitEthernet3" and l == " no mop enabled":
+                continue
+            out.append(l)
+        intent = "\n".join(out) + "\n"
+
+        def _fake(list_name, hostname, cache=None):
+            artifact = build_artifact(hostname, running, "cisco_xe", template_approved=True)
+            return (artifact, running, {"hostname": hostname, "ip": "203.0.113.24"}), ""
+
+        monkeypatch.setattr(rd, "_artifact_for", _fake)
+        monkeypatch.setattr("modules.nsot.deploy.prepare_device", lambda a: {"config": intent})
+        monkeypatch.setattr(rd, "_attribute_additions", lambda *a, **k: {})
+        entry = deploy_core.plan({"devices": ["r3"]})["devices"][0]
+        assert entry["removal_warnings"] == [" no mop enabled"], entry.get("removal_warnings")
+        assert entry["residue_in_context"] == ["interface GigabitEthernet3", " no mop enabled"]
+
     def test_the_real_plan_draws_the_interface_with_its_line(self, monkeypatch):
         """THE plan's residue on v2's Deploy… card (today's renderer until P7-27): each line
         with its section, under merge-only."""

@@ -656,7 +656,7 @@ def plan_devices(list_name: str, hostnames: list, *, authorise: dict = None,
             # The same residue as a person reads it: each line under its
             # section, since a leaf alone names no interface.
             entry["residue_in_context"] = residue_in_context(
-                diff["removal_warnings"], captured)
+                diff["removal_warnings"], captured, keyed=diff["residue_keyed"])
             entry["unchanged_count"] = diff["unchanged_count"]
             # Lines left on the device that a shared setting key hides from the
             # residue (C201): named, never offered for removal.

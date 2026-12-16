@@ -586,7 +586,8 @@ def restore_plan(list_name: str, ref: str, devices_asked, *, un_onboard=None,
                 # Each residue line under its section (C73, which the deploy
                 # preview had and this path had too).
                 "residue_in_context": residue_in_context(diff["residue"],
-                                                         target.captured),
+                                                         target.captured,
+                                                         keyed=diff["residue_keyed"]),
                 # Blocks a re-apply cannot send at all — certificate chains,
                 # licence UDI, banners. Correct to exclude, and the operator
                 # has to know: a drifted banner on s3 is NOT re-applied by
