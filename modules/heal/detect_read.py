@@ -409,7 +409,7 @@ def _after_store() -> bool:
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
     what=("self-healing's detection: the configuration-change and link lines of every device "
-          "since the last read, for the heal triggers and the flap record (C3330)"),
+          "since the last read, for the heal triggers and the flap record"),
     endpoints=("Loki: GET /loki/api/v1/query_range (every device in one query, only the "
                "configuration-change and link lines, oldest first, from where the last read "
                "ended, at most 15 minutes and 500 lines a query, at most 4 queries a read)",),

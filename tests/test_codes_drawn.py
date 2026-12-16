@@ -15,9 +15,12 @@ Measured 2026-11-24 before the fix: 17 distinct codes in 11 templates' words, an
 67 passages on the 2 help routes the walk reaches (C4234's row).
 """
 
+from types import SimpleNamespace
+
 from flask import Flask
 
 from tests import v2_context as V2
+from tests.test_settings_words_name_no_codes import CODE
 
 
 def test_the_walk_reads_its_responses_and_the_scan_finds_a_planted_code():
@@ -50,3 +53,35 @@ def test_no_screen_names_a_register_row_or_a_plan_section():
     assert found == [], (
         f"{len(found)} place(s) show a person a register or plan code. Say what the code stands "
         "for in words, or leave it to the record and the source:\n" + "\n".join(found))
+
+
+def _described_codes(readers) -> list:
+    """Each register or plan code (`CODE`) in a reader's description or its interval's basis."""
+    return sorted(f"{r.name} {field}: {m.group(0)}" for r in readers
+                  for field in ("what", "interval_basis")
+                  for m in CODE.finditer(str(getattr(r, field, "") or "")))
+
+
+def test_no_reader_or_job_health_check_names_a_register_row():
+    """C4234's walk on the host: a reader's description is its job-health row's `what`, which
+    Needs attention draws as a stale or failing reader's heading, and its interval's basis is
+    said beside it; neither names a register row (heal-detect's "(C3330)" did, which the v2
+    walk never draws on its fixtures; reachability's "C92's 106 h measurement", a two-digit
+    code `CODE` reads only in brackets, was said in words by hand). The same for job health's
+    declared checks."""
+    from modules import job_health, reader_job
+
+    readers = list(reader_job.readers())
+    # 38 readers on the host's release, 2026-12-16: a population that stopped being read
+    # would fall below this.
+    assert len(readers) >= 30, len(readers)
+    planted = SimpleNamespace(name="planted", what="a read (C3330)",
+                              interval_basis="from C1092's measurement")
+    assert _described_codes([planted]) == ["planted interval_basis: C1092",
+                                           "planted what: (C3330)"], _described_codes([planted])
+    found = _described_codes(readers) + sorted(
+        f"job {j['unit']} what: {m.group(0)}" for j in job_health.JOBS
+        for m in CODE.finditer(str(j.get("what") or "")))
+    assert found == [], (
+        f"{len(found)} reader or job-health description(s) name a register or plan code; say "
+        "what it stands for in words, or leave it to the source:\n" + "\n".join(found))

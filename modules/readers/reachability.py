@@ -370,7 +370,8 @@ READER = reader_job.register(reader_job.Reader(
     endpoints=("ICMP, then TCP 22, to each device's management address",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the dot's own 5 s cycle, kept; a state change is judged over "
-                    "consecutive probes (threshold from C92's 106 h measurement)"),
+                    "consecutive probes (the threshold from a 106 h measurement of the "
+                    "probes)"),
     read=read,
     invalidates=("reachability",),
     remedy="Read the error above: it names what the probe cycle could not do",
