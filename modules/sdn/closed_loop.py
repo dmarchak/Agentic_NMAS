@@ -19,8 +19,8 @@ apply. The actions:
 - ``rate_limit_source`` (risk low): one meter with a single drop band (kbps or pktps, with a
   burst), then, for every host the controller's topology lists other than the source (the
   evidence's targets first), a flow matching the pair whose actions are the meter and the port
-  toward that host (`_topology_ports`: its attachment, else the first link toward its switch),
-  so the one meter caps the source's total; the switch's live IP flows give the ports only
+  toward that host (`_topology_ports`: its attachment, else the first link toward its switch,
+  never a host on a switch the controller no longer has connected), so the one meter caps the source's total; the switch's live IP flows give the ports only
   when the topology cannot be read or places no host; what is not metered is said
   (`rate_limit_gap`); the meter is removed by Mercury once its flows expire
   (`flow_ops.expire_meters`);
@@ -1838,13 +1838,18 @@ def _topology_ports(drv, dpid: int, source: str, hosts: dict = None) -> dict:
     controller lists but *source*, by each IPv4 address it lists, out of its own port when it
     hangs on *dpid*, else out of the first link of the shortest path of links toward its
     switch; a host with no IPv4 address, one listed on an inter-switch link port, or one no
-    link reaches is named in *unplaced*. ``ok`` False, with the read's error, when the
-    topology cannot be read. *hosts* is this build's own read of them, else read here."""
+    link reaches is named in *unplaced*, and so is one on a switch the controller no longer
+    has connected (C2026: Ryu keeps a host until it restarts, so after a switch leaves it still
+    lists its hosts; Topology draws none of them, `topology.placed`, and a meter never sends
+    traffic toward one). ``ok`` False, with the read's error, when the topology cannot be
+    read. *hosts* is this build's own read of them, else read here."""
     hosts, links = (drv.hosts() if hosts is None else hosts), drv.links()
-    for got in (hosts, links):
+    switches = drv.switches()
+    for got in (hosts, links, switches):
         if not got.get("ok"):
             return {"ok": False, "ports": {}, "unplaced": [],
                     "error": got.get("error") or "the controller's topology could not be read"}
+    connected = {int(s["dpid"]) for s in switches.get("switches") or []}
     adj, link_ports = {}, set()
     for link in links["links"]:
         s, d = link["src"], link["dst"]
@@ -1864,6 +1869,9 @@ def _topology_ports(drv, dpid: int, source: str, hosts: dict = None) -> dict:
             continue
         if not v4:
             unplaced.append(f"{host.get('mac')} (no IPv4 address listed)")
+        elif int(at["dpid"]) not in connected:
+            unplaced.append(f"{', '.join(v4)} (on {at['dpid_hex']}, which the controller no "
+                            "longer has connected)")
         elif (at["dpid"], at["port_no"]) in link_ports:
             unplaced.append(f"{', '.join(v4)} (listed on an inter-switch link port)")
         elif at["dpid"] == dpid or first.get(at["dpid"]) is not None:

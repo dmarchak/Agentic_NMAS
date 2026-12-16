@@ -76,12 +76,14 @@ def captured_topology() -> dict:
             if e["path"].startswith("/v1.0/topology/")}
 
 
-def l2_only_switch(topology):
+def l2_only_switch(topology, dpids=(1, 2)):
     """s1 as the walk found it at its preview (the operator, 2026-10-27): the scan's L4 flows
     expired, only the controller's standing flows left (the Lab 8 run's L2-only capture: LLDP,
-    the match-all, the L2 pairs); its controller's topology *topology*, or none (Ryu's 404)."""
+    the match-all, the L2 pairs); its controller's topology *topology*, or none (Ryu's 404).
+    *dpids*: the switches connected (`/stats/switches`), both of the capture's by default, as
+    when it was taken."""
     l2 = lab8("l2_only_s1.json")
-    fake = FakeRyu(BASE, flows={1: flows_of(l2, 1)}, features=features_of(l2, 1), dpids=(1,),
+    fake = FakeRyu(BASE, flows={1: flows_of(l2, 1)}, features=features_of(l2, 1), dpids=dpids,
                    topology=topology)
     fake.driver = lambda net, name: C.driver_for(net, name, session=fake, sleep=lambda s: None)
     return fake, flows_of(l2, 1)
@@ -126,6 +128,25 @@ def test_a_scan_s_rate_limit_takes_every_host_s_port_from_the_topology_with_only
                                 actor="op@example.com", actor_verified="access",
                                 driver=fake.driver, sleep=lambda s: None, counter_interval=0)
     assert done["outcome"] == "verified", done["error"]
+
+
+@pytest.mark.usefixtures("lab")
+def test_a_host_on_a_switch_no_longer_connected_is_named_and_never_metered():
+    """C2026: Ryu keeps a host until it restarts, so after a switch leaves it still lists that
+    switch's hosts. The capture with s2 gone from the connected switches, its link to s1 still
+    listed (whether Ryu drops it is read, not measured): h3 and h4 are named as on a switch no
+    longer connected and never metered toward it; h2, on s1, is."""
+    (d,) = D.scan(collect(lab8("scan_s1.json")), VALUES)["detections"]
+    fake, _table = l2_only_switch(captured_topology(), dpids=(1,))
+    preview = CL.respond_to_threat("Default", d, "rate_limit_source", driver=fake.driver)
+    assert preview["ok"], preview["error"]
+    _meter, *metered = preview["plan"]["steps"]
+    assert [json.loads(s["request"]["body"])["match"]["ipv4_dst"] for s in metered] == [
+        "192.0.2.2"]
+    gone = sorted(w for w in preview["params"]["not_metered"] if "no longer" in w)
+    assert gone == [f"192.0.2.{n} (on 0000000000000002, which the controller no longer has "
+                    "connected)" for n in (3, 4)]
+    assert fake.writes == []
 
 
 @pytest.mark.usefixtures("lab")
