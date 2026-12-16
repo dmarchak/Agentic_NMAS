@@ -38,6 +38,11 @@ class TestCreate:
     def test_the_scope_bar_offers_it(self, networks):
         html = networks["client"].get("/v2/settings/network/Branch").get_data(as_text=True)
         assert 'hx-get="/v2/settings/networks/new"' in html and "New network…" in html
+        # Pressed (C2364): it opens the form whose preview the next test posts.
+        r = networks["client"].get("/v2/settings/networks/new")
+        form = r.get_data(as_text=True)
+        assert r.status_code == 200 and "/v2/settings/networks/new/preview" in form, form
+        assert 'name="name"' in form
 
     def test_preview_then_create(self, networks):
         _r, pv = _post(networks, "/v2/settings/networks/new/preview", {"name": "Site East"})

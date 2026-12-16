@@ -53,6 +53,10 @@ class TestThePicker:
             _r, html = _get(networks, path)
             assert _shown(html) == "Default", path
             assert f'hx-get="/v2/network/picker?next={path}&amp;shown=Default"' in html, path
+            # Pressed (C2364): the picker opens, its choices returning to this page.
+            r, opened = _get(networks, f"/v2/network/picker?next={path}&shown=Default")
+            assert r.status_code == 200 and 'class="net-pick-items"' in opened, path
+            assert f"next={path}" in opened.replace("&amp;", "&"), path
 
     def test_it_lists_every_network_with_its_mode(self, networks, as_person):
         _r, html = _get(networks, "/v2/network/picker?next=/v2/devices")
@@ -83,6 +87,10 @@ class TestTheOpenedListHearsIt:
             assert 'hx-get="/v2/network/picker/items?next=/v2/devices&amp;shown=Default"' in ul, path
             assert 'hx-include="previous .net-pick-search"' in ul, path
             assert 'hx-disinherit="*"' in ul, "each row's choose keeps its own swap"
+        # Its re-read pressed (C2364): the list draws again, listening the same way.
+        r, again = _get(networks, "/v2/network/picker/items?next=/v2/devices&shown=Default")
+        assert r.status_code == 200 and 'id="net-pick-items"' in again
+        assert 'hx-trigger="nmas:lists from:body, nmas:active_list from:body"' in again
 
     def test_a_choice_announces_active_list_and_the_list_read_again_marks_it(self, networks,
                                                                           as_person):

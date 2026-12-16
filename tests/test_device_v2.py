@@ -298,6 +298,11 @@ class TestThePage:
         text = _text(html)
         assert "r3" in text and "Reachable" in text and "10.255.1.13" in text
         assert 'hx-get="/v2/device/r3/overview?list=Lab"' in html and 'hx-get="/v2/device/r3/monitoring?list=Lab"' in html
+        # Both tabs pressed (C2364): each answers with its own view.
+        r, tab = _get(lab, "/v2/device/r3/overview?list=Lab")
+        assert r.status_code == 200 and 'id="overview"' in tab and 'id="monitoring"' not in tab
+        r, tab = _get(lab, "/v2/device/r3/monitoring?list=Lab")
+        assert r.status_code == 200 and 'id="monitoring"' in tab and 'id="overview"' not in tab
         assert text.count("Not in the spike") == 0          # a title, not text
         # Overview, Intent, History, Logs, NetBox and Neighbours (step 4,
         # 2026-10-01) and Monitoring are built, and Ask the device (C547, 2026-10-08): no

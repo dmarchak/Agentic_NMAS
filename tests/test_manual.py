@@ -293,6 +293,11 @@ class TestTheRoutes:
         assert 'href="/v2/help/update"' in link and 'hx-get="/v2/help/update/panel"' in link
         assert 'hx-target="#help-panel-body"' in link and 'x-on:click="openHelp"' in link
         assert 'id="help-panel-body"' in html
+        # The panel's request pressed (C2364): it answers with the page's words for the panel.
+        r = _client().get("/v2/help/update/panel")
+        panel = r.get_data(as_text=True)
+        assert r.status_code == 200 and 'href="/v2/help/update">Open in the manual' in panel
+        assert "<html" not in panel, "the panel's part, never the whole page"
 
     def test_the_sidebar_help_opens_the_manual(self):
         html = _client().get("/v2/").get_data(as_text=True)
@@ -429,6 +434,10 @@ class TestEveryActionHasItsLink:
         assert worded, links
         assert 'hx-get="/v2/help/onboard/panel"' in worded[0]
         assert 'x-on:click="openHelp"' in worded[0]
+        # Pressed (C2364): the panel answers with the onboarding page's part.
+        r = _client().get("/v2/help/onboard/panel")
+        panel = r.get_data(as_text=True)
+        assert r.status_code == 200 and 'href="/v2/help/onboard">Open in the manual' in panel
 
 
 # Today's onboarding wizard and pending banner, whose "How does this work?" links the class

@@ -396,6 +396,16 @@ class TestTheChoices:
             assert f'hx-get="{get}"' in a.group(0) and f'href="{href}"' in a.group(0), a.group(0)
             assert label in a.group(0)
             assert f'data-manual="{op}"' in a.group(1)
+            # Pressed (C2364): each choice opens its own card in place; Remove lines, with
+            # nothing r3 holds that intent lacks, says so in place of itself instead.
+            r = lab["client"].get(get.replace("&amp;", "&"))
+            body = r.get_data(as_text=True)
+            assert r.status_code == 200, op
+            if op == "removal":
+                assert 'id="device-op"' not in body and 'aria-disabled="true"' in body
+                assert "Nothing to remove: r3 holds no line its committed intent lacks" in body
+            else:
+                assert 'id="device-op"' in body, op
         # C503: "How does this work?" in words once in the card, the others the (i) alone.
         assert html.count("How does capture work?</span>") == 1
         # Three: C2336 added "Read it again" (Check drift now…) beside deploy and removal.
