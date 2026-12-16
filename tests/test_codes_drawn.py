@@ -79,9 +79,16 @@ def test_no_reader_or_job_health_check_names_a_register_row():
                               interval_basis="from C1092's measurement")
     assert _described_codes([planted]) == ["planted interval_basis: C1092",
                                            "planted what: (C3330)"], _described_codes([planted])
+    # A check's remedies are its Needs attention row's action: the label, and the reference
+    # `_attention.html` draws in brackets beside it (C4234, 2026-12-16: "C1791", "NSOT_PLAN
+    # P.7" and "docs/OPEN_FINDINGS.md C304" were drawn there).
+    said = [(j["unit"], "what", j.get("what")) for j in job_health.JOBS] + [
+        (j["unit"], f"{part} {field}", (j.get(part) or {}).get(field))
+        for j in job_health.JOBS for part in ("remedy", "finding_remedy")
+        for field in ("label", "reference")]
     found = _described_codes(readers) + sorted(
-        f"job {j['unit']} what: {m.group(0)}" for j in job_health.JOBS
-        for m in CODE.finditer(str(j.get("what") or "")))
+        f"job {unit} {where}: {m.group(0)}" for unit, where, words in said
+        for m in CODE.finditer(str(words or "")))
     assert found == [], (
         f"{len(found)} reader or job-health description(s) name a register or plan code; say "
         "what it stands for in words, or leave it to the source:\n" + "\n".join(found))

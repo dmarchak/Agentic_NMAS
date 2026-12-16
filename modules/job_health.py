@@ -43,21 +43,20 @@ def _iso(epoch: float) -> str:
 #: here is invisible -- adding it is part of installing it.
 JOBS = (
     {"unit": "nmas-netbox-backup", "max_age_minutes": 180,
-     "what": "NetBox dump + config, hourly (NSOT_PLAN P.2)"},
+     "what": "NetBox dump + config, hourly"},
     {"unit": "nmas-netbox-restore-test", "max_age_minutes": 50 * 60,
      # C144: the row says what it covers. A restore test beside encrypted
      # off-box copies reads as covering them, and it restores the PLAIN local
      # copy; the off-box copies are proven only by NETBOX_BACKUP 6g, by hand.
      "what": "NetBox restore of the plain LOCAL hourly copy into a scratch postgres, "
-             "daily (P.2); it does not read the encrypted off-box copies (NETBOX_BACKUP 6g)"},
+             "daily; it does not read the encrypted off-box copies, which are proven by hand"},
     {"unit": "nmas-heartbeat-check", "max_age_minutes": 180,
      "what": "each device's heartbeat window still fits its measured rate, hourly",
      # Both of its failures (a device with no rule, C151; a rate that moved)
      # are fixed by regenerating the rules (NSOT_PLAN P.1 step 5).
      "remedy": {"label": "Re-measure the heartbeat windows: each device's installed and new "
                          "window previewed, confirmed, then the one host step that installs them",
-                "href": "/v2/monitoring/heartbeat",
-                "reference": "NSOT_PLAN P.7"},
+                "href": "/v2/monitoring/heartbeat"},
      # C1791: a finding re-measuring answers (a band or rate moved, a provisional device now
      # measurable, a rule for a device no longer told) takes the remedy above; jitter, an
      # inseparable device and a quiet one are a spread or a silence re-measuring cannot fix.
@@ -66,14 +65,15 @@ JOBS = (
                                  "its heartbeats, and its rule still catches it dead in the "
                                  "time the finding names; find what loads the device, or "
                                  "re-measure once its gaps settle",
-                        "href": "/v2/monitoring/heartbeat", "reference": "C1791"}},
+                        "href": "/v2/monitoring/heartbeat"}},
     {"unit": "nmas-telemetry-check", "max_age_minutes": 180,
      "what": "every streaming device's telemetry alert rule is installed in Grafana, hourly",
      # A missing or extra rule is fixed by regenerating the file and installing
      # it (the C304 host step); the datasource is read from Grafana (C318).
      "remedy": {"label": "Regenerate the telemetry rules and install them: "
-                         "scripts/nmas-telemetry-rules, then the install in C304's host step",
-                "reference": "docs/OPEN_FINDINGS.md C304"}},
+                         "scripts/nmas-telemetry-rules on the host, then the host step that "
+                         "installs the heartbeat rules, which installs these too",
+                "reference": "docs/MANUAL_STEPS.md"}},
     {"unit": "nmas-startup-check", "max_age_minutes": 180,
      "what": "every device's startup config carries the credential Mercury holds, hourly"},
 )
@@ -1501,7 +1501,7 @@ def ztp_rows() -> list:
         return ztp.posture_rows()
     except Exception as exc:                       # noqa: BLE001
         return [{"unit": "ztp-posture", "state": "unknown", "max_age_minutes": 0,
-                 "what": "D4: a ZTP reservation gets no route or resolver",
+                 "what": "A ZTP reservation gets no route or resolver",
                  "detail": f"the check raised {type(exc).__name__}: {exc}"}]
 
 

@@ -208,7 +208,8 @@ class TestRefusalsAndTheCheck:
         assert "OnCalendar=hourly" in timer
         from modules import job_health as J
         job = next(j for j in J.JOBS if j["unit"] == "nmas-telemetry-check")
-        assert job["max_age_minutes"] == 180 and "C304" in job["remedy"]["reference"]
+        assert job["max_age_minutes"] == 180 and job["remedy"]["label"].endswith(
+            "then the host step that installs the heartbeat rules, which installs these too")
 
     def test_the_generated_file_is_never_committed(self):
         import subprocess
