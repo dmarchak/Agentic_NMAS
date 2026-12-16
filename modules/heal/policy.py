@@ -450,16 +450,23 @@ def _proposed(before: dict, proposed: dict, now: float) -> dict:
         if epoch is not None and epoch - now > MAX_AUTO_SECONDS:
             raise PolicyRefused(f"AUTO may be on for at most {MAX_AUTO_SECONDS // 86400} days"
                                 f"; {until} is {round((epoch - now) / 86400, 1)} days away")
-    for key, allowed, tier in ((KINDS_AUTO_KEY, TIER1_KINDS, "Tier 1"),
-                               (KINDS_PROPOSE_KEY, TIER2_KINDS, "Tier 2")):
+    # In words (C2820, the charter's "human-facing means human-readable"): the kinds by what
+    # they fix, never their keys; the tier's number after the words.
+    for key, allowed, way in ((KINDS_AUTO_KEY, TIER1_KINDS, "fixed by Mercury by itself"),
+                              (KINDS_PROPOSE_KEY, TIER2_KINDS, "proposed for a person to "
+                                                              "approve")):
         got = after.get(key)
         unbuilt = actions_not_built(got)
         if unbuilt:
-            raise PolicyRefused(f"{key} names {unbuilt}, so no policy may allow it")
+            raise PolicyRefused(f"{unbuilt}, so no policy may allow it")
         if not isinstance(got, list) or any(k not in allowed for k in got):
-            bad = got if not isinstance(got, list) else [k for k in got if k not in allowed]
-            raise PolicyRefused(f"{key} names {tier} kinds only ({', '.join(allowed)}), not "
-                                f"{bad!r}: a kind's tier is a ceiling in code")
+            bad = ([KIND_WORDS.get(k, str(k)) for k in got if k not in allowed]
+                   if isinstance(got, list) else [repr(got)])
+            tier = 1 if key == KINDS_AUTO_KEY else 2
+            raise PolicyRefused(f"only these kinds may be {way}: "
+                                f"{'; '.join(KIND_WORDS.get(k, k) for k in allowed)}; not "
+                                f"{'; '.join(bad)} (a kind's tier is a ceiling in code: "
+                                f"these are Tier {tier})")
     candidate = dict(DEFAULTS)
     candidate.update(after)
     ok, why = validate(candidate)

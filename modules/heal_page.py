@@ -41,8 +41,8 @@ KIND_LABELS = {
                      "(Auto only on a network marked lab; an action)",
     # The proposal H22 built (19.4): a change to intent, a person's; its Approve is refused on
     # a platform where its rollback (the `interface.dampening` removal) is not measured.
-    "dampening_proposal": "Dampening: a port still flapping after its one bounce gains "
-                          "`dampening` in intent (a person approves; a change to intent)",
+    "dampening_proposal": "Dampening: a port still flapping after its one bounce gains a "
+                          "dampening line in intent (a person approves; a change to intent)",
 }
 #: The kinds that are never settings, drawn fixed with why (section 5): C2839's security kinds
 #: (Tier 2, always proposed), and Tiers 3 and 4.

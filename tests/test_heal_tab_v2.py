@@ -132,6 +132,9 @@ def test_no_tier_number_stands_in_for_words_on_the_tab(networks):
             assert len(said) == 1 and said[0] in visible(row), row
         security = [r for r in rows if "A security control removed" in r]
         assert len(security) == 1 and TIER_WORDS[2] in security[0], security
+        # C2820's item 31: no backtick around a configuration word in a row a person reads.
+        assert "gains a dampening line in intent" in visible(fix)
+        assert "`" not in visible(fix), visible(fix)
     assert "Allow a kind in Auto only after its lab scenario has passed: one more kind at a " \
            "time." in text
     # Pressed: the session clear allowed in Auto; the store holds it, and its row, drawn again,

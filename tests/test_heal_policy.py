@@ -186,13 +186,23 @@ def test_a_confirm_needs_a_verified_person_and_a_reason(networks, who, reason, w
 
 
 @pytest.mark.parametrize("proposed,words", [
-    ({"heal_kinds_auto": ["process_reset"]}, "heal_kinds_auto names Tier 1 kinds only"),
-    ({"heal_kinds_propose": ["missing_line"]}, "heal_kinds_propose names Tier 2 kinds only"),
+    # In words (C2820): the kinds by what they fix, never their keys.
+    ({"heal_kinds_auto": ["process_reset"]},
+     "only these kinds may be fixed by Mercury by itself: a missing line; "),
+    ({"heal_kinds_auto": ["process_reset"]},
+     "; not a fix that takes effect only through a process reset (a kind's tier is a ceiling "
+     "in code: these are Tier 1)"),
+    ({"heal_kinds_propose": ["missing_line"]},
+     "only these kinds may be proposed for a person to approve: a fix that takes effect only "
+     "through a process reset; "),
+    ({"heal_kinds_propose": ["missing_line"]}, "; not a missing line (a kind's tier is a "
+                                               "ceiling in code: these are Tier 2)"),
     ({"heal_mode": "on"}, "the mode is off, dry_run, auto, not 'on'"),
     ({"heal_grace_seconds": 5}, "not a heal policy: heal_grace_seconds"),
     ({"heal_max_removed_units": 2}, "not a heal policy: heal_max_removed_units"),
     ({"network_stage": "lab"}, "network_stage is not part of a heal policy"),
-], ids=["tier-2-auto", "tier-1-proposed", "unknown-mode", "grace-too-short",
+], ids=["tier-2-auto", "tier-2-auto-named", "tier-1-proposed", "tier-1-proposed-named",
+        "unknown-mode", "grace-too-short",
         "two-removals", "not-a-policy-key"])
 def test_a_value_outside_the_policy_is_refused_naming_it(networks, proposed, words):
     with pytest.raises(H.PolicyRefused) as exc:
