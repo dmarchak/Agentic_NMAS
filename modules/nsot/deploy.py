@@ -918,6 +918,12 @@ def _command_keys(leaf) -> tuple:
         # held one, and its rollback re-sent the held one instead of removing it. A rollback
         # reads VLANs by number (`rollback_commands`), never by this key alone.
         return " ".join(words), " ".join(words)
+    if _line_timeout(leaf.chain, words):
+        # The value is every word after the command (C4548): keyed by all but the last,
+        # `exec-timeout 15 0` and a held `exec-timeout 0 0` were two settings, so the plan named
+        # the held one left on the device, and Mode B could offer to remove a line the deploy
+        # replaces.
+        return words[0], words[0]
     if _directional(leaf.chain, words):
         # The list's name is the value and the direction the setting (C4516): keyed by every
         # word but the direction, `ip access-group B in` and a held `ip access-group A in`
@@ -935,6 +941,20 @@ def _command_keys(leaf) -> tuple:
 #: `setup_added`). The setting is the command and its direction; the list's name is its
 #: value.
 DIRECTIONAL_SETTINGS = (("ip", "access-group"), ("ipv6", "traffic-filter"))
+
+#: A terminal line's settings whose value is several words, each MEASURED to be replaced by a
+#: second value (C4548): the measured members of `removal.LINE_ONE_SETTING`. `exec-timeout`:
+#: merge-only deploys on 2026-10-22 sent `exec-timeout 15 0` under `line con 0` to two IOS-XE
+#: routers whose saved configs held `exec-timeout 0 0`; verify passed and the saved configs
+#: after held the new value alone (the deploy receipts and the goldens on either side). The
+#: setting is the command under its `line` header; its words are its value.
+LINE_TIMEOUTS = ("exec-timeout",)
+
+
+def _line_timeout(chain: tuple, words: list) -> bool:
+    """Whether *words* (a positive line's) set one of `LINE_TIMEOUTS` under a `line` header."""
+    return (len(words) > 1 and words[0] in LINE_TIMEOUTS and bool(chain)
+            and str(chain[-1]).strip().split()[:1] == ["line"])
 
 
 def _directional(chain: tuple, words: list) -> bool:

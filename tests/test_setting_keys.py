@@ -281,6 +281,60 @@ class TestADirectionIsTheSetting:
         assert _command_keys(Leaf(" ip access-group B in", ()))[0] == "ip access-group B"
 
 
+def _on_console(*lines: str) -> str:
+    """r2's real config with *lines* under its `line con 0` (a minimal edit)."""
+    head = "line con 0\n"
+    at = R2.index(head) + len(head)
+    return R2[:at] + "".join(f" {x}\n" for x in lines) + R2[at:]
+
+
+class TestALineTimeoutIsOneSetting:
+    """C4548: `exec-timeout <minutes> <seconds>` under a terminal line holds one value, every
+    word after the command (measured: merge deploys of `exec-timeout 15 0` replaced a held
+    `exec-timeout 0 0` on two routers, 2026-10-22); keyed by all but its last word, the held
+    and the sent were two settings."""
+
+    def test_the_fixture_can_exhibit_the_case(self):
+        assert "exec-timeout" not in R2 and "line con 0\n" in R2
+        assert " exec-timeout 0 0\n" in _on_console("exec-timeout 0 0")
+
+    def test_a_deploy_previews_it_as_replacing_the_held_one(self):
+        out = classify_diff(_on_console("exec-timeout 15 0"), _on_console("exec-timeout 0 0"))
+        assert any(r["old"].strip() == "exec-timeout 0 0" and
+                   r["new"].strip() == "exec-timeout 15 0" for r in out["replace"]), out
+        assert "exec-timeout 0 0" not in [x.strip() for x in out["residue"]], out
+
+    def test_the_plan_leaves_nothing_behind_and_sends_the_new_value(self):
+        from modules.nsot.deploy import merge_commands, merge_diff
+        intent, held = _on_console("exec-timeout 15 0"), _on_console("exec-timeout 0 0")
+        assert merge_diff(intent, held)["removal_warnings"] == []
+        assert [c.strip() for c in merge_commands(intent, held)] == [
+            "line con 0", "exec-timeout 15 0", "exit"]
+
+    def test_a_rollback_puts_back_the_one_it_replaced(self):
+        pre = _on_console("exec-timeout 0 0")
+        program = ["line con 0", " exec-timeout 15 0", "exit"]
+        rb = rollback_commands(program, pre)
+        # A terminal line's rollback re-sends the section's held lines after negating what
+        # was sent (the device's own lines, unchanged); the held timeout is among them, last.
+        assert rb[0] == "line con 0" and rb[-1] == "exit", rb
+        assert " exec-timeout 0 0" in rb, rb
+        if " no exec-timeout 15 0" in rb:
+            assert rb.index(" no exec-timeout 15 0") < rb.index(" exec-timeout 0 0"), rb
+        assert_rollback_provenance(rb, program, pre)
+
+    def test_only_under_a_terminal_line(self):
+        from modules.nsot.deploy import Leaf, _command_keys
+        assert _command_keys(Leaf(" exec-timeout 15 0", ("line con 0",)))[0] == "exec-timeout"
+        assert _command_keys(Leaf(" exec-timeout 15 0", ("interface Gi2",)))[0] == \
+            "exec-timeout 15"
+
+    def test_the_measured_settings_are_line_settings(self):
+        from modules.nsot.deploy import LINE_TIMEOUTS
+        from modules.nsot.removal import LINE_ONE_SETTING
+        assert set(LINE_TIMEOUTS) <= set(LINE_ONE_SETTING)
+
+
 # ── C1432: a second instance of a multi-instance command is an add, never a replace ────────
 
 R1 = open(os.path.join(ROOT, "tests", "fixtures", "configs", "r1_c8000v.cfg"),
