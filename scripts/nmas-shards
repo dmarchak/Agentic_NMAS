@@ -12,7 +12,8 @@ weights). The BROWSER jobs share every file that starts a real browser
 (`= browser.available()`, the population tests/test_nmas_gate.py reads), and then all ten
 share the rest; each by the
 files' measured seconds (tests/shard_weights.json), the heaviest first, each to the lightest
-job. A file the weights do not know weighs their median, so a new file is placed the moment
+job; the files that read tests/v2_context.py's walk go together, as one, to one job (C3594),
+so the walk is taken once a run. A file the weights do not know weighs their median, so a new file is placed the moment
 it exists and the same way every time. The gate runs the same ten commands (C349: argument
 for argument).
 """
@@ -47,6 +48,31 @@ def uses_a_browser(path: str) -> bool:
         return bool(_BROWSER.search(fh.read()))
 
 
+def reads_the_walk_source(text: str) -> bool:
+    """Whether a test file's *text* calls tests/v2_context.py's `measure()`, the walk of every
+    v2 response: imported from `tests` under any name (`from tests import v2_context as V`,
+    `import tests.v2_context as V`), then `V.measure()`. Decided by parsing, never by the
+    words: a file's own `measure()` is not the walk."""
+    if "v2_context" not in text:
+        return False
+    import ast
+    tree = ast.parse(text)
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "tests":
+            names |= {a.asname or a.name for a in node.names if a.name == "v2_context"}
+        elif isinstance(node, ast.Import):
+            names |= {a.asname for a in node.names if a.name == "tests.v2_context" and a.asname}
+    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+               and node.func.attr == "measure" and isinstance(node.func.value, ast.Name)
+               and node.func.value.id in names for node in ast.walk(tree))
+
+
+def reads_the_walk(path: str) -> bool:
+    with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+        return reads_the_walk_source(fh.read())
+
+
 def weights() -> dict:
     with open(os.path.join(TESTS, "shard_weights.json"), encoding="utf-8") as fh:
         return json.load(fh)["seconds"]
@@ -60,21 +86,27 @@ def assign() -> dict:
     w = weights()
     median = statistics.median(w.values()) if w else 1.0
 
-    def heaviest_first(fs):
-        return sorted(fs, key=lambda f: (-w.get(f, median), f))
+    def heaviest_first(units):
+        return sorted(units, key=lambda u: (-sum(w.get(f, median) for f in u), u[0]))
 
-    def place(f, among):
+    def place(unit, among):
         shard = min(among, key=lambda s: (load[s], SHARDS.index(s)))
-        out[shard].append(f)
-        load[shard] += w.get(f, median)
+        out[shard].extend(unit)
+        load[shard] += sum(w.get(f, median) for f in unit)
 
     browser = [f for f in files if uses_a_browser(f)]
+    # The files that read v2_context's walk run in ONE job (C3594): the walk is taken once a
+    # job, shared by its workers (C4184), so spread over three jobs it was taken three times a
+    # run, about 75 runner-seconds each. Their weights, measured per file, count the walk once
+    # each until the next measurement sees them together.
+    walk = [f for f in files if f not in browser and reads_the_walk(f)]
     # The browser jobs share their files first, then all the jobs share the rest, so they
     # end near the same time.
-    for f in heaviest_first(browser):
-        place(f, BROWSER_SHARDS)
-    for f in heaviest_first(f for f in files if f not in browser):
-        place(f, SHARDS)
+    for unit in heaviest_first([f] for f in browser):
+        place(unit, BROWSER_SHARDS)
+    rest = [[f] for f in files if f not in browser and f not in walk] + ([walk] if walk else [])
+    for unit in heaviest_first(rest):
+        place(unit, SHARDS)
     return {k: sorted(v) for k, v in out.items()}
 
 

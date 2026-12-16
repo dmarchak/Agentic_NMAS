@@ -60,6 +60,38 @@ def test_the_jobs_share_the_work_and_the_weights_are_current():
     assert max(loads.values()) <= 1.15 * min(loads.values()), loads
 
 
+class TestTheWalkReadersShareOneJob:
+    """C3594: tests/v2_context.py's walk of every v2 response is taken once a job, shared by
+    that job's workers (C4184); the files that read it run in one job, so a run takes it
+    once, not once for each job holding one."""
+
+    def test_a_reader_is_found_by_its_call_never_by_its_words(self):
+        m = _shards()
+        assert m.reads_the_walk_source("from tests import v2_context as V2\nV2.measure()\n")
+        assert m.reads_the_walk_source("from tests import v2_context\n"
+                                       "def walked():\n    return v2_context.measure()\n")
+        assert m.reads_the_walk_source("import tests.v2_context as W\nW.measure()\n")
+        # A file's own measure(), the module's other readers and prose about it are not.
+        assert not m.reads_the_walk_source("def measure():\n    return {}\nmeasure()\n")
+        assert not m.reads_the_walk_source("from tests import v2_context as V\n"
+                                           "V.loops(None, ())\n")
+        assert not m.reads_the_walk_source("from tests import v2_context as V\n"
+                                           "from tests import test_no_page_waits as P\n"
+                                           "P.measure()\n")
+        assert not m.reads_the_walk_source('"""reads v2_context.measure() through V2"""\n')
+
+    def test_every_reader_runs_in_one_job(self):
+        m = _shards()
+        readers = [f for f in m.test_files() if m.reads_the_walk(f)]
+        # The four that read it on 2026-12-15: a floor, so a scan that stopped finding them
+        # fails here.
+        assert len(readers) >= 4, readers
+        assert "tests/test_v2_context_is_drawn.py" in readers, readers
+        got = m.assign()
+        holding = [s for s in m.SHARDS if set(readers) & set(got[s])]
+        assert len(holding) == 1, {s: sorted(set(readers) & set(got[s])) for s in holding}
+
+
 def test_the_same_input_gives_the_same_jobs():
     m = _shards()
     assert m.assign() == m.assign()
