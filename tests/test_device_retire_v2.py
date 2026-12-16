@@ -87,6 +87,9 @@ class TestTheMenu:
         _r, body = _get(page, "/v2/device/r5")
         menu = body[body.index('role="menu"'):body.index('class="tabs"')]
         assert 'hx-get="/v2/device/r5/retire?back=overview&amp;list=Lab"' in menu
+        # The row pressed (C2364): it opens the retire card in place.
+        r, card = _get(page, "/v2/device/r5/retire?back=overview&list=Lab")
+        assert r.status_code == 200 and "Retire r5 from management" in card
         assert "manage_device" not in menu and "/manage/" not in menu
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.

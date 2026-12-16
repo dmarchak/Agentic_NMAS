@@ -400,6 +400,11 @@ def test_an_unreadable_record_is_said_on_the_panel_with_turn_off_kept(spend, mon
     assert "Background features on: 1." in text and "The fake loop · Branch" in text
     assert f'hx-post="/v2/settings/installation/ai/background/branch/fake_loop/off' \
            f'?answer=panel"' in html
+    # Turn off pressed (C2364): it still turns the feature off with the record unreadable.
+    r, html = _post(spend, "/v2/settings/installation/ai/background/branch/fake_loop/off"
+                           "?answer=panel")
+    assert r.status_code == 200 and 'data-result="off"' in html, html
+    assert B.entry_of("branch", "fake_loop") is None
 
 
 # ── Turn off, in the panel ────────────────────────────────────────────────────────────────────

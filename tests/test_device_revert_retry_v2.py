@@ -79,6 +79,12 @@ class TestTheMenu:
         assert 'hx-get="/v2/device/r2/revert?back=overview&amp;list=Lab"' in menu
         assert 'hx-get="/v2/device/r2/retry?back=overview&amp;list=Lab"' in menu
         assert 'href="/v2/device/r2?tab=overview&amp;op=revert&amp;list=Lab"' in menu
+        # Both rows pressed (C2364): each opens its own card in place.
+        r, card = _get(blocked, "/v2/device/r2/retry?back=overview&list=Lab")
+        assert r.status_code == 200 and "Retry the blocked change on r2" in card
+        r, card = _get(blocked, "/v2/device/r2/revert?back=overview&list=Lab")
+        assert r.status_code == 200 and 'id="device-op"' in card
+        assert "Retry the blocked change on r2" not in card
         _r, body = _get(blocked, "/v2/device/r2?op=retry")
         body = body[body.index('id="tab-body"'):]
         assert 'id="device-op"' in body and "Retry the blocked change on r2" in body

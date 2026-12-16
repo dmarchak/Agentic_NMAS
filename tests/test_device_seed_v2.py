@@ -73,6 +73,9 @@ class TestTheMenu:
         _r, page = _get(lab, "/v2/device/r2")
         menu = page[page.index('role="menu"'):page.index('class="tabs"')]
         assert 'hx-get="/v2/device/r2/seed?back=overview&amp;list=Lab"' in menu
+        # The row pressed (C2364): it opens the seed card in place.
+        r, card = _get(lab, "/v2/device/r2/seed?back=overview&list=Lab")
+        assert r.status_code == 200 and 'id="device-op"' in card and "<h3>What" in card
         assert "manage_device" not in menu.split("Start intent from saved config")[0][-400:]
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
         # Premise corrected (the UX fork's step 7a): Plan a deploy… and Save running config

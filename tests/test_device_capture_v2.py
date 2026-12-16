@@ -116,6 +116,12 @@ class TestTheMenu:
         bar = html[html.index('class="page-buttons"'):html.index('class="menu-wrap"')]
         row = bar[bar.index('data-op="capture"') - 200:]
         assert 'hx-get="/v2/device/r2/capture?back=overview&amp;list=Lab"' in row and 'hx-target="#tab-body"' in row
+        # The button pressed (C2364): it opens the card, which starts its read, back to overview.
+        start = lab["client"].get("/v2/device/r2/capture?back=overview&list=Lab")
+        assert start.status_code == 200
+        start = start.get_data(as_text=True)
+        assert 'hx-post="/v2/device/r2/capture/start?list=Lab"' in start
+        assert '"back": "overview"' in start
         # Its help is in words (the layout rule: a control outside any card or menu).
         assert "<span>How does saving the running config work?</span>" in row
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
@@ -188,6 +194,9 @@ class TestThePreview:
         assert 'class="op-idle">Record r2' in foot and 'class="op-busy">Reading r2 again' in foot
         assert 'hx-disabled-elt="this"' in foot and f'"hash": "{h}"' in foot
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in html, "Cancel puts back the tab it replaced"
+        # Cancel pressed (C2364): its request answers with the History tab it puts back.
+        tab = lab["client"].get("/v2/device/r2/history?list=Lab")
+        assert tab.status_code == 200 and 'id="history"' in tab.get_data(as_text=True)
 
     def test_a_device_equal_to_its_golden_offers_no_confirm(self, lab):
         html = _preview_card(lab)
@@ -258,6 +267,10 @@ class TestTheConfirm:
         assert 'data-op="removal"' in out
         assert 'href="/v2/device/r2?tab=history&amp;list=Lab"' in out and "Open in History" in out
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in out, "Close puts back the tab it replaced"
+        # Close pressed (C2364): the History tab it puts back draws the capture just recorded.
+        tab = lab["client"].get("/v2/device/r2/history?list=Lab")
+        assert tab.status_code == 200
+        assert after[:10] in tab.get_data(as_text=True)
 
     def test_a_device_that_moved_is_refused_naming_both_reads(self, lab):
         lab["running"]["r2"] = _broken(lab["captured"])

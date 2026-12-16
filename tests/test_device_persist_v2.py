@@ -46,6 +46,9 @@ class TestTheMenu:
         row = menu[menu.index('data-op="persist"') - 200:menu.index('data-op="persist"') + 1500]
         assert 'hx-get="/v2/device/r2/persist?back=overview&amp;list=Lab"' in row
         assert 'aria-label="How does persist work?"' in row
+        # The row pressed (C2364): it opens the persist card in place.
+        card = lab["client"].get("/v2/device/r2/persist?back=overview&list=Lab")
+        assert card.status_code == 200 and 'id="device-op"' in card.get_data(as_text=True)
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu
@@ -82,6 +85,9 @@ class TestThePreview:
         assert 'class="op-busy">Saving r2 and reading it back' in foot
         assert 'hx-disabled-elt="this"' in foot and '"list": "Lab"' in foot
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in html, "Cancel puts back the tab it replaced"
+        # Cancel pressed (C2364): its request answers with the History tab it puts back.
+        tab = lab["client"].get("/v2/device/r2/history?list=Lab")
+        assert tab.status_code == 200 and 'id="history"' in tab.get_data(as_text=True)
 
     def test_its_bottom_line_leads_and_the_commands_wait_collapsed(self, lab):  # noqa: F811
         """C3716 (the operator's Part C review): what it does, then what startup gains or
@@ -139,6 +145,9 @@ class TestTheConfirm:
         assert "hourly startup check" in out[out.index("Still true"):]
         assert "Preview it again" not in out
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in out, "Close puts back the tab it replaced"
+        # Close pressed (C2364): its request answers with the History tab it puts back.
+        tab = lab["client"].get("/v2/device/r2/history?list=Lab")
+        assert tab.status_code == 200 and 'id="history"' in tab.get_data(as_text=True)
         # The stages it reached, on THE stepper (2026-10-12), every one done.
         assert re.findall(r'class="run-step run-step-(\w+)" data-step="(\w+)"', out) == [
             ("done", "save"), ("done", "read_back"), ("done", "record")]

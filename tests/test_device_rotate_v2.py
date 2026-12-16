@@ -100,6 +100,10 @@ class TestTheMenu:
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         row = menu[menu.index('data-op="rotate"') - 200:menu.index('data-op="rotate"') + 1500]
         assert 'hx-get="/v2/device/r2/rotate?back=overview&amp;list=Lab"' in row
+        # The row pressed (C2364): it opens the rotate card, which asks for its preview.
+        card = rot["client"].get("/v2/device/r2/rotate?back=overview&list=Lab")
+        assert card.status_code == 200
+        assert 'hx-post="/v2/device/r2/rotate/preview?list=Lab"' in card.get_data(as_text=True)
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu
@@ -172,6 +176,9 @@ class TestTheConfirm:
         assert 'data-op="breakglass-export"' in out
         assert "abc1234def56"[:12] in out[out.index("Recorded"):]
         assert 'hx-get="/v2/device/r2/history?list=Lab"' in out, "Close puts back the tab it replaced"
+        # Close pressed (C2364): its request answers with the History tab it puts back.
+        tab = rot["client"].get("/v2/device/r2/history?list=Lab")
+        assert tab.status_code == 200 and 'id="history"' in tab.get_data(as_text=True)
 
     def test_a_persist_that_stopped_is_partial_and_named(self, rot):
         rot["rot"]["persist_state"] = cr.ROTATED_UNVERIFIED

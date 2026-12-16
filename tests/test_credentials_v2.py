@@ -467,6 +467,10 @@ class TestCheckABreakglassFile:
         html = page["client"].post("/v2/credentials/intact", data={
             "list": LIST, "sha256": d["sha256"], "browser_sha256": d["sha256"]}).get_data(as_text=True)
         assert 'hx-get="/v2/credentials/check?list=Lab"' in html
+        # Pressed (C2364): the control answers with the check's form.
+        _r, form = _get(page, "/v2/credentials/check?list=Lab")
+        assert _r.status_code == 200, form
+        assert 'id="bg-check"' in form and 'name="passphrase"' in form
 
     def test_history_has_the_check(self, page):
         from modules import history_sources as HS
