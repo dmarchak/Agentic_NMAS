@@ -279,3 +279,84 @@ class TestADirectionIsTheSetting:
         assert _command_keys(Leaf(" ip access-group B in", ("line vty 0 4",)))[0] == \
             "ip access-group B"
         assert _command_keys(Leaf(" ip access-group B in", ()))[0] == "ip access-group B"
+
+
+# ── C1432: a second instance of a multi-instance command is an add, never a replace ────────
+
+R1 = open(os.path.join(ROOT, "tests", "fixtures", "configs", "r1_c8000v.cfg"),
+          encoding="utf-8").read()
+
+
+def _held(prefix: str) -> str:
+    """The capture's one line starting with *prefix* (its value never typed here)."""
+    (line,) = [l for l in R1.splitlines() if l.startswith(prefix)]
+    return line
+
+
+def _swap(config: str, old: str, new: str) -> str:
+    assert config.count(old + "\n") == 1, old
+    return config.replace(old + "\n", new + "\n")
+
+
+class TestASecondInstanceIsAnAdd:
+    """C1432: `ntp server`, `ip route` and the other commands a device holds several of with a
+    value each (`REPEATABLE_COMMANDS`) are matched by their instance. Intent naming another
+    NTP server, or a route to another next hop, ADDS it: the device keeps the one intent no
+    longer names (IOS keeps both), so the plan leaves it on the device and Mode B can offer
+    it. Keyed by every word but the last, the two read as a replace and the old one was
+    never named."""
+
+    def test_another_ntp_server_is_an_add_and_the_held_one_stays(self):
+        held = _held("ntp server ")
+        new = "ntp server 192.0.2.123"
+        assert new != held
+        d = classify_diff(_swap(R1, held, new), R1)
+        assert d["add"] == [new] and d["replace"] == []
+        assert held in d["residue"]
+
+    def test_a_route_to_another_next_hop_is_an_add_and_the_held_one_stays(self):
+        held = _held("ip route ")
+        words = held.split()
+        new = " ".join(words[:4] + ["192.0.2.254"])
+        assert new != held
+        d = classify_diff(_swap(R1, held, new), R1)
+        assert d["add"] == [new] and d["replace"] == []
+        assert held in d["residue"]
+
+    @pytest.mark.parametrize("old,new", [
+        (" ip helper-address 192.0.2.7", " ip helper-address 192.0.2.8"),
+        (" ipv6 address 2001:db8:9::1/64", " ipv6 address 2001:db8:9::2/64")])
+    def test_an_interface_s_second_helper_or_ipv6_address_is_an_add(self, old, new):
+        running = _with(R1, "interface Loopback9", old)
+        d = classify_diff(_with(R1, "interface Loopback9", new), running)
+        assert d["add"] == [new] and d["replace"] == []
+        assert old in d["residue"]
+
+    def test_the_program_still_sends_only_the_new_line(self):
+        from modules.nsot.deploy import merge_diff
+        held = _held("ntp server ")
+        new = "ntp server 192.0.2.123"
+        d = merge_diff(_swap(R1, held, new), R1)
+        assert d["to_add"] == [new] and held in d["removal_warnings"]
+
+    def test_the_same_instance_with_other_options_is_still_a_replace_the_control(self):
+        held = _held("ntp server ")
+        new = held + " prefer"
+        d = classify_diff(_swap(R1, held, new), R1)
+        assert d["add"] == [] and d["residue"] == []
+        assert d["replace"] == [{"line": new, "old": held, "new": new}]
+
+    def test_its_no_form_still_pairs_with_it(self):
+        held = _held("ntp server ")
+        d = classify_diff(_swap(R1, held, "no " + held), R1)
+        assert held not in d["residue"]
+        assert [r["old"] for r in d["replace"]] == [held]
+
+    def test_a_one_word_flag_keeps_its_shared_key(self):
+        """`ip cef`-shaped rows (a fixed word count) are not instances: C201's named shared
+        key still decides them (`TestASharedKeyIsNamedNotHidden`)."""
+        from modules.nsot.deploy import _multi_instance
+        assert _multi_instance((), "ipv6 cef") is None
+        assert _multi_instance((), "ntp server 192.0.2.1") == ("ntp", "server", "192.0.2.1")
+        assert _multi_instance(("interface Gi1",), " ipv6 address 2001:db8::1/64") == (
+            "ipv6", "address", "2001:db8::1/64")

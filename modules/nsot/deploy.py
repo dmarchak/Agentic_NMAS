@@ -204,6 +204,7 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
 
     def _index(text):
         precise, broad, verbatim, negations, prefixes = {}, {}, set(), {}, {}
+        instances = {}
         for leaf in config_leaves(text):
             canonical = ifnames.canonicalise_line(leaf.line)
             key_precise, key_broad = _command_keys(Leaf(canonical, leaf.chain))
@@ -212,14 +213,29 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
             precise.setdefault((chain_key, key_precise), canonical)
             broad.setdefault((chain_key, key_broad), []).append(canonical)
             _add_negation_keys(negations, prefixes, chain_key, canonical)
-        return (precise, broad, negations, prefixes), verbatim
+            instance = _multi_instance(chain_key, canonical)
+            if instance is not None:
+                instances.setdefault((chain_key, instance), canonical)
+        return (precise, broad, negations, prefixes, instances), verbatim
 
     target_index, target_verbatim = _index(target_config)
     run_index, run_verbatim = _index(running_config)
     target_forms, run_forms = _forms(target_verbatim), _forms(run_verbatim)
 
     def _counterpart(chain_key, canonical, index):
-        precise_index, broad_index, negations, prefixes = index
+        precise_index, broad_index, negations, prefixes, instances = index
+        instance = _multi_instance(chain_key, canonical)
+        if instance is not None:
+            # C1432: a command the device holds several of (`REPEATABLE_COMMANDS`, one per
+            # instance: an NTP server, a helper address, an IPv6 address, a route to a next
+            # hop) is matched by its instance, never by its words but the last. A second
+            # `ntp server` is an add, and the one it does not name is left on the device
+            # (residue), as IOS keeps both; the same instance with other options is still a
+            # replace, and its `no` form still pairs.
+            hit = instances.get((chain_key, instance))
+            if hit is not None:
+                return hit
+            return _negation_pair(chain_key, canonical, negations, prefixes)
         key_precise, key_broad = _command_keys(Leaf(canonical, chain_key))
         hit = precise_index.get((chain_key, key_precise))
         if hit is not None:
@@ -1026,6 +1042,17 @@ def _repeatable_row(chain, line):
         if best is None or len(lead) > len(best[1]):
             best = row
     return best
+
+
+def _multi_instance(chain, line):
+    """The instance *line* configures when its command is one a section holds several of with
+    a value each (a `REPEATABLE_COMMANDS` row with no fixed word count: an NTP server, a route,
+    a helper address); None for any other line, a one-word flag (`ip cef`) among them, whose
+    key stays its words but the last (C201's shared key)."""
+    row = _repeatable_row(chain, line)
+    if row is None or row[3] is not None:
+        return None
+    return _repeatable_identity(chain, line)
 
 
 def _repeatable_identity(chain, line):
