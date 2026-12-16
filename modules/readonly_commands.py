@@ -150,7 +150,7 @@ _TAIL = (f"{_tier1_words()}. A change is a plan a person confirms.")
 _TIER2 = ("Tier 2: it changes the device's state, recoverably. It is the \"Run a privileged "
           "command…\" operation on the device page's More menu (a preview of what it affects, "
           "a confirm with a reason, a record). Nothing was sent.")
-_RELOAD = ("Tier 3: it restarts the device. A restart is an operation, Reload (P.14): \"Reload…\" "
+_RELOAD = ("Tier 3: it restarts the device. A restart is an operation, Reload: \"Reload…\" "
            "on the device page's More menu (its gates previewed, the planned-restart window declared before "
            "it acts, a check that the device came back, a record). Nothing was sent.")
 _CONFIGURE = ("Configure mode runs only in the deploy pipeline: change the device's intent and "

@@ -201,7 +201,7 @@ def value(list_name: str, key: str, default=None):
     so an empty *list_name* is refused rather than read as Default's: a read that means the
     Default network says so by calling :func:`default_layer`."""
     if not list_name:
-        raise NoListCarried(f"{key}: a network setting read needs its list (P.8); a read "
+        raise NoListCarried(f"{key}: a network setting read needs its list; a read "
                             "that means the Default network calls list_settings.default_layer")
     got, origin = resolve(list_name, key)
     if got is None or (origin in (UNSET_EVERYWHERE, NOT_APPLICABLE, NOT_CONFIGURED,

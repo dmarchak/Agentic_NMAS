@@ -122,7 +122,7 @@ VOCABULARY = {
     "reachability": "whether each device answers, as the reachability reader last stored it",
     "drained": "whether each device is measured drained, as the drained reader last stored it",
     "integration_health": "whether each integration answers, as the integration-health reader last stored it",
-    "credential_health": "each credential's expiry or age, as the credential-health reader last stored it (P.21)",
+    "credential_health": "each credential's expiry or age, as the credential-health reader last stored it",
     "records": "where each of Mercury's record stores is (files or the records database) and "
                "whether the moved ones still match their files, as the records-check reader "
                "last stored it (Phase 4)",

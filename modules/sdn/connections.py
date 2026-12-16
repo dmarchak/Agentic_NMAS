@@ -118,7 +118,7 @@ def connections(network: str) -> dict:
     out = {"ok": False, "network": network, "state": "unreadable", "owner": None,
            "connections": [], "error": ""}
     if not network:
-        out["error"] = ("a network's controllers are asked for by its name (P.8); none was "
+        out["error"] = ("a network's controllers are asked for by its name; none was "
                         "given")
         return out
     try:

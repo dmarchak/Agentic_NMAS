@@ -140,7 +140,7 @@ def check_range(seconds: int, backend: str, st: Stores = None) -> None:
     A PromQL range needs its network's *st*; Loki's limit is its own."""
     if backend == "prometheus":
         if st is None:
-            raise TypeError("a PromQL range is judged against its network's stores (P.8)")
+            raise TypeError("a PromQL range is judged against its network's stores")
         if seconds <= st.live or st.history is not None:
             return
         days = st.live // 86400
@@ -488,7 +488,7 @@ def build_request(panel: dict, dashboard: dict, values: dict, seconds: int, defa
     network's live store keeps at least that (`live_seconds`)."""
     if st is None:
         if seconds > 86400:
-            raise TypeError("a range past a day is judged against its network's stores (P.8)")
+            raise TypeError("a range past a day is judged against its network's stores")
         st = Stores(86400, None, "")
     step = step_for(seconds)
     queries = []

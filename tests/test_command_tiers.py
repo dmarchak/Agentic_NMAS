@@ -222,7 +222,8 @@ TIER2 = ["clear counters", "clear counters GigabitEthernet1", "clear arp-cache",
          "undebug all", "undeb all", "no debug all"]
 
 #: (command, words its refusal names: where to go instead)
-TIER3 = [("reload", "Reload (P.14)"), ("reload in 5", "Reload (P.14)"),
+TIER3 = [("reload", "Reload: \"Reload…\" on the device page"),
+         ("reload in 5", "Reload: \"Reload…\" on the device page"),
          ("clear ip bgp *", "hard reset"), ("clear ip bgp 192.0.2.1", "hard reset"),
          ("clear ip ospf process", "hard reset"),
          ("write erase", "files or its saved configuration"),

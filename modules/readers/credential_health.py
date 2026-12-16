@@ -331,7 +331,7 @@ def read(now: float = None) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name="credential-health",
-    what="each credential's expiry or age, metadata only, never a value (P.21)",
+    what="each credential's expiry or age, metadata only, never a value",
     endpoints=("NetBox: GET /api/users/tokens/", "Proxmox: GET /access/users/<user>/token/<id>",
                "the TLS handshake of each HTTPS service the tool verifies",
                "this host: the rotation record and the credential store's metadata"),

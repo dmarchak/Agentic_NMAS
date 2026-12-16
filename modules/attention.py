@@ -3482,8 +3482,10 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
             add("heartbeat-floor", f"{len(missing)} device(s) have no heartbeat rule Grafana shows",
                 "no heartbeat rule the reader can see names " + ", ".join(missing)
                 + ": the rule is missing, or the reader's account cannot see it",
-                {"label": "Regenerate the heartbeat rules (NSOT_PLAN P.1 step 5), then check "
-                          "the reader's Grafana role can read them"}, "warning", devices=missing)
+                {"label": "Re-measure the heartbeat windows: each device's rule previewed, "
+                          "confirmed, then installed by one host step; then check the reader's "
+                          "Grafana role can read them",
+                 "href": "/v2/monitoring/heartbeat"}, "warning", devices=missing)
 
     c = v.get("counts") or {}
     return source_result(

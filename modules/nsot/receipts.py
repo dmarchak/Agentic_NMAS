@@ -55,7 +55,7 @@ FOLLOW_UP_NOT_BUILT = {
     "why": "the follow-up window (did anything complain after the deploy) is a "
            "job behind 7.1 (register C60), not built yet",
 }
-SECOND_READING_NOT_BUILT = {"state": "not_built", "why": "NSOT_PLAN 8.8, not built"}
+SECOND_READING_NOT_BUILT = {"state": "not_built", "why": "a second reading after the deploy settles is not built yet"}
 
 #: A row's commit state (CONCURRENCY_AUDIT R5's open half, the operator, 2026-10-02). A
 #: device's row is written as the device FINISHES, ``pending``: the batch's golden commit

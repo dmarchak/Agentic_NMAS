@@ -1268,7 +1268,7 @@ def _expected(list_name: str) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
-    what="how each network is connected, layer by layer, and where it is weak (P.11)",
+    what="how each network is connected, layer by layer, and where it is weak",
     endpoints=("Prometheus: GET /api/v1/query for lldpRemEntry, lldpRemPortId, ifOperStatus, "
                "ifHighSpeed, ospfNbrState, ospfv3NbrState, cbgpPeer2State, "
                "lldpRemChassisId, lldpLocPortDesc and up (the whole fleet, per configuration)",
