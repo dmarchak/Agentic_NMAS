@@ -642,6 +642,80 @@ class TestTheMessage:
         assert rec["verdict"] == "failed"
         assert rec["message"].startswith("REFUSED: the commit-msg hook, by nmas-bypass-scan")
 
+    def test_a_new_message_on_a_tree_whose_tests_passed_runs_only_the_hook(self, tmp_path):
+        """C3660: board R's commit ran its whole selection twice for one missing trailer."""
+        r = self._hooked(tmp_path)
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 1 and "the confined run" in out, out
+        first = _record(r)
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 0, out
+        assert "only the commit-msg hook runs again" in out, out
+        assert "the confined run" not in out, out
+        rec = _record(r)
+        assert rec["verdict"] == "pass" and rec["message"] == "passed: the commit-msg hook"
+        assert rec["tests_carried_from"] == first["at"]
+        assert {t: f["state"] for t, f in rec["files"].items()} == \
+            {t: f["state"] for t, f in first["files"].items()}
+        assert _run(r, "--verdict", rec["tree"])[0] == 0
+
+    def test_a_tree_whose_tests_failed_runs_them_again_with_a_new_message(self, tmp_path):
+        r = self._hooked(tmp_path)
+        _edit(r, "tests/test_page_probe.py", "in html", "in html  # PLANT_FAIL")
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        assert _run(r, "--message", str(msg))[0] == 1
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 1 and "the confined run" in out, out
+        assert "only the commit-msg hook" not in out, out
+        assert "tests_carried_from" not in _record(r)
+
+    def test_another_base_runs_the_selection_again(self, tmp_path):
+        r = self._hooked(tmp_path)
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        assert _run(r, "--message", str(msg))[0] == 1
+        rec = _record(r)
+        rec["base"] = "0" * 40
+        path = r / ".git" / "nmas-pregate" / "verdicts" / f"{rec['tree']}.json"
+        path.write_text(json.dumps(rec))
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 0 and "the confined run" in out, out
+        assert "tests_carried_from" not in _record(r)
+
+    def test_another_selection_runs_the_selection_again(self, tmp_path):
+        r = self._hooked(tmp_path)
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        assert _run(r, "--message", str(msg))[0] == 1
+        rec = _record(r)
+        rec["files"].pop(sorted(rec["files"])[0])
+        path = r / ".git" / "nmas-pregate" / "verdicts" / f"{rec['tree']}.json"
+        path.write_text(json.dumps(rec))
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 0 and "the confined run" in out, out
+        assert "tests_carried_from" not in _record(r)
+
+    def test_a_note_from_a_run_that_did_not_finish_carries_nothing(self, tmp_path):
+        r = self._hooked(tmp_path)
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        assert _run(r, "--message", str(msg))[0] == 1
+        rec = _record(r)
+        rec["notes"] = rec["notes"] + ["the confined run exited 2 with no test failed"]
+        path = r / ".git" / "nmas-pregate" / "verdicts" / f"{rec['tree']}.json"
+        path.write_text(json.dumps(rec))
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 0 and "the confined run" in out, out
+        assert "tests_carried_from" not in _record(r)
+
 
 # --- C3421: shared filters, macros and imports ------------------------------------------------
 

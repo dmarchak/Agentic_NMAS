@@ -54,7 +54,10 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
    with the browser folder first on PATH and NMAS_REQUIRE_BROWSER=1, so a browser that cannot
    start fails, never skips. Each run is bounded (CONFINED_BOUND, BROWSER_BOUND).
 3. **The message** (`--message FILE`): `scripts/hooks/commit-msg` on a copy of it, traced, so
-   the check that refused is named.
+   the check that refused is named. When the tree's recorded verdict has the same change, base
+   and selection, every file passed (or skipped as declared) and no note but the selection's
+   own, only the hook runs again and the files' states are carried, with their time (C3660):
+   a message fixed for one trailer does not run the whole selection again.
 4. **The summary**: each test file, why it was chosen, and passed, failed or NOT RUN (with
    why); a file none of whose tests ran is not run, and so is a whole run that did not happen.
    A file whose every test skipped is "skipped as declared" only when the skip check accepted
@@ -1591,6 +1594,25 @@ def read_verdict(repo, tree):
     return rec if isinstance(rec, dict) and rec.get("tree") == tree else None
 
 
+def carried(rec, what, base, chosen, notes):
+    """*rec*, when its tests' result stands for this run (C3660): the same change (*what*) on
+    the same *base*, the same chosen files, each passed or skipped as declared for the gate,
+    and no note but this selection's own *notes* (so no run that did not start, no bound that
+    fired, no refused skip). Only its message is then asked again; else None, and the whole
+    selection runs."""
+    if not isinstance(rec, dict) or rec.get("change") != what or rec.get("base") != base:
+        return None
+    files = rec.get("files")
+    if not isinstance(files, dict) or set(files) != set(chosen):
+        return None
+    if rec.get("notes") != list(notes):
+        return None
+    if not all(isinstance(f, dict) and str(f.get("state", "")).startswith(
+            ("passed", "skipped as declared")) for f in files.values()):
+        return None
+    return rec
+
+
 def show_verdict(repo, what, say):
     """`--verdict`: 0 only for a recorded pass of *what*'s tree; 1 none or not a pass; 2 no
     such tree."""
@@ -1721,6 +1743,12 @@ def _tested(a, repo, snap, tree, base, what, say):
             say(f"  {line}")
         say("nmas-pregate: listed only; nothing was run, and no verdict recorded")
         return 0
+    prior = (carried(read_verdict(repo, tree), what, base, chosen, checkout_words)
+             if a.message else None)
+    if prior:
+        say(f"nmas-pregate: tree {tree[:12]}'s {len(chosen)} chosen file(s) ran and passed at "
+            f"{prior['at']} ({what}, the same base and selection), and only its message failed "
+            "or was not run: only the commit-msg hook runs again (C3660)")
 
     w = _workers()
     lock = os.environ.get("NMAS_FULL_LOCK", w.FULL_LOCK)
@@ -1739,7 +1767,7 @@ def _tested(a, repo, snap, tree, base, what, say):
                  [f"{t}::{i}" for t, ids in in_checkout.items() for i in ids]),
                 ("browser", browser, snap, ()),
                 ("checkout", [f"{t}::{i}" for t, ids in in_checkout.items() for i in ids],
-                 repo, ()))
+                 repo, ())) if prior is None else ()
         for label, group, where, desel in runs:
             if not group:
                 continue
@@ -1796,7 +1824,9 @@ def _tested(a, repo, snap, tree, base, what, say):
         all_skipped, skips_declared = [], False
         for t in chosen:
             o = counts.get(t)
-            if o and o["failed"]:
+            if prior is not None:
+                states[t] = prior["files"][t]["state"]
+            elif o and o["failed"]:
                 states[t] = f"FAILED ({o['failed']} failed, {o['passed']} passed)"
                 failed = True
             elif t in missing:
@@ -1882,6 +1912,8 @@ def _tested(a, repo, snap, tree, base, what, say):
                   for t, whys in chosen.items()},
         "notes": extra, "working_tree_changed": moved,
     }
+    if prior is not None:
+        record["tests_carried_from"] = prior["at"]
     path = record_verdict(repo, record)
     say(f"nmas-pregate: the verdict for tree {tree}: {record['verdict']}, recorded in {path}")
     if failed:
