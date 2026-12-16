@@ -284,6 +284,38 @@ def test_a_controller_not_answering_is_one_row_until_a_read_finds_it_answering(l
     assert _controllers(TV + 100)["rows"] == [], "cleared by the read that finds it answering"
 
 
+def test_a_controller_with_no_switches_is_connected_with_0_switches_never_a_failing_read(lab):
+    """C2335: a controller that answers with no switch (its topology torn down; Ryu's own
+    answer, tests/fixtures/sdn/ryu/rest_no_switch.json) is connected with 0 switches: its
+    read succeeds, Needs attention draws no row for it, and SDN's summary counts it connected
+    with 0 switches."""
+    from modules import sdn_page
+    from tests.sdn_fakes import Routes, captured, fixture
+    from tests.test_sdn_v2 import BASE, T0 as TV, store_read, value
+
+    no_switch = fixture("rest_no_switch.json")
+    assert next(e for e in no_switch if e["path"] == "/stats/switches")["body"] == "[]"
+
+    class NoSwitch(Routes):
+        def request(self, method, url, **kwargs):
+            if "/v1.0/topology/" in url:             # ofctl_rest alone: Ryu's own 404
+                self.sent.append(dict(kwargs, method=method, url=url))
+                return captured(next(e for e in no_switch
+                                     if e["path"] == "/v1.0/topology/links"))
+            return super().request(method, url, **kwargs)
+
+    lab["sessions"]["session"] = NoSwitch(no_switch, BASE)
+    store_read(clock=lambda: TV + 10)
+    (c,) = value()["controllers"]
+    assert (c["state"], c["switches"], c.get("error") or "") == ("connected", [], "")
+    got = _controllers(TV + 10)
+    assert got["rows"] == [] and got["state"] == "read"
+    assert "0 not answering" in got["checked"], got["checked"]
+    summary = sdn_page.controllers_view("Default")["summary"]
+    assert (summary["controllers"], summary["connected"], summary["not_answering"],
+            summary["switches"]) == (1, 1, 0, 0), summary
+
+
 def test_an_ipv6_controller_not_answering_is_its_own_network_s_row(lab):
     from modules.sdn import connections as C
     from tests.test_sdn_v2 import BASE6, T0 as TV, Down, store_read
