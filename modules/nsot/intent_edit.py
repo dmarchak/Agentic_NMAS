@@ -590,32 +590,130 @@ def where_from(repo: str, hostname: str, pairs) -> dict:
             "read": len(history)}
 
 
+def _pair(chain, line, header: bool = False) -> tuple:
+    """A planner line, ``(chain, line)`` as `deploy.merge_diff` keys it, as the editor's rows
+    pair it (`roundtrip.change_rows` over `canonical_lines`): a child is its section path joined
+    by " > " and the line; a line with children is its own section, ``(path, "")``; a line with
+    none at the top is ``("(global)", line)``. Interface names and spacing canonical."""
+    from modules.nsot import ifnames
+
+    def canon(text):
+        return " ".join(ifnames.canonicalise_line(text).split())
+
+    path = [canon(c) for c in chain]
+    if header:
+        return " > ".join(path + [canon(line)]), ""
+    return (" > ".join(path) or "(global)", canon(line))
+
+
+def _negation(line: str) -> str:
+    """*line*'s `no` form, or the positive a `no` line negates."""
+    return line[3:] if line.startswith("no ") else "no " + line
+
+
+def planned(edited_render: str, capture: str, platform: str = "") -> dict:
+    """What a deploy of *edited_render* would do to a device holding *capture*, as the deploy
+    planner itself answers it (`deploy.merge_diff`, C1426: one home, never a second diff
+    engine): ``{"added": [(section, line)], "residue": [(section, line)]}``, the lines the
+    program sends and the device's lines it leaves in place, as the editor's rows pair them.
+    The render is the masked one (the truthful render is never kept), so a masked line that
+    differs from a device line only inside the mask (`roundtrip._masked_pair`, as the rows pair
+    it) is planned as that device line: an unchanged secret is not a change. The capture holds
+    real values, so every line returned is masked (`redact_text`) before anything draws it.
+    With *platform*, a residue line the image prints when nothing sets it
+    (`platform_defaults.printed`) is no departure, as `change_rows` reads the device's side."""
+    from modules.nsot.deploy import merge_diff
+    from modules.nsot.render_artifact import MASK
+    from modules.nsot.roundtrip import _masked_pair
+    from modules.redact import redact_text
+
+    device_lines = [l.strip() for l in (capture or "").splitlines() if l.strip()]
+
+    def as_device(line):
+        if MASK not in line:
+            return line
+        body = line.strip()
+        for other in device_lines:
+            if _masked_pair(body, other) is not None:
+                return line[:len(line) - len(line.lstrip())] + other
+        return line
+
+    rendered = "\n".join(as_device(l) for l in (edited_render or "").splitlines())
+    plan = merge_diff(rendered, capture or "")
+    keyed = [(tuple(chain), line) for chain, line in plan["to_add_keyed"]
+             if line.strip() not in ("exit", "!")]
+    parents = {chain[:depth] for chain, _ in keyed for depth in range(1, len(chain) + 1)}
+    added = [(sec, redact_text(text)) for sec, text in
+             (_pair(chain, line, header=chain + (line,) in parents) for chain, line in keyed)]
+    left = []
+    # Each residue line with its own headers (`residue_keyed`): the text alone would name
+    # another interface's same line, which intent keeps.
+    for chain, residue_line in plan["residue_keyed"]:
+        sec, line = _pair(chain, residue_line)
+        if platform:
+            from modules.nsot import platform_defaults
+            if platform_defaults.printed("" if sec == "(global)" else sec, line, platform):
+                continue
+        left.append((sec, redact_text(line)))
+    return {"added": added, "residue": left}
+
+
 def diffs(repo: str, hostname: str, committed_render, edited_render: str,
-          capture: str, platform: str = "") -> dict:
+          capture: str, platform: str = "", plan: dict = None) -> dict:
     """The right column's two diffs, by the rule approved on board H (C500): EQUAL when the
-    deploy's lines are exactly the edit's added lines and every line the edit deletes is a
-    one-setting line an added one replaces; then one diff. Otherwise both, the deploy's lines
+    deploy's lines are exactly the edit's added lines and the deploy leaves none of the lines
+    the edit deletes on the device (with no capture, each is a one-setting line an added one
+    replaces); then one diff. Otherwise both, the deploy's lines
     split into those from this edit and those not (each labelled from the golden history),
-    and the lines this edit deletes that a merge-only deploy will not remove named."""
+    and the lines this edit deletes that a merge-only deploy will not remove named.
+
+    The deploy's side is the deploy planner's (C1426, `planned`): what it sends and what it
+    leaves on the device (*plan* when the caller already holds `planned`'s answer). The
+    edit's side compares two renders, which is the editor's own question."""
     from modules.nsot.roundtrip import change_rows
 
     edit = (change_rows(committed_render, edited_render) if committed_render is not None
             else {"rows": [], "removed": [], "added": [], "masked": 0})
     deploy = change_rows(capture, edited_render, device_platform=platform)
+    held = bool((capture or "").strip())
+    plan = (plan if plan is not None
+            else (planned(edited_render, capture, platform) if held else None))
+    if plan is not None:
+        deploy = dict(deploy, added=plan["added"])
     edit_added = set(edit["added"])
+    edit_removed = set(edit["removed"])
     kept = _kept(edit["removed"], edit["added"])
     # C4305 (2): a line this edit deletes is left in place only where the device still holds
-    # it: its capture's lines the edited render lacks (`deploy["removed"]`). A router's edit
-    # deleted `line vty 0 4`, which it printed split (`line vty 0`, `1`, `2 4`), and the warning
-    # named it. With no capture to read, every one is named, as before.
-    on_device = set(deploy["removed"])
-    not_removed = [p for p in kept if p in on_device] if (capture or "").strip() else kept
-    # How the device departs from this intent in lines a deploy keeps (C884): the device's
-    # lines the render lacks, but those a line the deploy sends replaces. A merge-only deploy
+    # it. C1426: where the planner answers, a line this edit deletes is kept exactly when the
+    # planner leaves it on the device (its residue): a deleted `shutdown` whose interface the
+    # deploy brings up with `no shutdown` is changed, never "kept". A router's edit deleted
+    # `line vty 0 4`, which it printed split (`line vty 0`, `1`, `2 4`): not held, never named.
+    # With no capture to read, every one a one-setting line does not replace is named.
+    if plan is not None:
+        # A section this edit deletes whole, ``(section, "")``, is kept when the planner leaves
+        # any of its lines on the device.
+        left = set(plan["residue"])
+        sections = {sec for sec, _ in left}
+        not_removed = [(sec, line) for sec, line in edit["removed"]
+                       if ((sec, line) in left if line else
+                           any(s == sec or s.startswith(sec + " > ") for s in sections))]
+    else:
+        not_removed = kept
+    # How the device departs from this intent in lines a deploy keeps (C884): the planner's
+    # residue, the device's lines the deploy neither sends nor replaces. A merge-only deploy
     # sends nothing for them; only a removal (Mode B) takes them off.
-    departs = _kept(deploy["removed"], deploy["added"])
-    from_edit = [p for p in deploy["added"] if p in edit_added]
-    not_from = [p for p in deploy["added"] if p not in edit_added]
+    departs = (list(plan["residue"]) if plan is not None
+               else _kept(deploy["removed"], deploy["added"]))
+
+    def _from_edit(pair):
+        # This edit's own line, or the planner's form of one it implies: the `no` form of a
+        # line it deleted (a deleted `shutdown` sent as `no shutdown`, a default the renders'
+        # comparison leaves out).
+        sec, line = pair
+        return pair in edit_added or bool(line and (sec, _negation(line)) in edit_removed)
+
+    from_edit = [p for p in deploy["added"] if _from_edit(p)]
+    not_from = [p for p in deploy["added"] if not _from_edit(p)]
     same = (bool(edit["rows"]) and set(deploy["added"]) == edit_added and not not_removed)
     origin = where_from(repo, hostname, not_from) if not_from else {"labels": {}, "read": 0}
     if same or not not_from:

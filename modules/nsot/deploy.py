@@ -257,7 +257,7 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
             ifnames.canonicalise_line(line),)
         held_sections.update(path[:depth] for depth in range(1, len(path) + 1))
 
-    add, replace, residue = [], [], []
+    add, replace, residue, residue_keyed = [], [], [], []
     for leaf in config_leaves(target_config):
         line = leaf.line
         canonical = ifnames.canonicalise_line(line)
@@ -297,8 +297,13 @@ def classify_diff(target_config: str, running_config: str, held_defaults: set = 
                 shares_key.append({"line": line, "with": mate, "chain": list(leaf.chain)})
             continue
         residue.append(line)
+        residue_keyed.append((tuple(leaf.chain), line))
 
-    return {"add": add, "replace": replace, "residue": residue, "shares_key": shares_key}
+    # ``residue_keyed``: the same lines with the headers each sits under, as the running config
+    # holds them (C1426): the text alone cannot say WHICH interface's `ip ospf cost 20` is left
+    # when another interface's is kept.
+    return {"add": add, "replace": replace, "residue": residue, "residue_keyed": residue_keyed,
+            "shares_key": shares_key}
 
 
 @dataclass(frozen=True)
@@ -558,6 +563,7 @@ def merge_diff(intended_config: str, running_config: str) -> dict:
         "replace": classified["replace"],
         "removal_warnings": classified["residue"],
         "residue": classified["residue"],
+        "residue_keyed": classified["residue_keyed"],
         "shares_key": classified["shares_key"],
         "unchanged_count": len([1 for line, _c in intended
                                 if line.strip() not in _NOT_A_COMMAND]) - len(to_add),

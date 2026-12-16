@@ -21,7 +21,7 @@ PRINTED = ("hostname s2\nip sla 1\n icmp-echo 10.255.1.21 source-interface Loopb
 def test_the_deploy_diff_sends_nothing_for_a_default_the_device_holds():
     from modules.nsot.deploy import classify_diff
     assert classify_diff(SENT, PRINTED) == {"add": [], "replace": [], "residue": [],
-                                            "shares_key": []}
+                                            "residue_keyed": [], "shares_key": []}
 
 
 def test_a_printed_other_value_is_still_replaced_back_to_the_default():

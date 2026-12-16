@@ -211,7 +211,7 @@ class TestTheFleet:
     def test_every_device_is_equal_to_itself(self, path):
         text = open(path, encoding="utf-8").read()
         assert classify_diff(text, text) == {"add": [], "replace": [], "residue": [],
-                                             "shares_key": []}
+                                             "residue_keyed": [], "shares_key": []}
 
     def test_the_settings_the_old_key_merged_are_apart(self):
         """From the measurement over the nine configs: each pair shared a key

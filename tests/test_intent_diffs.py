@@ -108,6 +108,87 @@ class TestTheRule:
         assert intent_edit._setting("ntp server 192.0.2.9") == ""
 
 
+class TestThePlannersAnswer:
+    """C1426 (the operator, Lab 8 step 4, 2026-10-20): the editor said a deleted `shutdown` stays
+    while the deploy sent ` no shutdown`. The deploy's side of the editor is the deploy planner's
+    own answer (`intent_edit.planned` over `deploy.merge_diff`), one home, never a second diff."""
+
+    def test_a_deleted_shutdown_is_sent_as_no_shutdown_and_never_named_kept(self, no_history):
+        """The template renders an enabled interface's ` no shutdown`; the renders' comparison
+        leaves that hidden default out, so the edit reads as only deleting ` shutdown`."""
+        committed = _edit(DEVICE, " ip address 192.0.2.1 255.255.255.0\n",
+                          " ip address 192.0.2.1 255.255.255.0\n shutdown\n")
+        edited = _edit(DEVICE, " ip address 192.0.2.1 255.255.255.0\n",
+                       " ip address 192.0.2.1 255.255.255.0\n no shutdown\n")
+        d = intent_edit.diffs("/nowhere", "r3", committed, edited, committed)
+        sent = [(r["section"], r["text"]) for r in d["deploy_rows"] if r["kind"] == "add"]
+        assert ("interface GigabitEthernet3", "no shutdown") in sent, d["deploy_rows"]
+        assert not any(r["text"] == "shutdown" for r in d["not_removed"]), d["not_removed"]
+        mine = [r["text"] for r in d["from_edit_rows"] if r["kind"] == "add"]
+        assert "no shutdown" in mine, "the no form of a line this edit deletes is this edit's"
+        assert d["not_from"] == []
+
+    def test_a_split_line_range_is_never_named_kept(self, no_history):
+        """C1548 (merged into C1426): `line vty 0 4`, which the device prints split, was listed
+        as a line a deploy would not remove; the planner leaves nothing of it."""
+        committed = DEVICE + "line vty 0 4\n transport input ssh\n"
+        device = DEVICE + ("line vty 0\n transport input ssh\nline vty 1\n transport input ssh\n"
+                           "line vty 2 4\n transport input ssh\n")
+        d = intent_edit.diffs("/nowhere", "r3", committed, device, device)
+        assert d["not_removed"] == [] and d["sent"] == 0, d
+
+    def test_a_line_left_on_one_interface_is_never_named_on_another(self, no_history):
+        """The planner's residue is read with each line's own headers (`residue_keyed`): an edit
+        deleting Gi2's `ip ospf cost 20` names Gi2's as left, never Gi3's, which intent keeps."""
+        device = _edit(DEVICE, " description to-r1 (test)\n",
+                       " description to-r1 (test)\n ip ospf cost 20\n")
+        edited = _edit(device, "interface GigabitEthernet2\n ip ospf cost 20\n",
+                       "interface GigabitEthernet2\n")
+        d = intent_edit.diffs("/nowhere", "r3", device, edited, device)
+        kept = [(r["section"], r["text"]) for r in d["not_removed"] if r["kind"] == "keep"]
+        assert kept == [("interface GigabitEthernet2", "ip ospf cost 20")], d["not_removed"]
+        left = [(r["section"], r["text"]) for r in d["departs_rows"] if r["kind"] == "keep"]
+        assert left == [("interface GigabitEthernet2", "ip ospf cost 20")] and d["departs"] == 1
+
+    def test_a_second_ntp_server_leaves_the_first_on_the_device(self, no_history):
+        """C1432 first: the planner keeps both servers, so the edit's deleted one is named kept."""
+        edited = _edit(DEVICE, "ntp server 192.0.2.9", "ntp server 192.0.2.10")
+        d = intent_edit.diffs("/nowhere", "r3", DEVICE, edited, DEVICE)
+        assert [r["text"] for r in d["not_removed"]] == ["ntp server 192.0.2.9"], d
+        assert d["sent"] == 1 and d["same"] is False
+
+    def test_an_unchanged_secret_is_not_a_change_and_a_kept_one_is_masked(self, no_history):
+        """The render is masked and the capture holds the value: a line differing only inside
+        the mask is the device's own line, and a value the deploy leaves is drawn masked."""
+        from modules.nsot.render_artifact import MASK
+
+        rendered = DEVICE + f"username admin privilege 15 secret 9 {MASK}\n"
+        device = (DEVICE + "username admin privilege 15 secret 9 $9$c1426notavalue\n"
+                  "snmp-server community c1426notavalue RO\n")
+        edited = _edit(rendered, "description to-r1 (test)", "description core uplink")
+        d = intent_edit.diffs("/nowhere", "r3", rendered, edited, device)
+        assert d["sent"] == 1 and d["same"] is True, d["deploy_rows"]
+        drawn = repr([d["departs_rows"], d["deploy_rows"], d["not_removed"]])
+        assert "c1426notavalue" not in drawn and d["departs"] == 1, drawn
+
+    def test_the_lines_sent_are_the_programs_lines(self, no_history):
+        """What the editor counts as sent is what `deploy.merge_commands` sends."""
+        from modules.nsot.deploy import merge_commands
+
+        committed = _edit(DEVICE, " ip address 192.0.2.1 255.255.255.0\n",
+                          " ip address 192.0.2.1 255.255.255.0\n shutdown\n")
+        edited = _edit(_edit(DEVICE, "ntp server 192.0.2.9", "ntp server 192.0.2.10"),
+                       " ip address 192.0.2.1 255.255.255.0\n",
+                       " ip address 192.0.2.1 255.255.255.0\n no shutdown\n")
+        d = intent_edit.diffs("/nowhere", "r3", committed, edited, committed)
+        sent = [c for c in merge_commands(edited, committed) if c.strip() not in ("exit", "!")]
+        # A section's header is drawn as its head, never as a line sent.
+        program = [c.strip() for i, c in enumerate(sent)
+                   if c.startswith(" ") or not (i + 1 < len(sent) and sent[i + 1].startswith(" "))]
+        assert sorted(r["text"] for r in d["deploy_rows"] if r["kind"] == "add") == \
+            sorted(program), (d["deploy_rows"], program)
+
+
 def _git(repo, *args):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
