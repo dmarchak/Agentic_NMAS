@@ -190,7 +190,7 @@
   {%- else %}
   <p class="small">Kea's configuration holds no reservation, in any subnet that was read or at its global level{% if m.elsewhere %}; a hosts database's are not read (above){% else %}: every client here is given an address from a pool{% endif %}.</p>
   {%- endif %}
-  <p class="note small">Each change is previewed, confirmed by hash as a verified person, written to Mercury's file for the subnet, applied with <span class="mono">config-reload</span>, read back from Kea and recorded in <span class="mono">dhcp/reservations.yml</span>. ZTP's reservations are written by onboarding, and changed there; one written by hand in Kea's own files is changed there, until the subnet move (C529 step 5).</p>
+  <p class="note small">Each change is previewed, confirmed by hash as a verified person, written to Mercury's file for the subnet, applied with <span class="mono">config-reload</span>, read back from Kea and recorded in <span class="mono">dhcp/reservations.yml</span>. ZTP's reservations are written by onboarding, and changed there; one written by hand in Kea's own files is changed there, until the subnet move.</p>
 </section>
 
 {%- else %}

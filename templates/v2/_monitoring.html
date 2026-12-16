@@ -76,7 +76,7 @@
   {%- if vs.state == 'none' %}
   <div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>The dashboard's <span class="mono">{{ m.settings.variable }}</span> variable lists no devices at all,</strong> so these panels will be empty.
     Its query <span class="mono">{{ vs.query }}</span> returns nothing: no series carries a <span class="mono">{{ vs.label }}</span> label{% if vs.selector %} matching <span class="mono">{{ vs.selector }}</span>{% endif %}.
-    The SNMP series identify a device by <span class="mono">instance</span>, its address (C232). Fix it in Grafana (select on <span class="mono">instance</span>, and set Variable value to address in Settings), or give the series a <span class="mono">device</span> label at scrape (P.7).</div></div>
+    The SNMP series identify a device by <span class="mono">instance</span>, its address. Fix it in Grafana (select on <span class="mono">instance</span>, and set Variable value to address in Settings), or give the series a <span class="mono">device</span> label at scrape.</div></div>
   {%- elif vs.state == 'not_listed' %}
   <div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Prometheus holds no series for {{ m.device_value }}</strong> under the <span class="mono">{{ vs.label }}</span> label ({{ vs.count }} other values are listed).</div></div>
   {%- elif vs.state == 'could_not_ask' %}

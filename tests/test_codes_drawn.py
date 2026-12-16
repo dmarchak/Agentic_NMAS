@@ -85,3 +85,43 @@ def test_no_reader_or_job_health_check_names_a_register_row():
     assert found == [], (
         f"{len(found)} reader or job-health description(s) name a register or plan code; say "
         "what it stands for in words, or leave it to the source:\n" + "\n".join(found))
+
+
+def _template_codes(name: str, source: str) -> list:
+    """Each `CODE` in a template's own text, its Jinja and HTML comments left out (a comment
+    is the source's, never drawn), as "<name>:<line>: <code>"."""
+    import re
+
+    def blank(m):
+        return re.sub(r"[^\n]", " ", m.group(0))
+
+    kept = re.sub(r"<!--.*?-->", blank, re.sub(r"\{#.*?#\}", blank, source, flags=re.S),
+                  flags=re.S)
+    return [f"{name}:{n}: {m.group(0)}" for n, line in enumerate(kept.splitlines(), 1)
+            for m in CODE.finditer(line)]
+
+
+def test_no_v2_template_writes_a_register_row_in_its_own_words():
+    """C4234's template pass, 2026-12-16: nine codes were written into v2 templates' words in
+    states the walk's fixtures never draw (the Monitoring tab's empty device variable "(C232)",
+    the heartbeat's inseparable gaps "(C1318)", SDN responses' "(C2278)", "(C2313)", "(C4124)"
+    and the "Decided in code" hover's "(C2305)", DHCP's "(C529 step 5)", the change record's
+    "(PHASE8_PLAN 15.12)"). Every template's text outside its comments, hovers included, holds
+    none; its comments may name the row it answers."""
+    from pathlib import Path
+
+    from tests import source_index
+
+    templates = [Path(p) for p in source_index.tracked("templates/v2", suffix=".html",
+                                                         recursive=False)]
+    # 331 templates on 2026-12-16: a glob that stopped finding them would fall below this.
+    assert len(templates) >= 250, len(templates)
+    planted = ('{# C2305: the decision #}<span title="Decided in code (C2305)">x</span>\n'
+               "<!-- C1318 -->\n<p>its clock (C1318)</p>")
+    assert _template_codes("planted.html", planted) == [
+        "planted.html:1: (C2305)", "planted.html:3: (C1318)"], _template_codes(
+            "planted.html", planted)
+    found = [c for p in templates for c in _template_codes(p.name, p.read_text())]
+    assert found == [], (
+        f"{len(found)} template passage(s) write a register or plan code in their own words; "
+        "say what it stands for, or leave it to a comment:\n" + "\n".join(found))

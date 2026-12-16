@@ -372,7 +372,7 @@ class TestATickedWrite:
         s3 = re.search(r'<input[^>]*id="hb-pick-s3"[^>]*>', page).group(0)
         s9 = re.search(r'<input[^>]*id="hb-pick-s9"[^>]*>', page).group(0)
         assert "checked" not in s3 and "checked" in s9, (s3, s9)
-        assert "no window is right; the cause is the device's clock (C1318)" in page
+        assert "no window is right; the cause is the device's clock</span>" in page
 
     def test_the_page_ticks_what_needs_a_window_and_posts_the_ticks(self, lab):
         import app as A

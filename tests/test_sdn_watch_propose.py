@@ -290,7 +290,7 @@ def test_a_high_packet_rate_is_proposed_by_a_person_as_the_scan_rule_s(lab, no_a
     button = control(html, w["id"])
     assert " disabled " not in button and "the scan rule's rate limit" in button
     assert ("It is left to you: nothing is proposed unless you press Rate-limit this source… "
-            "below, answered as the scan rule's; AUTO never acts on it (C4124).") in html
+            "below, answered as the scan rule's; AUTO never acts on it.") in html
     r = press(lab, w["id"])
     assert r.status_code == 200, unescape(r.get_data(as_text=True))
     (row,) = LP.awaiting(NET)["rows"]

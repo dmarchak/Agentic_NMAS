@@ -509,7 +509,7 @@ class TestMonitoringStates:
         lab["fake"].label_values = []
         _, html = _get(lab, "/v2/device/r3/monitoring")
         text = _text(html)
-        assert "lists no devices at all" in text and "C232" in text
+        assert "lists no devices at all" in text and "its address. Fix it in Grafana" in text
         assert "data-panel-src" in html            # the panels still try
 
     def test_a_device_the_variable_does_not_list_is_named(self, lab):
