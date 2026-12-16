@@ -21,6 +21,10 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
 1. **The tests, each with why.** A reason is parsed, never a substring of prose:
    - a test file that imports a changed Python module (its `import` and `from ... import`
      statements, read by `ast`, anywhere in the file), or names it as a whole string literal;
+   - a test file that reaches a changed module through the product's own modules (C3592): a
+     tracked module outside tests/ that reads a changed module's changed names counts as
+     changed in the names of its own that read them (closed over its own references), and so
+     on to a fixed point; a test meeting one of those names, as above, is chosen;
    - a test file naming a changed file by a whole string literal: its path, a path ending in
      `/<its path>`, a template's name under `templates/`, or, for a template, a script or a
      static file, its file name (`"_attention.html"`, `"nmas-gate"`);
@@ -1029,7 +1033,93 @@ def import_changes(repo, change_):
 
 # --- the selection ---------------------------------------------------------------------------
 
-def select(repo, change_, tests=None, routes=None, graph=None):
+def product_modules(repo):
+    """``{path: text}`` of every tracked Python module outside tests/ (C3592: where a test may
+    reach a changed module through the product's own modules), its text as on disk."""
+    r = git(repo, "ls-files", "-z", "--", "*.py")
+    out = {}
+    for rel in sorted(p for p in r.stdout.split("\0") if p):
+        if rel.startswith("tests/") or not module_of(rel):
+            continue
+        try:
+            with open(os.path.join(repo, rel), encoding="utf-8", errors="replace") as fh:
+                out[rel] = fh.read()
+        except OSError:
+            continue
+    return out
+
+
+def reads_of(text, pf, mod, affected):
+    """The top-level names of a product module (*text*, parsed as *pf*, a TestFile) that read
+    *mod*'s *affected* names (None: any of it), closed over the module's own references as
+    `affected_names` closes them; an empty set when none does, None for the whole module (a
+    statement binding no name reads it). Erring toward running: a module bound from *mod* and
+    used other than by attribute counts as read."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    # The names bound to what *mod* holds: `from mod import x [as y]` binds y to mod.x; an
+    # import of mod itself (or `from pkg import mod`) binds a module whose attributes are read.
+    bound = {b: m[len(mod) + 1:] for b, m in pf.aliases.items() if m.startswith(mod + ".")}
+    bound = {b: n for b, n in bound.items() if affected is None or n in affected}
+    modules = {b for b, m in pf.aliases.items() if m == mod}
+    tops = _top_level(tree)
+    out = set()
+    for node, (_f, _l, names, refs) in zip(tree.body, tops):
+        hit = bool(refs & set(bound))
+        if not hit and modules and refs & modules:
+            walked = list(ast.walk(node))
+            bases = {id(x.value) for x in walked if isinstance(x, ast.Attribute)}
+            for x in walked:
+                if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) \
+                        and x.value.id in modules and (affected is None or x.attr in affected):
+                    hit = True
+                elif isinstance(x, ast.Name) and x.id in modules and id(x) not in bases:
+                    hit = True
+                if hit:
+                    break
+        if hit:
+            if names is None:
+                return None
+            out |= names
+    grew = bool(out)
+    while grew:
+        grew = False
+        for _f, _l, names, refs in tops:
+            if names and not names <= out and refs & out:
+                out |= names
+                grew = True
+    return out
+
+
+def reached(change_, affected_of, products):
+    """``[(path, module, affected, via)]``: each product module that reads a changed module's
+    affected names, directly or through another product module, with the names of its own a
+    test may meet changed (C3592: a test file imports read_account, which reads
+    privilege_exec). Followed to a fixed point; a module already reached with a superset of
+    the names is not followed again."""
+    parsed = {p: TestFile(p, t) for p, t in products.items()}
+    seen = {}                                       # {path: affected or None}
+    out = []
+    queue = [(f, module_of(f), a, f) for f, a in affected_of.items()
+             if not f.startswith("tests/")]
+    while queue:
+        src, mod, affected, via = queue.pop(0)
+        for p, pf in parsed.items():
+            if p == src or p in change_.files or not pf.imports_module(mod):
+                continue
+            got = reads_of(products[p], pf, mod, affected)
+            had = seen.get(p, set())        # nothing read (an empty set) is held already
+            if had is None or (got is not None and got <= had):
+                continue
+            seen[p] = None if got is None else had | got
+            out.append((p, module_of(p), seen[p], via))
+            queue.append((p, module_of(p), seen[p], via))
+    return out
+
+
+def select(repo, change_, tests=None, routes=None, graph=None, products=None):
     """``{test path: [why, ...]}`` in a stable order: the change's own tests, the parsed
     reasons, then the fixed sets."""
     files, hunks, show = change_.files, change_.new_spans, change_.text
@@ -1066,6 +1156,18 @@ def select(repo, change_, tests=None, routes=None, graph=None):
             lit = tf.names_file(f)
             if lit:
                 add(t, f"names {f} (the literal {lit!r})")
+    # A test reaching a changed module through the product's own modules (C3592): the names a
+    # product module reads of it count as that module's changed names, to a fixed point.
+    if affected_of:
+        products = product_modules(repo) if products is None else products
+        for p, pmod, affected, via in reached(change_, affected_of, products):
+            for t, tf in tests.items():
+                if t in chosen:
+                    continue
+                met = tf.meets(pmod, affected)
+                if met:
+                    add(t, f"{met} ({p}, which reads {via}'s changed names"
+                        + (")" if affected is None else f": {len(affected)} name(s))"))
     # An import outside the product gained or lost: the lock's test (C3421).
     for f, gained, lost in import_changes(repo, change_):
         words = ", ".join([f"+{n}" for n in gained] + [f"-{n}" for n in lost])

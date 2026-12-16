@@ -330,6 +330,101 @@ class TestTheSelection:
         _edit(r, "tests/test_page_probe.py", "in html", "in html.lower()")
         assert _chosen(r)["tests/test_page_probe.py"] == ["a changed test file"]
 
+    def _chain(self, tmp_path):
+        """The planted repository and two product modules between alpha and the tests: beta
+        reads alpha.h, gamma reads beta's uses_h (C3592: a test file imports read_account,
+        which reads privilege_exec)."""
+        r = _repo(tmp_path)
+        _write(r, "modules/beta.py", """\
+            from modules import alpha
+
+
+            def uses_h():
+                return alpha.h() + 1
+
+
+            def plain():
+                return 0
+
+
+            def wrap():
+                return uses_h() * 3
+            """)
+        _write(r, "tests/test_via_wrap.py", """\
+            from modules.beta import wrap
+
+
+            def test_a():
+                assert wrap() == 12
+            """)
+        _write(r, "tests/test_beta_bare.py", """\
+            from modules import beta
+
+
+            def test_a():
+                assert callable(getattr(beta, "plain"))
+            """)
+        _write(r, "modules/gamma.py", """\
+            from modules.beta import uses_h
+
+
+            def twice():
+                return uses_h() * 2
+            """)
+        _write(r, "tests/test_via_beta.py", """\
+            from modules import beta
+
+
+            def test_a():
+                assert beta.uses_h() == 4
+            """)
+        _write(r, "tests/test_beta_plain.py", """\
+            from modules.beta import plain
+
+
+            def test_a():
+                assert plain() == 0
+            """)
+        _write(r, "tests/test_via_gamma.py", """\
+            from modules.gamma import twice
+
+
+            def test_a():
+                assert twice() == 8
+            """)
+        _git(r, "add", "-A")
+        _git(r, "commit", "-q", "-m", "the chain")
+        return r
+
+    def test_a_test_reaching_a_changed_name_through_product_modules_is_chosen(self, tmp_path):
+        r = self._chain(tmp_path)
+        _edit(r, "modules/alpha.py", "    return 3", "    return 4")
+        chosen = _chosen(r)
+        assert any("reads beta.uses_h of modules.beta" in w and "(modules/beta.py, which reads "
+                   "modules/alpha.py's changed names" in w
+                   for w in chosen["tests/test_via_beta.py"]), chosen.get("tests/test_via_beta.py")
+        # Two modules away: gamma reads beta's uses_h, which reads alpha's h.
+        assert any("imports twice from modules.gamma" in w and "modules/gamma.py, which reads "
+                   "modules/alpha.py's changed names" in w
+                   for w in chosen["tests/test_via_gamma.py"]), chosen.get("tests/test_via_gamma.py")
+        # wrap reads uses_h, beta's own: closed over beta's references, it is changed too.
+        assert any("imports wrap from modules.beta" in w
+                   for w in chosen["tests/test_via_wrap.py"]), chosen.get("tests/test_via_wrap.py")
+        # beta's other function reads nothing changed: its test is not chosen.
+        assert "tests/test_beta_plain.py" not in chosen
+        assert "tests/test_uses_f.py" not in chosen
+
+    def test_a_change_no_product_module_reads_reaches_no_further(self, tmp_path):
+        r = self._chain(tmp_path)
+        _edit(r, "modules/alpha.py", "    return 1", "    return 5")
+        chosen = _chosen(r)
+        assert "tests/test_uses_f.py" in chosen
+        # beta reads only alpha.h, so nothing of beta is changed: not even a test using beta
+        # other than by attribute (any of it) is chosen.
+        for t in ("tests/test_via_beta.py", "tests/test_via_gamma.py",
+                  "tests/test_beta_plain.py", "tests/test_via_wrap.py", "tests/test_beta_bare.py"):
+            assert t not in chosen, (t, chosen.get(t))
+
     def test_a_browser_file_is_known_by_its_import_of_browser(self, tmp_path):
         r = _repo(tmp_path)
         tests = _tool().test_files(str(r))
