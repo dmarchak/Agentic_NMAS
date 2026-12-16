@@ -202,7 +202,7 @@ def for_capture(list_name: str, hostname: str, platform: str, role: str, capture
 
     out = {"applies": False, "why": "", "commands": [], "masked": [], "to_send": [],
            "in_place": [], "by_section": {}, "sources": {}, "template": {},
-           "fingerprint": ""}
+           "fingerprint": "", "declined": {}}
     if not repo:
         from modules.config import get_list_data_dir
         repo = os.path.join(get_list_data_dir(list_name), "config_repo")
@@ -214,10 +214,21 @@ def for_capture(list_name: str, hostname: str, platform: str, role: str, capture
                       "profile, then apply it from the device's page")
         return out
     own = get_parser(platform).parse(capture or "")
+    # C1402: a section a person declined for this device (its committed intent's
+    # `profile_exclude`, each with its reason) is left out here too. The capture alone carries
+    # no decline, so onboarding's Verify sent every section, a recorded decision overridden.
+    from modules.nsot import hostvars
+    committed = hostvars.read_committed(repo, hostname) or {}
+    out["declined"] = _profile.excluded(committed)
+    if out["declined"]:
+        own["profile_exclude"] = [e for e in committed.get("profile_exclude") or []
+                                  if isinstance(e, dict)]
     sections = _profile.sections_for(doc, platform, role, own)
     if not sections:
         out["why"] = (f"no section of {list_name}'s monitoring profile applies to "
-                      f"{hostname} (platform {platform}, role {role or 'none'})")
+                      f"{hostname} (platform {platform}, role {role or 'none'})"
+                      + (", once the section(s) declined for it are left out ("
+                         + ", ".join(sorted(out["declined"])) + ")" if out["declined"] else ""))
         return out
     src = templates_repo.render_source(repo, hostname, platform)
     out["template"] = {"template": src["template"], "from": src["from"]}

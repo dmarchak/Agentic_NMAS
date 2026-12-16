@@ -1393,6 +1393,11 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
     if not prof.get("applies") and prof.get("why"):
         what_not.append({"target": host, "kind": "profile", "lines": [],
                          "text": "The monitoring profile is not applied: " + prof["why"]})
+    # C1402: each section a person declined for this device is left out, named with its reason.
+    for section, reason in sorted((prof.get("declined") or {}).items()):
+        what_not.append({"target": host, "kind": "declined", "lines": [],
+                         "text": f"The profile's {section} section is not sent: it is declined "
+                                 f"for {host}" + (f" ({reason})" if reason else "")})
     lines = list(rw.get("remove") or []) + list(prof.get("masked") or [])
     gates = [gate("the device answered", "pass", (plan.get("verify") or {}).get("state", "")),
              gate("read with the staged credential", "pass",
@@ -1424,6 +1429,8 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
             {"name": "Profile sections", "value": ", ".join(
                 f"{k} ({len(v)})" for k, v in sorted((prof.get("by_section") or {}).items()))
              or "none"},
+            {"name": "Profile sections declined", "value": ", ".join(
+                sorted(prof.get("declined") or {})) or "none"},
             {"name": "Read-write communities kept", "value": str(rw.get("keep") or 0)},
         ],
         "gates": gates,

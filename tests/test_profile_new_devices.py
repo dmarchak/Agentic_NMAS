@@ -219,6 +219,60 @@ class TestVerifyIsAPreviewAndAConfirm:
         assert "the device is still pending" in out["reason"]
 
 
+#: The confirm part a verified person's preview carries (`preview_confirm.confirm_part`).
+CONFIRM = {"may": True, "kind": "person", "statement": "You are confirming as a person."}
+
+
+class TestADeclinedSectionIsNotSent:
+    """C1402: a section a person declined for the device before Verify (its committed intent's
+    `profile_exclude`, with the reason) is left out of phase 2's program and named in Verify's
+    preview. The capture alone carries no decline, so Verify used to send every section."""
+
+    WHY = "polled by the carrier's NMS"
+
+    def _declined_plan(self, p):
+        from modules.nsot import hostvars
+        from modules.nsot.onboard import phase_two_plan
+        from modules.nsot.parsers import get_parser
+        from modules.nsot.repo import save_host_vars
+        intent = get_parser("cisco_iosxe").parse(p["before"])
+        intent["profile_exclude"] = [{"section": "snmp", "reason": self.WHY}]
+        hostvars.write_committed(p["repo"], intent)
+        assert save_host_vars("Lab", ["r7"], actor="t", source="extraction")["ok"]
+        s = p["steps"]([p["before"]])
+        return phase_two_plan(p["repo"], "r7", "Lab", online=s["online"], reach=s["reach"],
+                              capture=s["capture"])
+
+    def test_the_declined_section_is_left_out_of_the_program(self, pending):
+        undeclined = [c.strip() for c in pending["program"] if c.strip() != "exit"]
+        assert any(c.startswith("snmp") for c in undeclined), undeclined   # the case reached
+        plan = self._declined_plan(pending)
+        assert plan["ok"] is True, plan["reason"]
+        prof = plan["profile"]
+        assert prof["declined"] == {"snmp": self.WHY}
+        assert "snmp" not in prof["by_section"] and prof["by_section"]
+        sent = [l.strip() for l in prof["masked"] if l.strip() != "exit"]
+        assert sent and not any(l.startswith("snmp") for l in sent), sent
+        assert pending["sent"] == []                                    # a preview sends nothing
+
+    def test_verify_s_preview_names_the_declined_section_and_its_reason(self, pending):
+        from modules.preview_confirm import onboard_verify_preview
+        preview = onboard_verify_preview(self._declined_plan(pending), CONFIRM)
+        words = json.dumps(preview)
+        assert (f"The profile's snmp section is not sent: it is declined for r7 ({self.WHY})"
+                in words), words[:2000]
+        operands = {o["name"]: o["value"] for t in preview["targets"] for o in t["operands"]}
+        assert operands["Profile sections declined"] == "snmp"
+
+    def test_nothing_declined_says_none(self, pending):
+        from modules.preview_confirm import onboard_verify_preview
+        plan = TestVerifyIsAPreviewAndAConfirm()._plan(pending)
+        assert plan["profile"]["declined"] == {}
+        operands = {o["name"]: o["value"] for t in onboard_verify_preview(plan, CONFIRM)["targets"]
+                    for o in t["operands"]}
+        assert operands["Profile sections declined"] == "none"
+
+
 class TestTheRoutes:
     @pytest.fixture
     def routed(self, pending, monkeypatch):
