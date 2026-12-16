@@ -92,7 +92,7 @@ SUBSCRIPTION = D._SUBSCRIPTION
 CONNECTION_DIALECTS = ("cisco_iosxe",)
 #: A connection read the parser could not read, as a hypothesis's incomplete evidence says it.
 CONNECTION_UNREAD = ("not read as the device's connections; the parser is held to one typed "
-                     "line of the operator's read, not a capture yet (C3640), and the masked "
+                     "line of the operator's read, not a capture yet, and the masked "
                      "answer is on History › Reads")
 #: Each family's ping to a collector (`diagnose.TEMPLATES`'s reach pings, unsourced: the
 #: stream leaves by the device's routing, as the ping does).
@@ -116,7 +116,7 @@ COLLECTOR_RECOVERY = ("Close the collector's stale session for {host}, then re-s
                       "lost subscription's receiver and checks its stream")
 #: A receiver answer the parser could not read, as a hypothesis's incomplete evidence says it.
 RECEIVER_UNREAD = ("not read as a receiver's detail; the parser is built on captures of the "
-                   "Connected form only (C2890), and the masked answer is on History › Reads")
+                   "Connected form only, and the masked answer is on History › Reads")
 #: The lost-stream alert's own query for one subscription (scripts/nmas-telemetry-rules,
 #: `rule_for`), read to tell whether the stream is back (C2892).
 SERIES_QUERY = 'count(last_over_time({{device="{device}", subscription="{sub}"}}[{window}s]))'

@@ -606,8 +606,7 @@ def _match_by_mac(p, after: dict) -> None:
 
     after[LI.KEY] = LI.WANTED
     p["checks"].append(("pass", f"{LI.KEY} false: a lease is matched by the device's MAC, so "
-                                "a device redeployed with a new client-id keeps its address "
-                                "(C1403)"))
+                                "a device redeployed with a new client-id keeps its address"))
 
 
 def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:

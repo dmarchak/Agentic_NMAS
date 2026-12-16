@@ -147,7 +147,7 @@ class TestThePlan:
         p = D.plan("Lab", ADD(), kea=FakeKea(kea_dir["files"]),
                    main_text=text.replace(D.directive(kea_dir["files"][("dhcp4", 20)]), "[]"))
         assert "does not take subnet 20's reservations" in p["refused"]
-        assert "the subnet move (C529 step 5)" in p["refused"]
+        assert "the subnet move, not this step" in p["refused"]
         # No include at all: the one-time host step has not run for it.
         bare = re.sub(r'\s*"reservations":\s*' + re.escape(
             D.directive(kea_dir["files"][("dhcp4", 20)])) + ",?", "", text)
@@ -386,7 +386,8 @@ class TestTheHostStepsPlan:
         text = MAIN4.replace('"subnet": "192.0.2.64/26"',
                              '"subnet": "192.0.2.64/26", "reservations": []')
         got = D.subnet_files(text, "/etc/kea/kea-dhcp4.conf", "IPv4", [10, 20, 255])
-        assert "subnet 20 lists reservations" in got["refused"] and "step 5" in got["refused"]
+        assert "subnet 20 lists reservations" in got["refused"] and got["refused"].endswith(
+            "moving them into Mercury's file is the subnet move, not this step")
 
     def test_an_id_not_found_exactly_once_is_refused(self):
         got = D.subnet_files(MAIN4, "/etc/kea/kea-dhcp4.conf", "IPv4", [10, 30])

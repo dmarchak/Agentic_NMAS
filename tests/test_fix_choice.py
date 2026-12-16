@@ -798,9 +798,9 @@ class TestAStoredAutomaticFixTheRuleRefuses:
         r = walk["client"].get(f"/v2/fixes/{trunk}?list={NET}")
         page_text = text(r.get_data(as_text=True))
         assert r.status_code == 200 and "Manual only" in page_text, page_text[:400]
-        assert ("made Manual only under the operator's ruling of 2026-11-28 (C4312), which let "
+        assert ("made Manual only under the operator's ruling of 2026-11-28, which let "
                 "only a fix for access ports be automatic; since the ruling of 2026-11-29 "
-                "(C4366) a person may make it Automatic again with Set Automatic…") in page_text
+                "a person may make it Automatic again with Set Automatic…") in page_text
 
     def test_the_next_write_converts_it_with_a_record_and_leaves_access_alone(self, walk):
         trunk = self._planted(walk)

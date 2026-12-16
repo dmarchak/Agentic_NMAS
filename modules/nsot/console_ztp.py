@@ -1031,14 +1031,14 @@ def kickstart_preview(list_name: str, device_id, params: dict, *, session=None,
         out["refused_by"].setdefault("onboarding", target.get("why") or "refused")
     elif static and target.get("state") != "read":
         out["refused_by"].setdefault("onboarding", (
-            f"profile {prof.name} types the plan's static address (C1592), and "
+            f"profile {prof.name} types the plan's static address, and "
             f"{target.get('why') or 'no out-of-band onboarding was read'}: create the device "
             "with the out-of-band (console) address source first, so its plan gives the "
             "address, mask, gateway and config server"))
     elif prof is not None and not static and target.get("state") == "read":
         out["refused_by"].setdefault("profile", (
             f"profile {prof.name} types no static address, and {out['device']}'s onboarding "
-            "is out-of-band with a static one (C1592): choose a profile that types it"))
+            "is out-of-band with a static one: choose a profile that types it"))
     given = {k: v for k, v in dict(params or {}).items() if v not in ("", None)}
     params = kickstart_params(prof, params, out["device"], target)
     out["params"] = params

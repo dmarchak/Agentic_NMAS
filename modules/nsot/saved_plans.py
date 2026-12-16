@@ -868,16 +868,16 @@ def _accepted(e: dict) -> bool:
 #: Who converts a stored fix to Manual only by rule (C4311, C4366), and why, by the rule that
 #: converts it (`ruled_words`).
 RULED_BY = "Mercury: the automatic port-role rule"
-RULED_WHY = ("made Manual only under the operator's ruling of 2026-11-28 (C4312), which let "
-             "only a fix for access ports be automatic; since the ruling of 2026-11-29 (C4366) "
+RULED_WHY = ("made Manual only under the operator's ruling of 2026-11-28, which let "
+             "only a fix for access ports be automatic; since the ruling of 2026-11-29 "
              "a person may make it Automatic again with Set Automatic…, accepting the risk it "
              "states")
-RULED_WHY_RISK = ("made Manual only under the operator's ruling of 2026-11-29 (C4366): a fix "
+RULED_WHY_RISK = ("made Manual only under the operator's ruling of 2026-11-29: a fix "
                   "for any port but access ports runs by itself only once a person accepts its "
                   "risk, and none had; Set Automatic… makes it Automatic again, stating the "
                   "risk")
 RULED_WHY_NO_PERSON = ("made Manual only: it was Automatic with no person recorded as making it "
-                       "so, and nothing in Mercury makes a fix Automatic by itself (C4366); a "
+                       "so, and nothing in Mercury makes a fix Automatic by itself; a "
                        "person makes it Automatic again with Set Automatic…")
 
 

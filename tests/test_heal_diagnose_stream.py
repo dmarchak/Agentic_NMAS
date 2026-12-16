@@ -368,7 +368,9 @@ class TestTheRuns:
                                        "hasn't recovered since r1 was put back at 2026-11-08T20:05:00Z")
         half = got["hypotheses"][1]
         assert "192.0.2.6 port 60235" in half["claim"] and half["incomplete"], half
-        assert "C2890" in half["incomplete"][0]
+        assert half["incomplete"][0].endswith(
+            "; not read as a receiver's detail; the parser is built on captures of the "
+            "Connected form only, and the masked answer is on History › Reads")
         assert "remove its receiver, wait about 10 s, add it back" in half["todo"]
         checks = [r["check"] for r in got["ruled_out"]]
         assert "r2 reaches the collector 192.0.2.10: 5 of 5 answered" in checks
@@ -685,7 +687,9 @@ class TestTheStreamItself:
         got = flowing_run(tmp_path, lambda d, s: ABSENT, with_receivers(a102=""), tcp6=False)
         half = next(h for h in got["hypotheses"] if h["rule"] == "half_open")
         assert len(half["incomplete"]) == 1 and "subscription 102's receiver" in \
-            half["incomplete"][0] and "C2890" in half["incomplete"][0]
+            half["incomplete"][0] and half["incomplete"][0].endswith(
+            "; not read as a receiver's detail; the parser is built on captures of the "
+            "Connected form only, and the masked answer is on History › Reads")
 
     def test_the_stream_back_is_the_symptom_gone(self, world, tmp_path):
         from modules.heal import auto_diagnose as AD

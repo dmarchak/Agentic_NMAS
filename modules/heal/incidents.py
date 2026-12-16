@@ -101,7 +101,7 @@ KIND_WORDS = {"config_change": "a configuration change from outside Mercury",
               "drift": "the drift check found it differing from its saved config",
               "alert": "a firing alert", "adjacency": "a routing adjacency down",
               "adjacency_log": "a logged routing adjacency drop",
-              "duplicate_router_id": "a duplicate OSPF router-id logged (C2446)",
+              "duplicate_router_id": "a duplicate OSPF router-id logged",
               "errdisable": "a port err-disabled, by its own syslog line"}
 #: C3845: the symptoms that are a port's own event (an err-disable, BPDU guard's block, a
 #: port-security violation, `triggers.PORT_EVENT_LINES`): attached to another device's change

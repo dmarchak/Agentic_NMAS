@@ -196,7 +196,7 @@ class TestASharedKeyIsNamedNotHidden:
              "shares_key": classify_diff(self._intent_without_cef(), S1)["shares_key"]}
         p = deploy_preview([d], request=None)
         item = next(i for i in p["what_not"]["items"] if i["kind"] == "shares_key")
-        assert "C201" in item["text"] and "will NOT be removed" in item["text"]
+        assert "cannot tell the two apart, so this line will NOT be removed" in item["text"]
         assert item["lines"] == ["ipv6 cef   (shares a setting key with `ipv6 unicast-routing`)"]
 
 

@@ -386,7 +386,7 @@ class TestThePreview:
         monkeypatch.setattr(Z, "_onboarding", lambda *a, **k: K._absent("none for the test"))
         p = world.kick_preview()
         assert not p["ok"] and p["refused_by"]["onboarding"] == (
-            "profile cisco_ios_switch types the plan's static address (C1592), and none for "
+            "profile cisco_ios_switch types the plan's static address, and none for "
             "the test: create the device with the out-of-band (console) address source first, "
             "so its plan gives the address, mask, gateway and config server")
 
@@ -412,7 +412,7 @@ class TestThePreview:
         p = world.kick_preview({"interface": "Gi1"})
         assert p["refused_by"]["profile"] == (
             "profile cisco_ios_router types no static address, and edge1's onboarding is "
-            "out-of-band with a static one (C1592): choose a profile that types it")
+            "out-of-band with a static one: choose a profile that types it")
 
     def test_an_ipv6_parameter_is_refused_by_name(self, world, monkeypatch):
         world.survey(greeting=PNP, answers=blank_answers())

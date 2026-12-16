@@ -353,7 +353,7 @@ def view(list_name: str, values, now: float = None) -> dict:
 
 #: Board C's "Held by": who writes the subnet.
 HELD = {"mercury": "Mercury", "ztp": "ZTP's posture (changed only where onboarding sets it)",
-        "kea-file": "Kea's own file: moved into Mercury's by the one host step (C529 step 5)"}
+        "kea-file": "Kea's own file: moved into Mercury's by the one host step"}
 
 
 def _option(sub: dict, name: str) -> tuple:

@@ -1377,7 +1377,7 @@ def _r_hop_acl(rule, ctx):
                           f"ip access-group {intent.get(way) or '(none)'} {way}")],
                     rule_out="the bindings reading as intent holds them",
                     todo=("A person's decision: an access list added outside intent is "
-                          "proposed, never fixed by itself (Tier 2, C2839): remove it (back "
+                          "proposed, never fixed by itself (Tier 2): remove it (back "
                           "to intent) or keep it by adding it to intent")))
     expected = sum(1 + (1 if h.ingress else 0) for h in four)
     return hits, ("no hop binds an access list intent does not hold"

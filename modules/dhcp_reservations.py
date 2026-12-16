@@ -124,7 +124,7 @@ def subnet_files(main_text: str, main: str, family: str, ids: list) -> dict:
             continue
         if '"reservations"' in block:
             out["refused"] = (f"subnet {sid} lists reservations in {main} itself; moving them "
-                              "into Mercury's file is the subnet move (C529 step 5), not this "
+                              "into Mercury's file is the subnet move, not this "
                               "step")
             return out
         inserts[n] = f'{indent}"reservations": {directive(path)},\n'

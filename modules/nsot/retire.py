@@ -589,7 +589,7 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
                 out["advisories"].append(
                     "its saved config shows the NMAS-HEARTBEAT applet: the device "
                     "still carries Mercury's configuration after it leaves "
-                    "management. The deploy path cannot remove it (C12); take "
+                    "management. The deploy path cannot remove it; take "
                     "it off by hand and save the saved config first")
 
     out["ok"] = not out["refusals"]
@@ -876,7 +876,7 @@ def _remove_link_subnets(list_name: str, hostname: str, work: list, *, actor: st
                                "re-run the plan")
         got = S.apply_edit(list_name, values, p["hash"], actor=actor,
                            reason=(f"retire of {hostname}: its link's ZTP subnet, added by "
-                                   f"its Add device (C1460): {reason}"))
+                                   f"its Add device: {reason}"))
         if not got.get("ok"):
             raise RuntimeError(f"Kea subnet {w['id']} ({w['prefix']}) was not removed: "
                                f"{got.get('error')}")
@@ -1530,7 +1530,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
     elif state == "grafana":
         item("generated", f"its Grafana heartbeat rule {hb.get('uid')}",
              "Grafana still runs it though no generated rules file names it; this retirement "
-             f"names it in a delete file beside {hb['written_path']} (C1419), and Grafana "
+             f"names it in a delete file beside {hb['written_path']}, and Grafana "
              f"deletes it once the host step installs that ({hb['host_step']})")
     elif state == "none":
         item("generated", "its Grafana heartbeat rule",
@@ -1563,7 +1563,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
     elif tstate == "grafana":
         item("generated", f"its Grafana telemetry rules ({tuids})",
              "Grafana still runs them though no generated rules file names them; this "
-             f"retirement names them in a delete file beside {tel['written_path']} (C1419), "
+             f"retirement names them in a delete file beside {tel['written_path']}, "
              f"and Grafana deletes them once the host step installs that ({tel['host_step']})")
     elif tstate == "none":
         item("generated", "its Grafana telemetry rules",
@@ -2154,7 +2154,7 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
             if not got["ok"]:
                 raise RuntimeError(got["error"])
             advisories.append("its heartbeat rule left the generated rules file and is named in "
-                              "its delete file (C1419); Grafana deletes it once the host step "
+                              "its delete file; Grafana deletes it once the host step "
                               f"installs both: {got['host_step']}"
                               + (f". {got['deletes_said']}" if got.get("deletes_said") else ""))
             done.append("heartbeat")
@@ -2172,7 +2172,7 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
             if not got["ok"]:
                 raise RuntimeError(got["error"])
             advisories.append("its telemetry rules left the generated rules file and are named "
-                              "in its delete file (C1419); Grafana deletes them once the host "
+                              "in its delete file; Grafana deletes them once the host "
                               f"step installs both: {got['host_step']}"
                               + (f". {got['deletes_said']}" if got.get("deletes_said") else ""))
             done.append("telemetry")

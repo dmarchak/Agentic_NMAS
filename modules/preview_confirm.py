@@ -547,7 +547,7 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
                 "target": name, "kind": "shares_key",
                 "text": ("On the device and not in intent, but sharing a setting key with a "
                          "line intent keeps, which the device already holds: the tool cannot "
-                         "tell the two apart (C201), so this line will NOT be removed and is "
+                         "tell the two apart, so this line will NOT be removed and is "
                          "not offered for removal. Remove it by hand if intent is what the "
                          "device should be."),
                 "lines": [" > ".join(list(s.get("chain") or []) + [s["line"].strip()])
@@ -841,7 +841,7 @@ OUTCOME_WORDS = {
     "unread": "could not be read, nothing was recorded",
     "refused": "refused: nothing was sent",
     "not_recorded": "read, and not recorded: the save refused its capture",
-    "busy": "refused: another operation holds this device (C98), nothing was recorded",
+    "busy": "refused: another operation holds this device, nothing was recorded",
     "skipped_drifted": "skipped: its capture moved since the preview, nothing was sent",
     "failed": "failed",
     "unattempted": "not attempted",
@@ -2967,7 +2967,7 @@ SEED_WORDS = {
     "seeded": "seeded: its intent is committed",
     "refused": "refused: nothing was committed",
     "moved": "refused: its saved config moved since the preview, nothing was committed",
-    "busy": "refused: another operation holds this device (C98), nothing was committed",
+    "busy": "refused: another operation holds this device, nothing was committed",
     "failed": "failed: the commit did not happen, and each file is back as it was",
     "unknown_device": "refused: not in this list, nothing was committed",
 }
@@ -4043,7 +4043,7 @@ INTENT_OP_WORDS = {
     "authorised": "authorised: the blocked change may be sent again",
     "refused": "refused: nothing was changed",
     "moved": "refused: it moved since the preview, nothing was changed",
-    "busy": "refused: another operation holds this device (C98), nothing was changed",
+    "busy": "refused: another operation holds this device, nothing was changed",
     "failed": "failed: nothing was changed, and the intent file is as it was committed",
 }
 

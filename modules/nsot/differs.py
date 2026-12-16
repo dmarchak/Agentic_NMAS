@@ -215,10 +215,10 @@ def classify(difference: dict, vtp_mode: str = "", unmodelled=(),
     whys = {
         CERTIFICATE: ("the device's own self-signed trustpoint or certificate chain "
                       "(TP-self-signed-<digits>), which it makes again at every boot: its body "
-                      "is the device's, never intent's (C302)"),
+                      "is the device's, never intent's"),
         VTP_DATABASE: (f"VLANs on a switch in VTP {mode} mode, which keeps them in its VLAN "
                        "database (vlan.dat) and never prints them in its configuration, so its "
-                       "saved config cannot hold them (C1646, C1649); whether the switch has each is "
+                       "saved config cannot hold them; whether the switch has each is "
                        "read with `show vlan id <N>`"),
         UNMODELLED: _unmodelled_why(carried),
         ORDER_ONLY: _order_why(reordered),

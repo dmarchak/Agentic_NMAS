@@ -815,7 +815,7 @@ def write_reservations(adds=(), removes=(), *, list_name: str = "", actor: str =
         return out
     if not fragment:
         out["error"] = ("kea_ztp_fragment is not configured: a reservation written "
-                        "anywhere else lives in Kea's memory until its next restart (C49)")
+                        "anywhere else lives in Kea's memory until its next restart")
         return out
     kea = kea or _kea(owner)
     if routed:
@@ -1184,7 +1184,7 @@ def plan_check(mac: str, address: str, *, kea=None, dns=dns_posture, addrs=None,
     if not (get("kea_ztp_fragment", "") or "").strip():
         out["reasons"].append(
             "kea_ztp_fragment is not configured: a reservation written anywhere "
-            "else lives in Kea's memory until its next restart (C49)")
+            "else lives in Kea's memory until its next restart")
         return out
     if not mac or not address:
         return out

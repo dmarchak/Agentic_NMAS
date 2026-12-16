@@ -578,7 +578,7 @@ def _href(network: str, incident_id: str, name: str) -> str:
 #: What a superseded answer says in place of its content (the operator, 2026-11-15: one
 #: switch's incident showed an answer about another switch, C3786).
 OTHER_INCIDENT_WORDS = ("Superseded: this answer was about another incident (its call joined "
-                        "another device's call, C3771), so it is not shown here")
+                        "another device's call), so it is not shown here")
 
 
 def _answer_drawn(line: dict, other: set, rec: dict, state: str) -> dict:

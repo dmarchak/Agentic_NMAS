@@ -165,7 +165,7 @@ CLOSE_TITLE = "Close the collector's stale session for {device}"
 GONE_BOUND_S = 60
 GONE_POLL_S = 5
 GONE_WHY = ("reasoned, not measured: no close has been run on a device yet; the first run's "
-            "time to the connection gone sets it (C3643)")
+            "time to the connection gone sets it")
 #: Mode B's measured shape for the receiver's removal (`removal.SHAPES`).
 SHAPE = "telemetry.receiver"
 #: Between the removal and the re-add: the operator's sequence (C2838's amendment: 13 s on the

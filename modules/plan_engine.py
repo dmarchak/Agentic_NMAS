@@ -775,7 +775,7 @@ ZTP_PARAMS = (
           _text(_ROLE, "a role slug")),
     MAC, Param("address", "the address Mercury reserves for it, on Mercury's own ZTP segment "
                           "(one IPv4 or IPv6 address; a device behind a DHCP relay is not "
-                          "served by this plan yet, C3650)", _address),
+                          "served by this plan yet)", _address),
     Param("domain", "the device's domain name, lower case (example.net)",
           _text(_DOMAIN, "a domain name")),
 )

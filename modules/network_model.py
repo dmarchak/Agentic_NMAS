@@ -709,7 +709,7 @@ def coverage(model: dict, obs: dict, devices: dict, carried: dict = None) -> dic
     # the network now); `endpoints.coverage_layer` is the endpoint store's own answer.
     out["endpoints"] = (dict(carried["endpoints"]) if "endpoints" in carried else {
         "state": NOT_COLLECTED, "source": "", "age": "",
-        "why": "no endpoint state was captured with this bundle (the endpoint layer, C1772)"})
+        "why": "no endpoint state was captured with this bundle"})
     out["flows"] = {"state": NOT_COLLECTED, "source": "", "age": "",
                     "why": "flows are not collected (roadmap)"}
     return {layer: out[layer] for layer in LAYERS}
