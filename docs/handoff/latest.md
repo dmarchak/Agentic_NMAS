@@ -22,15 +22,15 @@
     the kit.
   - f17581cb: C2026 narrowed (a rate limit never meters toward a host on a gone switch).
   - 6363b345: C2820 fixed (heal's fix kinds and refusals say each kind in words).
-  - 3e79e300, b38ad98e, 47ab46e4 and 4b4879ab: C4234 narrowed. 137
-    register codes were taken out of refusals, heal steps, checks, readers' and templates'
-    words. Two tests now hold the readers and every v2 template's own words to the screens'
-    code pattern.
+  - 3e79e300, b38ad98e, 47ab46e4, 4b4879ab and da760b96: C4234 narrowed. About 140
+    register codes were taken out of refusals, heal steps, checks, job health's remedies, and
+    readers' and templates' words. Two tests now hold the readers, job health's checks and
+    remedies, and every v2 template's own words to the screens' code pattern.
   - 5b9b1756 and d19f82ad: C3290 narrowed. Self-healing's switch-on name is drawn in your
     zone, and the manual quotes the times its screens now draw locally.
   - C3056 widened: three more board-fidelity records are checked by nothing.
-- **The host:** it runs 4b4879ab (SMOKE OK, 08:26 UTC). Heal mode as the deploy read it:
-  Default dry run, SDN lab off. CI is green through 47ab46e4 (#2705); #2706 (4b4879ab) was
+- **The host:** it runs da760b96 (SMOKE OK, 09:01 UTC). Heal mode as the deploy read it:
+  Default dry run, SDN lab off. CI is green through ffcaa288 (#2707); #2708 (da760b96) was
   running at the handoff. The scheduled failure is mutation-nightly #125, which is C4537 (C).
 - **Closed in the session-end commit:** C2364, C2328, C2646 and C3070. Notes were added to
   C551, C2908, C2739, C454 and C3290.
