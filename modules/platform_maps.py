@@ -149,7 +149,7 @@ def proposal(kind: str, form) -> dict:
                 "removed": removed}
     if kind == "roles":
         raise Refused("roles are NetBox's: set each Device Role's Mercury kind "
-                      "(mercury_kind) in NetBox (C665)")
+                      "(mercury_kind) in NetBox")
     raise Refused(f"{kind!r} is not the platform map")
 
 
@@ -305,7 +305,7 @@ def apply(proposal_json: str, fp: str, actor: str, verified: str) -> dict:
         raise Refused("the maps or the devices moved since the preview (its fingerprint "
                       f"{fp or '(none)'} no longer matches): preview it again")
     if p.get("kind") != "platforms":
-        raise Refused("only the platform map is saved here: roles are NetBox's (C665)")
+        raise Refused("only the platform map is saved here: roles are NetBox's")
     updates = {"platform_map": p["platform_map"],
                "platform_default_netmiko_type": p["default_driver"]}
     out = write_settings(updates, actor=actor)                                     # write

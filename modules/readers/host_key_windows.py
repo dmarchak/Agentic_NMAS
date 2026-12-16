@@ -48,7 +48,7 @@ def read(clock=time.time) -> dict:
 READER = reader_job.register(reader_job.Reader(
     name="host-key-windows",
     what=("whether a planned window that expected new SSH host keys has closed, and if so "
-          "its one summary of the keys it took (C906)"),
+          "its one summary of the keys it took"),
     endpoints=("this host: planned_restarts.jsonl, planned_restart_ends.jsonl, "
                "ssh_host_keys.json and host_key_windows.jsonl",
                "the window's network's Grafana, only when it ends a window that set a silence "

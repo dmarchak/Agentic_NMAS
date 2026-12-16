@@ -160,7 +160,7 @@ def _one_path(session, base: str, port: dict) -> tuple:
         return None, {"console_port": mine,
                       "why": (f"cable {cable_id}'s far end is {len(far)} termination(s) of "
                               f"{', '.join(kinds) or 'nothing'}, not one console-server port: "
-                              "a path through patch panels is not read (C1536)")}, ""
+                              "a path through patch panels is not read")}, ""
     peer = far[0].get("object") or {}
     server = peer.get("device") if isinstance(peer.get("device"), dict) else {}
     if not peer or not server:

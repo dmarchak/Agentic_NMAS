@@ -203,7 +203,7 @@ def validate(data, expected_name: str = None) -> Profile:
         hidden = [r for r in REFUSAL_EXAMPLES if pattern.search(r)]
         if hidden:
             raise ProfileError(f"ignore[{i}] {pattern.pattern!r} matches IOS's refusal "
-                               f"{hidden[0]!r}: a refused line would read as a message (C1593)")
+                               f"{hidden[0]!r}: a refused line would read as a message")
     _keys(data["blank_check"], BLANK_KEYS, "blank_check")
     _read_command(data["blank_check"]["command"], "blank_check.command")
     startup = _pattern(data["blank_check"]["startup_entry"], "blank_check.startup_entry", 1)

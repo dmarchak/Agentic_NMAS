@@ -351,8 +351,8 @@ def test_a_send_for_a_device_this_thread_does_not_hold_writes_nothing():
     result = T.run_plan(console, s, clock, bound_s=BOUND, device=(DEVICE[0], "edge2"))
     assert (result.outcome, console.writes, result.bytes_written) == ("refused", [], 0)
     assert result.reason == (f"this thread does not hold edge2 in {DEVICE[0]}, and a console "
-                             "write needs the device held by its operation (C1559): nothing "
-                             "was written")
+                             "write needs the device held by its operation: nothing was "
+                             "written")
 
 
 @pytest.mark.parametrize("device", [None, (), ("console-run-plan",), ("", "edge1"),

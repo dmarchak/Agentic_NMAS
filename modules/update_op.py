@@ -302,7 +302,7 @@ def installed_self_test(path: str) -> list:
     fn = getattr(mod, "self_test", None)
     if fn is None:
         return ["the installed updater has no self-test: it predates the release that runs "
-                "every program by absolute path (C246), and its first run died on `runuser`; "
+                "every program by absolute path, and its first run died on `runuser`; "
                 "re-install it"]
     return fn()
 
@@ -410,7 +410,7 @@ def install_rows(state: dict = None) -> list:
                  "since": since, "since_basis": basis,
                  "action": dict(REINSTALL_ACTION, command=commands_for(REINSTALL_COMMANDS)),
                  "detail": ("the updater CANNOT RUN: a request would fail before moving "
-                            "anything (its self-test, C246): " + "; ".join(s["cannot_run"])
+                            "anything (its self-test): " + "; ".join(s["cannot_run"])
                             + f". It began {basis}")}]
     if st == "not_installed":
         return [{"unit": "updater", "what": what, "state": "not_installed", "max_age_minutes": 0,

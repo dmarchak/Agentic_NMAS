@@ -286,7 +286,7 @@ READER = reader_job.register(reader_job.Reader(
                "a failed run's jobs, and each failed job's annotations (its failed tests)"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("GitHub allows 60 unauthenticated requests an hour per address, shared with "
-                    "nmas-deploy; a verdict costs 1, up to 11 walking back (C170), so every "
+                    "nmas-deploy; a verdict costs 1, up to 11 walking back, so every "
                     "15 min is about 4 an hour and 44 at worst; a red adds 1 plus 1 per failed "
                     "job, once per failed attempt"),
     read=read,

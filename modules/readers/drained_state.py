@@ -99,7 +99,7 @@ def _moved(previous, value) -> bool:
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
     what="whether each device is measured drained now (no host traffic but its management "
-         "path), for the device page's header and Devices (C551, C3166)",
+         "path), for the device page's header and Devices",
     endpoints=("Prometheus: GET /api/v1/query for ifOperStatus, the unicast rates in and out "
                "and their 3-minute peaks, for each network's devices; /api/v1/query_range for "
                "a drained device's since",
@@ -108,7 +108,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the measurement's own window: a 2-minute rate of the 60 s SNMP scrape, "
                     "quiet for 3 minutes; faster re-reads the same samples (while switched "
-                    "off, C552, a read asks nothing)"),
+                    "off, a read asks nothing)"),
     read=read,
     invalidates=("drained",),
     remedy="Read the error above: it names what Prometheus or the repository answered",

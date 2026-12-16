@@ -51,7 +51,7 @@ JOBS = (
      "what": "NetBox restore of the plain LOCAL hourly copy into a scratch postgres, "
              "daily (P.2); it does not read the encrypted off-box copies (NETBOX_BACKUP 6g)"},
     {"unit": "nmas-heartbeat-check", "max_age_minutes": 180,
-     "what": "each device's heartbeat window still fits its measured rate, hourly (C16)",
+     "what": "each device's heartbeat window still fits its measured rate, hourly",
      # Both of its failures (a device with no rule, C151; a rate that moved)
      # are fixed by regenerating the rules (NSOT_PLAN P.1 step 5).
      "remedy": {"label": "Re-measure the heartbeat windows: each device's installed and new "
@@ -68,14 +68,14 @@ JOBS = (
                                  "re-measure once its gaps settle",
                         "href": "/v2/monitoring/heartbeat", "reference": "C1791"}},
     {"unit": "nmas-telemetry-check", "max_age_minutes": 180,
-     "what": "every streaming device's telemetry alert rule is installed in Grafana, hourly (C304)",
+     "what": "every streaming device's telemetry alert rule is installed in Grafana, hourly",
      # A missing or extra rule is fixed by regenerating the file and installing
      # it (the C304 host step); the datasource is read from Grafana (C318).
      "remedy": {"label": "Regenerate the telemetry rules and install them: "
                          "scripts/nmas-telemetry-rules, then the install in C304's host step",
                 "reference": "docs/OPEN_FINDINGS.md C304"}},
     {"unit": "nmas-startup-check", "max_age_minutes": 180,
-     "what": "every device's startup config carries the credential Mercury holds, hourly (C53)"},
+     "what": "every device's startup config carries the credential Mercury holds, hourly"},
 )
 
 JOURNAL_DAYS = 14
@@ -630,7 +630,7 @@ def image_jobs(now: float = None, client=None) -> list:
 # guard", and nothing ever asked "are they set HERE". These rows ask.
 
 _SETTINGS_WHAT = ("a setting a guard depends on; empty, the guard refuses with "
-                  "'not configured', which reads like a check that ran (C28)")
+                  "'not configured', which reads like a check that ran")
 
 _guard_map_cache = None
 
@@ -904,7 +904,7 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
             st, detail = ("neither_accepted",
                           f"at {at} the device refused BOTH the staged credential and the "
                           "recorded one: it may be locked out; recover on the console (no "
-                          "Mercury operation recovers it yet: C2966)")
+                          "Mercury operation recovers it yet)")
             act = {"label": "Recover the device on its console, with the emergency access backup"}
         elif state == cr.RECOVERY_INCONCLUSIVE:
             st, detail = "unknown", (f"a recovery at {at} could not settle it; the staged "
@@ -922,7 +922,7 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
             st, detail = "revert_failed", (f"the new credential did not verify and the "
                                            f"revert failed at {at}: the device may be "
                                            "locked out; recover on the console (no Mercury "
-                                           "operation recovers it yet: C2966)")
+                                           "operation recovers it yet)")
             act = {"label": "Recover the device on its console, with the emergency access backup"}
         else:
             st, detail = "unknown", f"last recorded state {state or '(none)'} at {at}"
@@ -1108,7 +1108,7 @@ def startup_rows(read=None, now: float = None) -> list:
     from modules.nsot import startup_check
 
     now = time.time() if now is None else now
-    what = "the device's startup config carries the credential Mercury holds (C53)"
+    what = "the device's startup config carries the credential Mercury holds"
     try:
         res = (read or startup_check.read_results)()
     except Exception as exc:                          # noqa: BLE001
@@ -1220,7 +1220,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
     import modules.breakglass as bg
     from modules.config import DATA_DIR, script_command
 
-    what = "the emergency access backup holds each device's current credential (C182)"
+    what = "the emergency access backup holds each device's current credential"
     # Written to RAM (/dev/shm, tmpfs on the host), never beside data/key.key:
     # the person copies it off the host and removes it, so one record exists.
     export_cmd = script_command("nmas-breakglass", "export", "--list", "<list>",
@@ -1334,7 +1334,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                       + (f", since {sinces[0]}" if sinces else "")),
                          "action": {"label": "Export it on Credentials…: as it stands it cannot "
                                              "recover the devices named. Verify the copy on the "
-                                             "machine that keeps it (C221): this host logs the "
+                                             "machine that keeps it: this host logs the "
                                              "export, never where the file went",
                                     "open": "breakglass_export", "list": list_name,
                                     "command": export_cmd.replace("<list>", list_name)},
@@ -1396,7 +1396,7 @@ def ssh_session_rows(held: dict = None) -> list:
     so a zero is a statement and not an absence."""
     from modules import connection
 
-    what = "SSH sessions this app holds, within each device's vty budget (C97)"
+    what = "SSH sessions this app holds, within each device's vty budget"
     try:
         held = connection.held_sessions() if held is None else held
     except Exception as exc:                          # noqa: BLE001
@@ -1513,7 +1513,7 @@ def ztp_lease_rows() -> list:
         return ztp.lease_identity_rows()
     except Exception as exc:                       # noqa: BLE001
         return [{"unit": "ztp-lease-identity", "state": "unknown", "max_age_minutes": 0,
-                 "what": "A ZTP subnet matches a lease by the device's MAC (C1403)",
+                 "what": "A ZTP subnet matches a lease by the device's MAC",
                  "detail": f"the check raised {type(exc).__name__}: {exc}"}]
 
 

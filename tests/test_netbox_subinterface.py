@@ -193,7 +193,11 @@ class TestTheVlanIsRefusedByName:
         sub = _iface(nb, SUB)
         assert sub["type"] == "virtual" and not sub.get("tagged_vlans")
         said = " ".join(str(f) for f in failures)
-        assert "VLAN groups could not be read" in said and "C1424" in said
+        # The cause in words, no register code (C4234).
+        assert "VLAN groups could not be read" in said and any(
+            str(f.get("error", "")).endswith(
+                "Mercury's NetBox token may have no view on ipam/vlan-groups")
+            for f in failures), said
         assert _held(nb, sub) == ["192.0.2.1/24", "2001:db8:10::1/64"]
 
     def test_the_devices_own_site_is_asked_not_the_lists(self):

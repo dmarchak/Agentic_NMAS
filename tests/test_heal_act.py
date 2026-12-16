@@ -459,7 +459,10 @@ class TestTheReason:
         src = FakeAct(running, golden=golden, intended=golden)
         got = A.act_one("Default", d["id"], now=T0 + 5, sources=src)
         assert got["outcome"] == "refused" and src.apply_kw is None
-        assert "counts dangerous (shutdown)" in got["words"] and "C2402" in got["words"]
+        # The reason in words, no register code (C4234).
+        assert "counts dangerous (shutdown)" in got["words"] and (
+            "only a removal carries the policy's words as its stated reason. Nothing was "
+            "sent") in got["words"], got["words"]
 
 
 # ── What the apply did ──────────────────────────────────────────────────────────────────────
@@ -547,7 +550,9 @@ class TestVerify:
         d = decided(running, triggers=[CFG, ADJ])
         got, src, _d = act(running, decision=d, symptom={
             "state": "present", "words": "the symptom is still there after 150 s"})
-        assert got["outcome"] == "rolled_back" and "put back (N13)" in got["words"]
+        # In words, no register code (C4234).
+        assert got["outcome"] == "rolled_back" and (
+            "so its lines were put back; the rollback: restored") in got["words"], got["words"]
         assert src.symptoms_in_apply == 1, "read while the device is held, before its save"
 
     def test_n13_a_removed_features_symptom_gone_is_healed(self, lab):

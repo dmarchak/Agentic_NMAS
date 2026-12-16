@@ -260,7 +260,7 @@ def coverage_layer(network: str) -> dict:
     got = stored(network)
     if got["state"] != "read":
         return {"state": "not_collected", "source": "", "age": "",
-                "why": f"no endpoint read for this network ({got['why']}) (C1772)"}
+                "why": f"no endpoint read for this network ({got['why']})"}
     unread = sorted(h for h, d in (got.get("devices") or {}).items() if d.get("error"))
     return {"state": "partial" if unread else "present",
             "source": "each device's MAC table, ARP and IPv6 neighbours, the DHCP leases, and "

@@ -757,11 +757,11 @@ def reset_plan(key: str, process: str, *, dialect: str, device: str = "",
         n = adjacencies(before)
         if n is None:
             return refuse(f"{out['read']} could not be read as a neighbour table, so whether "
-                          f"{fill['device']} has exactly one adjacency is unknown (N17)")
+                          f"{fill['device']} has exactly one adjacency is unknown")
         if n != 1:
             return refuse(f"{fill['device']} has {n} {spec['protocol']} adjacencies, and the "
                           "process reset drops every one: it stays Alert unless the router "
-                          "has exactly one (N17)")
+                          "has exactly one")
     rec = reset_measured()
     name = os.path.basename(RESET_MEASURED_FILE)
     if rec["state"] == "absent":
@@ -1019,7 +1019,7 @@ def clear_plan(key: str, peer: str, *, dialect: str, device: str = "", sessions=
     text = str(peer or "").strip()
     if text.lower() in NEVER_CLEAR or "*" in text:
         return refuse(f"{text!r} is every neighbour at once: Mercury never sends "
-                      "`clear ip bgp *`, a hard reset of every session (N16)")
+                      "`clear ip bgp *`, a hard reset of every session")
     family = family_of(text)
     if not family or " " in text:
         return refuse(f"{text!r} is not one neighbour address, and a neighbour spliced into "
@@ -1041,11 +1041,11 @@ def clear_plan(key: str, peer: str, *, dialect: str, device: str = "", sessions=
                       "is unknown")
     if last.get("admin"):
         return refuse(f"{text} is {last['state'] or 'administratively shut down'}: shut by "
-                      "configuration, so no clear would bring it up (N16: no clear at all)")
+                      "configuration, so no clear would bring it up: no clear at all")
     if last.get("bad_peer_as"):
         return refuse(f"{text}'s last reset names a configuration mismatch "
-                      f"({last['last_reset']}): it comes back down at once, so no clear at all "
-                      "(N16)")
+                      f"({last['last_reset']}): it comes back down at once, so no clear at "
+                      "all")
     if spec["variant"] == "hard":
         two = reads[-2:]
         if len(two) < 2 or any(not s.get("read") for s in two):
@@ -1057,7 +1057,7 @@ def clear_plan(key: str, peer: str, *, dialect: str, device: str = "", sessions=
             return refuse(f"{text}'s session is Established ({_session_words(up[-1])}) in "
                           f"{len(up)} of the last two reads: a hard clear is sent only to a "
                           "session not Established in two reads in a row, and an Established "
-                          "one gets a soft clear (N16)")
+                          "one gets a soft clear")
     elif not last.get("established"):
         return refuse(f"{text}'s session is {_session_words(last)}, not Established: a soft "
                       "clear refreshes an Established session's routes, and resets nothing")

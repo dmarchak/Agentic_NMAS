@@ -117,7 +117,10 @@ class TestNetBoxStoredCredentials:
         p = RT.plan("Lab", "r5", "left management")
         assert p["ok"] is False
         why = p["refused_by"]["netbox_mask"]
-        assert "NetBox writes are off" in why and "C139" in why
+        # Why it waits, in words (no register code, C4234).
+        assert "NetBox writes are off" in why and (
+            "so retire cannot mask them. Once this device leaves, no import reaches it "
+            "again. Turn writes on") in why, why
         assert "nmas-netbox-mask-context --device r5 --apply" in why
         assert COMMUNITY not in str(p)
 
@@ -251,7 +254,8 @@ class TestWhatStillWatchesIt:
         how = self._kind(p, "generated", "heartbeat")
         assert "removed by this retirement from the generated rules file" in how
         assert "c1419-install-alert-rules.sh heartbeat" in how and "names it EXTRA" in how
-        assert "named in its delete file (C1419)" in how
+        assert "named in its delete file; Grafana deletes it once the host step installs " \
+            "both" in how, how
         assert "its Grafana heartbeat rule (window 915 s): removed" in " ".join(p["not_doing"])
         assert any(s["key"] == "heartbeat" and not s["done"] for s in p["steps"])
 

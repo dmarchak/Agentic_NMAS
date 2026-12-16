@@ -292,7 +292,7 @@ def stored_for(list_name: str, host: str, cached=None) -> dict:
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
     what=("whether NetBox holds each device's committed golden: its interfaces, addresses and "
-          "LLDP cables the import would add (C1344)"),
+          "LLDP cables the import would add"),
     endpoints=("each list's config repository: golden/ at HEAD (one ls-tree, one cat-file "
                "--batch) and the manifest",
                "NetBox: GET /api/dcim/sites/, /api/dcim/devices/, /api/dcim/interfaces/ and "

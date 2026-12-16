@@ -156,7 +156,7 @@ def add_webhook(team_id: str, url: str, secret: str, *, by: str, fmt: str = "gen
     from modules.notify import addresses
     if fmt not in FORMATS:
         raise Refused(f"the webhook format {fmt!r} is not one built: {', '.join(FORMATS)} "
-                      "(Slack's, Teams' and PagerDuty's are later work, after Lab 10: C2387)")
+                      "(Slack's, Teams' and PagerDuty's are not built yet)")
     try:
         url = addresses.check_webhook_url(url)
     except ValueError as exc:

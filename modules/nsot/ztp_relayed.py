@@ -227,8 +227,8 @@ def relay_for(prefix: str, facts: dict) -> dict:
             f"no device Mercury manages has an interface on {prefix} in committed intent, so "
             "this relayed ZTP subnet's relay cannot be read: its ip helper-address names the "
             "config server, its own address is option 3's only value, and its committed saved config "
-            "is what D4's DNS check reads. A relay Mercury does not manage is refused rather "
-            "than typed in (C48)" + (f"; these networks' intent could not be read, so it may "
+            "is what the DNS check reads. A relay Mercury does not manage is refused rather "
+            "than typed in" +(f"; these networks' intent could not be read, so it may "
                                      f"be there: {'; '.join(errors)}" if errors else ""))
     if len(entries) != 1:
         names = ", ".join(f"{e.get('device')} {e.get('iface')} ({e.get('address')})"

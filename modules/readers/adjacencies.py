@@ -212,7 +212,7 @@ def _rip_answer() -> tuple:
 
 READER = reader_job.register(reader_job.Reader(
     name="adjacencies",
-    what="whether every routing adjacency committed intent implies is up (C38)",
+    what="whether every routing adjacency committed intent implies is up",
     endpoints=("Prometheus: GET /api/v1/query for ospfNbrState, ospfv3NbrState, "
                "cbgpPeer2State and up{job=~\"ospf|ospfv3|bgp\"} (the whole fleet)",
                "this host: each list's committed host_vars at HEAD",

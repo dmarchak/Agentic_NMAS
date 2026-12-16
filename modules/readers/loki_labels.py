@@ -87,7 +87,7 @@ def _default() -> str:
 
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
-    what="Loki's bounds and labels for each range the logs builder offers (C3166)",
+    what="Loki's bounds and labels for each range the logs builder offers",
     endpoints=("Loki: GET /config (its limits)",
                "Loki: GET /loki/api/v1/labels and /label/<job|device>/values, for each of the "
                "builder's four ranges and each job's devices",

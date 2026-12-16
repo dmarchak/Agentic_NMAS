@@ -366,7 +366,7 @@ def changed(previous: dict, value: dict) -> bool:
 
 READER = reader_job.register(reader_job.Reader(
     name="reachability",
-    what="whether each device answers Mercury, judged over consecutive probes (C92)",
+    what="whether each device answers Mercury, judged over consecutive probes",
     endpoints=("ICMP, then TCP 22, to each device's management address",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the dot's own 5 s cycle, kept; a state change is judged over "

@@ -580,7 +580,8 @@ def _fetch_into(dest: str, loc: dict, has_repository) -> dict:
                     f"+{want}:{FETCHED_REF}", timeout=FETCH_TIMEOUT)
     except subprocess.TimeoutExpired:
         return {"commit": "", "error": (f"git fetch of {loc['location']} did not finish within "
-                                        f"{FETCH_TIMEOUT} s (a placeholder bound, C2856)")}
+                                        f"{FETCH_TIMEOUT} s (a placeholder bound, not yet "
+                                        "measured)")}
     except OSError as exc:
         return {"commit": "", "error": f"git could not be run ({exc})"}
     if proc.returncode != 0:

@@ -126,7 +126,7 @@ def measured(hostname: str, known: tuple = None) -> tuple:
 
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
-    what="what each device is, from its own SNMP sysDescr (C426)",
+    what="what each device is, from its own SNMP sysDescr",
     endpoints=("Prometheus: GET /api/v1/query sysDescr and sysObjectID (the whole fleet)",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("sysDescr changes only with a device's software, which arrives with a "

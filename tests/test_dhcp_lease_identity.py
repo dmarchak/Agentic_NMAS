@@ -160,8 +160,7 @@ class TestThePlannerAndTheWrite:
                                                    encoding="utf-8").read())}
         assert written[255][LI.KEY] is False
         assert all(LI.KEY not in s for i, s in written.items() if i != 255)
-        assert recorded == ["dhcp: IPv4 subnet 255 (10.255.0.0/24) matches leases by MAC "
-                            "(C1403)"]
+        assert recorded == ["dhcp: IPv4 subnet 255 (10.255.0.0/24) matches leases by MAC"]
         again = LI.plan("Lab", values, kea=moved["kea"])
         assert not again["ok"] and again["refused"].startswith("nothing would change")
 

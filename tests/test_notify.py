@@ -564,7 +564,7 @@ class TestTheSignedWebhook:
 
     def test_only_the_generic_format_is_built(self, env):
         team = teams.add_team("x", by="alex")["team"]
-        with pytest.raises(teams.Refused, match="later work"):
+        with pytest.raises(teams.Refused, match=r"PagerDuty's are not built yet\)$"):
             teams.add_webhook(team, "https://hooks.example.com/", HOOK_SECRET, by="alex",
                               fmt="slack")
 

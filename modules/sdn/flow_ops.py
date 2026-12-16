@@ -707,7 +707,7 @@ def _external_refusal(external, flow: dict, dpid, verb: str):
                       f"(cookie {flow_intent.cookie_hex(flow.get('cookie'))}) is declared "
                       f"{protected.external_words(owner)}. No Mercury writer may {verb} a flow "
                       "another owner declared: to override it, Mercury adds its own flow at a "
-                      "higher priority (as a response does). Nothing is sent (C3930)")
+                      "higher priority (as a response does). Nothing is sent")
 
 
 def _plan_add_flow(drv, dpid, change, table, recorded, meter_ids, response, limits, out,

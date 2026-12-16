@@ -548,7 +548,7 @@ class OnboardPlan:
                 add = self.ztp_subnet_add or {}
                 adds = (f"ADDS Kea subnet {add.get('id')} ({add.get('prefix')}) for the "
                         f"device's link, relayed by {add.get('relay')}, with no pool (its "
-                        "reservation its only address, C1600), declared for ZTP with no "
+                        "reservation its only address), declared for ZTP with no "
                         "gateway or DNS option (the "
                         "link derived from committed intent; Retire removes it with this device "
                         "once nothing else is in it), then " if add else "")
@@ -1095,8 +1095,8 @@ def unmet_preconditions(netbox_plan=()) -> list:
                     "on Settings › Installation › Connections, NetBox "
                     f"connection), and this run would create {len(netbox_plan)} "
                     "object(s). Turn them on first by confirming an authorised "
-                    "NetBox write with writes permitted (today's NetBox import: "
-                    "v2 does not offer one yet, C619). The wizard will not turn "
+                    "NetBox write with writes permitted (Source of truth › NetBox, "
+                    "Import into NetBox…, whose confirm can permit them). The wizard will not turn "
                     "them on for you, because a switch flipped as a side effect "
                     "of confirming something else is not a decision anybody "
                     "made.")
@@ -2051,7 +2051,7 @@ def _add_link_subnet(plan, *, actor: str, kea=None) -> dict:
                            f"{now['id']}: preview again")
     got = dhcp_subnets.apply_edit(
         plan.list_name, add["values"], now["hash"], actor=actor or "unknown",
-        reason=f"Add device {plan.hostname}: its link's ZTP subnet (C1460)", kea=kea,
+        reason=f"Add device {plan.hostname}: its link's ZTP subnet", kea=kea,
         intent=facts, created_by=add.get("created_by"))
     if not got.get("ok"):
         raise RuntimeError(f"the link's ZTP subnet {add.get('prefix')} was not added: "
@@ -2072,8 +2072,8 @@ def _remove_link_subnet(plan, added: dict, *, actor: str, kea=None) -> None:
         if p.get("ok"):
             got = dhcp_subnets.apply_edit(
                 plan.list_name, dict(values, ack="1"), p["hash"], actor=actor or "unknown",
-                reason=f"Add device {plan.hostname} failed after adding its link's ZTP subnet "
-                       "(C1460): taken out again", kea=kea)
+                reason=f"Add device {plan.hostname} failed after adding its link's ZTP subnet: "
+                       "taken out again", kea=kea)
             if got.get("ok"):
                 return
             log.error("onboard: the link subnet %s added for %s could not be removed: %s",

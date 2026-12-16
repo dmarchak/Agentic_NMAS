@@ -465,7 +465,7 @@ def _pin_host_key(conn, ip: str, owner: str) -> None:
     if protocol != "ssh":
         raise host_keys.HostKeyRefused(
             f"refusing a {protocol} session to {ip}: it has no host key to check and would "
-            "send the credential in clear; Mercury opens SSH sessions only (C906). Nothing "
+            "send the credential in clear; Mercury opens SSH sessions only. Nothing "
             "was sent", ip=ip)
     conn.key_policy = host_keys.policy(ip, owner, int(getattr(conn, "port", 22) or 22))
 
@@ -788,7 +788,7 @@ def _guard_writes(conn, ip: str, device_type: str = "") -> None:
     def refuse(what):
         raise UnheldDeviceWrite(
             f"refusing to send {what} to {ip}: it is not a read, and this operation "
-            "does not hold the device (register C98, C101). Every change to a device "
+            "does not hold the device. Every change to a device "
             "holds it from apply to commit; a path that does not is refused here, on "
             "first use, rather than racing another operation.")
 
@@ -871,7 +871,7 @@ class GuardedSftp:
         if not device_ops.may_write(self._ip):
             raise UnheldDeviceWrite(
                 f"refusing to {what} {path} on {self._ip}: this operation does not hold the "
-                "device (register C98, C101). A file write over a session is sent only while "
+                "device. A file write over a session is sent only while "
                 "the device is held. Nothing was sent.")
 
     def _shape(self, path: str, kind: str) -> None:

@@ -237,7 +237,7 @@ def server_address(subnet_cidr: str, addrs=None) -> str:
                       f"found {len(hits)}: {[a for _n, a in hits]}"
                       + ("; a subnet this host is not on is reached through a relay, and a "
                          "ZTP reservation there needs the subnet added for ZTP behind its "
-                         "relay (DHCP › Add a subnet, For ZTP onboarding; C1346)"
+                         "relay (DHCP › Add a subnet, For ZTP onboarding)"
                          if not hits else ""))
     return hits[0][1]
 

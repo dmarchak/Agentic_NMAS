@@ -207,7 +207,7 @@ READER = reader_job.register(reader_job.Reader(
     what="where each pending onboarding has got to: a ZTP device's stage (Kea's reservation "
          "and lease, the responder's fetches since its Create) and, once it fetched (or for a "
          "static or DHCP device, at its address), whether it answers ICMP or a TCP connection "
-         "on port 22, for its pending page's progress card and the In progress chip (C1193)",
+         "on port 22, for its pending page's progress card and the In progress chip",
     endpoints=("Kea Control Agent: reservation-get (else config-get) and "
                "lease4-get-by-hw-address (else lease4-get-all) to dhcp4",
                "the ZTP responder's reveal record (data/reveal_audit.jsonl)",

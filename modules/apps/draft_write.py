@@ -298,7 +298,7 @@ def _run(tmp: str, *args, what: str, timeout=None, text=True, extra_env=None, in
                              extra_env=extra_env, input=input)
     except subprocess.TimeoutExpired as exc:
         raise Refused(f"{what} did not finish within {exc.timeout} s (a placeholder bound, "
-                      "C2856)") from exc
+                      "not yet measured)") from exc
     except OSError as exc:
         raise Refused(f"git could not be run for {what} ({exc})") from exc
     if proc.returncode != 0:
@@ -715,7 +715,7 @@ def push(tmp: str, program: dict, commit: str) -> None:
                              timeout=PUSH_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         raise Refused(f"{what} did not finish within {PUSH_TIMEOUT} s (a placeholder bound, "
-                      "C2856)") from exc
+                      "not yet measured)") from exc
     except OSError as exc:
         raise Refused(f"git could not be run for {what} ({exc})") from exc
     if proc.returncode != 0:

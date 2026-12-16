@@ -1270,7 +1270,7 @@ def _site_vlan(session, base: str, site_id, vid: int) -> tuple:
                          scope_id=site_id)
     except Exception as exc:                           # noqa: BLE001 - said by the caller
         return None, (f"VLAN groups could not be read ({exc}): Mercury's NetBox token may "
-                      "have no view on ipam/vlan-groups (C1424)")
+                      "have no view on ipam/vlan-groups")
     if not groups:
         return None, f"no VLAN group is scoped to the device's site (site {site_id})"
     names = ", ".join(sorted(g.get("name") or str(g.get("id")) for g in groups))
@@ -4011,7 +4011,7 @@ def _gone_after_404(session, url: str) -> tuple:
         return True, ""
     if back.ok:
         return False, ("NetBox answered 404 to the delete but still holds the object: its "
-                       "delete permission's constraint refused it (C466); kept and recorded")
+                       "delete permission's constraint refused it; kept and recorded")
     return False, (f"the delete answered 404 and the read-back HTTP {back.status_code}, so "
                    "whether it is gone is unknown; the record is kept")
 

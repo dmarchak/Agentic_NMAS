@@ -498,7 +498,7 @@ def archive_refusal(device: str, network: str, intents: dict, error: str = "") -
     if not archive_path(intents[device]):
         return (f"{device} has no configuration archive in its intent, so it cannot revert a "
                 f"bounce by itself if Mercury's session is lost. Configure it… adds it to "
-                f"{device}'s intent and deploys it, approved once (C4470). (Read: committed "
+                f"{device}'s intent and deploys it, approved once. (Read: committed "
                 f"host_vars/{device}.yml in list {network}: no `archive.path`, and no `archive` "
                 "block with a `path` line among its unmodelled lines.)")
     return ""

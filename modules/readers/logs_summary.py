@@ -237,7 +237,7 @@ def changed(previous, value) -> bool:
 
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
-    what="the fleet's syslog counted per day by device and mnemonic, for the Logs view (C652)",
+    what="the fleet's syslog counted per day by device and mnemonic, for the Logs view",
     endpoints=("Loki: GET /loki/api/v1/query (today, the last 24 h, and up to 7 past days, each "
                "one count by device and mnemonic)",
                "Loki: GET /loki/api/v1/query_range (the lines since the last read, for each "

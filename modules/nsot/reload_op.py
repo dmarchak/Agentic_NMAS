@@ -199,8 +199,8 @@ def _host_key_gate(reads: dict) -> dict:
             f"it keeps {len(serving)} general-purpose key pairs ("
             + ", ".join(k["name"] for k in serving) + ") and its configuration names none for "
             "SSH (`ip ssh rsa keypair-name`), so which one SSH serves after the reload is not "
-            "fixed: a C8000v keeping two came back from a reload serving the other (C2239, its "
-            "cause not confirmed). Your reason is recorded as acknowledging it"))
+            "fixed: a C8000v keeping two came back from a reload serving the other (its cause "
+            "not confirmed). Your reason is recorded as acknowledging it"))
     return dict(gate, state="pass", detail=(
         f"its key pair {serving[0]['name']} is saved ({serving[0]['storage']}), so the reload "
         "keeps its SSH host key"))

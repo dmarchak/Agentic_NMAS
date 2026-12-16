@@ -168,7 +168,7 @@ class TestTheProCurveInstanceTakesItsVLAN:
         assert not r["ok"] and r["program"] == []
         assert r["error"].startswith(
             "procurve-sw's OpenFlow instance would take a protected port, and no write may take "
-            "one (B, C2588, C2589): 1 (untagged in VLAN 1, the instance's member VLAN")
+            "one: 1 (untagged in VLAN 1, the instance's member VLAN")
         assert "is protected: it carries the protected VLAN 100 (tagged; the VLAN of vlan100" \
             in r["error"]
 

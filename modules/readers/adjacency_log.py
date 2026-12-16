@@ -349,7 +349,7 @@ def read(clock=time.time, ask=None, population=None, job=None, configured=None) 
 READER = reader_job.register(reader_job.Reader(
     name="adjacency-log",
     what=("routing adjacencies a managed device logged going down, which a drop between two "
-          "scrapes leaves only in the log (C589), and a duplicate router-id it logged (C2446)"),
+          "scrapes leaves only in the log, and a duplicate router-id it logged"),
     endpoints=("Loki: GET /loki/api/v1/query_range for the devices' syslog job, filtered to "
                "%OSPF-5-ADJCHG, %OSPFv3-5-ADJCHG and %BGP-5-ADJCHANGE, the last "
                f"{WINDOW_DAYS} days (the whole fleet, one query)",

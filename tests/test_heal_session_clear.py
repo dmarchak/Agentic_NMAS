@@ -155,7 +155,9 @@ class TestThePlan:
             p = self.plan(sessions=pair)
             assert not p["ok"] and "Established (Established, up for 2w2d) in 1 of the last " \
                 "two reads" in p["refused"], p
-            assert "an Established one gets a soft clear (N16)" in p["refused"]
+            # In words, no register code (C4234).
+            assert ("an Established one gets a soft clear. Nothing was sent") in p["refused"], \
+                p["refused"]
 
     def test_a_soft_clear_needs_an_established_session(self, measured):
         assert self.plan("clear-bgp-soft", sessions=[session(ESTABLISHED)])["ok"]
@@ -172,7 +174,9 @@ class TestThePlan:
         ids=["idle-admin", "shut-down", "peer-in-wrong-as", "bad-peer-as"])
     def test_no_clear_at_all_for_a_cause_a_clear_cannot_fix(self, measured, text, words):
         p = self.plan(sessions=[session(text), session(text)])
-        assert not p["ok"] and words in p["refused"] and "N16" in p["refused"], p
+        # The refusal says no clear at all, in words, no register code (C4234).
+        assert not p["ok"] and words in p["refused"] and (
+            "no clear at all. Nothing was sent") in p["refused"], p
 
     def test_a_session_not_read_decides_nothing(self, measured):
         p = self.plan(sessions=[session(down()), session("% BGP not active")])

@@ -214,7 +214,7 @@ class AutoSlots:
             self.fd = fd
             return self
         raise AllBusy(f"not diagnosed: {self.size} diagnoses already running on "
-                      f"{self.network}, the most self-healing runs at once (N24); Diagnose… "
+                      f"{self.network}, the most self-healing runs at once; Diagnose… "
                       "runs one")
 
     def __exit__(self, *exc):

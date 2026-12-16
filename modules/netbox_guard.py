@@ -138,7 +138,7 @@ def assert_writes_allowed(operation: str = "write") -> None:
             f"NetBox {operation} blocked: writes are off for every network (Writes allowed, "
             "on Settings › Installation › Connections, NetBox connection). Use the import "
             "preview, which asks for confirmation before writing and can turn writes on with "
-            "it (Source of truth › NetBox, Import into NetBox…, C619)."
+            "it (Source of truth › NetBox, Import into NetBox…)."
         )
     # THE CONFIRMATION IS CHECKED WHERE THE WRITE HAPPENS (C155, the operator's
     # decision). The one-shot token was consumed by the NetBox routes (today's

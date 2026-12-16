@@ -601,7 +601,7 @@ def _close_plan(network: str, device: str, units: list, hv: dict, src) -> tuple:
     where = f"{address} port {port}"
     if ipaddress.ip_address(address).version != 4:
         return {}, (f"the collector at {where} is an IPv6 address, and the close helper serves "
-                    "IPv4 only (C3118), so the collector step is not offered for it")
+                    "IPv4 only, so the collector step is not offered for it")
     got = src.collector(address, port, src.addresses(hv)) or {}
     if got.get("state") != "read":
         return {}, (f"the collector's sessions on {where} could not be read "

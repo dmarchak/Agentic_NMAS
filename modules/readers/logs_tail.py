@@ -345,9 +345,8 @@ def _default() -> str:
 
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
-    what=("the network's syslog as it arrives, the last 15 minutes, for the sidebar's Logs "
-          "(C675), and each device's buffer for its Logs tab, drift row and Syslog by device "
-          "(C3166)"),
+    what=("the network's syslog as it arrives, the last 15 minutes, for the sidebar's Logs, "
+          "and each device's buffer for its Logs tab, drift row and Syslog by device"),
     endpoints=("Loki: GET /loki/api/v1/query_range (every device in one query, newest first: "
                "the lines since the newest held, a minute's overlap, never more than the 15 "
                "minutes before the read, at most 1000; the "

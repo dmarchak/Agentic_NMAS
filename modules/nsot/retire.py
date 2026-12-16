@@ -852,7 +852,7 @@ def _ztp_subnet_facts(list_name: str, hostname: str, entry, ztp_work: list,
         return {"step": "no Kea subnet to remove: the one its Add device added still serves "
                         "another device", "done": True, "not_doing": not_doing}
     return {"step": ("remove Kea subnet " + ", ".join(f"{w['id']} ({w['prefix']})" for w in work)
-                     + ", which its Add device added for its link (C1460), through the subnet "
+                     + ", which its Add device added for its link, through the subnet "
                        "writer, once its reservation and lease are gone: nothing else is in it. "
                        "The parent's relay stays in its intent and the link's NetBox prefix "
                        "stays; a device added there again gets the subnet again"),
@@ -1151,15 +1151,15 @@ def _heartbeat_facts(hostname: str) -> dict:
     if got["state"] == "names":
         return dict(got, step=(
             f"remove its Grafana heartbeat rule (window {got['window']} s) from the generated "
-            f"rules file {got['written_path']} and name it in its delete file (C1419), recorded "
+            f"rules file {got['written_path']} and name it in its delete file, recorded "
             f"with the heartbeat re-measures; the host step installs both: {got['host_step']}"),
             done=False,
             work={"fingerprint": got["fingerprint"]})
     if got["state"] == "grafana":
         return dict(got, step=(
             f"delete its Grafana heartbeat rule {got['uid']}, which Grafana still runs though no "
-            f"generated rules file names it (Grafana keeps a provisioned rule its file dropped, "
-            f"C1419): a delete file is written beside {got['written_path']}, recorded with the "
+            f"generated rules file names it (Grafana keeps a provisioned rule its file "
+            f"dropped): a delete file is written beside {got['written_path']}, recorded with the "
             f"heartbeat re-measures; the host step installs it: {got['host_step']}"),
             done=False, work={"fingerprint": got["fingerprint"]})
     if got["state"] == "none":
@@ -1197,13 +1197,13 @@ def _telemetry_facts(hostname: str) -> dict:
     if got["state"] == "names":
         return dict(got, step=(
             f"remove its {got['rules']} Grafana telemetry rule(s) ({uids}) from the generated "
-            f"rules file {got['written_path']} and name them in its delete file (C1419); the "
+            f"rules file {got['written_path']} and name them in its delete file; the "
             f"host step installs both: {got['host_step']}"), done=False,
             work={"fingerprint": got["fingerprint"]})
     if got["state"] == "grafana":
         return dict(got, step=(
             f"delete its Grafana telemetry rule(s) {uids}, which Grafana still runs though no "
-            f"generated rules file names them (C1419): a delete file is written beside "
+            f"generated rules file names them: a delete file is written beside "
             f"{got['written_path']}; the host step installs it: {got['host_step']}"),
             done=False, work={"fingerprint": got["fingerprint"]})
     if got["state"] == "none":
@@ -1368,7 +1368,7 @@ def _mask_facts(nb: dict) -> dict:
     if not nb.get("checked") and nb.get("configured"):
         return {"refuse": (f"NetBox could not be read ({nb.get('reason')}), so whether it "
                            "still holds this device's credentials cannot be told, and once "
-                           "it leaves no import reaches it again (C139). Could not read is "
+                           "it leaves no import reaches it again. Could not read is "
                            "not nothing there: preview again when NetBox answers")}
     if not nb.get("exists"):
         return {}
@@ -1401,7 +1401,7 @@ def _mask_facts(nb: dict) -> dict:
             f"{where} still holds credentials in its stored config context "
             f"({a['why'].split(';')[0].replace('NetBox holds ', '')}), and NetBox writes are "
             "off here (netbox_allow_writes), so retire cannot mask them. Once this device "
-            "leaves, no import reaches it again (C139). Turn writes on and preview again, or "
+            "leaves, no import reaches it again. Turn writes on and preview again, or "
             f"run scripts/nmas-netbox-mask-context --device {nb['device'].get('name')} --apply "
             "and then retire")}
     return {"step": (f"mask the credentials {where} still holds in its stored config "
@@ -1524,7 +1524,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
         # Retirement removes it itself (C1338): the step writes the rules file without it.
         item("generated", f"its Grafana heartbeat rule (window {hb['window']} s)",
              f"removed by this retirement from the generated rules file "
-             f"({hb['written_path']}) and named in its delete file (C1419); Grafana deletes it "
+             f"({hb['written_path']}) and named in its delete file; Grafana deletes it "
              f"once the host step installs both ({hb['host_step']}), and until then the hourly "
              "check names it EXTRA")
     elif state == "grafana":
@@ -1557,7 +1557,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
     if tstate == "names":
         item("generated", f"its Grafana telemetry rules ({tuids})",
              f"removed by this retirement from the generated rules file "
-             f"({tel['written_path']}) and named in its delete file (C1419); Grafana deletes "
+             f"({tel['written_path']}) and named in its delete file; Grafana deletes "
              f"them once the host step installs both ({tel['host_step']}), and until then the "
              "hourly telemetry check names them EXTRA")
     elif tstate == "grafana":

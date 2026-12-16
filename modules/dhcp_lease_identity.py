@@ -33,7 +33,7 @@ KEY = "match-client-id"
 WANTED = False
 #: Why, in the words a row and a check say it.
 WHY = ("a device redeployed with a new client-id meets its own old lease as another client's "
-       "and is never answered (C1403); ZTP's identity is the MAC its reservation names")
+       "and is never answered; ZTP's identity is the MAC its reservation names")
 
 
 class Refused(Exception):
@@ -75,7 +75,7 @@ def rows(dhcp4: dict, addrs=None) -> list:
     """Job-health rows, one per ZTP subnet: ``ok`` when Kea runs `match-client-id` false there,
     ``client_id_matched`` (with the action that fixes it) when it does not."""
     what = ("A ZTP subnet matches a lease by the device's MAC, never its client-id, so a "
-            "device redeployed with a new one is answered (C1403)")
+            "device redeployed with a new one is answered")
     out = []
     for subnet, net, kind in ztp_subnets(dhcp4, addrs):
         value, where = effective(dhcp4, subnet, net)
@@ -86,7 +86,7 @@ def rows(dhcp4: dict, addrs=None) -> list:
                                           f"false, set at {where}")
         else:
             fix = ({"label": "Edit the subnet on DHCP › Subnets: its Edit… writes "
-                             "match-client-id false (C1403)"} if kind == "relayed" else
+                             "match-client-id false"} if kind == "relayed" else
                    {"label": "Run the one-time host step on the host (it writes "
                              "match-client-id false through Mercury's subnet write)",
                     "command": "bash scripts/host-steps/c1403-ztp-lease-identity.sh"})
@@ -146,7 +146,7 @@ def plan(list_name: str, values, kea=None, file_text=None, intent=None) -> dict:
     prefix = before.get("subnet", "")
     p.update(id=sid, prefix=prefix, before=before, after=after,
              title=f"Match leases by MAC on ZTP subnet {sid} ({prefix})",
-             subject=f"dhcp: IPv4 subnet {sid} ({prefix}) matches leases by MAC (C1403)",
+             subject=f"dhcp: IPv4 subnet {sid} ({prefix}) matches leases by MAC",
              change=S._change_lines(before, after, sid, prefix))           # noqa: SLF001
     p["leases"].append("every lease held there stays; from now on Kea matches each to its "
                        "client by MAC, so a device back with a new client-id keeps its address")

@@ -299,15 +299,15 @@ READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
     what=("each network's SDN controller connections: whether each answers, its switches, "
           "their flow tables with whose each flow is, their meters and their ports' state, "
-          "for SDN › Controllers, Flows and Switches (PHASE8_PLAN 17.1 S11; C2686)"),
+          "for SDN › Controllers, Flows and Switches"),
     endpoints=("each connection's driver: test, the switch list, its topology (switches, "
                "links, hosts) where it declares read_topology, and per switch its flows, "
                "port counters (twice), description, meters and meter features and port "
                "descriptions",
                "the network's flow intent (flow_intent.jsonl or the records database)"),
     interval_seconds=INTERVAL_SECONDS,
-    interval_basis=("the lab's controller application idles its flows out after 30 s "
-                    "(PHASE8_PLAN 17.6), so a read every 30 s sees each at least once"),
+    interval_basis=("the lab's controller application idles its flows out after 30 s, so a "
+                    "read every 30 s sees each at least once"),
     read=read,
     invalidates=("sdn",),
     remedy=("Read the connection's error on SDN › Controllers: it names the call the "

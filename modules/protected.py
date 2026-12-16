@@ -279,7 +279,7 @@ def ports_refusal(device: str, takes: list, objects: dict) -> str:
             for t in takes or [] if t.get("port") in objects["interfaces"]]
     if hits:
         return (f"{device}'s OpenFlow instance would take a protected port, and no write may "
-                f"take one (B, C2588, C2589): {'; '.join(hits)}. Nothing is rendered")
+                f"take one: {'; '.join(hits)}. Nothing is rendered")
     return ""
 
 

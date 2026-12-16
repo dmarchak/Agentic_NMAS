@@ -274,7 +274,7 @@ def judge(w: dict, now: float = None) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
-    what="each scheduled workflow's newest scheduled runs on main, for Needs attention (C2347)",
+    what="each scheduled workflow's newest scheduled runs on main, for Needs attention",
     endpoints=("GitHub Actions runs of each workflow with a schedule, and a failed run's jobs",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("GitHub allows 60 unauthenticated requests an hour per address, shared with "

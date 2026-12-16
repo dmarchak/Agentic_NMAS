@@ -573,7 +573,7 @@ READER = reader_job.register(reader_job.Reader(
          "attention and 8.6's triage",
     endpoints=(RULER, RULES_VIEW, ALERTMANAGER, SILENCES,
                "Prometheus: GET /api/v1/query, the rule's own query for each alerting series a "
-               "person acknowledged within a band (C433)",
+               "person acknowledged within a band",
                "Mercury's own records (the alert history, the operations' record, the deploy "
                "receipts, the heal step log) and Loki: GET /loki/api/v1/query_range and "
                "/loki/api/v1/query, a device's configuration-change lines during a past "

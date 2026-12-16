@@ -450,7 +450,7 @@ def unheld(device) -> str:
                 f"{device!r} was given: nothing was written")
     if not device_ops.held_here(*device):
         return (f"this thread does not hold {device[1]} in {device[0]}, and a console write "
-                "needs the device held by its operation (C1559): nothing was written")
+                "needs the device held by its operation: nothing was written")
     return ""
 
 

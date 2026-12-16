@@ -540,7 +540,7 @@ CLEARS = {
                             "acknowledges it within its measured 7-day band; it comes back, "
                             "naming the band and the value, when the value leaves the band, "
                             "and when the series fires again after the acknowledgement, "
-                            "unless it named a planned quiet period not yet over (C2316)"),
+                            "unless it named a planned quiet period not yet over"),
     ("grafana", "collector"): (("resolves",), "the streams arrive again and their alerts stop "
                                "firing in Grafana; while fewer devices than the rule counts "
                                "are still lost, each is an item of its own"),
@@ -2600,7 +2600,7 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
     partial = blocker if blocker and blocker.get("partial") else None
     blocker = None if partial else blocker
     cause = (f"all {value['count']} stored baseline(s) predate a credential rotation or are "
-             "withdrawn, so the restore's credential guard (C75) refuses part of any re-apply."
+             "withdrawn, so the restore's credential guard refuses part of any re-apply."
              + (f" The newest, {newest['tag']}, would change the credential on "
                 f"{', '.join(newest['stale'])}." if newest else "")
              + (f" Withdrawn: {', '.join(withdrawn)}." if withdrawn else "")
@@ -4803,7 +4803,7 @@ def scheduled_rotation_source(found=None) -> dict:
                       "onboarding withdrawn), so it cannot be settled: only a clean run "
                       "clears this" if gone else
                       "; this is the timer's second halt with no clean run between, so "
-                      "settling the device no longer clears it: only a clean run does (C1168)"
+                      "settling the device no longer clears it: only a clean run does"
                       if SR.second_strike(got["rows"]) else
                       "; settling the device clears it")),
             operands={"device": f.get("device", ""), "stage": f.get("stage", ""),

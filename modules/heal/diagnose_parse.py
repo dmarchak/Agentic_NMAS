@@ -671,7 +671,7 @@ def telemetry_connection(text: str, interface: str = "") -> dict:
         return _out(UNREADABLE, why=(f"no connection row, and no heading this parser knows "
                                      f"(the answer begins {lines[0][:60]!r}): read as unread, "
                                      "never as no connection: the device's answer holding no "
-                                     "connection is not captured yet (C3641)"))
+                                     "connection is not captured yet"))
     return _out(PARSED, {"connections": rows})
 
 
@@ -696,7 +696,7 @@ def parse(kind: str, text: str, interface: str = "", dialect: str = "") -> dict:
     platform's by default (C452)."""
     if kind in BY_DIALECT and not dialect:
         return _out(UNSUPPORTED, why=f"the device's dialect is not known, so its {kind} answer is "
-                                     "refused rather than read as another platform's (C452)")
+                                     "refused rather than read as another platform's")
     if INVALID.search(text or ""):
         return _out(UNSUPPORTED, why="the device has no such read (it printed IOS's invalid "
                                      "input marker)")

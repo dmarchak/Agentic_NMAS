@@ -375,7 +375,7 @@ def changed(previous, value) -> bool:
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
     what="the network's Kea: subnets, pools, lease times, reservations and every lease, per "
-         "family, for the DHCP page (C529)",
+         "family, for the DHCP page",
     endpoints=("Kea Control Agent: version-get, config-get and lease4-get-all to dhcp4",
                "Kea Control Agent: version-get, config-get and lease6-get-all to dhcp6"),
     interval_seconds=INTERVAL_SECONDS,

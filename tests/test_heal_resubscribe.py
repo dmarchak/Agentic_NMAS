@@ -1854,7 +1854,8 @@ class TestTheCollectorStep:
                    sources=CloseSrc(close, intent_edit=edit))
         if family == 6:
             assert not p["ok"] and "is an IPv6 address, and the close helper serves IPv4 " \
-                                   "only (C3118)" in p["refusals"][0], p["refusals"]
+                                   "only, so the collector step is not offered for it" in \
+                p["refusals"][0], p["refusals"]
         else:
             assert p["ok"], p["refusals"]
 

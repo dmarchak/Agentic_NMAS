@@ -318,7 +318,8 @@ def test_a_format_not_built_is_refused_and_drawn_later(n):
     assert '<option value="slack" disabled>Slack-compatible (later)</option>' in tab
     r, tab = _post(n, BASE + "/webhooks", {"team": team, "url": "https://hooks.example.com/x",
                                            "format": "slack", "secret": HOOK_SECRET})
-    assert r.status_code == 409 and "C2387" in tab
+    # The refusal names what is built and what is not, in words (no register code, C4234).
+    assert r.status_code == 409 and "PagerDuty&#39;s are not built yet" in tab, tab
     # Nothing was added, and nothing was posted to it.
     assert teams.read()["teams"][team]["destinations"] == {} and not n.posts
 

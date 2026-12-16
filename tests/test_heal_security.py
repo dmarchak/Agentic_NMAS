@@ -131,7 +131,9 @@ class TestTheSecurityTiers:
     def test_w6_routing_authentication_added_is_a_tier_2_security_control(self):
         (u,) = classify(W6)["units"]
         assert (u["op"], u["kind"], u["tier"]) == ("remove", "security_control", 2)
-        assert "C2839" in u["why"] and u["blocked"] == "", "both lines are measured shapes"
+        # The why in words, no register code (C4234).
+        assert u["why"].endswith("a person decides whether it goes back to intent or into "
+                                 "it") and u["blocked"] == "", "both lines are measured shapes"
 
     @pytest.mark.parametrize("added", [
         changed((GI2, GI2 + " ipv6 ospf authentication ipsec spi 256 md5 0 K\n")),

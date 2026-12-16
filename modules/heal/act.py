@@ -1264,7 +1264,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
             f"the program holds {len(dangerous)} line(s) the CI gate counts dangerous ("
             + "; ".join(authorisation.key(d) for d in dangerous[:3])
             + "), and a heal sends none: only a removal carries the policy's words as its "
-              "stated reason (N9, C2402)"))
+              "stated reason"))
     reason = policy_reason(network, pol)
     authorise = [{"line": k, "reason": reason} for k in prog["keys"]]
     held["authorise"] = authorise
@@ -1373,7 +1373,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
             step("symptom", s["state"], s["words"], **symptom_reads(s))
             if s["state"] == "present":
                 return {"rollback": (f"removing the feature did not clear its symptom "
-                                     f"({s['words']}), so its lines were put back (N13)"),
+                                     f"({s['words']}), so its lines were put back"),
                         "record": record}
             if verified and not beats and s["state"] in ("gone", "none"):
                 declare("healed", _healed_words(s))
