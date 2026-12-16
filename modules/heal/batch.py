@@ -188,9 +188,11 @@ def _decided_at_switch(doc: dict, listed: set) -> list:
 
 def switch_name(shown: str, epoch: float) -> str:
     """The switch-on batch's name, on its approval record and each run it starts (C3823):
-    "self-healing switched on by <person> at HH:MM UTC"."""
+    "self-healing switched on by <person> at YYYY-MM-DD HH:MM UTC". Kept at rest, so UTC by
+    name with its date whole (C3290): a screen draws it in the viewer's zone
+    (routes/v2.py `UTC_IN_WORDS`), which a time with no date could never be."""
     return (f"self-healing switched on by {shown or 'a person'} at "
-            f"{time.strftime('%H:%M', time.gmtime(float(epoch)))} UTC")
+            f"{time.strftime('%Y-%m-%d %H:%M', time.gmtime(float(epoch)))} UTC")
 
 
 def switch_moved(seen: str, now: dict) -> str:

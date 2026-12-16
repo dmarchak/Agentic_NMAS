@@ -153,6 +153,11 @@ def test_open_problems_are_the_batch_approved_and_named_after_the_switch_on(worl
     (row,) = batch_rows()
     assert row["source"] == "switch" and row["hash"] == shown
     assert row["named"].startswith("self-healing switched on by ")
+    # Kept at rest in UTC by name with its date whole, so a screen draws it in the viewer's
+    # zone (C3290; routes/v2.py `UTC_IN_WORDS`): a time with no date never could be.
+    from routes.v2 import UTC_IN_WORDS
+    assert re.search(r" at \d{4}-\d\d-\d\d \d\d:\d\d UTC$", row["named"]), row["named"]
+    assert UTC_IN_WORDS.search(row["named"]), row["named"]
     assert [(i["device"], i["incident"]) for i in row["items"]] == [("edge-b", iid)]
     (job,) = world.jobs
     assert job["kind"] == B.KIND and job["label"].startswith(B.SWITCH)
