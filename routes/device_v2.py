@@ -255,18 +255,23 @@ def _history_ctx(ref, dev):
 
 def _monitored_by(ref, dev) -> dict:
     """What this device is monitored by (P.9 d3; NSOT_GUI_BRIEF 14.3): the
-    same cells Monitoring > Coverage draws, from its committed golden, for this
-    device alone, and whether "Apply monitoring profile" is offered. A failure
-    to compute it is said, never drawn as an empty section."""
+    same cells Monitoring > Coverage draws, this device's row of the grid the
+    coverage-fleet reader holds (C3166: never computed on the request, which
+    read its saved config), and whether "Apply monitoring profile" is offered.
+    Before the reader has read it, ``reading`` says why; a failure to read the
+    store is said, never drawn as an empty section."""
     from modules import monitoring_coverage
+    host = dev.get("hostname")
     try:
-        c = monitoring_coverage.fleet(ref, devices=[(ref, dict(dev))])
-        row = next((d for d in c["devices"] if d["host"] == dev.get("hostname")), None)
-        if row is None:
-            return {"error": "the coverage computation returned no row for this device"}
+        c = monitoring_coverage.held(ref.name, host=host)
+        row = next((d for d in c["devices"] if d["host"] == host), None)
+        if c["held"]["reading"] or row is None:
+            return {"reading": c["held"]["error"] if c["held"]["reading"] else
+                    f"the coverage reader has not read {host} yet"}
         return {"list": ref.name, "columns": c["columns"], "row": row, "profile": c["profile"],
                 # whose profile Apply takes, said in its sentence (C1362)
-                "inherited_from": c["profile"].get("inherited_from", "")}
+                "inherited_from": c["profile"].get("inherited_from", ""),
+                "held": {"at": c["held"]["at"], "error": c["held"]["error"]}}
     except Exception as exc:                      # noqa: BLE001
         log.warning("device_v2: monitored-by for %s could not be computed: %s",
                     dev.get("hostname"), exc)

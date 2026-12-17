@@ -359,7 +359,10 @@ monitoring profile supplies something it lacks, **Apply monitoring profile…**,
 preview of exactly what would be sent ([Apply a monitoring template](monitoring-templates));
 or why the profile cannot be applied. Under it, each integration the network uses and what the
 device's committed saved config holds for it (Coverage's own cells, in words): configured, missing,
-excluded with why, not applicable. Below it, the panels of the device dashboard that select this
+excluded with why, not applicable. It is this device's row of the read Coverage draws: Mercury's
+coverage reader reads each device's saved config at once after a commit and every 5 minutes,
+and the line under the rows names when; until its first read of the device the card says
+**Reading** with why, never that nothing monitors it. Below it, the panels of the device dashboard that select this
 device, drawn here, with the same range controls as Monitoring's Dashboards. A panel that does not apply (telemetry on a switch that
 streams none) is folded, with why. A panel folded by a rule about the device's model is
 folded only once Grafana, asked as the page is drawn, finds no series for its queries for this

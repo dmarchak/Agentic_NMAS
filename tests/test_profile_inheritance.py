@@ -188,13 +188,14 @@ class TestItsCommitIsDefaultS:
         ("", "The network's monitoring profile supplies what r6 lacks")],
         ids=["inherited", "own"])
     def test_monitored_by_says_whose_profile_its_apply_takes(self, inherited, said):
-        """The device's Monitored by card (routes/device_v2.py renders it with `fleet`'s
+        """The device's Monitored by card (routes/device_v2.py renders it with the held grid's
         profile as ``mb.profile``): its Apply sentence names whose profile it applies."""
         from flask import render_template
 
         from app import app
         mb = {"list": "Lab9", "profile": {}, "inherited_from": inherited, "columns": [],
-              "row": {"supplies": True, "selectable": True, "gaps": ["syslog"], "cells": {}}}
+              "row": {"supplies": True, "selectable": True, "gaps": ["syslog"], "cells": {}},
+              "held": {"at": "2026-12-17T04:00:00Z", "error": ""}}
         with app.test_request_context("/v2/device/r6/monitored-by"):
             html = render_template("v2/_monitored_by.html", device={"hostname": "r6"}, mb=mb)
         assert said in re.sub(r"\s+", " ", html), html

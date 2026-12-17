@@ -66,7 +66,6 @@ NOT_YET_CONVERTED = {
     "console_ztp_v2.offer_view": "NetBox (the console path): slice 3, recorded at Create",
     "oob_onboard_v2.source_view": "NetBox (the planned device): slice 3, a cache or a lazy part",
     # Local but slow (no outside call; the operator's addition 4): each on this list.
-    "device_v2.monitored_by": "local but slow (a device's monitoring coverage): slice 3",
     "v2.profile_apply": "local but slow (the apply's plan): slice 3",
     "v2.profile_apply_preview": "local but slow (the apply preview's render): slice 3",
     "v2.devices_deploy": "local but slow (routes/deploy.py plan_devices): slice 3",
@@ -153,14 +152,15 @@ LATER_PARTS = {
 #: tests/test_coverage_fleet_reader.py counts that a load and a redraw compute no grid.
 #: Profile's page, region and rows (`v2.monitoring_profile`, `..._table`, `..._rows`) count
 #: from that same held grid (C4554); tests/test_monitoring_profile_v2.py counts that no load
-#: computes one.
+#: computes one. A device's Monitored by card (`device_v2.monitored_by`) draws its own row of
+#: it (C3166); tests/test_profile_apply_v2.py (`TestMonitoredBy`) counts the same.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
 HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device_v2.neighbours",
                   "v2.history_remote", "v2.coverage", "v2.coverage_table",
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
-                  "v2.monitoring_profile_rows")
+                  "v2.monitoring_profile_rows", "device_v2.monitored_by")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

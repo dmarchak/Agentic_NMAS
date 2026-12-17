@@ -780,14 +780,16 @@ def grid(ref) -> dict:
     return c
 
 
-def held(list_name: str, recommended: bool = False) -> dict:
+def held(list_name: str, recommended: bool = False, host: str = None) -> dict:
     """Coverage's grid for *list_name* as the coverage-fleet reader (modules/readers/
     coverage_fleet.py) last stored it, never computed here (C3166: no page load reads every
     device's saved config): the grid with ``held``: ``{"at": iso of the grid ("" when none
     is held), "error": why the newest read failed, or why nothing is held yet}``. Before the
     first read, an empty grid of no device with ``held.reading`` set, which the page says,
     never "no devices". Each row's ``recommended`` (`fleet`'s) only when *recommended* is
-    asked: Monitoring › Profile draws it, Coverage does not (C4554)."""
+    asked: Monitoring › Profile draws it, Coverage does not (C4554). With *host*, the grid
+    holds that one device's row (none when the read has not reached it), and only that row is
+    copied and judged: a device page's Monitored by card (C3166)."""
     from modules import reader_job
     from modules.nsot import listref
     from modules.readers import coverage_fleet
@@ -817,7 +819,10 @@ def held(list_name: str, recommended: bool = False) -> dict:
 
     from modules.device_page import _cached
     from modules.readers.coverage_reporting import NAME as REPORTING
-    c = reporting(copy.deepcopy(net["grid"]), _cached(REPORTING, list_name))
+    grid = net["grid"]
+    if host is not None:
+        grid = dict(grid, devices=[r for r in grid.get("devices") or [] if r.get("host") == host])
+    c = reporting(copy.deepcopy(grid), _cached(REPORTING, list_name))
     if not recommended:
         for row in c.get("devices") or []:
             row.pop("recommended", None)

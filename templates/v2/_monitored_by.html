@@ -1,17 +1,20 @@
-{%- from "v2/_macros.html" import icon, how -%}
+{%- from "v2/_macros.html" import icon, how, stamp -%}
 {#- What a device is monitored by (P.9 step d3; NSOT_GUI_BRIEF 14.3): each
     integration the network uses, read from the device's committed golden by
     monitoring_coverage.fleet() (Coverage's own cells), in words and an icon;
     "excluded, because ..." where its intent excludes a section; and "Apply
-    monitoring profile…" when the profile supplies something it lacks. -#}
+    monitoring profile…" when the profile supplies something it lacks. The row is the
+    coverage-fleet reader's held grid's (C3166), never computed while the page waits. -#}
 {%- set ICON = {'ok': 'check', 'gap': 'warn', 'gap_open': 'warn', 'excluded': 'info',
                 'unused': 'dot', 'not_applicable': 'dot', 'unknown': 'info'} -%}
 {%- set dev_name = device.hostname -%}
 <section class="card monitored-by" id="monitored-by" hx-get="{{ url_for('device_v2.monitored_by', name=dev_name) }}"
-         hx-trigger="nmas:goldens from:body, nmas:job_health from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:goldens from:body, nmas:job_health from:body, nmas:coverage from:body" hx-swap="outerHTML">
   <div class="card-head"><h2>Monitored by</h2></div>
   {%- if mb.error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>What {{ dev_name }} is monitored by could not be read ({{ mb.error }}): not the same as it being monitored by nothing.</p></div>
+  {%- elif mb.reading %}
+  <p class="muted small" id="mb-reading" role="status">{{ icon('info') }} Reading: {{ mb.reading }}. Mercury's coverage reader reads each device's saved config at once after a commit and every 5 minutes, and this card draws its answer when it lands.</p>
   {%- else %}
   {%- set r = mb.row %}
   {#- The answer, then its action, before the list it stands on (Stage 5 step 6; C: the
@@ -29,5 +32,7 @@
     <li class="cov cov-{{ cell.state }}">{{ icon(ICON[cell.state], 14) }} <strong>{{ col.words }}</strong>{% if col.connector %}<span class="muted"> through {{ col.connector }}</span>{% endif %}: {{ cell.words }}</li>
     {%- endfor %}
   </ul>
+  <p class="faint small" id="mb-held">Read {{ stamp(mb.held.at) }} by Mercury's coverage reader, at once after a commit and every 5 minutes.</p>
+  {%- if mb.held.error %}<div class="notice notice-warn" role="status">{{ icon('warn') }}<p>This is the last good read: {{ mb.held.error }}.</p></div>{% endif %}
   {%- endif %}
 </section>

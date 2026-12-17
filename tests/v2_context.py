@@ -2994,6 +2994,13 @@ def _coverage_held(client, _lab, _mp):
             got = client.get(url, headers={"Accept": "text/html"})
             assert got.status_code == 200 and "data-recommended=" in got.get_data(
                 as_text=True), url
+        # A device's Monitored by card draws its own row of it (C3166).
+        from modules import monitoring_coverage
+        from modules.nsot import listref
+        hosts = [d["host"] for d in monitoring_coverage.held(listref.active().name)["devices"]]
+        assert hosts, "floor: the held grid has a device"
+        got = client.get(f"/v2/device/{hosts[0]}/monitored-by", headers={"Accept": "text/html"})
+        assert got.status_code == 200 and 'id="mb-held"' in got.get_data(as_text=True), hosts[0]
     finally:
         mp.undo()
         shutil.rmtree(folder, ignore_errors=True)

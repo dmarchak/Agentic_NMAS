@@ -921,18 +921,28 @@ R6 = {"hostname": "r6", "ip": "203.0.113.16", "device_type": "cisco_xe",
 
 class TestMonitoredBy:
     """The device page's Monitoring tab opens with what the device is
-    monitored by: Coverage's own cells (`monitoring_coverage.fleet`) for this
-    device alone, and "Apply monitoring profile…" when the profile supplies
-    something it lacks, opening the same preview for it alone."""
+    monitored by: Coverage's own cells for this device alone, its row of the grid the
+    coverage-fleet reader holds (C3166), and "Apply monitoring profile…" when the profile
+    supplies something it lacks, opening the same preview for it alone."""
 
     @pytest.fixture
-    def page(self, ready, monkeypatch):
+    def unread(self, ready, monkeypatch, reader_stores_in_tmp):
         from modules import device_page
         from modules.nsot import listref
         rows = {"r2": R2, "r6": R6}
         monkeypatch.setattr(device_page, "find_device",
                             lambda name, ref=None: (listref.resolve("Lab"), dict(rows[name])))
+        # The network's devices, as the coverage reader reads them: the same two.
+        monkeypatch.setattr("modules.device.load_saved_devices",
+                            lambda *a, **k: [dict(R2), dict(R6)])
         return lambda name: _get(ready, f"/v2/device/{name}/monitored-by")
+
+    @pytest.fixture
+    def page(self, unread, monkeypatch):
+        """The card after the coverage reader's read, as its schedule leaves it."""
+        from tests import coverage_held
+        coverage_held.read(monkeypatch, "Lab")
+        return unread
 
     def test_r6_lacks_snmp_and_is_offered_the_profile(self, page):
         r, html = page("r6")
@@ -971,11 +981,34 @@ class TestMonitoredBy:
         from modules import monitoring_coverage
 
         def boom(*a, **k):
-            raise OSError("git show failed")
-        monkeypatch.setattr(monitoring_coverage, "fleet", boom)
+            raise OSError("the store cannot be read")
+        monkeypatch.setattr(monitoring_coverage, "held", boom)
         _r, html = page("r6")
-        assert "could not be read (OSError: git show failed)" in html
+        assert "could not be read (OSError: the store cannot be read)" in html
         assert "not the same as it being monitored by nothing" in html
+
+    def test_no_load_computes_the_row(self, page, monkeypatch):
+        """The row is the held grid's: the request reads no device's saved config (C3166)."""
+        from modules import monitoring_coverage
+        calls = []
+        real = monitoring_coverage.fleet
+        monkeypatch.setattr(monitoring_coverage, "fleet",
+                            lambda *a, **k: calls.append(a) or real(*a, **k))
+        _r, html = page("r6")
+        assert "<strong>SNMP</strong>" in html and 'id="mb-held"' in html
+        assert calls == []
+
+    def test_before_the_first_read_it_says_reading_never_monitored_by_nothing(self, unread,
+                                                                               monkeypatch):
+        from modules import monitoring_coverage
+        calls = []
+        real = monitoring_coverage.fleet
+        monkeypatch.setattr(monitoring_coverage, "fleet",
+                            lambda *a, **k: calls.append(a) or real(*a, **k))
+        _r, html = unread("r6")
+        assert 'id="mb-reading"' in html and "every 5 minutes" in html
+        assert "mb-list" not in html and "configured for everything" not in html
+        assert calls == []
 
     def test_it_redraws_on_keys_v2_relays_under_the_strict_policy(self, page):
         from modules import csp, invalidation
@@ -984,7 +1017,7 @@ class TestMonitoredBy:
         keys = re.findall(r"nmas:(\w+) from:body",
                           re.search(r'hx-trigger="([^"]*)"', html).group(1))
         src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
-        assert keys == ["goldens", "job_health"]
+        assert keys == ["goldens", "job_health", "coverage"]
         for k in keys:
             assert k in invalidation.VOCABULARY and f"NMAS.subscribe('{k}'" in src
 

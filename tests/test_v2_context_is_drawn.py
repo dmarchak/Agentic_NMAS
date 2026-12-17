@@ -141,7 +141,6 @@ UNDRAWN = {
         # own description is still drawn nowhere, DESCRIPTION).
         ("transformations", TRANSFORMS),
         ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
-        ("checked not_reporting", COVERAGE_ROW), ("reporting sections", COVERAGE_FACTS),
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
         ("age_seconds counts elapsed_s total", PENDING_UNDRAWN),
         ("intent_state", INTENT_STATE)],
@@ -163,9 +162,7 @@ UNDRAWN = {
         ("datasource field_mappings gridPos mappings max min no_value organize targets "
          "thresholds", GRAFANA),
         ("description", DESCRIPTION), ("transformations", TRANSFORMS),
-        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
-        ("checked host not_reporting", COVERAGE_ROW),
-        ("golden platform profile reporting role", COVERAGE_FACTS)],
+        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM)],
     "GET /v2/device/<name>/neighbours": [("device_type ip username", DEVICE_ROW)],
     "GET /v2/device/<name>/netbox": [("device_type ip username", DEVICE_ROW)],
     "GET /v2/device/<name>/overview": [
@@ -426,7 +423,10 @@ UNDRAWN = {
 #: mode banner's network view no longer carries board H's model.
 #: -3 2026-12-05: the UX fork's step 11c (C4452), a network's card draws its choice (the links
 #: its foot offers, Override where it inherits) on Settings' three card routes.
-UNDRAWN_CEILING = 363
+#: -12 2026-12-17: C3166, a device's Monitored by card draws its row of the coverage reader's
+#: held grid, so the device page and its Monitoring tab, walked before that reader's read,
+#: carry no coverage row or facts; the card's own route, walked after it, still does.
+UNDRAWN_CEILING = 351
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
