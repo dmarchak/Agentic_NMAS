@@ -24,8 +24,10 @@ cannot be read is an ERROR said on the page, never a shorter timeline. Reads onl
 stores' files, nothing from a device.
 """
 
+import hashlib
 import logging
 import re
+import threading
 import time
 
 from modules import money as _money
@@ -189,12 +191,65 @@ _HEAD = _FIELD.join(["%H", "%cI", "%(trailers:key=Source,valueonly)",
 _PATH = re.compile(r"^(golden|host_vars)/([^/]+)\.(cfg|yml)$")
 
 
+# ── C3166: the repository's reads kept while nothing in it moves ───────────────────────────
+# History's git sources ran 7 `git log`s a load, 0.58 s of a 1.77 s warm load of Default's
+# timeline on the host (2026-12-17), on every load and every live redraw. What a `git log`
+# prints is fixed by the commits it reaches and the refs it names (`%D`), so its answer is kept
+# keyed by the sha256 of the repository's HEAD and every ref (`git show-ref --head`, about
+# 20 ms) and the arguments: a commit, a moved branch or a new tag changes the key, and the read
+# runs again.
+# Readers take what is committed, so nothing uncommitted is in any answer.
+
+#: How many answers are kept in a process (the least recently used go first), and the largest
+#: answer kept (a bigger one is read again each time).
+GIT_KEPT_MAX = 64
+GIT_KEPT_BYTES = 4 * 1024 * 1024
+
+_git_kept = {}
+_git_kept_lock = threading.Lock()
+
+
+def _refs(repo_dir: str) -> str:
+    """The repository's HEAD and every ref, as `git show-ref --head` prints them, or "" when
+    it cannot say (an unborn repository, an error): then nothing is kept."""
+    from modules.nsot import repo as R
+
+    if not R.has_repository(repo_dir):
+        return ""                              # unborn: no source asks git (`_unborn`)
+    rc, out, _err = R.git(repo_dir, "show-ref", "--head")
+    return out if rc == 0 and out else ""
+
+
+def _git(ctx, *args):
+    """``R.git(ctx's repository, *args)``, its answer kept while the repository's refs are
+    those *ctx* read (`_refs`: `timeline` reads them once a load; a *ctx* without them reads
+    them here)."""
+    from modules.nsot import repo as R
+
+    repo_dir = ctx["ref"].repo_dir
+    if "refs" not in ctx:
+        ctx["refs"] = _refs(repo_dir)
+    if not ctx["refs"]:
+        return R.git(repo_dir, *args)
+    key = (repo_dir, hashlib.sha256(ctx["refs"].encode()).hexdigest(), args)
+    with _git_kept_lock:
+        got = _git_kept.pop(key, None)
+        if got is not None:
+            _git_kept[key] = got                  # the most recently used, last
+            return got
+    got = R.git(repo_dir, *args)
+    if got[0] == 0 and len(got[1] or "") <= GIT_KEPT_BYTES:
+        with _git_kept_lock:
+            _git_kept[key] = got
+            while len(_git_kept) > GIT_KEPT_MAX:
+                _git_kept.pop(next(iter(_git_kept)))
+    return got
+
+
 def _log(ctx, paths, *extra, follow=False, count=None):
     """ONE bounded `git log` with each commit's files: ``(rows, error)``, newest first. Each row
     is ``{"sha", "at", "source", "actor", "devices_trailer", "measured", "baseline",
     "subject", "files": [(status, path, old_path)]}``."""
-    from modules.nsot import repo as R
-
     count = count or ctx["limit"] + 1
     since = [f"--since=@{int(ctx['since'])}"] if ctx["since"] is not None else []
     # The page's place (15.14 part B): git keeps the commits at or before it, before the count.
@@ -204,17 +259,17 @@ def _log(ctx, paths, *extra, follow=False, count=None):
         # ONE device's file followed across renames, as `golden_history` did; git refuses
         # --follow with --full-diff (2.53), so a second bounded read takes those commits' whole
         # file lists, which the fleet's read sees too (the two views must agree).
-        rc, out, err = R.git(ctx["ref"].repo_dir, "log", f"--max-count={count}", "--follow",
+        rc, out, err = _git(ctx, "log", f"--max-count={count}", "--follow",
                              "--format=%H", *since, *extra, "--", *paths)
         if rc != 0:
             return [], (err or out or "").strip()
         shas = [s for s in (out or "").split() if re.fullmatch(r"[0-9a-f]{40}", s)]
         if not shas:
             return [], ""
-        rc, out, err = R.git(ctx["ref"].repo_dir, "log", "--no-walk", "-M", "--name-status",
+        rc, out, err = _git(ctx, "log", "--no-walk", "-M", "--name-status",
                              f"--format={_RECORD}{_HEAD}{_END}", *shas)
     else:
-        rc, out, err = R.git(ctx["ref"].repo_dir, "log", f"--max-count={count}", "-M",
+        rc, out, err = _git(ctx, "log", f"--max-count={count}", "-M",
                              "--name-status", f"--format={_RECORD}{_HEAD}{_END}", *since, *extra,
                              *(["--", *paths] if paths else []))
     if rc != 0:
@@ -529,9 +584,7 @@ def _renames(ctx, folder):
     """``([(epoch, sha, old, new)], error)``: every rename under *folder*, newest first, in ONE read.
     Both views attribute a commit by these, so a device's view (which follows one file and never
     sees another device's rename) and the fleet's name the same devices."""
-    from modules.nsot import repo as R
-
-    rc, out, err = R.git(ctx["ref"].repo_dir, "log", "-M", "--diff-filter=R", "--name-status",
+    rc, out, err = _git(ctx, "log", "-M", "--diff-filter=R", "--name-status",
                          f"--format={_RECORD}%ct %H", "--", f"{folder}/")
     if rc != 0:
         return [], (err or out or "").strip()
@@ -3880,6 +3933,10 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
            "members": set(members) if members is not None else None, "inventory": inventory,
            "until": before[0] if before else None, "call": call or "",
            "commit": commit or ""}
+    # The repository's refs, read once for the load (each source reads a copy of *ctx*): every
+    # git source's kept answer is keyed by them (`_git`). No network, no read.
+    repo_dir = getattr(ref, "repo_dir", None)
+    ctx["refs"] = _refs(repo_dir) if repo_dir else ""
     # The kind filter keeps its rows BEFORE the newest-*limit* cut below: each source read its
     # own newest *limit*, so a golden older than the page's other rows is still found under
     # "Goldens" (the operator's walk, 2026-10-18, B; tests/test_history_kind_filter.py).
