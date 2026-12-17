@@ -489,6 +489,22 @@ class TestTheCantFixRow:
         monkeypatch.setattr(attention, "_page_network", lambda: "Default")
         return [r for r in attention.heal_source(now=now)["rows"] if r["kind"] == "cant_fix"]
 
+    def test_a_pass_reads_the_step_log_once(self, ai, monkeypatch):
+        """C4560: the can't-fix rows and the tail rows read one `steplog.incidents` a pass
+        (each read and folded the whole log, 98 of 810 samples at rest on the host)."""
+        from modules.heal import steplog
+
+        inc = cant_fix()
+        real, asked = steplog.incidents, []
+
+        def counted(network, *a, **kw):
+            asked.append(network)
+            return real(network, *a, **kw)
+        monkeypatch.setattr(steplog, "incidents", counted)
+        (r,) = self.rows(monkeypatch)
+        assert r["event"] == inc
+        assert asked == ["Default"], asked
+
     def test_the_row_says_what_to_do_then_the_facts_then_draws_the_analysis(self, ai,
                                                                            monkeypatch):
         from modules.attention import ACKNOWLEDGED_HERE, CLEARS

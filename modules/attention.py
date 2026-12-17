@@ -7182,10 +7182,14 @@ def heal_source(got=None, now=None, found=None) -> dict:
     damp = _heal_dampening_rows(lst, rows, now)
     out += damp
     said = list(later_fixed)
-    out += _heal_cant_fix_rows(lst, rows, now, said)
+    # The step log read once for the pass, by both readers of it below (C4560: each read and
+    # folded the whole log, 98 of a py-spy record's 810 samples at rest on the host).
+    from modules.heal import steplog
+    logged = steplog.incidents(lst)
+    out += _heal_cant_fix_rows(lst, rows, now, said, logged)
     cant_fix_n = (len(out) - marked - interrupted_n - proposals_n - len(held) - len(bounces)
                   - len(clears) - len(damp))
-    out += _heal_tail_rows(lst, now, said)
+    out += _heal_tail_rows(lst, now, said, logged)
     out += _heal_capped_rows(lst, now, said)
     out += _heal_fold_rows(lst, said)
     after_fix = _heal_alert_after_fix_rows(lst, now, said)
@@ -8516,7 +8520,7 @@ def _heal_dampening_rows(lst: str, rows: list, now: float) -> list:
 CANT_FIX_DAYS = 7
 
 
-def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
+def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list, logged=None) -> list:
     """Board H, H8 (sections 9 and 12): ONE row per incident that stopped at can't fix
     (`heal_analysis.CANT_FIX`: the decision's can't fix, or an act whose symptom remained or
     that rolled back), at any age (C3620: it still needs a person), until a later decision
@@ -8524,12 +8528,13 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
     acknowledges it, as its `CLEARS` says. Opened: What
     to do (the action), then Mercury's facts (the cause: detected, the steps tried, their
     results), then the AI analysis, advisory, drawn from what it kept (``heal_analysis``, the
-    template loads it when the item opens: never a call)."""
+    template loads it when the item opens: never a call). *logged* is the step log's
+    `steplog.incidents` as `heal_source` read it once for the pass, else read here."""
     from modules import heal_notice
     from modules.ai import heal_analysis as HA
     from modules.heal import diagnose_page, steplog
 
-    got = steplog.incidents(lst)
+    got = steplog.incidents(lst) if logged is None else logged
     if got["state"] == "unreadable":
         said.append(f"the step log cannot be read ({got['error']}), so no can't-fix is shown")
         return []
@@ -8608,16 +8613,17 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list) -> list:
     return out
 
 
-def _heal_tail_rows(lst: str, now: float, said: list) -> list:
+def _heal_tail_rows(lst: str, now: float, said: list, logged=None) -> list:
     """ONE row per heal whose tail flagged (the operator, 2026-11-16, decisions (a) and (b);
     `heal.act.tail_card`): fixed on its verify, and its save to startup, its golden commit or
     its read again failed, did not match, or did not finish within its bound ("edge2 fixed, but
     its save to startup failed: ..."). Until a later heal of the device ends with its tail done,
-    or a person acknowledges it (`CLEARS`). A read of the step log, never the device."""
+    or a person acknowledges it (`CLEARS`). A read of the step log, never the device. *logged* as
+    `_heal_cant_fix_rows` takes it."""
     from modules.heal import act, steplog
     from modules.heal import incidents as INC
 
-    got = steplog.incidents(lst)
+    got = steplog.incidents(lst) if logged is None else logged
     if got["state"] == "unreadable":
         said.append(f"the step log cannot be read ({got['error']}), so no heal's tail is shown")
         return []
