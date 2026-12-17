@@ -51,7 +51,6 @@ NOT_YET_CONVERTED = {
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.rekey": "the device over SSH (its host key): slice 3, a job",
-    "device_v2.diagnose_card": "NetBox's cables: slice 3, a cables reader",
     "device_v2.diagnose_unreachable": "NetBox's cables: slice 3, a cables reader",
     "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
     "v2.heartbeat": "Loki and Prometheus per device: slice 3, a job or arrivals",
@@ -166,6 +165,8 @@ LATER_PARTS = {
 #: NetBox tab (`device_v2.netbox`) draws the netbox-lag reader's stored record of the device,
 #: its three NetBox reads gone (C3166). History's metrics question (`v2.history_query_metric`)
 #: asks no source: a LogQL answer and a device's interface names are its two `LATER_PARTS`.
+#: Diagnose's card (`device_v2.diagnose_card`) reads intent only and asked nothing when it was
+#: measured on this walk (2026-12-17); its "NetBox's cables" reason here was stale (C3166).
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
@@ -173,7 +174,7 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
                   "v2.history_remote", "v2.coverage", "v2.coverage_table",
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
                   "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
-                  "v2.history_query_metric")
+                  "v2.history_query_metric", "device_v2.diagnose_card")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

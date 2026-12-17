@@ -24,7 +24,8 @@
   - C3166 narrowed six times. History's remote header, a pending ZTP device's page,
     Monitoring › Coverage, a device's Monitored by card, its NetBox tab, and History's
     metrics question now draw held values (f13808bd, da8fc3ee, f864cd24, c6dd3c8b, e2f3385d,
-    5d4f7ba9). 25 routes are left.
+    5d4f7ba9). At the end, Diagnose's card was measured asking nothing and moved to held. Its
+    "NetBox's cables" reason was stale. 24 routes are left.
   - bb6513c6: C4554 fixed (Monitoring › Profile counts from the coverage reader's grid).
   - 2ef4b8a9: C2329 fixed. The badge's hover names the late source, and the counts agree by
     construction. Walked: Default's badge read 3 against 3 rows and named "Reachability".
