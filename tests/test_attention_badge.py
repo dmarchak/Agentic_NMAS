@@ -328,6 +328,24 @@ class TestTheDoubtMark:
     def test_past_the_oldest_promise_says_so(self):
         assert "within its promise" in self._doubt("connected", 1000, 2000)
 
+    def test_past_it_names_the_source_when_the_badge_carries_one(self):
+        """C2329: the hover named no source, so nobody could tell which reader was late."""
+        import dukpy
+        src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
+        got = dukpy.evaljs("var window = {};\n" + src
+                           + '\nwindow.NMAS_V2.badgeDoubt("connected", 1000, 2000, "Grafana");')
+        assert got.startswith("May be out of date: Grafana") and "within its promise" in got
+        assert self._doubt("connected", 2000, 1000) == "", "floor: current names nothing"
+
+    def test_the_badge_names_the_source_whose_promise_passes_first(self):
+        early = {"label": "Grafana", "value_at": "2026-12-17T06:00:00Z",
+                 "stale_after_seconds": 60, "state": "read"}
+        late = {"label": "NetBox", "value_at": "2026-12-17T06:00:00Z",
+                "stale_after_seconds": 3600, "state": "read"}
+        b = attention.badge_of([], [late, early])
+        assert b["stale_source"] == "Grafana" and b["stale_at"].startswith("2026-12-17T06:01")
+        assert attention.badge_of([], [])["stale_source"] == ""
+
 
 class TestAnAnnouncementDuringAFetchIsNotLost:
     """Measured in a real browser (2026-10-02): an announcement relayed 18 ms after the
@@ -374,6 +392,8 @@ class TestThePushedBadge:
         html = _client().get("/v2/attention-count").get_data(as_text=True)
         got = self._js('badgeParts({"n": 0, "level": ""})')
         assert f'class="{got["className"]}"' in html and f'title="{got["title"]}"' in html
+        got = self._js('badgeParts({"n": 0, "level": "", "stale_source": "Grafana"})')
+        assert got["staleSource"] == "Grafana", got
 
     def test_an_older_push_is_older_and_an_unknown_time_never_is(self):
         assert self._js('pushIsOlder("2026-11-12T04:00:00Z", "2026-11-12T04:00:05Z")') is True
@@ -522,6 +542,10 @@ class TestInARealBrowser:
         b.js(f"{COUNT}.setAttribute('data-stale-at', '2020-01-01T00:00:00Z'); return 1")
         b.wait_for(f"return {COUNT}.className.indexOf('count-maybe') >= 0", 5)
         assert "within its promise" in b.js(f"return {COUNT}.title")
+        # C2329: the hover names the late source the fragment carries.
+        b.js(f"{COUNT}.setAttribute('data-stale-source', 'Grafana'); return 1")
+        b.wait_for(f"return {COUNT}.title.indexOf('Grafana') >= 0", 5)
+        b.js(f"{COUNT}.removeAttribute('data-stale-source'); return 1")
         b.js(f"{COUNT}.removeAttribute('data-stale-at'); return 1")
         b.wait_for(f"return {COUNT}.className.indexOf('count-maybe') < 0", 5)
         # The channel drops: the page's own socket, closed from the page (a server-side

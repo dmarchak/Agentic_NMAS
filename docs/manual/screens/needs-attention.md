@@ -365,7 +365,8 @@ expiring, a restart's seven days); after it loads, the page asks for it again on
 acknowledge a row on it. "…"
 means the first read has not landed yet. While live updates are stopped, or a source it counts
 is older than it promised, it is drawn faded with a dashed outline, and its hover says it may
-be out of date; it catches up when they come back. A "?" means the count could not be read,
+be out of date, naming the source that is late ("May be out of date: Grafana, a source it
+counts, has not been read within its promise"); it catches up when they come back. A "?" means the count could not be read,
 which is not the same as nothing needing attention.
 
 ## Where the rows come from {#sources}

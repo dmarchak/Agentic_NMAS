@@ -190,6 +190,8 @@ class TestAFixThroughMercury:
         assert "approvals:q1" not in _ids(S.read())
         (room, msg), = world.pushed[pushed_at:]
         assert room == "attention:Lab" and msg["badge"]["n"] == 0, "the count pushed"
+        # C2329: with the late source's name, which the pushed count's hover draws.
+        assert msg["badge"].get("stale_source") == S.read()["badge"]["stale_source"], msg
         assert any(m["keys"] == ["attention"] for m in world.announced), "the list told"
 
     def test_through_a_mutating_routes_declared_invalidation(self, world):

@@ -7,7 +7,8 @@
     another page's announcement. `reading`: the network's first value has not landed yet ("…"; it is pushed when it
     does). data-network: the page's network, which the live connection names
     (nmas_invalidation.js `pageNetwork`); data-next-change-at: when a row clears by time;
-    data-stale-at: when the oldest source passes its promise (nmas_v2.js marks the badge);
+    data-stale-at: when the oldest source passes its promise (nmas_v2.js marks the badge),
+    data-stale-source: that source's name, which the mark's hover says (C2329);
     data-at: when the held value was assembled (a push older than it is not drawn, and the
     newer push is drawn again over an older answer that settled after it). -#}
 {%- set level = (badge.level if badge else '') -%}
@@ -20,6 +21,7 @@
   hx-get="{{ url_for('device_v2.attention_count') }}" hx-swap="outerHTML" hx-trigger="{% if initial %}load, {% endif %}{{ count_trigger }}"
   {%- if badge and badge.next_change_at %} data-next-change-at="{{ badge.next_change_at }}"{% endif %}
   {%- if badge and badge.stale_at %} data-stale-at="{{ badge.stale_at }}"{% endif %}
+  {%- if badge and badge.stale_source %} data-stale-source="{{ badge.stale_source }}"{% endif %}
   {%- if initial %} title="Reading Needs attention"
   {%- elif reading %} title="Reading Needs attention: the count fills itself when its first value lands" aria-busy="true"
   {%- elif not ok %} title="Needs attention could not be read: this is not the same as nothing needing attention"

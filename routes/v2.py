@@ -627,6 +627,9 @@ def _attention() -> dict:
     from modules import display_names
     # And every person in those words by display name (board E2a): a copy, as the mask's is.
     a = display_names.people_payload(attention_store.read_masked())
+    # The late source's name is the sidebar count's hover (C2329), drawn by `_count.html`;
+    # this page carries no key it does not draw (tests/test_v2_context_is_drawn.py).
+    (a.get("badge") or {}).pop("stale_source", None)
     # A row whose action would change a device a run holds NOW draws it disabled, with the
     # run (the operator, 2026-11-11): read for this request from the holds themselves, never
     # kept with the held value, which a hold's start does not move.

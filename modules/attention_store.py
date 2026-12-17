@@ -826,11 +826,12 @@ def clear() -> None:
 
 def _badge_message(network: str, b: dict, at: str) -> dict:
     """What the live connection carries: the network and its badge's count, worst level, and
-    the two moments the page marks (`next_change_at`, `stale_at`), and *at*, when it was
-    assembled; counts and times only."""
+    the two moments the page marks (`next_change_at`, `stale_at`), the name of the source
+    whose promise passes first (`stale_source`, C2329), and *at*, when it was assembled;
+    counts, times and that label only."""
     return {"network": network, "at": at,
             "badge": {k: b.get(k) for k in ("n", "level", "next_change_at", "stale_at",
-                                            "unreadable")}}
+                                            "stale_source", "unreadable")}}
 
 
 def _drawn(page: dict) -> tuple:

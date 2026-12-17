@@ -2003,15 +2003,16 @@
   function relayConsoleServers() { relay('console_servers'); }
 
   /* PURE: whether the sidebar's count may be out of date, and why, from the live channel's
-     state and the moment its oldest source passes its promise (data-stale-at). '' when it
-     is current. */
-  function badgeDoubt(liveState, staleAtMs, nowMs) {
+     state and the moment its oldest source passes its promise (data-stale-at), naming that
+     source (data-stale-source, C2329). '' when it is current. */
+  function badgeDoubt(liveState, staleAtMs, nowMs, staleSource) {
     if (liveState && liveState !== 'connected') {
       return 'May be out of date: ' + liveWords(liveState).toLowerCase()
         + '. It catches up when they reconnect.';
     }
     if (staleAtMs === staleAtMs && staleAtMs !== null && nowMs > staleAtMs) {
-      return 'May be out of date: a source it counts has not been read within its promise.';
+      return 'May be out of date: ' + (staleSource ? staleSource + ', a source it counts,'
+        : 'a source it counts') + ' has not been read within its promise.';
     }
     return '';
   }
@@ -2142,7 +2143,8 @@
     var now = Date.now();
     var stale = Date.parse(el.getAttribute('data-stale-at') || '');
     var live = root.NMAS && root.NMAS.live ? (root.NMAS.live().state || '') : '';
-    var doubt = badgeDoubt(live, stale === stale ? stale : null, now);
+    var doubt = badgeDoubt(live, stale === stale ? stale : null, now,
+                           el.getAttribute('data-stale-source') || '');
     if (doubt) {
       el.classList.add('count-maybe');
       if (!el.hasAttribute('data-title')) el.setAttribute('data-title', el.getAttribute('title') || '');
@@ -2163,7 +2165,8 @@
     return {className: n ? 'count count-' + level : 'count count-zero', text: String(n),
             title: n ? n + ' item' + (n === 1 ? '' : 's') + '; the worst is ' + worst
               : 'Nothing needs attention',
-            nextChangeAt: (b && b.next_change_at) || '', staleAt: (b && b.stale_at) || ''};
+            nextChangeAt: (b && b.next_change_at) || '', staleAt: (b && b.stale_at) || '',
+            staleSource: (b && b.stale_source) || ''};
   }
 
   /* PURE: whether a pushed badge assembled at *pushedAt* is older than the one drawn, assembled
@@ -2194,6 +2197,8 @@
     else el.removeAttribute('data-next-change-at');
     if (p.staleAt) el.setAttribute('data-stale-at', p.staleAt);
     else el.removeAttribute('data-stale-at');
+    if (p.staleSource) el.setAttribute('data-stale-source', p.staleSource);
+    else el.removeAttribute('data-stale-source');
     if (el.hasAttribute('data-title')) el.className += ' count-maybe';
     drawBadge();
   }

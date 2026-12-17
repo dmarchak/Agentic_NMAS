@@ -9783,12 +9783,16 @@ def badge_of(rows: list, results: list, acknowledged: list = ()) -> dict:
     due = [_ts(r["clears_at"]) for r in rows if r.get("clears_at")]
     due += [t for t in (_ts(k.get("until")) for k in acknowledged or () if k.get("expires"))
             if t]
-    stale = [_ts(res["value_at"]) + res["stale_after_seconds"] for res in results
-             if res.get("value_at") and res.get("stale_after_seconds")]
+    stale = sorted((_ts(res["value_at"]) + res["stale_after_seconds"], res.get("label") or "")
+                   for res in results
+                   if res.get("value_at") and res.get("stale_after_seconds"))
     unreadable = [res["label"] for res in results if res.get("state") not in ("read", WAITING)]
     return {"n": len(rows), "level": LEVELS[worst] if worst is not None else "",
             "next_change_at": _iso(min(due)) if due else None,
-            "stale_at": _iso(min(stale)) if stale else None,
+            "stale_at": _iso(stale[0][0]) if stale else None,
+            # C2329: the source whose promise passes first, named on the badge's hover when it
+            # does ("May be out of date: <it> has not been read within its promise").
+            "stale_source": stale[0][1] if stale else "",
             "unreadable": len(unreadable)}
 
 
