@@ -23,7 +23,7 @@
     <div><dt>Address</dt><dd class="mono">{% if p.mgmt_ip %}{{ p.mgmt_ip }}{% elif p.address_source == 'dhcp' or p.address_source == 'ztp' %}awaiting {{ 'ZTP' if p.address_source == 'ztp' else 'DHCP' }}{% if p.reserved_address %} (Kea reservation → {{ p.reserved_address }}){% endif %}{% else %}no address recorded{% endif %}</dd></div>
     <div><dt>Address source</dt><dd>{{ p.address_source }}{% if p.mgmt_mac %} <span class="muted mono">· {{ p.mgmt_mac }}</span>{% endif %}</dd></div>
     {%- if ztp %}
-    <div><dt>ZTP</dt><dd>{{ badge(ztp.stage | replace('_', ' '), 'warn' if ztp.stage in ('reservation_missing', 'asked_not_served', 'unknown') else 'info') }} {{ ztp.summary }}</dd></div>
+    <div><dt>ZTP</dt><dd>{{ badge(ztp.stage | replace('_', ' '), 'warn' if ztp.stage in ('reservation_missing', 'asked_not_served', 'unknown') else 'info') }} {{ ztp.summary }}{% if ztp.read_at %} <span class="muted small">(read {{ stamp(ztp.read_at) }})</span>{% endif %}</dd></div>
     {%- endif %}
     {%- if last_run %}
     <div><dt>Last {{ last_run.kind }}</dt><dd>{{ stamp(last_run.at) }} by {{ (last_run.by or 'nobody recorded') | people }}: {{ last_run.result.happened.summary }}</dd></div>

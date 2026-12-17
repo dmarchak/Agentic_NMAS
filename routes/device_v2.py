@@ -319,12 +319,7 @@ def _pending_facts(ref, p) -> dict:
 
     out = {"ztp": None, "last_run": None, "runs_error": ""}
     if p.get("address_source") == "ztp":
-        try:
-            from modules.nsot import ztp as _ztp
-
-            out["ztp"] = _ztp.progress(p, list_name=ref.name)
-        except Exception as exc:                      # noqa: BLE001 (said on the page)
-            out["ztp"] = {"stage": "unknown", "summary": f"its progress could not be read: {exc}"}
+        out["ztp"] = _pending_stage(ref, p)
     runs = _run_history(ref.repo_dir, {p.get("name", "")})
     out["last_run"] = runs["last"].get(p.get("name", ""))
     if runs["state"] == "unreadable":
@@ -353,6 +348,25 @@ def _pending_facts(ref, p) -> dict:
                        and (p.get("age_seconds") or 0) >= OP.STOP_AFTER_S)
     out["way"] = {"ztp": "ZTP", "dhcp": "DHCP"}.get(p.get("address_source"), "static")
     return out
+
+
+def _pending_stage(ref, p) -> dict:
+    """A pending ZTP device's stage as the onboarding-progress reader last read it (Kea's
+    running configuration, its lease table, the responder's rows; every 10 s), never asked
+    here (C3166: no page waits on Kea): ``{"stage", "summary", "read_at"}``. A read made for an
+    earlier Create of the name is not this device's (C1476), and no read is said as not read
+    yet, never as a stage."""
+    from modules.readers import onboarding_progress as OP
+
+    d, why = OP.stored(ref.name, p.get("name", ""))
+    if d and p.get("onboarded_at") and d.get("onboarded_at") != p.get("onboarded_at"):
+        d, why = None, "its last read was of an earlier Create of the name"
+    if not d or not d.get("stage"):
+        return {"stage": "not_read", "read_at": "",
+                "summary": (f"{why or 'its read holds no stage'}; the onboarding-progress "
+                            f"check reads it every {OP.INTERVAL_SECONDS} s")}
+    return {"stage": d["stage"], "summary": d.get("summary", ""),
+            "read_at": d.get("read_at", "")}
 
 
 def _pending_answer(ref, p, stage: str = "") -> dict:

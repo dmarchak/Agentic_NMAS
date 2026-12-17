@@ -30,8 +30,12 @@ class TestTheFiveSteps:
         row = dict(P.PENDING, address_source="ztp", mgmt_ip="",
                    mgmt_mac="aa:bb:cc:00:02:60", reserved_address="192.0.2.60")
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(row)])
-        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: {
-            "stage": "leased_not_fetched", "summary": "leased 192.0.2.60; it has not asked yet"})
+        # The onboarding-progress reader's read of it (C3166: the page draws that read).
+        from modules.readers import onboarding_progress as OP
+        monkeypatch.setattr(OP, "stored", lambda list_name, name: ({
+            "stage": "leased_not_fetched", "summary": "leased 192.0.2.60; it has not asked yet",
+            "onboarded_at": row["onboarded_at"], "answering": None,
+            "read_at": "2026-10-10T09:04:50Z"}, ""))
         html = client.get("/v2/device/bp1").get_data(as_text=True)
         text = _text(html)
         assert "bp1 onboarding progress" in text          # its title since C1193

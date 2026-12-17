@@ -359,31 +359,48 @@ def _pending_page(monkeypatch, tmp_path, row):
     return r.get_data(as_text=True)
 
 
+def _read_by_the_reader(monkeypatch, row, progress):
+    """*row*'s progress as the onboarding-progress reader reads it (*progress* standing in for
+    Kea and the responder's rows, a probe that gets no answer), held as its store holds it:
+    the page draws that read (C3166), never asking Kea on a request."""
+    from modules.readers import onboarding_progress as OP
+
+    value = OP.read(pop=[("probe", dict(row))], progress=progress,
+                    probe=lambda address: (False, "answered neither ICMP nor TCP 22"))
+    key = OP.key("probe", row["name"])
+    monkeypatch.setattr(OP, "stored", lambda list_name, name: (
+        (dict(value["devices"][key], read_at=value["read_at"]), "")
+        if OP.key(list_name, name) == key else (None, "no read")))
+
+
 class TestThePendingPageDrawsZtpProgress:
     """Today's /onboard/pending carried each ZTP row's progress, and its banner drew it, until
-    both left at 7.8 (2026-10-17, P7-25): a pending device's page on v2 asks it for a ZTP
-    device and draws its stage and summary (and test_onboard_v2's banner-facts test)."""
+    both left at 7.8 (2026-10-17, P7-25): the onboarding-progress reader asks it for a ZTP
+    device, and the device's page on v2 draws the stage and summary that read holds (C3166;
+    and test_onboard_v2's banner-facts test)."""
 
     def test_only_a_ztp_device_carries_progress(self, monkeypatch, tmp_path):
         asked = []
-        monkeypatch.setattr("modules.nsot.ztp.progress", lambda row, **_k: asked.append(
-            row["name"]) or {"stage": "reserved_not_leased", "summary": "reserved"})
-        html = _pending_page(monkeypatch, tmp_path, dict(
-            ENTRY, age_seconds=10, state="in_flight", onboarded_at="2026-10-01T09:00:00Z"))
+        progress = lambda row, **_k: asked.append(  # noqa: E731
+            row["name"]) or {"stage": "reserved_not_leased", "summary": "reserved"}
+        row = dict(ENTRY, age_seconds=10, state="in_flight", onboarded_at="2026-10-01T09:00:00Z")
+        _read_by_the_reader(monkeypatch, row, progress)
+        html = _pending_page(monkeypatch, tmp_path, row)
         assert "reserved not leased" in html and asked == ["bp-ztp-a"]
-        html = _pending_page(monkeypatch, tmp_path, {
-            "name": "r7", "address_source": "static", "mgmt_ip": "192.0.2.7",
-            "age_seconds": 10, "state": "in_flight", "onboarded_at": "2026-10-01T09:00:00Z"})
+        static = {"name": "r7", "address_source": "static", "mgmt_ip": "192.0.2.7",
+                  "age_seconds": 10, "state": "in_flight", "onboarded_at": "2026-10-01T09:00:00Z"}
+        _read_by_the_reader(monkeypatch, static, progress)
+        html = _pending_page(monkeypatch, tmp_path, static)
         assert asked == ["bp-ztp-a"] and "<dt>ZTP</dt>" not in html
 
     def test_a_progress_that_raised_is_drawn_as_unknown_with_its_reason(self, monkeypatch,
                                                                        tmp_path):
         def boom(row, **_k):
             raise OSError("Kea down")
-        monkeypatch.setattr("modules.nsot.ztp.progress", boom)
-        html = _pending_page(monkeypatch, tmp_path, dict(
-            ENTRY, age_seconds=10, state="in_flight", onboarded_at="2026-10-01T09:00:00Z"))
-        assert "unknown" in html and "its progress could not be read: Kea down" in html
+        row = dict(ENTRY, age_seconds=10, state="in_flight", onboarded_at="2026-10-01T09:00:00Z")
+        _read_by_the_reader(monkeypatch, row, boom)
+        html = _pending_page(monkeypatch, tmp_path, row)
+        assert "unknown" in html and "its progress could not be read: OSError: Kea down" in html
 
 
 class TestPhaseTwoIsUnchanged:

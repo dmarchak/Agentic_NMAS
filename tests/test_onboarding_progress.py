@@ -129,12 +129,20 @@ def _stored(monkeypatch, d):
         else (None, "the reader has not stored a value yet")))
 
 
+def _held(row, stage, stored=None):
+    """The onboarding-progress reader's read of *row* at *stage* (C3166: the page draws the
+    reader's read, never Kea's on the request), with the probe's answer *stored* holds, if any."""
+    held = {"answering": None, "claim": "", "probed_at": "", "stop": False,
+            "address": OP.address(row), "source": row.get("address_source") or "static"}
+    held.update(stored or {})
+    held.update(stage=stage, summary=f"{stage.replace('_', ' ')} now",
+                onboarded_at=row.get("onboarded_at", ""))
+    return held
+
+
 def _page(client, monkeypatch, row, stage=None, stored=None):  # noqa: F811
     monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(row)])
-    if stage:
-        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: {
-            "stage": stage, "summary": f"{stage.replace('_', ' ')} now"})
-    _stored(monkeypatch, stored)
+    _stored(monkeypatch, _held(row, stage, stored) if stage else stored)
     return client.get(f"/v2/device/{row['name']}").get_data(as_text=True)
 
 
@@ -200,15 +208,38 @@ class TestThePage:
     def test_its_fragment_draws_alone_and_says_when_it_is_no_longer_pending(  # noqa: F811
             self, client, monkeypatch):
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(ZTP_ROW)])
-        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: {
-            "stage": "fetched_not_reached", "summary": "fetched"})
-        _stored(monkeypatch, ANSWERING)
+        _stored(monkeypatch, _held(ZTP_ROW, "fetched_not_reached", ANSWERING))
         frag = client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
         assert frag.lstrip().startswith('<div id="pending-progress"')
         assert "Reachable: ready to Verify." in frag and "<html" not in frag
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [])
         gone = client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
         assert "bp1 is no longer pending" in gone and 'id="pending-progress"' in gone
+
+
+    def test_its_stage_is_the_reader_s_read_and_kea_is_never_asked(  # noqa: F811
+            self, client, monkeypatch):
+        """C3166 (no page waits on Kea): a ZTP device's stage is the onboarding-progress
+        reader's last read, with its time; `ztp.progress` (Kea and the responder's rows) is
+        never called on a request. A read of an earlier Create of the name, or none, is said
+        as not read yet, never as a stage (C1476)."""
+        def no_kea(*a, **k):
+            raise AssertionError("the pending page asked Kea on a request")
+
+        monkeypatch.setattr("modules.nsot.ztp.progress", no_kea)
+        frag = lambda: client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
+        monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(ZTP_ROW)])
+        _stored(monkeypatch, _held(ZTP_ROW, "leased_not_fetched"))
+        html = frag()
+        assert "leased not fetched now" in html and "(read " in html, html
+        _stored(monkeypatch, dict(_held(ZTP_ROW, "leased_not_fetched"),
+                                  onboarded_at="2026-01-01T00:00:00Z"))
+        html = frag()
+        assert ">not read</span> its last read was of an earlier Create" in html, html
+        assert "leased not fetched now" not in html
+        _stored(monkeypatch, None)
+        html = frag()
+        assert ">not read</span> the reader has not stored a value yet;" in html, html
 
 
 class TestTheInProgressChip:

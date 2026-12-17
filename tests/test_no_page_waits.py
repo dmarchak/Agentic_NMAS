@@ -54,7 +54,6 @@ NOT_YET_CONVERTED = {
     "device_v2.rekey": "the device over SSH (its host key): slice 3, a job",
     "device_v2.diagnose_card": "NetBox's cables: slice 3, a cables reader",
     "device_v2.diagnose_unreachable": "NetBox's cables: slice 3, a cables reader",
-    "device_v2.pending_progress": "Kea (the pending stage): slice 3, onboarding-progress",
     "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
     "v2.heartbeat": "Loki and Prometheus per device: slice 3, a job or arrivals",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
@@ -148,6 +147,9 @@ LATER_PARTS = {
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).
 #: History's remote header draws the remote-publication reader's (its uncommitted paths too;
 #: tests/test_remote_setup_v2.py holds that it runs no git, which no counter here sees).
+#: A pending device's progress part (`device_v2.pending_progress`) left the list drawing the
+#: onboarding-progress reader's stage; the walk requests no such part, so
+#: tests/test_onboarding_progress.py holds that it asks Kea nothing.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.

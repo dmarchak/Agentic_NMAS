@@ -81,7 +81,7 @@ Timing, measured on IOS-XE 17.6: the fetch is a few blocks and takes seconds; Au
 
 Mercury's onboarding-progress reader reads each stage below again every 10 seconds and the pending page draws itself again when one moves. After `fetched_not_reached` it probes the reserved address (ICMP, then a TCP connection to port 22; nothing sent, no login), and the page says **Reachable: ready to Verify** once the device accepts. The stop rule is the operator's: no fetch 15 minutes after boot: stop; the page marks it 15 minutes after the Create with no fetch of its own.
 
-How to tell where it is: the device's pending page shows its ZTP stage, each from its own source (Kea's running configuration, Kea's lease table, the responder's reveal rows):
+How to tell where it is: the device's pending page shows its ZTP stage as that reader last read it, with the read's time beside it (the page never asks Kea itself; before the reader's first read of this device it says "not read yet"), each fact from its own source (Kea's running configuration, Kea's lease table, the responder's reveal rows):
 
 - `reservation_missing`: the reservation is not in Kea's running configuration; abandon and re-create;
 - `reserved_not_leased`: no lease yet: the device has not booted or not asked;
