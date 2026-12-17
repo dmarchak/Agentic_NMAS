@@ -45,6 +45,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import time
 from typing import Callable
@@ -293,7 +294,26 @@ def sha(text: str) -> bytes:
     return hashlib.sha256(text.encode("utf-8")).digest()
 
 
+#: The stamp every Mercury record writes (``time.strftime("%Y-%m-%dT%H:%M:%SZ")``), ASCII digits
+#: only. `_at` reads it by position: on the NMAS host, 2026-12-17, `strptime` was 3.9 s of the
+#: AI calls record's 15.4 s first read (40,159 rows, two stamps a row, profiled), which the
+#: start's warm-up pays before `/health` says ready (modules/warmup.py). Anything else takes
+#: `strptime`'s own path, unchanged.
+_STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+
 def _at(obj: dict):
+    """The row's ``at`` as an aware UTC datetime, or None: what ``strptime(at,
+    "%Y-%m-%dT%H:%M:%SZ")`` answers (a value out of range is None either way; the
+    `datetime` constructor refuses what `strptime`'s does)."""
+    at = obj.get("at") or ""
+    if isinstance(at, str) and _STAMP.fullmatch(at):
+        try:
+            return datetime.datetime(int(at[0:4]), int(at[5:7]), int(at[8:10]), int(at[11:13]),
+                                     int(at[14:16]), int(at[17:19]),
+                                     tzinfo=datetime.timezone.utc)
+        except ValueError:
+            return None
     try:
         return datetime.datetime.strptime(obj.get("at") or "", "%Y-%m-%dT%H:%M:%SZ").replace(
             tzinfo=datetime.timezone.utc)
