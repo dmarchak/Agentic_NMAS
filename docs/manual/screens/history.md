@@ -335,7 +335,10 @@ device or, choosing one, by its interfaces, over 24 hours to a year. It is asked
 network's Grafana the way a Monitoring panel is, from the store that keeps the range: a range
 past the days the live store keeps is refused, naming the setting, unless a long-term store is
 set. Its own query is shown under the chart; the device, the interface and the range are in
-the address, so Copy the link carries the question. Hover the chart to read it, as in
+the address, so Copy the link carries the question. The page draws at once and asks Grafana
+nothing itself: with a device chosen, its **Interface** choices say "listing its
+interfaces…" (the one chosen kept) until Grafana has named the interfaces the device's series
+carry, and say why when it cannot. Hover the chart to read it, as in
 Grafana: the time under the pointer, then each series with a value there, largest first, in
 the chart's unit (every Monitoring panel's chart reads out the same way). **CPU and memory trend** is asked the same
 way, per device: each device's CPU (its 5-minute busy) and its memory (the Processor pool's
@@ -365,7 +368,8 @@ PromQL is drawn by the chart (at most 4 expressions, one a line, each its own se
 only of a Prometheus data source through Grafana's query endpoint. A LogQL query is asked of
 the network's Loki over at most 30 days (Loki answers at most 30 days 1 hour at a time),
 through its query endpoints only, waiting at most 1 min 5 s (Loki's default query timeout
-and 5 s): a log
+and 5 s), once the page has drawn ("Asking Loki: your query's answer is drawn here" until it
+answers): a log
 query draws its newest 200 lines; a metric query (`count_over_time`, `rate`, `sum by …`) draws
 its series on the same chart as a metrics answer, the 20 largest, a point every 5 minutes at
 24 h and every hour at 7 or 30 days. Every line and label is masked like every other log line

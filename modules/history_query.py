@@ -357,7 +357,7 @@ def metric_view(key: str, list_name: str, values) -> dict:
 
     q = question(key)
     out = {"key": key, "q": q, "list": list_name, "ranges": METRIC_RANGES, "error": "",
-           "devices": logs_page._devices(list_name), "interfaces": [], "interfaces_why": "",
+           "devices": logs_page._devices(list_name),
            "langs": LANGS, "limits": {"chars": QUERY_MAX, "lines": QUERY_LINES,
                                       "logql_lines": LOGQL_LIMIT, "logql_days": LOGQL_MAX_DAYS}}
     try:
@@ -374,9 +374,11 @@ def metric_view(key: str, list_name: str, values) -> dict:
     out["edited"] = bool(s["q"]) and key != "ask"
     out["expr"] = s["q"] or out.get("refused_text") or out["own_expr"]
     out["asked"] = bool(s["q"]) or key != "ask"
-    if s.get("lang") == "logql" and s["q"]:
-        out["logql"] = logql_answer(list_name, s)
-    client, datasources, err = _grafana(list_name)
+    # C3166: the page asks no source. A LogQL answer and one device's interface names are each
+    # a part the page asks for once it has drawn (`metric_logql`, `metric_names`).
+    out["logql_pending"] = s.get("lang") == "logql" and bool(s["q"])
+    out["names_pending"] = bool(s["d"]) and "names" in q
+    _client, datasources, err = _grafana(list_name)
     st = panels.stores(datasources, list_name) if not err else None
     seconds = METRIC_RANGES[s["range"]][1]
     out["live_days"] = (st.live // 86400) if st else None
@@ -385,21 +387,57 @@ def metric_view(key: str, list_name: str, values) -> dict:
     out["grafana_error"] = err
     if key == "restarts":
         out["record"] = restart_record(list_name, s["d"], seconds)
-    if s["d"] and not err and "names" in q:
-        probe = {"type": "table", "targets": [{"refId": "N", "expr": q["names"].format(d=s["d"]),
-                                               "instant": True}]}
-        try:
-            got = client.query(panels.build_request(
-                probe, {}, {}, 3600, panels.default_datasource(datasources, "prometheus"), st))
-            names = sorted({(sr.get("labels") or {}).get("ifName", "") for sr in
-                            panels.frames_to_series(got.get("body") or {}, {})} - {""}) \
-                if got.get("ok") else []
-            out["interfaces"] = names
-            if not got.get("ok"):
-                out["interfaces_why"] = f"Grafana: {got.get('error')}"
-        except Exception as exc:                      # noqa: BLE001
-            out["interfaces_why"] = f"{type(exc).__name__}: {exc}"
     return out
+
+
+def metric_names(key: str, list_name: str, values) -> dict:
+    """The interface choices for one device (the part the page asks for once it has drawn,
+    C3166): ``{"s", "interfaces", "interfaces_why"}``, the names the question's own series
+    carries for the device, asked of the network's Grafana as one instant query. A read."""
+    from modules import panels
+
+    q = question(key)
+    out = {"s": {"d": "", "i": ""}, "interfaces": [], "interfaces_why": ""}
+    try:
+        s = metric_ask(values, key)
+    except AskRefused as exc:
+        out["interfaces_why"] = str(exc)
+        return out
+    out["s"] = {"d": s["d"], "i": s["i"]}
+    if not (q and s["d"] and "names" in q):
+        out["interfaces_why"] = "choose a device to ask by interface"
+        return out
+    client, datasources, err = _grafana(list_name)
+    if err:
+        out["interfaces_why"] = err
+        return out
+    st = panels.stores(datasources, list_name)
+    probe = {"type": "table", "targets": [{"refId": "N", "expr": q["names"].format(d=s["d"]),
+                                           "instant": True}]}
+    try:
+        got = client.query(panels.build_request(
+            probe, {}, {}, 3600, panels.default_datasource(datasources, "prometheus"), st))
+        out["interfaces"] = sorted({(sr.get("labels") or {}).get("ifName", "") for sr in
+                                    panels.frames_to_series(got.get("body") or {}, {})} - {""}) \
+            if got.get("ok") else []
+        if not got.get("ok"):
+            out["interfaces_why"] = f"Grafana: {got.get('error')}"
+    except Exception as exc:                          # noqa: BLE001
+        out["interfaces_why"] = f"{type(exc).__name__}: {exc}"
+    return out
+
+
+def metric_logql(key: str, list_name: str, values) -> dict:
+    """Your own LogQL query's answer (the part the page asks for once it has drawn, C3166):
+    ``{"lq", "error"}``, `logql_answer` for the query the address carries; a query it cannot
+    take is refused by name, nothing asked. A read."""
+    try:
+        s = metric_ask(values, key)
+    except AskRefused as exc:
+        return {"lq": None, "error": str(exc)}
+    if s.get("lang") != "logql" or not s["q"]:
+        return {"lq": None, "error": "no LogQL query is asked: write one and run it"}
+    return {"lq": logql_answer(list_name, s), "error": ""}
 
 
 def _number(v):
@@ -477,7 +515,10 @@ def logql_answer(list_name: str, s: dict, now: float = None) -> dict:
             rows.append({"ns": int(ns), "text": redact_text(line), "labels": redact_text(labels),
                          "at": _time.strftime("%Y-%m-%d %H:%M:%S", _time.gmtime(int(ns) / 1e9))})
     rows.sort(key=lambda x: x["ns"], reverse=True)
-    out.update(kind="lines", lines=rows[:LOGQL_LIMIT], cut=len(rows) >= LOGQL_LIMIT)
+    # The raw epoch orders the lines and is drawn as each one's received time, never carried.
+    out.update(kind="lines", lines=[{k: v for k, v in r.items() if k != "ns"}
+                                    for r in rows[:LOGQL_LIMIT]],
+               cut=len(rows) >= LOGQL_LIMIT)
     return out
 
 

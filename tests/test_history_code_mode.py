@@ -70,10 +70,25 @@ def loki(monkeypatch):
 
 
 def _code(web, q, rng="24h"):  # noqa: F811
-    r = web.get("/v2/history/query/metric/ask", query_string={"lang": "logql", "q": q,
-                                                                "range": rng})
+    """The answer Code mode draws for *q*: the page (which asks Loki nothing, C3166), then the
+    part its slot asks for once it has drawn, by the address the page drew."""
+    from modules.integrations import loki as L
+    asked = []
+    real = L.LokiIntegration._get
+    L.LokiIntegration._get = lambda self, path, **p: asked.append(path) or real(self, path, **p)
+    try:
+        r = web.get("/v2/history/query/metric/ask", query_string={"list": "Lab",
+                                                                    "lang": "logql", "q": q,
+                                                                    "range": rng})
+    finally:
+        L.LokiIntegration._get = real
     assert r.status_code == 200, r.status_code
-    return r.get_data(as_text=True)
+    assert asked == [], f"the page asked Loki {asked}"
+    slot = re.search(r'<div id="hq-logql-slot" hx-get="([^"]+)"', r.get_data(as_text=True))
+    assert slot, "the page drew no slot for the answer"
+    part = web.get(unescape(slot.group(1)))
+    assert part.status_code == 200, part.status_code
+    return part.get_data(as_text=True)
 
 
 def _with_planted_line():
@@ -230,7 +245,7 @@ def test_a_count_query_is_drawn_in_a_browser(web, loki):  # noqa: F811
     import app as A
 
     loki["answer"] = COUNTS["answer"]
-    url = ("/v2/history/query/metric/ask?lang=logql&range=24h&q="
+    url = ("/v2/history/query/metric/ask?list=Lab&lang=logql&range=24h&q="
            "sum+by+%28device%29+%28count_over_time%28%7Bjob%3D~%22.%2B%22%7D+%5B1h%5D%29%29")
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})

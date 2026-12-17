@@ -26,13 +26,10 @@
       {%- for d in m.devices %}<option value="{{ d }}"{% if d == s.d %} selected{% endif %}>{{ d }}</option>{% endfor %}
     </select></label>
   {%- if m.q.names %}
-  <label><span class="muted small">Interface</span>
-    <select name="i"{% if not s.d %} disabled{% endif %}><option value="">Every interface</option>
-      {%- for i in m.interfaces %}<option value="{{ i }}"{% if i == s.i %} selected{% endif %}>{{ i }}</option>{% endfor %}
-    </select></label>
+  {%- with n={'s': s, 'interfaces': [], 'interfaces_why': ''}, pending=m.names_pending, src=url_for('v2.history_query_metric_names', key=m.key) ~ q({}) %}{% include "v2/_history_metric_names.html" %}{% endwith %}
   {%- endif %}
   <button type="submit" class="btn">Show</button>
-  {%- if not m.q.names %}{% elif not s.d %}<span class="muted small">choose a device to ask by interface</span>{% elif m.interfaces_why %}<span class="muted small">its interfaces could not be listed: {{ m.interfaces_why }}</span>{% endif %}
+  {%- if m.q.names and not s.d %}<span class="muted small">choose a device to ask by interface</span>{% endif %}
 </form>
 {%- endif %}
 <div class="seg" role="group" aria-label="Time range">
@@ -50,32 +47,11 @@
   <p class="muted small">PromQL: up to {{ m.limits.lines }} expressions, one a line, each drawn as series, asked only of a Prometheus data source. LogQL: one query over at most {{ m.limits.logql_days }} days: a log query draws its newest {{ m.limits.logql_lines }} lines, a metric query (count_over_time, rate, sum by …) its series on the chart; read through Loki's query endpoints only, waiting at most a minute and 5 s, masked. Your query is in the address, so Copy the link carries it.</p>
 </form>
 {%- endif %}
-{%- if ask and s.lang == 'logql' and s.q %}{% set lq = m.logql %}
-<section class="card hq-logql" aria-labelledby="hq-logql-h">
-  <h3 id="hq-logql-h">Your LogQL query's {{ 'series' if lq.kind == 'series' else 'lines' }}, {{ clock(lq.window[0], 'date') }} to {{ clock(lq.window[1], 'date') }}</h3>
-  {%- if lq.error %}
-  <p class="notice notice-warn" role="status">{{ icon('warn', 16) }} Couldn't load: {{ lq.error }}</p>
-  {%- elif lq.kind == 'series' and not lq.series_total %}
-  <p class="muted small">No series in this range: Loki answered the metric query with nothing over it.</p>
-  {%- elif lq.kind == 'series' %}
-  <div class="panels">
-  <section class="panel gx-0 gw-24" data-panel-h="9" data-panel-json='{{ lq.payload | tojson }}' aria-label="Your LogQL query's {{ lq.series_total }} series">
-    <div class="panel-head"><h3>Your query, {{ lq.series_total }} series every {{ lq.bounds.step }}</h3></div>
-    <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
-  </section>
-  </div>
-  {%- if lq.payload.note %}<p class="muted small">{{ lq.payload.note }}; narrow the query's labels to see the rest.</p>{% endif %}
-  {%- elif not lq.lines %}
-  <p class="muted small">No line in this range matches the query.</p>
-  {%- else %}
-  <div class="table-wrap"><table class="table lg-lines">
-    <thead><tr><th>Received</th><th>Stream</th><th>Line</th></tr></thead>
-    <tbody>{% for l in lq.lines %}<tr><td class="mono">{{ clock(l.at, 'date-seconds') }}</td><td class="mono small muted">{{ l.labels }}</td><td class="lg-msg" data-verbatim="the device's log line">{{ l.text }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {%- if lq.cut %}<p class="muted small">The newest {{ lq.lines | length }} lines are drawn; there are more: narrow the query or the range.</p>{% endif %}
-  {%- endif %}
-  <p class="lq-bounds"><b>Bounds:</b> {{ lq.bounds.lines }} lines (Mercury) · {{ lq.bounds.days }} days an ask (Mercury) · a metric query's {{ lq.bounds.series }} largest series drawn, a point every {{ lq.bounds.step }}{% if lq.bounds.wait %} · Mercury waits at most {{ lq.bounds.wait }} for Loki (its default query_timeout and 5 s){% endif %} · read through Loki's {{ lq.bounds.reads }} only · lines and labels masked.</p>
-</section>
+{%- if ask and m.logql_pending %}
+{#- C3166: the page asks Loki nothing; the answer is this part's, asked once the page has drawn. #}
+<div id="hq-logql-slot" hx-get="{{ url_for('v2.history_query_metric_logql', key=m.key) }}{{ q({}) }}" hx-trigger="load" hx-swap="innerHTML">
+<p class="muted small" role="status">Asking Loki: your query's answer is drawn here.</p>
+</div>
 {%- elif m.grafana_error %}
 <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ m.grafana_error }}: nothing can be asked yet.</p></div>
 {%- elif m.asked %}

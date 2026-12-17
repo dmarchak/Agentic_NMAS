@@ -1349,6 +1349,41 @@ def history_query_metric(key):
                  ref=ref, f=_history_filters(request), metric=m)
 
 
+@bp.route("/history/query/metric/<key>/names", methods=["GET"])
+def history_query_metric_names(key):
+    """The interface choices for the device chosen: the part a metrics question asks for once
+    its page has drawn (C3166), one instant Grafana query for the names the question's own
+    series carries. A read."""
+    from flask import abort, request
+
+    from modules import history_query
+    from modules.nsot import listref
+    from routes.list_param import named_list
+
+    if history_query.question(key) is None:
+        abort(404)
+    n = history_query.metric_names(key, named_list(request) or listref.active().name,
+                                   request.args)
+    return _strict(render_template("v2/_history_metric_names.html", n=n, pending=False))
+
+
+@bp.route("/history/query/metric/<key>/logql", methods=["GET"])
+def history_query_metric_logql(key):
+    """Your own LogQL query's answer: the part Ask your own asks for once its page has drawn
+    (C3166), Loki asked once over the range, bounded and masked (`logql_answer`). A read."""
+    from flask import abort, request
+
+    from modules import history_query
+    from modules.nsot import listref
+    from routes.list_param import named_list
+
+    if history_query.question(key) is None:
+        abort(404)
+    got = history_query.metric_logql(key, named_list(request) or listref.active().name,
+                                     request.args)
+    return _strict(render_template("v2/_history_metric_logql.html", got=got))
+
+
 @bp.route("/history/query/metric/<key>/data", methods=["GET"])
 def history_query_metric_data(key):
     """The question's series for the chart (the Monitoring panel's payload): the question's

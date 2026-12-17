@@ -58,7 +58,6 @@ NOT_YET_CONVERTED = {
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline_more": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_query_metric": "Grafana; Loki for a logql: slice 3, a lazy part",
     "v2.history_query_metric_data": "Grafana; Loki for a logql: slice 3, browser-driven data",
     "v2.history_ask_metrics": "Prometheus and Loki's limits: slice 3, a catalogue reader",
     "v2.history_ask_metrics_region": "Prometheus and Loki's limits: slice 3, a reader",
@@ -126,7 +125,10 @@ LOGS_CONVERTED = ("device_v2.logs", "device_v2.drift", "v2.history_query_syslog"
 #: ``before`` a time in the default 7-day range, set when the walk runs). Asked directly, so a
 #: call out from any of them is counted as every linked route's is.
 UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/view?d=r3",
-            "/v2/logs/older?d=r3&before={before}")
+            "/v2/logs/older?d=r3&before={before}",
+            # A metrics question with a device chosen (C3166): its page draws the interface
+            # part's slot, which the walk then follows.
+            "/v2/history/query/metric/errors?list=Lab&d=r3")
 #: A part a page asks for once it has drawn (``hx-trigger="load"``), whose question goes to a
 #: source on purpose while the page itself waits on nothing: the design's "Loading older lines"
 #: (C3166). Like `PRESSES`, a kind of route by design, each with its why; never a route still
@@ -138,6 +140,14 @@ LATER_PARTS = {
                             "opens it (toggle once): one instant Prometheus query a "
                             "subscription, the AI's stream_series read (C3720), so whether "
                             "its stream has data is now's; the tab waits on nothing"),
+    # C3166: a metrics question's page (`v2.history_query_metric`) asks no source; its two
+    # parts do, each asked once the page has drawn.
+    "v2.history_query_metric_names": ("a metrics question's interface choices for the device "
+                                      "chosen: one instant Grafana query for the names its "
+                                      "series carries, asked once the page has drawn"),
+    "v2.history_query_metric_logql": ("Ask your own's LogQL answer, the person's query from "
+                                      "the address: one bounded Loki query_range, asked once "
+                                      "the page has drawn"),
 }
 #: Slice 3's first piece (C3166): the header's Drained badge and Devices draw the drained
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).
@@ -154,14 +164,16 @@ LATER_PARTS = {
 #: computes one. A device's Monitored by card (`device_v2.monitored_by`) draws its own row of
 #: it (C3166); tests/test_profile_apply_v2.py (`TestMonitoredBy`) counts the same. The device's
 #: NetBox tab (`device_v2.netbox`) draws the netbox-lag reader's stored record of the device,
-#: its three NetBox reads gone (C3166).
+#: its three NetBox reads gone (C3166). History's metrics question (`v2.history_query_metric`)
+#: asks no source: a LogQL answer and a device's interface names are its two `LATER_PARTS`.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
 HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device_v2.neighbours",
                   "v2.history_remote", "v2.coverage", "v2.coverage_table",
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
-                  "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox")
+                  "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
+                  "v2.history_query_metric")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

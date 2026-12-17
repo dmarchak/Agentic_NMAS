@@ -664,8 +664,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_history_ask_metrics.html s['if']": _METRICS_ASK,
     "v2/_history_ask_metrics.html s[…]": _METRICS_ASK,
     "v2/_history_body.html b.baselines": "History's baselines: the lab's repository holds no baseline tag",
-    "v2/_history_metric.html lq.lines": _LOKI,
-    "v2/_history_metric.html m.interfaces": "a metrics question's interface choices: no Prometheus answers the walk with the device's interfaces",
     "v2/_history_metric.html rec.rows": "a metrics question's restart record: no restart is recorded on the walk's store",
     "v2/_history_remote.html v.failed": _REMOTE + " (and no Verify is run)",
     "v2/_history_views.html views.views": "History › Saved by your team: no view is saved on the walk's store",
@@ -896,7 +894,10 @@ EMPTY_IN_FIXTURE = {
 #: Restore's and Rotate's own `for g in c.gates` loops are gone, measured.
 #: 317 with the logs-tail window held by a provider (C4452 step 10c, the fork): the tail's
 #: devices, severities and lines drew, measured.
-EMPTY_IN_FIXTURE_CEILING = 316
+#: -2 2026-12-17: C3166, a metrics question's LogQL lines and interface choices are parts its
+#: page asks for once it has drawn, each drawn full by a provider (Loki's and Grafana's real
+#: captures standing in), measured.
+EMPTY_IN_FIXTURE_CEILING = 314
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

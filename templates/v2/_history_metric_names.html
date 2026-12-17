@@ -1,0 +1,13 @@
+{#- A metrics question's interface choices for the device chosen (C3166): the page draws this
+    at once with the chosen interface kept and "listing its interfaces…", and asks
+    `history_query_metric_names` for it once it has drawn, so the page waits on no Grafana
+    read; that part draws the names the question's own series carries for the device, or why
+    they could not be listed. -#}
+<span id="hq-if" class="hq-if"{% if pending %} hx-get="{{ src }}" hx-trigger="load" hx-swap="outerHTML"{% endif %}>
+  <label><span class="muted small">Interface</span>
+    <select name="i"{% if not n.s.d %} disabled{% endif %}><option value="">Every interface</option>
+      {%- for i in n.interfaces %}<option value="{{ i }}"{% if i == n.s.i %} selected{% endif %}>{{ i }}</option>{% endfor %}
+      {%- if pending and n.s.i %}<option value="{{ n.s.i }}" selected>{{ n.s.i }}</option>{% endif %}
+    </select></label>
+  {%- if pending %} <span class="muted small" role="status">listing its interfaces…</span>{% elif n.interfaces_why %} <span class="muted small">its interfaces could not be listed: {{ n.interfaces_why }}</span>{% endif %}
+</span>

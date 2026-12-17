@@ -3016,6 +3016,57 @@ def _coverage_held(client, _lab, _mp):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _metric_names(client, _lab, _mp):
+    """A metrics question's two parts (C3166), each asked once its page has drawn: the
+    interface choices, Grafana standing in with a real capture (`throughput.json`, whose
+    series carry `ifName`), so the select lists the names; and Ask your own's LogQL answer.
+    The patch undone after."""
+    import json
+
+    import pytest
+
+    from modules import device_page
+    from modules.nsot import listref
+
+    with open(os.path.join(ROOT, "tests", "fixtures", "grafana", "dsquery", "throughput.json"),
+              encoding="utf-8") as fh:
+        answer = json.load(fh)["answer"]
+
+    class _Grafana:
+        def query(self, body, timeout=20.0):
+            return {"ok": True, "body": answer}
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(device_page, "_cached", lambda name, list_name=None: (
+            {"datasources": [{"uid": "prom", "type": "prometheus", "name": "Prometheus",
+                              "isDefault": True}]}, "2026-10-11T09:00:00Z", ""))
+        mp.setattr(device_page, "grafana_client", lambda list_name: _Grafana())
+        got = client.get(f"/v2/history/query/metric/errors/names?list={listref.active().name}"
+                         "&d=r3", headers={"Accept": "text/html"})
+        assert got.status_code == 200 and '<option value="Gi4"' in got.get_data(as_text=True)
+        # Ask your own's LogQL answer, the part its slot asks for, Loki answering with a real
+        # capture of lines (`lines_r4.json`), so its table is drawn.
+        from modules.integrations import loki as L
+        with open(os.path.join(ROOT, "tests", "fixtures", "loki", "lines_r4.json"),
+                  encoding="utf-8") as fh:
+            lines = json.load(fh)["answer"]
+
+        class _Resp:
+            def json(self):
+                return lines
+
+        mp.setattr(L.LokiIntegration, "is_configured", lambda self: True)
+        mp.setattr(L.LokiIntegration, "_get",
+                   lambda self, path, **p: {"ok": True, "response": _Resp()})
+        got = client.get("/v2/history/query/metric/ask/logql", query_string={
+            "list": listref.active().name, "lang": "logql", "q": '{host="r4"} |= "LINK"',
+            "range": "7d"}, headers={"Accept": "text/html"})
+        assert got.status_code == 200 and 'class="table lg-lines"' in got.get_data(as_text=True)
+    finally:
+        mp.undo()
+
+
 #: Two real commits asking for the same checked host step, `[updater]`, newest first, each
 #: trailer cut to its first sentence: what the panel's checked-done row draws (C2246).
 UPDATER_STEPS = (
@@ -6603,4 +6654,4 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    # syslog heartbeat, so a draft on it is refused before the patch.
                    _intent_words,
                    # After _intent_words, on the r3 it leaves (its syslog heartbeat committed).
-                   _intent_normalise]
+                   _intent_normalise, _metric_names]

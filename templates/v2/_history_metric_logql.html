@@ -1,0 +1,35 @@
+{%- from "v2/_macros.html" import icon, clock -%}
+{#- Your own LogQL query's answer (Ask your own, board B's layout): the part the page asks for
+    once it has drawn (`history_query_metric_logql`, C3166), so the page waits on no Loki read.
+    A log query draws its newest lines as board C's table, a metric query its series on the
+    Monitoring chart (a `data-panel-json` payload, drawn once the part has settled). -#}
+{%- set lq = got.lq %}
+{%- if got.error %}
+<p class="notice notice-warn" role="status">{{ icon('warn', 16) }} Couldn't load: {{ got.error }}</p>
+{%- else %}
+<section class="card hq-logql" aria-labelledby="hq-logql-h">
+  <h3 id="hq-logql-h">Your LogQL query's {{ 'series' if lq.kind == 'series' else 'lines' }}, {{ clock(lq.window[0], 'date') }} to {{ clock(lq.window[1], 'date') }}</h3>
+  {%- if lq.error %}
+  <p class="notice notice-warn" role="status">{{ icon('warn', 16) }} Couldn't load: {{ lq.error }}</p>
+  {%- elif lq.kind == 'series' and not lq.series_total %}
+  <p class="muted small">No series in this range: Loki answered the metric query with nothing over it.</p>
+  {%- elif lq.kind == 'series' %}
+  <div class="panels">
+  <section class="panel gx-0 gw-24" data-panel-h="9" data-panel-json='{{ lq.payload | tojson }}' aria-label="Your LogQL query's {{ lq.series_total }} series">
+    <div class="panel-head"><h3>Your query, {{ lq.series_total }} series every {{ lq.bounds.step }}</h3></div>
+    <div class="panel-body"><p class="panel-wait">Drawing…</p></div>
+  </section>
+  </div>
+  {%- if lq.payload.note %}<p class="muted small">{{ lq.payload.note }}; narrow the query's labels to see the rest.</p>{% endif %}
+  {%- elif not lq.lines %}
+  <p class="muted small">No line in this range matches the query.</p>
+  {%- else %}
+  <div class="table-wrap"><table class="table lg-lines">
+    <thead><tr><th>Received</th><th>Stream</th><th>Line</th></tr></thead>
+    <tbody>{% for l in lq.lines %}<tr><td class="mono">{{ clock(l.at, 'date-seconds') }}</td><td class="mono small muted">{{ l.labels }}</td><td class="lg-msg" data-verbatim="the device's log line">{{ l.text }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {%- if lq.cut %}<p class="muted small">The newest {{ lq.lines | length }} lines are drawn; there are more: narrow the query or the range.</p>{% endif %}
+  {%- endif %}
+  <p class="lq-bounds"><b>Bounds:</b> {{ lq.bounds.lines }} lines (Mercury) · {{ lq.bounds.days }} days an ask (Mercury) · a metric query's {{ lq.bounds.series }} largest series drawn, a point every {{ lq.bounds.step }}{% if lq.bounds.wait %} · Mercury waits at most {{ lq.bounds.wait }} for Loki (its default query_timeout and 5 s){% endif %} · read through Loki's {{ lq.bounds.reads }} only · lines and labels masked.</p>
+</section>
+{%- endif %}

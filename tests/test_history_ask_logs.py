@@ -563,7 +563,11 @@ class TestThePage:
         href = re.search(r'<a href="(/v2/history/query/metric/ask\?[^"]+)">Edit as code</a>',
                          html).group(1)
         assert "lang=logql" in href and "count_over_time" in href
-        code = unescape(web.get(href).get_data(as_text=True))
+        page = unescape(web.get(href).get_data(as_text=True))
+        # C3166: Code mode's page asks Loki nothing; its answer is the part its slot asks for.
+        slot = re.search(r'<div id="hq-logql-slot" hx-get="([^"]+)"', page)
+        assert slot, "Code mode drew no slot for its answer"
+        code = unescape(web.get(slot.group(1)).get_data(as_text=True))
         assert "data-panel-json" in code, "Code mode drew no chart for the count query"
         assert "Couldn't load" not in code and "not lines" not in code
         asked = [p for path, p in web.asked if path.endswith("query_range") and p.get("step")]

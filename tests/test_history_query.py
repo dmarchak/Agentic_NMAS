@@ -3,6 +3,7 @@ says what the history holds from the settings and the logs reader, never a guess
 six ready-made questions are the board's, in its order, and only a built one is a link."""
 
 import re
+from html import unescape
 
 import pytest
 
@@ -11,6 +12,17 @@ from tests.test_logs_v2 import web  # noqa: F401 (the Logs tests' app, with the 
 
 def _tab(web):  # noqa: F811
     return web.get("/v2/history?tab=query").get_data(as_text=True)
+
+
+def _logql_part(web, asked, args):  # noqa: F811
+    """Ask your own's LogQL answer as a person sees it: the page, which asks Loki nothing
+    (C3166) and draws a slot, then the part that slot asks for, by the address it drew."""
+    page = web.get("/v2/history/query/metric/ask", query_string=dict(args, list="Lab")) \
+        .get_data(as_text=True)
+    assert asked == [], f"the page asked Loki {asked}"
+    slot = re.search(r'<div id="hq-logql-slot" hx-get="([^"]+)"', page)
+    assert slot, "the page drew no slot for the answer"
+    return web.get(unescape(slot.group(1))).get_data(as_text=True)
 
 
 def test_the_tab_sits_between_timeline_and_baselines(web):  # noqa: F811
@@ -170,6 +182,41 @@ class TestTheMetricQuestion:
 
     def test_an_unknown_question_is_not_found(self, web):  # noqa: F811
         assert web.get("/v2/history/query/metric/nope").status_code == 404
+        assert web.get("/v2/history/query/metric/nope/names?d=s3").status_code == 404
+        assert web.get("/v2/history/query/metric/nope/logql").status_code == 404
+
+    def test_the_page_asks_grafana_nothing_and_its_part_lists_the_interfaces(self, web,  # noqa: F811
+                                                                            grafana):
+        """C3166: with a device chosen, the page draws the interface select at once (the chosen
+        one kept, "listing its interfaces…") and asks Grafana nothing; the part its slot asks
+        for asks Grafana once, for the names the question's own series carries."""
+        html = web.get("/v2/history/query/metric/errors?list=Lab&d=s3&i=Gi4&range=7d").get_data(
+            as_text=True)
+        assert grafana.asked == [], "the page asked Grafana"
+        slot = re.search(r'<span id="hq-if" class="hq-if" hx-get="([^"]+)"', html)
+        assert slot and "listing its interfaces…" in html
+        assert '<option value="Gi4" selected>Gi4</option>' in html, "the chosen one is kept"
+        part = web.get(unescape(slot.group(1))).get_data(as_text=True)
+        assert [q["expr"] for q in grafana.asked[0]["queries"]] == \
+            ['count by (ifName) (ifInDiscards{device="s3"})'] and len(grafana.asked) == 1
+        names = re.findall(r'<option value="([^"]+)"', part)
+        assert {"Gi2", "Gi3", "Gi4", "Lo0"} <= set(names), names
+        assert '<option value="Gi4" selected>' in part and "hx-get" not in part
+        assert "listing its interfaces" not in part
+
+    def test_the_interface_part_says_why_when_grafana_is_not_read(self, web,  # noqa: F811
+                                                                 monkeypatch):
+        from modules import device_page
+        asked = []
+        monkeypatch.setattr(device_page, "_cached", lambda name, list_name=None: (
+            None, None, "the reader has not run"))
+        monkeypatch.setattr(device_page, "grafana_client", lambda list_name: asked.append(
+            list_name))
+        part = web.get("/v2/history/query/metric/errors/names?list=Lab&d=s3").get_data(
+            as_text=True)
+        assert asked == [], "Grafana was asked with its data sources unread"
+        assert ("its interfaces could not be listed: Grafana's data sources are not read yet: "
+                "the reader has not run") in unescape(part)
 
 
 def test_ask_your_own_fits_half_a_screen_in_a_browser(web):  # noqa: F811
@@ -456,8 +503,8 @@ class TestYourOwnQuery:
         monkeypatch.setattr(L.LokiIntegration, "is_configured", lambda self: True)
         monkeypatch.setattr(L.LokiIntegration, "_get", lambda self, path, **p: (
             asked.append(p) or {"ok": True, "response": _Resp()}))
-        html = web.get("/v2/history/query/metric/ask", query_string={
-            "lang": "logql", "q": '{host="r4"} |= "LINK"', "range": "7d"}).get_data(as_text=True)
+        html = _logql_part(web, asked, {"lang": "logql", "q": '{host="r4"} |= "LINK"',
+                                        "range": "7d"})
         assert asked and asked[0]["query"] == '{host="r4"} |= "LINK"'
         assert asked[0]["limit"] == 200 and asked[0]["direction"] == "backward"
         assert int(asked[0]["end"]) - int(asked[0]["start"]) == 7 * 86400 * 10 ** 9
@@ -476,12 +523,28 @@ class TestYourOwnQuery:
             def json(self):
                 return {"status": "success", "data": {"resultType": "matrix", "result": []}}
 
+        asked = []
         monkeypatch.setattr(L.LokiIntegration, "is_configured", lambda self: True)
-        monkeypatch.setattr(L.LokiIntegration, "_get",
-                            lambda self, path, **p: {"ok": True, "response": _Resp()})
-        html = web.get("/v2/history/query/metric/ask", query_string={
-            "lang": "logql", "q": 'rate({host="r4"}[5m])'}).get_data(as_text=True)
+        monkeypatch.setattr(L.LokiIntegration, "_get", lambda self, path, **p: (
+            asked.append(p) or {"ok": True, "response": _Resp()}))
+        html = _logql_part(web, asked, {"lang": "logql", "q": 'rate({host="r4"}[5m])'})
         assert "No series in this range" in html and "data-panel-json" not in html
+
+    def test_the_page_asks_loki_nothing_and_the_part_draws_a_refusal_in_place(self, web,  # noqa: F811
+                                                                             monkeypatch):
+        """C3166: the page draws a slot and asks no source; the part, asked with a query it
+        cannot take, says why in place and asks Loki nothing."""
+        from modules.integrations import loki as L
+        asked = []
+        monkeypatch.setattr(L.LokiIntegration, "is_configured", lambda self: True)
+        monkeypatch.setattr(L.LokiIntegration, "_get", lambda self, path, **p: asked.append(p))
+        html = web.get("/v2/history/query/metric/ask/logql", query_string={
+            "list": "Lab", "lang": "logql", "q": '{a="b"}', "range": "180d"}).get_data(
+            as_text=True)
+        text = re.sub(r"<[^>]+>", "", unescape(html)).strip()
+        assert text.startswith("Couldn't load: ") and "a LogQL query spans at most 30 days" \
+            in text and "this range is 180 days" in text, text
+        assert asked == []
 
     def test_logql_past_thirty_days_is_refused_naming_both(self):
         from modules import history_query as H

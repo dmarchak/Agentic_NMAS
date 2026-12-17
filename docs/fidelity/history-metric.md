@@ -55,3 +55,13 @@ bounds said), then PromQL drawn by the same chart, or a LogQL line query drawn a
 lines table (received time, the stream's labels, the line, masked; the newest 200 over at most
 30 days). Nothing is asked until a query is written. **deviation** (log: Ask your own in board
 B's layout).
+
+## The page draws at once; its two Grafana and Loki reads are parts (2026-12-17, C3166)
+
+The page asks no source on its load. With a device chosen, the interface select is drawn at
+once with the chosen interface kept and "listing its interfaces…" beside it, and its choices
+arrive from a part the page asks for once it has drawn (one instant Grafana query); a list it
+cannot read says why beside the select, where it said it after Show before. Ask your own's
+LogQL answer is drawn in place of "Asking Loki: your query's answer is drawn here" by the part
+its slot asks for (one bounded Loki query_range); the answer's card is as compared above. Not
+shot again: the regions are the same, filled a moment after the page.
