@@ -367,7 +367,9 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            # The UX fork's step 10a: Monitoring › Overview's charts.
                            "modules.readers.fleet_charts",
                            # 12b: Activity's bars, the timeline's last 14 days by hour.
-                           "modules.readers.activity_days")
+                           "modules.readers.activity_days",
+                           # C3166: NetBox's cables, for the model Diagnose…'s pages draw.
+                           "modules.readers.netbox_cables")
 
 #: Readers switched OFF, each with why: not imported, never started, no job-health row, no
 #: Needs attention source. Removed with their system (the operator decides when).
@@ -674,6 +676,10 @@ CHANGE_ONLY = {
     "coverage-fleet": ("it reads every 60 s and Coverage's table redraws on its announcement; "
                        "a grid standing still redraws nothing a person reads (its 300 s "
                        "keepalive proves it alive; the table names when it was read)"),
+    "netbox-cables": ("it reads every 300 s and announces `netbox`, which redraws every panel "
+                      "showing NetBox's objects; Diagnose…'s card draws the model the cables "
+                      "join when it is opened, never the read's time: cables standing still "
+                      "redraw nothing (its 900 s keepalive proves it alive; C3166)"),
 }
 
 

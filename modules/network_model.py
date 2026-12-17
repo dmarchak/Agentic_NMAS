@@ -328,6 +328,48 @@ def netbox_cables(network: str, refresh_s: float = None, read=None) -> dict:
     return doc
 
 
+def held_cables(network: str) -> dict:
+    """*network*'s cables as the netbox-cables reader last stored them
+    (modules/readers/netbox_cables.py), never read from NetBox here (C3166: a page load asks
+    no source). `no_cables` for a network not on NetBox, as `netbox_cables`. A newest read
+    that failed keeps the last good cables, its error said in ``refresh_error``; nothing held
+    yet (the reader has not read this network, its store unreadable) is "could not read" with
+    why, its digest ``reading``, so the model drawn is intent's links alone and says so."""
+    from modules import reader_job
+    from modules.inventory import source_config
+    from modules.nsot import listref
+    from modules.readers import netbox_cables as reader
+
+    try:
+        cfg = source_config.load(network)
+    except Exception as exc:                            # noqa: BLE001 (said, never raised)
+        return dict(no_cables(network), state="could not read", digest="unreadable",
+                    why=f"{network}'s inventory source could not be read ({exc})")
+    if cfg.get("source") != source_config.SOURCE_NETBOX:
+        return no_cables(network)
+    got = reader_job.read_cached(reader.NAME)
+    stored = got.get("doc") or {}
+    value = (stored.get("last_good") or {}).get("value") or {}
+    attempt = stored.get("last_attempt") or {}
+    # Every network failing fails the read, and its last good value is kept whole (rule 3).
+    failed = (f"the netbox-cables reader's newest read failed: "
+              f"{attempt.get('error') or 'no reason given'}" if attempt.get("ok") is False
+              else "")
+    try:
+        entry = listref.keyed(value.get("networks") or {}, network) or {}
+    except listref.UnknownList as exc:
+        return dict(no_cables(network), state="could not read", digest="unreadable",
+                    why=str(exc))
+    doc = entry.get("doc")
+    if not isinstance(doc, dict):
+        why = (got.get("why") if got.get("state") == "unreadable" else "") or (
+            entry.get("error") or failed or f"the netbox-cables reader has not read "
+                                            f"{network}'s cables yet")
+        return dict(no_cables(network), state="could not read", digest="reading", why=why,
+                    source="NetBox's cables, as the netbox-cables reader holds them")
+    return dict(doc, refresh_error=entry.get("error") or failed)
+
+
 def _cable_links(network: str, cables: dict, nodes: dict, links: dict) -> dict:
     """Join *cables* (`netbox_cables`' answer) to the model's *links*, in place: a cable between
     two interfaces of devices the model knows (by NetBox id) joins each intent link both
@@ -744,12 +786,15 @@ def controller_coverage(obs: dict, now: float = None) -> dict:
 
 # ----------------------------------------------------------------------------- the cache
 
-def model_for(network: str) -> tuple:
+def model_for(network: str, held: bool = False) -> tuple:
     """``(model, error)``: *network*'s model, from this process's memory while its version
     holds, else built and kept. *network* is its display name or its id (C1903: one model,
     kept under the network's one id, `listref.network_id`, whichever spelling asks); a name no
     network answers to is the error, naming it, never an empty model (and the resolver is
-    asked before `listref.resolve`, which would make the folder it was asked about)."""
+    asked before `listref.resolve`, which would make the folder it was asked about). *held*:
+    NetBox's cables as the netbox-cables reader holds them (`held_cables`), for a page load,
+    which asks no source (C3166); without it, `netbox_cables`, which reads NetBox once its
+    interval has passed (the heal pipeline and a press read live)."""
     from modules.device import load_saved_devices
     from modules.neighbours import committed_intents
     from modules.nsot import leased_address, listref
@@ -765,7 +810,7 @@ def model_for(network: str) -> tuple:
         return None, f"{network}'s inventory could not be read ({type(exc).__name__}: {exc})"
     # NetBox's cables (C1863): read at most once per the network's inventory refresh interval,
     # kept in memory between; their digest is part of the version, so a recabling rebuilds.
-    cables = netbox_cables(ref.name)
+    cables = held_cables(ref.name) if held else netbox_cables(ref.name)
     ver, err = version_of(ref.repo_dir, inventory, cables)
     if ver is None:
         return None, err

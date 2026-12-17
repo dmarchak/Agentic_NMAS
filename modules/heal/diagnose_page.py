@@ -185,7 +185,9 @@ def card(network: str, host: str, back: str, args) -> dict:
          "without": [], "plan": None, "error": "", "ipv4_only": IPV4_ONLY, "hint": "",
          "busy": []}
     try:
-        model, intents = D._sources(network)
+        # NetBox's cables as the netbox-cables reader holds them (C3166: a page load asks no
+        # source); the press makes the plan again live and compares (`start`).
+        model, intents = D._sources(network, held=True)
     except D.Refused as exc:
         c["error"] = str(exc)
         return c
@@ -426,18 +428,24 @@ def unreachable(network: str, host: str) -> dict:
     """Where Diagnose… for *host* unreachable opens: ``{"host", "args", "words"}``, the first
     of its neighbours by intent with "can't reach" chosen and *host*'s intended loopback its
     target (none chosen when intent gives it none), or *host*'s own dialog and why when no
-    neighbour or no intent is known. Reads intent and the model only."""
+    neighbour or no intent is known. Reads intent and the model only, the model's NetBox
+    cables as the netbox-cables reader holds them (C3166: a page load asks no source)."""
     from modules.heal import diagnose as D
     from modules.heal import diagnose_reach as R
     from modules.neighbours import _all_lines
     try:
-        model, intents = D._sources(network)
+        model, intents = D._sources(network, held=True)
     except D.Refused as exc:
         return {"host": host, "args": {}, "words": str(exc)}
     near = nearest(model, host)
     if not near:
+        # A neighbour only NetBox's cables give is not known while they are unread: said, so
+        # "no neighbour" is never drawn as the answer when the cables were not asked.
+        cab = model.get("netbox_cables") or {}
+        unread = (f", and NetBox's cables are not read ({cab.get('why') or 'no reason given'})"
+                  if cab.get("state") == "could not read" else "")
         return {"host": host, "args": {},
-                "words": f"intent cables {host} to no other device to diagnose from"}
+                "words": f"intent cables {host} to no other device to diagnose from{unread}"}
     _name, address = R._loopback(_all_lines(intents or {}).get(host) or {})
     return {"host": near[0], "args": {"runbook": "cant_reach", "to": address or ""},
             "words": f"from {near[0]}, the first of {host}'s {len(near)} neighbour(s) by intent"}

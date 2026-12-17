@@ -747,12 +747,14 @@ def _finish(network: str, runbook: str, target: dict, ends: list, outside: str =
                 c["round"] == 1 for cmds in reads.values() for c in cmds) else 0)}
 
 
-def _sources(network: str, model=None, intents=None) -> tuple:
+def _sources(network: str, model=None, intents=None, held: bool = False) -> tuple:
+    """*network*'s model and committed intent. *held*: the model's NetBox cables as the
+    netbox-cables reader holds them (a page's card, C3166); a run and a press read them live."""
     from modules import network_model
     from modules.neighbours import committed_intents
     from modules.nsot import listref
     if model is None:
-        model, why = network_model.model_for(network)
+        model, why = network_model.model_for(network, held=held)
         if model is None:
             raise Refused(f"{network}'s network model could not be built: {why}")
     if intents is None:

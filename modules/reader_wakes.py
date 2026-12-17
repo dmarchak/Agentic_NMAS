@@ -100,6 +100,10 @@ WOKEN_BY = {
     # (`netbox`), a deploy or a save commits a golden (`goldens`), a device joins or leaves
     # (`inventory`), NetBox and the excluded VRFs by settings.
     "netbox-lag": ("netbox", "goldens", "inventory", "settings"),
+    # C3166: NetBox's cables for each network on NetBox: an import or an adoption writes
+    # NetBox (`netbox`, a cable among what it may add), a network's source moves with the
+    # inventory, NetBox's address and token by settings.
+    "netbox-cables": ("netbox", "inventory", "settings"),
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

@@ -1820,7 +1820,8 @@ def _diagnose(client, _lab, _mp):
     model, intents = T.fleet()
     mp = pytest.MonkeyPatch()
     try:
-        mp.setattr(D, "_sources", lambda network, model_=None, intents_=None: (model, intents))
+        mp.setattr(D, "_sources", lambda network, model_=None, intents_=None, held=False:
+                   (model, intents))
         mp.setattr(D, "run", lambda network, runbook, target, actor: dict(FAKE))
         body = client.get("/v2/device/r3/diagnose?back=overview").get_data(as_text=True)
         fp = re.search(r'name="fingerprint" value="([0-9a-f]{16})"', body)

@@ -51,7 +51,6 @@ NOT_YET_CONVERTED = {
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.rekey": "the device over SSH (its host key): slice 3, a job",
-    "device_v2.diagnose_unreachable": "NetBox's cables: slice 3, a cables reader",
     "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
     "v2.heartbeat": "Loki and Prometheus per device: slice 3, a job or arrivals",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
@@ -127,7 +126,10 @@ UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/vi
             "/v2/logs/older?d=r3&before={before}",
             # A metrics question with a device chosen (C3166): its page draws the interface
             # part's slot, which the walk then follows.
-            "/v2/history/query/metric/errors?list=Lab&d=r3")
+            "/v2/history/query/metric/errors?list=Lab&d=r3",
+            # Diagnose… for a device Mercury cannot reach (C3166): an alert's card and a
+            # can't-fix row link it; no page of this walk draws one.
+            "/v2/device/r3/diagnose/unreachable?list=Lab")
 #: A part a page asks for once it has drawn (``hx-trigger="load"``), whose question goes to a
 #: source on purpose while the page itself waits on nothing: the design's "Loading older lines"
 #: (C3166). Like `PRESSES`, a kind of route by design, each with its why; never a route still
@@ -165,8 +167,11 @@ LATER_PARTS = {
 #: NetBox tab (`device_v2.netbox`) draws the netbox-lag reader's stored record of the device,
 #: its three NetBox reads gone (C3166). History's metrics question (`v2.history_query_metric`)
 #: asks no source: a LogQL answer and a device's interface names are its two `LATER_PARTS`.
-#: Diagnose's card (`device_v2.diagnose_card`) reads intent only and asked nothing when it was
-#: measured on this walk (2026-12-17); its "NetBox's cables" reason here was stale (C3166).
+#: Diagnose's card (`device_v2.diagnose_card`) and Diagnose… for a device Mercury cannot reach
+#: (`device_v2.diagnose_unreachable`) draw the network model with NetBox's cables as the
+#: netbox-cables reader holds them (C3166, C4557). This walk's networks are local, which hold
+#: no cables, so it cannot see a cables read: tests/test_netbox_cables_reader.py holds both
+#: routes asking NetBox nothing on a network that is on NetBox.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
@@ -174,7 +179,8 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
                   "v2.history_remote", "v2.coverage", "v2.coverage_table",
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
                   "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
-                  "v2.history_query_metric", "device_v2.diagnose_card")
+                  "v2.history_query_metric", "device_v2.diagnose_card",
+                  "device_v2.diagnose_unreachable")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

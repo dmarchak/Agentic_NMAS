@@ -31,7 +31,7 @@ def sources(monkeypatch):
     """The plan's intent and model are the fleet's, whichever network asks."""
     from modules.heal import diagnose as D
     model, intents = T.fleet()
-    monkeypatch.setattr(D, "_sources", lambda network, model_=None, intents_=None:
+    monkeypatch.setattr(D, "_sources", lambda network, model_=None, intents_=None, held=False:
                         (model, intents))
     return model, intents
 
