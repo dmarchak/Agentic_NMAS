@@ -99,24 +99,30 @@ def recommended(c: dict) -> list:
 
 def sections(ref) -> dict:
     """The committed profile's rows for the page: ``{"list", "ok", "error", "committed",
-    "commit", "committed_at", "rows", "not_rendered"}``. Writes nothing."""
+    "commit", "committed_at", "rows", "not_rendered", "held"}``, the counts from the grid the
+    coverage-fleet reader holds (``held``: its read's time, why its newest read failed, and
+    ``reading`` before its first read). Writes nothing, reads no device's saved config."""
     from modules import list_settings, monitoring_coverage
     from modules.nsot import profile as _p, profile_propose as pp
     from modules.preview_confirm import PROFILE_SECTION_WORDS
 
     out = {"list": ref.name, "ok": True, "error": "", "committed": False, "rows": [],
            "not_rendered": 0, "inherited_from": ""}
-    try:
-        got = _p.read_for(ref.name, ref.repo_dir)        # inherited where none (K11)
-    except Exception as exc:                            # noqa: BLE001
-        return dict(out, ok=False, error=f"{type(exc).__name__}: {exc}")
-    doc = got["doc"]
+    # The profile and its commit as Coverage names them, read now (two repository reads,
+    # inherited where none, K11).
+    got, doc, prof = monitoring_coverage.profile_facts(ref)
+    if prof["error"]:
+        return dict(out, ok=False, error=prof["error"])
     if doc and got["from"] != ref.name:
         out["inherited_from"] = got["from"]
-    c = monitoring_coverage.fleet(ref, recommended=True)
-    prof = c.get("profile") or {}
+    # The counts are Coverage's own grid as its reader holds it, never computed on this
+    # request (C4554: it reads every device's saved config). Before the reader's first read of
+    # the network the page says they are being read, never "no device it applies to".
+    c = monitoring_coverage.held(ref.name, recommended=True)
+    out["held"] = c["held"]
     out.update(committed=bool(doc), commit=prof.get("commit", ""),
-               committed_at=prof.get("committed_at", ""), recommended=recommended(c))
+               committed_at=prof.get("committed_at", ""),
+               recommended=[] if c["held"]["reading"] else recommended(c))
 
     def get(key, default=None):
         return list_settings.value(ref.name, key, default)

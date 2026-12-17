@@ -446,43 +446,15 @@ def _reporting(key, host, report, heartbeat_configured) -> dict:
     return {"state": "ok", "words": "configured", "reporting": got}
 
 
-def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
-          recommended=False) -> dict:
-    """Monitoring > Coverage for one list: every device, each integration it is
-    CONFIGURED for from its committed golden, and what the list's monitoring
-    profile would supply where it is not (the operator's design, 14.3).
-
-    A cell's state is decided HERE, never in the browser: ``ok`` (configured),
-    ``gap`` (expected and missing, and the profile supplies it), ``gap_open``
-    (expected and missing, and the profile does not supply it, saying why),
-    ``excluded`` (the device's intent excludes it, with the reason),
-    ``unused`` (missing, and the network does not use it), ``unknown`` (the
-    golden could not be read: never "not configured"). A device is offered for
-    "Apply monitoring profile" when the profile applies to it; it starts ticked
-    when the profile supplies one of its gaps; one that cannot be offered says
-    why beside its box."""
-    from modules import prometheus_targets as P
-    from modules.nsot import hostvars
+def profile_facts(ref) -> tuple:
+    """The network's monitoring profile as Coverage and Monitoring › Profile name it: ``(got,
+    doc, prof)``, *got* `profile.read_for`'s answer (inherited, K11), *doc* the profile, and
+    *prof* ``{"committed", "error", "sections", "inherited_from"}`` with, once committed, its
+    ``commit``, ``committed_at`` and each section's ``sources``. Two reads of the repository,
+    never a device's saved config."""
     from modules.nsot import profile as _p
     from modules.nsot import repo as R
-    from modules.nsot.platform import platform_for_device
-    from modules.readers import platform_facts
 
-    if get is None:
-        from modules import list_settings
-
-        def get(key, default=None):        # the list this grid is for (P.8 step 4b)
-            return list_settings.value(ref.name, key, default)
-    golden = golden or P.read_golden
-    want = _expected_columns(get)
-    if report is None:
-        # ONE stored read for the whole grid (enterprise scale), never a query per device.
-        from modules.device_page import _cached
-        from modules.readers.coverage_reporting import NAME
-        report = _cached(NAME, ref.name)   # this network's Prometheus and Loki (P.8 step 5)
-    if devices is None:
-        from modules.device import load_saved_devices
-        devices = [(ref, d) for d in load_saved_devices(ref.csv_path)]
     try:
         got = _p.read_for(ref.name, ref.repo_dir)                     # inherited (K11)
         doc = got["doc"]
@@ -501,6 +473,46 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
         prof.update(commit=sha, committed_at=at,
                     sources={k: ((doc["sections"].get(k) or {}).get("source") or "")
                              for k in prof["sections"]})
+    return got, doc, prof
+
+
+def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
+          recommended=False) -> dict:
+    """Monitoring > Coverage for one list: every device, each integration it is
+    CONFIGURED for from its committed golden, and what the list's monitoring
+    profile would supply where it is not (the operator's design, 14.3).
+
+    A cell's state is decided HERE, never in the browser: ``ok`` (configured),
+    ``gap`` (expected and missing, and the profile supplies it), ``gap_open``
+    (expected and missing, and the profile does not supply it, saying why),
+    ``excluded`` (the device's intent excludes it, with the reason),
+    ``unused`` (missing, and the network does not use it), ``unknown`` (the
+    golden could not be read: never "not configured"). A device is offered for
+    "Apply monitoring profile" when the profile applies to it; it starts ticked
+    when the profile supplies one of its gaps; one that cannot be offered says
+    why beside its box."""
+    from modules import prometheus_targets as P
+    from modules.nsot import hostvars
+    from modules.nsot import profile as _p
+    from modules.nsot.platform import platform_for_device
+    from modules.readers import platform_facts
+
+    if get is None:
+        from modules import list_settings
+
+        def get(key, default=None):        # the list this grid is for (P.8 step 4b)
+            return list_settings.value(ref.name, key, default)
+    golden = golden or P.read_golden
+    want = _expected_columns(get)
+    if report is None:
+        # ONE stored read for the whole grid (enterprise scale), never a query per device.
+        from modules.device_page import _cached
+        from modules.readers.coverage_reporting import NAME
+        report = _cached(NAME, ref.name)   # this network's Prometheus and Loki (P.8 step 5)
+    if devices is None:
+        from modules.device import load_saved_devices
+        devices = [(ref, d) for d in load_saved_devices(ref.csv_path)]
+    got, doc, prof = profile_facts(ref)
     for key in ("ntp", "lldp", "management"):
         # NTP and LLDP have no connector of their own: a profile holding the section is the
         # network using it.
@@ -760,20 +772,22 @@ _NOT_JUDGED_HERE = (None, None, "judged when the page draws")
 
 def grid(ref) -> dict:
     """Coverage's grid for *ref*, as its page draws it before its reporting is judged: `fleet`
-    and the IP SLA rows not in intent (`not_covered`). The coverage-fleet reader's one
-    computation (C3166)."""
-    c = fleet(ref, report=_NOT_JUDGED_HERE)
+    with each device's recommended configurations (Monitoring › Profile's counts, C4554) and
+    the IP SLA rows not in intent (`not_covered`). The coverage-fleet reader's one computation
+    (C3166), which both pages draw."""
+    c = fleet(ref, report=_NOT_JUDGED_HERE, recommended=True)
     c["not_covered"] = not_covered(ref, c)
     return c
 
 
-def held(list_name: str) -> dict:
+def held(list_name: str, recommended: bool = False) -> dict:
     """Coverage's grid for *list_name* as the coverage-fleet reader (modules/readers/
     coverage_fleet.py) last stored it, never computed here (C3166: no page load reads every
     device's saved config): the grid with ``held``: ``{"at": iso of the grid ("" when none
     is held), "error": why the newest read failed, or why nothing is held yet}``. Before the
     first read, an empty grid of no device with ``held.reading`` set, which the page says,
-    never "no devices"."""
+    never "no devices". Each row's ``recommended`` (`fleet`'s) only when *recommended* is
+    asked: Monitoring › Profile draws it, Coverage does not (C4554)."""
     from modules import reader_job
     from modules.nsot import listref
     from modules.readers import coverage_fleet
@@ -804,6 +818,9 @@ def held(list_name: str) -> dict:
     from modules.device_page import _cached
     from modules.readers.coverage_reporting import NAME as REPORTING
     c = reporting(copy.deepcopy(net["grid"]), _cached(REPORTING, list_name))
+    if not recommended:
+        for row in c.get("devices") or []:
+            row.pop("recommended", None)
     return dict(c, held={"at": net.get("at", ""), "error": (
         f"its newest read failed: {net['error']}" if net.get("error") else failed),
         "reading": False})

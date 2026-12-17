@@ -2988,6 +2988,12 @@ def _coverage_held(client, _lab, _mp):
         assert cards, "floor: the held grid offers a Decline… card"
         for url in cards:
             assert client.get(url, headers={"Accept": "text/html"}).status_code == 200, url
+        # Monitoring › Profile's Recommended configurations count from the same held grid
+        # (C4554); the walk's network has no profile, so only that table is drawn here.
+        for url in ("/v2/monitoring/profile", "/v2/monitoring/profile/rows"):
+            got = client.get(url, headers={"Accept": "text/html"})
+            assert got.status_code == 200 and "data-recommended=" in got.get_data(
+                as_text=True), url
     finally:
         mp.undo()
         shutil.rmtree(folder, ignore_errors=True)

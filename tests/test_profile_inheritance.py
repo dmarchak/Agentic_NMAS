@@ -92,16 +92,22 @@ class TestTheRenderAndOnboardingTakeIt:
         assert "inherits none from Default" in got["why"]
 
 
+#: Profile's counts as the coverage reader holds them before its first read (C4554): where the
+#: profile comes from is read from the repository either way.
+_NOTHING_HELD = {"profile": {}, "devices": [], "held": {"at": "", "error": "not read yet",
+                                                        "reading": True}}
+
+
 class TestTheProfilePageSaysWhereItComesFrom:
     def test_an_inherited_profile_is_named_as_default_s(self, world, monkeypatch):
         from modules import monitoring_coverage, monitoring_profile_page as MP
-        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref, **kw: {"profile": {}})
+        monkeypatch.setattr(monitoring_coverage, "held", lambda name, **kw: _NOTHING_HELD)
         got = MP.sections(_Ref("Lab9"))
         assert got["committed"] and got["inherited_from"] == "Default"
 
     def test_its_own_profile_names_no_inheritance(self, world, monkeypatch):
         from modules import monitoring_coverage, monitoring_profile_page as MP
-        monkeypatch.setattr(monitoring_coverage, "fleet", lambda ref, **kw: {"profile": {}})
+        monkeypatch.setattr(monitoring_coverage, "held", lambda name, **kw: _NOTHING_HELD)
         world["/repos/Own"] = OWN_DOC
         got = MP.sections(_Ref("Own"))
         assert got["committed"] and got["inherited_from"] == ""

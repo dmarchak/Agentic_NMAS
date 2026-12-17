@@ -22,11 +22,17 @@ import re
 import subprocess
 from html import unescape
 
+import pytest
+
 from modules.nsot import prerequisites as P
+from tests import coverage_held
 from tests.test_dampening_and_archive_intent import _cfg, _with_archive
 from tests.test_committed_before_p1 import host  # noqa: F401 (the fixture)
 from tests.test_plan_description_deploy import lab  # noqa: F401 (the fixture)
 from tests.test_prerequisites import FS_IOS, FS_XE, _plan
+
+# Profile's counts are the coverage reader's held grid, read into the test's own store (C4554).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 
 class TestTheReading:
@@ -121,6 +127,7 @@ class TestThePage:
         asked = []
         _answering(monkeypatch, asked)
         before = _head(lab["repo"])
+        coverage_held.read(monkeypatch, "Lab")
         body = unescape(lab["client"].get("/v2/monitoring/profile?list=Lab")
                         .get_data(as_text=True))
         assert asked == [] and _head(lab["repo"]) == before and lab["calls"] == [], \
@@ -191,6 +198,7 @@ class TestThePage:
         monkeypatch.setattr(prometheus_targets, "read_golden", golden)
         asked = []
         _answering(monkeypatch, asked)
+        coverage_held.read(monkeypatch, "Lab")
         body = unescape(lab["client"].get("/v2/monitoring/profile?list=Lab")
                         .get_data(as_text=True))
         row = re.search(r'<tr data-recommended="archive">(.*?)</tr>', body, re.S).group(1)
@@ -214,6 +222,7 @@ class TestThePage:
         monkeypatch.setattr(hostvars, "read_committed", with_archive)
         asked = []
         _answering(monkeypatch, asked)
+        coverage_held.read(monkeypatch, "Lab")
         body = unescape(lab["client"].get("/v2/monitoring/profile?list=Lab")
                         .get_data(as_text=True))
         row = re.search(r'<tr data-recommended="archive">(.*?)</tr>', body, re.S).group(1)

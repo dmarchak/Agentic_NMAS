@@ -18,6 +18,9 @@ import pytest
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 from tests.test_profile_reaches_the_program import _propose_management, _stale_common
 
+# Profile's counts are the coverage reader's held grid, read into the test's own store (C4554).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
 
 @pytest.fixture
 def prof(lab, monkeypatch):  # noqa: F811
@@ -29,10 +32,15 @@ def prof(lab, monkeypatch):  # noqa: F811
         {"hostname": "r6", "ip": "203.0.113.16", "device_type": "cisco_xe",
          "platform": "cisco_iosxe"}])
     lab["settings"].update(syslog_host="192.0.2.10", syslog_source_interface="Loopback0")
+    lab["monkeypatch"] = monkeypatch
     return lab
 
 
 def _get(prof, url):
+    """*url* drawn after the coverage reader's read of what the test set up: Profile's counts
+    are its held grid (C4554), as its schedule and its after-commit wake would leave them."""
+    from tests import coverage_held
+    coverage_held.read(prof["monkeypatch"], "Lab")
     r = prof["client"].get(url)
     return r, html_mod.unescape(r.get_data(as_text=True))
 
@@ -58,6 +66,50 @@ class TestThePage:
         _r, html = _get(prof, "/v2/monitoring/profile")
         row = re.search(r'<tr data-section="management">(.*?)</tr>', html, re.S).group(1)
         assert ": not rendered" in row and "Bring in the shipped version on Templates" in row
+
+
+class TestTheCountsAreHeld:
+    """C4554: Profile's counts are the coverage-fleet reader's held grid, never a grid computed
+    while the page waits (each device's saved config read and parsed per load)."""
+
+    def test_no_load_computes_the_grid(self, prof, monkeypatch):
+        from modules import monitoring_coverage
+        _propose_management(prof)
+        from tests import coverage_held
+        coverage_held.read(prof["monkeypatch"], "Lab")
+        calls = []
+        real = monitoring_coverage.fleet
+        monkeypatch.setattr(monitoring_coverage, "fleet",
+                            lambda *a, **k: calls.append(a) or real(*a, **k))
+        for url in ("/v2/monitoring/profile", "/v2/monitoring/profile/table",
+                    "/v2/monitoring/profile/rows"):
+            r = prof["client"].get(url)
+            assert r.status_code == 200 and 'id="prof-held"' in r.get_data(as_text=True), url
+        assert calls == []
+
+    def test_before_the_first_read_each_count_says_it_is_being_read(self, prof, monkeypatch):
+        from modules import monitoring_coverage
+        _propose_management(prof)
+        calls = []
+        real = monitoring_coverage.fleet
+        monkeypatch.setattr(monitoring_coverage, "fleet",
+                            lambda *a, **k: calls.append(a) or real(*a, **k))
+        r = prof["client"].get("/v2/monitoring/profile")
+        html = html_mod.unescape(r.get_data(as_text=True))
+        row = re.search(r'<tr data-section="management">(.*?)</tr>', html, re.S).group(1)
+        assert "being read" in row and "hold it" not in row
+        assert 'id="prof-reading"' in html and "every 5 minutes" in html
+        assert "no device it applies to" not in html
+        # Nothing held is never a reason to compute the grid while the page waits.
+        assert calls == []
+
+    def test_a_profile_commit_wakes_the_reader_the_table_listens_for(self, prof):
+        from modules import reader_wakes
+        from modules.readers import coverage_fleet as CF
+        _r, html = _get(prof, "/v2/monitoring/profile/rows")
+        assert re.search(r'hx-trigger="[^"]*nmas:coverage from:body', html)
+        # The reader the table listens for is woken by what a profile commit announces.
+        assert {"intent", "goldens", "templates"} <= set(reader_wakes.WOKEN_BY[CF.NAME])
 
 
 class TestPropose:

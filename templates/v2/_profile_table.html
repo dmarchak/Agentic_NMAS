@@ -3,7 +3,10 @@
     section, with how many devices hold each (Coverage's own cells), and Propose from the
     connectors. modules/monitoring_profile_page.py. -#}
 <section class="card prof" id="profile" hx-get="{{ url_for('v2.monitoring_profile_rows') }}"
-         hx-trigger="nmas:intent from:body, nmas:goldens from:body, nmas:templates from:body, nmas:job_health from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:intent from:body, nmas:goldens from:body, nmas:templates from:body, nmas:job_health from:body, nmas:coverage from:body" hx-swap="outerHTML">
+  {#- C4554: the counts are the coverage-fleet reader's held grid, Coverage's own; before its
+      first read each says it is being read, never "no device it applies to". -#}
+  {%- set reading = p.held and p.held.reading %}
   <div class="prof-hd">
     <h2>The network's profile
       {%- if p.not_rendered %} {{ badge(p.not_rendered ~ ' device' ~ ('' if p.not_rendered == 1 else 's') ~ ' cannot receive a section', 'danger') }}{% endif %}</h2>
@@ -27,6 +30,7 @@
       <td class="muted small">{{ r.basis }}</td>
       <td class="muted small">{{ r.applies }}</td>
       <td>{%- if not h.measured %}<span class="muted small">not measured on Coverage</span>
+        {%- elif reading %}<span class="muted small">being read</span>
         {%- elif h.not_rendered %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ': not rendered', 'danger') }} <span class="muted small">the device's template renders none of it ({{ h.not_rendered | length }} device{{ '' if h.not_rendered | length == 1 else 's' }}). <a href="{{ url_for('templates_v2.page', list=p.list) }}">Bring in the shipped version on Templates</a></span>{% if h.missing %} <span class="muted small">· {% if h.missing | length <= 3 %}{{ h.missing | join(', ') }} lack{{ 's' if h.missing | length == 1 else '' }} it{% else %}{{ h.missing | length }} more lack it{% endif %}</span>{% endif %}
         {%- elif h.missing %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ' hold it' ~ (' · ' ~ (h.declined | length) ~ ' declined' if h.declined else ''), 'warn') }} <span class="muted small">{% if h.missing | length <= 3 %}{{ h.missing | join(', ') }} lack{{ 's' if h.missing | length == 1 else '' }} it{% else %}{{ h.missing | length }} devices lack it{% endif %}</span>
         {%- elif h.of %}{{ badge(h.hold ~ ' of ' ~ h.of ~ ' hold it' ~ (' · ' ~ (h.declined | length) ~ ' declined' if h.declined else ''), 'ok') }}
@@ -41,6 +45,12 @@
     </tbody>
   </table></div>
   <p class="faint small">"Hold it" is Coverage's reading of each device's committed saved config. Each section is in every device's intent already; Deploy to… opens Coverage's combined deploy with the devices that lack it.</p>
+  {%- if reading %}
+  <p class="muted small" id="prof-reading" role="status">{{ icon('info') }} Reading: {{ p.held.error }}. Mercury's coverage reader reads each device's saved config at once after a commit and every 5 minutes, and the counts show when it lands.</p>
+  {%- elif p.held %}
+  <p class="faint small" id="prof-held">Counted from Coverage's read {{ stamp(p.held.at) }}.</p>
+  {%- if p.held.error %}<div class="notice notice-warn" role="status">{{ icon('warn') }}<p>These are the last good counts: {{ p.held.error }}.</p></div>{% endif %}
+  {%- endif %}
   {%- endif %}
   {#- C4471 (board recommended-configs, A): configurations Mercury recommends beyond the
       profile, counted from Coverage's same reading, each with one press that draws THE plan

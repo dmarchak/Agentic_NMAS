@@ -295,8 +295,10 @@ class TestProfileLabCards(_Cards):
         return html
 
     def _profile(self, request):
-        from tests.test_monitoring_profile_v2 import _get
-        return _get(request.getfixturevalue("prof"), "/v2/monitoring/profile/propose")[1]
+        # Propose's card alone: it draws no held counts, so no coverage read is needed (C4554).
+        import html as html_mod
+        r = request.getfixturevalue("prof")["client"].get("/v2/monitoring/profile/propose")
+        return html_mod.unescape(r.get_data(as_text=True))
 
     def drawn_profile(self, request):
         return self._profile(request)

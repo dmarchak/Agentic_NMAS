@@ -206,6 +206,11 @@ One row per committed section:
   nothing can send it until the shipped template is brought in on Templates (see
   [Bring in a shipped template](bring-template)).
 
+The counts are the same read Coverage draws: Mercury's coverage reader reads each device's saved
+config at once after a commit and every 5 minutes, and the line under the table names when
+("Counted from Coverage's read …"). Until its first read each count says **being read**; if
+its newest read failed, the page keeps the last good counts and says why.
+
 **Propose from the connectors…** opens the proposal below the table: each section new, changed,
 as committed or not proposed with why, how many devices' committed intent it cross-checked and
 each device it did not read with why, how many devices' effective intent changes, and which

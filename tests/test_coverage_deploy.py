@@ -278,6 +278,7 @@ class TestTheProfileRowsDeploy:
 
     def _rows(self, lab, monkeypatch, report):
         _page(lab, monkeypatch, report)          # the lab's reads, as the page's own tests set
+        coverage_held.read(monkeypatch, "Lab")   # Profile's counts are its held grid (C4554)
         return lab["client"].get("/v2/monitoring/profile/rows").get_data(as_text=True)
 
     def test_a_section_s_press_deploys_exactly_the_devices_missing_it(

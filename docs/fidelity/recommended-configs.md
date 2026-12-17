@@ -43,5 +43,14 @@ Compared again 2026-12-06 (C4471's slice 2; board recommended-configs-2, docs/bo
 | The page it opens (B) | Coverage's combined deploy, unchanged, every section each device misses named | the same page, its devices exactly the row's missing ones | **same** |
 | Left out (C) | declined and not-rendered devices named in the row, never in the press | the same: `_held` never lists them as missing; a not-rendered row names the devices that lack it beside its badge | **same** |
 
+Compared again 2026-12-17 (C4554: the counts are the coverage-fleet reader's held grid, Coverage's own, never computed while the page waits). Read from the HTML tests/test_monitoring_profile_v2.py (`TestTheCountsAreHeld`) draws through the real app on its lab; not from shots. Templates sha256 before: `a26db77e0016212a0bccf375f3eda31b48671af2b8169240457523a3b868ab78`.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| On the devices, held (A) | "N of M hold it" from Coverage's reading | the same counts, from the grid the coverage reader holds; "Counted from Coverage's read <time>." under the note, and "These are the last good counts: <why>" when its newest read failed | **deviation** (log: Board recommended-configs: Profile's counts drawn from Coverage's held read) |
+| On the devices, before the first read (A) | not drawn | "being read" in each measured row, and "Reading: <why>. Mercury's coverage reader reads each device's saved config at once after a commit and every 5 minutes, and the counts show when it lands."; never "no device it applies to" | **deviation** (log: Board recommended-configs: Profile's counts drawn from Coverage's held read) |
+| Recommended configurations (A) | counted from Coverage's same reading | the same, from the held grid; the table is left out until the first read lands | **deviation** (log: Board recommended-configs: Profile's counts drawn from Coverage's held read) |
+| The rows' re-read (E) | the table re-reads on `nmas:goldens` and `nmas:intent` | the same, and on `nmas:coverage`, the reader's own announcement when its grid moves | **same** |
+
 Templates compared: templates/v2/_profile_table.html, templates/v2/_profile.html, templates/v2/_prerequisite_offer.html
-Templates sha256: `a26db77e0016212a0bccf375f3eda31b48671af2b8169240457523a3b868ab78`
+Templates sha256: `5075511316895b4c32d62cf236fa2273e2e8003869d9ab522430f71a64a140d6`
