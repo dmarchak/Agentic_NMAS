@@ -552,3 +552,26 @@ def _failing_check_results(source: str) -> list:
         if "name" in keys and isinstance(ok, ast.Constant) and ok.value is False:
             out.append((node.lineno, "fix" in keys))
     return sorted(out)
+
+
+def test_the_reader_s_git_takes_no_optional_lock(tmp_path, monkeypatch):
+    """C4553 (CI #2724): the reader's `git status` took the index lock to refresh its stat
+    data, so a commit racing it after the commit that woke it failed on `index.lock`. Every
+    git call the reader makes carries GIT_OPTIONAL_LOCKS=0, as every repository read does
+    (`repo._git_env`, R24)."""
+    import subprocess
+
+    from modules.nsot import repo as NR
+    from modules.readers import remote_publication as RP
+
+    repo = str(tmp_path / "r")
+    subprocess.run(["git", "init", "-q", repo], check=True)
+    (tmp_path / "r" / "a.txt").write_text("a\n", encoding="utf-8")
+    seen, real = [], NR.run_git
+
+    def run_git(path, *args, env=None, **kw):
+        seen.append((args[0], (env or {}).get("GIT_OPTIONAL_LOCKS")))
+        return real(path, *args, env=env, **kw)
+    monkeypatch.setattr(NR, "run_git", run_git)
+    assert RP.uncommitted(repo) == {"count": 1, "paths": ["a.txt"]}
+    assert seen == [("status", "0")], seen

@@ -58,7 +58,10 @@ def _lists() -> dict:
 def _git(repo: str, *args, timeout=LOCAL_GIT_TIMEOUT_S):
     from modules.nsot.repo import run_git
 
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    # A read takes no optional lock (`repo._git_env`, R24): `status` would otherwise take the
+    # index lock to refresh its stat data, and a commit racing it fails on `index.lock`
+    # (C4553: CI #2724, a heal's commit beside this reader's read after the commit before).
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
     env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
     proc = run_git(repo, *args, env=env, timeout=timeout)
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
