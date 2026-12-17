@@ -516,6 +516,10 @@ def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = (),
                     fh.seek(k["end"])
                     added = fh.read(st.st_size - k["end"])
                     whole = added.rfind(b"\n") + 1
+                    # The new lines are parsed in full before anything is kept (C4558): a line
+                    # that will not parse raises with the kept rows and end as they were, so
+                    # the next read parses the same lines again, never keeping a row twice.
+                    new, restart = [], False
                     for raw in added[:whole].split(b"\n"):
                         if not raw.strip():
                             continue
@@ -527,9 +531,13 @@ def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = (),
                             continue
                         at = _at(row) if isinstance(row, dict) else None
                         if at is not None and at < k["floor"]:
-                            k["rows"] = []        # the read back from the end stops here
+                            new, restart = [], True   # the read back from the end stops here
                             continue
-                        k["rows"].append((at, _without(row, drop)))
+                        new.append((at, _without(row, drop)))
+                    if restart:
+                        k["rows"] = new
+                    else:
+                        k["rows"].extend(new)
                     k["end"] += whole
                     k["edge"] = _edge(fh, k["end"])
                 return _window(k["rows"], floor, copies)

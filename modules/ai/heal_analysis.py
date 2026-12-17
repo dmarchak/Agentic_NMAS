@@ -67,6 +67,7 @@ hashed), and the notifier's ``notice`` rows. The newest analysis of an incident 
 drawn (`latest`).
 """
 
+import datetime
 import json
 import logging
 import os
@@ -244,15 +245,29 @@ def _append(network: str, row: dict, now: float = None) -> dict:
     return kept
 
 
+#: The read's floor: every row, whatever its time (`records_migrate._tail_rows_kept` keeps the
+#: rows at or after a floor).
+_EVERY = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+
 def read(network: str) -> dict:
     """``{"state": "ok"|"absent"|"unreadable", "rows", "error"}``, oldest first; a line that
-    will not parse makes the read unreadable, never a row quietly missing."""
+    will not parse makes the read unreadable, never a row quietly missing.
+
+    C4558: the record is appended to and never rewritten, and Needs attention's heal source and
+    the notifier's passes read it over and over: whole, it was 11.6 MB, 0.23 s a read and a
+    sixth of the live process's CPU at rest on the host (2026-12-17). It is read as the AI calls
+    record is (`records_migrate._tail_rows_kept`): parsed once in a process, then only the lines
+    appended since, the file's identity, size and last bytes checked at every read (a rewrite
+    is read whole again), so every read answers what the file holds now. Each row is a copy a
+    caller may change."""
+    from modules import records_migrate
+
     p = path(network)
     if not os.path.exists(p):
         return {"state": "absent", "rows": [], "error": ""}
     try:
-        with open(p, encoding="utf-8") as fh:
-            rows = [json.loads(x) for x in fh if x.strip()]
+        rows = [row for _at, row in records_migrate._tail_rows_kept(p, _EVERY, False)]
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [],
                 "error": f"{network}'s AI analyses cannot be read ({type(exc).__name__})"}
