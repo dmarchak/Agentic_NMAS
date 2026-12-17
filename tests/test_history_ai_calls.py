@@ -131,6 +131,29 @@ def test_history_parses_the_record_once_then_only_what_was_appended(world, monke
     assert calls.find(second)["row"]["request"], "an opened row still reads its call whole"
 
 
+def test_history_copies_no_kept_row_and_a_spend_read_still_gets_copies(world, monkeypatch):  # noqa: F811
+    """C3166 (2026-12-17): copying each of the AI calls record's 40,155 kept rows was 0.67 s of
+    every History load on the host, under the lock every AI spend read waits on. History only
+    reads the rows, so it takes the kept ones themselves (`kept_all(copies=False)`), the same
+    rows and the same page; every other read still gets copies, so a caller changing one
+    changes nothing kept. Counted as work (`records_migrate._copy`), never as time."""
+    from modules import records_migrate as RM
+
+    first, second = _call(world), _call(world)
+    copied = []
+    real = RM._copy
+    monkeypatch.setattr(RM, "_copy", lambda row: copied.append(1) or real(row))
+    ctx = {"device": "", "limit": 50}
+    assert [e["call"] for e in HS.ai_calls(ctx)["events"]] == [second, first]
+    assert copied == [], "History copied kept rows it only reads"
+    kept = calls.kept_all()["rows"]
+    assert len(copied) == len(kept) >= 4, "a spend read copies each row (two calls, their uses)"
+    assert calls.kept_all(copies=False)["rows"] == kept, "the same rows, uncopied"
+    kept[-1]["changed_by_a_caller"] = True
+    assert all("changed_by_a_caller" not in r for r in calls.kept_all(copies=False)["rows"]), \
+        "a copy a caller changed reached the kept rows"
+
+
 def test_a_device_s_tab_shows_only_the_calls_about_it(world):  # noqa: F811
     _call(world)
     assert len(HS.ai_calls({"device": "r1", "limit": 50})["events"]) == 1

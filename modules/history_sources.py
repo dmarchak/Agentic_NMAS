@@ -1384,7 +1384,9 @@ def ai_calls(ctx):
     from modules.ai.triggers import JOB_PREFIX
     # One kept read (`calls.kept_all`), its calls and their use rows both: the whole record
     # read twice (`read` and `uses`) was this page's 13 s on the host (2026-10-29).
-    got = calls.kept_all()
+    # The kept rows themselves, uncopied: this source only reads them (a copy of each was
+    # 0.67 s of every load on the host, 2026-12-17).
+    got = calls.kept_all(copies=False)
     if got["state"] == "unreadable":
         return _out(errors=[f"the record of AI calls could not be read: {got.get('error', '')}"])
     used = {}

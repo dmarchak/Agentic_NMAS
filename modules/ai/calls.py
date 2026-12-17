@@ -475,18 +475,21 @@ def rows_since(start) -> dict:
 EVER = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
 
 
-def kept_all() -> dict:
+def kept_all(copies: bool = True) -> dict:
     """Every row, calls and their use rows, OLDEST first, each without the keys in
     `WINDOW_WITHOUT`, through the one kept read `rows_since` uses (`records_migrate.
     _tail_rows_kept`: the record parsed once a process, then only the lines appended since):
     History's AI calls, which draw no request (an opened row reads its call whole by `find`).
     The whole-record read, twice a load, was History's 13 s on the host (416 MB, 2026-10-29),
     and the same rows were already kept for Needs attention's month of spend, so keeping them
-    from `EVER` holds nothing more. ``{"state", "rows", "error"}``."""
+    from `EVER` holds nothing more. ``{"state", "rows", "error"}``. With *copies* False the
+    rows are the kept ones themselves, never to be changed: History only reads them, and copying
+    every row was 0.67 s of its load on the host (2026-12-17, `records_migrate._window`)."""
     from modules import records_migrate
 
     got = records_migrate.store_rows_since(STORE, _path(), EVER, ORDER_SLACK_S,
-                                           skip_unparsable=True, drop=WINDOW_WITHOUT)
+                                           skip_unparsable=True, drop=WINDOW_WITHOUT,
+                                           copies=copies)
     if got["state"] == "unreadable":
         log.error("ai_calls: unreadable (%s)", got["error"])
     return got

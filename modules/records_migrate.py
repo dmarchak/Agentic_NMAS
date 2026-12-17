@@ -449,15 +449,23 @@ def _edge(fh, end: int) -> bytes:
     return fh.read(min(KEPT_EDGE, end))
 
 
-def _window(rows: list, floor) -> list:
+def _copy(row):
+    """A kept row as a caller may change it: a copy of a dict (anything else as it is)."""
+    return dict(row) if isinstance(row, dict) else row
+
+
+def _window(rows: list, floor, copies: bool = True) -> list:
     """*rows* (``(at, row)``, oldest first) from the end back to the first recorded before
     *floor*: what `_tail_rows` returns for *floor* over the same bytes, each row a copy beside
-    its parsed time."""
+    its parsed time. With *copies* False each is the kept row itself, for a caller that only
+    reads (History's AI calls, `calls.kept_all`): copying the AI calls record's 40,155 kept
+    rows was 0.67 s of every History load on the host (2026-12-17), under `_kept_lock`, which
+    every AI spend read waits on."""
     out = []
     for at, row in reversed(rows):
         if at is not None and at < floor:
             break
-        out.append((at, dict(row) if isinstance(row, dict) else row))
+        out.append((at, _copy(row) if copies else row))
     return out[::-1]
 
 
@@ -468,7 +476,8 @@ def _without(row, drop: tuple):
     return {k: v for k, v in row.items() if k not in drop}
 
 
-def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = ()) -> list:
+def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = (),
+                    copies: bool = True) -> list:
     """`_tail_rows`, its rows kept in this process (the section's comment) without the keys in
     *drop*: a read parses only the lines appended since the last one. ``[(at, row)]``, oldest
     first, *at* the row's parsed time (None when it has none), so no caller parses it again.
@@ -503,7 +512,7 @@ def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = ()) -
                         k["rows"].append((at, _without(row, drop)))
                     k["end"] += whole
                     k["edge"] = _edge(fh, k["end"])
-                return _window(k["rows"], floor)
+                return _window(k["rows"], floor, copies)
             end = st.st_size
             fh.seek(max(0, end - 1))
             if end and fh.read(1) != b"\n":
@@ -514,19 +523,21 @@ def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = ()) -
             kept = [(_at(r) if isinstance(r, dict) else None, _without(r, drop)) for r in rows]
             _kept[path] = {"ident": ident, "floor": floor, "end": end,
                            "edge": _edge(fh, end), "rows": kept}
-            return _window(kept, floor)
+            return _window(kept, floor, copies)
 
 
 def store_rows_since(store: str, path: str, since, slack_s: float,
                      skip_unparsable: bool = False, network: str = "",
-                     drop: tuple = ()) -> dict:
+                     drop: tuple = (), copies: bool = True) -> dict:
     """`store_rows`, for the rows recorded at or after *since* (an aware datetime) alone, read
     without reading the rest: from the file's end back, stopping at the first row recorded
     more than *slack_s* before *since* (rows are appended in the order their `at` was stamped
     to within a lock's wait, which the slack covers); on the records database, the rows whose
     `at` column is that late. A row with no readable `at` is no window's. ``{"state",
     "rows", "error"}``, oldest first, as `store_rows` says. Each row comes without the keys
-    in *drop*, on either backend: the file's kept rows hold none of them (`_tail_rows_kept`)."""
+    in *drop*, on either backend: the file's kept rows hold none of them (`_tail_rows_kept`).
+    Each is a copy a caller may change, unless *copies* is False: then a file's rows are the
+    kept rows themselves, for a caller that only reads them (`_window`)."""
     from modules import records_db
 
     floor = since - datetime.timedelta(seconds=slack_s)
@@ -544,7 +555,7 @@ def store_rows_since(store: str, path: str, since, slack_s: float,
     if not os.path.exists(path):
         return {"state": "absent", "rows": [], "error": ""}
     try:
-        rows = _tail_rows_kept(path, floor, skip_unparsable, drop)
+        rows = _tail_rows_kept(path, floor, skip_unparsable, drop, copies)
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
     kept = [r for at, r in rows if isinstance(r, dict) and at is not None and at >= since]
