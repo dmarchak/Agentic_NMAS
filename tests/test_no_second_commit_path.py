@@ -146,8 +146,10 @@ class TestTheStatusNamesWhatIsLeft:
         from modules.readers import remote_publication as RP
         from routes.v2 import _history_remote
 
-        monkeypatch.setattr(RP, "status_for", lambda name: {"state": "in_sync",
-                                                             "remote": "a/b"})
+        # What the reader holds once it has read this repository (C3166: the header draws the
+        # remote-publication reader's answer, its uncommitted paths included).
+        held = {"state": "in_sync", "remote": "a/b", "uncommitted": RP.uncommitted(lab)}
+        monkeypatch.setattr(RP, "status_for", lambda name: dict(held))
         monkeypatch.setattr(NR, "config_or_refusal", lambda name: ({}, ""))
         with A.app.test_request_context("/v2/history"):
             return _history_remote(types.SimpleNamespace(name="lab", repo_dir=lab))
@@ -195,7 +197,9 @@ class TestTheStatusNamesWhatIsLeft:
 
     def test_a_status_that_could_not_be_read_says_so(self, lab, monkeypatch):
         _seed(lab)
-        monkeypatch.setattr(R, "git", lambda repo, *a, **k: (128, "", "fatal: x"))
+        # The reader's git, every call on a network's repository (`repo.run_git`).
+        monkeypatch.setattr(R, "run_git", lambda repo, *a, **k: subprocess.CompletedProcess(
+            a, 128, "", "fatal: x"))
         h = self._header(lab, monkeypatch)
         assert h["dirty"] is None and "fatal: x" in h["unreadable"], h
 

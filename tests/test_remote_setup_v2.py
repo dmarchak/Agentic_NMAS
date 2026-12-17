@@ -216,6 +216,11 @@ def test_history_s_header_names_uncommitted_paths_never_today_s_git_tab(networks
     for n in range(7):
         with open(os.path.join(ref.repo_dir, f"f{n}.txt"), "w") as fh:
             fh.write("x")
+    # Read by the remote-publication reader, as the scheduled read and every commit run it
+    # (C3166: the header draws the held answer).
+    from modules import reader_job
+    from modules.readers import remote_publication as RP
+    reader_job.run_once(RP.READER)
     import app as A
     with A.app.test_request_context("/v2/history"):
         got = _history_remote(ref)
@@ -226,6 +231,45 @@ def test_history_s_header_names_uncommitted_paths_never_today_s_git_tab(networks
     assert got["dirty_paths"] == [line[3:] for line in status][:5]
     _r, page = _get(networks, "/v2/history")
     assert "today&#39;s Git tab" not in page and "today's Git tab" not in page
+
+
+def test_history_s_header_runs_no_git_and_draws_what_the_reader_holds(networks, monkeypatch):
+    """C3166 (no page waits on a computation): the header's uncommitted paths are the
+    remote-publication reader's held answer. A request runs no git (every git call on a
+    network's repository goes through `repo.run_git`, which raises here), a path written after
+    the read is not drawn until the next read, and before the first read the header says so."""
+    import os
+    import subprocess
+
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.nsot import repo as R
+    from modules.readers import remote_publication as RP
+
+    ref = listref.resolve("Default")
+    os.makedirs(ref.repo_dir, exist_ok=True)
+    subprocess.run(["git", "init", "-q", ref.repo_dir], check=True)
+    with open(os.path.join(ref.repo_dir, "read.txt"), "w") as fh:
+        fh.write("x")
+
+    def no_git(*a, **k):
+        raise AssertionError(f"History's header ran git on a request: {a[1:]}")
+
+    with monkeypatch.context() as m:
+        m.setattr(R, "run_git", no_git)
+        _r, before = _get(networks, "/v2/history/remote")
+    assert "Whether anything is uncommitted is not read yet" in before, before
+    assert "read.txt" not in before and "Everything is committed" not in before
+
+    reader_job.run_once(RP.READER)
+    assert RP.status_for("Default")["uncommitted"] == {"count": 1, "paths": ["read.txt"]}
+    with open(os.path.join(ref.repo_dir, "after.txt"), "w") as fh:
+        fh.write("x")
+    with monkeypatch.context() as m:
+        m.setattr(R, "run_git", no_git)
+        _r, held = _get(networks, "/v2/history/remote")
+    assert "1 path is not committed" in held and "read.txt" in held, held
+    assert "after.txt" not in held, "a path written after the read was drawn: git ran"
 
 
 # ---------------------------------------------------------------------------

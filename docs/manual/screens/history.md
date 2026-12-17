@@ -18,6 +18,9 @@ or a file nothing in Mercury writes (changed outside Mercury on the host). A net
 networks were created with theirs) says "No repository yet: the network's first commit makes
 it": its first save, seed or other commit through the tool makes the repository. Any other
 failure to read the folder says "The working tree could not be read", with git's own error.
+Both are read with the remote, every two minutes and after every commit, so the page draws at
+once and a path changed since says so at the next read; before the first read the sentence says
+whether anything is uncommitted is not read yet.
 **Verify the remote** runs the read-only
 checks against it (the key's scope first, and only if the key is scoped to one repository a
 read, that it is private and the right repository).

@@ -298,8 +298,11 @@ class TestThePage:
 
     def test_the_remote_header_says_the_sentence(self, client):
         html = client.get("/v2/history/remote").get_data(as_text=True)
-        assert 'id="hist-remote"' in html and "Everything is committed" in html
+        # Before the reader's first read (C3166: the header draws the held answer), whether
+        # anything is uncommitted is said to be not read yet, never "Everything is committed".
+        assert 'id="hist-remote"' in html and "Everything is committed" not in html
         assert "not yet compared with the remote" in html
+        assert "Whether anything is uncommitted is not read yet" in html
         assert "remote-push-failed" not in html and "remote-last-verify" not in html
 
     def test_the_header_draws_the_one_sentence_its_level_and_escapes(self, client, monkeypatch):

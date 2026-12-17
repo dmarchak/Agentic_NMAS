@@ -921,8 +921,12 @@ class TestTheHeader:
             subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
         (repo / ".nsot").mkdir()
         (repo / ".nsot" / "reloads.jsonl").write_text("{}\n")
+        # What the reader holds once it has read this repository (C3166: the header draws the
+        # remote-publication reader's answer, its uncommitted paths included).
+        from modules.readers import remote_publication as RP
+        held = dict(self.PUB, uncommitted=RP.uncommitted(str(repo)))
         monkeypatch.setattr("modules.readers.remote_publication.status_for",
-                            lambda name: dict(self.PUB))
+                            lambda name: dict(held))
         ref = type("Ref", (), {"name": "Lab", "repo_dir": str(repo)})()
         out = v2._history_remote(ref)
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

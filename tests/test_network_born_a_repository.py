@@ -183,6 +183,11 @@ class TestANetworkWithNoRepository:
         """C945: any failure other than a missing `.git` keeps "could not be read", naming
         git's error. Planted: a `.git` file pointing at a repository that is not there."""
         (old["repo"] / ".git").write_text("gitdir: ../planted-for-c945\n", encoding="utf-8")
+        # Read by the remote-publication reader, as its schedule runs it (C3166: the header
+        # draws the held answer, and runs no git on a request).
+        from modules import reader_job
+        from modules.readers import remote_publication as RP
+        reader_job.run_once(RP.READER)
         r = old["client"].get("/v2/history?list=Old")
         assert r.status_code == 200
         history = _header(r)

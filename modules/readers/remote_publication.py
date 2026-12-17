@@ -27,6 +27,7 @@ row: "history on this host only" is the configuration, drawn by the card.
 """
 
 import os
+import re
 import subprocess
 import time
 
@@ -90,6 +91,7 @@ def judge(repo: str, list_dir: str) -> dict:
     the tool's tags the remote lacks (``tags_not_pushed``): a branch in step
     with a baseline tag left on the host is not published (2026-10-01)."""
     out = _judge_heads(repo, list_dir)
+    out["uncommitted"] = uncommitted(repo)
     _state, config = _record(list_dir)
     held = (config or {}).get("auto_push_held") or {}
     if held:
@@ -104,6 +106,28 @@ def judge(repo: str, list_dir: str) -> dict:
             out["tags_not_pushed"] = unpushed_tool_tags(repo, "origin",
                                                         timeout=LS_REMOTE_TIMEOUT_S)
     return out
+
+
+#: History's header names this many uncommitted paths, and how many more (C637).
+UNCOMMITTED_NAMED = 5
+
+
+def uncommitted(repo: str) -> dict:
+    """What the working tree holds that no commit does, for History's header (C3166: read
+    here, so the header draws the held answer and runs no git on a request):
+    ``{"count": n, "paths": [the first UNCOMMITTED_NAMED]}``, or ``{"unreadable": why}``."""
+    from modules.redact import redact_text
+
+    rc, text, err = _git(repo, "status", "--porcelain")
+    if rc != 0:
+        return {"unreadable": redact_text(err or f"git status exited {rc}")}
+    # Parsed, never sliced: `_git` strips its output, so the first line's leading space
+    # (" M golden/r1.cfg") is gone and a fixed column slice ate the path's first letter
+    # ("olden/r1.cfg"; found on History's header, 7.8, 2026-10-17).
+    paths = [m.group(2).split(" -> ")[-1].strip('"')
+             for m in (re.match(r"^\s*(\S{1,2})\s+(.*)$", line)
+                       for line in (text or "").splitlines()) if m]
+    return {"count": len(paths), "paths": paths[:UNCOMMITTED_NAMED]}
 
 
 def _judge_heads(repo: str, list_dir: str) -> dict:
@@ -177,13 +201,16 @@ def read(lists=None) -> dict:
     rule); `status_for` and Needs attention read it by either spelling."""
     from modules.config import LISTS_DIR
     from modules.nsot import listref
+    from modules.nsot.repo import has_repository
 
     names = _lists() if lists is None else lists
     out = {}
     for name, slug in sorted(names.items()):
         list_dir = os.path.join(LISTS_DIR, slug)
         repo = os.path.join(list_dir, "config_repo")
-        if not os.path.isdir(os.path.join(repo, ".git")):
+        # THE test of whether a network has a repository yet (`repo.has_repository`): a `.git`
+        # file that does not open is read, and its header says git's error, not "not read".
+        if not has_repository(repo):
             continue
         try:
             out[listref.network_id(name)] = judge(repo, list_dir)

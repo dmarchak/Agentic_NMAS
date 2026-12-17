@@ -2918,6 +2918,45 @@ def _neighbours_held(client, _lab, _mp):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _history_remote_held(client, _lab, _mp):
+    """History's remote header drawing the remote-publication reader's held answer (C3166): the
+    REAL reader's one run over the walk's network with a file nothing in Mercury writes left
+    uncommitted, its store in a folder of its own, then the header drawn with each uncommitted
+    path and what it means. The file, the patch and the store are undone after."""
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.readers import remote_publication as RP
+
+    mp = pytest.MonkeyPatch()
+    folder = tempfile.mkdtemp(prefix="nmas-v2-context-remote-")
+    ref = listref.resolve("Lab")
+    planted = os.path.join(ref.repo_dir, "notes-v2-context.txt")
+    try:
+        mp.setattr(reader_job, "store_path",
+                   lambda name: os.path.join(folder, f"{name}.json"))
+        # The reader finds each network under the lists' folder by its slug, as an
+        # installation lays them out; the walk's network is placed by the accessor alone.
+        assert os.path.basename(ref.data_dir) == ref.slug, (ref.data_dir, ref.slug)
+        mp.setattr("modules.config.LISTS_DIR", os.path.dirname(ref.data_dir))
+        with open(planted, "w", encoding="utf-8") as fh:
+            fh.write("x\n")
+        doc = reader_job.run_once(RP.READER, announce=None)
+        assert doc["last_attempt"]["ok"], doc["last_attempt"]
+        r = client.get("/v2/history/remote?list=Lab", headers={"Accept": "text/html"})
+        assert r.status_code == 200 and "notes-v2-context.txt" in r.get_data(as_text=True), \
+            r.status_code
+    finally:
+        mp.undo()
+        if os.path.exists(planted):
+            os.remove(planted)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 #: Two real commits asking for the same checked host step, `[updater]`, newest first, each
 #: trailer cut to its first sentence: what the panel's checked-done row draws (C2246).
 UPDATER_STEPS = (
@@ -6474,6 +6513,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
                    _persist_read, _unlinked, _rekey, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
+                   _history_remote_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
                    _alert_history,

@@ -60,7 +60,6 @@ NOT_YET_CONVERTED = {
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline_more": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_remote": "git status: slice 3, into the remote-publication reader",
     "v2.history_query_metric": "Grafana; Loki for a logql: slice 3, a lazy part",
     "v2.history_query_metric_data": "Grafana; Loki for a logql: slice 3, browser-driven data",
     "v2.history_ask_metrics": "Prometheus and Loki's limits: slice 3, a catalogue reader",
@@ -147,10 +146,13 @@ LATER_PARTS = {
 }
 #: Slice 3's first piece (C3166): the header's Drained badge and Devices draw the drained
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).
-#: The walk reaches all four; the badge and Devices called nothing here before either, as the
+#: History's remote header draws the remote-publication reader's (its uncommitted paths too;
+#: tests/test_remote_setup_v2.py holds that it runs no git, which no counter here sees).
+#: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
-HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device_v2.neighbours")
+HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device_v2.neighbours",
+                  "v2.history_remote")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

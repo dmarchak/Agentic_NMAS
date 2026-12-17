@@ -1024,7 +1024,7 @@ _UNCOMMITTED_ELSE = ("nothing in Mercury writes here, so it was changed outside 
 
 def _history_remote(ref) -> dict:
     """The header: the remote's one sentence (``remote_publication.describe``),
-    and whether anything is uncommitted (one ``git status``)."""
+    and whether anything is uncommitted, both as the remote-publication reader holds them."""
     from modules.nsot import repo as R
     from modules.readers import remote_publication as RP
 
@@ -1063,27 +1063,27 @@ def _history_remote(ref) -> dict:
     if not R.has_repository(ref.repo_dir):
         out["no_repository"] = True
         return out
-    rc, text, err = R.git(ref.repo_dir, "status", "--porcelain")
-    if rc != 0:
-        out["unreadable"] = redact_text(err or f"git status exited {rc}")
+    # What is uncommitted, as the remote-publication reader last read it (C3166: no git on a
+    # request; the reader reads after every commit and every two minutes, and the header draws
+    # its age). Before its first read that is not known, which is not "could not be read".
+    held = pub.get("uncommitted")
+    if not held:
+        out["uncommitted_not_read"] = True
         return out
-    # Parsed, never sliced: `repo.git` strips its output, so the first line's leading space
-    # (" M golden/r1.cfg") is gone and a fixed column slice ate the path's first letter
-    # ("olden/r1.cfg"). Today's Git tab's status (`config_git.get_repo_status`) had fixed it
-    # there; found here rebasing its tests onto this header (7.8, 2026-10-17).
-    paths = [m.group(2).split(" -> ")[-1].strip('"')
-             for m in (re.match(r"^\s*(\S{1,2})\s+(.*)$", l) for l in (text or "").splitlines())
-             if m]
-    out["dirty"] = len(paths)
+    if held.get("unreadable"):
+        out["unreadable"] = held["unreadable"]
+        return out
+    paths = list(held.get("paths") or [])
+    out["dirty"] = int(held.get("count") or 0)
     # Named here, never "see today's Git tab" (C637): the first five, and how many more.
-    out["dirty_paths"] = paths[:5]
+    out["dirty_paths"] = paths
     # Each with what it is and what clears it (C1136: today's Git tab said so, and left at 7.8,
     # P7-21), by the folder it is in; never a terminal step.
     out["dirty_items"] = [{"path": p, "means": _UNCOMMITTED_MEANS.get(
-        p.split("/", 1)[0], _UNCOMMITTED_ELSE)} for p in paths[:5]]
+        p.split("/", 1)[0], _UNCOMMITTED_ELSE)} for p in paths]
     # Never "in sync" beside paths no commit holds (B5): the sentence says what is on the
     # remote and what is on this host only.
-    out["d"] = RP.describe(pub, uncommitted=len(paths))
+    out["d"] = RP.describe(pub, uncommitted=out["dirty"])
     return out
 
 
