@@ -31,13 +31,17 @@
 - **The host:** it runs 2ef4b8a9 (SMOKE OK, 07:41 UTC). Heal mode as the deploy read it:
   Default dry run, SDN lab off. CI is green through 5d4f7ba9 (#2731); #2732 (2ef4b8a9) was
   running at the handoff. The scheduled failure is mutation-nightly #125, which is C4537 (C).
-- **New B row, C4556:** C4377's browser flake
+- **C4556, registered and fixed:** C4377's browser flake
   (`test_a_row_that_clears_by_time_leaves_the_count_with_nothing_announced`) failed C2329's
   first gate. The second gate passed unchanged.
-  - Alone, it passed 8 runs of 8.
-  - The code supports half the hypothesis: `attention_store.refresh` holds a network's net
-    across its reads, so a `clear()` inside them strands the value.
-  - Still unexplained: why no pass read the source for 9 s.
+  - It never failed locally: alone 8 of 8, under load 6 of 6, the class 25 of 25, and the
+    gate's first five files 326 of 326.
+  - The cause, reproduced in the store's unit world: a pass that the test's `clear()`
+    dropped mid-read pushed its count to nobody, and recorded it as the new holder's. The next
+    pass's equal count was then never pushed.
+  - Fixed in the commit after 4a8b3839: such a pass now holds and pushes nothing. Its control
+    bit. Its deploy is in the session's report.
+  - The Count is now 1741 open (B 280).
 - **In the session-end commit:**
   - Closed: C890 (measured, no defect).
   - Re-sorted to C by measurement: C977 and C1485.

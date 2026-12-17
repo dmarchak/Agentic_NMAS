@@ -525,11 +525,19 @@ def refresh(network: str, names=None, *, publish: bool = True, compute: bool = T
                          "oldest_at": _iso(min(read_times)) if read_times else _iso(now),
                          "failed": sorted(v["label"] for v in failed.values())}
         with _lock:
-            n.value, n.value_at = page, now
-            n.timed = {k: t for k, t in timed.items() if t}
-            n.assemble_at = _ack_ends(page)
-            # This start's own value: the page kept before it is never drawn again (G6 M3).
-            _kept[network] = None
+            # C4556: the store cleared while this pass read (`clear`, a test's start): its
+            # value belongs to the dropped holder, so it is neither held nor pushed. Pushed,
+            # it was recorded as the new holder's (`_publish`), and that holder's own equal
+            # value was then never pushed to a page that connected in between.
+            dropped = _nets.get(network) is not n
+            if not dropped:
+                n.value, n.value_at = page, now
+                n.timed = {k: t for k, t in timed.items() if t}
+                n.assemble_at = _ack_ends(page)
+                # This start's own value: the page kept before it is never drawn again (G6 M3).
+                _kept[network] = None
+        if dropped:
+            return page
         # Kept for the next start at most every KEEP_S (the overnight speed pass, 2026-11-17:
         # the masked write was 0.17 s of a 0.85 s heal-only recompute, measured on the host,
         # paid every DEBOUNCE_S while a heal runs); a start restores a page that old at most,

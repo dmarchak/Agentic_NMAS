@@ -445,6 +445,44 @@ def _no_kept_page():
         pass
 
 
+class TestAClearDuringARead:
+    def test_the_dropped_pass_pushes_nothing_and_the_next_pass_pushes_its_count(
+            self, world, monkeypatch):
+        """C4556: the store cleared while a pass read a source (the badge's browser test
+        clears it at its start). That pass's count was pushed to nobody and recorded as the
+        new holder's, so the next pass's equal count was never pushed: a page that connected
+        in between drew its kept 0 for 9 s in a gate."""
+        import threading
+
+        gate, inside, calls = threading.Event(), threading.Event(), []
+
+        def approvals_source():
+            calls.append(world.now)
+            if len(calls) == 1:
+                inside.set()
+                gate.wait(5)
+            return A.source_result("approvals", "Approvals", read_at=world.now, took_ms=0,
+                                   rows=[_row("q1")], checked="a test's queue")
+
+        monkeypatch.setattr(A, "SOURCES", (approvals_source,))
+        S.clear()
+        t = threading.Thread(target=S.step)
+        t.start()
+        assert inside.wait(5), "floor: the pass is inside its read"
+        S.clear()                                   # the clear, inside the read
+        before = len(world.pushed)
+        gate.set()
+        t.join(5)
+        assert [m["badge"]["n"] for _, m in world.pushed[before:]] == [], \
+            "the dropped pass's count is pushed to nobody"
+        assert S._nets.get("Lab") is None or S._nets["Lab"].value is None
+        world.now += 0.2
+        S.step()
+        assert len(calls) == 2, "the next pass reads the source again"
+        assert [m["badge"]["n"] for _, m in world.pushed[before:]] == [1], \
+            "and pushes its count"
+
+
 class TestNoRequestComputes:
     def test_the_three_routes_draw_what_is_held_and_compute_nothing(self, world):
         import app as APP
