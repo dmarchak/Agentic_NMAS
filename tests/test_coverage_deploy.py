@@ -20,7 +20,10 @@ import pytest
 from tests.test_coverage_grid import _box, _cell, _table, r2_snmp_down  # noqa: F401
 from tests.test_coverage_reporting import read  # noqa: F401 (the fixture)
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
-from tests import deploy_core
+from tests import coverage_held, deploy_core
+
+# Coverage draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 
 def _strip_ip_sla(text: str) -> str:
@@ -371,6 +374,7 @@ def test_a_real_browser_deploys_from_coverage_s_own_button(lab, monkeypatch, r6_
         return {"device": entry["artifact"].device, "outcome": "deployed", "commands": ["x"]}
     monkeypatch.setattr(rd, "_deploy_one", spy)
     monkeypatch.setattr(rd, "_commit_batch_golden", lambda *a, **k: {})
+    coverage_held.read(monkeypatch, "Lab")
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url("/v2/monitoring/coverage"))

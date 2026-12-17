@@ -22,7 +22,10 @@ import os
 import pytest
 import yaml
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Coverage draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
+ROOT =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "committed")
 LINES = ["ip ssh source-interface Loopback0", "ip tftp source-interface Loopback0"]
 DEVICES = {"r2": {"hostname": "r2", "ip": "192.0.2.12", "device_type": "cisco_xe",
@@ -147,14 +150,15 @@ class TestTheWalksPreview:
         assert program.split("</pre>", 1)[0].splitlines() == LINES
 
 
-def test_a_real_browser_sends_only_the_ticked_devices(host):
+def test_a_real_browser_sends_only_the_ticked_devices(host, monkeypatch):
     """The walk's selection, clicked: Coverage offers r2 and s1 (Mgmt sources missing on both),
     both ticked on arrival; unticking s1 and pressing Deploy missing templates previews r2
     alone, with exactly the two lines."""
-    from tests import browser
+    from tests import browser, coverage_held
     ok, why = browser.available()
     if not ok:
         pytest.skip(f"no real browser here ({why})")
+    coverage_held.read(monkeypatch, "Lab")
     settled = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
     with browser.Served(host["app"]) as srv, browser.Browser() as b:
         try:
@@ -198,6 +202,8 @@ class TestCoverageAfterTheWalk:
         reading = {"read_at": time.time()}
         monkeypatch.setattr("modules.device_page._cached",
                             lambda name, *_l: (reading, "", ""))
+        from tests import coverage_held
+        coverage_held.read(monkeypatch, "Lab")     # what the page draws (C3166)
         return host
 
     def test_the_page_draws_and_the_cell_reads_configured(self, after):

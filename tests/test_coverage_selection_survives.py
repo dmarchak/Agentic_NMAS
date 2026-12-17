@@ -19,6 +19,10 @@ from tests.test_coverage_grid import r2_snmp_down  # noqa: F401 (the fixture)
 from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
 from tests.test_coverage_reporting import read  # noqa: F401 (r2_snmp_down's fixture)
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
+from tests import coverage_held
+
+# Coverage draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 SETTLED = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
 BOXES = ("return Array.prototype.map.call(document.querySelectorAll("
@@ -38,6 +42,7 @@ def coverage(lab, monkeypatch, r6_probe_unsent, r2_snmp_down):  # noqa: F811
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(R2), dict(R6)])
     monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (r2_snmp_down, "", ""))
+    coverage_held.read(monkeypatch, "Lab")
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             yield srv, b
@@ -87,6 +92,7 @@ class TestTheRouteKeepsTheSelection:
         monkeypatch.setattr("modules.device.load_saved_devices",
                             lambda *a, **k: [dict(R2), dict(R6)])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (r2_snmp_down, "", ""))
+        coverage_held.read(monkeypatch, "Lab")
         page = lab["client"].get("/v2/monitoring/coverage/table" + query).get_data(as_text=True)
         return {m.group(1): ' checked' in m.group(0) for m in re.finditer(
             r'<input type="checkbox" name="device" value="([^"]+)"[^>]*>', page)}

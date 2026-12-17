@@ -76,6 +76,10 @@ WOKEN_BY = {
     # each network's committed goldens (its management path) and inventory; Prometheus by
     # settings.
     "drained": ("goldens", "inventory", "settings"),
+    # C3166: Coverage's grid, from each network's committed saved configs, intent, templates
+    # (what a device's template renders) and monitoring profile (a settings commit), and the
+    # inventory's devices.
+    "coverage-fleet": ("goldens", "intent", "templates", "inventory", "settings"),
     "grafana-dashboards": ("settings",),
     "coverage-reporting": ("settings",),
     "platform-facts": ("settings",),

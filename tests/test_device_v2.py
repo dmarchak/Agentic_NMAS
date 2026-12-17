@@ -890,7 +890,9 @@ class TestTheShippedScripts:
         # when the test ends; heard above).
         # +1 2026-12-13: openflow_configure (C3082: SDN › Switches' Configure from NetBox… card
         # reads its job when the preview or the configure ends; heard below).
-        assert len(keys) == 64
+        # +1 2026-12-17: coverage (C3166: Monitoring › Coverage redraws when the coverage-fleet
+        # reader stores a new grid; heard above, on its table).
+        assert len(keys) == 65
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

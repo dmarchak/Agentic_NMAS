@@ -18,6 +18,10 @@ import pytest
 from tests.test_coverage_page import R2, R6
 from tests.test_coverage_reporting import _capture, _down, read  # noqa: F401 (the fixture)
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
+from tests import coverage_held
+
+# The page draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -29,6 +33,7 @@ def _table(lab, monkeypatch, report=None):
     if report is not None:
         monkeypatch.setattr("time.time", lambda: report["read_at"])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (report, "", ""))
+    coverage_held.read(monkeypatch, "Lab")      # the page draws the reader's grid (C3166)
     r = lab["client"].get("/v2/monitoring/coverage/table")
     assert r.status_code == 200
     return r.get_data(as_text=True)
@@ -141,6 +146,7 @@ class TestTheSelection:
         monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
         monkeypatch.setattr("modules.device.load_saved_devices",
                             lambda *a, **k: [dict(R2), dict(R6)])
+        coverage_held.read(monkeypatch, "Lab")
         with browser.Served(A.app) as srv, browser.Browser() as b:
             try:
                 b.go(srv.url("/v2/monitoring/coverage"))
@@ -272,6 +278,7 @@ class TestEveryBoxDrawnCanBeTicked:
         fleet = [dict(R2)] if shape == "host" else [dict(R2), dict(R6)]
         monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
         monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: fleet)
+        coverage_held.read(monkeypatch, "Lab")
         with browser.Served(A.app) as srv, browser.Browser() as b:
             try:
                 b.go(srv.url("/v2/monitoring/coverage"))

@@ -568,7 +568,10 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
             if text is None:
                 cell = {"state": "unknown", "words": "unknown — its saved config could not be read"}
             elif have.get(key):
-                cell = _reporting(key, host, report, bool(have.get("heartbeat")))
+                # Configured: judged by `reporting` below, from the not-reporting reader's
+                # value, which Coverage's page judges again against what that reader holds
+                # when it draws. A cell carrying `reporting` is a configured one.
+                cell = {"state": "ok", "words": "configured", "reporting": {}}
             elif have.get(key) is None:
                 cell = {"state": "unknown", "words": lldp_why}
             elif section in (view.get("excluded") or {}):
@@ -620,8 +623,6 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
                 cell = {"state": "gap_open", "words": (
                     "missing — no monitoring profile yet" if not doc else
                     f"missing — the profile has no {_SECTION_WORDS.get(section, section)} section")}
-            if cell["state"] == "not_reporting":
-                row["not_reporting"].append(key)
             if cell["state"] in ("gap", "gap_open", "not_rendered"):
                 row["gaps"].append(key)
             row["cells"][key] = cell
@@ -644,19 +645,12 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
             row["selectable"] = True
             row["checked"] = True
         rows.append(row)
-    return {"list": ref.name, "columns": [{"key": k, "words": w, "connector": want.get(k, "")}
+    return reporting({
+            "list": ref.name, "columns": [{"key": k, "words": w, "connector": want.get(k, "")}
                                           for k, w in COLUMNS],
             "profile": prof, "devices": rows, "covered": covered, "total": len(rows),
-            # Configured and its data not arriving, per cell and per device (artboard A's
-            # head: "3 not reporting on 2"); and, once, why reporting could not be judged.
-            "not_reporting": sum(len(r["not_reporting"]) for r in rows),
-            "not_reporting_devices": sum(1 for r in rows if r["not_reporting"]),
             "unknown_cells": sum(1 for r in rows for c in r["cells"].values()
                                  if c["state"] == "unknown"),
-            "reporting_unknown": next((c["reporting"]["words"] for r in rows
-                                       for c in r["cells"].values()
-                                       if (c.get("reporting") or {}).get("state") == "unjudged"),
-                                      ""),
             # The devices running no IP SLA probe, each a link to the IP SLA
             # page, where the policy suggests probes (P.9 d4).
             "not_rendered": sum(1 for r in rows for c in r["cells"].values()
@@ -671,7 +665,35 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
                 "section_words": _decline_words(_SECTION_OF_COLUMN.get(k, k)),
                 "words": c["words"], **c["declined"]}
                 for r in rows for k, c in r["cells"].items()
-                if c["state"] == "declined"}.values())}
+                if c["state"] == "declined"}.values())}, report)
+
+
+def reporting(c: dict, report) -> dict:
+    """Judge each CONFIGURED cell of grid *c* by the not-reporting reader's stored value
+    *report* (`device_page._cached`'s ``(value, at, why)``), in place, and count what it found:
+    configured and its data not arriving, per cell and per device (artboard A's head: "3 not
+    reporting on 2"), and, once, why reporting could not be judged. `fleet` judges by the value
+    it read; Coverage's page judges its held grid again by the value that reader holds when the
+    page draws (C3166), so a device that stops reporting is drawn so at the reporting reader's
+    own pace, never at the coverage reader's. No device is read: one stored value."""
+    for row in c.get("devices") or []:
+        row["not_reporting"] = []
+        cells = row.get("cells") or {}
+        # A configured cell is one carrying `reporting` (`fleet`); so is a configured heartbeat.
+        heartbeat = "reporting" in (cells.get("heartbeat") or {})
+        for key in [k for k, cell in cells.items() if "reporting" in cell]:
+            cell = _reporting(key, row["host"], report, heartbeat)
+            if cell["state"] == "not_reporting":
+                row["not_reporting"].append(key)
+            cells[key] = cell
+    rows = c.get("devices") or []
+    c["not_reporting"] = sum(len(r["not_reporting"]) for r in rows)
+    c["not_reporting_devices"] = sum(1 for r in rows if r["not_reporting"])
+    c["reporting_unknown"] = next((cell["reporting"]["words"] for r in rows
+                                   for cell in r["cells"].values()
+                                   if (cell.get("reporting") or {}).get("state") == "unjudged"),
+                                  "")
+    return c
 
 
 def _decline_words(section: str) -> str:
@@ -704,3 +726,84 @@ def _iso_z(epoch) -> str:
     import time as _time
 
     return _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime(epoch))
+
+
+def not_covered(ref, c: dict) -> list:
+    """C718's board A: each device whose IP SLA is not in its intent, and why, in the IP SLA
+    page's own words (its suggestion for the device, or why it suggests none), so the row can
+    offer Add to intent… and Decline… beside it. One computation from committed intent."""
+    from modules.nsot import ip_sla_policy
+
+    hosts = c.get("ip_sla_missing") or []
+    if not hosts:
+        return []
+    try:
+        p = ip_sla_policy.plan(ref, hosts)
+    except ip_sla_policy.Refused as exc:
+        return [{"host": h, "section": "ip_sla", "why": str(exc), "suggested": False}
+                for h in hosts]
+    out = []
+    for h in hosts:
+        mine = [s for s in p.get("suggestions") or [] if s.get("on") == h]
+        skipped = [s["why"] for s in p.get("skipped") or [] if s.get("device") == h]
+        why = ("; ".join(s["why"] for s in mine) if mine else
+               "; ".join(skipped) or "the policy suggests no probe for it")
+        out.append({"host": h, "section": "ip_sla", "why": why, "suggested": bool(mine)})
+    return out
+
+
+#: What the coverage-fleet reader holds judges no arrival: `held` judges each configured cell
+#: by the not-reporting reader's value when the page draws, so what is held moves only when
+#: what a device is configured with does (the reader announces only then).
+_NOT_JUDGED_HERE = (None, None, "judged when the page draws")
+
+
+def grid(ref) -> dict:
+    """Coverage's grid for *ref*, as its page draws it before its reporting is judged: `fleet`
+    and the IP SLA rows not in intent (`not_covered`). The coverage-fleet reader's one
+    computation (C3166)."""
+    c = fleet(ref, report=_NOT_JUDGED_HERE)
+    c["not_covered"] = not_covered(ref, c)
+    return c
+
+
+def held(list_name: str) -> dict:
+    """Coverage's grid for *list_name* as the coverage-fleet reader (modules/readers/
+    coverage_fleet.py) last stored it, never computed here (C3166: no page load reads every
+    device's saved config): the grid with ``held``: ``{"at": iso of the grid ("" when none
+    is held), "error": why the newest read failed, or why nothing is held yet}``. Before the
+    first read, an empty grid of no device with ``held.reading`` set, which the page says,
+    never "no devices"."""
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.readers import coverage_fleet
+
+    got = reader_job.read_cached(coverage_fleet.NAME)
+    doc = got.get("doc") or {}
+    good = doc.get("last_good") or {}
+    attempt = doc.get("last_attempt") or {}
+    failed = (f"the coverage reader's read failed: {attempt.get('error') or 'no reason given'}"
+              if attempt.get("ok") is False else "")
+    try:
+        net = listref.keyed((good.get("value") or {}).get("networks") or {}, list_name)
+    except listref.UnknownList as exc:
+        net, failed = None, str(exc)
+    if got["state"] != "ok" or not good or not net or not net.get("grid"):
+        # Absent and unreadable are different states (an absent store's path is never drawn).
+        why = (got.get("why") if got["state"] == "unreadable" else "") or failed or (
+            f"the coverage reader has not read {list_name} yet")
+        if net and net.get("error"):
+            why = f"the coverage reader could not read {list_name}: {net['error']}"
+        return {"list": list_name, "devices": [], "total": 0, "columns": [],
+                "profile": {}, "not_covered": [], "declined": [],
+                "held": {"at": "", "error": why, "reading": True}}
+    # Each configured cell judged by what the not-reporting reader holds NOW, one stored read
+    # (the grid holds its own copy, so the stored value is never changed).
+    import copy
+
+    from modules.device_page import _cached
+    from modules.readers.coverage_reporting import NAME as REPORTING
+    c = reporting(copy.deepcopy(net["grid"]), _cached(REPORTING, list_name))
+    return dict(c, held={"at": net.get("at", ""), "error": (
+        f"its newest read failed: {net['error']}" if net.get("error") else failed),
+        "reading": False})

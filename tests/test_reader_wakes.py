@@ -134,9 +134,11 @@ class TestTheMechanism:
         # the drained reader, whose management path is read from the goldens (C3166); board R's
         # read-account-coverage, which reads what each golden holds of the read-only account;
         # Activity's bars (the UX fork's 12b), which count the timeline a golden joins; and
-        # intent-departs (C1822), whose departures are each golden's measurement
+        # intent-departs (C1822), whose departures are each golden's measurement; and
+        # coverage-fleet (C3166), whose grid reads what each golden configures
         assert set(woke) == {"baseline-usability", "netbox-lag", "drained",
-                             "read-account-coverage", "activity-days", "intent-departs"}
+                             "read-account-coverage", "activity-days", "intent-departs",
+                             "coverage-fleet"}
         assert {(n, k) for n, _b, k in asked} == {(n, "after_operation") for n in woke}
         assert {b for _n, b, _k in asked} == {"capture-record"}
 

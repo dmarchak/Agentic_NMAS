@@ -2957,6 +2957,42 @@ def _history_remote_held(client, _lab, _mp):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _coverage_held(client, _lab, _mp):
+    """Monitoring › Coverage drawing the coverage-fleet reader's held grid (C3166): the REAL
+    reader's one run over the walk's networks, its store in a folder of its own, then the page
+    and its table drawn, and each Decline… and Undo decline… card the table offers opened, as
+    the walk opened them when the page computed its grid itself. The store and the patch are
+    undone after."""
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import reader_job
+    from modules.readers import coverage_fleet as CF
+
+    mp = pytest.MonkeyPatch()
+    folder = tempfile.mkdtemp(prefix="nmas-v2-context-coverage-")
+    try:
+        mp.setattr(reader_job, "store_path",
+                   lambda name: os.path.join(folder, f"{name}.json"))
+        doc = reader_job.run_once(CF.READER, announce=None)
+        assert doc["last_attempt"]["ok"], doc["last_attempt"]
+        page = client.get("/v2/monitoring/coverage", headers={"Accept": "text/html"})
+        html = page.get_data(as_text=True)
+        assert page.status_code == 200 and 'id="cov-held"' in html, page.status_code
+        table = client.get("/v2/monitoring/coverage/table", headers={"Accept": "text/html"})
+        assert table.status_code == 200, table.status_code
+        cards = sorted({unescape(u) for u in re.findall(
+            r'hx-get="(/v2/monitoring/decline[^"]*)"', html)})
+        assert cards, "floor: the held grid offers a Decline… card"
+        for url in cards:
+            assert client.get(url, headers={"Accept": "text/html"}).status_code == 200, url
+    finally:
+        mp.undo()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 #: Two real commits asking for the same checked host step, `[updater]`, newest first, each
 #: trailer cut to its first sentence: what the panel's checked-done row draws (C2246).
 UPDATER_STEPS = (
@@ -6517,7 +6553,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
                    _persist_read, _unlinked, _rekey, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
-                   _history_remote_held,
+                   _history_remote_held, _coverage_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
                    _alert_history,

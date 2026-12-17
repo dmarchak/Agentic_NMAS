@@ -361,6 +361,8 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            "modules.readers.onboarding_progress",
                            "modules.readers.sdn_controllers",
                            "modules.readers.drained_state",
+                           # C3166: Monitoring › Coverage's grid.
+                           "modules.readers.coverage_fleet",
                            "modules.readers.read_account_coverage",
                            # The UX fork's step 10a: Monitoring › Overview's charts.
                            "modules.readers.fleet_charts",
@@ -669,6 +671,9 @@ CHANGE_ONLY = {
                 "announcement; while the measurement is switched off (C552) its value never "
                 "moves, and a verdict standing still redraws nothing a person reads (its 300 s "
                 "keepalive proves it alive; the badge's hover names when it was measured)"),
+    "coverage-fleet": ("it reads every 60 s and Coverage's table redraws on its announcement; "
+                       "a grid standing still redraws nothing a person reads (its 300 s "
+                       "keepalive proves it alive; the table names when it was read)"),
 }
 
 

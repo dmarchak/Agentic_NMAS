@@ -19,6 +19,9 @@ import pytest
 from modules.readers import coverage_reporting as CR
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture: r2's real golden)
 
+# Coverage's page draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAPTURE = os.path.join(HERE, "fixtures", "coverage_reporting", "capture.json")
 LOGS = os.path.join(HERE, "fixtures", "loki", "device_logs.json")

@@ -53,6 +53,8 @@
               'diagnosis',
               // Coverage's not-reporting cells: when each device's data last arrived.
               'coverage_reporting',
+              // Coverage's grid: the coverage-fleet reader stored it (C3166).
+              'coverage',
               // Monitoring › Overview's charts: the fleet-charts reader stored its answers.
               'fleet_charts',
               // Activity's bars: the activity-days reader stored its counts.
@@ -1899,6 +1901,7 @@
   function relayIntegrationHealth() { relay('integration_health'); }
   function relayRecords() { relay('records'); }
   function relayCoverageReporting() { relay('coverage_reporting'); }
+  function relayCoverage() { relay('coverage'); }
   function relayFleetCharts() { relay('fleet_charts'); }
   function relayActivityDays() { relay('activity_days'); }
   function relayAlerts() { relay('alerts'); }
@@ -2212,6 +2215,7 @@
     NMAS.subscribe('integration_health', 'v2IntegrationHealth', relayIntegrationHealth);
     NMAS.subscribe('records', 'v2Records', relayRecords);
     NMAS.subscribe('coverage_reporting', 'v2CoverageReporting', relayCoverageReporting);
+    NMAS.subscribe('coverage', 'v2Coverage', relayCoverage);
     NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
     NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);

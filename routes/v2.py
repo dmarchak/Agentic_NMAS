@@ -2010,38 +2010,12 @@ def update_panel():
 
 
 def _coverage() -> dict:
-    """Monitoring > Coverage for the active list (P.9 (d))."""
+    """Monitoring > Coverage for the active list (P.9 (d)): the grid the coverage-fleet reader
+    holds, with its age (C3166: no page load reads every device's saved config)."""
     from modules import monitoring_coverage
     from modules.nsot import listref
 
-    ref = listref.active()
-    c = monitoring_coverage.fleet(ref)
-    c["not_covered"] = _not_covered(ref, c)
-    return c
-
-
-def _not_covered(ref, c: dict) -> list:
-    """C718's board A: each device whose IP SLA is not in its intent, and why, in the IP SLA
-    page's own words (its suggestion for the device, or why it suggests none), so the row can
-    offer Add to intent… and Decline… beside it. One computation from committed intent."""
-    from modules.nsot import ip_sla_policy
-
-    hosts = c.get("ip_sla_missing") or []
-    if not hosts:
-        return []
-    try:
-        p = ip_sla_policy.plan(ref, hosts)
-    except ip_sla_policy.Refused as exc:
-        return [{"host": h, "section": "ip_sla", "why": str(exc), "suggested": False}
-                for h in hosts]
-    out = []
-    for h in hosts:
-        mine = [s for s in p.get("suggestions") or [] if s.get("on") == h]
-        skipped = [s["why"] for s in p.get("skipped") or [] if s.get("device") == h]
-        why = ("; ".join(s["why"] for s in mine) if mine else
-               "; ".join(skipped) or "the policy suggests no probe for it")
-        out.append({"host": h, "section": "ip_sla", "why": why, "suggested": bool(mine)})
-    return out
+    return monitoring_coverage.held(listref.active().name)
 
 
 @bp.route("/monitoring/coverage", methods=["GET"])

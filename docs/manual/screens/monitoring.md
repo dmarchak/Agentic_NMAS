@@ -96,6 +96,14 @@ Every device against every monitoring section, read from each device's committed
 line above the grid gives the answer first: how many devices are fully covered, how many
 templates are missing, and how many are not reporting.
 
+Mercury's coverage reader works the grid out in the background, at once after a saved config,
+intent, a template, the inventory or a setting is committed, and every 5 minutes besides, so
+the page never waits on reading every device's saved config. The line under the summary says
+when it was read. Whether each configured template's data is arriving is judged as the page
+draws, from what the not-reporting reader last read, so a device that stops reporting shows
+at that reader's pace. Just after Mercury starts, before its first read, the page says it is
+reading. If a newer read fails, the last good grid stays, with a note saying why.
+
 Each cell is an icon. Hover over it to see why. The legend under the grid names each mark on
 one line; hover a mark there for what it means and what a click on its cell opens:
 

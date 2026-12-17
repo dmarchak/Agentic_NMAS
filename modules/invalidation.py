@@ -127,6 +127,7 @@ VOCABULARY = {
                "whether the moved ones still match their files, as the records-check reader "
                "last stored it (Phase 4)",
     "coverage_reporting": "when each device's monitoring data last arrived, as the coverage-reporting reader last stored it (Coverage's not-reporting cells)",
+    "coverage": "Monitoring › Coverage's grid, each device's monitoring templates configured or missing, as the coverage-fleet reader last stored it (C3166)",
     "fleet_charts": "the fleet's top CPU, interface errors and traffic over each Overview "
                     "range, as the fleet-charts reader last stored them (Monitoring › Overview)",
     "activity_days": "how many records each network's timeline holds for each hour of the "

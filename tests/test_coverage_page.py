@@ -15,6 +15,9 @@ import pytest
 
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 
+# The page draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
 R2 = {"hostname": "r2", "ip": "203.0.113.12", "device_type": "cisco_xe",
       "platform": "cisco_iosxe", "role": "router"}
 R6 = {"hostname": "r6", "ip": "203.0.113.16", "device_type": "cisco_xe",
@@ -141,9 +144,12 @@ class TestTheCells:
 
 
 def _page(lab, monkeypatch, path="/v2/monitoring/coverage"):
+    """The page as drawn after the coverage reader's read of what the test set up (C3166)."""
     from modules.nsot import listref
+    from tests import coverage_held
     monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(R2), dict(R6)])
+    coverage_held.read(monkeypatch, "Lab")
     r = lab["client"].get(path)
     return r, r.get_data(as_text=True)
 

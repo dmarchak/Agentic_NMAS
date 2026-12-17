@@ -24,9 +24,12 @@ import re
 
 import pytest
 
-from tests import deploy_core
+from tests import coverage_held, deploy_core
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Coverage draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
+ROOT =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FLEET = os.path.join(ROOT, "tests", "fixtures", "configs", "fleet")
 PLAT = {h: ("cisco_ios" if h.startswith("s") else "cisco_iosxe")
         for h in ("r1", "r2", "r3", "r4", "r5", "s1", "s2", "s3", "s4")}
@@ -764,6 +767,7 @@ class TestCoverageLinksHere:
         monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [
             {"hostname": "r2", "ip": "203.0.113.12", "platform": "cisco_iosxe"},
             {"hostname": "s4", "ip": "203.0.113.24", "platform": "cisco_ios"}])
+        coverage_held.read(monkeypatch, "Lab")
         r = lab["client"].get("/v2/monitoring/coverage/table")
         page = html_mod.unescape(r.get_data(as_text=True))
         assert "1 device(s) run no probe (s4)" in page
@@ -788,6 +792,7 @@ class TestCoverageLinksHere:
         monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [
             {"hostname": "r2", "ip": "203.0.113.12", "platform": "cisco_iosxe"},
             {"hostname": "s4", "ip": "203.0.113.24", "platform": "cisco_ios"}])
+        coverage_held.read(monkeypatch, "Lab")
         page = html_mod.unescape(lab["client"].get("/v2/monitoring/coverage/table")
                                  .get_data(as_text=True))
         assert 'data-measured-from="r2"' in page
@@ -858,6 +863,7 @@ class TestTheWayIn:
 
     def test_no_monitoring_page_carries_an_ip_sla_tab(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
+        coverage_held.read(monkeypatch, "Lab")
         for path in ("/v2/monitoring/coverage", "/v2/monitoring"):
             page = lab["client"].get(path).get_data(as_text=True)
             assert "Coverage" in _nav(page) and "IP SLA" not in _nav(page), path
@@ -878,6 +884,7 @@ class TestTheWayIn:
     def test_coverage_s_ip_sla_cell_is_itself_the_link(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
         assert _policy(lab).status_code == 200
+        coverage_held.read(monkeypatch, "Lab")
         page = lab["client"].get("/v2/monitoring/coverage/table").get_data(as_text=True)
         cells = [c for c in re.findall(r'<td class="gc" data-state="unused">.*?</td>', page, re.S)
                  if "probes" in c]
@@ -893,6 +900,7 @@ class TestCoverageSaysWhereTheMissingGoes:
         sentence beside the grid says so, naming the devices and the page."""
         _coverage_inventory(monkeypatch)
         assert _policy(lab).status_code == 200
+        coverage_held.read(monkeypatch, "Lab")
         page = lab["client"].get("/v2/monitoring/coverage/table").get_data(as_text=True)
         note = re.search(r'<div class="notice notice-muted cov-nothing" id="cov-nothing">(.*?)</div>',
                          page, re.S)
@@ -919,6 +927,7 @@ class TestADisabledBoxLooksDisabled:
 
     def test_coverage_draws_no_box_it_cannot_tick_and_says_why(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
+        coverage_held.read(monkeypatch, "Lab")
         page = lab["client"].get("/v2/monitoring/coverage/table").get_data(as_text=True)
         # C377: no box is drawn where nothing can be deployed (nine faded boxes on the host
         # looked usable, as C298's did); each such row says why on hover instead.
@@ -934,6 +943,7 @@ class TestADisabledBoxLooksDisabled:
             pytest.skip(f"no real browser here ({why}); the stylesheet rule above still runs")
         import app as A
         _coverage_inventory(monkeypatch)
+        coverage_held.read(monkeypatch, "Lab")
         with browser.Served(A.app) as srv, browser.Browser() as b:
             try:
                 b.go(srv.url("/v2/monitoring/coverage"))

@@ -71,10 +71,15 @@ def _pages(app) -> list:
 
 
 @pytest.fixture
-def fleet(lab, monkeypatch):
+def fleet(lab, monkeypatch, reader_stores_in_tmp):
     rows = [dict(d) for d in FLEET]
     monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [dict(r) for r in rows])
     monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(r) for r in rows])
+    # Coverage draws the coverage reader's held grid (C3166): its read of the 900, so the
+    # pages are measured drawing them, never "Reading" in their place.
+    from modules.nsot import listref
+    from tests import coverage_held
+    coverage_held.read(monkeypatch, listref.active().name)
     return lab
 
 

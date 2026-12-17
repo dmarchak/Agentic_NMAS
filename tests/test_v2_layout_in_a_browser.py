@@ -83,7 +83,10 @@ BASELINES = {"state": "ok", "doc": {"last_good": {"value_at": "2026-10-02T09:00:
 
 
 @pytest.fixture
-def served(lab, monkeypatch, tmp_path):  # noqa: F811
+def served(reader_stores_in_tmp, lab, monkeypatch, tmp_path):  # noqa: F811
+    # The readers' stores are the test's own FIRST (C3166's Coverage read below lands there):
+    # a lab that seeds a reader's value (tests/test_device_v2's) then seeds it there and
+    # removes it from there, never the session's.
     ok, why = browser.available()
     if not ok:
         pytest.skip(f"no real browser here ({why})")
@@ -123,6 +126,9 @@ def served(lab, monkeypatch, tmp_path):  # noqa: F811
     stored = {"baseline-usability": BASELINES, "app-pushed": pushed}
     monkeypatch.setattr(reader_job, "read_cached",
                         lambda name: stored[name] if name in stored else real(name))
+    # Coverage draws the coverage reader's held grid (C3166): its one read of the lab.
+    from tests import coverage_held
+    coverage_held.read(monkeypatch, "Lab")
     # For the frame the top bar is measured in, and nothing else (the module docstring).
     monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
         "frame-ancestors 'none'", "frame-ancestors 'self'"))

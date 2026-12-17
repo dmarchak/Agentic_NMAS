@@ -22,6 +22,9 @@ import pytest
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 from tests import deploy_core
 
+# Coverage's page draws the coverage reader's held grid, read into the test's own store (C3166).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINES = {"ip ssh source-interface Loopback0", "ip tftp source-interface Loopback0"}
 #: The last commit before P1 changed the shipped `_common.j2` (177b78e added the lines).
