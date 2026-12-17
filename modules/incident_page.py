@@ -1390,10 +1390,11 @@ DEPARTURE_KINDS = ("config_change", "drift")
 def _departure(network: str, device: str, incident: dict, st: dict) -> dict:
     """Board restore-or-keep I: while a configuration-drift incident needs a person and its
     device departs from its intent, the card's choice, ``{"device", "list", "text",
-    "on_device", "in_intent", "commit"}`` from the device page's own Intent check
-    (`device_page.intent_check`, masked there), read once per build of this held page; ``{}``
-    when the incident is another kind, needs nobody, or the device matches its intent or
-    cannot be compared (its Open <device> then, whose page says why)."""
+    "on_device", "in_intent", "commit"}`` from the device page's own Intent row as the
+    device-overview reader holds it (`device_page.held_overview`, masked there; C3166: never
+    compared on this page's build), read once per build of this held page; ``{}`` when the
+    incident is another kind, needs nobody, or the device matches its intent, cannot be
+    compared or is not read yet (its Open <device> then, whose page says why)."""
     kinds = {t.get("kind") for t in (incident or {}).get("triggers") or []}
     if not device or not st.get("needs") or not kinds & set(DEPARTURE_KINDS):
         return {}
@@ -1404,7 +1405,8 @@ def _departure(network: str, device: str, incident: dict, st: dict) -> dict:
         ref = listref.resolve(network)
         dev = next((d for d in load_saved_devices(ref.csv_path)
                     if d.get("hostname") == device), None)
-        check = device_page.intent_check(ref, dev) if dev else {}
+        held = device_page.held_overview(ref, dev) if dev else {}
+        check = (held.get("parts") or {}).get("intent_row") or {}
     except Exception as exc:                     # noqa: BLE001 (the device's page says why)
         log.warning("incident page: %s's Intent check on %s could not be read: %s", device,
                     network, type(exc).__name__)

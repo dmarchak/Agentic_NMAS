@@ -4,12 +4,13 @@ tests/test_incident_page.py's world (the heal's lab: a can't-fix decided by the 
 on a configuration change outside Mercury, edge-b its device).
 
 - While the incident needs a person and its device departs from its intent (the device page's
-  own Intent check, `device_page.intent_check`), the card's one action is the choice: Restore
+  own Intent row as the device-overview reader holds it, `device_page.held_overview`; C3166:
+  the page's build compares nothing), the card's one action is the choice: Restore
   intent… as its one primary, Keep device… beside it, each opening its preview on the device's
   page (`op=restore_intent`, `op=keep_device`: the Overview's own card); the departure's lines,
   masked, both directions, are the card's Details' first part.
-- Where the device matches its intent, or cannot be compared, the card's action is Open
-  <device> as before, and no line is drawn.
+- Where the device matches its intent, cannot be compared or is not read yet, the card's
+  action is Open <device> as before, and no line is drawn.
 - The check is read once per build of the held page, never per request.
 """
 
@@ -29,14 +30,21 @@ DEPARTS = {"name": "Intent", "state": "warn",
 
 @pytest.fixture
 def checked(monkeypatch):
-    """The device page's Intent check, answered as *state* says, each call counted."""
+    """The device page's Intent row as the device-overview reader holds it, answered as *row*
+    says (None: nothing held yet, with *why*), each read counted."""
     from modules import device_page
-    calls, answer = [], {"row": dict(DEPARTS)}
+    calls, answer = [], {"row": dict(DEPARTS), "why": ""}
+    real_unread = device_page.unread_parts
 
-    def intent_check(ref, dev):
+    def held_overview(ref, dev):
         calls.append(dev.get("hostname"))
-        return dict(answer["row"])
-    monkeypatch.setattr(device_page, "intent_check", intent_check)
+        row = answer["row"]
+        if row is None:
+            return {"parts": None, "at": "", "why": answer["why"]}
+        # The whole parts' shape (the device page draws them too), its Intent row this one.
+        parts = dict(real_unread(dev, "not read in this test"), intent_row=dict(row))
+        return {"parts": parts, "at": "", "why": ""}
+    monkeypatch.setattr(device_page, "held_overview", held_overview)
     return {"calls": calls, "answer": answer}
 
 
@@ -75,6 +83,35 @@ class TestTheChoice:
         todo = _todo(body)
         assert _primaries(todo) == ["Open edge-b"], todo
         assert "op=restore_intent" not in body and "data-departure-lines" not in body
+        assert checked["calls"] == ["edge-b"]
+
+    def test_a_device_not_read_yet_offers_open(self, client, checked, caplog):  # noqa: F811
+        """Nothing held for the device yet: no choice is drawn on a departure nobody has
+        compared; its Open edge-b, whose Overview says not read yet and why."""
+        checked["answer"].update(row=None, why="the device-overview reader has not read edge-b")
+        body = page(client, cant_fix())
+        todo = _todo(body)
+        assert _primaries(todo) == ["Open edge-b"], todo
+        assert "op=restore_intent" not in body and "op=keep_device" not in body
+        assert checked["calls"] == ["edge-b"]
+        assert "Intent check on" not in caplog.text, "said as not read, never as a failure"
+
+    def test_the_build_compares_nothing(self, client, checked, monkeypatch):  # noqa: F811
+        """C3166: the page draws the held row; intent is neither rendered nor compared on its
+        build (the device page's own comparisons refused while it builds)."""
+        from modules import device_page
+        asked = []
+
+        def refuse(name):
+            def fn(*a, **k):
+                asked.append(name)
+                raise AssertionError(f"the incident page computed {name} on its build")
+            return fn
+        for name in ("intent_check", "_intent_check", "overview_parts"):
+            monkeypatch.setattr(device_page, name, refuse(name))
+        todo = _todo(page(client, cant_fix()))
+        assert asked == [], asked
+        assert _primaries(todo) == ["Restore intent…"], todo
         assert checked["calls"] == ["edge-b"]
 
     @pytest.mark.parametrize("kinds,needs", [(("adjacency",), True), (("alert",), True),
