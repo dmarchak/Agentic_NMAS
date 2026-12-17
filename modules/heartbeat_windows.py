@@ -199,6 +199,34 @@ def plan(H=None, installed_path: str = "") -> dict:
             "installed_path": installed_path}
 
 
+def held() -> dict:
+    """The plan as the heartbeat-plan reader (modules/readers/heartbeat_plan.py) last stored
+    it, never measured here (C3166: no page load waits on Loki or Prometheus): ``{"plan": the
+    plan or None, "at": iso of the plan ("" when none), "error": why the measurement refused,
+    "no_store": bool, "failed": why the newest read failed ("" when it did not), "reading":
+    True when nothing is held yet}``. Absent and unreadable stores are different states: an
+    unreadable one is said, never drawn as "reading"."""
+    from modules import reader_job
+    from modules.readers import heartbeat_plan
+
+    got = reader_job.read_cached(heartbeat_plan.NAME)
+    doc = got.get("doc") or {}
+    value = (doc.get("last_good") or {}).get("value") or {}
+    attempt = doc.get("last_attempt") or {}
+    failed = (f"the heartbeat reader's newest read failed: "
+              f"{attempt.get('error') or 'no reason given'}" if attempt.get("ok") is False
+              else "")
+    if got.get("state") == "unreadable":
+        return {"plan": None, "at": "", "error": got.get("why") or "its store is unreadable",
+                "no_store": False, "failed": failed, "reading": False}
+    if not value:
+        return {"plan": None, "at": "", "error": "", "no_store": False, "failed": failed,
+                "reading": True}
+    return {"plan": value.get("plan"), "at": value.get("at", ""),
+            "error": value.get("error", ""), "no_store": bool(value.get("no_store")),
+            "failed": failed, "reading": False}
+
+
 def _bound(new: dict) -> str:
     """What a confirm of one device is bound to: the window it writes and its basis, never the
     gap counts in the rule's description, which move on every heartbeat (C1482: with ten devices

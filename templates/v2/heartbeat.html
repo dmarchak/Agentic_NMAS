@@ -1,5 +1,5 @@
 {%- extends "v2/base.html" -%}
-{%- from "v2/_macros.html" import icon, badge, info, how, integrations_link -%}
+{%- from "v2/_macros.html" import icon, badge, info, how, integrations_link, stamp, not_read_yet -%}
 {#- The heartbeat re-measure (NSOT_PLAN P.7; routes/v2._heartbeat_ctx), reached
     ONLY from the heartbeat check's Needs attention row, never a tab: every
     device's heartbeat window, installed against measured now, with what each
@@ -22,12 +22,22 @@
   <p class="muted">This page says installed once the file Grafana loads is the one written here.</p>
 </section>
 {%- endif %}
-<section class="card" id="hb-windows">
+{#- C3166: the plan is the heartbeat-plan reader's (modules/readers/heartbeat_plan.py), never
+    measured on this load; the section draws itself again when the reader's plan moves. -#}
+<section class="card" id="hb-windows" hx-disinherit="*" hx-get="{{ url_for('v2.heartbeat', list=chosen) }}" hx-select="#hb-windows" hx-trigger="nmas:heartbeat_plan from:body" hx-swap="outerHTML">
   {#- C1993: the rows are every network's devices told to heartbeat, measured from Default's
       log store and written to the installation's one rules file, whichever network is chosen;
       said once, naming the chosen network when it is not Default. -#}
   <p class="muted" data-installation-wide>The installation's windows: every network's devices told to heartbeat{% if not chosen_is_default %}, not only {{ chosen }}'s{% endif %}, measured from Default's log store and written to the one rules file Grafana loads.</p>
-  {%- if error and no_store %}
+  {%- if plan %}
+  <p class="muted" id="hb-held">Measured {{ stamp(held_at) }} by Mercury's heartbeat reader, every 15 minutes and at once after intent, the inventory or a setting is committed.</p>
+  {%- endif %}
+  {%- if plan and (failed or refused) %}
+  <div class="notice notice-warn" role="status">{{ icon('warn') }}<p>This is the last good measurement: {{ refused or failed }}.</p></div>
+  {%- endif %}
+  {%- if reading %}
+  {{ not_read_yet('The heartbeat windows', every='15 minutes', failed=failed, plural=True) }}
+  {%- elif error and no_store %}
   {#- A setup step, not a failure (Stage 5 step 6, the survey's Heartbeat line): said first, in
       words, with where to make it. -#}
   <div class="notice notice-warn" data-no-store>{{ icon('info') }}<p><strong>Not measured:</strong> no log store is connected to measure from (a window without a measurement is a guess). Connect one on {{ integrations_link('Default') }}.</p></div>
@@ -41,7 +51,7 @@
   <div class="table-wrap">
     <table class="table hb-table">
       <thead><tr>
-        <th scope="col">Device</th><th scope="col">Installed</th><th scope="col">Measured now</th>
+        <th scope="col">Device</th><th scope="col">Installed</th><th scope="col">Measured</th>
         <th scope="col">From</th><th scope="col">The check</th><th scope="col">Write</th>
       </tr></thead>
       <tbody>

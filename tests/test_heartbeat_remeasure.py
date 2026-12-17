@@ -19,6 +19,17 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+#: The page draws the heartbeat-plan reader's held plan (C3166), so a page test runs the REAL
+#: reader first, as its schedule would, into the test's own store.
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
+
+def _held() -> dict:
+    """Run the heartbeat-plan reader once, as its schedule would, and return its document."""
+    from modules import reader_job
+    from modules.readers import heartbeat_plan as HP
+    return reader_job.run_once(HP.READER, announce=None)
+
 
 @pytest.fixture
 def lab(monkeypatch, tmp_path):
@@ -156,6 +167,7 @@ class TestTheConfirm:
 class TestThePage:
     def test_the_page_draws_rows_and_the_confirm_under_the_strict_policy(self, lab):
         import app as A
+        _held()
         r = A.app.test_client().get("/v2/monitoring/heartbeat")
         page = r.get_data(as_text=True)
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
@@ -176,6 +188,7 @@ class TestThePage:
         from tests.test_sdn_connections import make_networks
         make_networks(tmp_path, monkeypatch)
         client = A.app.test_client()
+        _held()
         page = client.get("/v2/monitoring/heartbeat?list=Branch").get_data(as_text=True)
         line = re.search(r"<p class=\"muted\" data-installation-wide>(.*?)</p>", page, re.S)
         assert line, page[:2000]
@@ -188,6 +201,7 @@ class TestThePage:
                                                                                picked=["s9"]))
         assert r.status_code == 200, r.get_json()
         assert set(TestATickedWrite._rules(lab["written"].read_text())) == {"s3", "s9"}
+        _held()
         home = client.get("/v2/monitoring/heartbeat?list=Default").get_data(as_text=True)
         line = re.search(r"<p class=\"muted\" data-installation-wide>(.*?)</p>", home, re.S)
         assert line and "not only" not in line.group(1), line
@@ -199,6 +213,7 @@ class TestThePage:
         words, linking Default's Integrations, never the red "Nothing was measured: no Loki"."""
         import app as A
         monkeypatch.setattr(lab["H"], "_loki_url", lambda arg: "")
+        _held()
         page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
         note = re.search(r'<div class="notice notice-warn" data-no-store>(.*?)</div>', page, re.S)
         assert note, page[:2000]
@@ -212,10 +227,12 @@ class TestThePage:
     def test_after_the_confirm_the_page_names_the_host_step_with_real_values(self, lab):
         import app as A
         c = A.app.test_client()
+        _held()
         page = c.get("/v2/monitoring/heartbeat").get_data(as_text=True)
         fp = json.loads(re.search(r"data-body='([^']*)'", page).group(1).replace("&#34;", '"'))
         r = c.post("/v2/monitoring/heartbeat/apply", json=fp)
         assert r.status_code == 200, r.get_json()
+        _held()
         page = c.get("/v2/monitoring/heartbeat").get_data(as_text=True)
         step = re.search(r'<p class="cmd"><code>([^<]*)</code>', page)
         assert step and str(lab["written"]) in step.group(1) \
@@ -297,6 +314,7 @@ class TestOnlyWhatNeedsIt:
         monkeypatch.setattr(lab["H"], "expected_devices", lambda: ({"s3"}, []))
         p = _plan(lab)
         assert p["needs"] == 0
+        _held()
         page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
         assert 'id="hb-confirm"' not in page and "nothing needs writing" in page
         with pytest.raises(lab["HW"].Refused, match="nothing was written"):
@@ -368,6 +386,7 @@ class TestATickedWrite:
                     r["needs"], r["new"] = True, dict(r["new"], basis="inseparable")
             return p
         monkeypatch.setattr(HW, "plan", plan)
+        _held()
         page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
         s3 = re.search(r'<input[^>]*id="hb-pick-s3"[^>]*>', page).group(0)
         s9 = re.search(r'<input[^>]*id="hb-pick-s9"[^>]*>', page).group(0)
@@ -377,6 +396,7 @@ class TestATickedWrite:
     def test_the_page_ticks_what_needs_a_window_and_posts_the_ticks(self, lab):
         import app as A
         c = A.app.test_client()
+        _held()
         page = c.get("/v2/monitoring/heartbeat").get_data(as_text=True)
         s9 = re.search(r'<input[^>]*id="hb-pick-s9"[^>]*>', page).group(0)
         s3 = re.search(r'<input[^>]*id="hb-pick-s3"[^>]*>', page).group(0)
@@ -386,3 +406,56 @@ class TestATickedWrite:
         r = c.post("/v2/monitoring/heartbeat/apply", json=dict(body, picked=["s9"]))
         assert r.status_code == 200, r.get_json()
         assert set(self._rules(lab["written"].read_text())) == {"s3", "s9"}
+
+
+class TestTheHeldPlan:
+    """C3166: the page measured the plan on every load (13.7 s and 13.9 s for Default's 12
+    devices on the NMAS host, 2026-12-17). The heartbeat-plan reader holds it; the page draws
+    what it holds with its age and measures nothing. Counted, never timed: `plan`'s calls."""
+
+    @staticmethod
+    def _count(lab, monkeypatch):
+        calls, real = [], lab["HW"].plan
+
+        def plan(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+        monkeypatch.setattr(lab["HW"], "plan", plan)
+        return calls
+
+    def test_a_load_and_a_redraw_measure_nothing(self, lab, monkeypatch):
+        import app as A
+        calls = self._count(lab, monkeypatch)
+        doc = _held()
+        assert doc["last_attempt"]["ok"] and len(calls) == 1, (doc["last_attempt"], calls)
+        c = A.app.test_client()
+        for _ in range(3):
+            page = c.get("/v2/monitoring/heartbeat").get_data(as_text=True)
+        assert len(calls) == 1, "a page load measured the plan"
+        assert 'id="hb-s3"' in page and 'id="hb-held"' in page and "Measured <time" in page
+        assert 'hx-trigger="nmas:heartbeat_plan from:body"' in page, "it redraws when it moves"
+
+    def test_before_the_first_read_the_page_says_so_and_measures_nothing(self, lab, monkeypatch):
+        import app as A
+        calls = self._count(lab, monkeypatch)
+        page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
+        assert calls == [] and 'id="hb-s3"' not in page
+        assert "The heartbeat windows have not been read yet" in page, page[:3000]
+        assert 'id="hb-confirm"' not in page
+
+    def test_a_refusal_keeps_the_last_plan_and_says_why(self, lab, monkeypatch):
+        import app as A
+        _held()
+        monkeypatch.setattr(lab["H"], "_loki_url", lambda arg: "")
+        doc = _held()
+        page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
+        assert 'id="hb-s3"' in page, "the last good plan is drawn"
+        assert "This is the last good measurement: no log store is connected" in page
+        assert doc["last_attempt"]["ok"], "a refusal is the plan's answer, not a failed read"
+        held = lab["HW"].held()
+        assert held["plan"] and held["no_store"] and held["error"], \
+            "the reader kept the last plan beside the refusal and its reason"
+
+    def test_intent_inventory_and_settings_wake_it(self):
+        from modules import reader_wakes
+        assert reader_wakes.WOKEN_BY["heartbeat-plan"] == ("intent", "inventory", "settings")

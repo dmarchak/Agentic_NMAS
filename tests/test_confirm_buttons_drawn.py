@@ -1814,18 +1814,22 @@ class TestHeartbeatCards(_Cards):
                       r"Write the ticked windows", "data: every window is current"),
     }
 
-    def _page(self):
+    def _page(self, request):
+        """The page as the heartbeat-plan reader's held plan draws it (C3166): the real reader
+        runs first, into the test's own store, as its schedule would."""
         import app as A
+        request.getfixturevalue("reader_stores_in_tmp")
+        self._hb._held()
         return _text(A.app.test_client().get("/v2/monitoring/heartbeat"))
 
     def drawn_heartbeat(self, request):
         request.getfixturevalue("lab")
-        return self._page()
+        return self._page(request)
 
     def blocked_heartbeat(self, request, monkeypatch):
         lab = request.getfixturevalue("lab")
         monkeypatch.setattr(lab["H"], "expected_devices", lambda: ({"s3"}, []))
-        html = self._page()
+        html = self._page(request)
         assert "nothing needs writing" in html, "floor: the page says nothing needs writing"
         return html
 

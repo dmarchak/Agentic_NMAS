@@ -3416,18 +3416,16 @@ def ip_sla():
 # ---------------------------------------------------------------------------
 
 def _heartbeat_ctx() -> dict:
+    """The page's plan as the heartbeat-plan reader holds it (C3166: measured on every load
+    before, about 14 s for 12 devices), with its age; whether the written file is installed
+    is read here (two local files' hashes)."""
     from modules import heartbeat_windows as HW
-    ctx = {"plan": None, "error": "", "state": {}, "last": HW.last_written(), "host_step": "",
-           "no_store": False}
-    try:
-        ctx["plan"] = HW.plan()
-    except HW.NoLogStore as exc:
-        # A setup step, said as one with its link (Stage 5 step 6), never a red failure.
-        ctx["error"], ctx["no_store"] = str(exc), True
-    except HW.Refused as exc:
-        ctx["error"] = str(exc)
-    except Exception as exc:                              # noqa: BLE001
-        ctx["error"] = f"the measurement failed: {type(exc).__name__}: {exc}"
+    h = HW.held()
+    # A refusal with no plan held is the page's error; beside a held plan it is said with it.
+    ctx = {"plan": h["plan"], "error": "" if h["plan"] else h["error"],
+           "refused": h["error"] if h["plan"] else "", "no_store": h["no_store"],
+           "held_at": h["at"], "failed": h["failed"], "reading": h["reading"],
+           "state": {}, "last": HW.last_written(), "host_step": ""}
     path = (ctx["plan"] or {}).get("written_path", "")
     ctx["state"] = HW.state(path)
     if ctx["state"].get("pending"):

@@ -52,12 +52,6 @@ NON_GUI = {
     "POST /restarts/planned": ("scripts/nmas-planned-restart",
                                "a script that restarts devices declares its planned window "
                                "here, as a verified identity (the lab redeploy)"),
-    # A GUI way in carried as DATA, which a scan of rendered pages cannot see:
-    # the heartbeat check's Needs attention row, its ONE entry point (the
-    # operator, 2026-10-02: never a tab), built in job_health.
-    "GET /v2/monitoring/heartbeat": ("modules/job_health.py",
-                                     "the heartbeat check's Needs attention action, "
-                                     "built by job health; never a tab"),
     # CONCURRENCY_AUDIT R5: the terminal deploy asks before it restarts the service.
     "GET /health/operations": ("scripts/nmas-deploy",
                                "nmas-deploy refuses to restart the service while an "

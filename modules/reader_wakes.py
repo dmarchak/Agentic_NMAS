@@ -104,6 +104,10 @@ WOKEN_BY = {
     # NetBox (`netbox`, a cable among what it may add), a network's source moves with the
     # inventory, NetBox's address and token by settings.
     "netbox-cables": ("netbox", "inventory", "settings"),
+    # C3166: the heartbeat windows' re-measure, from each network's committed intent (its
+    # syslog block decides who is told to heartbeat), the inventory (a retirement drops a
+    # device's rule), and Loki, Prometheus and the heartbeat interval by settings.
+    "heartbeat-plan": ("intent", "inventory", "settings"),
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

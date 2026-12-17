@@ -803,7 +803,9 @@ class TestTheShippedScripts:
                                                     "/v2/incidents?list=Lab",
                                                     # The UX fork's 10a: Monitoring ›
                                                     # Overview (fleet_charts).
-                                                    "/v2/monitoring/overview?list=Lab"))
+                                                    "/v2/monitoring/overview?list=Lab",
+                                                    # C3166: Heartbeat windows (heartbeat_plan).
+                                                    "/v2/monitoring/heartbeat"))
         from modules import device_page
         from modules.nsot import rotate_op
         from routes import device_v2
@@ -892,7 +894,9 @@ class TestTheShippedScripts:
         # reads its job when the preview or the configure ends; heard below).
         # +1 2026-12-17: coverage (C3166: Monitoring › Coverage redraws when the coverage-fleet
         # reader stores a new grid; heard above, on its table).
-        assert len(keys) == 65
+        # +1 2026-12-17: heartbeat_plan (C3166: Heartbeat windows redraws its rows when the
+        # heartbeat-plan reader stores a new plan; heard above).
+        assert len(keys) == 66
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

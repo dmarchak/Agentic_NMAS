@@ -52,7 +52,6 @@ NOT_YET_CONVERTED = {
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.rekey": "the device over SSH (its host key): slice 3, a job",
     "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
-    "v2.heartbeat": "Loki and Prometheus per device: slice 3, a job or arrivals",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline_more": "git log and about 50 stores: slice 3, a timeline index",
@@ -129,7 +128,10 @@ UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/vi
             "/v2/history/query/metric/errors?list=Lab&d=r3",
             # Diagnose… for a device Mercury cannot reach (C3166): an alert's card and a
             # can't-fix row link it; no page of this walk draws one.
-            "/v2/device/r3/diagnose/unreachable?list=Lab")
+            "/v2/device/r3/diagnose/unreachable?list=Lab",
+            # Heartbeat windows (C3166): the heartbeat check's Needs attention row links it;
+            # this walk raises no such row.
+            "/v2/monitoring/heartbeat")
 #: A part a page asks for once it has drawn (``hx-trigger="load"``), whose question goes to a
 #: source on purpose while the page itself waits on nothing: the design's "Loading older lines"
 #: (C3166). Like `PRESSES`, a kind of route by design, each with its why; never a route still
@@ -171,7 +173,10 @@ LATER_PARTS = {
 #: (`device_v2.diagnose_unreachable`) draw the network model with NetBox's cables as the
 #: netbox-cables reader holds them (C3166, C4557). This walk's networks are local, which hold
 #: no cables, so it cannot see a cables read: tests/test_netbox_cables_reader.py holds both
-#: routes asking NetBox nothing on a network that is on NetBox.
+#: routes asking NetBox nothing on a network that is on NetBox. Heartbeat windows
+#: (`v2.heartbeat`) draws the heartbeat-plan reader's held plan (C3166: about 14 s of Loki and
+#: Prometheus a load on the host before); this walk holds no plan, so
+#: tests/test_heartbeat_remeasure.py (`TestTheHeldPlan`) counts that a load measures nothing.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
@@ -180,7 +185,7 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
                   "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
                   "v2.history_query_metric", "device_v2.diagnose_card",
-                  "device_v2.diagnose_unreachable")
+                  "device_v2.diagnose_unreachable", "v2.heartbeat")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

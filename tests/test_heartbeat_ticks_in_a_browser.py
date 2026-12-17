@@ -8,7 +8,10 @@ writes exactly the ticked devices, by Mercury's own record of the write.
 """
 import pytest
 
-from tests.test_heartbeat_remeasure import lab  # noqa: F401  (the fixture)
+from tests.test_heartbeat_remeasure import _held, lab  # noqa: F401  (the fixture)
+
+#: The page draws the heartbeat-plan reader's held plan (C3166): the real reader runs first.
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 WRITES = "return document.querySelector('#hb-writes').textContent"
 
@@ -19,6 +22,7 @@ def test_the_press_carries_exactly_the_ticks_drawn_and_a_reload_restores_none(la
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
     import app as A
+    _held()
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
         b.go(srv.url("/v2/monitoring/heartbeat"))

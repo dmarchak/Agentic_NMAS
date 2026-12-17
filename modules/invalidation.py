@@ -133,6 +133,9 @@ VOCABULARY = {
     "activity_days": "how many records each network's timeline holds for each hour of the "
                      "last 14 days, as the activity-days reader last stored them (Activity's "
                      "bars)",
+    "heartbeat_plan": "the heartbeat windows' re-measure, each device's installed window "
+                      "beside the measured one, as the heartbeat-plan reader last stored it "
+                      "(Monitoring › Heartbeat windows, C3166)",
     "ci_verdict": "the running commit's CI verdict, as the ci-verdict reader last stored it",
     "scheduled_jobs": "each scheduled workflow's newest scheduled runs, as the scheduled-jobs "
                       "reader last stored them",

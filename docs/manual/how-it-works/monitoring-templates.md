@@ -177,7 +177,12 @@ heartbeat stops; the tool reads Grafana's alerts every minute and the stopped he
 Needs attention row. An hourly check on the host (`nmas-heartbeat-check`, a systemd timer)
 re-measures each window; when a device's rate has moved, job health raises a row whose
 action opens the re-measure, which writes new rules as you and names the one host step that
-installs them in Grafana. Its Write column is ticked for each device whose check fails.
+installs them in Grafana. The page draws the re-measure as Mercury's heartbeat reader last
+measured it, with when: every 15 minutes, and at once after intent, the inventory or a setting
+is committed, so opening it waits on nothing (a measurement takes about 14 s for a dozen
+devices). When the newest measurement refused (Loki not answering for every device, say), the
+page draws the last good one and says why. Its Write column is ticked for each device whose
+check fails.
 **Write the ticked windows** is the confirm, drawn only when a window needs writing. Only
 the ticked devices' windows are written; every other device keeps the rule Grafana runs now.
 At the confirm, each ticked device is measured again, and if its window moved since the
