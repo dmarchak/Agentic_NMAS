@@ -3961,15 +3961,19 @@ def _nsot_export_and_code_repo(client, _lab, _mp):
         mp.setattr(X, "build", lambda network, **kw: real(
             network, get=fake_netbox(records)[0], version=lambda: records["netbox_version"]))
         assert client.get("/v2/sdn/apps?list=Lab").status_code == 200
-        html = client.post("/v2/sdn/export/preview", data={"list": "Lab"}).get_data(as_text=True)
+        # C2860: each press answers busy at once (the busy cards drawn) and its card is read
+        # again by its job's id: the preview, the commit busy on it, the result.
+        from tests.test_nsot_export_op import _answer
+        r = _answer(client, "/v2/sdn/export/preview", {"list": "Lab"})
+        html = r.get_data(as_text=True)
         fields = {m.group(1): unescape(m.group(2)) for m in re.finditer(
             r'<input type="hidden" name="([a-z_0-9]+)" value="([^"]*)"', html)}
-        assert client.post("/v2/sdn/export/confirm", data={k: fields[k] for k in (
-            "list", "hash", "sha256", "base_blob")}).status_code == 200
+        assert _answer(client, "/v2/sdn/export/confirm", {k: fields[k] for k in (
+            "list", "hash", "sha256", "base_blob", "preview_job")}).status_code == 200
         assert client.get("/v2/sdn/export?list=Lab").status_code == 200
-        assert "nothing to commit" in client.post("/v2/sdn/export/preview",
-                                                  data={"list": "Lab"}).get_data(as_text=True)
-        assert client.post("/v2/sdn/export/confirm", data={
+        assert "nothing to commit" in _answer(client, "/v2/sdn/export/preview",
+                                              {"list": "Lab"}).get_data(as_text=True)
+        assert _answer(client, "/v2/sdn/export/confirm", {
             "list": "Lab", "hash": "0" * 64, "sha256": fields["sha256"],
             "base_blob": ""}).status_code == 409
         # A code repository with one app and a folder that does not register.

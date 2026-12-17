@@ -45,7 +45,8 @@ def _ctx(tab: str) -> dict:
             "v": (request.args.get("v") or "").strip(),
             "controller": (request.args.get("controller") or "").strip(),
             "receipt": (request.args.get("receipt") or "").strip(),
-            "deploy_job": (request.args.get("deploy_job") or "").strip()})
+            "deploy_job": (request.args.get("deploy_job") or "").strip(),
+            "export_job": (request.args.get("export_job") or "").strip()})
     elif tab == "responses":
         from modules import sdn_ops_page
 
@@ -621,37 +622,41 @@ def _export_network() -> tuple:
 
 @bp.route("/export", methods=["GET"])
 def export_card():
-    """The NSOT export card at rest (Cancel, Close): the committed export as its history says.
-    A read."""
+    """The NSOT export card at rest (Cancel, Close): the committed export as its history says;
+    or, given a *job* (C2860), that preview's or commit's card as its job stands, read again
+    when a job starts or ends. A read."""
     from modules.nsot import export_op
 
+    job = (request.args.get("job") or "").strip()
+    if job:
+        x = export_op.card(job, _list_name(), (request.args.get("preview_job") or "").strip())
+        # A job whose answer is a refusal answers 409, as its request did when it ran there.
+        return _export_card(x, 409 if x["state_card"] == "refused" else 200)
     return _export_card(dict(export_op.last(_list_name()), state_card="rest"))
 
 
 @bp.route("/export/preview", methods=["POST"])
 def export_preview():
-    """Export from NetBox…: the network's export read from NetBox now, its hash beside the
-    committed one and what it changes by kind (artboards C and D). Writes nothing."""
+    """Export from NetBox…: the network's export read from NetBox, its hash beside the
+    committed one and what it changes by kind (artboards C and D), as a job (C2860): the card
+    answers at once, busy, and draws the preview when the job ends. Writes nothing."""
+    from modules import identity
     from modules.nsot import export_op
 
     network, refused = _export_network()
     if refused:
         return _export_card({"state_card": "refused", "network": network, "error": refused},
                             400)
-    p = export_op.preview(network)
-    if not p["ok"]:
-        return _export_card({"state_card": "refused", "network": network,
-                             "error": p["error"]}, 409)
-    # What the card draws: the export's bytes and the outcome's flags stay with the operation.
-    for key in ("bytes", "ok", "error"):
-        p.pop(key, None)
-    return _export_card(dict(p, state_card=p.pop("state")))
+    job = export_op.start_preview(network, identity.request_actor())
+    return _export_card(export_op.card(job, network, started=True), 202)
 
 
 @bp.route("/export/confirm", methods=["POST"])
 def export_confirm():
-    """Commit the export as the verified person, bound to the preview's hash: NetBox read again,
-    a moved export or committed file refused naming both (artboards E and F)."""
+    """Commit the export as the verified person, bound to the preview's hash, as a job
+    (C2860): NetBox read again, a moved export or committed file refused naming both
+    (artboards E and F). The card answers at once, its Commit busy, and draws the result when
+    the job ends."""
     from modules import identity
     from modules.nsot import export_op
 
@@ -661,16 +666,13 @@ def export_confirm():
                             400)
     actor = identity.request_actor()
     then_blob = request.form.get("base_blob")
-    done = export_op.apply(network, (request.form.get("hash") or "").strip(), actor=actor,
-                           actor_verified=identity.actor_verification(actor),
-                           then_sha=(request.form.get("sha256") or "").strip(),
-                           then_blob=then_blob.strip() if then_blob is not None else None)
-    outcome = done.pop("outcome")
-    if outcome == "refused":
-        return _export_card({"state_card": "refused", "network": network,
-                             "error": done["error"], "moved": done.get("moved", False)}, 409)
-    done.pop("error", None)
-    return _export_card(dict(done, state_card=outcome))
+    job = export_op.start_confirm(network, (request.form.get("hash") or "").strip(),
+                                  actor=actor, actor_verified=identity.actor_verification(actor),
+                                  then_sha=(request.form.get("sha256") or "").strip(),
+                                  then_blob=then_blob.strip() if then_blob is not None else None)
+    return _export_card(export_op.card(job, network,
+                                       (request.form.get("preview_job") or "").strip(),
+                                       started=True), 202)
 
 
 # Board controller-app-deploy (artboards C to H), signed off by the operator 2026-11-07; C2677.

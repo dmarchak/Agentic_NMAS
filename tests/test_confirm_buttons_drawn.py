@@ -2470,8 +2470,10 @@ class TestNsotExportCards(_Cards):
     @staticmethod
     def _preview():
         import app as A
-        return _text(A.app.test_client().post("/v2/sdn/export/preview",
-                                              data={"list": "Default"}))
+        from tests.test_nsot_export_op import _answer
+        # C2860: the preview answers busy at once; its card is read by its job's id.
+        return _text(_answer(A.app.test_client(), "/v2/sdn/export/preview",
+                             {"list": "Default"}))
 
     def drawn_commit(self, request):
         request.getfixturevalue("lab")

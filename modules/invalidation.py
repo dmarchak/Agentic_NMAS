@@ -725,8 +725,10 @@ DECLARED = {
     "sdn_v2.apps_preview": ("reads",),
     # Board nsot-export (C2777): the preview reads NetBox and writes nothing; the confirm commits
     # the network's NSOT export, which SDN › Apps and every deploy read, and publishes it.
-    "sdn_v2.export_preview": Nothing("reads a network's records from NetBox and draws its NSOT export's preview in its card; the confirm commits"),
-    "sdn_v2.export_confirm": ("nsot_export", "remote"),
+    # C2860: each runs as a job (export_op.start_preview, start_confirm), its start and end
+    # announced on `in_progress`, which the card follows.
+    "sdn_v2.export_preview": ("in_progress",),
+    "sdn_v2.export_confirm": ("nsot_export", "remote", "in_progress"),
     # Lab 9 Objective 2 (C2902): SDN › Switches. The previews read and write nothing; a
     # template's confirmation is a commit (published); a configuration changes the switches and
     # records the run, so SDN's regions read again.

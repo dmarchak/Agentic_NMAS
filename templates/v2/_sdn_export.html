@@ -22,9 +22,18 @@
 {#- Close and Cancel draw the card at rest again (a read); with no script, they open the tab. -#}
 {%- set back = url_for('sdn_v2.apps', list=net) if net else '' -%}
 {%- set back_get = url_for('sdn_v2.export_card', list=net) if net else '' -%}
+{#- C2860: a preview or a commit runs as a job; while it runs, the card it was started from is
+    drawn with that control busy on itself, and follows the job by its id, read again when a
+    job starts or ends (`in_progress`), until its answer replaces the card. -#}
+{%- macro follows() -%}
+{%- if x.busy %} aria-busy="true" data-holds-live="review" hx-get="{{ url_for('sdn_v2.export_card', list=net, job=x.job, preview_job=x.preview_job or None) }}" hx-trigger="nmas:in_progress from:body" hx-swap="outerHTML"{% endif -%}
+{%- endmacro -%}
+{%- macro busy_button(words, title, step) -%}
+<button class="btn btn-primary" type="button" disabled aria-disabled="true" aria-busy="true" data-op="nsot-export" title="{{ title }}">{{ words }}</button>{{ how('nsot-export', step) }}
+{%- endmacro -%}
 
 {%- if x.state_card == 'rest' %}
-<section class="card sdn-export" id="nsot-export" aria-labelledby="h-nsot-export">
+<section class="card sdn-export" id="nsot-export" aria-labelledby="h-nsot-export"{{ follows() }}>
   <div class="sdn-ctl-hd"><h2 id="h-nsot-export">NSOT export</h2>{{ badge({'ok': 'committed', 'none': 'none committed', 'unreadable': "can't be read"}[x.state], {'ok': 'ok', 'none': 'warn', 'unreadable': 'danger'}[x.state]) }}</div>
   {%- if x.state == 'none' %}
   <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ net }} has no committed NSOT export, so its controller hosts and their expected switches and links can't be listed.{% if x.netbox %} Export it from NetBox to list them.{% else %} {{ x.source_words }}.{% endif %}</p></div>
@@ -41,13 +50,15 @@
   {#- Each fact once (Stage 5 step 6): where nothing is committed and the devices are not
       NetBox's, the notice above already says why no export can be made, so the disabled
       button would only say it again. -#}
-  {%- if x.netbox or x.state != 'none' or (x.netbox is not defined) %}
+  {%- if x.busy %}
+  <p class="apps-act">{{ busy_button('Reading NetBox…' if x.busy == 'reading' else 'Committing…', 'Runs until its answer replaces this card', 'preview' if x.busy == 'reading' else 'confirm') }}</p>
+  {%- elif x.netbox or x.state != 'none' or (x.netbox is not defined) %}
   {{ preview_form(primary=(x.state != 'ok')) }}
   {%- endif %}
 </section>
 
 {%- elif x.state_card in ('preview', 'nothing') %}
-<section class="card sdn-op sdn-export export-op" id="nsot-export" data-holds-live="review" aria-labelledby="h-nsot-export">
+<section class="card sdn-op sdn-export export-op" id="nsot-export"{% if x.busy %}{{ follows() }}{% else %} data-holds-live="review"{% endif %} aria-labelledby="h-nsot-export">
   {%- set c = x.committed %}
   {%- if x.state_card == 'nothing' %}
   <div class="sdn-ctl-hd"><h2 id="h-nsot-export">{{ net }}'s NSOT export: nothing to commit</h2>{{ badge('unchanged', 'muted') }}</div>
@@ -77,11 +88,15 @@
     {%- if quiet %}<tr><td class="faint">{{ quiet | join(', ') }}</td><td class="faint" colspan="3">unchanged</td></tr>{% endif %}
     </tbody>
   </table></div>
+  {%- if x.busy %}
+  <p class="apps-act">{{ busy_button('Committing…', 'Reads NetBox again and commits this export as you, if nothing moved; runs until its result replaces this card', 'confirm') }}</p>
+  {%- else %}
   <form class="apps-act export-confirm" hx-post="{{ url_for('sdn_v2.export_confirm') }}" hx-target="#nsot-export" hx-swap="outerHTML" hx-disabled-elt="find button">
-    <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="hash" value="{{ x.hash }}"><input type="hidden" name="sha256" value="{{ x.sha256 }}"><input type="hidden" name="base_blob" value="{{ x.base_blob }}">
+    <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="hash" value="{{ x.hash }}"><input type="hidden" name="sha256" value="{{ x.sha256 }}"><input type="hidden" name="base_blob" value="{{ x.base_blob }}"><input type="hidden" name="preview_job" value="{{ x.job }}">
     <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="nsot-export" title="Reads NetBox again and commits this export as you, if nothing moved"{{ gate('approve') }}><span class="op-idle">Commit the export</span><span class="op-busy">Committing…</span></button>{{ how('nsot-export', 'confirm') }}
     <a class="btn" href="{{ back }}" hx-get="{{ back_get }}" hx-target="#nsot-export" hx-swap="outerHTML">Cancel</a>
   </form>
+  {%- endif %}
   {%- endif %}
 </section>
 

@@ -86,11 +86,11 @@ def _bodies(v):
         "sdn_v2.reapply_preview": (409, ("form", {"list": LIST}),
                                    "no connection, switch or response named: refused naming "
                                    "what is missing, nothing read"),
-        # C2777: SDN › Apps' Export from NetBox… (the NSOT export's preview).
-        "sdn_v2.export_preview": (409, ("form", {"list": LIST}),
-                                  "the network's devices are not NetBox's, or NetBox is not "
-                                  "reachable from the test: refused naming why, nothing "
-                                  "written"),
+        # C2777: SDN › Apps' Export from NetBox… (the NSOT export's preview); C2860: it
+        # answers its busy card at once (202), NetBox read in its job.
+        "sdn_v2.export_preview": (202, ("form", {"list": LIST}),
+                                  "the card at rest, Reading NetBox… busy on itself, its job "
+                                  "started: nothing written"),
         # Lab 9 Objective 2 (C2902): SDN › Switches' previews and Verify now.
         "sdn_switches_v2.configure_preview": (409, ("form", {"list": LIST}),
                                               "no switch is chosen and none in the network's "

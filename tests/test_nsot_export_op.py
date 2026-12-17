@@ -233,6 +233,32 @@ def _client():
     return A.app.test_client()
 
 
+def _data_announced(state) -> list:
+    """What an export run announced but its job's own start and end (C2860: `in_progress`,
+    which the card follows): the data keys a commit announces, none for a preview."""
+    return [a for a in state["announced"] if a != (("in_progress",), "in-progress")]
+
+
+def _answer(c, path, data):
+    """Press *path* (C2860: the preview and the confirm each answer at once, busy, their job
+    running), wait for its job, and read its card as the card's own follow-up reads it: the
+    response."""
+    import re
+    from html import unescape
+
+    from modules.nsot import capture_job
+
+    r = c.post(path, data=data)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 202 and 'aria-busy="true"' in html, (r.status_code, html)
+    url = unescape(re.search(r'id="nsot-export"[^>]*hx-get="([^"]+)"', html).group(1))
+    job = re.search(r"[?&]job=([0-9a-f]{32})", url).group(1)
+    assert capture_job.wait(job, 30), "the export's job did not end in 30 s"
+    got = c.get(url)
+    got.posted = r
+    return got
+
+
 def test_a_network_with_its_own_list_says_why_once_in_settings_words(lab, monkeypatch):
     """Stage 5 step 6 (each fact once, plain words): on a network whose devices are its own
     list, the card's notice says why no export can be made, in Settings' words ("its own
@@ -262,8 +288,8 @@ def test_sdn_apps_draws_the_card_none_committed_and_its_preview_commits_nothing(
     assert f"{NET} has no committed NSOT export" in html
     assert 'data-op="nsot-export"' in html and "Export from NetBox…" in html
     # Pressed: the preview draws, and nothing is committed.
-    assert c.post("/v2/sdn/export/preview", data={"list": NET}).status_code == 200
-    assert OP.last(NET)["state"] == "none" and lab["announced"] == []
+    assert _answer(c, "/v2/sdn/export/preview", {"list": NET}).status_code == 200
+    assert OP.last(NET)["state"] == "none" and _data_announced(lab) == []
 
 
 def test_the_apps_region_redraws_on_the_export_and_draws_the_new_commit(lab):
@@ -273,9 +299,9 @@ def test_the_apps_region_redraws_on_the_export_and_draws_the_new_commit(lab):
 
     c = _client()
     p = OP.preview(NET)
-    assert c.post("/v2/sdn/export/confirm", data={"list": NET, "hash": p["hash"],
-                                                  "sha256": p["sha256"],
-                                                  "base_blob": ""}).status_code == 200
+    assert _answer(c, "/v2/sdn/export/confirm", {"list": NET, "hash": p["hash"],
+                                                 "sha256": p["sha256"],
+                                                 "base_blob": ""}).status_code == 200
     html = c.get(f"/v2/sdn/view?list={NET}&tab=apps").get_data(as_text=True)
     trigger = re.search(r'<div id="sdn"[^>]*hx-trigger="([^"]*)"', html).group(1)
     assert "nmas:nsot_export from:body" in trigger and "nmas:code_repo from:body" in trigger
@@ -284,18 +310,18 @@ def test_the_apps_region_redraws_on_the_export_and_draws_the_new_commit(lab):
 
 def test_the_preview_and_confirm_answer_in_the_cards_place_and_declare_what_moved(lab):
     c = _client()
-    r = c.post("/v2/sdn/export/preview", data={"list": NET})
+    r = _answer(c, "/v2/sdn/export/preview", {"list": NET})
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and "Commit the export" in html and "data-holds-live" in html
     p = OP.preview(NET)
     assert f'name="hash" value="{p["hash"]}"' in html
     assert f'name="sha256" value="{p["sha256"]}"' in html
     assert "none: this is Default's first export" in html
-    r = c.post("/v2/sdn/export/confirm", data={"list": NET, "hash": p["hash"],
-                                               "sha256": p["sha256"], "base_blob": ""})
+    r = _answer(c, "/v2/sdn/export/confirm", {"list": NET, "hash": p["hash"],
+                                              "sha256": p["sha256"], "base_blob": ""})
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and "Committed Default's NSOT export" in html, html
-    assert "nsot_export" in r.headers.get("X-NMAS-Invalidates", "")
+    assert "nsot_export" in r.posted.headers.get("X-NMAS-Invalidates", "")
     assert OP.last(NET)["state"] == "ok"
     rest = c.get(f"/v2/sdn/apps?list={NET}").get_data(as_text=True)
     assert f"sha256:{p['sha256'][:4]}…{p['sha256'][-4:]}" in rest and ">committed<" in rest
@@ -306,22 +332,22 @@ def test_the_preview_draws_the_end_hosts_kind_by_name(lab):
     from tests.test_nsot_export import _with_hosts
 
     lab["records"] = _with_hosts(lab["records"])
-    html = _client().post("/v2/sdn/export/preview", data={"list": NET}).get_data(as_text=True)
+    html = _answer(_client(), "/v2/sdn/export/preview", {"list": NET}).get_data(as_text=True)
     row = html[html.index('data-l="Kind">End hosts'):]
     row = row[:row.index("</tr>")]
     assert "(2 now)" in row and "h1" in row and "h2" in row
     devices = html[html.index('data-l="Kind">Devices'):]
     assert "h1" not in devices[:devices.index("</tr>")]
     # The effect of the press: a preview commits nothing and announces nothing.
-    assert OP.last(NET)["state"] == "none" and lab["announced"] == []
+    assert OP.last(NET)["state"] == "none" and _data_announced(lab) == []
 
 
 def test_a_confirm_whose_hash_moved_answers_409_and_commits_nothing(lab):
     c = _client()
     p = OP.preview(NET)
     _rename_a_switch(lab)
-    r = c.post("/v2/sdn/export/confirm", data={"list": NET, "hash": p["hash"],
-                                               "sha256": p["sha256"], "base_blob": ""})
+    r = _answer(c, "/v2/sdn/export/confirm", {"list": NET, "hash": p["hash"],
+                                              "sha256": p["sha256"], "base_blob": ""})
     html = r.get_data(as_text=True)
     assert r.status_code == 409 and "the export moved since the preview" in html
     assert "Preview again" in html and OP.last(NET)["state"] == "none"
@@ -333,3 +359,126 @@ def test_a_preview_naming_no_network_is_refused(lab):
     r = _client().post("/v2/sdn/export/preview", data={"list": "nowhere"})
     assert r.status_code == 400 and "there is no network named" in r.get_data(as_text=True)
     assert not listref.exists("nowhere") and OP.last(NET)["state"] == "none"
+
+
+# ── C2860: NetBox is read in a job, never in the request ───────────────────────────────────────
+
+@pytest.fixture
+def held(lab, monkeypatch):
+    """NetBox held: every read of it waits until the test lets it go (``state["go"]``), so a
+    request that read NetBox could not answer while it is held."""
+    import threading
+
+    go = threading.Event()
+    real = X.build
+
+    def build(network, **kw):
+        assert go.wait(30), "the test never let NetBox answer"
+        return real(network, **kw)
+
+    monkeypatch.setattr(X, "build", build)
+    lab["go"] = go
+    yield lab
+    go.set()
+
+
+def _follow(html):
+    """The busy card's follow-up: its URL, its job's id and what it is triggered by."""
+    import re
+    from html import unescape
+
+    m = re.search(r'id="nsot-export"[^>]*hx-get="([^"]+)" hx-trigger="([^"]+)"', html)
+    assert m, html
+    url = unescape(m.group(1))
+    return url, re.search(r"[?&]job=([0-9a-f]{32})", url).group(1), m.group(2)
+
+
+def test_the_preview_answers_busy_while_netbox_is_still_being_read(held):
+    """C2860: Export from NetBox… answers before NetBox has (a 900-device network's reads
+    take minutes, past the proxy's 100 s): the card at rest, its control busy on itself and
+    the live redraw held, following its job on `in_progress` until the preview replaces it."""
+    from modules.nsot import capture_job
+
+    c = _client()
+    r = c.post("/v2/sdn/export/preview", data={"list": NET})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 202 and "Reading NetBox…" in html and 'aria-busy="true"' in html
+    assert "data-holds-live" in html and "Export from NetBox…" not in html
+    url, job, trigger = _follow(html)
+    assert trigger == "nmas:in_progress from:body"
+    assert capture_job.get(job)["state"] == "running"
+    # Read again while NetBox is still held: still busy, never an empty preview.
+    again = c.get(url)
+    assert again.status_code == 200 and "Reading NetBox…" in again.get_data(as_text=True)
+    held["go"].set()
+    assert capture_job.wait(job, 30)
+    done = c.get(url).get_data(as_text=True)
+    assert "Commit the export" in done and f'name="preview_job" value="{job}"' in done
+    assert 'aria-busy="true"' not in done
+    assert OP.last(NET)["state"] == "none" and _data_announced(held) == []
+    # What the card follows: the job's start and its end, each announced on `in_progress`.
+    assert held["announced"].count((("in_progress",), "in-progress")) >= 2
+
+
+def test_the_commit_answers_busy_on_its_preview_and_draws_its_result(held):
+    """The confirm reads NetBox again (its check), so it runs as a job too: the preview it
+    was confirmed from is drawn with Commit busy on itself and no Cancel (a commit under way
+    cannot be cancelled), then the result replaces it."""
+    from modules.nsot import capture_job
+
+    c = _client()
+    held["go"].set()
+    first = _answer(c, "/v2/sdn/export/preview", {"list": NET})
+    _, preview_job, _ = _follow(first.posted.get_data(as_text=True))
+    p = OP.preview(NET)
+    held["go"].clear()
+    r = c.post("/v2/sdn/export/confirm", data={"list": NET, "hash": p["hash"],
+                                               "sha256": p["sha256"], "base_blob": "",
+                                               "preview_job": preview_job})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 202 and "Committing…" in html and 'aria-busy="true"' in html
+    assert "Commit the export" not in html and ">Cancel<" not in html
+    assert "none: this is Default's first export" in html
+    url, job, _ = _follow(html)
+    assert f"preview_job={preview_job}" in url and OP.last(NET)["state"] == "none"
+    held["go"].set()
+    assert capture_job.wait(job, 30)
+    done = c.get(url)
+    assert done.status_code == 200
+    assert "Committed Default's NSOT export" in done.get_data(as_text=True)
+    assert OP.last(NET)["state"] == "ok"
+
+
+def test_a_run_this_server_holds_no_record_of_is_refused_and_says_where_to_look(lab):
+    """A job lost to a restart, or past its keep, or another network's, is never drawn as an
+    empty preview or a result: refused, naming where a commit would be recorded."""
+    from html import unescape
+
+    from modules.nsot import capture_job
+
+    c = _client()
+    r = c.get(f"/v2/sdn/export?list={NET}&job={'a' * 32}")
+    html = unescape(r.get_data(as_text=True))
+    assert r.status_code == 409 and "holds no record of Default's export run aaaaaaaa" in html
+    assert "History › Commits" in html
+    # Another network's run is not this one's.
+    job = capture_job.start("Elsewhere", "x", ACTOR, lambda _j: {"ok": True}, kind=OP.PREVIEW_KIND)
+    assert capture_job.wait(job, 30)
+    r = c.get(f"/v2/sdn/export?list={NET}&job={job}")
+    assert r.status_code == 409 and "holds no record" in r.get_data(as_text=True)
+
+
+def test_in_progress_lists_the_run_and_its_link_reopens_its_card(lab):
+    """C3082's class: a job says where it reopens. The export's run is listed by In progress,
+    its link SDN › Apps with the run's card in the export card's place."""
+    from modules.nsot import capture_job
+
+    c = _client()
+    done = _answer(c, "/v2/sdn/export/preview", {"list": NET})
+    _, job, _ = _follow(done.posted.get_data(as_text=True))
+    (row,) = [r for r in capture_job.card_jobs() if r["job"] == job]
+    assert row["page"] == f"/v2/sdn/apps?list={NET}&export_job={job}", row
+    html = c.get(row["page"]).get_data(as_text=True)
+    assert "Commit the export" in html and f'name="preview_job" value="{job}"' in html
+    # Without the job, the card at rest.
+    assert "Commit the export" not in c.get(f"/v2/sdn/apps?list={NET}").get_data(as_text=True)

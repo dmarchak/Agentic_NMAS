@@ -260,8 +260,11 @@ def apps_view(network: str, args=None) -> dict:
            "registered_problems": list(registered.get("problems") or []),
            "repo": {"path": repo.get("path", ""), "commit": repo.get("commit", ""),
                     "fetched_at": repo.get("fetched_at", "")},
-           # Board nsot-export, artboards A and B: the committed export, from its history.
-           "export": dict(export_op.last(network), state_card="rest"),
+           # Board nsot-export, artboards A and B: the committed export, from its history; or a
+           # preview's or commit's card by its job, opened from In progress (C2860).
+           "export": (export_op.card(capture_job.job_id(args.get("export_job")), network)
+                      if capture_job.job_id(args.get("export_job"))
+                      else dict(export_op.last(network), state_card="rest")),
            # Board authoring-from-words F: Add an app as a Draft… at rest (the setting only).
            "draft": draft_write.control(network),
            # Board lab9-sdn B (C2904): DHCP steering at rest, from the export and the store.

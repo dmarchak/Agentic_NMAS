@@ -26,6 +26,13 @@ export commit from the repository's history, so the card says the same later; Hi
 Commits lists it with its Actor and its Export-Sha256.
 
 A preview whose export is the committed one, byte for byte, says so and offers no confirm.
+
+**Each read of NetBox runs as a job, never in its request** (C2860): `start_preview` and
+`start_confirm` run `preview` and `apply` on `capture_job`'s thread and answer at once, and the
+card follows the job by its id (`card`), drawn again when a job starts or ends
+(``in_progress``). NetBox answers a page of 50 records in about 0.4 to 1.1 s on the host
+(measured 2026-12-17), so a 900-device network's reads take minutes, past the access proxy's
+100 s, which would end the request with no answer.
 """
 
 import hashlib
@@ -35,6 +42,8 @@ import logging
 log = logging.getLogger(__name__)
 
 KIND = "nsot export"
+#: The preview's job, apart from the confirm's (`KIND`), so `card` knows which it follows.
+PREVIEW_KIND = "nsot export preview"
 STEPS = ("read", "compare", "confirm", "check", "commit", "announce")
 ANNOUNCER = "nsot-export"
 ANNOUNCE_KEYS = ("nsot_export",)
@@ -192,3 +201,85 @@ def _announce(network: str) -> None:
         invalidation.announce(ANNOUNCE_KEYS, by=ANNOUNCER)
     except Exception as exc:                          # noqa: BLE001 (counted in the log)
         log.warning("nsot export: %s's commit was not announced: %s", network, exc)
+
+
+def _start(network: str, kind: str, words: str, actor: str, work) -> str:
+    """*work* run as `capture_job`'s job (C2860), its start and end announced on
+    ``in_progress``, which the card follows: nothing else moved when a preview ends, and a
+    commit announces `ANNOUNCE_KEYS` itself. In progress lists it, its link SDN › Apps with
+    the job's card in the export card's place (C3082: a job says where it reopens)."""
+    from urllib.parse import quote
+
+    from modules.nsot import capture_job
+
+    return capture_job.start(network, f"{network}'s NSOT export: {words}", actor, work,
+                             kind=kind, announce_keys=capture_job.MOVED_KEYS,
+                             announcer=capture_job.MOVED_ANNOUNCER,
+                             page=f"/v2/sdn/apps?list={quote(network)}&export_job={{job}}")
+
+
+def start_preview(network: str, actor: str) -> str:
+    """``read`` and ``compare`` as a job; its id at once. Its answer is `preview`'s, the
+    export's bytes left with the operation."""
+    def work(_job):
+        p = preview(network)
+        p.pop("bytes", None)
+        return p
+    return _start(network, PREVIEW_KIND, "the preview", actor, work)
+
+
+def start_confirm(network: str, confirmed: str, *, actor: str, actor_verified: str,
+                  then_sha: str = "", then_blob: str = None) -> str:
+    """``confirm`` to ``announce`` as a job; its id at once. Its answer is `apply`'s."""
+    return _start(network, KIND, "the commit", actor, lambda _job: apply(
+        network, confirmed, actor=actor, actor_verified=actor_verified, then_sha=then_sha,
+        then_blob=then_blob))
+
+
+def card(job_id: str, network: str, preview_job: str = "", started: bool = False) -> dict:
+    """The card's ``x`` for the job *job_id*: while it runs, the card it was started from with
+    its control busy (``busy``: ``reading`` on the card at rest, ``committing`` on the preview
+    of *preview_job*, the job that drew it); once it ends, its answer (`preview`'s or
+    `apply`'s); a job this server holds no record of, or another network's, refused, saying
+    so. *started*: the request that started it draws it running, whatever it reads now, so
+    the answer is always the busy card; a job that ended before the card landed is read again
+    by the page's catch-up (`catchUpMissed`, its end announced after the request began)."""
+    from modules.nsot import capture_job
+
+    job = capture_job.get(job_id) if capture_job.job_id(job_id) else None
+    if job is None or job.get("list") != network:
+        return {"state_card": "refused", "network": network, "error": (
+            f"this server holds no record of {network}'s export run {job_id[:8] or '(none)'}: "
+            f"a run is kept {capture_job.KEEP_S // 60} minutes after it ends, and none across "
+            "a restart. Whether an export was committed is in History › Commits")}
+    if started or job["state"] == "running":
+        if job.get("kind") == KIND:
+            before = capture_job.get(preview_job) if capture_job.job_id(preview_job) else None
+            drawn = _previewed((before or {}).get("payload"))
+            if (before or {}).get("list") == network and drawn.get("state_card") == "preview":
+                return dict(drawn, busy="committing", job=job_id, preview_job=preview_job)
+            return dict(last(network), state_card="rest", busy="committing", job=job_id)
+        return dict(last(network), state_card="rest", busy="reading", job=job_id)
+    got = dict(job.get("payload") or {})
+    if job["state"] != "done" or not got:
+        return {"state_card": "refused", "network": network,
+                "error": f"the export's run failed: {job.get('error') or 'it gave no answer'}"}
+    if job.get("kind") == KIND:
+        outcome = got.pop("outcome", "refused")
+        if outcome == "refused":
+            return {"state_card": "refused", "network": network, "error": got.get("error", ""),
+                    "moved": got.get("moved", False)}
+        got.pop("error", None)
+        return dict(got, state_card=outcome)
+    if not got.get("ok"):
+        return {"state_card": "refused", "network": network, "error": got.get("error", "")}
+    return dict(_previewed(got), job=job_id)
+
+
+def _previewed(payload) -> dict:
+    """A preview job's answer as the card draws it: its state as the card's, the outcome's
+    flags left with the operation (the card draws neither)."""
+    got = dict(payload or {})
+    got.pop("ok", None)
+    got.pop("error", None)
+    return dict(got, state_card=got.pop("state", ""))

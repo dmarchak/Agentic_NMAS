@@ -487,14 +487,15 @@ class TestObj1aTheExport:
 
         k = kit()
         net = _export.NET
-        r = k.me.post("/v2/sdn/export/preview", data={"list": net})
+        # C2860: each press answers busy at once and its card is read again by its job's id.
+        r = _export._answer(k.me, "/v2/sdn/export/preview", {"list": net})
         assert r.status_code == 200 and "Commit the export" in _text(r), _text(r)[:600]
         f = _hidden(r.get_data(as_text=True))
         form = {"list": net, "hash": f["hash"], "sha256": f["sha256"], "base_blob": ""}
-        out = k.nobody.post("/v2/sdn/export/confirm", data=form)
+        out = _export._answer(k.nobody, "/v2/sdn/export/confirm", form)
         assert out.status_code == 409 and export_op.last(net)["state"] == "none"
         k.refused_by_itself(out, "an NSOT export is committed by a verified person")
-        r = k.me.post("/v2/sdn/export/confirm", data=form)
+        r = _export._answer(k.me, "/v2/sdn/export/confirm", form)
         assert r.status_code == 200 and f"Committed {net}'s NSOT export" in _text(r), \
             _text(r)[:600]
         assert export_op.last(net)["actor"] == NAME

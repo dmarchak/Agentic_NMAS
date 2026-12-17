@@ -36,6 +36,14 @@ committed one's (with its commit, when and who), where it goes, and a table of w
 kind. Each kind's names fold under its count; a kind that does not change is listed once as
 unchanged. Reading the preview writes nothing.
 
+NetBox is read in the background, never while the page waits: a large network's records take
+minutes to read. The card stays where it is with **Reading NetBox…** busy until the preview
+replaces it, and **Commit the export** stays busy as **Committing…** until the result does.
+You can leave the page meanwhile: the top bar's In progress lists the run, and its link opens
+SDN › Apps with the run's card in the export card's place, still busy or with its answer. A
+run is kept 30 minutes after it ends; one Mercury has no record of (it restarted since) is
+refused, saying so, and History's commits say whether it committed.
+
 ## A preview that changes nothing {#nothing}
 
 When NetBox reads as the committed export, byte for byte, the card says so and offers no
