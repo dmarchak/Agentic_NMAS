@@ -87,7 +87,7 @@ class TestTheOverview:
                                                       state, offered):
         """Pressed, the action opens the card, whose read starts the preview of r2."""
         from modules import device_page
-        monkeypatch.setattr(device_page, "checks", lambda ref, dev: [
+        monkeypatch.setattr(device_page, "checks", lambda ref, dev, held=None: [
             {"name": "Intent", "state": state, "unreadable": False, "text": "the words"}])
         html = lab["client"].get("/v2/device/r2/overview").get_data(as_text=True)
         sec = re.search(r'id="intent-vs-runs".*?</section>', html, re.S).group(0)

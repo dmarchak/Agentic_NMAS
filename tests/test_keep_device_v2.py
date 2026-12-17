@@ -62,7 +62,7 @@ class TestTheOverview:
     def test_keep_is_offered_beside_restore_only_where_it_departs(self, lab, monkeypatch,  # noqa: F811
                                                                  state, offered):
         from modules import device_page
-        monkeypatch.setattr(device_page, "checks", lambda ref, dev: [
+        monkeypatch.setattr(device_page, "checks", lambda ref, dev, held=None: [
             {"name": "Intent", "state": state, "unreadable": False, "text": "the words"}])
         before = _head(lab["repo"])
         html = lab["client"].get("/v2/device/r2/overview").get_data(as_text=True)

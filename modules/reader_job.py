@@ -371,7 +371,9 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            # C3166: NetBox's cables, for the model Diagnose…'s pages draw.
                            "modules.readers.netbox_cables",
                            # C3166: Monitoring › Heartbeat windows' re-measure.
-                           "modules.readers.heartbeat_plan")
+                           "modules.readers.heartbeat_plan",
+                           # C3166: a device page's Overview tab.
+                           "modules.readers.device_overview")
 
 #: Readers switched OFF, each with why: not imported, never started, no job-health row, no
 #: Needs attention source. Removed with their system (the operator decides when).
@@ -685,6 +687,10 @@ CHANGE_ONLY = {
     "heartbeat-plan": ("it reads every 900 s and Heartbeat windows redraws its rows on its "
                        "announcement, drawing when the plan was measured; a plan standing "
                        "still redraws nothing (its 1800 s keepalive proves it alive; C3166)"),
+    "device-overview": ("it reads every 600 s and at once on each commit, and the Overview tab "
+                        "redraws on its announcement, drawing when each device was read; parts "
+                        "standing still redraw nothing (its 1800 s keepalive proves it alive; "
+                        "C3166)"),
 }
 
 

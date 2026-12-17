@@ -16,6 +16,7 @@ import time
 import pytest
 
 from modules.nsot import intent_match  # its `said` read in the test's body
+from tests.overview_held import hold
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +31,7 @@ def inv(lab, monkeypatch):
     rows = [dict(R2), dict(R6)]
     monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [dict(r) for r in rows])
     lab["rows"] = rows
+    lab["monkeypatch"] = monkeypatch
     return lab
 
 
@@ -420,9 +422,11 @@ class TestTheLastMeasurement:
         assert re.search(rf'title="[^"]*saved config last changed [^"]*\({golden_sha}\); measurement '
                          rf'{out["commit"][:7]}"', html), html
 
+    @pytest.mark.usefixtures("reader_stores_in_tmp")
     def test_the_overview_says_when_it_was_last_measured(self, inv):
         texts = self._base(inv)
         out = _save_all(inv, texts)
+        hold(inv["monkeypatch"], _ref(), inv["rows"])     # the Overview as its reader holds it
         html = inv["client"].get("/v2/device/r2").get_data(as_text=True)
         assert "<dt>Last measured</dt>" in html and "by Save all configs, no change" in html
         assert f"measurement {out['commit'][:7]}" in html
@@ -599,6 +603,7 @@ def _commit_file(lab, rel, text):
     assert rc == 0, err
 
 
+@pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestOneIntentState:
     """C532: the Devices list said s1 "departs (+1)" from its last measurement's trailer while
     s1's page, comparing live, said it matched: an intent commit after the measurement left the
@@ -613,6 +618,7 @@ class TestOneIntentState:
         row = {r["name"]: r for r in listing(_ref())["rows"]}[host]["intent"]
         dev = next(dict(r) for r in inv["rows"] if r["hostname"] == host)
         page = device_page.records(_ref(), dev)["intent_state"]
+        hold(inv["monkeypatch"], _ref(), inv["rows"])     # the Overview as its reader holds it
         html = inv["client"].get(f"/v2/device/{host}").get_data(as_text=True)
         return row, page, html
 

@@ -61,6 +61,8 @@
               'activity_days',
               // Heartbeat windows' plan: the heartbeat-plan reader stored a new one (C3166).
               'heartbeat_plan',
+              // A device page's Overview: the device-overview reader stored new parts (C3166).
+              'device_overview',
               // A held device's operation reached its next step: a running card redraws its
               // stepper (C370).
               'device_progress',
@@ -1907,6 +1909,7 @@
   function relayFleetCharts() { relay('fleet_charts'); }
   function relayActivityDays() { relay('activity_days'); }
   function relayHeartbeatPlan() { relay('heartbeat_plan'); }
+  function relayDeviceOverview() { relay('device_overview'); }
   function relayAlerts() { relay('alerts'); }
   function relayDrift() { relay('drift'); }
   function relayReads() { relay('reads'); }
@@ -2227,6 +2230,7 @@
     NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
     NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
     NMAS.subscribe('heartbeat_plan', 'v2HeartbeatPlan', relayHeartbeatPlan);
+    NMAS.subscribe('device_overview', 'v2DeviceOverview', relayDeviceOverview);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);
     NMAS.subscribe('drift', 'v2Drift', relayDrift);
     NMAS.subscribe('reads', 'v2Reads', relayReads);

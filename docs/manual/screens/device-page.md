@@ -80,7 +80,12 @@ the operation it is under, or that it is not probed yet) and how it stands again
 those not checked ("edge1 is reachable and runs its intent. Every other check passes." only
 when each says so). It moves with them. Under it, one quiet line says how old its two readings
 are: when reachability was last checked and when what the device runs was last measured (or
-that neither has happened yet); hover either for its exact time.
+that neither has happened yet); hover either for its exact time. Its records (committed intent,
+saved config, the profile it inherits, the last measurement) and the Intent comparison are
+read in the background, every ten minutes and at once when a commit, a drift run, the inventory
+or settings move them, so the tab draws at once; the same line says when they were read, and
+redraws itself when a read moves them. Before the first read each says **not read yet**, never
+"none"; a read that failed keeps the last good one, saying why.
 
 Then three **health tiles**, each a value the background already holds, each a link to where
 its question is answered:

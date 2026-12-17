@@ -208,6 +208,10 @@ def seed(lab: dict, mp, folder: str) -> None:
     (`_plan_running`, whose page is `PLAN_PAGE`). tests/v2_context.py's measure seeds the
     same, from the same starts."""
     _commit_intent(lab["repo"], "r3")
+    # The device-overview reader read after that commit, as the commit's wake runs it in the
+    # product (C3166: the Overview draws what it holds; the lab's hooks are switched off).
+    from tests.test_device_v2 import hold_overview
+    hold_overview()
     _pending_surveyed(lab["repo"], mp, folder)
     _loop_run("Lab", mp, folder)
     _plan_running("Lab", mp)

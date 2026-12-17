@@ -108,6 +108,10 @@ WOKEN_BY = {
     # syslog block decides who is told to heartbeat), the inventory (a retirement drops a
     # device's rule), and Loki, Prometheus and the heartbeat interval by settings.
     "heartbeat-plan": ("intent", "inventory", "settings"),
+    # C3166: a device page's Overview, from each network's repository: a commit of a saved
+    # config, intent or the template library, a drift run (its intent state), the inventory
+    # (a device added or retired) and settings (the stale-after rule, a network's profile).
+    "device-overview": ("goldens", "intent", "templates", "drift", "inventory", "settings"),
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

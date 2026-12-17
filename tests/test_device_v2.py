@@ -113,12 +113,14 @@ def _store(name, value, at="2026-09-30T10:00:00Z"):
 
 
 def _unstore(name):
+    """*name*'s stored value removed, with the locks a reader's own run leaves beside it."""
     from modules import reader_job
 
-    try:
-        os.remove(reader_job.store_path(name))
-    except FileNotFoundError:
-        pass
+    for suffix in ("", ".lock", ".run.lock"):
+        try:
+            os.remove(reader_job.store_path(name) + suffix)
+        except FileNotFoundError:
+            pass
 
 
 # The panel-FILTERING fixture, not this lab's device dashboard (CLAUDE.md, "Standing
@@ -186,11 +188,21 @@ def lab_setup(tmp_path, monkeypatch):
     _store("reachability", {"devices": {"10.255.1.13": {
         "answering": True, "since": "2026-09-30T08:00:00Z", "checked_at": "2026-09-30T10:00:00Z",
         "last_result": "answered"}}})
+    hold_overview()
     yield {"client": A.app.test_client(), "fake": fake, "settings": settings,
            "repo": str(list_dir / "config_repo")}
-    for name in ("grafana-dashboards", "reachability", "freshness", "grafana-alerts", "integrations"):
+    for name in ("grafana-dashboards", "reachability", "freshness", "grafana-alerts", "integrations",
+                 "device-overview"):
         _unstore(name)
 
+
+def hold_overview():
+    """The device-overview reader run once over the lab as it stands, as its schedule or a
+    commit's wake would (C3166: a device's Overview draws what that reader holds); a test
+    that changes the repository after the lab is built calls it again before its page load."""
+    from modules import reader_job
+    from modules.readers import device_overview
+    return reader_job.run_once(device_overview.READER, announce=None)
 
 def own_fleet(lab, uid):
     """Lab's OWN fleet dashboard: a network never inherits Default's (C2324), so it is set in
@@ -896,7 +908,9 @@ class TestTheShippedScripts:
         # reader stores a new grid; heard above, on its table).
         # +1 2026-12-17: heartbeat_plan (C3166: Heartbeat windows redraws its rows when the
         # heartbeat-plan reader stores a new plan; heard above).
-        assert len(keys) == 66
+        # +1 2026-12-17: device_overview (C3166: a device's Overview redraws when the
+        # device-overview reader stores moved records or Intent row; heard above, on it).
+        assert len(keys) == 67
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

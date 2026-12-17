@@ -29,6 +29,7 @@ import time
 
 import pytest
 
+from tests.overview_held import hold
 from tests.test_drift_overview import S3_LINES, loki  # noqa: F401  (the fixture)
 from tests.test_profile_apply import lab  # noqa: F401  (the fixture)
 
@@ -142,9 +143,11 @@ class TestNoCheckReadsClean:
                 "changed out-of-band, by console per SYS-5-CONFIG_I; it is not at its intent "
                 "(see Intent)") in row["text"], row["text"]
 
+    @pytest.mark.usefixtures("reader_stores_in_tmp")
     def test_no_check_on_the_page_reads_clean(self, walked, monkeypatch):
         from modules import device_page
         monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (_ref(), _dev()))
+        hold(monkeypatch, _ref(), [_dev()])
         html = walked["client"].get("/v2/device/r2/overview").get_data(as_text=True)
         rows = re.findall(r'<li class="check (check-\w+)[^"]*">.*?<strong>([^<]+)</strong>', html,
                           re.S)

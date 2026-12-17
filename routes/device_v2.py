@@ -147,9 +147,14 @@ def _device_or_404(name):
 
 
 def _overview_ctx(ref, dev):
+    # C3166: the repository's part (records, the Intent comparison) as the device-overview
+    # reader holds it, never read on the request; nothing held is said as not read yet.
+    held = device_page.held_overview(ref, dev)
+    parts = held["parts"] or device_page.unread_parts(dev, held["why"])
     ctx = {"device": dev, "list_name": ref.name, "answer": device_page.answering(dev, ref.name),
-           "records": device_page.records(ref, dev), "checks": device_page.checks(ref, dev),
-           "hw": device_page.hardware(ref, dev)}
+           "records": parts["records"], "checks": device_page.checks(ref, dev, held=parts),
+           "hw": device_page.hardware(ref, dev),
+           "overview_held": {"at": held["at"], "why": held["why"], "read": bool(held["parts"])}}
     # C's one sentence (Stage 5 step 5), from the same answer, records and checks.
     ctx["said"] = device_page.sentence(dev, ctx["answer"], ctx["records"], ctx["checks"])
     # The health tiles (the UX fork's step 7a, board device-header): the same answer, records

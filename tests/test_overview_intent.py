@@ -11,7 +11,10 @@ given `cdp run`, the line r6 holds on the host.
 """
 import pytest
 
+from tests.overview_held import hold
 from tests.test_profile_apply import lab  # noqa: F401  (the fixture)
+
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
 
 
 def _ref():
@@ -24,10 +27,14 @@ def _dev(host):
             "platform": "cisco_iosxe", "device_type": "cisco_xe"}
 
 
-def _page(lab, monkeypatch, host="r6"):  # noqa: F811
+def _page(lab, monkeypatch, host="r6", held=True):  # noqa: F811
     """The real Overview route, the device found in the lab's list (whose
-    inventory the lab holds in memory, not in a devices.csv)."""
+    inventory the lab holds in memory, not in a devices.csv), after the
+    device-overview reader has read the lab as it stands (C3166; *held* False
+    draws whatever the reader last held)."""
     from modules import device_page
+    if held:
+        hold(monkeypatch, _ref(), [_dev(h) for h in ("r2", "r6")])
     monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (_ref(), _dev(name)))
     return lab["client"].get(f"/v2/device/{host}/overview").get_data(as_text=True)
 
@@ -135,6 +142,7 @@ class TestTheProfileItInherits:
         own = real(_ref(), _dev("r6"))["profile"]
         assert own["sha"] and own["from"] == "", own     # the lab's network has its own
         monkeypatch.setattr(device_page, "records", inherited)
+        hold(monkeypatch, _ref(), [_dev("r6")])
         with app.test_request_context("/v2/device/r6/overview"):
             html = render_template("v2/_overview.html", **_overview_ctx(_ref(), _dev("r6")))
         assert f"Default's monitoring profile <span class=\"mono\">{own['sha']}</span>" in html

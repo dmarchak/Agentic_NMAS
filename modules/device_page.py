@@ -576,10 +576,67 @@ def sentence(dev: dict, answer: dict, records: dict, checks: list) -> dict:
     return {"lead": lead, "rest": (rest[:1].upper() + rest[1:] + ".") if rest else ""}
 
 
-def checks(ref, dev: dict) -> list:
+def overview_parts(ref, dev: dict) -> dict:
+    """What the Overview draws from the network's repository, the slow part of the tab (C3166:
+    ten git reads and a render of intent a device, 0.7 s on the host): its `records`, the Intent
+    row and the comparison it rests on (`_intent_check`), and what its last capture took in
+    (`capture_taken_in`). The device-overview reader computes these for every device
+    (modules/readers/device_overview.py) and the tab draws what it holds (`held_overview`);
+    JSON as stored."""
+    host = dev.get("hostname")
+    row, result = _intent_check(ref, dev)
+    return {"records": records(ref, dev), "intent_row": row, "intent_result": result,
+            "taken_in": capture_taken_in(ref, host, result)}
+
+
+def held_overview(ref, dev: dict) -> dict:
+    """*dev*'s `overview_parts` as the device-overview reader last stored them, never computed
+    here (C3166: no page load waits on the repository's reads): ``{"parts", "at", "why"}``.
+    *parts* None when nothing is held for it yet (the reader has not read this network or this
+    device, its store is unreadable, or its own read of the device failed with nothing kept),
+    and *why* says which; a held value whose newest read failed keeps it, *why* naming the
+    failure beside it."""
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.readers import device_overview as reader
+
+    got = reader_job.read_cached(reader.NAME)
+    stored = got.get("doc") or {}
+    value = (stored.get("last_good") or {}).get("value") or {}
+    attempt = stored.get("last_attempt") or {}
+    failed = (f"the device-overview reader's newest read failed: "
+              f"{attempt.get('error') or 'no reason given'}" if attempt.get("ok") is False
+              else "")
+    try:
+        net = listref.keyed(value.get("networks") or {}, ref.name) or {}
+    except listref.UnknownList as exc:
+        return {"parts": None, "at": "", "why": str(exc)}
+    entry = (net.get("devices") or {}).get(reader.key(dev.get("hostname"))) or {}
+    if not isinstance(entry.get("parts"), dict):
+        why = (got.get("why") if got.get("state") == "unreadable" else "") or (
+            entry.get("error") or net.get("error") or failed
+            or f"the device-overview reader has not read {dev.get('hostname')} yet")
+        return {"parts": None, "at": "", "why": why}
+    return {"parts": entry["parts"], "at": entry.get("at", ""),
+            "why": entry.get("error") or net.get("error") or failed}
+
+
+def unread_parts(dev: dict, why: str) -> dict:
+    """`overview_parts`' shape for a device nothing is held for: its records said as not read
+    yet (never "none committed"), its Intent row not known with why, nothing taken in."""
+    words = f"not read yet: {why}"
+    return {"records": {"unread": words},
+            "intent_row": {"name": "Intent", "state": "unknown",
+                           "text": f"not compared yet: {why}"},
+            "intent_result": {}, "taken_in": ""}
+
+
+def checks(ref, dev: dict, held: dict = None) -> list:
     """The checks the Overview draws, each with its state, words, source and
     the time of the value it rests on. An unreadable source is its own row,
-    never a pass."""
+    never a pass. *held*: `overview_parts` as the device-overview reader holds them (the tab's
+    page), whose Intent row, comparison and capture words are drawn as held; None computes
+    them now (`overview_parts`' own reads)."""
     host, ip = dev.get("hostname"), dev.get("ip")
     out = []
 
@@ -588,13 +645,14 @@ def checks(ref, dev: dict) -> list:
     # against golden; this says golden against intent, and the two together
     # are the difference plan 1c promises (the operator, 2026-09-30: r6 read
     # "Drift: clean" while carrying `cdp run` its intent no longer has).
-    intent_row, intent_result = _intent_check(ref, dev)
+    held = overview_parts(ref, dev) if held is None else held
+    intent_row, taken_in = held["intent_row"], held["taken_in"]
 
     # Since last capture: this list's last drift run. An unreadable record is its own state
     # (C342), never "no run" and never clean: `_load_state` answers ``{UNREADABLE: why}`` for a
     # file it cannot read. A last capture that took in an out-of-band change departing from
     # intent is said on it, and it is never a pass (C1819).
-    drift = drift_row(ref, host, capture_taken_in(ref, host, intent_result))
+    drift = drift_row(ref, host, taken_in)
     out.append(drift)
     out.append(intent_beside(intent_row, drift))
 

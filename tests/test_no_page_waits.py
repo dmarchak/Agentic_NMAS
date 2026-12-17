@@ -44,8 +44,7 @@ NOT_YET_CONVERTED = {
     # Slice 3: the rest. The page's header reads the drained reader (slice 3's first piece);
     # the tabs it draws inline still wait until each tab's own route is converted.
     "device_v2.device": ("the tabs it draws inline: Grafana (?tab=monitoring), NetBox "
-                         "(?tab=netbox), git and a render (the Overview): slice 3"),
-    "device_v2.overview": "git log and intent's render: slice 3, rows kept by their writers",
+                         "(?tab=netbox): slice 3"),
     "device_v2.monitoring": "Grafana (variables, folds): slice 3, in grafana-dashboards' value",
     "device_v2.panel": "Grafana (a panel's data): slice 3, a per-panel value while on screen",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
@@ -177,6 +176,9 @@ LATER_PARTS = {
 #: (`v2.heartbeat`) draws the heartbeat-plan reader's held plan (C3166: about 14 s of Loki and
 #: Prometheus a load on the host before); this walk holds no plan, so
 #: tests/test_heartbeat_remeasure.py (`TestTheHeldPlan`) counts that a load measures nothing.
+#: A device's Overview (`device_v2.overview`) draws the device-overview reader's records, Intent
+#: row and measured time (C3166: about 0.7 s of git and intent's render a load on the host
+#: before); tests/test_device_overview_reader.py counts that a load and a redraw compute none.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
@@ -185,7 +187,8 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
                   "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
                   "v2.history_query_metric", "device_v2.diagnose_card",
-                  "device_v2.diagnose_unreachable", "v2.heartbeat")
+                  "device_v2.diagnose_unreachable", "v2.heartbeat",
+                  "device_v2.overview")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

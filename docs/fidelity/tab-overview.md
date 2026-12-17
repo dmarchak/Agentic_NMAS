@@ -50,7 +50,7 @@ Compared again 2026-12-07 (C4375; board restore-or-keep A): Keep device… besid
 Compared again 2026-12-09 (C1362): the Inherits line of Intent against what it runs names whose profile the device takes ("Default's monitoring profile <commit>" for a network that inherits it, "the monitoring profile" for its own), and is drawn for an inheriting network, where its commit was logged in the network's own repository and the line was missing; the same element and position. Every verdict stands. Templates sha256 before: `c7cc59427227b7f336ef16e9c47e9e9450a44f9aacc6242412da01ecaa4ab683`.
 Compared again 2026-12-10 (C2848): `_drift_detail.html`'s Put it back, for a change from outside that broke something, opens Restore intent's card in place of the tab (from its own read of the device) where it opened the Deploy card that stage 4 refused on a drifted device; its line under it says what Restore intent does, where it said the apply refused. The button's words, place and form and Keep it beside it are unchanged. Every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `3c03c0842411713220499c1f8e3b22ab44518ca2a5f49aee5255b21bc1ee0e76`.
 Compared again 2026-12-14 (C3290, a planned operation's "back by"): the sentence that opens the tab draws its words through `times`, so a planned operation's "back by" is the one clock's in the viewer's zone, UTC on its hover, where it said "back by ~00:27 UTC"; every other sentence draws as it did. Words only; no element moves; compared by the template's diff and tests/test_device_sentence.py. Templates sha256 before: `a90841a883f002c3b61465291ad1a277d4a7c71404a4005fb10dd494e7ce1518`.
-Templates sha256: `960490f849d6ef555d2b7cc856f85084e709d8bee1993a967b8fa1c292860251`
+Templates sha256: `9720e103cb8190b50b21bbf3c10464548f30d8a2cceb829dc4168028474850fb`
 Templates sha256 before the saved actions slot passed a reopened run on (2026-11-15, Gate 1b: In progress reopens a saved action's run at the device's Overview with `run=`, and the slot asks for that run's card; nothing drawn differently, every verdict unchanged): `4e998fc3c2d6391b896914b2fb1e4ffb4eac1d34f5caeeea2140fbe131148891`
 (2026-11-15, Gate 1b: `_overview.html` gains one include line after Checks, the saved actions'
 slot, asked in place, and its card compared with board saved-plans D, docs/boards/saved-plans.html,
@@ -211,3 +211,12 @@ HTML tests/test_overview_intent.py draws, not by new shots. Templates sha256 bef
 `6e153b3dfa689e804c3f0423929ca385a417fd0a518175c60909bcf2e6f98f14`.
 
 Compared again 2026-12-07 (C2842): `_saved_actions_device.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `353b4a53af798bc2daefd2b3d31b0297191162effc9e647dbaf737cf9b8a0516`.
+
+Compared again 2026-12-17 (C3166, the Overview drawn from what a reader holds): `_overview.html`
+redraws on the reader's `device_overview` announcement beside its others; the as-of line adds
+"its records read <stamp>" and, after a failed read, the last good read and why; before the
+reader's first read, Committed intent, Saved config and Last measured each say "not read yet:
+<why>" in the muted text their "none" already uses, and the Intent row says "not compared yet".
+Words in the elements already drawn, and one trigger: no region changed, no deviation. Compared
+by the template's diff and the HTML tests/test_device_overview_reader.py draws, not by new shots.
+Templates sha256 before: `960490f849d6ef555d2b7cc856f85084e709d8bee1993a967b8fa1c292860251`.

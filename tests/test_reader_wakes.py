@@ -135,10 +135,11 @@ class TestTheMechanism:
         # read-account-coverage, which reads what each golden holds of the read-only account;
         # Activity's bars (the UX fork's 12b), which count the timeline a golden joins; and
         # intent-departs (C1822), whose departures are each golden's measurement; and
-        # coverage-fleet (C3166), whose grid reads what each golden configures
+        # coverage-fleet (C3166), whose grid reads what each golden configures; and
+        # device-overview (C3166), whose Overview draws the saved config and compares it
         assert set(woke) == {"baseline-usability", "netbox-lag", "drained",
                              "read-account-coverage", "activity-days", "intent-departs",
-                             "coverage-fleet"}
+                             "coverage-fleet", "device-overview"}
         assert {(n, k) for n, _b, k in asked} == {(n, "after_operation") for n in woke}
         assert {b for _n, b, _k in asked} == {"capture-record"}
 
