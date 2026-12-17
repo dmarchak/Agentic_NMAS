@@ -1,4 +1,4 @@
-# Handoff: findings worked through the night (2026-12-17, written 07:5x UTC)
+# Handoff: findings worked through the night (2026-12-17, written 08:3x UTC)
 
 ## The session from 2026-12-16 17:58 UTC to 2026-12-17 09:30 UTC: read this first
 
@@ -28,9 +28,9 @@
   - bb6513c6: C4554 fixed (Monitoring › Profile counts from the coverage reader's grid).
   - 2ef4b8a9: C2329 fixed. The badge's hover names the late source, and the counts agree by
     construction. Walked: Default's badge read 3 against 3 rows and named "Reachability".
-- **The host:** it runs 2ef4b8a9 (SMOKE OK, 07:41 UTC). Heal mode as the deploy read it:
-  Default dry run, SDN lab off. CI is green through 5d4f7ba9 (#2731); #2732 (2ef4b8a9) was
-  running at the handoff. The scheduled failure is mutation-nightly #125, which is C4537 (C).
+- **The host:** it runs 57ad37bd (SMOKE OK, 08:36 UTC). Heal mode as the deploy read it:
+  Default dry run, SDN lab off. CI is green through 4a8b3839 (#2733). 57ad37bd's run was
+  started by its push; read it first. The scheduled failure is mutation-nightly #125, which is C4537 (C).
 - **C4556, registered and fixed:** C4377's browser flake
   (`test_a_row_that_clears_by_time_leaves_the_count_with_nothing_announced`) failed C2329's
   first gate. The second gate passed unchanged.
@@ -39,8 +39,9 @@
   - The cause, reproduced in the store's unit world: a pass that the test's `clear()`
     dropped mid-read pushed its count to nobody, and recorded it as the new holder's. The next
     pass's equal count was then never pushed.
-  - Fixed in the commit after 4a8b3839: such a pass now holds and pushes nothing. Its control
-    bit. Its deploy is in the session's report.
+  - Fixed in 57ad37bd: such a pass now holds and pushes nothing. Its control bit. Deployed
+    08:36 UTC with SMOKE OK. The store then held and kept Default's page (3 against 3 rows,
+    08:37:59).
   - The Count is now 1741 open (B 280).
 - **In the session-end commit:**
   - Closed: C890 (measured, no defect).
@@ -52,6 +53,7 @@
   - C862's HEAD-by-version probe named goldens. C862 stays with the census host step.
   - Twice, a stray empty heredoc into python3. Nothing ran either time; both are recorded as
     slips.
+  - Once, a `sed -i` on this handoff. Nothing was written; it is recorded as a slip.
 - **Waiting on you (docs/handoff/OPERATOR.md):**
   - New: c2934-harness-image-cache. It needs your words for ci.yml.
   - Unchanged: ci-log-token (expires 2026-12-30), c4546-gate-own-scope, c3006-gate-local-files,
