@@ -18,6 +18,15 @@ from tests.test_netbox_v2 import _post, nb  # noqa: F401 (the fixture)
 from tests.test_settings_v2 import networks  # noqa: F401 (the fixture: a temporary store)
 
 
+def _read_netbox():
+    """The netbox-lag reader's one run, as its schedule and a NetBox write's wake would: the
+    device's NetBox tab draws the record it stored (C3166), into the test's own store."""
+    from modules import reader_job
+    from modules.readers import netbox_lag
+    doc = reader_job.run_once(netbox_lag.READER, announce=None)
+    assert doc["last_attempt"]["ok"], doc["last_attempt"]
+
+
 @pytest.fixture
 def rec(nb, monkeypatch):  # noqa: F811
     """NetBox holds r9 (Active) and another device; the switch is off until a case turns it."""
@@ -57,9 +66,12 @@ def _wrote_nothing(fake):
 
 
 class TestTheTab:
-    def test_the_netbox_tab_offers_set_status_with_netbox_s_statuses(self, networks, rec):
+    def test_the_netbox_tab_offers_set_status_with_netbox_s_statuses(self, networks, rec,
+                                                                       reader_stores_in_tmp):
+        _read_netbox()
         html = _flat(networks["client"].get("/v2/device/r9/netbox?list=Branch")
                      .get_data(as_text=True))
+        assert 'name="operation" value="status"' in html, html[html.find('id="netbox"'):][:2000]
         form = html.split('name="operation" value="status"')[1].split("</form>")[0]
         assert '<input type="hidden" name="device" value="r9">' in form
         assert '<option value="active" selected>Active</option>' in form, form

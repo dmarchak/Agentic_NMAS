@@ -9,6 +9,10 @@ writers (`record_created`, `record_adopted`, `record_modified`) in the test
 store. The platform NetBox holds (`ios`, register A4) is said beside the
 inventory's. Read-only: nothing here writes to NetBox or opens a device
 session.
+
+The tab draws the netbox-lag reader's stored read of each device's record (C3166: it asked
+NetBox three times on each load), so each view here runs that REAL reader once over the fake
+NetBox first, as its schedule and its after-write wake would, into the test's own store.
 """
 
 import copy
@@ -36,30 +40,65 @@ class Resp:
             raise RuntimeError(f"HTTP {self.status_code}")
 
 
+def _many(value):
+    return set(value) if isinstance(value, (list, tuple, set)) else {value}
+
+
 class FakeNetBox:
+    """NetBox's list endpoints as the reader asks them (a filter's value one or a list), over
+    the captured records: no site for the lab's network, so each device is found by its name,
+    and each record's captured interface and address counts as that many objects."""
+
     def __init__(self):
         self.cap = json.load(open(CAPTURE, encoding="utf-8"))
         self.asked, self.extra, self.fail = [], [], None
+
+    def _devices(self):
+        return [copy.deepcopy(c["device"]) for c in self.cap.values()
+                if isinstance(c, dict) and c.get("device")] + [copy.deepcopy(d) for d in self.extra]
+
+    def _counted(self, path, ids):
+        out = []
+        for c in self.cap.values():
+            if not (isinstance(c, dict) and c.get("device")) or c["device"]["id"] not in ids:
+                continue
+            dev, n = c["device"]["id"], c["counts"][path]
+            n_if = c["counts"]["dcim/interfaces"]
+            for k in range(n):
+                if path == "dcim/interfaces":
+                    out.append({"id": dev * 1000 + k, "device": {"id": dev}, "name": f"Gi{k}"})
+                else:
+                    out.append({"id": dev * 1000 + 500 + k, "assigned_object_id": dev * 1000 + k % n_if})
+        return out
 
     def get(self, url, params=None, timeout=None):
         self.asked.append((url, dict(params or {})))
         if self.fail:
             raise self.fail
         path = url[len(BASE) + len("/api/"):].rstrip("/")
-        if path == "dcim/devices":
-            hits = [copy.deepcopy(c["device"]) for c in self.cap.values()
-                    if isinstance(c, dict) and c.get("device") and c["device"]["name"] == params["name"]]
-            hits += [copy.deepcopy(d) for d in self.extra if d["name"] == params["name"]]
-            return Resp({"count": len(hits), "results": hits})
-        for c in self.cap.values():
-            if isinstance(c, dict) and c.get("device") and c["device"]["id"] == params.get("device_id"):
-                return Resp({"count": c["counts"][path], "results": []})
-        return Resp({"count": 0, "results": []})
+        params = params or {}
+        if path == "dcim/sites":
+            hits = []
+        elif path == "dcim/devices" and "name" in params:
+            hits = [d for d in self._devices() if d["name"] in _many(params["name"])]
+        elif path == "dcim/devices" and "id" in params:
+            hits = [d for d in self._devices() if d["id"] in _many(params["id"])]
+        elif path in ("dcim/interfaces", "ipam/ip-addresses"):
+            hits = self._counted(path, _many(params.get("device_id")))
+        else:
+            hits = []
+        return Resp({"count": len(hits), "results": hits, "next": None})
+
+
+#: The inventory the reader reads: r9 is in no NetBox record.
+HOSTS = ("r3", "r6", "r9")
+_NB = {}
 
 
 @pytest.fixture(autouse=True)
-def records(tmp_path, monkeypatch):
-    """Each test's own provenance records, so none inherits another's."""
+def records(tmp_path, monkeypatch, reader_stores_in_tmp):
+    """Each test's own provenance records, so none inherits another's, and its own reader
+    store."""
     from modules import netbox_guard
     for name in ("_CREATED_IDS_FILE", "_MODIFIED_FILE", "_ADOPTED_FILE"):
         monkeypatch.setattr(netbox_guard, name, str(tmp_path / f"{name.strip('_').lower()}.json"))
@@ -69,7 +108,27 @@ def records(tmp_path, monkeypatch):
 def nb(monkeypatch):
     fake = FakeNetBox()
     monkeypatch.setattr("modules.netbox_client._nb_ready", lambda: (True, "", fake, BASE))
-    return fake
+    _NB["mp"] = monkeypatch
+    yield fake
+    _NB.clear()
+
+
+def _read(monkeypatch, ok=True):
+    """The netbox-lag reader's one run over the lab's network and HOSTS, its goldens and LLDP
+    stood in as empty (the record is what is read here)."""
+    from modules import reader_job
+    from modules.readers import netbox_lag
+    from tests import coverage_held
+
+    coverage_held.registered(monkeypatch, LIST)
+    monkeypatch.setattr("modules.readers.adjacencies.lists",
+                        lambda: [(LIST, _ref(), list(HOSTS))])
+    monkeypatch.setattr(netbox_lag, "goldens_by_device", lambda *a: ({}, {}, ""))
+    monkeypatch.setattr("modules.netbox_client.stored_lldp_links", lambda name: {})
+    doc = reader_job.run_once(netbox_lag.READER, announce=None)
+    if ok:
+        assert doc["last_attempt"]["ok"], doc["last_attempt"]
+    return doc
 
 
 def _ref():
@@ -77,9 +136,12 @@ def _ref():
     return SimpleNamespace(name=LIST)
 
 
-def _view(host, platform="cisco_iosxe"):
+def _view(host, platform="cisco_iosxe", read=True):
+    """The tab's view of *host*, after the reader's read when NetBox is set up (`nb`)."""
     from modules import device_netbox
-    return device_netbox.for_device(_ref(), {"hostname": host, "platform": platform})
+    if read and _NB:
+        _read(_NB["mp"])
+    return device_netbox.held_view(_ref(), {"hostname": host, "platform": platform})
 
 
 class TestTheRecord:
@@ -91,8 +153,12 @@ class TestTheRecord:
         assert r["primary_ip4"] == "10.255.1.13/32" and r["tags"] == ["BGP", "CDP", "OSPF"]
         assert v["counts"] == {"interfaces": 5, "addresses": 10}
         assert v["ui_url"] == f"{BASE}/dcim/devices/7/"
-        # Exact name, and three reads.
-        assert nb.asked[0][1] == {"name": "r3"} and len(nb.asked) == 3
+        # Exact names, every device's in one request; the view itself asks NetBox nothing.
+        names = [p["name"] for u, p in nb.asked if u.endswith("/dcim/devices/") and "name" in p]
+        assert names == [sorted(HOSTS)]
+        asked = len(nb.asked)
+        _view("r3", read=False)
+        assert len(nb.asked) == asked
 
     def test_netboxs_ios_beside_the_inventorys_iosxe_is_said(self, nb):
         """A4, drawn where people look: `ios` maps to no dialect."""
@@ -166,8 +232,23 @@ class TestWhatCannotBeRead:
 
     def test_netbox_unreachable_is_an_error_never_absent(self, nb):
         nb.fail = ConnectionError("Could not connect")
-        v = _view("r3")
-        assert v["absent"] is False and "NetBox could not be asked for r3: Could not connect" in v["errors"][0]
+        _read(_NB["mp"], ok=False)
+        v = _view("r3", read=False)
+        assert v["absent"] is False and v["record"] is None
+        assert "the NetBox reader's read failed" in v["reading"] and "Could not connect" in v["reading"]
+
+    def test_after_a_failed_read_the_last_good_record_is_drawn_and_why_said(self, nb):
+        _read(_NB["mp"])
+        nb.fail = ConnectionError("Could not connect")
+        _read(_NB["mp"], ok=False)
+        v = _view("r3", read=False)
+        assert v["record"]["id"] == 7
+        assert "its newest read failed" in v["held"]["error"] and "Could not connect" in v["held"]["error"]
+
+    def test_before_the_first_read_it_says_reading_never_absent(self, nb):
+        v = _view("r3", read=False)
+        assert v["absent"] is False and v["record"] is None and v["reading"]
+        assert nb.asked == []
 
     def test_not_configured_is_said(self, monkeypatch):
         monkeypatch.setattr("modules.netbox_client._nb_ready",
@@ -193,7 +274,9 @@ def page(lab, nb, monkeypatch):
         raise AssertionError("the NetBox tab opened a session to a device")
     monkeypatch.setattr("modules.connection.open_ssh", no_session)
 
-    def get(url):
+    def get(url, read=True):
+        if read:
+            _read(monkeypatch)
         r = lab["client"].get(url)
         return r, r.get_data(as_text=True)
     return get
@@ -208,8 +291,15 @@ class TestThePage:
         assert "<div><dt>Primary IPv4</dt><dd class=\"mono\">10.255.1.13/32</dd></div>" in html
         assert "A person&#39;s record" in html or "A person's record" in html
         assert "register A4" in html
-        assert f'href="{BASE}/dcim/devices/7/"' in html
-        assert all(u.startswith(BASE) for u, _p in nb.asked) and len(nb.asked) == 3
+        assert f'href="{BASE}/dcim/devices/7/"' in html and 'id="nb-held"' in html
+        assert all(u.startswith(BASE) for u, _p in nb.asked)
+
+    def test_the_tab_asks_netbox_nothing_and_says_reading_before_the_read(self, page, nb):
+        """C3166: the tab draws the reader's stored read; before its first read it says so."""
+        r, html = page("/v2/device/r3/netbox", read=False)
+        assert r.status_code == 200 and 'id="nb-reading"' in html and "every 5 minutes" in html
+        assert "NetBox holds no device named" not in html
+        assert nb.asked == []
 
     def test_netbox_not_set_up_links_where_it_is_set_up(self, page, monkeypatch):
         """Stage 5 step 6: the tab named "Settings > Integrations" for NetBox, which a

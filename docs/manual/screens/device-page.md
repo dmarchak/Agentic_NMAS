@@ -417,6 +417,12 @@ The device's NetBox record, and who owns it: {{product}} created it, {{product}}
 person's. {{product}}'s recorded writes to it are listed, and **Open in NetBox** opens the
 record there. A device NetBox does not hold says so.
 
+The record is {{product}}'s NetBox reader's read, not a question asked while the tab waits: it
+reads each device's record at once after a NetBox write, an import or a deploy and every 5
+minutes, and the line under the record names when. Until its first read the tab says
+**Reading** with why, never that NetBox holds nothing; if its newest read failed, the tab keeps
+the last good record and says why.
+
 Below the record, whether NetBox holds what the device's committed saved config describes, as the
 reader last compared them (with when): "NetBox holds less than edge1's committed
 configuration: 1 interface, 2 addresses, 1 cable to add", with **What NetBox lacks** listing

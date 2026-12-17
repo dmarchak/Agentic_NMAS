@@ -427,13 +427,18 @@ class TestTheNetworkKey:
                "netbox_id": 7}}}
 
     def test_the_read_keys_each_network_by_its_id(self, monkeypatch, tmp_path):
+        """Keyed by the id even where the network's goldens cannot be read; each device's
+        NetBox record is read all the same, for its NetBox tab (C3166): an empty NetBox holds
+        none."""
         from modules.readers import netbox_lag
+        from tests.fake_netbox import FakeNetBox
         register(monkeypatch, tmp_path, "Lab")
         out = netbox_lag.read(population=lambda: [("Lab", None, ["r3"])],
-                              ready=lambda: (True, "", None, "http://netbox.invalid"),
+                              ready=lambda: (True, "", FakeNetBox(), "http://netbox.invalid"),
                               goldens_for=lambda name, ref, hosts: ({}, {}, "unreadable"),
                               excluded=set())
-        assert out["networks"] == {"lab": {"error": "unreadable"}}
+        assert out["networks"] == {"lab": {"error": "unreadable",
+                                           "records": {"r3": {"state": "absent"}}}}
 
     def test_a_value_keyed_by_id_or_stored_by_name_is_read_under_either(self, monkeypatch,
                                                                        tmp_path):
@@ -468,9 +473,10 @@ class TestTheTabRoute:
         monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (
             listref.resolve("Lab"), {"hostname": name, "ip": "192.0.2.13",
                                      "platform": "cisco_iosxe"}))
-        monkeypatch.setattr("modules.device_netbox.for_device", lambda ref, dev: {
+        monkeypatch.setattr("modules.device_netbox.held_view", lambda ref, dev: {
             "configured": True, "errors": [], "record": None, "absent": True, "counts": {},
-            "provenance": None, "mods": None, "platform_note": "", "ui_url": ""})
+            "provenance": None, "mods": None, "platform_note": "", "ui_url": "",
+            "reading": "", "held": {"at": "2026-12-17T05:00:00Z", "error": ""}})
         monkeypatch.setattr("modules.readers.netbox_lag.stored_for", lambda list_name, host: {
             "state": "unread", "lag": None, "value_at": "", "why": "never read here"})
 

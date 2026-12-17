@@ -87,66 +87,78 @@ def record_by_name(session, base: str, host: str) -> tuple:
     if not hits:
         return "absent", None
     if len(hits) > 1:
-        return "several", (f"NetBox holds {len(hits)} devices named {host} "
-                           f"(ids {', '.join(str(d.get('id')) for d in hits)})")
+        return "several", several_words(host, hits)
     return "ok", hits[0]
 
 
-def for_device(ref, dev: dict) -> dict:
-    """The NetBox tab's view: three reads of NetBox (the device by exact name,
-    and two counts) plus NMAS's own records. Never raises; NetBox unreadable is
-    said, never drawn as "not in NetBox"."""
-    from modules.netbox_client import _nb_ready
+def several_words(host: str, hits) -> str:
+    """Why no record of *host* is drawn when NetBox holds more than one by its name."""
+    return (f"NetBox holds {len(hits)} devices named {host} "
+            f"(ids {', '.join(str(d.get('id')) for d in hits)})")
 
-    host = dev.get("hostname", "")
-    view = {"configured": True, "errors": [], "record": None, "absent": False,
-            "counts": {}, "provenance": None, "mods": None, "platform_note": "", "ui_url": ""}
-    ok, err, session, base = _nb_ready()
-    if not ok:
-        view["configured"] = False
-        return view
-    state, d = record_by_name(session, base, host)
-    if state == "unreadable":
-        view["errors"].append(d)
-        return view
-    if state == "absent":
-        view["absent"] = True
-        return view
-    if state == "several":
-        view["errors"].append(f"{d}, so none is drawn")
-        return view
-    view["record"] = {
+
+def summary(d: dict) -> dict:
+    """What the NetBox tab draws of NetBox's device record *d*, and the platform's slug it
+    judges against the inventory's: the netbox-lag reader stores this per device (C3166), so
+    the tab reads NetBox on no request."""
+    dt, ip4 = d.get("device_type"), d.get("primary_ip4")
+    return {
         "id": d.get("id"), "status": _name(d.get("status")),
         "role": _name(d.get("role") or d.get("device_role")),
         "platform": _name(d.get("platform")), "site": _name(d.get("site")),
-        "model": _name((d.get("device_type") or {}).get("model") if isinstance(d.get("device_type"), dict) else ""),
-        "primary_ip4": (d.get("primary_ip4") or {}).get("address", "") if isinstance(d.get("primary_ip4"), dict) else "",
-        "serial": d.get("serial") or "", "last_updated": (d.get("last_updated") or "")[:19] + "Z"
-        if d.get("last_updated") else "", "created": (d.get("created") or "")[:19] + "Z" if d.get("created") else "",
+        "model": _name(dt.get("model") if isinstance(dt, dict) else ""),
+        "primary_ip4": ip4.get("address", "") if isinstance(ip4, dict) else "",
+        "last_updated": (d.get("last_updated") or "")[:19] + "Z" if d.get("last_updated") else "",
+        "created": (d.get("created") or "")[:19] + "Z" if d.get("created") else "",
         "tags": [_name(t) for t in d.get("tags") or []],
+        "tag_slugs": [(t.get("slug") if isinstance(t, dict) else t) for t in d.get("tags") or []],
+        "platform_slug": ((d.get("platform") or {}).get("slug") or "")
+        if isinstance(d.get("platform"), dict) else "",
     }
-    view["ui_url"] = f"{base}/{ENDPOINT}/{d.get('id')}/"
-    for ep, key in (("dcim/interfaces", "interfaces"), ("ipam/ip-addresses", "addresses")):
-        try:
-            c = session.get(f"{base}/api/{ep}/", params={"device_id": d.get("id"), "limit": 1},
-                            timeout=15)
-            c.raise_for_status()
-            view["counts"][key] = c.json().get("count")
-        except Exception as exc:                      # noqa: BLE001
-            view["counts"][key] = None
-            view["errors"].append(f"NetBox could not count {key} for {host}: {exc}")
-    view["provenance"] = provenance(ref.name, d.get("id"), d.get("tags"))
-    view["mods"] = modifications(ref.name, d.get("id"))
+
+
+def held_view(ref, dev: dict) -> dict:
+    """The NetBox tab's view, from the netbox-lag reader's stored read of NetBox (C3166: the
+    tab asked NetBox three times on each load) plus NMAS's own records, read now. Never raises;
+    NetBox unreadable is said, never drawn as "not in NetBox"; before the reader's first read
+    ``reading`` says why, never "not in NetBox" either. ``held``: the read's time and why the
+    newest read failed (its last good value kept)."""
+    from modules.netbox_client import _nb_ready
+    from modules.readers import netbox_lag
+
+    host = dev.get("hostname", "")
+    view = {"configured": True, "errors": [], "record": None, "absent": False,
+            "counts": {}, "provenance": None, "mods": None, "platform_note": "", "ui_url": "",
+            "reading": "", "held": None}
+    ok, _err, _session, base = _nb_ready()          # the settings alone: no request
+    if not ok:
+        view["configured"] = False
+        return view
+    got = netbox_lag.stored_record(ref.name, host)
+    if got["state"] == "unread":
+        view["reading"] = got["why"]
+        return view
+    view["held"] = {"at": got["value_at"], "error": got["error"]}
+    if got["state"] == "absent":
+        view["absent"] = True
+        return view
+    if got["state"] == "several":
+        view["errors"].append(f"{got['why']}, so none is drawn")
+        return view
+    rec = dict(got["record"])
+    slug, tags = rec.pop("platform_slug", ""), rec.pop("tag_slugs", [])
+    view["record"] = rec
+    view["counts"] = dict(got["counts"])
+    view["ui_url"] = f"{base}/{ENDPOINT}/{rec.get('id')}/"
+    view["provenance"] = provenance(ref.name, rec.get("id"), tags)
+    view["mods"] = modifications(ref.name, rec.get("id"))
     from modules.nsot.platform import dialect_for_netbox_slug, platform_for_device
     mine = platform_for_device(dev)
-    nb = d.get("platform") if isinstance(d.get("platform"), dict) else {}
-    slug, held = (nb.get("slug") or ""), view["record"]["platform"]
     theirs = dialect_for_netbox_slug(slug)
     if slug and theirs != mine:
         view["platform_note"] = (
-            f"NetBox holds the platform {held} ({slug}), "
+            f"NetBox holds the platform {rec['platform']} ({slug}), "
             + (f"which is {theirs}" if theirs else "which names no platform this tool knows")
             + f"; the inventory says {mine}, and the inventory's is the one the tool uses. "
               "The import has written `ios` for every device (register A4, scheduled into 7.6).")
     return view
-

@@ -3,7 +3,8 @@
     modules/device_netbox.for_device(): what NetBox holds about the device and
     who owns that record by {{ brand.short }}'s own provenance, and (C1344) what NetBox lacks of
     the device's committed golden, from the NetBox-behind-the-golden reader's stored value
-    (readers/netbox_lag.stored_for). It writes nothing itself: Import into NetBox… starts the
+    (readers/netbox_lag.stored_for). The record and its counts are that reader's stored read
+    too (`device_netbox.held_view`, C3166), never NetBox asked while the tab waits. It writes nothing itself: Import into NetBox… starts the
     NetBox page's own preview, scoped to this device, and its card draws in the slot below the
     record (the NetBox page's card, its preview and one-time confirm). -#}
 <section class="card netbox-rec" id="netbox" hx-get="{{ url_for('device_v2.netbox', name=device.hostname) }}"
@@ -14,6 +15,8 @@
   {%- endfor %}
   {%- if not nb.configured %}
   <p class="cov-head">{{ icon('info') }} NetBox is not set up, so its record of {{ device.hostname }} cannot be read here. Set it up on <a href="{{ url_for('settings_v2.installation') }}" data-set-netbox>Settings › Installation › Connections</a>.</p>
+  {%- elif nb.reading %}
+  <p class="cov-head" id="nb-reading" role="status">{{ icon('info') }} Reading: {{ nb.reading }}. Mercury's NetBox reader reads each device's record at once after a NetBox write, an import or a deploy and every 5 minutes, and this tab draws it when it lands.</p>
   {%- elif nb.absent %}
   <p class="cov-head">{{ icon('info') }} NetBox holds no device named {{ device.hostname }}. NetBox's Import into NetBox… (the sidebar's NetBox) records it from its committed saved config.</p>
   {%- elif nb.record %}
@@ -43,6 +46,10 @@
   <p class="muted">{{ brand.short }} has recorded no write to this record.</p>
   {%- endif %}
   <p><a class="ext" href="{{ nb.ui_url }}" rel="noopener" target="_blank">Open in NetBox {{ icon('ext', 13) }}</a></p>
+  {%- endif %}
+  {%- if nb.configured and nb.held %}
+  <p class="faint small" id="nb-held">Read {{ stamp(nb.held.at) }} by Mercury's NetBox reader, at once after a NetBox write, an import or a deploy and every 5 minutes.</p>
+  {%- if nb.held.error %}<div class="notice notice-warn" role="status">{{ icon('warn') }}<p>This is the last good read: {{ nb.held.error }}.</p></div>{% endif %}
   {%- endif %}
   {%- if nb.configured and lag %}
   {%- set l = lag.lag or {} %}

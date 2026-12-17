@@ -46,7 +46,6 @@ NOT_YET_CONVERTED = {
     "device_v2.device": ("the tabs it draws inline: Grafana (?tab=monitoring), NetBox "
                          "(?tab=netbox), git and a render (the Overview): slice 3"),
     "device_v2.overview": "git log and intent's render: slice 3, rows kept by their writers",
-    "device_v2.netbox": "NetBox (three reads): slice 3, from netbox-lag's value",
     "device_v2.monitoring": "Grafana (variables, folds): slice 3, in grafana-dashboards' value",
     "device_v2.panel": "Grafana (a panel's data): slice 3, a per-panel value while on screen",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
@@ -153,14 +152,16 @@ LATER_PARTS = {
 #: Profile's page, region and rows (`v2.monitoring_profile`, `..._table`, `..._rows`) count
 #: from that same held grid (C4554); tests/test_monitoring_profile_v2.py counts that no load
 #: computes one. A device's Monitored by card (`device_v2.monitored_by`) draws its own row of
-#: it (C3166); tests/test_profile_apply_v2.py (`TestMonitoredBy`) counts the same.
+#: it (C3166); tests/test_profile_apply_v2.py (`TestMonitoredBy`) counts the same. The device's
+#: NetBox tab (`device_v2.netbox`) draws the netbox-lag reader's stored record of the device,
+#: its three NetBox reads gone (C3166).
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
 HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device_v2.neighbours",
                   "v2.history_remote", "v2.coverage", "v2.coverage_table",
                   "v2.monitoring_profile", "v2.monitoring_profile_table",
-                  "v2.monitoring_profile_rows", "device_v2.monitored_by")
+                  "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

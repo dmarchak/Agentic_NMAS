@@ -26,9 +26,15 @@ network is in NetBox at all (its site exists, or a device of it carries a NetBox
 nobody imports into NetBox is not a lag. A device with no record there, in a network that is,
 lags by everything its golden holds.
 
+**It also holds each device's NetBox record** (`records`, `device_netbox.summary`'s fields,
+with its interface and address counts), which the device page's NetBox tab draws instead of
+asking NetBox on each load (C3166): every inventory device, whether or not its network is in
+NetBox, as the tab looked each one up.
+
 **What it costs.** No device, and nothing per request: per network, one `git ls-tree` and one
 `git cat-file --batch` for the committed goldens, and NetBox's site, devices, interfaces and
-addresses read in pages of `CHUNK` devices (four requests per 50 devices). Consumers read the
+addresses read in pages of `CHUNK` devices (four requests per 50 devices), and any device
+those do not find looked for by its name (three more per 50 such devices). Consumers read the
 stored value.
 """
 
@@ -156,6 +162,52 @@ def netbox_holds(session, base: str, list_name: str, netbox_ids: dict, hosts) ->
     return {"site": bool(site), "devices": devices, "interfaces": ifaces, "addresses": addrs}
 
 
+def records(session, base: str, hosts, held: dict) -> dict:
+    """Each of *hosts*' NetBox record as the device page's NetBox tab draws it (C3166: the tab
+    asked NetBox three times on each load): ``{host: {"state": "held" | "absent" | "several",
+    "record": `device_netbox.summary`, "counts": {"interfaces", "addresses"}, "why"}}``. The
+    network's own read (*held*, `netbox_holds`'s) answers for the devices it found by site or
+    NetBox id; any other host is looked for by its exact name, as the tab did, 50 names a
+    request, and the ones found have their interfaces and addresses counted in 50-device
+    requests as the network's are. Raises when NetBox does not answer."""
+    from modules import device_netbox
+    from modules.netbox_client import _nb_get
+
+    out, extra, by_name = {}, {}, {}
+    missing = sorted(h for h in hosts if h not in held["devices"])
+    for chunk in _chunks(missing):
+        for d in _nb_get(session, base, "dcim/devices/", name=chunk):
+            by_name.setdefault(d.get("name"), []).append(d)
+    for h in missing:
+        hits = by_name.get(h) or []
+        if len(hits) > 1:
+            out[h] = {"state": "several", "why": device_netbox.several_words(h, hits)}
+        elif hits:
+            extra[h] = hits[0]
+        else:
+            out[h] = {"state": "absent"}
+    ifaces = {dev: len(v) for dev, v in held["interfaces"].items()}
+    addrs = {dev: len(v) for dev, v in held["addresses"].items()}
+    owner = {}
+    for chunk in _chunks([d["id"] for d in extra.values()]):
+        for i in _nb_get(session, base, "dcim/interfaces/", device_id=chunk):
+            dev = _ref_id(i.get("device"))
+            ifaces[dev] = ifaces.get(dev, 0) + 1
+            owner[i.get("id")] = dev
+    for chunk in _chunks([d["id"] for d in extra.values()]):
+        for a in _nb_get(session, base, "ipam/ip-addresses/", device_id=chunk):
+            dev = owner.get(a.get("assigned_object_id")) \
+                or owner.get(_ref_id(a.get("assigned_object")))
+            if dev is not None:
+                addrs[dev] = addrs.get(dev, 0) + 1
+    for h, d in list(held["devices"].items()) + list(extra.items()):
+        if h in hosts:
+            out[h] = {"state": "held", "record": device_netbox.summary(d),
+                      "counts": {"interfaces": ifaces.get(d["id"], 0),
+                                 "addresses": addrs.get(d["id"], 0)}}
+    return out
+
+
 def golden_holds(text: str, excluded: set) -> tuple:
     """``([interface name], [address])`` the import would model from a golden: every interface
     block, and each address on one outside an excluded VRF."""
@@ -252,13 +304,16 @@ def read(population=None, ready=None, goldens_for=None, links_for=None,
     networks = {}
     for list_name, ref, hosts in (population or lists)():
         goldens, ids, err = (goldens_for or goldens_by_device)(list_name, ref, hosts)
+        held = netbox_holds(session, base, list_name, ids or {}, set(hosts))
+        # Each device's record is read whether or not its goldens are (C3166): the NetBox tab
+        # draws it, and a network with no repository yet still has its devices in NetBox.
+        recs = records(session, base, set(hosts), held)
         if err:
-            networks[listref.network_id(list_name)] = {"error": err}
+            networks[listref.network_id(list_name)] = {"error": err, "records": recs}
             continue
-        held = netbox_holds(session, base, list_name, ids, set(hosts))
         stored = (links_for or N.stored_lldp_links)(list_name)
-        networks[listref.network_id(list_name)] = network_lag(list_name, hosts, goldens, held,
-                                                              stored, skip)
+        networks[listref.network_id(list_name)] = dict(
+            network_lag(list_name, hosts, goldens, held, stored, skip), records=recs)
     return {"configured": True, "networks": networks}
 
 
@@ -289,14 +344,48 @@ def stored_for(list_name: str, host: str, cached=None) -> dict:
             "lldp_error": net.get("lldp_error", "")}
 
 
+def stored_record(list_name: str, host: str, cached=None) -> dict:
+    """One device's NetBox record as the reader last stored it, for its NetBox tab (C3166):
+    ``{"state": "unread" | "held" | "absent" | "several", "record", "counts", "why", "value_at",
+    "error"}``. ``unread``, with why, before the reader has read the device; ``error`` why the
+    newest read failed when an older good one is drawn. Read from the store, never NetBox."""
+    from modules.nsot import listref
+
+    got = reader_job.read_cached(NAME) if cached is None else cached
+    doc = got.get("doc") or {}
+    good = doc.get("last_good") or {}
+    attempt = doc.get("last_attempt") or {}
+    failed = (f"its newest read failed: {attempt.get('error') or 'no reason given'}"
+              if attempt.get("ok") is False else "")
+    if got.get("state") == "unreadable" or not good:
+        return {"state": "unread", "value_at": "", "error": "",
+                "why": (got.get("why") if got.get("state") == "unreadable" else "")
+                or (f"the NetBox reader's read failed: {attempt.get('error')}"
+                    if attempt.get("ok") is False else "")
+                or "the NetBox reader has not read NetBox yet"}
+    try:
+        net = listref.keyed((good.get("value") or {}).get("networks") or {}, list_name)
+    except listref.UnknownList:
+        net = None
+    at = good.get("value_at", "")
+    rec = ((net or {}).get("records") or {}).get(host)
+    if rec is None:
+        why = (f"the NetBox reader could not read {list_name}: {net['error']}"
+               if (net or {}).get("error") else f"the NetBox reader has not read {host} yet")
+        return {"state": "unread", "value_at": at, "error": "", "why": why}
+    return dict(rec, value_at=at, error=failed, why=rec.get("why", ""))
+
+
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
     what=("whether NetBox holds each device's committed golden: its interfaces, addresses and "
-          "LLDP cables the import would add"),
+          "LLDP cables the import would add; and each device's NetBox record and counts, which "
+          "its NetBox tab draws"),
     endpoints=("each list's config repository: golden/ at HEAD (one ls-tree, one cat-file "
                "--batch) and the manifest",
                "NetBox: GET /api/dcim/sites/, /api/dcim/devices/, /api/dcim/interfaces/ and "
-               "/api/ipam/ip-addresses/ (each network's, 50 devices a request)",
+               "/api/ipam/ip-addresses/ (each network's, 50 devices a request; a device its "
+               "site and id do not find, by its name, 50 names a request)",
                "this host: the Topology reader's stored LLDP links"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("every write that moves it wakes it at once (an import, an adoption, an "

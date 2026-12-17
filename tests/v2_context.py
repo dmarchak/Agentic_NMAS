@@ -2843,9 +2843,12 @@ def _netbox_lag(client, _lab, _mp):
     mp = pytest.MonkeyPatch()
     try:
         mp.setattr("modules.readers.netbox_lag.stored_for", lambda list_name, host: lag)
-        mp.setattr("modules.device_netbox.for_device", lambda ref, dev: {
-            "configured": True, "errors": [], "record": None, "absent": True, "counts": {},
-            "provenance": None, "mods": None, "platform_note": "", "ui_url": ""})
+        # The reader's stored read of r3's record: none in NetBox (C3166), drawn by the real
+        # `device_netbox.held_view` with NetBox set up (its settings alone, no request).
+        mp.setattr("modules.netbox_client._nb_ready",
+                   lambda: (True, "", None, "http://netbox.invalid"))
+        mp.setattr("modules.readers.netbox_lag.stored_record", lambda list_name, host: {
+            "state": "absent", "value_at": "2026-10-19T00:00:00Z", "error": "", "why": ""})
         r = client.get("/v2/device/r3/netbox?list=Lab", headers={"Accept": "text/html"})
         assert r.status_code == 200 and "NetBox holds less" in r.get_data(as_text=True), \
             r.status_code
@@ -2861,18 +2864,25 @@ def _netbox_record(client, _lab, _mp):
 
     mp = pytest.MonkeyPatch()
     try:
+        from modules import device_netbox
         mp.setattr("modules.readers.netbox_lag.stored_for", lambda list_name, host: None)
-        mp.setattr("modules.device_netbox.for_device", lambda ref, dev: {
-            "configured": True, "errors": [], "absent": False, "counts": {},
-            "record": {"id": 7, "status": "Active", "role": "router", "platform": "",
-                       "site": "lab", "model": "", "primary_ip4": "",
-                       "last_updated": "", "created": "", "tags": []},
-            "provenance": {"state": "person", "kind": "muted", "words": "A person's record."},
-            "mods": {"count": 0}, "platform_note": "", "ui_url": "http://netbox.invalid/"})
+        # The reader's stored read of r3's record (C3166), summarised as the reader stores it
+        # and drawn by the real `device_netbox.held_view`; its newest read failed, so the
+        # last good record is drawn with why.
+        mp.setattr("modules.netbox_client._nb_ready",
+                   lambda: (True, "", None, "http://netbox.invalid"))
+        rec = device_netbox.summary({"id": 7, "name": "r3", "status": {"label": "Active"},
+                                     "role": {"name": "router"}, "site": {"name": "lab"},
+                                     "tags": []})
+        mp.setattr("modules.readers.netbox_lag.stored_record", lambda list_name, host: {
+            "state": "held", "record": rec, "counts": {"interfaces": 4, "addresses": 3},
+            "value_at": "2026-10-19T00:00:00Z", "why": "",
+            "error": "its newest read failed: NetBox answered 503"})
         r = client.get("/v2/device/r3/netbox?list=Lab", headers={"Accept": "text/html"})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and '<option value="active" selected>Active</option>' in html, \
             r.status_code
+        assert 'id="nb-held"' in html and "This is the last good read" in html
     finally:
         mp.undo()
 
