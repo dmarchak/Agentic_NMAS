@@ -1,6 +1,64 @@
-# Handoff: findings worked through the night (2026-12-16, written 09:2x UTC)
+# Handoff: findings worked through the night (2026-12-17, written 07:5x UTC)
 
-## The session from 2026-12-15 17:3x UTC to 2026-12-16 09:30 UTC: read this first
+## The session from 2026-12-16 17:58 UTC to 2026-12-17 09:30 UTC: read this first
+
+- **CRITICAL:** none on any network (Needs attention computed live on the host, read-only,
+  07:4x UTC). Default holds 3 warnings:
+  - s1 and s2: alerts Mercury has not classified (the known vIOS lines, C534).
+  - New since 07:44 UTC: s2, "something is wrong, and its configuration matches intent". It
+    was first seen just after the 07:41 deploy restarted the app. Read it before acting on it.
+  - SDN lab has no rows.
+- **Findings worked (your ask: "continue to work on open findings"):** every commit went
+  through the gate in its own scope and was pushed. Every product change was deployed with
+  SMOKE OK and walked on the host. Details are in the session's report.
+  - 1b087265: C4234 narrowed (plan references in words; the screens' code pattern reads them).
+  - 6f6dd659 and 443641b2: C1402's and C1426's code. C1426 is closed; C1402 stays open until
+    a Verify with a declined section is walked.
+  - e3a0eb3d, 276a012b: C1639 and C1432 fixed.
+  - 5fceca5f: C2335 narrowed.
+  - eb2e0de9, 4c879d7e: C2934 narrowed. The harness images retry and come from a mirror.
+  - 53067db9, bd0f9e38, 6ac4c881, ce1f5514: C4549, C4550, C4551 and C4548. Each was
+    registered and fixed in the deploy planner's line comparison.
+  - 228d6ad5: C4553 fixed (the remote-publication reader's git status took the index lock).
+  - 789a3a55: C2860 fixed (Export from NetBox reads NetBox in a job).
+  - C3166 narrowed six times. History's remote header, a pending ZTP device's page,
+    Monitoring › Coverage, a device's Monitored by card, its NetBox tab, and History's
+    metrics question now draw held values (f13808bd, da8fc3ee, f864cd24, c6dd3c8b, e2f3385d,
+    5d4f7ba9). 25 routes are left.
+  - bb6513c6: C4554 fixed (Monitoring › Profile counts from the coverage reader's grid).
+  - 2ef4b8a9: C2329 fixed. The badge's hover names the late source, and the counts agree by
+    construction. Walked: Default's badge read 3 against 3 rows and named "Reachability".
+- **The host:** it runs 2ef4b8a9 (SMOKE OK, 07:41 UTC). Heal mode as the deploy read it:
+  Default dry run, SDN lab off. CI is green through 5d4f7ba9 (#2731); #2732 (2ef4b8a9) was
+  running at the handoff. The scheduled failure is mutation-nightly #125, which is C4537 (C).
+- **New B row, C4556:** C4377's browser flake
+  (`test_a_row_that_clears_by_time_leaves_the_count_with_nothing_announced`) failed C2329's
+  first gate. The second gate passed unchanged.
+  - Alone, it passed 8 runs of 8.
+  - The code supports half the hypothesis: `attention_store.refresh` holds a network's net
+    across its reads, so a `clear()` inside them strands the value.
+  - Still unexplained: why no pass read the source for 9 s.
+- **In the session-end commit:**
+  - Closed: C890 (measured, no defect).
+  - Re-sorted to C by measurement: C977 and C1485.
+  - Registered: C4555 (C).
+  - Noted: C3835, C3736, C2383, C4556 and C2329's walk.
+  - The Count: 1742 open (A 5, B 281, UNKNOWN 134, C 1322).
+- **Refused by a hook, not routed around:**
+  - C862's HEAD-by-version probe named goldens. C862 stays with the census host step.
+  - Twice, a stray empty heredoc into python3. Nothing ran either time; both are recorded as
+    slips.
+- **Waiting on you (docs/handoff/OPERATOR.md):**
+  - New: c2934-harness-image-cache. It needs your words for ci.yml.
+  - Unchanged: ci-log-token (expires 2026-12-30), c4546-gate-own-scope, c3006-gate-local-files,
+    c2516-local-ci-refs, c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on and
+    claude-md-ci-row.
+- **Uncommitted on purpose:** the protected-guard work waiting on your words.
+  - Changed: scripts/nmas-gate, scripts/nmas-local-ci, tests/test_nmas_gate.py,
+    tests/test_local_ci.py, and docs/TESTING.md's guard hunk.
+  - New: scripts/nmas-worktree.
+
+## The session from 2026-12-15 17:3x UTC to 2026-12-16 09:30 UTC
 
 - **CRITICAL:** none on any network (Needs attention computed live on the host, read-only).
   Default holds 3 warnings: AI troubleshooting's automatic start over its estimate, and s1

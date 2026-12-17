@@ -191,6 +191,18 @@ and the next session unblocks the item and moves the entry to Answered.
   scope of its own; (c) leave it to practice. **Recommendation:** (a). nmas-gate is protected,
   so this needs your words. BLOCKED until then; gates run in their own scope in the meantime.
 
+### c2934-harness-image-cache
+
+- **Asked (2026-12-16 19:54 UTC, 12:54 Denver):** C2934. CI's container harness builds its OVS
+  image from Ubuntu's mirrors on every run, so a mirror's fault turns main red with every test
+  job green: #2712 today (security.ubuntu.com 404 for a package its index named, twice, 20
+  minutes apart), #1574 and #1575 before. **Options:** (a) cache the harness images between
+  runs, rebuilt only when tests/containers/ changes (`.github/workflows/ci.yml`, protected);
+  (b) leave it, and rerun. **Recommendation:** (a). It needs your words for ci.yml. BLOCKED.
+  **Later the same day (21:1x UTC):** #2715 and #2716 failed on Docker Hub's token service (401,
+  then 429) refusing the hosted runner; the base images now pull from mirror.gcr.io (the same
+  digests, no login), a fix outside ci.yml. Caching (a) still answers a slow or failing mirror.
+
 ## Answered
 
 ### gate-refusal-reason
