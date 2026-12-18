@@ -92,7 +92,10 @@
   <h2 id="topo-of-h">Path: not traced</h2>
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>The trace failed:</strong> {{ f.error }}. Nothing was asked of the controller or any switch.</p></div>
   {%- else %}
-  <div class="topo-of-headrow"><h2 id="topo-of-h">{{ f.title }}: {{ f.summary }}</h2>{{ badge(f.chip, f.kind) }}</div>
+  {#- C3543: the heading names the trace; its answer is the line under it, its first letter
+      a capital by CSS, the summary's own words unchanged. -#}
+  <div class="topo-of-headrow"><h2 id="topo-of-h">{{ f.title }}</h2>{{ badge(f.chip, f.kind) }}</div>
+  <p class="topo-of-answer"><strong>{{ f.summary }}</strong></p>
   {%- if not f.current %}
   <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>{{ f.controller }} has not been read since {{ stamp(f.read_at) }}: {{ f.read_why }}. This is where the packet went through the tables as they were then; the switches may hold other flows now. <a href="{{ url_for('sdn_v2.page', list=t.list) }}">SDN › Controllers</a></p></div>
   {%- endif %}

@@ -83,13 +83,64 @@ def test_a_proposal_is_one_row_naming_the_fix_and_how_it_clears(app_client, meas
     # Premise corrected (the GUI review's item 5, C3453, the approved rule "A title is a
     # summary of at most 70 characters", never a configuration line): the line leads with the
     # incident's title in plain words; the change's lines are the row's cause.
-    assert r["what"] == ("edge-b: OSPF router-id changed outside Mercury. Mercury has a fix "
-                         "that restarts OSPF on edge-b: it needs your decision")
+    # Premise corrected (C3543: the line ran to 110 characters, past the same rule's 70): the
+    # row's heading is what happened; what Mercury would do, and that a person decides, is
+    # its cause, the decision's own words.
+    assert r["what"] == "edge-b: OSPF router-id changed outside Mercury"
+    assert r["cause"] == d["outcome_words"]
+    assert ("Mercury proposes a fix" in r["cause"] and "restart OSPF on edge-b" in r["cause"]
+            and "Nothing is sent until a person approves it" in r["cause"]), r["cause"]
     assert r["action"]["open"] == "heal_proposal" and r["action"]["decision"] == d["id"]
     assert r["level"] == "danger" and r["devices"] == ["edge-b"]
     assert ("heal", "proposal") in ROW_KINDS
     assert r["clears"]["when"] == CLEARS[("heal", "proposal")][1]
     assert "approves it on its card" in r["clears"]["when"]
+
+
+def test_a_heal_row_s_heading_from_a_stored_line_is_what_happened_in_70():
+    """C3543: a decision whose line is not drawn again (its record keeps no change, as a record
+    from before C3453 may) heads its row with its stored line, which ran to 167 characters;
+    past 70, its first sentence, cut with an ellipsis; a line that fits is drawn whole."""
+    from modules import attention
+
+    long = ("r3: “logging host 192.0.2.10” was removed from the global configuration. Mercury "
+            "would have put it back itself, but Lab is watching only (dry run), so nothing was "
+            "sent")
+    got = attention._heal_headline("Lab", {"outcome": "would_heal", "device": "r3",
+                                           "units": [], "headline": long})
+    assert len(long) > 70 and len(got) <= 70, (len(long), got)
+    assert got == "r3: “logging host 192.0.2.10” was removed from the global configurati…", got
+    short = "r3: a line was added. Mercury is putting it back itself"
+    assert attention._heal_headline("Lab", {"outcome": "heal", "device": "r3", "units": [],
+                                            "headline": short}) == short
+    # The IPv6 case: a line naming a v6 host is cut the same way (no address is split on ".").
+    v6 = long.replace("192.0.2.10", "2001:db8::10")
+    got6 = attention._heal_headline("Lab", {"outcome": "would_heal", "device": "r3",
+                                            "units": [], "headline": v6})
+    assert got6.startswith("r3: “logging host 2001:db8::10” was removed") and len(got6) <= 70
+
+
+@pytest.mark.parametrize("outcome", ["symptom_remains", "rolled_back"])
+def test_a_can_t_fix_an_act_ended_is_headed_by_who_and_where_its_words_its_cause(monkeypatch,
+                                                                                outcome):
+    """C3543: an act's can't-fix (its symptom remained, or it rolled back) keeps no decision's
+    line, so its row was headed "Self-healing could not fix r3 on Lab: <its words>", 85
+    characters on the walk, the words its cause's too. The heading is who and where; the
+    words open the cause."""
+    import time
+
+    from modules import attention
+    from modules.heal import incidents as INC
+    from modules.heal import steplog
+
+    words = "the symptom remained after the fix: the port is still down (Tier 1)"
+    e = {"incident": "hi-c3543", "outcome": outcome, "device": "r3", "kind": "missing_line",
+         "epoch": time.time() - 60, "words": words, "steps": []}
+    monkeypatch.setattr(steplog, "incidents", lambda lst: {"state": "ok", "entries": [e]})
+    monkeypatch.setattr(INC, "read", lambda lst: {"incidents": []})
+    (r,) = attention._heal_cant_fix_rows("Lab", [], time.time(), [])
+    assert r["what"] == "Self-healing could not fix r3 on Lab", r["what"]
+    assert r["cause"].startswith(words), r["cause"]
 
 
 def test_needs_attention_draws_review_the_fix_and_the_card_it_opens(app_client, measured,

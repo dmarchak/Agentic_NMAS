@@ -155,6 +155,15 @@ def _card(html):
     return html_mod.unescape(m.group(0))
 
 
+def _said(card):
+    """The trace's heading and its answer read as one sentence, "<heading>: <answer>" (C3543:
+    the heading names the trace, at most 70 characters; the answer is the line under it)."""
+    head = re.search(r'<h2 id="topo-of-h">(.*?)</h2>', card, re.S).group(1)
+    answer = re.search(r'<p class="topo-of-answer"><strong>(.*?)</strong></p>', card, re.S)
+    assert len(head) <= 70, (len(head), head)
+    return f"{head}: {answer.group(1)}"
+
+
 def _strip(card):
     """The one-line strip: each switch's words, tags stripped."""
     ol = re.search(r'<ol class="topo-of-hops".*?</ol>', card, re.S).group(0)
@@ -229,7 +238,7 @@ def test_a_network_with_no_controller_draws_path_as_before(tmp_path, monkeypatch
 @pytest.mark.parametrize("src,dst,family", [("2001:db8:8::1", "2001:db8:8::3", "IPv6")])
 def test_ipv6_delivered_with_each_hop_s_dpid_and_ports(web, src, dst, family):
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, ICMPv6 echo: delivered through 2 switches" in card
+    assert f"{src} to {dst}, ICMPv6 echo: delivered through 2 switches" in _said(card)
     assert (f"From {src} ({H1}) on s1 port 1 (s1-eth1) to {dst} ({H3}) on s2 port 1 (s2-eth1) · "
             "through lab's flow tables") in card
     assert 'badge badge-ok">delivered<' in card
@@ -259,7 +268,7 @@ def test_ipv4_h1_to_h3_is_carried_to_h4_s_port_red_beside_ipv6_delivered(web):
     assert 'badge badge-muted">the controller\'s own<' in six
     card = _card(_map(web, "&src=192.0.2.1&dst=192.0.2.3"))
     assert ("192.0.2.1 to 192.0.2.3, ICMP echo: not delivered, sent to another host's port "
-            "at s2") in card
+            "at s2") in _said(card)
     assert 'badge badge-danger">to another host<' in card
     assert _strip(card)[-1] == ("topo-of-stopped", f"s2 {DPID2} · in 3 s2-eth3 → out 2 s2-eth2")
     assert "topo-of-end topo-of-end-danger" in card and "192.0.2.4" in card
@@ -269,7 +278,7 @@ def test_ipv4_h1_to_h3_is_carried_to_h4_s_port_red_beside_ipv6_delivered(web):
 
 def test_tcp_to_a_port_traces_from_49152(web):
     card = _card(_map(web, "&src=2001:db8:8::1&dst=2001:db8:8::3&proto=tcp&dport=80"))
-    assert "TCP 80: delivered through 2 switches" in card
+    assert "TCP 80: delivered through 2 switches" in _said(card)
     assert "from 2001:db8:8::1 port 49152 to 2001:db8:8::3 port 80" in card
     assert "tcp_src=49152, tcp_dst=80" in card
 
@@ -331,7 +340,7 @@ def test_reverse_copy_and_clear(web):
 def test_a_group_action_is_cannot_tell_in_amber_never_delivered(web, src, dst):
     web["store"] = fresh(s1=with_flows(S1, 1, replacing(S1_H1_H3, ["GROUP:1"])))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert ": cannot tell, at s1" in card
+    assert ": cannot tell, at s1" in _said(card)
     assert 'badge badge-warn">cannot tell<' in card
     assert "sends it to a group, whose buckets the trace does not read" in card
     assert "topo-of-end-warn" in card
@@ -345,7 +354,7 @@ def test_a_switch_whose_table_was_not_read_is_cannot_tell_on_its_hop(web, src, d
         rows[1].update(active_flows=None, flows=[], error="flows: HTTP 500 from /stats/flow/2")
     web["store"] = fresh(rows_edit=unread)
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert ": cannot tell, s2's table not read" in card
+    assert ": cannot tell, s2's table not read" in _said(card)
     assert "its table was not read" in card and "HTTP 500" in card
     assert _strip(card)[-1] == ("topo-of-stopped", f"s2 {DPID2} · in 3 s2-eth3, no out port")
 
@@ -454,7 +463,7 @@ LEAF1_PORT2 = [{"device": "leaf-1", "name": "Ethernet2", "tags": ["openflow"],
 def test_an_end_host_named_as_netbox_records_it_is_traced_by_its_mac(web, monkeypatch):
     netbox_answers(monkeypatch, _export(H1_EXPORT))
     card = _card(_map(web, "&src=h1&dst=2001:db8:8::3"))
-    assert "h1 to 2001:db8:8::3, ICMPv6 echo: delivered through 2 switches" in card
+    assert "h1 to 2001:db8:8::3, ICMPv6 echo: delivered through 2 switches" in _said(card)
     assert (f"h1 is {H1} (eth0, cabled to s1 s1-eth1) by NetBox's end hosts, in the NSOT export "
             f"{'ab' * 6}") in card
 
@@ -526,7 +535,7 @@ def test_a_from_chosen_is_drawn_by_its_netbox_name_and_stays_chosen(web, monkeyp
     netbox_answers(monkeypatch, _export(H1_EXPORT))
     html = _map(web, f"&src={H1}&dst=2001:db8:8::3")
     card = _card(html)
-    assert "h1 to 2001:db8:8::3, ICMPv6 echo: delivered through 2 switches" in card
+    assert "h1 to 2001:db8:8::3, ICMPv6 echo: delivered through 2 switches" in _said(card)
     assert f"From h1, 2001:db8:8::1 ({H1}) on s1 port 1 (s1-eth1) to" in card
     assert [v for v, sel, _w in _from(html, "-c") if sel] == [H1]
     assert "from h1 to 2001:db8:8::3, untagged" in card
@@ -553,7 +562,7 @@ def test_a_netbox_device_s_name_or_address_is_the_host_the_controller_lists_by_m
     for it, are that host. The packet carries the address NetBox gives."""
     netbox_answers(monkeypatch, _export([], interfaces=DEVICE))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, {echo}:" in card and "Path: not traced" not in card
+    assert f"{src} to {dst}, {echo}:" in _said(card) and "Path: not traced" not in card
     assert (f"edge-1 is {H1} (Gi0/1) by NetBox's devices, in the NSOT export "
             f"{'ab' * 6}.") in card
     address = "2001:db8:8::c9" if ":" in dst else ("192.0.2.201" if "." in src
@@ -631,7 +640,7 @@ def test_a_to_that_is_only_an_address_is_followed_to_the_table_miss(web, src, ds
     card = _card(_map(web, f"&src={src}&dst={dst}"))
     assert "Path: not traced" not in card
     assert (f"{src} to {dst}, {echo}: no flow matched at s1: the table-miss sends it to the "
-            "controller") in card
+            "controller") in _said(card)
     assert 'badge badge-warn">table-miss: to the controller<' in card
     assert (f"<strong>Followed to an address, not to a host:</strong> no controller lists a "
             f"host with {dst}, so its MAC is not known") in card
@@ -649,7 +658,7 @@ def test_a_to_dropped_by_a_priority_100_flow_is_red_and_names_the_flow(web, src,
                                                                          echo):
     web["store"] = fresh(s1=with_flows(S1, 1, _for(field, dst, [])))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, {echo}: dropped by a flow at s1" in card
+    assert f"{src} to {dst}, {echo}: dropped by a flow at s1" in _said(card)
     assert 'badge badge-danger">dropped by a flow<' in card
     # The flow is named by its priority and by its evidence id (the stored read's).
     assert re.search(r"the flow at priority 100 in table 0 \(cookie 0x0\), "
@@ -664,12 +673,12 @@ def test_a_to_that_leaves_by_a_port_or_reaches_a_listed_host_is_each_its_own_sta
     web["store"] = fresh(s1=with_flows(S1, 1, _for(field, dst, ["OUTPUT:2"])),
                          topo_edit=_forgetting("00:00:00:00:00:02"))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, {echo}: leaves the fabric at s1" in card
+    assert f"{src} to {dst}, {echo}: leaves the fabric at s1" in _said(card)
     assert 'badge badge-neutral">leaves the fabric<' in card
     assert f"it leaves the fabric by {DPID1} port 2, where the controller lists no link" in card
     web["store"] = fresh(s1=with_flows(S1, 1, _for(field, dst, ["OUTPUT:2"])))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, {echo}: reaches a listed host's port at s1" in card
+    assert f"{src} to {dst}, {echo}: reaches a listed host's port at s1" in _said(card)
     assert 'badge badge-neutral">to a listed host<' in card
     assert "192.0.2.2 (00:00:00:00:00:02)" in card and 'badge badge-ok">' not in card
 
@@ -678,7 +687,7 @@ def test_a_to_that_leaves_by_a_port_or_reaches_a_listed_host_is_each_its_own_sta
 def test_the_table_miss_dropping_it_is_red_and_said_as_the_table_miss(web, src, dst, field, echo):
     web["store"] = fresh(s1=with_flows(S1, 1, lambda fs: [f for f in fs if f["priority"] != 0]))
     card = _card(_map(web, f"&src={src}&dst={dst}"))
-    assert f"{src} to {dst}, {echo}: no flow matched at s1: the table-miss drops it" in card
+    assert f"{src} to {dst}, {echo}: no flow matched at s1: the table-miss drops it" in _said(card)
     assert 'badge badge-danger">table-miss: dropped<' in card
     assert "no flow in table 0 takes it" in card
 
@@ -771,8 +780,9 @@ def test_the_trace_pressed_in_a_browser(web):
             b.type(f"#topo-dst{sfx}", "2001:db8:8::3")
             b.type(f"#topo-dport{sfx}", "80")
             b.click(f"{form} button[type=submit]")
-            b.wait_for("return document.querySelector('#topo-of-h') && "
-                       "document.querySelector('#topo-of-h').textContent"
+            # Premise corrected (C3543): the answer is the line under the heading.
+            b.wait_for("return document.querySelector('.topo-of-answer') && "
+                       "document.querySelector('.topo-of-answer').textContent"
                        ".indexOf('delivered through 2 switches') >= 0", timeout=20)
             strip = b.js("return document.querySelector('.topo-of-hops').textContent")
             assert DPID1 in strip and DPID2 in strip and "s1-eth3" in strip and \

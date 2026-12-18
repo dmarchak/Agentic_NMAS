@@ -99,7 +99,10 @@ def _section(html, ident):
 def test_the_page_its_sidebar_and_header(web):
     html = web["client"].get("/v2/topology?list=Lab").get_data(as_text=True)
     assert 'aria-current="page"' in html and "<span>Map</span>" in html  # C4452: the sidebar and (12a) the heading name it Map
-    assert re.search(r"<h1>Map <a class=\"info-link\".*?</a> <span class=\"topo-sub\">· Lab · "
+    # Premise corrected (C3543, "a title is a summary of at most 70 characters": the h1 held
+    # the list's counts and their reading time, past 70 on the walk): the heading is Map, the
+    # counts the line beside it.
+    assert re.search(r"<h1>Map <a class=\"info-link\".*?</a></h1> <span class=\"topo-sub\">· Lab · "
                      r"9 devices, 12 links, 1 "
                      r"external · read <time", html)
     assert 'placeholder="Find a device, address or interface"' in html
@@ -388,8 +391,11 @@ def test_a_trace_is_the_path_packets_take_read_hop_by_hop(web, monkeypatch):
                             "Path: r1 to 198.51.100.1")
     html = _get(web, "&" + there.split("?", 1)[1].split("&", 1)[1])
     card = _section(html, "topo-trace-h")
-    assert ("r1 to r5 (outside, AS 65002): 198.51.100.1, r3&#39;s peering: 2 equal-cost "
-            "branches, 1 delivers, 1 does not") in card
+    # Premise corrected (C3543, "a title is a summary of at most 70 characters": the heading
+    # held the answer too, 110 characters): the heading names the trace, the answer under it.
+    assert "r1 to r5 (outside, AS 65002): 198.51.100.1, r3&#39;s peering</h2>" in card
+    assert ("<p class=\"topo-trace-answer\"><strong>2 equal-cost branches, 1 delivers, 1 does "
+            "not arrive</strong></p>") in card
     assert "1 of 2 branches not delivered" in card
     assert "dropped at r4: no route to 198.51.100.1" in card and "delivered to r5" in card
     assert "across s3, s4 <span class=\"faint\">(layer 2, not read)</span>" in card
@@ -416,7 +422,9 @@ def test_a_trace_beyond_the_network_says_it_leaves_and_is_not_red(web, monkeypat
     there = _trace_post(web, b="8.8.8.8").headers["HX-Push-Url"]
     html = _get(web, "&" + there.split("?", 1)[1].split("&", 1)[1])
     card = _section(html, "topo-trace-h")
-    assert "r1 to 8.8.8.8: 2 equal-cost branches, 2 leave the network toward r5</h2>" in card
+    # Premise corrected (C3543): the heading names the trace, its answer the line under it.
+    assert "r1 to 8.8.8.8</h2>" in card
+    assert "<strong>2 equal-cost branches, 2 leave the network toward r5</strong>" in card
     assert "not delivered" not in card and "topo-trace-drop" not in card
     assert card.count(">leaves the network</span>") == 3
     assert "topo-path-drop" not in html and html.count("topo-pathglow topo-path-out") >= 3

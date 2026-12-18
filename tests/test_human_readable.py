@@ -479,7 +479,11 @@ DRAWS = {
     "needs_attention": ("edge-d: access list added on GigabitEthernet2 outside Mercury",
                         "Mercury cannot fix this yet",
                         "edge-c: OSPF router-id changed outside Mercury",
-                        "Mercury proposes a fix", WOULD_HEAL, "Approve and run on edge-c",
+                        # Premise corrected (C3543: a row's heading is at most 70
+                        # characters, WOULD_HEAL is 142): what happened is the heading, what
+                        # Mercury would have done the row's cause.
+                        "Mercury proposes a fix", "edge-b: static route added outside Mercury",
+                        "Mercury would have put it back itself", "Approve and run on edge-c",
                         # The installation's held decisions (`_plant_held`), one row each.
                         "Self-healing is paused on r7", "Self-healing stopped fixing r4",
                         "many devices at once"),

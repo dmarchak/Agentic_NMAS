@@ -272,8 +272,10 @@ class TestHeld:
         mine = (r["what"] + r["cause"]).replace(f"planted words for guard {guard}", "")
         assert not re.search(r"\b[Gg]uard \d", mine), (r["what"], r["cause"])
         if guard == 4:
-            assert r["what"] == ("Self-healing is paused on edge-b: its saved configuration "
-                                 "differs from its intent")
+            # Premise corrected (C3543, "a title is a summary of at most 70 characters": the
+            # line ran to 81 here): the cause says it in full.
+            assert r["what"] == "Self-healing is paused on edge-b: its saved config differs from intent"
+            assert len(r["what"]) <= 70 and "differs from its intent" in r["cause"]
             assert "Mercury has nothing approved to put back" in r["cause"]
         else:      # operands that are not guard 9's: the guard's own words, its name first
             assert r["what"] == f"Self-healing holds edge-b on Default: {name}"

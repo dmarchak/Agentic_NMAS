@@ -37,8 +37,10 @@ def test_one_row_per_feature_naming_the_newest_call():
     res = A.ai_withheld_source(rows=rows, now=NOW)
     got = {r["id"]: r for r in res["rows"]}
     explain = got["ai_withheld:explain"]
-    assert explain["what"] == ("3 lines aimed at the model were withheld from 2 explain calls "
-                               "in the last day")
+    # Premise corrected (C3543, "a title is a summary of at most 70 characters": 77 here,
+    # 83 for connection_check): the window opens the cause.
+    assert explain["what"] == "3 lines aimed at the model withheld from 2 explain calls"
+    assert explain["cause"].startswith("In the last day, the data these calls carried")
     assert explain["level"] == "warning" and explain["devices"] == ["r1"]
     assert "call call-3 about alert ep-3" in explain["cause"]
     assert "pack[11].pieces[0].text; pack[10].pieces[2].text" in explain["cause"]
@@ -47,7 +49,7 @@ def test_one_row_per_feature_naming_the_newest_call():
     assert explain["clears_at"] == _iso(A._ts(_iso(NOW - 600)) + A.AI_WITHHELD_WINDOW_S)
     assert explain["action"]["href"] == "/v2/history?kind=ai_calls"
     assert got["ai_withheld:nl_query"]["what"].startswith(
-        "1 line aimed at the model was withheld from 1 nl_query call ")
+        "1 line aimed at the model withheld from 1 nl_query call")
     assert res["checked"] == "4 AI call(s) in the last day; 3 withheld a line"
 
 
@@ -120,6 +122,6 @@ def test_a_real_call_that_withheld_a_line_is_raised(tmp_path, monkeypatch):
     assert got["ok"] is True and got["withheld"]
     res = A.ai_withheld_source()
     (r,) = res["rows"]
-    assert r["what"] == ("1 line aimed at the model was withheld from 1 connection_check call "
-                         "in the last day")
+    # Premise corrected (C3543): the heading at most 70, the window the cause's.
+    assert r["what"] == "1 line aimed at the model withheld from 1 connection_check call"
     assert "where: catalogue line 2" in r["cause"]

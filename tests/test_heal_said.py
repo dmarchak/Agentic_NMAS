@@ -417,8 +417,13 @@ class TestTheDryRunRecord:
         # summary of at most 70 characters", a configuration line never in it): the row's line
         # leads with what happened as its incident's title says it; the line is its cause's.
         line = row.split("</summary>", 1)[0]
-        assert ("edge-b: static route added outside Mercury. Mercury would have put it back "
-                "itself, but Default is watching only (dry run), so nothing was sent") in line
+        # Premise corrected again (C3543: that line ran to 142 characters, past the same
+        # rule's 70): the heading is what happened; what Mercury would have done, and that
+        # nothing was sent, is the row's cause, drawn when it opens.
+        assert ">edge-b: static route added outside Mercury</h2>" in line
+        body = row.split("</summary>", 1)[1]
+        assert ("Mercury would have put it back itself" in body
+                and "Nothing was sent: the network is watching only, in dry run" in body), body
         assert "ip route" not in line and "“ip route 192.0.2.128" in row
         assert f'data-next-acts="heal_mark" href="#heal-mark-{d["id"]}">Was that right?</a>' in row
         assert f'id="heal-mark-{d["id"]}"' in row and "History" not in row.split(

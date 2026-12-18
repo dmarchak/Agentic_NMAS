@@ -48,7 +48,8 @@
 {%- endif %}
 
 <div class="topo-head">
-  <h1>Map {{ info('topology') }} <span class="topo-sub">· {{ t.list }}{% if t.state == 'ok' %} · {{ t.summary.devices }} devices, {{ t.summary.links }} links{% if t.summary.outside %}, {{ t.summary.outside }} external{% endif %}{% if t.summary.switches is defined %}, {{ t.summary.switches }} switch{{ "es" if t.summary.switches != 1 }}, {{ t.summary.hosts }} host{{ "s" if t.summary.hosts != 1 }}{% endif %} · read {{ stamp(t.value_at) }}{% endif %}</span></h1>
+  {#- C3543: the heading is the page's name; the list and its counts are a line beside it. -#}
+  <div class="topo-title"><h1>Map {{ info('topology') }}</h1> <span class="topo-sub">· {{ t.list }}{% if t.state == 'ok' %} · {{ t.summary.devices }} devices, {{ t.summary.links }} links{% if t.summary.outside %}, {{ t.summary.outside }} external{% endif %}{% if t.summary.switches is defined %}, {{ t.summary.switches }} switch{{ "es" if t.summary.switches != 1 }}, {{ t.summary.hosts }} host{{ "s" if t.summary.hosts != 1 }}{% endif %} · read {{ stamp(t.value_at) }}{% endif %}</span></div>
   {%- if t.state == 'ok' %}
   <form class="topo-find" method="get" action="{{ page }}" hx-get="{{ region }}" hx-target="#topo" hx-swap="outerHTML">
     {{- hidden_state(t, ('q', 'sel')) }}
@@ -192,7 +193,11 @@
   <h2 id="topo-trace-h">Path</h2>
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>The trace's record cannot be read: {{ tr.why }}. Nothing is drawn rather than a path that may be wrong.</p></div>
   {%- else %}
-  <h2 id="topo-trace-h">{{ tr.source }} to {{ tr.dest_words }}{% if tr.state == 'done' and tr.n %}: {% if tr.n == 1 %}one path, {{ tr.branches[0].end_words }}{% if tr.left %} toward {{ tr.left_to | join(', ') }}{% endif %}{% else %}{{ tr.n }} equal-cost branches{% if tr.delivered %}, {{ tr.delivered }} deliver{{ 's' if tr.delivered == 1 }}{% endif %}{% if tr.left %}, {{ tr.left }} leave{{ 's' if tr.left == 1 }} the network toward {{ tr.left_to | join(', ') }}{% endif %}{% if tr.not_delivered %}, {{ tr.not_delivered }} do{{ 'es' if tr.not_delivered == 1 }} not arrive{% endif %}{% endif %}{% endif %}</h2>
+  {#- C3543: the heading names the trace; its answer is the line under it. -#}
+  <h2 id="topo-trace-h">{{ tr.source }} to {{ tr.dest_words }}</h2>
+  {%- if tr.state == 'done' and tr.n %}
+  <p class="topo-trace-answer"><strong>{% if tr.n == 1 %}One path, {{ tr.branches[0].end_words }}{% if tr.left %} toward {{ tr.left_to | join(', ') }}{% endif %}{% else %}{{ tr.n }} equal-cost branches{% if tr.delivered %}, {{ tr.delivered }} deliver{{ 's' if tr.delivered == 1 }}{% endif %}{% if tr.left %}, {{ tr.left }} leave{{ 's' if tr.left == 1 }} the network toward {{ tr.left_to | join(', ') }}{% endif %}{% if tr.not_delivered %}, {{ tr.not_delivered }} do{{ 'es' if tr.not_delivered == 1 }} not arrive{% endif %}{% endif %}</strong></p>
+  {%- endif %}
   {%- if tr.state == 'running' %}
   <p class="op-wait">Reading {{ tr.reading | join(', ') }} now: <span class="mono">show {{ 'ipv6' if ':' in tr.dest else 'ip' }} cef {{ tr.dest }}</span>. Each hop's answer decides the next; the path appears here when the last arrives.</p>
   {%- elif tr.state == 'failed' %}

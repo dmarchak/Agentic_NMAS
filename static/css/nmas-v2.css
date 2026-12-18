@@ -2903,6 +2903,8 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .topo-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .topo-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .topo-head h1 { margin: 0; font-size: 22px; font-weight: 600; }
+/* C3543: the heading and its summary line, side by side, wrapping on a narrow screen. */
+.topo-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .topo-sub { font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .topo-find { display: flex; gap: 8px; align-items: center; margin: 0; }
 .topo-find input, .topo-filter input, .topo-popform select { font: inherit; font-size: 13px; padding: 6px 9px;
@@ -3007,6 +3009,8 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .topo-of-read { flex-basis: 100%; }
 .topo-narrow-only, .topo-of-narrow { display: none; }
 .topo-of-headrow { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.topo-of-answer { margin: 4px 0 8px; }
+.topo-of-answer::first-letter { text-transform: uppercase; }
 .topo-of-hops { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .topo-of-hops li { border: 1px solid var(--line); border-radius: var(--r); padding: 4px 9px; background: var(--surface-2); }
 .topo-of-hops li.topo-of-arrow { border: 0; background: none; padding: 0; color: var(--ink-3); }

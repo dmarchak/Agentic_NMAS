@@ -711,6 +711,18 @@ class TestPendingOnboardingsAsASource:
         assert r["level"] == "danger" and "Abandon" in r["action"]["label"]
         assert "0 within their first day" in res["checked"]
 
+    def test_a_credential_nothing_can_find_is_headed_in_70_alone_or_grouped(self, monkeypatch):
+        """C3543: two such devices grouped were headed "Each of 2 devices cannot be verified:
+        its staged credential cannot be found", 75 characters on the walk."""
+        monkeypatch.setattr("modules.config.get_current_list_name", lambda: "lab")
+        res = A.pending_onboarding_source(
+            lambda: [_pending("bp-b", "in_flight", credential_findable=False)])
+        r = res["rows"][0]
+        assert r["what"] == "bp-b cannot be verified: its staged credential is missing"
+        grouped = A._alike_title(r["what"].replace("bp-b", A._SUBJECT, 1), 2, "devices")
+        assert grouped == "Each of 2 devices cannot be verified: its staged credential is missing"
+        assert len(grouped) <= 70
+
     def test_each_row_opens_the_pending_devices_page_not_todays_banner(self, monkeypatch):
         """Verify… and Abandon… are the pending device's page's (v2); today's pending banner,
         which the rows named with no link, left at 7.8 (2026-10-17, P7-25)."""

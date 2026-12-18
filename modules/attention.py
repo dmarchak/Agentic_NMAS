@@ -1793,7 +1793,7 @@ def pending_onboarding_source(pending=None, now=None) -> dict:
         if d.get("credential_findable") is False:
             rows.append(row(
                 source="onboarding", kind="credential", key=f"{lst}:{name}:credential", level="danger",
-                what=f"{name} cannot be verified: its staged credential cannot be found",
+                what=f"{name} cannot be verified: its staged credential is missing",
                 cause=("the credential staged for it is not where verification looks, so "
                        "Verify would try a profile the device refuses; nothing has reached "
                        "the device, so there is nothing to undo"),
@@ -6996,10 +6996,12 @@ def ai_withheld_source(rows=None, now=None) -> dict:
             devices=list(subject.get("devices") or []), since=_ts(rs[0].get("at")),
             event=f"{feature}:{last.get('id')}",
             clears_at=(_ts(last.get("at")) or now) + AI_WITHHELD_WINDOW_S,
-            what=(f"{n} line{'' if n == 1 else 's'} aimed at the model {'was' if n == 1 else 'were'} "
-                  f"withheld from {len(rs)} {feature} call{'' if len(rs) == 1 else 's'} in the "
-                  "last day"),
-            cause=(f"The data these calls carried held words that read as instructions to the "
+            # C3543: the heading at most 70 characters ("a title is a summary"); the window,
+            # the last day, opens the cause.
+            what=(f"{n} line{'' if n == 1 else 's'} aimed at the model withheld from {len(rs)} "
+                  f"{feature} call{'' if len(rs) == 1 else 's'}"),
+            cause=(f"In the last day, the data these calls carried held words that read as "
+                   f"instructions to the "
                    f"model ({injection.words(names)}), so Mercury withheld those lines and sent "
                    f"the rest. The newest: call {last.get('id')}{about} at {last.get('at')}, "
                    f"where: {'; '.join(w['where'] for w in last.get('withheld') or [])}. Someone "
@@ -7064,12 +7066,13 @@ def _heal_headline(lst: str, d: dict, triggers=()) -> str:
     as one recorded after; the stored headline where the record gives no line. A decision that
     keeps no line at all (an action's, a bounce or a dampening proposal, recorded by its own
     writer) has none drawn here either: its row's own words stand. *triggers* are the
-    incident's, where they are held."""
+    incident's, where they are held. The row's heading is at most 70 characters (C3543,
+    `said.heading`): past it, what happened alone, what Mercury did being the row's cause."""
     from modules.heal import said as SAID
 
     if not (d or {}).get("headline"):
         return ""
-    return SAID.headline(d, lst, triggers or ()) or d["headline"]
+    return SAID.heading(SAID.headline(d, lst, triggers or ()) or d["headline"])
 
 
 def _heal_triggers(lst: str) -> dict:
@@ -8578,7 +8581,9 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list, logged=Non
                 event=e["incident"], devices=[host] if host else [], since=at or None,
                 what=(((_heal_headline(lst, made, triggers.get(e["incident"])) if made
                         else e.get("headline")) if decided else "")
-                      or f"Self-healing could not fix {host} on {lst}: {e.get('words') or ''}"),
+                      # C3543: the heading at most 70 characters; what stopped it, its
+                      # words, opens the cause.
+                      or f"Self-healing could not fix {host} on {lst}"),
                 cause=(((e.get("outcome_words") if decided else "") or e.get("words") or "")
                        + (f". Where it stopped: {last.get('words')}"
                           if last.get("words") and last.get("step") != "decide"
@@ -8734,8 +8739,7 @@ def _held_said(g: dict, d: dict, host: str) -> tuple:
                 "captures it and reports what changed on it, and changes nothing. Self-healing "
                 f"fixes {host} once it is marked manage in NetBox")
     if n == 4:
-        return (f"Self-healing is paused on {host}: its saved configuration differs from its "
-                "intent",
+        return (f"Self-healing is paused on {host}: its saved config differs from intent",
                 f"{host}'s saved config, its last saved configuration, differs from its intent, so "
                 "Mercury has nothing approved to put back. Self-healing sends nothing to "
                 f"{host} for this until a person decides which is right")

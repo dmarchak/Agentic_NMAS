@@ -362,7 +362,21 @@ def title(device: str, units: list = (), triggers: list = (), facts: list = (), 
     for text in (f"{host}: {what}{tail}", f"{host}: {what}"):
         if len(text) <= room:
             return text
-    return text[:max(1, room - 1)].rstrip(" ,:;") + "…"
+    return cut(text, room)
+
+
+def cut(text: str, room: int = TITLE_MAX) -> str:
+    """*text* where it fits in *room* characters, else cut with an ellipsis."""
+    return text if len(text) <= room else text[:max(1, room - 1)].rstrip(" ,:;") + "…"
+
+
+def heading(line: str, room: int = TITLE_MAX) -> str:
+    """A Needs attention row's heading from its line (`headline`, or one a record stored before
+    it): the whole line where it fits in *room* (docs/UI_RULES.md, "A title is a summary of at
+    most 70 characters"; C3543 measured heal rows of up to 167), else its first sentence, what
+    happened, cut past *room*. What Mercury did or would do, the line's rest, is the row's
+    cause (the decision's ``outcome_words``) and its incident's status line, never lost."""
+    return line if len(line) <= room else cut(line.split(". ")[0], room)
 
 
 # ── The decision's words (`decide._outcome`) ───────────────────────────────────────────────
