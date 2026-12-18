@@ -309,16 +309,11 @@ def _network() -> str:
     return (request.args.get("list_name") or DEFAULT_LIST).strip()
 
 
-@bp.route("/installation/heal/stop/ask", methods=["GET"])
-def stop_ask():
-    """Stop self-healing everywhere…: the tab with the stop's card open, asking why (never
-    required: a stop must not wait on typing)."""
-    return _tab(_network(), stopping=True)
-
-
 @bp.route("/installation/heal/stop", methods=["POST"])
 def stop_everywhere():
-    """Stop self-healing everywhere: one press, no confirm, recorded with who, when and why."""
+    """Stop self-healing everywhere: one press, no confirm, recorded with who, when and why.
+    Its modal (`_heal.html`'s `heal-stop`, C3158) asks why, never required; a refusal draws the
+    tab again with that modal opened again, the refusal inside it."""
     from modules.heal import policy as H
 
     who = _who()
@@ -337,7 +332,9 @@ def stop_everywhere():
 @bp.route("/installation/heal/resume/preview", methods=["POST"])
 def resume_preview():
     """What resuming does, network by network, and the fingerprint its confirm sends; writes
-    nothing."""
+    nothing. Asked by Resume self-healing…'s modal as it opens (C3158), answered with the
+    modal's body (`_heal_resume.html`): the preview and its confirm, or why it could not be
+    read, in place."""
     from modules import preview_confirm
     from modules.heal import policy as H
 
@@ -345,12 +342,14 @@ def resume_preview():
         p = H.resume_plan()
     except H.PolicyRefused as exc:
         if _htmx():
-            return _tab(_network(), _code(exc), refused=str(exc))
+            return _fragment("v2/_heal_resume.html", _code(exc), couldnt=str(exc),
+                             net=_network())
         return _refused(exc)
     confirm = preview_confirm.confirm_part(request, "configure")
     if _htmx():
         from modules import heal_page
-        return _tab(_network(), resuming=heal_page.resuming(p, confirm))
+        return _fragment("v2/_heal_resume.html", resuming=heal_page.resuming(p, confirm),
+                         net=_network())
     return _answer({"networks": p["networks"], "fingerprint": p["fingerprint"],
                     "stopped": p["stopped"], "why": p["why"], "confirm": confirm})
 

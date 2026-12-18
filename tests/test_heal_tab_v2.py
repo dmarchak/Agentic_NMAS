@@ -525,20 +525,41 @@ def test_who_is_told_names_a_team_and_its_events_and_refuses_a_stale_card(networ
 # ── The kill switch ───────────────────────────────────────────────────────────────────────
 
 def test_stop_everywhere_then_resume_with_a_reason(networks):
-    r, tab = _get(networks, "/v2/settings/installation/heal/stop/ask?list_name=Branch")
-    assert r.status_code == 200 and "Stop self-healing everywhere?" in tab
+    """C3158 (the operator's modal rule of 2026-11-12): Stop self-healing everywhere… and
+    Resume self-healing… each open a modal anchored to them, never a card drawn into the tab:
+    Stop's asks why and stops at one press; Resume's previews each network's mode as it opens,
+    and a refused confirm opens it again with the refusal and the preview inside it."""
+    _r, tab = _get(networks, BASE.format(n="Branch") + "/tab")
+    assert re.search(r'<button type="button" class="btn btn-danger btn-small"[^>]*'
+                     r'data-modal-open="heal-stop"[^>]*>Stop self-healing everywhere…</button>',
+                     tab), "Stop self-healing everywhere… opens no modal"
+    stop = modal_of(tab, "heal-stop")
+    assert stop and "Stop self-healing everywhere?" in stop and 'name="why"' in stop
+    assert 'id="heal-stop"' not in outside_modals(tab)
+    assert modal_of(tab, "heal-resume") is None              # nothing stopped: nothing to resume
+    r, pv = _post(networks, "/v2/settings/installation/heal/resume/preview?list_name=Branch")
+    assert r.status_code == 409 and "Couldn't load:" in pv and "nothing to resume" in pv
     r, tab = _post(networks, "/v2/settings/installation/heal/stop?list_name=Branch",
                    {"why": "drill"})
     assert r.status_code == 200 and "Stopped everywhere" in tab and H.stopped()["stopped"]
-    assert "Self-healing on Branch" in tab
+    assert "Self-healing on Branch" in tab and modal_of(tab, "heal-stop") is None
     _r, other = _get(networks, BASE.format(n="Lab-3") + "/tab")
-    assert "Self-healing is stopped everywhere." in other and "Resume self-healing…" in other
+    assert "Self-healing is stopped everywhere." in other
+    assert re.search(r'<button type="button"[^>]*data-modal-open="heal-resume"[^>]*>'
+                     r'Resume self-healing…</button>', other), "Resume self-healing… opens no modal"
+    body = modal_of(other, "heal-resume")
+    assert body and "resume/preview" in body and "nmas:modal-open from:closest dialog" in body
+    assert "data-modal-reopen" not in dialog_tag(other, "heal-resume")
     r, pv = _post(networks, "/v2/settings/installation/heal/resume/preview?list_name=Lab-3")
-    assert r.status_code == 200 and "Resume self-healing everywhere" in pv
+    assert r.status_code == 200 and "Each network, as it will be once resumed" in pv
+    assert "<dialog" not in pv and 'id="heal-tab"' not in pv  # the modal's body, not the tab
     fp = _hidden(pv, "fingerprint")
     r, tab = _post(networks, "/v2/settings/installation/heal/resume?list_name=Lab-3",
                    {"fingerprint": fp, "reason": ""})
-    assert r.status_code == 409 and "reason" in tab and H.stopped()["stopped"]
+    assert r.status_code == 409 and H.stopped()["stopped"]
+    assert "data-modal-reopen" in dialog_tag(tab, "heal-resume")
+    again = modal_of(tab, "heal-resume")
+    assert "Not resumed:" in again and "reason" in again and _hidden(again, "fingerprint") == fp
     r, tab = _post(networks, "/v2/settings/installation/heal/resume?list_name=Lab-3",
                    {"fingerprint": fp, "reason": "drill over"})
     assert r.status_code == 200 and "Self-healing resumed everywhere" in tab
@@ -987,8 +1008,9 @@ def test_in_a_real_browser_a_change_made_elsewhere_is_drawn_in_the_open_tab(netw
 
 def test_in_a_real_browser_a_card_a_person_opened_stays_through_the_tabs_redraw(networks):
     """C2405's cost, measured: with the tab live, a change elsewhere redraws it while a person
-    has a card open that a press drew (Stop self-healing everywhere…'s card, asking why), the
-    redraw at rest drawing no such card. The card they opened stays, as their work."""
+    has something open that a press opened (Stop self-healing everywhere…'s modal, asking why;
+    C3158), the redraw at rest drawing it closed. What they opened stays open, with what they
+    typed, as their work."""
     from tests import browser
 
     ok, why = browser.available()
@@ -1001,21 +1023,26 @@ def test_in_a_real_browser_a_card_a_person_opened_stays_through_the_tabs_redraw(
         try:
             b.go(srv.url(page))
             b.wait_for("return !!document.getElementById('heal-tab') && !!window.htmx")
-            b.click("#heal-kill .heal-kill-btn a")
-            b.wait_for("return !!document.getElementById('heal-stop') &&"
+            b.click("#heal-kill .heal-kill-btn button[data-modal-open='heal-stop']")
+            b.wait_for("const d = document.getElementById('heal-stop'); return !!d && d.open &&"
                        " !document.querySelector('.htmx-request')")
-            b.js("document.body.focus(); document.activeElement.blur(); return 1")
+            b.js("document.querySelector('#heal-stop input[name=why]').value = 'a drill';"
+                 " return 1")
             _preview_and_confirm(networks, "Default", {"part": "mode", "heal_mode": "dry_run"})
             b.js("htmx.trigger(document.body, 'nmas:settings'); return 1")
             b.wait_for("return /Lab 10's walk/.test(document.querySelector("
                        "'#heal-mode .heal-kv').innerText) && !document.querySelector("
                        "'.htmx-request')", 10.0)
-            assert b.js("return !!document.getElementById('heal-stop')"), \
-                "the stop card the person opened was closed by the redraw"
+            assert b.js("const d = document.getElementById('heal-stop'); return !!d && d.open"), \
+                "the stop modal the person opened was closed by the redraw"
+            assert b.js("return document.querySelector('#heal-stop input[name=why]').value") \
+                == "a drill", "what the person typed was lost in the redraw"
             # Held as their work, not stuck: their own Cancel closes it.
-            b.click("#heal-stop a.btn:not(.btn-danger)")
-            b.wait_for("return !document.getElementById('heal-stop') &&"
-                       " !!document.querySelector('#heal-kill .heal-kill-btn a') &&"
+            b.wait_for("const d = document.getElementById('heal-stop'), r = d &&"
+                       " d.getBoundingClientRect(); return !!r && r.top >= 0 &&"
+                       " r.bottom <= window.innerHeight", 10.0)
+            b.click("#heal-stop button[data-modal-close]")
+            b.wait_for("const d = document.getElementById('heal-stop'); return !!d && !d.open &&"
                        " !document.querySelector('.htmx-request')", 10.0)
         finally:
             b.go("about:blank")

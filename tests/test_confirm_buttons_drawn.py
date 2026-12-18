@@ -2089,7 +2089,7 @@ class TestHealCards(_Cards):
     from tests import test_heal_tab_v2 as _ht
     networks = hosted(_ht.networks)
 
-    CASES = {"resume": ("_heal.html", "Resume self-healing everywhere",
+    CASES = {"resume": ("_heal_resume.html", "Resume self-healing everywhere",
                         r"Resume self-healing everywhere", "viewer")}
 
     def _resume(self, request):

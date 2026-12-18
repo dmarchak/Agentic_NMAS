@@ -129,8 +129,10 @@ NOT_AN_OPERATION = {
     ("_sdn_settings.html", "Cancel"): "draws the SDN controllers card again (leaving Edit or "
                                       "Remove…), writing nothing",
     # Board H's Self-healing tab and Notifications (H9).
-    ("_heal.html", "Cancel"): "draws the Self-healing tab again without the stop's or the "
-                              "resume's card: nothing was stopped or resumed",
+    ("_heal.html", "Cancel"): "closes Stop self-healing everywhere…'s modal (C3158): nothing "
+                              "was stopped, and the why typed stays for when it is opened again",
+    ("_heal_resume.html", "Cancel"): "closes Resume self-healing…'s modal (C3158): nothing was "
+                                     "resumed",
     # C3158: each change is a modal (`_modal.html`), closed by its Cancel or Escape.
     ("_heal_change.html", "Cancel"): "closes the change's modal, the mode's dropdown back on "
                                      "the mode in force: nothing was saved, and what was "

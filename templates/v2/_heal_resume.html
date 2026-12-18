@@ -1,0 +1,28 @@
+{%- from "v2/_macros.html" import icon, badge, how -%}
+{#- Resume self-healing everywhere's preview, inside its modal (`_heal.html`'s `heal-resume`,
+    anchored to Resume self-healing…; the operator's rule of 2026-11-12, C3158), asked as the
+    modal opens (routes/heal_v2.resume_preview, writing nothing): each network's mode once
+    resumed, the reason, and the confirm, which sends the preview's fingerprint. A preview that
+    could not be read says so in place (`couldnt`); a refused confirm draws the tab again with
+    this modal opened again, its refusal and the reason typed inside it (`refused`). From
+    modules/heal_page.resuming. -#}
+{%- filter times %}
+{%- if couldnt %}
+<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Couldn't load:</strong> {{ couldnt }}. Nothing was resumed.</p></div>
+<span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Cancel</button></span>
+{%- else %}
+{%- set rp = resuming %}
+{%- if refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not resumed:</strong> {{ refused }}.</p></div>{% endif %}
+<p class="small">{{ rp.why }}. Each network, as it will be once resumed:</p>
+<div class="table-wrap"><table class="table heal-table"><thead><tr><th>Network</th><th>Mode once resumed</th></tr></thead><tbody>
+  {%- for n in rp.networks %}<tr data-key="hr-{{ n.network }}"><td>{{ n.network }}</td><td>{{ badge({'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'}.get(n.mode, n.mode), {'auto': 'ok', 'dry_run': 'info'}.get(n.mode, 'muted')) }} <span class="set-origin">{{ n.words }}</span></td></tr>{% endfor %}
+</tbody></table></div>
+<form class="heal-form" method="post" action="{{ url_for('heal_v2.resume', list_name=net) }}" hx-post="{{ url_for('heal_v2.resume', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">
+  <input type="hidden" name="fingerprint" value="{{ rp.fingerprint }}">
+  <label class="heal-field">Reason<textarea name="reason" rows="2" required data-modal-focus>{{ rp.reason or '' }}</textarea></label>
+  <p class="small muted">{{ rp.statement }}</p>
+  <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Resume self-healing everywhere</span><span class="op-busy">Resuming…</span></button>{{ how('settings', 'self-healing', compact=True, op='resuming self-healing') }}</span>
+    <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Cancel</button></span></div>
+</form>
+{%- endif %}
+{%- endfilter %}

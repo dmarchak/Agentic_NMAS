@@ -4923,8 +4923,9 @@ def _heal_and_notify(client, _lab, _mp):
         # Every change is a modal the tab draws with it (C3158): no route draws a change card.
         # The fork's step 9c (board self-healing): the panel is drawn on Incidents ›
         # Self-healing's Guards tab; Settings' Self-healing tab opens it there.
-        for url in ("/v2/self-healing?tab=guards&list=Lab", base + "/tab",
-                    "/v2/settings/installation/heal/stop/ask?list_name=Lab"):
+        # Stop self-healing everywhere…'s modal is drawn with the tab (C3158): no route draws
+        # a stop card.
+        for url in ("/v2/self-healing?tab=guards&list=Lab", base + "/tab"):
             assert client.get(url, headers=hx).status_code == 200, url
         for data in ({"part": "mode", "heal_mode": "off"},
                      {"part": "kinds", "heal_kinds_auto": "", "heal_kinds_propose": ""},
@@ -4966,11 +4967,21 @@ def _heal_and_notify(client, _lab, _mp):
                                        "heal_kinds_propose": ["", "process_reset"],
                                        "fingerprint": "0" * 16, "reason": "a stale card"},
                            headers=hx).status_code == 409
+        # Resume's preview with nothing stopped: its modal's body says why in place (C3158).
+        r = client.post("/v2/settings/installation/heal/resume/preview?list_name=Lab",
+                        headers=hx)
+        assert r.status_code == 409 and "Couldn't load:" in r.get_data(as_text=True)
         assert client.post("/v2/settings/installation/heal/stop?list_name=Lab",
                            data={"why": "a drill"}, headers=hx).status_code == 200
         pv = client.post("/v2/settings/installation/heal/resume/preview?list_name=Lab",
                          headers=hx)
         assert pv.status_code == 200
+        # A refused resume (no reason): the tab again, Resume's modal opened again holding the
+        # preview, the refusal inside it.
+        fp = re.search(r'name="fingerprint" value="([^"]+)"', pv.get_data(as_text=True)).group(1)
+        r = client.post("/v2/settings/installation/heal/resume?list_name=Lab",
+                        data={"fingerprint": fp, "reason": ""}, headers=hx)
+        assert r.status_code == 409 and "Not resumed:" in r.get_data(as_text=True)
         H.resume(H.resume_plan()["fingerprint"], reason="drill over", actor="v2-context",
                  actor_verified="access", person=True)
         notify = "/v2/settings/installation/notify"

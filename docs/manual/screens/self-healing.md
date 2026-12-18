@@ -27,8 +27,10 @@ built-in, with **New fix…**. Its address, `/v2/fixes`, and every fix's own pag
 
 The network's heal policy, whole: the mode in force with **Mode**, **Turn off** and the policy's
 history; **Fix kinds**; **Hard stops and guards**, each with **Edit…**; **Who is told**; and
-**Stop self-healing everywhere…**. Each change opens beside what you pressed, is previewed, and
-needs a verified person and a reason; the answer is drawn in place. Every card is described in
+**Stop self-healing everywhere…**. Each change opens over the page beside what you pressed, is
+previewed, and needs a verified person and a reason; the answer is drawn in place. The kill
+switch's **Stop self-healing everywhere…** and **Resume self-healing…** open over the page the
+same way. Every card is described in
 [Self-healing's policy](settings#self-healing). This tab was the Self-healing tab of the
 network's Settings, whose address now opens it.
 

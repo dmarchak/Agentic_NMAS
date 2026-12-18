@@ -1,5 +1,6 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp, setting_desc -%}
 {%- from "v2/_heal_change.html" import change_modal -%}
+{%- from "v2/_modal.html" import modal -%}
 {#- Settings · <network> › Self-healing (board H, artboard A, approved by the operator
     2026-11-03; part H9; docs/fidelity/heal-policy.md). The network's own heal policy, never
     inherited from Default: at left the mode at rest and the tier per fix kind; at right a change
@@ -20,9 +21,7 @@
   {%- endif %}
   {%- if h.stopped.stopped %}
   <div class="notice notice-danger set-result" role="status" id="heal-stopped">{{ icon('warn', 16) }}<div><p><strong>Self-healing is stopped everywhere.</strong> {{ h.stopped.words | people }}. No network heals, whatever its mode below, until a person resumes it.</p>
-    {%- if not resuming %}
-    <p class="set-foot"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" hx-post="{{ url_for('heal_v2.resume_preview', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML" hx-disabled-elt="this" title="Says what each network does once resumed; nothing resumes until you confirm"{{ gate('configure') }}><span class="op-idle">Resume self-healing…</span><span class="op-busy">Previewing…</span></button>{{ how('settings', 'self-healing', compact=True, op='resuming self-healing') }}</span></p>
-    {%- endif %}</div></div>
+    <p class="set-foot"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-resume" aria-haspopup="dialog" aria-controls="heal-resume" title="Opens what each network does once resumed; nothing resumes until you confirm"{{ gate('configure') }}>Resume self-healing…</button>{{ how('settings', 'self-healing', compact=True, op='resuming self-healing') }}</span></p></div></div>
   {%- endif %}
   {%- if resumed %}
   <div class="notice notice-{{ 'muted' if resumed.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p><strong>Self-healing resumed everywhere</strong> {{ stamp(resumed.at) }}, with your reason: each network heals as its own mode says.{% if not resumed.recorded %} <strong>Resumed, and its record could not be written.</strong>{% endif %}</p></div>
@@ -174,36 +173,8 @@
     {%- if stopped_now %}
     <div class="notice notice-{{ 'muted' if stopped_now.recorded or stopped_now.nothing else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>{% if stopped_now.nothing %}<strong>{{ stopped_now.words | people }}.</strong>{% else %}<strong>Stopped everywhere</strong> {{ stamp(stopped_now.at) }}: {{ stopped_now.words | people }}.{% if not stopped_now.recorded %} <strong>Stopped, and its record could not be written.</strong>{% endif %}{% endif %}</p></div>
     {%- endif %}
-    {%- if resuming %}
-    {%- set rp = resuming %}
-    <section class="card set-card heal-card" id="heal-resume" aria-labelledby="h-heal-resume" data-holds-live="1">
-      <div class="card-head"><h2 id="h-heal-resume">Resume self-healing everywhere</h2></div>
-      {%- if refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not resumed:</strong> {{ refused }}.</p></div>{% endif %}
-      <p class="small">{{ rp.why }}. Each network, as it will be once resumed:</p>
-      <div class="table-wrap"><table class="table heal-table"><thead><tr><th>Network</th><th>Mode once resumed</th></tr></thead><tbody>
-        {%- for n in rp.networks %}<tr><td>{{ n.network }}</td><td>{{ badge({'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'}.get(n.mode, n.mode), {'auto': 'ok', 'dry_run': 'info'}.get(n.mode, 'muted')) }} <span class="set-origin">{{ n.words }}</span></td></tr>{% endfor %}
-      </tbody></table></div>
-      <form class="heal-form" method="post" action="{{ url_for('heal_v2.resume', list_name=net) }}" hx-post="{{ url_for('heal_v2.resume', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">
-        <input type="hidden" name="fingerprint" value="{{ rp.fingerprint }}">
-        <label class="heal-field">Reason<textarea name="reason" rows="2" required>{{ resuming.reason or '' }}</textarea></label>
-        <p class="small muted">{{ resuming.statement }}</p>
-        <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Resume self-healing everywhere</span><span class="op-busy">Resuming…</span></button>{{ how('settings', 'self-healing', compact=True, op='resuming self-healing') }}</span>
-          <a class="btn" href="{{ url_for('settings_v2.network', list_name=net, tab='heal') }}" hx-get="{{ url_for('heal_v2.tab', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">Cancel</a></div>
-      </form>
-    </section>
-    {%- elif stopping and not h.stopped.stopped %}
-    <section class="card set-card heal-card heal-stop" id="heal-stop" aria-labelledby="h-heal-stop" data-holds-live="1">
-      <div class="card-head"><h2 id="h-heal-stop">Stop self-healing everywhere?</h2></div>
-      {%- if refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not stopped:</strong> {{ refused }}.</p></div>{% endif %}
-      <p class="small">Every network stops at once, whatever its mode: nothing new starts, and a heal already applying finishes its own verify and rollback. One press, no confirm, recorded with who, when and why. Resuming is previewed and confirmed by a person with a reason.</p>
-      <form class="heal-form" method="post" action="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-post="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">
-        <label class="heal-field">Why (asked, never required)<input type="text" name="why" autocomplete="off"></label>
-        <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-danger" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Stop self-healing everywhere</span><span class="op-busy">Stopping…</span></button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span>
-          <a class="btn" href="{{ url_for('settings_v2.network', list_name=net, tab='heal') }}" hx-get="{{ url_for('heal_v2.tab', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">Cancel</a></div>
-      </form>
-    </section>
-    {%- elif not h.stopped.stopped %}
-    <div class="heal-kill-btn"><span class="op-act"><a class="btn btn-danger btn-small" data-op="settings" href="{{ url_for('settings_v2.network', list_name=net, tab='heal') }}" hx-get="{{ url_for('heal_v2.stop_ask', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML" title="Says what stopping does first: nothing stops until you press Stop">Stop self-healing everywhere…</a>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span></div>
+    {%- if not h.stopped.stopped %}
+    <div class="heal-kill-btn"><span class="op-act"><button type="button" class="btn btn-danger btn-small" data-op="settings" data-modal-open="heal-stop" aria-haspopup="dialog" aria-controls="heal-stop" title="Opens what stopping does first: nothing stops until you press Stop">Stop self-healing everywhere…</button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span></div>
     {%- endif %}
   </div>
 </div>
@@ -215,5 +186,27 @@
 {{- change_modal(M.several, net, said if M.several.mid == M.reopen else '') }}
 {%- for c in M.flips %}{{ change_modal(c, net, said if c.mid == M.reopen else '') }}{% endfor %}
 {%- for c in M.guards %}{{ change_modal(c, net, said if c.mid == M.reopen else '') }}{% endfor %}
+{#- The kill switch's two (C3158): Stop self-healing everywhere… asks why (never required: a
+    stop must not wait on typing) and stops at one press; Resume self-healing… previews each
+    network's mode as it opens (`_heal_resume.html`). A refused press opens its modal again
+    with the refusal inside it. -#}
+{%- if not h.stopped.stopped %}
+{%- call modal('heal-stop', 'Stop self-healing everywhere?', reopen=(stopping and refused)) %}
+  {%- if stopping and refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not stopped:</strong> {{ refused }}.</p></div>{% endif %}
+  <p class="small">Every network stops at once, whatever its mode: nothing new starts, and a heal already applying finishes its own verify and rollback. One press, no confirm, recorded with who, when and why. Resuming is previewed and confirmed by a person with a reason.</p>
+  <form class="heal-form" method="post" action="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-post="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">
+    <label class="heal-field">Why (asked, never required)<input type="text" name="why" autocomplete="off" data-modal-focus></label>
+    <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-danger" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Stop self-healing everywhere</span><span class="op-busy">Stopping…</span></button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span>
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Cancel</button></span></div>
+  </form>
+{%- endcall %}
+{%- else %}
+{%- call modal('heal-resume', 'Resume self-healing everywhere', reopen=(resuming and refused), wide=True) %}
+  <div class="heal-resume" id="heal-resume-body"{% if not resuming %} hx-post="{{ url_for('heal_v2.resume_preview', list_name=net) }}" hx-trigger="nmas:modal-open from:closest dialog" hx-swap="innerHTML"{% endif %}>
+    {%- if resuming %}{% include "v2/_heal_resume.html" %}
+    {%- else %}<p class="small muted">Reading what each network does once resumed…</p>{% endif %}
+  </div>
+{%- endcall %}
+{%- endif %}
 </div>
 {%- endfilter %}

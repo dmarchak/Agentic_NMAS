@@ -323,12 +323,13 @@ a device to its committed intent; nothing on this tab contacts a device.
   feature, off until an admin turns it on for the network in Settings › Installation › AI; the
   card draws its state from that switch (off, on with who turned it on and its caps, approval
   ended, on with hosted AI off, stopped at its cap).
-- **Stop self-healing everywhere…** (the installation's kill switch) says what stopping does,
-  asks why (never required) and stops every network at once with **Stop self-healing
-  everywhere**: one press, no confirm, recorded with who, when and why. While stopped, every
-  network's tab says so, and **Resume self-healing…** previews each network's mode once resumed;
+- **Stop self-healing everywhere…** (the installation's kill switch) opens over the page, beside
+  the button: it says what stopping does, asks why (never required) and stops every network at
+  once with **Stop self-healing everywhere**: one press, no confirm, recorded with who, when and
+  why; **Cancel** or Escape closes it. While stopped, every network's tab says so, and **Resume
+  self-healing…** opens over the page, beside it, previewing each network's mode once resumed;
   **Resume self-healing everywhere** needs a verified person and a reason, and is refused if what
-  resuming does moved since the preview.
+  resuming does moved since the preview, the refusal said inside it with your reason kept.
 
 ## Notifications {#notifications}
 
