@@ -44,15 +44,34 @@ def _needs_attention() -> None:
     attention_store.ensure(get_current_list_name())
 
 
+def _freeze() -> None:
+    """What the warm-up left in memory (the kept AI call rows, the stores' first values, the
+    imported modules) moved out of the collector's reach (`gc.freeze`), after one collection
+    of what is already garbage (C3166). Measured on the host, 2026-12-18 (12 History timeline
+    loads in a fresh process, twice each): without it, a full collection walked those objects
+    about once a load, 0.26 to 0.39 s each, and the loads took 1.13 to 1.72 s; frozen
+    (339,203 objects), the same collections took 0.00 to 0.03 s and the loads 0.79 to 1.38 s.
+    Frozen objects are still freed by their reference count; only a cycle among them is kept
+    until the process ends, which the warm-up's own kept values never become."""
+    import gc
+
+    gc.collect()
+    gc.freeze()
+
+
 #: The declared steps, in order: ``(name, what it warms, the function)``. Measured on a cold
 #: start on the laptop against a planted 475 MB record (36,156 rows), 2026-11-05: ai-calls
 #: 3.9 to 4.2 s, needs-attention 0.05 s after it; every v2 page's first request after both
-#: was at most 0.26 s, so no other step is declared (tests/test_warmup.py's row in
-#: docs/TESTING.md). Needs attention is the operator's ruling's own step: on the host it
-#: gathers real sources the planted store had none of.
+#: was at most 0.26 s, so no other read is warmed (tests/test_warmup.py's row in
+#: docs/TESTING.md); on the host, 2026-12-18, Home's tiles, the control strip and the incidents
+#: list each built in under 1 s first after these steps (C3166). Needs attention is the
+#: operator's ruling's own step: on the host it gathers real sources the planted store had
+#: none of. The freeze is no read: it keeps the collector off what these steps left.
 STEPS = (
     ("ai-calls", "the record of AI calls, read once into the kept rows", _ai_calls),
     ("needs-attention", "Needs attention's sources, gathered once", _needs_attention),
+    # C3166 (2026-12-18): last, so what the steps above kept is frozen with the rest.
+    ("freeze", "what the warm-up kept, moved out of the collector's full walks", _freeze),
 )
 
 #: The longest an error is said in `/health` (which is ungated): its first line, masked.

@@ -151,8 +151,13 @@ class TestTheDeclaredSteps:
         # C3166: the installation's network computed once into the background store.
         monkeypatch.setattr(attention_store, "ensure",
                             lambda network: seen.append("needs-attention") or {})
+        # C3166: last, what they kept is frozen after one collection (recorded here, never
+        # done: a frozen test worker would keep every cycle it makes after).
+        import gc
+        monkeypatch.setattr(gc, "collect", lambda *a: seen.append("collect") or 0)
+        monkeypatch.setattr(gc, "freeze", lambda: seen.append("freeze"))
         warmup.start(spawn=lambda target: target())
-        assert seen == ["ai-calls", "needs-attention"]
+        assert seen == ["ai-calls", "needs-attention", "collect", "freeze"]
         s = warmup.status()
         assert s["ready"] is True
         assert [r["step"] for r in s["warming"]] == [n for n, _w, _f in warmup.STEPS]
