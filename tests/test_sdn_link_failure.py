@@ -379,7 +379,12 @@ def test_responses_draws_the_card_and_its_verify_and_dismiss_act(client, monkeyp
          "port_no": 1}])
     row = LF.open_down(NET, d, mode="hitl", why="HITL: the default")
     page = unescape(client.get(f"/v2/sdn/responses?list={NET}").get_data(as_text=True))
-    assert "Link down: 0000000000000001 port 3 (s1-eth3) to 0000000000000002 port 3" in page
+    # Premise corrected (C3543, "a title is a summary of at most 70 characters": with both
+    # port names the heading ran to 75 on the walk): the heading names each end's switch and
+    # port number; the detection's words are drawn under it (the detector's own words name
+    # the ports, `link_words`).
+    assert ('>Link down: 0000000000000001 port 3 to 0000000000000002 port 3</h3>' in page)
+    assert "link 0000000000000001 port 3 to 0000000000000002 port 3 is down" in page
     assert "198.51.100.11" in page and "2001:db8:9::2" in page and "awaiting a person" in page
     monkeypatch.setattr(LF, "verify", lambda network, det, **kw: {
         "outcome": "rerouted", "final": True, "words": "rerouted: all 2 host pairs delivered",

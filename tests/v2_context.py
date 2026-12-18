@@ -66,6 +66,12 @@ from jinja2 import nodes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+#: The approved title rule (docs/UI_RULES.md, "A title is a summary of at most 70 characters"),
+#: its one bound `said.TITLE_MAX`, read for every h1, h2 and h3 the walk draws (C3543).
+from modules.heal.said import TITLE_MAX as HEADING_MAX  # noqa: E402
+_HEADING = re.compile(r"<h([123])\b[^>]*>(.*?)</h\1>", re.S)
+_TAG = re.compile(r"<[^>]+>")
+
 #: Filters and tests whose constant first argument names an attribute read on each item.
 _ATTR_FIRST = {"selectattr", "rejectattr", "groupby", "attr"}
 #: Filters whose `attribute=` keyword names an attribute read on each item.
@@ -511,6 +517,8 @@ class _Recorder:
             re.escape(m) for m in sorted(profiles.MODELS, key=len, reverse=True)) + r")(?![\w-])")
         self.model_words = [p["words"] for p in profiles.MODELS.values()]
         self.models, self.named = {}, 0
+        # C3543: headings past the title rule's 70, and how many headings were read.
+        self.long, self.headings = {}, 0
         # Settings › Installation and About quote the running commit's subject, a record's own
         # words that change with every commit (and often name its rows): left out of the scan.
         import subprocess
@@ -569,6 +577,14 @@ class _Recorder:
         if ids:
             self.models.setdefault(self._key(out), set()).update(ids)
         self.named += 1 if any(w in text for w in self.model_words) else 0
+        # C3543: each h1, h2 and h3 a person reads, its words as drawn (tags out, entities
+        # read, spaces collapsed); one over `HEADING_MAX` is kept by the route and templates
+        # that drew it (tests/test_headings_drawn.py), and every heading is counted.
+        for _lvl, inner in _HEADING.findall(body):
+            words = " ".join(unescape(_TAG.sub(" ", inner)).split())
+            self.headings += 1
+            if len(words) > HEADING_MAX:
+                self.long.setdefault(self._key(out), set()).add(words)
 
     def __call__(self, sender, template, context, **_extra):
         from flask import request
@@ -814,7 +830,8 @@ def _measure_here() -> dict:
             "providers": len(PROVIDERS), "upstream": upstream, "drew": drew,
             "addresses": recorder.addresses, "bodies": recorder.bodies,
             "records": recorder.records, "utc": recorder.utc, "clocked": recorder.clocked,
-            "codes": recorder.codes, "models": recorder.models, "named": recorder.named}
+            "codes": recorder.codes, "models": recorder.models, "named": recorder.named,
+            "long": recorder.long, "headings": recorder.headings}
 
 
 def _golden_sha(lab) -> str:

@@ -150,6 +150,12 @@ def link_words(ends: list) -> str:
     return " to ".join(end_words(e) for e in ends)
 
 
+def link_title(ends: list) -> str:
+    """The link in a card's heading: each end's switch and port number (C3543: with both port
+    names it ran to 75 characters; the detection's words, under it, name the ports)."""
+    return " to ".join(f"{e['dpid_hex']} port {e['port_no']}" for e in ends)
+
+
 def _port_state(ctl: dict, end: dict) -> tuple:
     """``(state, words)`` of one end in this collection: ``up``, one of `DOWN_STATES`, or
     ``unread`` (its switch's port descriptions not read, said why)."""
@@ -661,7 +667,7 @@ def card(row: dict) -> dict:
                  "pairs": [{k: p.get(k) for k in ("source", "destination", "state", "words")}
                            for p in v.get("pairs") or []]}
     return {"id": row.get("id"), "at": row.get("at"), "mode": row.get("mode"),
-            "why": row.get("why"), "title": f"Link down: {link_words(link.get('ends') or [])}",
+            "why": row.get("why"), "title": f"Link down: {link_title(link.get('ends') or [])}",
             "words": d.get("words"), "confidence": d.get("confidence"),
             "affected": d.get("affected") or [], "verify": shown,
             "verifies": row.get("verifies", 0), "state": state, "tone": tone}

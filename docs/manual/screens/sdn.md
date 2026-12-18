@@ -510,7 +510,7 @@ mode and whether the loop is running.
   there too, naming its network, switch, port and source, cleared when it joins a flood, ends
   or is dismissed; it is never escalated, since nothing awaits your approval. **An incident
   left unanswered is escalated**: once
-  it has awaited you for the network's **SDN: escalate an unanswered incident after (minutes)**
+  it has awaited you for the network's **SDN: incident escalation (minutes)**
   (15 unless set on the network's Settings, Network tab), its row turns red whatever its
   classification and says "unanswered for N minutes", counted on Mercury's clock from when
   its response was proposed. It stays the one row, and clears only as above. Mercury has no

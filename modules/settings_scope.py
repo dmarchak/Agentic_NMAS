@@ -254,7 +254,7 @@ GROUP_LABELS: dict = {
     "reads_retention_days": "Show commands: answers kept (days)",
     "ai_topology_class": "AI: the topology class",
     "alert_history_retention_days": "Alert history: transitions kept (days)",
-    "sdn_escalate_after_minutes": "SDN: escalate an unanswered incident after (minutes)",
+    "sdn_escalate_after_minutes": "SDN: incident escalation (minutes)",
     "endpoints": "Endpoints", "sdn_controllers": "SDN controllers",
     "sdn_detection": "SDN detection thresholds", "sdn_responses": "SDN response timeouts",
     "sdn_response_policy": "SDN response policy", "network_stage": "Network stage",

@@ -28,7 +28,9 @@
 <p class="sdn-ans sdn-ans-bad" role="alert">{{ icon('warn', 15) }}<span><strong>Nothing was sent:</strong> {{ d.error }}.</span></p>
 {%- if d.refusal %}{{ refusal_kept(d.refusal, d.network) }}{% endif %}
 {%- elif d.state == 'preview' %}
-<div class="sdn-op-hd"><h3>{% if d.kind == 'response' %}{{ d.label }}{% if d.params.source %} from <span class="mono">{{ d.params.source }}</span>{% endif %} on <span class="mono">{{ d.dpid_hex }}</span>{% elif d.kind in ('reapply', 'policy') %}{{ d.label }} on <span class="mono">{{ d.dpid_hex }}</span>{% else %}Preview: {{ d.count }} request{{ 's' if d.count != 1 }} on <span class="mono">{{ d.dpid_hex }}</span>{% endif %}</h3> <span class="faint small">nothing sent yet</span> {{ how('sdn-flows', compact=True, op='Preview') }}</div>
+{#- C3543: a policy's heading is its words (at most 70, "a title is a summary"); its id and
+    switch are the line beside it. -#}
+<div class="sdn-op-hd"><h3>{% if d.kind == 'response' %}{{ d.label }}{% if d.params.source %} from <span class="mono">{{ d.params.source }}</span>{% endif %} on <span class="mono">{{ d.dpid_hex }}</span>{% elif d.kind == 'policy' %}{{ d.label }}{% elif d.kind == 'reapply' %}{{ d.label }} on <span class="mono">{{ d.dpid_hex }}</span>{% else %}Preview: {{ d.count }} request{{ 's' if d.count != 1 }} on <span class="mono">{{ d.dpid_hex }}</span>{% endif %}</h3> <span class="faint small">{% if d.kind == 'policy' %}policy <span class="mono">{{ d.policy_id }}</span> on <span class="mono">{{ d.dpid_hex }}</span>, {% endif %}nothing sent yet</span> {{ how('sdn-flows', compact=True, op='Preview') }}</div>
 {%- if d.kind == 'reapply' %}
 <p class="small"><strong>Lost:</strong> {{ d.reapply_words }}.</p>
 {%- endif %}

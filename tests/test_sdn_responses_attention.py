@@ -96,8 +96,8 @@ def test_the_words_name_the_switch_and_the_action_never_their_keys(networks,  # 
     words = " ".join((r["what"], r["cause"], r["action"]["label"]))
     assert "at of-edge-1 (" in r["cause"] and "drop traffic from the source at of-edge-1" \
         in r["action"]["label"], words
-    assert ("at or past Default's escalation time (its setting \"SDN: escalate an unanswered "
-            "incident after (minutes)\"), 15 minutes") in r["cause"], r["cause"]
+    assert ("at or past Default's escalation time (its setting \"SDN: incident escalation "
+            "(minutes)\"), 15 minutes") in r["cause"], r["cause"]
     for bare in (one["id"], "drop_source", "sdn_escalate_after_minutes", "Incident "):
         assert bare not in words, (bare, words)
     assert (r["operands"]["action"], r["operands"]["dpid"]) == ("drop_source",
@@ -178,7 +178,7 @@ def test_an_incident_unanswered_past_the_threshold_escalates_to_danger(networks)
     assert after["what"] == ("SDN scan from 192.0.2.1 on Default, seen on 3 switches, awaits a "
                              "person, unanswered for 15 minutes")
     assert ("; escalated: unanswered for 15 minutes, at or past Default's escalation time "
-            "(its setting \"SDN: escalate an unanswered incident after (minutes)\"), 15 "
+            "(its setting \"SDN: incident escalation (minutes)\"), 15 "
             "minutes, whatever its classification; no on-call "
             "integration is configured for this network (Mercury has none to notify), so this "
             "row is the only notice. Nothing is sent") in after["cause"]
@@ -227,8 +227,8 @@ def test_a_threshold_not_known_is_said_and_drawn_escalated(networks, monkeypatch
     want = ("could not be read (RuntimeError)" if isinstance(answer, Exception)
             else f"is {answer!r}, not a whole number of minutes from 1 to 1440")
     assert (f"; escalated, since its escalation threshold is not known (Default's "
-            f"escalation time (its setting \"SDN: escalate an unanswered incident after "
-            f"(minutes)\") {want}); no on-call integration is configured"
+            f"escalation time (its setting \"SDN: incident escalation (minutes)\") {want}); "
+            f"no on-call integration is configured"
             in r["cause"]), r["cause"]
 
 

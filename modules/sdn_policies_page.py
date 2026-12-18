@@ -101,7 +101,9 @@ def preview_card(network: str, got: dict, refusal: dict = None) -> dict:
     if not chk.get("ok"):
         return sdn_ops_page.refused(network, "policy", f"{chk.get('title') or 'refused'}: "
                                                        f"{chk.get('words', '')}", refusal)
-    extra = {"label": f"Policy {policy.get('id', '')}: {policy.get('words', '')}",
+    # C3543: the heading is the policy in words; its id and switch are the line beside it.
+    extra = {"label": policy.get("words", "") or f"Policy {policy.get('id', '')}",
+             "policy_id": policy.get("id", ""),
              "policy": policy_json(policy)}
     return sdn_ops_page.preview(network, "policy", chk["ask"], got["plan"], extra,
                                 refusal=refusal)

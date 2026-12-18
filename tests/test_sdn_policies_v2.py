@@ -181,6 +181,16 @@ def test_a_draft_is_checked_and_previewed_and_send_records_the_policy(ui):
     f = fields(card)
     assert set(f) >= {"list", "ask", "hash", "policy"} and len(f["hash"]) == 64
     assert ui.fake.writes == [], "a preview sends nothing"
+    # C3543 ("a title is a summary of at most 70 characters": the heading held the policy's id
+    # and the switch's DPID too, 117 on the walk): the heading is the policy in its words; its
+    # id and switch are the line beside it.
+    pid = json.loads(f["policy"])["id"]
+    head = re.search(r'<div class="sdn-op-hd"><h3>(.*?)</h3> <span class="faint small">(.*?'
+                     r'nothing sent yet)</span>', card, re.S)
+    assert head.group(1) == "Block h2 from reaching the web servers on TCP 443 for an hour", head
+    assert len(head.group(1)) <= 70
+    assert (f'policy <span class="mono">{pid}</span> on <span class="mono">'
+            in head.group(2)) and head.group(2).endswith(", nothing sent yet"), head.group(2)
     done = ui.client.post("/v2/sdn/policies/confirm", data=f)
     out = _text(done)
     assert done.status_code == 200 and "Done, verified" in out, out[:600]
