@@ -77,9 +77,6 @@ ATTENTION = ("a row's plumbing: `attach_to` merges rows (the merged row draws 'A
              "None, kept for Stage 8; the headline's count is drawn from the badge")
 BADGE_TIMERS = ("the badge's timers and envelope: drawn by the sidebar count fragment "
                 "(/v2/attention-count) as the data its script keeps fresh")
-PROFILE_ROWS = ("a device's rotation-policy plumbing: `on` sorts devices into groups (the groups "
-                "are drawn), its policy words repeat the profile row's, and an unreadable run "
-                "record is its own Needs attention row")
 SC_PICK = ("the fragment is handed the whole pick model; these are drawn by `_sc_pick.html` on "
            "/v2/show-commands (filters, sets, limits, the matched devices)")
 RANGE_RAW = ("raw range epochs and seconds handed to the reader; drawn in words (the range's "
@@ -129,10 +126,6 @@ UNDRAWN = {
         ("explain parts titles", "the generic preview renderer's envelope; this card is bespoke, "
                                  "with its own headings, and its explain is empty"),
         ("list target", "echoes of the network's name, which the card draws throughout")],
-    "GET /v2/credentials/profiles": [("on policy_words runs_error", PROFILE_ROWS)],
-    "GET /v2/credentials/profiles/form": [("on policy_words runs_error", PROFILE_ROWS)],
-    "GET /v2/credentials/profiles/region": [("on policy_words runs_error", PROFILE_ROWS)],
-    "GET /v2/credentials/profiles/rotate-due": [("on policy_words runs_error", PROFILE_ROWS)],
     "GET /v2/device/<name>": [
         ("datasource field_mappings gridPos mappings max min no_value organize targets "
          "thresholds", GRAFANA),
@@ -426,7 +419,9 @@ UNDRAWN = {
 #: -12 2026-12-17: C3166, a device's Monitored by card draws its row of the coverage reader's
 #: held grid, so the device page and its Monitoring tab, walked before that reader's read,
 #: carry no coverage row or facts; the card's own route, walked after it, still does.
-UNDRAWN_CEILING = 351
+#: -12 2026-12-18: C2032 (a), the profiles page's four routes draw a device's `on` (its Next
+#: due), its policy words (the Policy from cell's title) and an unreadable run record.
+UNDRAWN_CEILING = 339
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

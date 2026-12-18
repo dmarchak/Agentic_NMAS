@@ -2817,6 +2817,16 @@ def _no_change_window(client, _lab, _mp):
         mp.undo()
 
 
+def _rotation_policy_form(client, _lab, _mp):
+    """Credentials › Profiles' Rotation policy… form (C2032 (a)): its On select draws a day
+    for each of `scheduled_rotation.DAYS`, which the walk reaches only when the form is opened.
+    A read: nothing is written."""
+    r = client.get("/v2/credentials/profiles/policy?name=default",
+                   headers={"Accept": "text/html"})
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200 and '<option value="6">Sundays</option>' in body, r.status_code
+
+
 def _lab9_sitting_findings(client, _lab, _mp):
     """Two states the walk's lab does not hold, drawn for the Lab 9 sitting's interface
     findings (2026-11-10). **C2984:** Credentials › Profiles' form with a NetBox inventory
@@ -6718,7 +6728,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,
                    _save_no_golden, _profile_versions,
-                   _no_change_window, _read_only_account, _read_account_fleet,
+                   _no_change_window, _rotation_policy_form, _read_only_account, _read_account_fleet,
                    _lab9_sitting_findings,
                    _display_names,
                    _update_owed, _lease_release, _ip_sla_retunes, _ip_sla_unsent,

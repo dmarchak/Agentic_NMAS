@@ -1021,6 +1021,22 @@ def test_the_profiles_page_names_each_window_set(client, data):
                      r"T09:10:00Z\"[^>]*>[^<]+</time> \(a nightly backup\)\.", html), html
 
 
+def test_an_unreadable_run_record_is_said_on_the_page_never_no_run(client, data):
+    """An unreadable runs record is never drawn as "No run is recorded yet": the card says
+    the record could not be read, naming the file (carried since C1317, drawn with C2032 (a))."""
+    _profile()
+    html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert "No run is recorded yet" in html, "floor: an absent record says so"
+    with open(os.path.join(data, SR.RUNS_LOG), "w", encoding="utf-8") as fh:
+        fh.write("{not json\n")
+    html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert "The run record could not be read" in html and SR.RUNS_LOG in html, html
+    assert "No run is recorded yet" not in html
+    # The page's read leaves the record as it found it: unreadable, never replaced.
+    assert SR.runs()["state"] == "unreadable"
+    assert (data / SR.RUNS_LOG).read_text(encoding="utf-8") == "{not json\n"
+
+
 def test_inside_a_window_the_confirm_is_refused_naming_it(client, data, monkeypatch):
     started = []
     said = ("the daily no-change window 2026-10-12T08:30:00Z to 2026-10-12T09:10:00Z "
@@ -1204,3 +1220,67 @@ class TestAttendedOnly:
         assert r.status_code == 200 and "r1 by a person only" in html, html[:400]
         assert SR.policies()["role:router"]["attended"] == ["r1"], "the press's effect: kept"
         assert SR.policies()["role:router"]["why"] == "management path"
+
+
+class TestARotationDay:
+    """C2032 (a) (the operator, 2026-10-28): devices fell due on their own anniversaries, so a
+    fleet's rotations spread across the week and each needed its own export of the emergency
+    access backup. A policy may name its day: the timer rotates its due devices only in that
+    day's window, together, so one export follows them all; no day is any day, as before."""
+
+    SUNDAY_3 = _at("2026-10-18T03:00:00Z")
+
+    def test_a_day_is_set_kept_and_said(self, data):
+        _profile()
+        got = SR.set_policy("role:router", {"state": "on", "days": "7", "day": "6",
+                                            "window_start": "2", "window_end": "4"},
+                            actor=SETTER, verified="access", person=True)
+        assert got["ok"] and got["policy"]["day"] == 6, got
+        assert got["words"] == "every 7 days, Sundays, 02:00 to 04:00 UTC, every due device a run"
+        bad = SR.set_policy("role:router", {"state": "on", "day": "7"}, actor=SETTER,
+                            verified="access", person=True)
+        assert not bad["ok"] and "day is between 0 and 6, not 7" in bad["error"], bad
+        assert SR.policies()["role:router"]["day"] == 6, "the refusal changed nothing"
+        none = SR.set_policy("role:router", {"state": "on", "days": "7", "day": ""},
+                             actor=SETTER, verified="access", person=True)
+        assert none["ok"] and "day" not in none["policy"] and "Sundays" not in none["words"]
+
+    def test_only_its_day_s_window_and_a_window_past_midnight_belongs_to_its_start(self):
+        pol = dict(_policy(start=2, end=4), day=6)
+        assert SR.in_window(pol, self.SUNDAY_3)
+        assert not SR.in_window(pol, self.SUNDAY_3 + DAY), "Monday, the same hour"
+        assert not SR.in_window(pol, self.SUNDAY_3 + 2 * 3600), "Sunday, past the window"
+        late = dict(_policy(start=22, end=2), day=6)
+        assert SR.in_window(late, _at("2026-10-18T23:00:00Z")), "Sunday night"
+        assert SR.in_window(late, _at("2026-10-19T01:00:00Z")), "its Monday hours are Sunday's"
+        assert not SR.in_window(late, _at("2026-10-18T01:00:00Z")), "Saturday night's hours"
+        assert SR.in_window(dict(_policy(), day=6), self.SUNDAY_3 + 12 * 3600), "any hour"
+
+    def test_the_timer_waits_for_the_day_and_says_so(self):
+        pol = dict(_policy(start=2, end=4), day=6)
+        states = _states(now=_at("2026-10-14T02:30:00Z"),                 # a Wednesday
+                         pols={"role:router": pol, "role:switch": _policy(state="off")})
+        chosen, waiting = SR.select(states, _at("2026-10-14T02:30:00Z"), scheduled=True)
+        assert chosen == [] and {w["device"] for w in waiting} == {"r1", "r3"}
+        assert all("Sundays, 02:00 to 04:00 UTC" in w["why"] for w in waiting)
+        chosen, _w = SR.select(states, self.SUNDAY_3, scheduled=True)
+        assert {s["device"] for s in chosen} == {"r1", "r3"}, "both together on its day"
+        assert SR.next_start(pol, _at("2026-10-14T02:30:00Z")) == _at("2026-10-18T02:00:00Z")
+
+    def test_the_form_offers_the_days_and_a_refusal_keeps_what_was_typed(self, client, data):
+        _profile()
+        form = client.get("/v2/credentials/profiles/policy?name=role:router").get_data(
+            as_text=True)
+        assert 'name="day"' in form and '<option value="6">Sundays</option>' in form
+        assert '<option value="" selected>any day</option>' in form
+        r = client.post("/v2/credentials/profiles/policy",
+                        data={"name": "role:router", "state": "on", "days": "0", "day": "6",
+                              "devices": "r2, r3", "attended": "s3", "why": "x"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 400 and "Not set:" in html
+        assert '<option value="6" selected>Sundays</option>' in html
+        assert 'value="r2, r3"' in html and 'value="s3"' in html, "typed, never letter by letter"
+        assert SR.policies() == {}, "refused: nothing written"
+        ok = client.post("/v2/credentials/profiles/policy",
+                         data={"name": "role:router", "state": "on", "days": "7", "day": "6"})
+        assert ok.status_code == 200 and SR.policies()["role:router"]["day"] == 6

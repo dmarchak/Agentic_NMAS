@@ -692,7 +692,7 @@ def policy_form():
     from modules.nsot import scheduled_rotation as SR
 
     name = (request.args.get("name") or "").strip()
-    return _region(op={"state": "policy", "name": name,
+    return _region(op={"state": "policy", "name": name, "days": SR.DAYS,
                        "policy": SR.policies().get(name) or {}})
 
 
@@ -711,7 +711,7 @@ def policy_save():
                         person=bool(ident is not None and ident.kind == "person"))
     if not got["ok"]:
         return _region(400, op={"state": "policy", "name": name, "refused": got["error"],
-                                "policy": dict(request.form)})
+                                "days": SR.DAYS, "policy": dict(request.form)})
     return _region(op=dict(got, state="policy_saved", actor=actor))
 
 

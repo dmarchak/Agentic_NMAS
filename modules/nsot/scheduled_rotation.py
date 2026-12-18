@@ -128,16 +128,26 @@ def _no_change_words(now=None) -> str:
     return change_windows.words(w, _now(now)) if w else ""
 
 
+#: C2032 (a): a policy's rotation day, `time.gmtime`'s weekday (Monday 0), as the form names it.
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
 def in_window(policy: dict, now=None) -> bool:
-    """Is *now* inside the policy's preferred window ``[start, end)`` in UTC hours? Start
-    equal to end is the whole day; a start after its end wraps past midnight."""
+    """Is *now* inside the policy's preferred window ``[start, end)`` in UTC hours, on its
+    day when it names one (``day``, C2032: a fleet's due devices rotated together, one export
+    after)? Start equal to end is the whole day; a start after its end wraps past midnight,
+    its hours after midnight belonging to the day it started on."""
     start, end = int(policy.get("window_start", 0)), int(policy.get("window_end", 24))
-    hour = time.gmtime(_now(now)).tm_hour
+    t = time.gmtime(_now(now))
+    hour, day = t.tm_hour, policy.get("day")
     if start == end or (start == 0 and end == 24):
-        return True
-    if start < end:
-        return start <= hour < end
-    return hour >= start or hour < end
+        inside, began = True, t.tm_wday
+    elif start < end:
+        inside, began = start <= hour < end, t.tm_wday
+    else:
+        inside = hour >= start or hour < end
+        began = t.tm_wday if hour >= start else (t.tm_wday - 1) % 7
+    return inside and (day is None or int(day) == began)
 
 
 # ------------------------------------------------------------------ policies
@@ -157,6 +167,8 @@ def policy_words(p) -> str:
     start, end = int(p.get("window_start", 0)), int(p.get("window_end", 24))
     window = ("any hour" if start == end or (start == 0 and end == 24)
               else f"{start:02d}:00 to {end:02d}:00 UTC")
+    if p.get("day") is not None:                  # C2032 (a): its devices rotated together
+        window = f"{DAYS[int(p['day'])]}s, {window}"
     only = f", only {', '.join(p['devices'])}" if p.get("devices") else ""
     cap = (f"at most {int(p['max_per_run'])} a run" if p.get("max_per_run")
            else "every due device a run")
@@ -220,6 +232,10 @@ def set_policy(profile: str, form: dict, *, actor: str, verified: str,
         # "At most N a run" is optional: blank takes every due device, one after another.
         if str(form.get("max_per_run") or "").strip():
             policy["max_per_run"] = number("max_per_run", 1, 1)
+        # C2032 (a): its day, optional: blank is any day; a day rotates the policy's due
+        # devices together, so one export of the emergency access backup follows them.
+        if str(form.get("day") or "").strip():
+            policy["day"] = number("day", 0, 0, 6)
     except ValueError as exc:
         return {"ok": False, "error": f"{exc}: nothing was changed"}
     # Only these devices (a pilot set): names, by comma or space; none = every device the
@@ -562,7 +578,7 @@ def next_start(policy: dict, t: float, windows=()):
     from modules import change_windows
 
     x = float(t)
-    for _ in range(96):
+    for _ in range(24 * 8 + 96):        # a week to the policy's day, then a few days' steps
         if not in_window(policy, x):
             x = (int(x) // 3600 + 1) * 3600            # the window is whole UTC hours
             continue
@@ -628,7 +644,8 @@ def expected(states: list, now=None, *, rows=None, windows=None, whole: bool = T
                  + (f", its last scheduled run having started {_iso(last)}" if last else
                     ", and no scheduled run of it is recorded")]
         w_start, w_end = int(pol.get("window_start", 0)), int(pol.get("window_end", 24))
-        if not (w_start == w_end or (w_start == 0 and w_end == 24)):     # `in_window`'s whole day
+        if (not (w_start == w_end or (w_start == 0 and w_end == 24))     # `in_window`'s whole day
+                or pol.get("day") is not None):                          # or only its day
             basis.append(f"inside its preferred window ({policy_words(pol)})")
         if windows:
             basis.append("outside " + "; ".join(change_windows.words(w, now) for w in windows))

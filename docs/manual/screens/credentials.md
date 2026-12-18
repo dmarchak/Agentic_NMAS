@@ -104,7 +104,9 @@ answer in time, or that no device takes its login from the profile now. It needs
 person, as Save does, and **Close** puts the tab back.
 
 **Rotation policy…** on a profile's row sets how its devices' credentials are rotated on a
-schedule: off, or every N days inside a preferred window of UTC hours, at most K devices a run.
+schedule: off, or every N days inside a preferred window of UTC hours, at most K devices a run;
+**On** names its day of the week (any day unless you choose one), so every device due by then
+is rotated together and one export of the emergency access backup follows them.
 It can name only some devices (a pilot), and says **why** the policy is as it is, one line
 kept with it. **Attended only** names devices the timer never rotates, because a person must
 (a device that carries the management path, rotated with its console proven first); it needs
