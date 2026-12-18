@@ -72,7 +72,10 @@ log = logging.getLogger(__name__)
 WAIT_S = 60.0
 #: The notice's steps, in order, for the manual's How it works page (H10).
 STEPS = (("due", "Find each new can't-fix: recorded in the last 10 minutes, not yet told"),
-         ("claim", "Take it once, under the store's lock, so it is told and analysed once"),
+         ("claim", "Take it once, under the store's lock, so it is told and analysed once; "
+                   "one whose taker stopped before telling it (Mercury restarted while it "
+                   "waited) is taken again within the hour while its incident is open, its "
+                   "analysis not asked again"),
          ("diagnose", "An Alert incident: run Mercury's diagnosis first, read-only, waited for "
                       "up to 150 s, so the analysis and the message carry it"),
          ("cleared", "When the diagnosis reads the symptom gone, wait out the flap window: "
@@ -510,6 +513,50 @@ def _taken(rows) -> set:
     return {r.get("incident") for r in rows if r.get("row") == "asked"}
 
 
+#: How long after it was taken a can't-fix whose notifier stopped before telling it is taken
+#: again (C2844): an hour, past the longest a notice waits (the flap window, 10 minutes by
+#: default, and the follow-up's bound) and a restart; one taken longer ago is left untold.
+RETAKE_WITHIN_S = 3600
+
+#: What a notice taken again says of its analysis (C2844): the process that took it stopped
+#: while it waited, and the analysis may have been asked then, so it is not asked again.
+RETAKEN_WORDS = ("Mercury restarted while this notice waited for it, so it is not asked "
+                 "again")
+
+
+def interrupted(network: str, now: float = None) -> list:
+    """The network's can't-fix incidents taken for a notice whose taker stopped before any
+    message of it was sent (C2844: the app restarted while the notice waited), still open,
+    taken within `RETAKE_WITHIN_S`: ``[{"incident", "device"}]``. A store that cannot be read
+    gives none, logged: nothing is told twice for want of a read. Reads only."""
+    from modules.ai import heal_analysis as HA
+    from modules.heal import incidents
+
+    now = time.time() if now is None else float(now)
+    kept = HA.read(network)
+    if kept["state"] == "unreadable":
+        log.error("heal notice: %s", kept["error"])
+        return []
+    sent = {r.get("incident") for r in kept["rows"] if r.get("row") == "notice"}
+    newest = {}
+    for r in kept["rows"]:
+        if r.get("row") == "asked" and r.get("incident"):
+            newest[r["incident"]] = r
+    gone = [r for inc, r in newest.items() if inc not in sent
+            and now - float(r.get("epoch") or 0) <= RETAKE_WITHIN_S
+            and not HA.claimer_alive(r.get("proc") or "")]
+    if not gone:
+        return []
+    try:
+        found = incidents.read(network).get("incidents") or []
+    except Exception as exc:                          # said; the next pass reads it again
+        log.error("heal notice: %s's incidents cannot be read: %s", network, exc)
+        return []
+    still = {i.get("id") for i in found if i.get("state") in incidents.OPEN_STATES}
+    return [{"incident": r["incident"], "device": r.get("device") or ""} for r in gone
+            if r["incident"] in still]
+
+
 def _untold(e: dict, taken: set) -> bool:
     """*e*, a step log entry, is a can't-fix not taken for a notice. The interim's can't-fix
     only stands and gives R1 its start (C4207, the operator's ruling of 2026-11-23): no Alert
@@ -604,6 +651,26 @@ def run(network: str, *, now: float = None, starter=None, wait_s: float = None,
             threading.Thread(target=notice, args=(network, inc), kwargs=dict(kw, job=job),
                              daemon=True, name=f"heal-notice-{inc}").start()
         out["started"].append(inc)
+    # C2844: a can't-fix taken by a process that stopped before telling it (a restart while
+    # its notice waited) is taken again, under the store's lock, and told without asking its
+    # analysis again.
+    out["retaken"] = []
+    for e in interrupted(network, now):
+        inc = e["incident"]
+        job = f"{JOB_PREFIX}-{inc}"
+        try:
+            if not HA.retake(network, inc, job=job, device=e["device"], now=now):
+                continue
+        except Exception as exc:                      # said; the next pass reads it again
+            out["failed"].append(f"{inc}: {type(exc).__name__}: {exc}")
+            continue
+        kw = {"retaken": True} if wait_s is None else {"retaken": True, "wait_s": wait_s}
+        if starter is not None:
+            starter(network, inc, job, **kw)
+        else:
+            threading.Thread(target=notice, args=(network, inc), kwargs=dict(kw, job=job),
+                             daemon=True, name=f"heal-notice-{inc}").start()
+        out["retaken"].append(inc)
     try:
         out["fixit"] = run_fixit(network, now=now)
     except Exception as exc:                          # said; the next pass reads it again
@@ -1572,7 +1639,7 @@ def _consider(network: str, incident_id: str, diagnosis: dict, consider=None) ->
 def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAIT_S,
            follow_s: float = None, send=None, deliver=None, now: float = None,
            diagnose=None, diagnosis_wait_s: float = None, consider=None, quiet_wait=None,
-           symptom=None) -> dict:
+           symptom=None, retaken: bool = False) -> dict:
     """Tell the network's team about one can't-fix, its analysis waited for up to *wait_s*
     (section 12), then the follow-up when it was not back in time. An Alert incident (Tier 3,
     `auto_diagnose.is_alert`) is diagnosed first (H17, 19.3), waited for up to
@@ -1583,7 +1650,10 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
     event) -> result``), *diagnose* the diagnosis run (`diagnose.run`'s shape), *quiet_wait*
     the flap window's wait and *symptom* the stores' read (`_cleared`). A diagnosis that read
     the symptom gone and stayed quiet ends it, ``{"cleared": decision}``, nothing sent; an
-    incident whose newest decision is nothing to heal is ``{"first": {"withheld": why}}``."""
+    incident whose newest decision is nothing to heal is ``{"first": {"withheld": why}}``.
+    *retaken* (C2844, `run`'s retake of a notice whose taker stopped): its analysis is not
+    asked again, since it may have been asked before the stop; the message says so in its
+    place (`RETAKEN_WORDS`)."""
     from modules.ai import heal_analysis as HA
     from modules.heal import auto_diagnose as AD
     from modules.heal import incidents, steplog
@@ -1629,7 +1699,27 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
         finally:
             done.set()
 
-    threading.Thread(target=work, daemon=True, name=f"heal-analysis-{incident_id}").start()
+    if retaken:
+        # The analysis the stopped process kept, when it kept one; else none is asked, and
+        # that is kept as its analysis, so the row says what the message says.
+        try:
+            prior = HA.latest(network, incident_id)
+        except Exception as exc:                      # said in the message's words
+            log.error("heal notice: %s's analysis of %s cannot be read: %s", network,
+                      incident_id, exc)
+            prior = {}
+        held["got"] = prior or {"state": "couldnt_analyse", "incident": incident_id,
+                                "words": HA.words_of("couldnt_analyse", RETAKEN_WORDS)}
+        if not prior:
+            try:
+                HA.record(network, held["got"])
+            except Exception as exc:                  # the message still says it
+                log.error("heal notice: %s's retaken analysis of %s was not kept: %s",
+                          network, incident_id, exc)
+        done.set()
+    else:
+        threading.Thread(target=work, daemon=True,
+                         name=f"heal-analysis-{incident_id}").start()
     back = done.wait(max(0.0, float(wait_s)))
     try:
         entry = steplog.incident(network, incident_id)

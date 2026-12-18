@@ -19,7 +19,12 @@ After each pass of self-healing's runner, the notifier tells each new can't-fix 
    late: its Needs attention item and its incident say "Not told, and not analysed" where the
    analysis would be.
 2. `claim`: it takes it once, under the store's lock, so it is told and analysed once, however
-   many of Mercury's processes look.
+   many of Mercury's processes look. If Mercury restarts while a notice waits (for the
+   diagnosis, the flap window or the analysis), the next pass finds it taken by a process that
+   no longer runs and no message sent: while its incident is still open, and within an hour of
+   being taken, it is taken again and told. Its analysis is not asked again; the message carries
+   the one kept before the restart, or says "couldn't analyse: Mercury restarted while this
+   notice waited for it, so it is not asked again".
 3. `diagnose`: for an Alert incident, it runs Mercury's own diagnosis first, read-only, and
    waits for it up to 150 seconds, so the analysis and the message both carry it. A Never
    incident is told with none.

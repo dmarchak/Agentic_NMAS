@@ -275,6 +275,109 @@ class TestWhichIncidents:
         assert N.follow_up_wait_s() == gateway.reservation_ttl_s()
 
 
+#: Patched on the module itself: `HA` is a proxy importing it lazily, so a patch on the proxy
+#: never reaches `claim` (C2844).
+_PROCESS_ID = "modules.ai.heal_analysis.process_id"
+
+
+#: A claimer that runs no longer: this test's own pid started at another time (C2844).
+def _gone_proc():
+    import os
+    return f"{os.getpid()}:1"
+
+
+class TestARestartWhileANoticeWaits:
+    """C2844: a can't-fix is taken for its notice (`heal_analysis.claim`) before its thread
+    waits (the diagnosis, the flap window, the analysis); the app restarting in that wait left
+    it taken and never told. Each claim now names its process; the next pass takes one whose
+    process runs no longer and whose incident is still open, with no message sent, once, and
+    tells it without asking its analysis again."""
+
+    def test_a_claim_names_its_process_and_only_a_stopped_one_is_gone(self, ai):
+        import os
+        inc = cant_fix(now=T0)
+        assert HA.claim("Default", inc, job="heal-notice-test", now=T0 + 30)
+        (row,) = [r for r in HA.read("Default")["rows"] if r["row"] == "asked"]
+        assert row["proc"] == HA.process_id() and row["proc"].startswith(f"{os.getpid()}:")
+        assert HA.claimer_alive(row["proc"]) is True, "this process runs"
+        assert HA.claimer_alive(_gone_proc()) is False, "its pid, started at another time"
+        assert HA.claimer_alive("4194304999:7") is False, "a pid that runs no longer"
+        assert HA.claimer_alive("") is True, "a claim from before C2844 is never taken again"
+        assert HA.claimer_alive("not-a-pid") is True
+
+    def test_a_notice_whose_taker_stopped_is_taken_again_once_and_told(self, ai, monkeypatch):
+        inc = cant_fix(now=T0)
+        assert N.interrupted("Default", now=T0 + 30) == [], "never taken: `due`'s, not this"
+        with monkeypatch.context() as m:
+            m.setattr(_PROCESS_ID, _gone_proc)                   # the taker, before a restart
+            assert HA.claim("Default", inc, job=f"{N.JOB_PREFIX}-{inc}", now=T0 + 30)
+        assert [e["incident"] for e in N.interrupted("Default", now=T0 + 90)] == [inc]
+        started = []
+        got = N.run("Default", now=T0 + 90,
+                    starter=lambda n, i, job, **kw: started.append((i, job, kw)))
+        assert got["started"] == [] and got["retaken"] == [inc]
+        assert started == [(inc, f"{N.JOB_PREFIX}-{inc}", {"retaken": True})]
+        asked = [r for r in HA.read("Default")["rows"] if r["row"] == "asked"]
+        assert [r.get("retake", False) for r in asked] == [False, True]
+        assert asked[-1]["proc"] == HA.process_id() and asked[-1]["was"] == _gone_proc()
+        assert N.interrupted("Default", now=T0 + 120) == [], "its new taker runs"
+        assert N.run("Default", now=T0 + 120, starter=lambda *a, **k: started.append(a))[
+            "retaken"] == [] and len(started) == 1, "taken again once"
+        assert not HA.retake("Default", inc, job="j", now=T0 + 130), "under the lock too"
+
+    def test_one_told_one_closed_or_one_past_the_hour_is_not_taken_again(self, ai, monkeypatch):
+        from modules.heal import incidents
+        inc = cant_fix(now=T0)
+        with monkeypatch.context() as m:
+            m.setattr(_PROCESS_ID, _gone_proc)
+            assert HA.claim("Default", inc, job="heal-notice-test", now=T0 + 30)
+        assert N.interrupted("Default", now=T0 + 30 + N.RETAKE_WITHIN_S + 1) == [], \
+            "past the hour: left untold"
+        assert [e["incident"] for e in N.interrupted("Default", now=T0 + 60)] == [inc]
+        real = incidents.read
+
+        def closed(network):
+            doc = real(network)
+            for i in doc.get("incidents") or []:
+                i["state"] = "closed"
+            return doc
+        with monkeypatch.context() as m:
+            m.setattr(incidents, "read", closed)
+            assert N.interrupted("Default", now=T0 + 60) == [], \
+                "its incident closed: nothing to tell"
+        HA.record_notice("Default", inc, event=N.EVENT, analysis_state="pending",
+                         delivery={"ok": True, "sent": 1})
+        assert N.interrupted("Default", now=T0 + 60) == [], "a message of it was sent"
+        assert not HA.retake("Default", inc, job="j", now=T0 + 60)
+
+    def test_a_retaken_notice_asks_no_analysis_and_says_why(self, ai):
+        turn_on()
+        inc = cant_fix()
+        events = []
+        got = N.notice("Default", inc, send=ai.send, deliver=told(events), wait_s=30,
+                       now=T0 + 1, retaken=True)
+        (ev,) = events
+        assert ai.sent == [], "the analysis is not asked again"
+        assert ev["analysis"]["state"] == "couldnt_analyse"
+        assert ev["analysis"]["words"] == HA.words_of("couldnt_analyse", N.RETAKEN_WORDS)
+        assert got["follow_up"] is None
+        assert HA.latest("Default", inc)["words"] == ev["analysis"]["words"], \
+            "kept, so its row says what the message said"
+
+    def test_a_retaken_notice_carries_the_analysis_kept_before_the_restart(self, ai):
+        turn_on()
+        inc = cant_fix()
+        assert HA.analyse("Default", inc, job="heal-notice-test", send=ai.send,
+                          now=T0 + 1)["state"] == "answered"
+        asked = len(ai.sent)
+        events = []
+        N.notice("Default", inc, send=ai.send, deliver=told(events), wait_s=30, now=T0 + 2,
+                 retaken=True)
+        (ev,) = events
+        assert len(ai.sent) == asked, "nothing asked again"
+        assert ev["analysis"]["state"] == "answered"
+
+
 class TestNoCantFixOffersCapture:
     """C2876 with C2824's rule: a can't-fix is a change something went wrong beside, so what
     it says to do never offers Capture (recording the change as the approved state); the

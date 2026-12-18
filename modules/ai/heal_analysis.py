@@ -299,7 +299,77 @@ def claim(network: str, incident_id: str, *, job: str, device: str = "",
         with open_secure(p, "a") as fh:
             fh.write(json.dumps({"row": "asked", "incident": incident_id, "device": device,
                                  "job": job, "network": network, "at": _iso(now),
-                                 "epoch": now}, sort_keys=True) + "\n")
+                                 "epoch": now, "proc": process_id()}, sort_keys=True) + "\n")
+    return True
+
+
+def process_id() -> str:
+    """This process as a claim names it (C2844): ``"<pid>:<start>"``, its start in clock ticks
+    since boot (`/proc/<pid>/stat`'s field 22), so a later process given the same pid is not
+    taken for the one that claimed. ``""`` where that cannot be read."""
+    pid = os.getpid()
+    start = _start_ticks(pid)
+    return f"{pid}:{start}" if start else ""
+
+
+def _start_ticks(pid: int) -> str:
+    """*pid*'s start in clock ticks since boot, or ``""`` when it runs no longer or cannot be
+    read. The command's name (field 2) may hold spaces and parentheses, so the fields are read
+    after its last ``)``."""
+    try:
+        with open(f"/proc/{int(pid)}/stat", encoding="ascii", errors="replace") as fh:
+            stat = fh.read()
+    except (OSError, ValueError):
+        return ""
+    rest = stat[stat.rfind(")") + 2:].split()
+    return rest[19] if len(rest) > 19 else ""       # field 22, the 20th after the name
+
+
+def claimer_alive(proc: str) -> bool:
+    """Whether the process a claim names (*proc*, `process_id`'s) still runs (C2844). A claim
+    naming none (written before C2844, or where `/proc` could not be read) is taken as alive,
+    as is one this process cannot check: a notice is never told twice for want of a read. Only
+    a pid that runs no longer, or runs as a process started at another time, is gone."""
+    pid, _sep, start = str(proc or "").partition(":")
+    if not pid.isdigit() or not start:
+        return True
+    if not os.path.isdir("/proc/self"):
+        return True
+    return _start_ticks(int(pid)) == start
+
+
+def retake(network: str, incident_id: str, *, job: str, device: str = "",
+           now: float = None) -> bool:
+    """Take *incident_id* again for its notice when the process that took it stopped before
+    any message of it was sent (C2844: a restart while its notice waited): True when this call
+    took it (a second ``asked`` row, ``retake`` true, naming this process), False when a message
+    of it was sent (a ``notice`` row), it was never taken, or its newest taker still runs.
+    Under the store's lock across processes, as `claim` is, so two processes never both take it
+    again; raises when the store cannot be read."""
+    from modules import filestore
+    from modules.config import open_secure
+    from modules.nsot import listref
+
+    if not network or not listref.exists(network):
+        raise Refused(f"{network or 'no network'} is no network, so nothing is kept")
+    now = time.time() if now is None else float(now)
+    p = path(network)
+    with filestore.PathLock(p):
+        got = read(network)
+        if got["state"] == "unreadable":
+            raise RuntimeError(got["error"])
+        mine = [r for r in got["rows"] if r.get("incident") == incident_id]
+        if any(r.get("row") == "notice" for r in mine):
+            return False
+        asked = [r for r in mine if r.get("row") == "asked"]
+        if not asked or claimer_alive(asked[-1].get("proc") or ""):
+            return False
+        with open_secure(p, "a") as fh:
+            fh.write(json.dumps({"row": "asked", "incident": incident_id, "device": device,
+                                 "job": job, "network": network, "at": _iso(now),
+                                 "epoch": now, "proc": process_id(), "retake": True,
+                                 "was": asked[-1].get("proc") or ""},
+                                sort_keys=True) + "\n")
     return True
 
 
