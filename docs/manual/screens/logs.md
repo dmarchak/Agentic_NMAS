@@ -112,7 +112,10 @@ clock, and masked like every other configuration text. The lines of its last 24 
 ones Mercury's logs reader keeps, drawn at once; when the range reaches further back, the lines
 before them are asked from Loki after the view has drawn ("Loading older lines", in place), at
 most 30 days at a time, and the same ask within a minute is answered from the last one; a longer
-range shows the newest 30 days and says so.
+range shows the newest 30 days and says so. Once asked, the view draws those older lines in place
+each time it updates itself, asking Loki nothing; when the reader's own lines move past the next
+whole minute, the older lines are asked again from there, so no minute between the two is left
+out.
 As on the tail, a line's time and mnemonic are never broken inside, and identical lines next to
 each other, or lines alike but for their numbers, are one row, **×N** (or **×N alike (numbers
 differ)**) with the first and last times, opening to each line (the lines

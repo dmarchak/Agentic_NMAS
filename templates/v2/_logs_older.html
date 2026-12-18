@@ -3,8 +3,10 @@
 {#- An opened device's lines older than the logs-tail reader's buffer (C3166), from
     modules/logs_page.older(): the rows Syslog by device's "Loading older lines" part draws in
     its own place once Loki has answered, and the next page after them. One Loki query; a
-    failure is said in place, never drawn as no lines. -#}
-<tbody id="lg-older">
+    failure is said in place, never drawn as no lines. The region's own part (`data-live-part`,
+    C3390): the region draws it again once asked at the same boundary (`older_held`), and
+    asks again at a moved one, so a redraw never keeps it ending at the old boundary. -#}
+<tbody id="lg-older" data-live-part>
   {%- for e in o.errors %}
   <tr><td colspan="4"><div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>Couldn't load the older lines: {{ e }}.</p></div></td></tr>
   {%- endfor %}

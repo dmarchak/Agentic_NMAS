@@ -361,6 +361,38 @@ class TestSyslogByDevice:
             web.get(url)
         assert counted == first, "the same question within a minute asks Loki again"
 
+    def test_once_asked_the_region_draws_the_older_part_itself_until_its_boundary_moves(
+            self, web, counted, monkeypatch):
+        """C3390: the older part's answer is the region's own part (`data-live-part`), so the
+        page's merge brings it to what the region draws. Asked once, the region's redraw draws
+        that answer in its place, asking nothing; the buffer's edge moved a minute, it draws the
+        part asking again at the new boundary, never the old answer ending at the old one."""
+        from modules import logs_buffer
+        store(fill(FakeLoki(web.corpus), now=web.now))
+        week_url = "/v2/history/query/syslog?list=Lab&range=7d&sev=all&d=r3"
+        older = re.search(r'<tbody id="lg-older" hx-get="([^"]+)" hx-trigger="load"',
+                          web.get(week_url).get_data(as_text=True))
+        assert older, "the range reaches before the buffer"
+        answer = web.get(older.group(1).replace("&amp;", "&")).get_data(as_text=True)
+        assert re.match(r'\s*<tbody id="lg-older" data-live-part>', answer), answer[:200]
+        asked = list(counted)
+        again = web.get(week_url).get_data(as_text=True)
+        assert counted == asked, "the region's redraw asked Loki"
+        part = re.search(r'<tbody id="lg-older"[^>]*>', again).group(0)
+        assert part == '<tbody id="lg-older" data-live-part>', part
+        assert "older line" in again and "Loading older lines" not in again
+        real = logs_buffer.held
+
+        def moved(*a, **k):
+            h = real(*a, **k)
+            h["cover"]["lines"]["from"] += 60
+            return h
+        monkeypatch.setattr(logs_buffer, "held", moved)
+        later = web.get(week_url).get_data(as_text=True)
+        now_asks = re.search(r'<tbody id="lg-older" hx-get="([^"]+)" hx-trigger="load"', later)
+        assert now_asks and now_asks.group(1) != older.group(1), "the boundary did not move"
+        assert counted == asked, "drawing the moved boundary asked Loki"
+
     def test_no_buffer_yet_the_older_part_asks_for_the_whole_range(self, web, counted):
         html = web.get("/v2/logs/view?list=Lab&range=24h&sev=all&d=r3").get_data(as_text=True)
         assert counted == [] and 'id="lg-older"' in html

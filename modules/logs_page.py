@@ -302,7 +302,21 @@ def _open(list_name, s, row, v, start_day, today, now, mine) -> dict:
             out["lines"] = [r for r in out["lines"] if r["ns"] >= lo]
         out["older"] = {"before": str(int(edge * 1e9)),
                         "from_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(edge))}
+        # C3390: the part's answer already asked at this boundary is drawn in its place, so a
+        # redraw keeps the older lines a person reads while the boundary holds, and a moved
+        # boundary draws the part asking again (kept as it was, it ended at the old boundary
+        # while the held lines began at the new one: the minute between drawn by neither).
+        out["older"]["held"] = older_held(list_name, dict(s, before=out["older"]["before"]))
     return out
+
+
+def older_held(list_name: str, values):
+    """The older part's answer already asked for this question, its boundary included, or
+    None: what Loki answered, kept by `older`; nothing is asked. The lines before a boundary
+    in the past do not move, so the answer stands however long ago it was asked; it says when
+    (``asked_at``)."""
+    got = _OLDER.get((list_name, tuple(sorted(ask(values).items()))))
+    return got[1] if got else None
 
 
 #: How long an older part's answer is kept, per question (the device, its filters, the range and

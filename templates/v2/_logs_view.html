@@ -104,7 +104,11 @@
         <tbody>{% for run in oruns %}{% set l = run.lines[0] %}<tr{% if run.n > 1 %} class="lg-run" data-key="lg-run-{{ run.key }}"{% endif %}><td class="mono">{{ clock(l.at, 'date-seconds') }}</td><td>{% if l.sev_word %}{{ badge(l.sev ~ ' ' ~ l.sev_word, l.kind) }}{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono">{{ l.mnemonic or '—' }}</td>{% if run.n > 1 %}<td class="lg-msg">{{ log_run(run, 'date-seconds') }}</td>{% else %}<td class="lg-msg" data-verbatim="the device's log line">{{ l.text }}</td>{% endif %}</tr>{% endfor %}</tbody>
         {#- C3166: the lines before what the logs reader holds are asked of Loki by this part,
             after the region has drawn; it draws them in its own place. -#}
-        {%- if o.older %}
+        {%- if o.older and o.older.held %}
+        {#- C3390: already asked at this boundary, drawn in its place: the part a redraw keeps
+            while the boundary holds (a moved boundary asks again, below). -#}
+        {%- with o=o.older.held %}{% include "v2/_logs_older.html" %}{% endwith %}
+        {%- elif o.older %}
         <tbody id="lg-older" hx-get="{{ url_for('logs_v2.older') }}{{ g.qs({'before': o.older.before}) }}" hx-trigger="load" hx-swap="outerHTML"><tr><td colspan="4" class="muted small" role="status">Loading older lines: those before {{ stamp(o.older.from_iso) }}, older than the logs reader holds, from Loki.</td></tr></tbody>
         {%- endif %}
       </table></div>
