@@ -195,6 +195,23 @@ def test_in_dry_run_the_card_says_plainly_that_approving_sends(app_client, measu
         _release(d)
 
 
+def test_the_record_says_the_decision_once(app_client, measured):
+    """C2666's shot, 2026-12-18: For the record's The decision drew the decision's words, then
+    the same proposal sentence again in brackets. `decide.said_of` builds the words as the
+    cause followed by `outcome_words`, so a card that adds `outcome_words` wherever the two
+    differ says it twice; it is added only when the words do not already hold it."""
+    from modules.heal import propose
+
+    d = proposed()
+    v = propose.view("Default", d["id"])
+    # The shape that repeated: the outcome is inside the words, which say more (the cause).
+    assert v["outcome_words"] and v["outcome_words"] in v["words"] != v["outcome_words"]
+    _r, html = _card(app_client, d)
+    said = html.split("<dt>The decision</dt><dd>")[1].split("</dd>")[0]
+    assert said.count(v["outcome_words"][:30]) == 1, said
+    assert app_client.started == [] and [x["id"] for x in DS.proposals("Default")] == [d["id"]]
+
+
 def test_an_unmeasured_reset_draws_approve_disabled_saying_why(app_client, unmeasured):
     d = proposed()
     _r, html = _card(app_client, d)
