@@ -1,6 +1,61 @@
-# Handoff: findings worked through the night (2026-12-17, written 08:3x UTC)
+# Handoff: findings worked through the night (2026-12-18, written 08:2x UTC)
 
-## The session from 2026-12-16 17:58 UTC to 2026-12-17 09:30 UTC: read this first
+## The session from 2026-12-17 18:57 UTC to 2026-12-18 09:30 UTC: read this first
+
+- **CRITICAL:** none on any network (Needs attention computed live on the host, read-only,
+  08:2x UTC). Default holds 2 warnings: s1 and s2, alerts Mercury has not classified (the
+  known vIOS lines, C534). Lab and SDN lab hold no rows.
+- **The laptop crashed at 02:35 UTC** (your words after it: "pc crashed, figure out why and
+  then continue"). The journal stops mid-stream with no shutdown. There was no OOM, panic,
+  thermal or machine-check line, and memory was 24 GB free. That leaves a hard freeze that
+  wrote nothing, the pattern of a GPU, driver or firmware hang; the logs cannot say which.
+  The machine now boots kernel 7.0.0-48. The crash left nine empty git objects in the index.
+  They were deleted, and the index was rebuilt from HEAD. `git fsck` is clean and no edit
+  was lost. The full account is in the session's report.
+- **Findings worked (your ask: "Keep working through open findings"):** 23 commits. Every
+  one went through the gate in its own scope and was pushed. Every product change was
+  deployed with SMOKE OK. Details are in the session's report.
+  - b1259f54, 7494d5a0, f488ebd2: C4557, C4560 and C4558 were registered and fixed: Diagnose
+    reads NetBox's cables as a reader holds them; the heal source and analysis records are
+    read once.
+  - C3166 narrowed five more times (75f130ea, 8e6c9acb, 9e108393, ad8006a3, 8baa6565), and
+    C1980 once (c9545631).
+  - ced49e0f, fc4fcb5b, c5329221: C2911, C2914 and C2666 closed. Their screens were shot
+    beside their boards.
+  - afb773b6: C4562 fixed. AI models are named as people name them, with the id on hover.
+  - 07fad7a3, ba2f2185, 76e5e146, 4df3d935: C3543 closed. Every heading on the walk is at
+    most 70 characters, and a scan holds it.
+  - 77e2ef1a: C4134 fixed. SDN › Flows draws Collect now's snapshot without a reload.
+  - 7d09842b, 3c59b2e4, 2ab3878a: C3390 closed (21 of 21 parts measured, six fixed) and C2192
+    fixed.
+  - 378138b4: C3874 closed by measurement.
+  - 7ed05728: C4567 registered and fixed. A device page holds one operation card, never two.
+    This also closed C4035 and C4037: the Alerts Explain and device board shots now walk to
+    their end.
+- **The host:** it runs 7ed05728 (SMOKE OK, 08:16 UTC). CI is green through 2ab3878a
+  (#2758); 7ed05728's run (#2759) was still in progress at 08:2x UTC, so read it first. The
+  scheduled failure is mutation-nightly #125, which is C4537 (C).
+- **In the session-end commit:**
+  - The Count: 1736 open (A 5, B 274, UNKNOWN 125, C 1332).
+  - C2743 closed by measurement.
+  - Re-sorted to C by measurement: C2477, C2565, C2694 and C922.
+  - Registered: C4559 (C).
+  - Noted: C2422, C2572, C1980, C3166, C2907, C3923, C3841 and C3545.
+- **Refused by a hook, not routed around:**
+  - Four times, a stray empty heredoc into python3. Nothing ran.
+  - Once, a `python3 -c` that wrote a staged copy of the register. It was redone with the
+    Edit tool.
+  - All are recorded as slips in the report.
+- **Waiting on you (docs/handoff/OPERATOR.md):** unchanged. ci-log-token expires
+  2026-12-30. Also: c2934-harness-image-cache, c4546-gate-own-scope, c3006-gate-local-files,
+  c2516-local-ci-refs, c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on and
+  claude-md-ci-row.
+- **Uncommitted on purpose:** the protected-guard work waiting on your words.
+  - Changed: scripts/nmas-gate, scripts/nmas-local-ci, tests/test_nmas_gate.py,
+    tests/test_local_ci.py, and docs/TESTING.md's guard hunk.
+  - New: scripts/nmas-worktree.
+
+## The session from 2026-12-16 17:58 UTC to 2026-12-17 09:30 UTC
 
 - **CRITICAL:** none on any network (Needs attention computed live on the host, read-only,
   07:4x UTC). Default holds 3 warnings:
