@@ -32,9 +32,12 @@
   - 7ed05728: C4567 registered and fixed. A device page holds one operation card, never two.
     This also closed C4035 and C4037: the Alerts Explain and device board shots now walk to
     their end.
-- **The host:** it runs 7ed05728 (SMOKE OK, 08:16 UTC). CI is green through 2ab3878a
-  (#2758); 7ed05728's run (#2759) was still in progress at 08:2x UTC, so read it first. The
-  scheduled failure is mutation-nightly #125, which is C4537 (C).
+- **The host:** it runs 7ed05728 (SMOKE OK, 08:16 UTC). CI is green through 89321dad
+  (#2760; 7ed05728's #2759 is green too). The scheduled failure is mutation-nightly #125,
+  which is C4537 (C).
+- **CI's history read for the flake rows (in the second end commit):** C3020's browser3
+  out-of-memory has not recurred since #2534. C2229's port test has not failed since its
+  second fix. No new flake appeared in #2636 to #2760.
 - **In the session-end commit:**
   - The Count: 1736 open (A 5, B 274, UNKNOWN 125, C 1332).
   - C2743 closed by measurement.
