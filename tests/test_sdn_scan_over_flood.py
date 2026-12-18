@@ -226,6 +226,34 @@ def test_the_replies_in_the_scan_s_pass_join_its_incident():
     assert marked["key"] in row["members"]
 
 
+@pytest.mark.parametrize("fam,scanner,target", [
+    ("ipv4", SRC, "192.0.2.62"),
+    ("ipv6", "2001:db8::61", "2001:db8::62")])
+def test_replies_that_first_flood_after_the_scan_opened_join_it_and_propose_nothing(
+        fam, scanner, target):
+    """The Lab 9 demo rehearsal (2026-12-01 03:09 UTC): the scan was confirmed at 03:09:37 and
+    its target's replies (250 pps of small packets) first met the flood rule 13 s later, in a
+    pass of their own, where they opened "Flood · began as High packet rate" proposing a rate
+    limit of the target. The tripwires' counters keep the scan in every later pass, so the
+    replies are marked there and join the scan's incident; no incident proposes to limit the
+    target. IPv4 and IPv6."""
+    from modules.sdn import detect as D
+    watched = "192.0.2.0/24" if fam == "ipv4" else "2001:db8::/64"
+    s, own = scan(source=scanner, at=T0 + 60, watched=watched), flood(source=scanner, at=T0)
+    a_pass([own])
+    a_pass(D.mark_replies([s, own], _collected(54)), at=T0 + 60, still=[own, s])
+    assert list(waiting()) == [f"scan|{scanner}"], "premise: the scan's incident alone"
+    reply = flood(source=target, at=T0 + 73)
+    marked = D.mark_replies([s, own, reply], _collected(54))
+    (got,) = [m for m in marked if m["key"] == reply["key"]]
+    assert got["source"] is None and got["replying_hosts"] == [target], got
+    a_pass(marked, at=T0 + 73, still=[own, s, got])
+    (row,) = LP.awaiting("Default")["rows"]
+    assert incidents.key_of(row) == f"scan|{scanner}", waiting()
+    assert reply["key"] in row["members"] + [x["key"] for x in row["seen_also"]], row
+    assert row["action"] == "rate_limit_source" and row["detection"]["source"] == scanner
+
+
 @pytest.mark.parametrize("began,pps,joins", [(T0 + 2, 250, True), (T0 - 200, 250, False),
                                               (T0 + 2, 5000, False)],
                          ids=["with-the-scan", "long-before", "at-its-own-rate"])

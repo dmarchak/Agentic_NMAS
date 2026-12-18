@@ -28,8 +28,9 @@ import pytest
 from modules import attention as A
 from modules.sdn import link_failure as LF
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
-from tests.test_sdn_link_failure import (LINK, OVS3, OVS4, _collect, _detection, _down,
-                                         _link_gone, _rerouted, _store)
+from tests.test_sdn_link_failure import (LINK, OVS3, OVS4, PRE_AT, _collect, _detection, _down,
+                                         _epoch, _link_gone, _ports_at, _pre, _rerouted,
+                                         _store)
 from tests.test_sdn_trace import NOW
 
 NET = "Default"
@@ -38,6 +39,12 @@ T0 = 1_790_000_010.0
 
 def _line(step, words, **kw):
     return None
+
+
+def _kept_before(ipv6_only=False):
+    """The loop's pass over the read from before the failure (`link_failure.keep_pass`, by the
+    step), so the card the next step opens records it as its ``before`` (C4402)."""
+    LF.step(NET, [], [], now=_epoch(PRE_AT) + 5, line=_line, cached=_pre(ipv6_only))
 
 
 def _real_down(monkeypatch):
@@ -84,8 +91,9 @@ def test_a_link_down_not_verified_is_one_row_naming_both_ends_and_its_card(
                                             (True, "2001:db8:8::1 to 2001:db8:8::3")])
 def test_a_verify_that_found_it_not_rerouted_is_danger_naming_the_pair(
         networks, ipv6_only, pair):  # noqa: F811
+    _kept_before(ipv6_only)
     card = _opened(dict(_detection(), network=NET))
-    got = LF.verify("Lab", card["detection"], now=NOW,
+    got = LF.verify("Lab", card["detection"], now=NOW, ports=_ports_at(),
                     cached=_store(lambda t: _link_gone(t, ipv6_only)))
     assert got["outcome"] == "not_rerouted", got["words"]
     LF.record_verify(NET, card["id"], got, actor="op@example.com", now=T0 + 5)
@@ -96,6 +104,7 @@ def test_a_verify_that_found_it_not_rerouted_is_danger_naming_the_pair(
 
 
 def test_a_verified_reroute_is_not_a_row(networks):  # noqa: F811
+    _kept_before()
     card = _opened(dict(_detection(), network=NET))
     got = LF.verify("Lab", card["detection"], now=NOW,
                     cached=_store(_rerouted, moved=True))

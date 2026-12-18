@@ -247,7 +247,7 @@
     <div class="sdn-acts">
       <form class="op-act" hx-post="{{ url_for('sdn_v2.link_verify', lid=c.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
         <input type="hidden" name="list" value="{{ g.network }}">
-        <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Traces every pair of hosts over the controller's flow tables, read again now when the stored read is from before the failure; sends nothing"><span class="op-idle">Verify the reroute</span><span class="op-busy">Tracing…</span></button>{{ how('sdn', 'link-failure', compact=True, op='Verify the reroute') }}
+        <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Traces each pair of hosts that was delivered before the failure over the controller's flow tables, read again now when the stored read is from before the failure; a host whose own port is down is left out, said why; sends nothing"><span class="op-idle">Verify the reroute</span><span class="op-busy">Tracing…</span></button>{{ how('sdn', 'link-failure', compact=True, op='Verify the reroute') }}
       </form>
       <form class="op-act sdn-dismiss" hx-post="{{ url_for('sdn_v2.link_dismiss', lid=c.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
         <input type="hidden" name="list" value="{{ g.network }}">
