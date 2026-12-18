@@ -7,7 +7,10 @@
     notify_page.relay_view (`rl`). -#}
 {%- set r = rl.relay -%}
 {%- set k = rl.card -%}
-<section class="card set-card ntf-card" id="card-relay" aria-labelledby="h-relay">
+{#- C3390: at rest (nothing opened, no result) the card is the tab's own part, so an answer
+    that draws it at rest (Cancel) is remembered as the server's drawing and the tab's next
+    redraw brings the relay as saved; a result or an opened form stays the person's. -#}
+<section class="card set-card ntf-card" id="card-relay" aria-labelledby="h-relay"{% if not (refused or saved or replaced or tested or replacing or testing) %} data-live-part{% endif %}>
   <div class="card-head"><h2 id="h-relay">{{ k.title }}</h2>{{ badge(r.chip[0] | times, r.chip[1]) }}</div>
   {%- if r.record_state == 'unreadable' %}
   <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The installation's settings record could not be read, so who set the password and when is not shown.</p></div>
