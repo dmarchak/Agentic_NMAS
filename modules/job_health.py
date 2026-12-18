@@ -1224,8 +1224,27 @@ def _iso_epoch(text: str):
         return None
 
 
+def _not_answering() -> dict:
+    """``{list: {hostname, ...}}``: the devices the reachability reader's stored value holds
+    as not answering (`reader_job.read_cached`, stored data only, never a probe). ``{}`` when
+    the value cannot be read (logged): an unread reachability escalates nothing."""
+    from modules import reader_job
+
+    try:
+        got = reader_job.read_cached("reachability")
+        good = ((got.get("doc") or {}).get("last_good") or {}) if got.get("state") == "ok" else {}
+        out = {}
+        for d in ((good.get("value") or {}).get("devices") or {}).values():
+            if not d.get("answering") and d.get("hostname"):
+                out.setdefault(d.get("list") or "", set()).add(d["hostname"])
+        return out
+    except Exception as exc:                          # noqa: BLE001 (escalates nothing, said)
+        log.warning("breakglass rows: the reachability value could not be read: %s", exc)
+        return {}
+
+
 def breakglass_rows(exports=None, current=None, intact=None, drills=None,
-                    all_exports=None, now=None) -> list:
+                    all_exports=None, now=None, unreachable=None) -> list:
     """C182: does the emergency access backup hold the credential NMAS holds NOW?
 
     The record lives off the host, so this compares the newest EXPORT this
@@ -1350,6 +1369,14 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
             deadline = (first + BREAKGLASS_BEHIND_HOURS * 3600
                         if first is not None and not missing else None)
             behind = deadline is not None and now < deadline
+            # C2032's last clause: a device the record cannot recover that is not answering
+            # now (the reachability reader's stored value) is the case the record exists for,
+            # so the record is out of date at once, whatever its deadline.
+            if unreachable is None:
+                unreachable = _not_answering()
+            down = sorted(set(devices) & set(unreachable.get(list_name) or ()))
+            if down:
+                behind = False
             n = f"{len(devices)} device{'s' if len(devices) != 1 else ''}"
             headline = (
                 f"The emergency access backup is behind: {n} rotated since the last export "
@@ -1357,9 +1384,12 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                 if behind else
                 f"The emergency access backup is out of date: {n} rotated since the last export "
                 f"({', '.join(devices)})" + (f", since {sinces[0]}" if sinces else "")
-                + (f", past its {_iso(deadline)} deadline" if deadline is not None else ""))
+                + (f"; {', '.join(down)} {'is' if len(down) == 1 else 'are'} not answering, "
+                   f"and the record cannot recover {'it' if len(down) == 1 else 'them'}"
+                   if down else
+                   f", past its {_iso(deadline)} deadline" if deadline is not None else ""))
             rows.append({"unit": f"breakglass:{list_name}", "what": what,
-                         "devices": devices, "list": list_name,
+                         "devices": devices, "list": list_name, "not_answering": down,
                          "state": "breakglass_behind" if behind else "breakglass_stale",
                          "max_age_minutes": 0, "deadline": _iso(deadline) if deadline else "",
                          "headline": headline,

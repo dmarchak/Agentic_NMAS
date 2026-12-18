@@ -113,7 +113,10 @@ device. For a day after the first rotation it misses it is a warning, "The emerg
 backup is behind: N device(s) rotated since the last export (…), since <time>; export it again
 by <deadline>", every rotation of that day joining the same row; past the deadline it is
 critical, "… is out of date: …, past its <deadline> deadline". A device the record has no
-entry for (one added since the export) starts no clock, so that row is critical at once. Its
+entry for (one added since the export) starts no clock, so that row is critical at once; so is
+one whose stale device is not answering now, as the reachability check last read it ("…; edge1
+is not answering, and the record cannot recover it"), since that is the case the record exists
+for. Its
 detail is "the record <made> holds an older credential for <devices>", and its action
 **Export it on Credentials…**. Export again after every rotation, and verify the copy on the
 machine that keeps it: the host logs that an export was made, never where the file went. The

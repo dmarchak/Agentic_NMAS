@@ -271,6 +271,44 @@ class TestBehindBeforeOutOfDate:
         assert row["state"] == "breakglass_stale" and "r9" in row["devices"]
         assert "deadline" not in row["headline"]
 
+    def test_a_device_it_cannot_recover_not_answering_is_out_of_date_at_once(
+            self, monkeypatch, tmp_path):
+        """C2032's last clause: inside the day, a device the record cannot recover that the
+        reachability reader's stored value holds as not answering makes the record out of date
+        at once, naming it; another device not answering, or one in another network, leaves
+        it behind; an unreadable value escalates nothing."""
+        from modules import reader_job
+        monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path))
+
+        def stored(devices):
+            path = reader_job.store_path("reachability")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"last_good": {"value": {"devices": devices},
+                                         "value_at": "2026-09-30T10:00:00Z"}}, fh)
+
+        def dev(host, answering, list_name="default"):
+            return {"answering": answering, "hostname": host, "list": list_name,
+                    "since": "2026-09-30T08:00:00Z"}
+
+        inside = self.ROTATED + 3600
+        (row,) = self._rows(monkeypatch, now=inside)
+        assert row["state"] == "breakglass_behind", "floor: nothing stored, behind"
+        stored({"192.0.2.1": dev("s1", True), "192.0.2.2": dev("r1", False),
+                "192.0.2.3": dev("s1", False, "other")})
+        (row,) = self._rows(monkeypatch, now=inside)
+        assert row["state"] == "breakglass_behind" and row["not_answering"] == [], row
+        stored({"192.0.2.1": dev("s1", False), "2001:db8::2": dev("r1", False)})
+        (row,) = self._rows(monkeypatch, now=inside)
+        assert row["state"] == "breakglass_stale" and row["not_answering"] == ["s1"], row
+        assert row["headline"].endswith(
+            "; s1 is not answering, and the record cannot recover it"), row["headline"]
+        assert "deadline" not in row["headline"]
+        with open(reader_job.store_path("reachability"), "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        (row,) = self._rows(monkeypatch, now=inside)
+        assert row["state"] == "breakglass_behind", "an unread value escalates nothing"
+
     def test_needs_attention_draws_behind_as_a_warning_and_the_page_names_the_deadline(
             self, monkeypatch):
         from modules import attention as A
