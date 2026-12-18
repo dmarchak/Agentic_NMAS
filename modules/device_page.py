@@ -738,7 +738,9 @@ def credential_check(list_name: str, dev: dict) -> dict:
         return {"name": "Credential", "state": "unknown",
                 "text": (cs or {}).get("_error") or "not in its list's inventory"}
     return {"name": "Credential",
-            "state": "warn" if cs["due"] else ("ok" if cs["on"] else "off"),
+            # C1665: an attended-only device past its period is due for a person's rotation.
+            "state": ("warn" if cs["due"] or cs.get("attended_due") else
+                      "ok" if cs["on"] or cs.get("attended") else "off"),
             "at": cs["rotated_at"] or None,
             "text": f"{cs['age_words']}; {cs['words']}"
                     + (f"; {cs['expected_words']}, from the timer's rules (its basis on "

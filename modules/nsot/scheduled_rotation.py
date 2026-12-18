@@ -160,8 +160,23 @@ def policy_words(p) -> str:
     only = f", only {', '.join(p['devices'])}" if p.get("devices") else ""
     cap = (f"at most {int(p['max_per_run'])} a run" if p.get("max_per_run")
            else "every due device a run")
+    attended = (f", {', '.join(p['attended'])} by a person only" if p.get("attended") else "")
     why = f" (why: {p['why']})" if p.get("why") else ""
-    return f"every {days} day{'s' if days != 1 else ''}, {window}, {cap}{only}{why}"
+    return f"every {days} day{'s' if days != 1 else ''}, {window}, {cap}{only}{attended}{why}"
+
+
+def attended_by(hostname: str, pols: dict = None, governing: str = ""):
+    """``(profile, policy)`` of the policy that names *hostname* attended only (C1665: a
+    device whose credential a person rotates, its console proven first, never the timer), or
+    None. The *governing* profile's policy first, then any, by name: a device named by two is
+    held to the first. On or off, the policy's period is what its age is judged against."""
+    pols = policies() if pols is None else pols
+    names = ([governing] if governing in pols else []) + sorted(p for p in pols if p != governing)
+    for profile in names:
+        p = pols.get(profile)
+        if isinstance(p, dict) and hostname in (p.get("attended") or []):
+            return profile, p
+    return None
 
 
 def set_policy(profile: str, form: dict, *, actor: str, verified: str,
@@ -216,11 +231,29 @@ def set_policy(profile: str, form: dict, *, actor: str, verified: str,
                                       "changed"}
     if devices:
         policy["devices"] = devices
+    # Attended only (C1665): devices a person rotates, its console proven first, never the
+    # timer; judged against this policy's period all the same.
+    attended = sorted({d for d in re.split(r"[\s,]+", str(form.get("attended") or "")) if d})
+    bad = [d for d in attended if not _DEVICE_NAME.match(d)]
+    if bad:
+        return {"ok": False, "error": f"{', '.join(bad)} is not a device name: nothing was "
+                                      "changed"}
+    both = sorted(set(attended) & set(devices))
+    if both:
+        return {"ok": False, "error": (
+            f"{', '.join(both)} is named both in Only these devices (rotated by the timer) and "
+            "in Attended only (never by the timer): name it in one: nothing was changed")}
     # Why this policy is as it is (C1663): one line, kept with the policy and its record.
     why = " ".join(str(form.get("why") or "").split())
     if len(why) > WHY_MAX or not why.isprintable():
         return {"ok": False, "error": f"the reason is one printable line of at most {WHY_MAX} "
                                       f"characters, not {len(why)}: nothing was changed"}
+    if attended and not why:
+        return {"ok": False, "error": (
+            f"{', '.join(attended)} is attended only, and the policy gives no reason: say why "
+            "in Why, so nobody takes it for a device the timer forgot: nothing was changed")}
+    if attended:
+        policy["attended"] = attended
     if why:
         policy["why"] = why
     policy.update(set_by=actor, set_at=_iso(time.time()), verified=verified)
@@ -238,10 +271,13 @@ def set_policy(profile: str, form: dict, *, actor: str, verified: str,
 
 
 def policies_naming(hostname: str) -> dict:
-    """``{profile: [devices]}``: each policy whose device list (its pilot set) names
-    *hostname*."""
-    return {profile: list(p.get("devices") or []) for profile, p in sorted(policies().items())
-            if isinstance(p, dict) and hostname in (p.get("devices") or [])}
+    """``{profile: [devices]}``: each policy whose device list (its pilot set) or attended
+    list (C1665) names *hostname*, with its pilot set: a policy whose pilot set is *hostname*
+    alone is the one its removal turns off, and an attended name widens nothing."""
+    return {profile: list(p.get("devices") or [])
+            for profile, p in sorted(policies().items())
+            if isinstance(p, dict) and hostname in ((p.get("devices") or [])
+                                                    + (p.get("attended") or []))}
 
 
 def drop_device(hostname: str, *, actor: str, why: str, verified: str = "") -> dict:
@@ -258,16 +294,25 @@ def drop_device(hostname: str, *, actor: str, why: str, verified: str = "") -> d
     merged = dict(policies())
     changed, off = [], []
     for profile, p in sorted(merged.items()):
-        if not isinstance(p, dict) or hostname not in (p.get("devices") or []):
+        if not isinstance(p, dict) or hostname not in ((p.get("devices") or [])
+                                                       + (p.get("attended") or [])):
             continue
-        rest = [d for d in p["devices"] if d != hostname]
         new = dict(p, set_by=actor, set_at=_iso(time.time()), verified=verified)
-        if rest:
-            new["devices"] = rest
-        else:
-            new.pop("devices", None)
-            new["state"] = "off"
-            off.append(profile)
+        # Attended only (C1665): the name leaves the list; the rest of the policy stands.
+        if hostname in (p.get("attended") or []):
+            kept = [d for d in p["attended"] if d != hostname]
+            if kept:
+                new["attended"] = kept
+            else:
+                new.pop("attended", None)
+        if hostname in (p.get("devices") or []):
+            rest = [d for d in p["devices"] if d != hostname]
+            if rest:
+                new["devices"] = rest
+            else:
+                new.pop("devices", None)
+                new["state"] = "off"
+                off.append(profile)
         merged[profile] = new
         changed.append(profile)
     if not changed:
@@ -438,9 +483,30 @@ def device_states(now=None, *, lists=None, devices_of=None, rotations=None,
             s = {"list": list_name, "device": host, "profile": profile, "policy": pol or {},
                  "outside": outside,
                  "policy_words": policy_words(pol), "on": on, "rotated_at": iso,
-                 "never": at is None,
+                 "never": at is None, "attended": False, "attended_due": False,
                  "age_words": ("never rotated by Mercury" if at is None
                                else f"rotated {_age_words(now - at)} ago")}
+            att = attended_by(host, pols, profile)
+            if att:
+                # C1665: a person rotates it, never the timer; past its policy's period it is
+                # due for an attended rotation (credential health's row says so).
+                aprof, apol = att
+                days = int(apol.get("days", DEFAULT_DAYS))
+                period = f"{aprof}'s {days}-day period"
+                s.update(profile=aprof, policy=apol, policy_words=policy_words(apol), on=False,
+                         outside=False, attended=True, due=False)
+                if at is None:
+                    s.update(attended_due=True, due_at="", words=(
+                        f"rotated by a person only, and never by Mercury: an attended rotation "
+                        f"is due ({period})"))
+                else:
+                    due_at = at + days * 86400
+                    s.update(attended_due=now >= due_at, due_at=_iso(due_at), words=(
+                        f"rotated by a person only: past {period}, an attended rotation is due"
+                        if now >= due_at else
+                        f"rotated by a person only: next due {_iso(due_at)} ({period})"))
+                out.append(s)
+                continue
             if outside:
                 s.update(due=False, due_at="", words=(
                     f"{profile}'s rotation policy names other devices "
@@ -531,6 +597,10 @@ def expected(states: list, now=None, *, rows=None, windows=None, whole: bool = T
     rows = runs()["rows"] if rows is None else rows
     windows = change_windows.windows() if windows is None else windows
     out = [dict(s, expected_at="", expected_words="", expected_basis="") for s in states]
+    for s in out:
+        if s.get("attended"):                          # C1665: a person's, never the timer's
+            s.update(expected_words="never: a person rotates it (attended only)",
+                     expected_basis=f"{s.get('profile')}'s policy names it attended only")
     if halted(rows) is not None:
         for s in out:
             if s.get("on"):
@@ -1150,16 +1220,18 @@ def run_card(run_id: str) -> dict:
 
 # ------------------------------------------------------------------ the page
 
-def page_view(now=None) -> dict:
+def page_view(now=None, *, states=None) -> dict:
     """Credentials › Profiles' rotation part: each profile's policy and what it covers (devices,
     due, the next due), every device's credential age and next due (grouped by state), the
-    last run, and whether the timer is stopped. Files only."""
+    last run, and whether the timer is stopped. Files only. *states*, `device_states`'s
+    answer when the caller holds it already; read here when None."""
     from modules import change_windows
     now = _now(now)
     got = runs()
     try:
         # Each device with when the timer would rotate it (C2158), beside when it falls due.
-        states = expected(device_states(now), now, rows=got["rows"])
+        states = expected(device_states(now) if states is None else states, now,
+                          rows=got["rows"])
         error = ""
     except Exception as exc:                            # noqa: BLE001
         states, error = [], f"the devices' credential ages could not be read: {exc}"
@@ -1186,7 +1258,12 @@ def page_view(now=None) -> dict:
     groups = [("due", "due now", [s for s in states if s["due"]]),
               ("later", "rotated within their policy",
                [s for s in states if s["on"] and not s["due"]]),
-              ("off", "no policy on", [s for s in states if not s["on"]])]
+              # C1665: never the timer's; those past their period first.
+              ("attended", "rotated by a person only",
+               sorted((s for s in states if s.get("attended")),
+                      key=lambda s: (not s["attended_due"], s["device"]))),
+              ("off", "no policy on",
+               [s for s in states if not s["on"] and not s.get("attended")])]
     return {"profiles": {name: dict(by_profile.get(name, {"devices": 0, "due": 0, "never": 0,
                                                           "next_due": ""}),
                                     policy=pols.get(name) or {},

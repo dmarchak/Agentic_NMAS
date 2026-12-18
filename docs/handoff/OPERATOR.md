@@ -127,6 +127,24 @@ and the next session unblocks the item and moves the entry to Answered.
   closed; the remainder is C4570). **One press is yours:** on an s1 or s2 incident, What's
   wrong › Known noise…, with your reason; from then a firing whose lines are all that message
   on that interface opens no incident and sends no mail.
+- **Ready for the press (read 2026-12-18 ~20:2x UTC, on the host, read-only):** the first
+  incident since the deploy, `hi-9c3fa3468d6f` on s2 (opened 20:08 UTC, closed by itself),
+  kept its lines, and Known noise… offers `LINK-2-INTVULN` on GigabitEthernet0/2 there (it is
+  drawn on a closed incident too). A classification is by platform, message and interface,
+  never by device, so the one press on it covers s1's Gi0/2 lines as well (both vIOS, all 32
+  of the lines that raised the mails on Gi0/2). None is recorded yet, so that incident sent
+  its two mails (can't-fix 20:09, cleared 20:14 UTC, the delivery log); the next one after the
+  press sends none.
+
+### c1665-s3-attended
+
+- **Asked (2026-12-18 ~20:4x UTC):** C1665 is built: a rotation policy can name devices
+  **Attended only** (never the timer's; due for your rotation once older than the policy's
+  period, a Needs attention row saying so). s3 is outside default's pilot set today, so nothing
+  says when it is due; it was rotated 54 days ago against default's 30. **Options:** (a)
+  Credentials › Profiles › default › Rotation policy…, Attended only: s3 (Why kept); its row
+  then asks for an attended rotation at once; (b) leave it outside, as today.
+  **Recommendation:** (a). A policy is set only by a verified person, so it is yours.
 
 ### ack-withdraw
 

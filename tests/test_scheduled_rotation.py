@@ -1117,3 +1117,85 @@ def test_the_run_is_drawn_on_the_one_stepper_in_place(client, data, monkeypatch)
     assert "data-run-stepper" in html and 'data-row="r2"' in html and 'data-row="r1"' in html
     assert "1 rotated, 1 skipped; r1 failed at verify_new_credential" in html
     assert "off its intent: 1 line" in html
+
+
+class TestAttendedOnly:
+    """C1665 (the operator, 2026-10-25, with C1663's second ruling): a device a person rotates,
+    its console proven first (s3, the management path), is declared on its policy with the
+    policy's reason; the timer never takes it, and it is due for a person's rotation once its
+    credential is older than the policy's period; never forgotten in silence."""
+
+    def _set(self, **form):
+        return SR.set_policy("role:router", dict({"state": "on", "days": "7"}, **form),
+                             actor=SETTER, verified="access", person=True)
+
+    def test_it_is_declared_with_a_reason_and_in_one_list_only(self, data):
+        _profile()
+        no_why = self._set(attended="r3")
+        assert not no_why["ok"] and "gives no reason" in no_why["error"], no_why
+        both = self._set(attended="r3", devices="r2, r3", why="x")
+        assert not both["ok"] and "r3 is named both in Only these devices" in both["error"]
+        bad = self._set(attended="r3; reload", why="x")
+        assert not bad["ok"] and "is not a device name" in bad["error"]
+        assert SR.policies() == {}, "each refusal changes nothing"
+        got = self._set(attended="r3, r1", why="management path")
+        assert got["ok"] and got["policy"]["attended"] == ["r1", "r3"], got
+        assert got["words"] == ("every 7 days, any hour, every due device a run, r1, r3 by a "
+                                "person only (why: management path)")
+        assert SR.policies()["role:router"]["attended"] == ["r1", "r3"]
+
+    def test_the_timer_never_takes_it_and_its_period_still_judges_it(self):
+        pol = dict(_policy(days=30), attended=["r1", "r3"], why="management path")
+        states = {s["device"]: s for s in _states(pols={"role:router": pol,
+                                                        "role:switch": _policy(state="off")})}
+        r1, r3 = states["r1"], states["r3"]                       # 40 days old; never
+        assert r1["attended"] and not r1["due"] and not r1["on"]
+        assert r1["attended_due"] and "past role:router's 30-day period" in r1["words"]
+        assert r3["attended_due"] and "never by Mercury" in r3["words"]
+        assert not states["r2"]["attended"] and not states["r2"]["due"], "r2 the timer's"
+        chosen, _waiting = SR.select(list(states.values()), NOW, scheduled=False)
+        assert [s["device"] for s in chosen] == [], "the timer takes neither"
+        young = {s["device"]: s for s in _states(
+            pols={"role:router": dict(pol, attended=["r2"])})}["r2"]
+        assert not young["attended_due"] and young["due_at"] == SR._iso(NOW + 25 * DAY)
+        assert young["words"].startswith("rotated by a person only: next due")
+        off = {s["device"]: s for s in _states(
+            pols={"role:router": dict(pol, state="off")})}["r1"]
+        assert off["attended_due"], "on or off, the period judges it"
+
+    def test_the_page_groups_it_apart_and_says_the_timer_never_rotates_it(self, data):
+        pol = dict(_policy(days=30), attended=["r1"], why="management path")
+        states = _states(pols={"role:router": pol, "role:switch": _policy(state="off")})
+        groups = {g["key"]: [s["device"] for s in g["rows"]]
+                  for g in SR.page_view(NOW, states=states)["groups"]}
+        assert groups["attended"] == ["r1"]
+        assert "r1" not in groups["off"] and "r1" not in groups["due"]
+        (r1,) = [s for s in SR.expected(states, NOW, rows=[], windows=[]) if s["device"] == "r1"]
+        assert r1["expected_words"] == "never: a person rotates it (attended only)"
+
+    def test_a_retirement_takes_its_name_and_leaves_the_policy_on(self, data, monkeypatch):
+        pol = dict(_policy(), attended=["r1", "r3"], devices=["r2"], why="x")
+        monkeypatch.setattr("modules.settings_schema.get_setting",
+                            lambda key, default=None: {"role:router": dict(pol)}
+                            if key == SR.SETTING else default)
+        assert SR.policies_naming("r1") == {"role:router": ["r2"]}
+        written = {}
+        monkeypatch.setattr("modules.settings_schema.write_settings",
+                            lambda values, actor: written.update(values) or {"ok": True})
+        got = SR.drop_device("r1", actor=SETTER, why="retired")
+        assert got["ok"] and got["changed"] == ["role:router"] and got["off"] == []
+        new = written[SR.SETTING]["role:router"]
+        assert new["attended"] == ["r3"] and new["devices"] == ["r2"] and new["state"] == "on"
+
+    def test_the_form_sends_it_and_the_tab_draws_it(self, client, data):
+        _profile()
+        form = client.get("/v2/credentials/profiles/policy?name=role:router").get_data(
+            as_text=True)
+        assert 'name="attended"' in form and "Attended only" in form
+        r = client.post("/v2/credentials/profiles/policy",
+                        data={"name": "role:router", "state": "on", "days": "7",
+                              "attended": "r1", "why": "management path"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and "r1 by a person only" in html, html[:400]
+        assert SR.policies()["role:router"]["attended"] == ["r1"], "the press's effect: kept"
+        assert SR.policies()["role:router"]["why"] == "management path"

@@ -557,7 +557,8 @@ CLEARS = {
     ("dashboards", "unconfirmed"): (("resolves",), "the reader's next read (every 5 minutes) "
                                     "asks Grafana and gets an answer"),
     ("credential-health", "age"): (("resolves",), "the reader (hourly) reads it set within "
-                                   "180 days"),
+                                   "180 days, or, for a device rotated by a person only, "
+                                   "within its policy's period"),
     ("credential-health", "unread"): (("resolves",), "the reader (hourly) reads its expiry"),
     ("ci", "verdict"): (("resolves",), "a re-run of the failed run passes (read every 15 "
                                        "minutes), or the host runs a newer commit CI passed"),
@@ -4270,7 +4271,21 @@ def credential_health_source(cached=None) -> dict:
                           "why": reader_job.waiting_words(w)})
             continue
         where = f"Renew it at {c.get('renew_at')}; put the new value in {c.get('put_at')}"
-        if c.get("kind") == "age" and state == "warning":
+        if c.get("kind") == "age" and state == "warning" and c.get("attended"):
+            # C1665: a device rotated by a person only, past its policy's period (or never
+            # rotated by Mercury); clears when the reader reads that rotation recorded.
+            period = f"{c['attended']}'s {c.get('period_days')}-day period"
+            rows.append(row(source="credential-health", kind="age", key=c.get("id", "?"),
+                            level="warning",
+                            what=(f"{c.get('label')} is {c.get('days')} days old, past "
+                                  f"{period}" if c.get("set_at") else
+                                  f"{c.get('label')} was never rotated by Mercury"),
+                            cause=(f"it is rotated by a person only (its policy names it "
+                                   f"attended only), so the timer never rotates it"
+                                   + (f"; last set {c.get('set_at')}" if c.get("set_at")
+                                      else "")),
+                            action={"label": f"{c.get('renew_at')}"}))
+        elif c.get("kind") == "age" and state == "warning":
             rows.append(row(source="credential-health", kind="age", key=c.get("id", "?"),
                             level="warning", what=f"{c.get('label')} is {c.get('days')} days old",
                             cause=(f"last set {c.get('set_at')}, past the {MAX_CREDENTIAL_AGE} days "

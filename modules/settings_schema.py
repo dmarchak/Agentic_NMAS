@@ -1120,6 +1120,8 @@ SCHEMA: dict = {
                     "window_end": {"type": "integer", "minimum": 0, "maximum": 24},
                     "max_per_run": {"type": "integer", "minimum": 1},
                     "devices": {"type": "array", "items": _STR},
+                    # C1665: devices a person rotates, never the timer; absent = none.
+                    "attended": {"type": "array", "items": _STR},
                     "set_by": _STR, "set_at": _STR, "verified": _STR,
                 },
             },

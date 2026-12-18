@@ -306,3 +306,52 @@ class TestTheRows:
     def test_nothing_stored_is_unreadable(self):
         res = A.credential_health_source(cached={"state": "absent", "doc": None, "why": "never"})
         assert res["state"] == "unreadable" and "not read yet" in res["rows"][0]["cause"]
+
+
+class TestAttendedOnly:
+    """C1665: a device a policy names attended only (a person rotates it, its console proven
+    first; never the timer) is judged against its policy's period, not the 180 days: past it,
+    or never rotated by Mercury, a warning whose row names the period and the attended
+    rotation; within it, none. Any other device keeps the 180 days."""
+
+    POLICY = {"state": "on", "days": 7, "window_start": 0, "window_end": 24,
+              "attended": ["s3"], "why": "carries the management path",
+              "set_by": "a@example.invalid", "set_at": "x"}
+
+    def _ages(self, monkeypatch, rotated):
+        from modules.nsot import credential_rotation as cr
+        monkeypatch.setattr("modules.job_health.known_devices",
+                            lambda: ({"r2", "s3", "s4"}, ""))
+        monkeypatch.setattr("modules.nsot.scheduled_rotation.policies",
+                            lambda: {"default": dict(self.POLICY)})
+        monkeypatch.setattr(cr, "rotation_records", lambda: [
+            {"phase": "rotate", "device": d, "state": cr.ROTATED_PERSISTED,
+             "at": CH._iso(NOW - days * DAY)} for d, days in rotated.items()])
+        return {c["id"]: c for c in CH.device_ages(NOW)}
+
+    def test_past_its_period_is_a_warning_naming_the_attended_rotation(self, monkeypatch):
+        got = self._ages(monkeypatch, {"r2": 9, "s3": 9})
+        s3 = got["device:s3"]
+        assert s3["state"] == "warning" and s3["attended"] == "default"
+        assert s3["period_days"] == 7
+        assert s3["renew_at"].startswith("An attended rotation of s3: prove its console first")
+        assert "emergency access backup" in s3["renew_at"]
+        assert got["device:r2"]["state"] == "ok", "the 180 days for any other device"
+
+    def test_within_its_period_none_and_never_rotated_is_due(self, monkeypatch):
+        got = self._ages(monkeypatch, {"s3": 6})
+        assert got["device:s3"]["state"] == "ok"
+        assert got["device:s4"]["state"] == "listed", "not attended: an unknown age is listed"
+        never = self._ages(monkeypatch, {})
+        assert never["device:s3"]["state"] == "warning", "attended and never rotated: due"
+
+    def test_its_row_names_its_age_the_period_and_the_rotation(self, monkeypatch):
+        got = self._ages(monkeypatch, {"s3": 9})
+        (r,) = _source([got["device:s3"]])["rows"]
+        assert r["kind"] == "age" and r["level"] == "warning"
+        assert r["what"] == "s3's login credential is 9.0 days old, past default's 7-day period"
+        assert "attended only" in r["cause"] and "never rotates it" in r["cause"]
+        assert r["action"]["label"].startswith("An attended rotation of s3")
+        never = self._ages(monkeypatch, {})
+        (n,) = _source([never["device:s3"]])["rows"]
+        assert n["what"] == "s3's login credential was never rotated by Mercury"

@@ -243,9 +243,29 @@ def device_ages(now: float) -> list:
                 last[r.get("device")] = _parse_time(r.get("at"))
             except ValueError:
                 continue
+    from modules.nsot import scheduled_rotation as SR
+
+    pols = SR.policies()
     out = []
     for device in sorted(names):
         at = last.get(device)
+        att = SR.attended_by(device, pols)
+        if att:
+            # C1665: rotated by a person only, so its age is judged against its policy's
+            # period, never the 180 days; one Mercury never rotated is due at once.
+            profile, pol = att
+            days = int(pol.get("days", SR.DEFAULT_DAYS))
+            late = at is None or (now - at) / DAY > days
+            e = _entry(f"device:{device}", f"{device}'s login credential", kind="age",
+                       state="warning" if late else "ok", set_at=at,
+                       why=("" if at else "no rotation of it is recorded, so its age is not "
+                                          "known"),
+                       renew_at=(f"An attended rotation of {device}: prove its console first, "
+                                 f"then Rotate credential on its page, then export its "
+                                 f"network's emergency access backup"),
+                       put_at="the rotation records it", now=now)
+            out.append(dict(e, attended=profile, period_days=days))
+            continue
         out.append(_entry(f"device:{device}", f"{device}'s login credential", kind="age",
                           state=judge_age(at, now), set_at=at,
                           why="" if at else "no rotation is recorded, so its age is not known",

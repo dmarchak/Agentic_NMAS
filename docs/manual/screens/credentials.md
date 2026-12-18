@@ -104,13 +104,20 @@ person, as Save does, and **Close** puts the tab back.
 **Rotation policy…** on a profile's row sets how its devices' credentials are rotated on a
 schedule: off, or every N days inside a preferred window of UTC hours, at most K devices a run.
 It can name only some devices (a pilot), and says **why** the policy is as it is, one line
-kept with it. **Set the policy** saves the form; only a verified person sets one, and History
+kept with it. **Attended only** names devices the timer never rotates, because a person must
+(a device that carries the management path, rotated with its console proven first); it needs
+a Why, so nobody takes such a device for one the timer forgot, and a name cannot be in both
+lists. **Set the policy** saves the form; only a verified person sets one, and History
 records who, when and the policy with its reason. The row's
 Rotation policy column says the policy, how many devices follow it, how many are due and the
 next due date. The **Scheduled rotation** card below the table leads with how many devices are
 due, says when the last run ran and what it did, and lists each device's credential age and
-next due date in three collapsed groups (due now, within their policy, no policy on); a device
-Mercury has never rotated says "never rotated by Mercury" and is due. Beside the due date,
+next due date in four collapsed groups (due now, within their policy, rotated by a person
+only, no policy on); a device Mercury has never rotated says "never rotated by Mercury" and is
+due. An attended device's next due date is its policy's period from its last rotation; past
+it, the card says "an attended rotation is due" and Needs attention has a row naming its age,
+the period and the rotation to do: prove its console, then Rotate credential on its page, then
+export its network's emergency access backup. The row clears when that rotation is recorded. Beside the due date,
 **The timer rotates it** says when the timer would rotate the device, "about <time>
 (estimate)", from the timer's own rules (its policy's run at most once in any 24 hours, its
 preferred window, the no-change windows, its limit a run, the five-minute look), the basis on
