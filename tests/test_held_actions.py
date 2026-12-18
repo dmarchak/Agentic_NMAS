@@ -233,7 +233,7 @@ class TestANeedsAttentionRow:
 
     def test_a_held_device_s_action_is_the_run_and_returns_when_it_ends(self, world):
         from modules.nsot import device_ops
-        offer = "Re-subscribe r2's telemetry (101)…</a>"
+        offer = "Re-subscribe r2's telemetry (101)…</button>"
         assert offer in attention(self.lost()) and "data-held" not in attention(self.lost())
         with device_ops.hold(NET, "r2", "deploy", WHO):
             started = device_ops.holder(NET, "r2")["started"]
@@ -272,10 +272,10 @@ class TestANeedsAttentionRow:
         with device_ops.hold(NET, "r2", "rotate", WHO):
             html = world.get("/v2/attention", headers=HX).get_data(as_text=True)
             assert html.count('data-held="r2"') == 1 and "Rotate credential running since" in html
-            assert "Re-subscribe r2's telemetry (101)…</a>" not in html
+            assert "Re-subscribe r2's telemetry (101)…</button>" not in html
             assert device_ops.holder(NET, "r2")["actor"] == WHO, "the hold it was read from"
         html = world.get("/v2/attention", headers=HX).get_data(as_text=True)
-        assert "data-held" not in html and "Re-subscribe r2's telemetry (101)…</a>" in html
+        assert "data-held" not in html and "Re-subscribe r2's telemetry (101)…</button>" in html
 
     def test_a_row_marked_before_is_read_again_never_kept(self, world):
         from modules import in_flight

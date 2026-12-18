@@ -149,10 +149,15 @@ class TestTheRow:
             html = render_template("v2/_attention.html", a={"rows": rows, "sources": [],
                                                              "badge": {"n": 1}},
                                    attention_trigger="nmas:attention from:body")
-        assert ('data-next-acts="resubscribe" href="#resub-r2">Re-subscribe r2\'s telemetry '
-                '(101)…</a>') in html
+        # C3545 (the operator's rule of 2026-11-12): the line's control opens its card as a
+        # modal anchored to it, read when it opens.
+        from html import unescape
+        opener = re.search(r'data-next-acts="resubscribe" data-modal-open="([^"]+)"[^>]*>'
+                           r'Re-subscribe r2\'s telemetry \(101\)…</button>', unescape(html))
+        assert opener, "Re-subscribe… on the line opens a modal"
+        card = html.split(f'id="{opener.group(1)}"', 1)[1].split("</dialog>", 1)[0]
         assert (f'id="resub-r2" hx-get="/v2/device/r2/resubscribe?list={NET}&amp;subs=101"'
-                in html)
+                in card and 'hx-trigger="nmas:modal-open once from:closest dialog"' in card)
         assert "data-manual=\"telemetry-resubscribe\"" in html
         rows[0]["networks"] = {"r2": [NET, "Branch"]}
         with A.app.test_request_context("/v2/"):

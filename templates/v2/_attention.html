@@ -47,18 +47,18 @@
 {%- set first = r | first_action %}
 {%- if first == 'run' %}{{ held_open(r) }}
 {%- elif first == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>{{ how('getting-started', 'ai-spend', compact=True, op='the spend panel') }}
-{#- Board H, artboard D and E: a proposal's Review the fix… opens the row to its card (nmas_v2.js
-    `citeClicked`, `a.att-jump`: every section holding the card opened, the card focused). -#}
-{%- elif first == 'heal_proposal' %}<a class="btn btn-small btn-outline att-jump" data-op="heal-proposal" data-next-acts="heal_proposal" href="#heal-prop-{{ r.action.decision }}">Review the fix…</a>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
-{#- Board H, artboard E's second row (C2471): a halt's Lift the halt… opens the row to its
-    reason and its button, drawn in the row. -#}
-{%- elif first == 'heal_halt' %}<a class="btn btn-small btn-outline att-jump" data-op="heal-proposal" data-next-acts="heal_halt" href="#heal-halt-{{ r.action.halt }}">Lift the halt…</a>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}
+{#- Board H, artboard D and E: a proposal's Review the fix… opens its card as a modal anchored
+    to it (C3545; the operator's rule of 2026-11-12), read when it opens (`card_modals`). -#}
+{%- elif first == 'heal_proposal' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
+{#- Board H, artboard E's second row (C2471): a halt's Lift the halt… opens its reason and its
+    button in a modal anchored to it (C3545, `card_modals`). -#}
+{%- elif first == 'heal_halt' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_halt" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}
 {#- C2817 (mock 2): a dry-run record's question opens the row to its Right / Wrong. -#}
 {%- elif first == 'heal_batch' %}<a class="btn btn-small btn-outline att-jump" data-op="heal-batch" data-next-acts="heal_batch" href="#heal-batch-{{ r.action.list }}">Turn on self-healing and fix all…</a>{{ how('heal-batch', 'fix-all', compact=True, op='Turn on self-healing and fix all') }}
 {%- elif first == 'heal_mark' %}<a class="btn btn-small btn-outline att-jump" data-op="heal" data-next-acts="heal_mark" href="#heal-mark-{{ r.action.decision }}">Was that right?</a>{{ how('heal', 'mark', compact=True, op='marking a dry-run record') }}
 {#- C2838: a lost telemetry stream's Re-subscribe… opens the row to its card, drawn in it. -#}
 {%- elif first == 'start' %}<a class="btn btn-small btn-outline" data-op="fixit-troubleshoot" data-next-acts="start" href="{{ url_for('incident_v2.incident', incident_id=r.incident_page.id, list=r.incident_page.list) }}#inc-bluf">Start AI troubleshooting…</a>{{ how('fixit-troubleshoot', 'start', compact=True, op='AI troubleshooting') }}
-{%- elif first == 'resubscribe' %}<a class="btn btn-small btn-outline att-jump" data-op="telemetry-resubscribe" data-next-acts="resubscribe" href="#resub-{{ r.action.device | replace('.', '-') }}">Re-subscribe {{ r.action.device }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</a>{{ how('telemetry-resubscribe', compact=True, op='a re-subscribe') }}
+{%- elif first == 'resubscribe' %}<button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-next-acts="resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ r.action.device }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button>{{ how('telemetry-resubscribe', compact=True, op='a re-subscribe') }}
 {#- The operator, 2026-11-11: a host step's row drew no action on its line; its one action is
     the Update page, where the step is said done or declined with a reason. -#}
 {%- elif first == 'update_page' %}<a class="btn btn-small btn-outline" data-op="update" data-next-acts="update_page" href="{{ url_for('v2.update') }}">Open the Update page</a>{{ how('update', 'declining-a-host-step', compact=True, op='a host step') }}
@@ -117,6 +117,33 @@
         </span>
         {%- endcall %}
       </div>
+{%- endmacro -%}
+{#- C3545 (the operator's rule of 2026-11-12: an action's "…" opens as a modal over the page,
+    anchored to it, never a card appearing somewhere else): a proposal's card (Approve and
+    Decline) and a re-subscribe's (its preview and confirm), each read when its modal opens
+    (`nmas:modal-open`), never by opening the row; a kept halt's reason and Lift the halt.
+    Drawn after the row, not in it, so the control on the row's closed line opens it too; its
+    answer is drawn inside it. -#}
+{%- macro card_modals(r, nets) -%}
+    {#- A run holding the device offers none of them: "Offered again when the run ends." -#}
+    {%- if r.held %}
+    {%- elif r.action.open == 'heal_proposal' %}
+    {%- call modal('att-prop-' ~ r.id, 'The fix Mercury proposes', wide=True) %}
+      <div class="heal-prop" id="heal-prop-{{ r.action.decision }}" hx-get="{{ url_for('heal_proposal_v2.proposal', list_name=r.action.list, decision_id=r.action.decision) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading the proposal as Mercury recorded it, with Approve and Decline…</p></div>
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
+    {%- endcall %}
+    {%- elif r.action.open == 'heal_halt' %}
+    {%- call modal('att-halt-' ~ r.id, 'Lift the halt on ' ~ r.action.list) %}
+      {%- with halt_id=r.action.halt, list_name=r.action.list, device=r.action.device, halt=none, answered=false, lifted=none, refused=none, reason=none %}{% include "v2/_heal_halt.html" %}{% endwith %}
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
+    {%- endcall %}
+    {%- elif r.action.open == 'resubscribe' and (nets.get(r.action.device) or [])|length == 1 %}
+    {%- set rd = r.action.device %}
+    {%- call modal('att-resub-' ~ r.id, 'Re-subscribe ' ~ rd ~ '\'s telemetry', wide=True) %}
+      <div class="heal-prop" id="resub-{{ rd | replace('.', '-') }}" hx-get="{{ url_for('resubscribe_v2.preview', name=rd, list=nets[rd][0], subs=(r.action.subs or [])|join(',')) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading what Re-subscribe will send to {{ rd }}, from its committed intent…</p></div>
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
+    {%- endcall %}
+    {%- endif %}
 {%- endmacro -%}
 {#- C3166: the value the background store holds (`attention_store.read`), never computed for this
     request. `store.state` "reading": its network's first value has not landed, said as that,
@@ -367,27 +394,25 @@
       {%- for hm in r.heal_marks or [] %}<p class="small">{{ hm.what }}</p>{% with list_name=hm.list, decision_id=hm.decision, mark=hm.mark, unreadable=hm.unreadable, answered=false, marked=false, refused=none, why=none %}{% include "v2/_heal_mark.html" %}{% endwith %}{% endfor %}
       {#- Board H, artboard E: a self-healing proposal's card (routes/heal_proposal_v2.proposal),
           with Approve and Decline. Item 1 (C3449): it is read and drawn when Review the fix…
-          is pressed, here or on the row's line (`att-jump` opens every disclosure holding the
-          card), never by opening the row, so the opened row stays a summary. -#}
-      {%- if r.action.open == 'heal_proposal' %}
-      <details class="att-card" data-keep="att-card-{{ r.id }}"><summary class="btn btn-small btn-outline">Review the fix…</summary>
-      <div class="heal-prop" id="heal-prop-{{ r.action.decision }}" hx-get="{{ url_for('heal_proposal_v2.proposal', list_name=r.action.list, decision_id=r.action.decision) }}" hx-trigger="toggle once from:closest details.att-card" hx-swap="outerHTML"><p class="small muted">Reading the proposal as Mercury recorded it, with Approve and Decline…</p></div>
-      </details>
+          is pressed, here or on the row's line, never by opening the row, so the opened row
+          stays a summary; C3545: in a modal anchored to the control pressed (`card_modals`). -#}
+      {%- if r.action.open == 'heal_proposal' and not r.held %}
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}</span></p>
       {%- endif %}
       {#- Board H, artboard E's second row (C2471): a halted network's reason and Lift the
-          halt, drawn from the row itself (it carries the halt). -#}
-      {%- if r.action.open == 'heal_halt' %}
-      {%- with halt_id=r.action.halt, list_name=r.action.list, device=r.action.device, halt=none, answered=false, lifted=none, refused=none, reason=none %}{% include "v2/_heal_halt.html" %}{% endwith %}
+          halt, drawn from the row itself (it carries the halt); C3545: in a modal anchored to
+          the control pressed (`card_modals`). -#}
+      {%- if r.action.open == 'heal_halt' and not r.held %}
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}</span></p>
       {%- endif %}
       {#- C2838: a lost telemetry stream's Re-subscribe card (routes/resubscribe_v2.preview),
           read from committed intent when Re-subscribe… is pressed, in the device's own network. -#}
-      {%- if r.action.open == 'resubscribe' %}
+      {%- if r.action.open == 'resubscribe' and not r.held %}
       {%- set rd = r.action.device %}
       {%- if (nets.get(rd) or [])|length == 1 %}
-      {#- Item 1 (C3449): drawn when Re-subscribe… is pressed, here or on the row's line. -#}
-      <details class="att-card" data-keep="att-card-{{ r.id }}"><summary class="btn btn-small btn-outline">Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</summary>
-      <div class="heal-prop" id="resub-{{ rd | replace('.', '-') }}" hx-get="{{ url_for('resubscribe_v2.preview', name=rd, list=nets[rd][0], subs=(r.action.subs or [])|join(',')) }}" hx-trigger="toggle once from:closest details.att-card" hx-swap="outerHTML"><p class="small muted">Reading what Re-subscribe will send to {{ rd }}, from its committed intent…</p></div>
-      </details>
+      {#- Item 1 (C3449): drawn when Re-subscribe… is pressed, here or on the row's line;
+          C3545: in a modal anchored to the control pressed (`card_modals`). -#}
+      <p class="att-card"><span class="op-act"><button type="button" class="btn btn-small btn-outline" data-op="telemetry-resubscribe" data-modal-open="att-resub-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-resub-{{ r.id }}" title="Opens what Re-subscribe will send, read from committed intent: nothing is sent until you confirm it">Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…</button>{{ how('telemetry-resubscribe', compact=True, op='a re-subscribe') }}</span></p>
       {%- else %}
       <p class="small muted">Re-subscribe is not offered: {{ (nets.get(rd) or [])|length }} of the networks Mercury holds name a device {{ rd }}, and it is sent only to a device found in exactly one, so which device is not decided.</p>
       {%- endif %}
@@ -583,6 +608,7 @@
       {%- endif %}
       </div>
     </details>
+    {{- card_modals(r, nets) }}
     {%- endfor %}
     </details>
     {%- endif %}

@@ -160,12 +160,17 @@ def test_needs_attention_draws_review_the_fix_and_the_card_it_opens(app_client, 
     # Review the fix… jumps to the card's slot, naming its opener (tests/test_next_steps_act.py's
     # OPENERS). Premise corrected (the operator, 2026-11-13; the GUI review's item 1, C3449:
     # opened, a row is a summary): the slot was read when the row opened; it is read when its
-    # own disclosure opens, which Review the fix… does, on the line or in What to do.
-    assert f'class="btn btn-small btn-outline att-jump" data-op="heal-proposal" ' \
-           f'data-next-acts="heal_proposal" href="#heal-prop-{d["id"]}">Review the fix…</a>' \
-           in html
+    # own disclosure opens, which Review the fix… does, on the line or in What to do. C3545
+    # (the operator's rule of 2026-11-12): that disclosure is a modal anchored to the control,
+    # its card read when it opens.
+    opener = re.search(r'<button type="button" class="btn btn-small btn-outline" '
+                       r'data-op="heal-proposal" data-next-acts="heal_proposal" '
+                       r'data-modal-open="(att-prop-[^"]+)"[^>]*>Review the fix…</button>', html)
+    assert opener, "Review the fix… on the row's line opens a modal"
+    mid = opener.group(1)
+    dialog = html.split(f'<dialog class="modal modal-wide" id="{mid}"', 1)[1].split("</dialog>")[0]
     assert (f'id="heal-prop-{d["id"]}" hx-get="{_base(d)}" '
-            'hx-trigger="toggle once from:closest details.att-card"') in html
+            'hx-trigger="nmas:modal-open once from:closest dialog"') in dialog
     assert "Clears when a person approves it on its card" in html
     # Opened: the slot's own request draws the card, and reading it writes nothing.
     before = DS.read("Default")
@@ -458,12 +463,17 @@ def test_enter_in_the_reason_field_approves_nothing_and_approve_pressed_does(
     try:
         with browser.Served(A.app) as served, browser.Browser() as b:
             b.go(served.url("/v2/"))
-            b.wait_for(f"return !!document.querySelector('a.att-jump[href=\"#heal-prop-"
-                       f"{d['id']}\"]')", 15)
-            b.js(f"document.querySelector('a.att-jump[href=\"#heal-prop-{d['id']}\"]').click();"
-                 " return 1")
+            # Review the fix… on the row's line (C3545: its card in a modal, read as it opens).
+            opener = "button[data-next-acts=heal_proposal][data-modal-open]"
+            b.wait_for(f"return !!document.querySelector('{opener}')", 15)
+            b.click(opener)
             b.wait_for(f"return !!document.querySelector('{field}')", 15)
-            approve = f"#heal-prop-{d['id']} button.btn-primary[data-op=heal-proposal]"
+            assert b.js(f"return !!document.querySelector('{field}').closest('dialog[open]')"), \
+                "the card is drawn in the open modal"
+            # Placed again once its card settled: inside the window.
+            b.wait_for("var r = document.querySelector('dialog[open]').getBoundingClientRect();"
+                       " return r.top >= 0 && r.bottom <= innerHeight", 10)
+            approve =f"#heal-prop-{d['id']} button.btn-primary[data-op=heal-proposal]"
             assert b.js(f"return !document.querySelector('{approve}').disabled"), \
                 "floor: the card is confirmable, so Approve is enabled"
             # Every request the page issues, and a mark a native submission (a navigation)
@@ -559,8 +569,13 @@ def test_needs_attention_draws_lift_the_halt_with_its_reason_outside_any_form(ap
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
     assert "Self-healing halted on Default: a rolled-back heal" in html
-    assert (f'data-next-acts="heal_halt" href="#heal-halt-{h["id"]}">Lift the halt…</a>'
-            in html)
+    # C3545 (the operator's rule of 2026-11-12): Lift the halt… opens its card in a modal
+    # anchored to it.
+    opener = re.search(r'data-next-acts="heal_halt" data-modal-open="([^"]+)"[^>]*>'
+                       r'Lift the halt…</button>', html)
+    assert opener, "Lift the halt… on the row's line opens a modal"
+    dialog = html.split(f'id="{opener.group(1)}"', 1)[1].split("</dialog>", 1)[0]
+    assert f'<div class="heal-halt" id="heal-halt-{h["id"]}"' in dialog
     card = html.split(f'<div class="heal-halt" id="heal-halt-{h["id"]}"')[1].split(
         "</div>\n</div>")[0]
     assert "data-holds-live" not in card, "drawn by the list, it holds no redraw"

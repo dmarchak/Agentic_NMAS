@@ -4477,13 +4477,11 @@ dialog.modal::backdrop { background: var(--scrim); }
 /* Needs attention's opened row as a summary (the GUI review's item 1, C3449; the operator,
    2026-11-13): Open the incident first, what is wrong, whether it needs a person, What to do,
    the reading's line, then Details and Details for the record, each closed. An action's card
-   (a proposal's, a Re-subscribe's) opens under its own button; a summary is at least 24 px
-   tall (WCAG 2.5.8), and the two disclosures sit together. */
+   (a proposal's, a Re-subscribe's) opens in a modal anchored to its button (C3545); a summary
+   is at least 24 px tall (WCAG 2.5.8), and the two disclosures sit together. */
 .att-incident { margin: 0; }
 .att-wrong { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.att-card { display: flex; flex-direction: column; gap: 8px; }
-.att-card > summary { list-style: none; cursor: pointer; align-self: flex-start; width: fit-content; }
-.att-card > summary::-webkit-details-marker { display: none; }
+.att-card { margin: 0; }
 .att-more > summary, .att-body > .att-record > summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); padding: 3px 0; }
 .att-more > .att-det { margin-top: 6px; gap: 8px; }
 .att-more + .att-record { margin-top: -8px; }

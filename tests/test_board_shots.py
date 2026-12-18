@@ -4386,9 +4386,11 @@ def test_heal_proposal(tmp_path, monkeypatch):
     monkeypatch.setattr(attention, "SOURCES", [attention.heal_source])
 
     def review(b):
-        b.js(f"document.querySelector('a.att-jump[href=\"#heal-prop-{d['id']}\"]').click(); "
-             "return 1")
-        b.wait_for("return !!document.querySelector('.heal-prop .heal-form [name=reason]')")
+        # Review the fix… on the row's line: its card in a modal anchored to it (C3545).
+        b.js("document.querySelector('button[data-next-acts=heal_proposal][data-modal-open]')"
+             ".click(); return 1")
+        b.wait_for("return !!document.querySelector("
+                   "'dialog[open] .heal-prop .heal-form [name=reason]')")
         b.js("document.querySelector('.heal-prop .heal-form [name=reason]').value = "
              "'the duplicate router-id from the console change'; return 1")
 
@@ -4416,9 +4418,11 @@ def test_heal_proposal(tmp_path, monkeypatch):
                        operands={"decision": "hd-1", "device": "edge-b"})
 
     def lift(b):
-        b.js(f"document.querySelector('a.att-jump[href=\"#heal-halt-{h['id']}\"]').click(); "
-             "return 1")
-        b.wait_for("return !!document.querySelector('.heal-halt input[name=reason]')")
+        # Lift the halt… on the row's line: its card in a modal anchored to it (C3545).
+        b.js("document.querySelector('button[data-next-acts=heal_halt][data-modal-open]')"
+             ".click(); return 1")
+        b.wait_for("return !!document.querySelector('dialog[open] .heal-halt "
+                   "input[name=reason]')")
         b.js("document.querySelector('.heal-halt input[name=reason]').value = "
              "'the statement belongs in intent now'; return 1")
 

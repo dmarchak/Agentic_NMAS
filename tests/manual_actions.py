@@ -89,6 +89,9 @@ NOT_AN_OPERATION = {
                                                   "read (C2817)"),
     ("_attention.html", "Acknowledge…"): "opens the reason field; the Acknowledge beside it carries the link",
     ("_attention.html", "Cancel"): "closes the reason field, recording nothing",
+    # C3545: a proposal's and a re-subscribe's card, each in its modal.
+    ("_attention.html", "Close"): "closes the card's modal; whatever its card answered stays "
+                                  "recorded, and nothing else is sent",
     # The GUI review's item 10 (C3457): a group of alike rows opens to its members, each with
     # its own action and its own How does this work?.
     ("_attention.html", "Open the list"): "opens a group of alike items to its list, a read",

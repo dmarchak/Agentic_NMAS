@@ -239,8 +239,9 @@ class TestOneStateAndItsAction:
         row = the_row()
         listed = stream.get(f"/v2/attention?list={NET}").get_data(as_text=True)
         mine = listed.split(f'data-attention-row="{row["id"]}"', 1)[1]
-        line = re.findall(r'<span class="att-primary">\s*<a\b[^>]*>(.*?)</a>',
-                          mine.split("</summary>", 1)[0], re.S)
+        # C3545: the line's action is its card's modal opener, a button.
+        line = re.findall(r'<span class="att-primary">\s*<(?:a|button)\b[^>]*>(.*?)'
+                          r'</(?:a|button)>', mine.split("</summary>", 1)[0], re.S)
         assert [T.text_of(x) for x in line] == [button[2]]
         theirs, ours = card_of(mine, "resub-r2")[1], card_of(todo, "resub-r2")[1]
         assert theirs and ours == f"{theirs}&fixit={iid}", (ours, theirs)

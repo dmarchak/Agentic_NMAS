@@ -154,11 +154,19 @@ def the_row(client, iid):  # noqa: F811
     row = rows[0]
     listed = T.read(client, f"/v2/attention?list={NET}").get_data(as_text=True)
     mine = listed.split(f'data-attention-row="{row["id"]}"', 1)[1]
-    first = re.search(r'<span class="att-primary">\s*<a\b([^>]*)>(.*?)</a>',
+    first = re.search(r'<span class="att-primary">\s*<(?:a|button)\b([^>]*)>(.*?)</(?:a|button)>',
                       mine.split("</summary>", 1)[0], re.S)
     assert first, "the row's line draws its first action"
     href = attr(unescape(first.group(1)), "href")
-    if href.startswith("#"):
+    modal = attr(unescape(first.group(1)), "data-modal-open")
+    if modal:
+        # C3545: a card's action opens it in a modal anchored to it; its target is the card's
+        # own read inside that modal.
+        box = mine.split(f'id="{modal}"', 1)[1].split("</dialog>", 1)[0]
+        card = re.search(r'<div class="heal-prop" id="[^"]+"([^>]*)>', box)
+        assert card, f"the modal {modal} its line opens draws the card"
+        href = attr(unescape(card.group(1)), "hx-get")
+    elif href.startswith("#"):
         card = re.search(rf'<div class="heal-prop" id="{re.escape(href[1:])}"([^>]*)>', mine)
         assert card, f"the row draws the card {href} its line opens"
         href = attr(unescape(card.group(1)), "hx-get")

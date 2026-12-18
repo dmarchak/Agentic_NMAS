@@ -899,7 +899,8 @@ class TestTheRow:
         assert ('href="/v2/monitoring/alerts/history?device=r2&amp;q=telemetry+stream+lost'
                 '&amp;range=7d">Open that incident</a>') in page
         # The action is still the row's, on its line and as its card's slot.
-        assert 'href="#resub-r2">Re-subscribe r2\'s telemetry (101, 102)…</a>' in unescape(page)
+        assert ('data-modal-open="att-resub-' in page
+                and "Re-subscribe r2's telemetry (101, 102)…</button>" in unescape(page))
         assert f'id="resub-r2" hx-get="/v2/device/r2/resubscribe?list={NET}&amp;subs=101,102"' \
             in page
         # No control that does nothing: there is no Explain button yet.

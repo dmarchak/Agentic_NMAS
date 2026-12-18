@@ -86,8 +86,8 @@ OPENERS = {
     # new key).
     "rekey_card": ("document.querySelector('#device-op h2') && /Accept r2's new host key/"
                    ".test(document.querySelector('#device-op h2').textContent)"),
-    # A self-healing proposal's Review the fix… (board H, H9, C2448): its card drawn in place on
-    # the opened row, Approve bound to the proposal's hash (pressed in a browser by
+    # A self-healing proposal's Review the fix… (board H, H9, C2448): its card drawn in a modal
+    # anchored to it (C3545), Approve bound to the proposal's hash (pressed in a browser by
     # tests/test_board_shots.py's test_heal_proposal).
     "heal_proposal": ("document.querySelector('.heal-prop .heal-lead') && "
                       "document.querySelector('.heal-prop input[name=hash]')"),

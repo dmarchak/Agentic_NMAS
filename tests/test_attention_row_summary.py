@@ -195,17 +195,25 @@ def test_an_opened_row_is_a_summary_in_a_real_browser(client, monkeypatch, world
                     b.wait_for("return document.querySelector(arguments[0]).open", 10, more)
                 assert b.js(HEADS, record, "dt") == [k for k in r["operands"] if k != "members"]
             if world == "proposal":
-                # Opening the row drew no card; Review the fix…, on the row's line, draws it.
-                card = f'{row} > .att-body details.att-card'
-                assert got["buttons"] == [] and "review the fix…" in got["said"].lower()
-                assert b.js("return document.querySelector(arguments[0]).open", card) is False
-                b.js("document.querySelector('a.att-jump[href=\"#heal-prop-"
-                     f"{planted['id']}\"]').click(); return 1")
-                b.wait_for("return document.querySelector(arguments[0]).open && "
-                           "!!document.querySelector('.heal-prop .heal-form [name=reason]')",
-                           15, card)
+                # Opening the row drew no card; Review the fix…, on the row's line, draws it,
+                # in a modal anchored to it (C3545, the operator's rule of 2026-11-12).
+                # Premise corrected (C3545): the opened row's Review the fix… is its modal's
+                # opener, a button (it was a disclosure's summary); the card's own buttons
+                # (Approve, Decline) are still not drawn until it is pressed.
+                assert got["buttons"] == ["Review the fix…"], got["buttons"]
+                assert b.js("return !document.querySelector('.heal-prop .heal-form')") is True
+                b.click(f"{row} > summary button[data-next-acts=heal_proposal]")
+                b.wait_for("return !!document.querySelector("
+                           "'dialog[open] .heal-prop .heal-form [name=reason]')", 15)
                 assert b.js("return document.querySelector('.heal-prop button.btn-primary')"
                             ".checkVisibility()") is True
+                # Placed again once its card settled (`placeOpenModals`): inside the window,
+                # scrolling inside itself; Close closes it, and the page behind takes presses.
+                b.wait_for("var r = document.querySelector('dialog[open]')"
+                           ".getBoundingClientRect(); return r.top >= 0 && "
+                           "r.bottom <= innerHeight", 10)
+                b.click("dialog[open] [data-modal-close]")
+                b.wait_for("return !document.querySelector('dialog[open]')", 10)
             # Open the incident: the incident's own page, holding what the row no longer draws.
             row = f'#attention details.att[data-attention-row="{landed["id"]}"]'
             b.click(f"{row} .att-incident a")
@@ -373,9 +381,11 @@ def test_a_lost_stream_keeps_its_action_and_everything_else_under_details(stream
                   "silence_measured"):
         assert T.text_of(words) in b.under, words
         assert T.text_of(words) not in b.said, words
-    # Its card is asked for when Re-subscribe… is pressed: closed, under its own button.
-    card = page.split('<details class="att-card"', 1)[1].split("</details>", 1)[0]
-    assert " open" not in card.split(">", 1)[0]
-    assert "Re-subscribe r2's telemetry (101, 102)…</summary>" in unescape(card)
+    # Its card is asked for when Re-subscribe… is pressed: in a modal anchored to its button
+    # (C3545, the operator's rule of 2026-11-12), read when it opens.
+    opener = page.split('<p class="att-card">', 1)[1].split("</p>", 1)[0]
+    assert "Re-subscribe r2's telemetry (101, 102)…</button>" in unescape(opener)
+    mid = re.search(r'data-modal-open="([^"]+)"', opener).group(1)
+    card = page.split(f'id="{mid}"', 1)[1].split("</dialog>", 1)[0]
     assert ('id="resub-r2" hx-get="/v2/device/r2/resubscribe?' in card
-            and 'hx-trigger="toggle once from:closest details.att-card"' in card)
+            and 'hx-trigger="nmas:modal-open once from:closest dialog"' in card)

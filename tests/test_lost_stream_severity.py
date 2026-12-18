@@ -489,8 +489,8 @@ class TestOrderAndCounts:
 
 def test_a_folded_rows_action_opens_it_in_a_real_browser(world, monkeypatch):  # noqa: F811
     """The collector's row in the real page: one item counted; each device's row inside it,
-    closed; a folded row's own Re-subscribe… opens that row (and the row holding it) to its
-    card's slot, as it does on a row standing alone (nmas_v2.js `citeClicked`)."""
+    closed; a folded row's own Re-subscribe… opens its card in a modal anchored to it, as it
+    does on a row standing alone (C3545)."""
     from tests import browser
     ok, why = browser.available()
     if not ok:
@@ -514,15 +514,16 @@ def test_a_folded_rows_action_opens_it_in_a_real_browser(world, monkeypatch):  #
                           " return [d.getAttribute('data-attention-row'), d.open]; })")
             b.click("details.att > summary.att-line")
             b.wait_for(f"return {top}.open", 10)
-            b.click("details.att details.att a.att-jump")
-            b.wait_for(f"return {kids}[0].open", 10)
+            b.click("details.att details.att > summary button[data-next-acts=resubscribe]")
+            b.wait_for("return !!document.querySelector('dialog.modal[open]')", 10)
             after = b.js(f"return Array.from({kids}).map(function (d) {{ return d.open; }})")
-            # Opening it asks for its card (`toggle once from:closest details.att-card`, which
-            # the link opens with the row; C3449): the slot's
-            # placeholder is replaced in the row pressed, and stays in the rows left closed.
+            # Opening it asks for its card (C3545: a modal anchored to the control pressed,
+            # read when it opens, `nmas:modal-open`; C3449: never by opening the row): the
+            # slot's placeholder is replaced in the modal pressed, and stays in the others.
             waiting = "Reading what Re-subscribe will send to "
-            b.wait_for(f"return {kids}[0].textContent.indexOf('{waiting}') < 0", 10)
-            slots = b.js(f"return Array.from({kids}).map(function (d) {{"
+            modals = "document.querySelectorAll('dialog.modal[id^=att-resub-]')"
+            b.wait_for(f"return {modals}[0].textContent.indexOf('{waiting}') < 0", 10)
+            slots = b.js(f"return Array.from({modals}).map(function (d) {{"
                          f" return d.textContent.indexOf('{waiting}') >= 0; }})")
         finally:
             b.go("about:blank")
@@ -531,5 +532,7 @@ def test_a_folded_rows_action_opens_it_in_a_real_browser(world, monkeypatch):  #
     assert "1 item" in summary and "1 warning" in summary and "critical" not in summary
     assert [open_ for _id, open_ in before] == [False, False, False]
     assert [i.split(":")[1] for i, _ in before] == ["incident"] * 3
-    assert after == [True, False, False], "only the row whose action was pressed opened"
+    # Premise corrected (C3545, the operator's rule of 2026-11-12): the action opens its modal
+    # over the page, so no row opens; only the modal pressed reads its card.
+    assert after == [False, False, False], "no row opened: the action's modal did"
     assert slots == [False, True, True]

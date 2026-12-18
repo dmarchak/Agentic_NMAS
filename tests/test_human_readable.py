@@ -372,7 +372,10 @@ def _records(ai, env, monkeypatch, now):
     return {"proposal": proposal, "mail": mail}
 
 
-_TOGGLED = re.compile(r"<[^>]*\bhx-get=\"([^\"]+)\"[^>]*\bhx-trigger=\"[^\"]*\btoggle\b")
+#: A card read when its disclosure opens (`toggle`) or its modal opens (`nmas:modal-open`,
+#: C3545: Review the fix… and Re-subscribe… open theirs in a modal).
+_TOGGLED = re.compile(r"<[^>]*\bhx-get=\"([^\"]+)\"[^>]*\bhx-trigger=\"[^\"]*"
+                      r"(?:\btoggle\b|\bnmas:modal-open\b)")
 
 
 def _get(client, url, headers=None):

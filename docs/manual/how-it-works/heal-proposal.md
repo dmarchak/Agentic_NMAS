@@ -14,7 +14,7 @@ kinds are proposed ([Self-healing](settings#self-healing)).
 A proposal waiting is a **Critical** row on **Needs attention**. Its line says what changed on
 the device and that a fix needs your decision, for example "edge1: in router ospf 1,
 “router-id 192.0.2.16” was changed to “router-id 192.0.2.14”. Mercury has a fix that restarts
-OSPF on edge1: it needs your decision". **Review the fix…** opens the row to its card. The card is read
+OSPF on edge1: it needs your decision". **Review the fix…** opens its card over the page, beside the button; **Close** or Escape closes it. The card is read
 from Mercury's own records, never from the device. It answers four questions, in order, in
 plain words:
 
@@ -150,7 +150,7 @@ network, makes no dry-run records and cannot run an approved proposal. The halt 
 row on **Needs attention**: "Self-healing halted on <network>: <why>", naming its guard and
 both operands. Read why: **Open <device>'s History** opens the device's History, where the heal's
 steps are, and **Edit <device>'s intent…** opens its Intent tab, for a line that belongs in
-intent. Then press **Lift the halt…** on the row's line (or open the row), type a reason of three
+intent. Then press **Lift the halt…** on the row's line (or in the opened row): it opens over the page, beside the button. Type a reason of three
 words or more, and press **Lift the halt** (a verified person's). Pressing
 Enter in the reason field sends nothing. Lifting sends nothing to a device. The lift is recorded
 with your name and reason in the network's heal decisions, self-healing runs under its policy

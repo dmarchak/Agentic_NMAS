@@ -172,9 +172,9 @@ failed on the incident is not offered again: the row names the incident's next a
   whether it needs you, where the item says so; **What to do** (every action with its How
   does this work?, how it clears, and **Acknowledge…** for an event); and one line naming the
   devices with their networks, since when, how old the reading is and which source. An action
-  that has a card (**Review the fix…**, **Re-subscribe <device>'s telemetry (<ids>)…**) draws
-  it under its button when you press it, there or on the item's line; opening the item draws
-  no card. What happened, fact by fact, and the steps Mercury took (the one stepper: its
+  that has a card (**Review the fix…**, **Re-subscribe <device>'s telemetry (<ids>)…**) opens
+  it over the page, beside its button, when you press it, there or on the item's line; its
+  answer is drawn in it, and **Close** or Escape closes it. Opening the item draws no card. What happened, fact by fact, and the steps Mercury took (the one stepper: its
   stages, the step it stopped at named in its stage, each stage opening to its steps;
   [Self-healing](heal#act)) are on the incident's own page, under What's wrong and What
   Mercury has done. Everything else is one level down, under **Details**, closed until you
@@ -689,8 +689,8 @@ Every row says, under its cause, how it leaves the page: "Clears when …". Ther
   finds the device matching, a job's next run reads ok, a device answers again). Doing the
   row's action is how you make that happen; the row leaves at the source's next read. A
   self-healing proposal (a Critical row: "<device>: <what changed>. Mercury has a fix …: it
-  needs your decision") leaves once a person decides on its card: **Review the fix…** opens the
-  row to it, with **Approve and run on <device>** (by the proposal's hash, a reason optional
+  needs your decision") leaves once a person decides on its card: **Review the fix…** opens
+  it over the page, with **Approve and run on <device>** (by the proposal's hash, a reason optional
   unless a line needs one) and **Decline** (with a reason; nothing is sent)
   ([Approve or decline a self-healing proposal](heal-proposal)). A dry-run record leaves once
   you mark it on its row: **Was that right?** opens it to **Right** and **Wrong…**
