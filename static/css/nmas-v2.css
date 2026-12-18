@@ -3810,6 +3810,16 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 @media (max-width: 720px) {
   .of-cols { grid-template-columns: minmax(0, 1fr); }
   .of-detail .sdn-kv { grid-template-columns: minmax(0, 1fr); }
+  /* C2911 (the shots at phone width): each switch a stacked block, every cell under its
+     column's name, as SDN's flow and app tables are, never a table scrolled sideways with its
+     State and its action out of view. */
+  .of-table thead { display: none; }
+  .of-table tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .of-table td, .of-table th { display: block; border-bottom: none; padding: 2px 0; }
+  .of-table td:is([data-l="Platform"], [data-l="Intent"], [data-l="Controller sees"],
+    [data-l="Last configured"], [data-l="State"])::before { content: attr(data-l);
+    display: inline-block; min-width: 96px; color: var(--ink-3); font-family: var(--sans);
+    font-size: 12px; }
 }
 .sdn-chip { font-size: 12px; padding: 1px 8px; margin: 0 2px 2px 0; }
 .sdn-answer:empty { display: none; }

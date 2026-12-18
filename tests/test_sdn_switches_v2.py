@@ -137,6 +137,22 @@ class TestTheVerifyView:
         assert tab["opened"] == [] and tab["ctl"].reads == 0
         assert len(flow_intent.operations(LIST)["rows"]) == 2
 
+    def test_a_configuration_s_outcome_is_said_in_words(self, tab):
+        """C2911's shots: a rolled-back switch's Last configured said "rolled_back 38 d ago",
+        and its detail "by op: rolled_back", the record's own slug; both now say it in words,
+        as the result card does."""
+        _record("procurve-sw", "rolled_back", tab["sha"])
+        html = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
+        row = re.search(r'<tr class="of-row" data-switch="procurve-sw" [^>]*>(.*?)</tr>',
+                        html, re.S).group(1)
+        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", row)).split())
+        assert "rolled_back" not in text, text
+        assert text.count("rolled back") == 2, text
+        # The words are the screen's alone: the record keeps its own outcome, and drawing the
+        # view opened no session to any switch.
+        assert [r["outcome"] for r in flow_intent.operations(LIST)["rows"]] == ["rolled_back"]
+        assert tab["opened"] == [] and tab["ctl"].reads == 0
+
     def test_the_switches_and_the_templates_are_sections_with_no_box(self, tab):
         """Stage 5 step 6 (the same layout pattern as SDN's other tabs): the switches, grouped,
         and the OpenFlow templates are sections the stylesheet draws with no box; drawing the
@@ -669,6 +685,42 @@ def test_a_held_preview_and_result_draw_every_row_and_the_note_as_one_thin_bar(t
     assert rows["row"] and "arista-sw1" in rows["words"] and "11 lines" in rows["words"]
     assert rows["fits"], rows
     assert len(sw.sets) == 1, "the confirm pressed in the browser sent the program once"
+
+
+def test_at_phone_width_each_switch_is_a_block_with_its_state_in_view(tab):
+    """C2911's shots at phone width: the switches table kept its eight columns and scrolled
+    sideways inside its card, each State and Preview the fix… out of view and every name
+    broken mid-word. In a real browser at Firefox's narrowest window (488 px, under the
+    720 px breakpoint): the table fits its card, and each switch's State is in view."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+
+    _record("procurve-sw", "rolled_back", tab["sha"])
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 488, "height": 900})
+            b.go(srv.url(f"{BASE}?list={LIST}"))
+            b.wait_for(SETTLED, 20)
+            got = b.js("var w = document.querySelector('.of-switches .table-wrap');"
+                       "var box = w.getBoundingClientRect(), out = [];"
+                       "w.querySelectorAll('td[data-l=State]').forEach(function (c) {"
+                       "  var r = c.getBoundingClientRect();"
+                       "  if (r.right > box.right + 1 || r.width <= 0) out.push(c.textContent.trim());"
+                       "});"
+                       "return {inner: window.innerWidth, scroll: w.scrollWidth,"
+                       " client: w.clientWidth, states: w.querySelectorAll("
+                       "'td[data-l=State]').length, out: out}")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert got["inner"] < 720, got
+    assert got["states"] == 5, got
+    assert got["scroll"] <= got["client"] + 1 and got["out"] == [], got
+    # Drawn from stored reads at any width: no session to a switch, no controller read.
+    assert tab["opened"] == [] and tab["ctl"].reads == 0
 
 
 # --------------------------------------------------------------------------- the templates card

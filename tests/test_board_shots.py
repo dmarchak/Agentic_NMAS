@@ -727,6 +727,44 @@ def test_sdn_apps(tmp_path, monkeypatch):
                widths=((1440, 1.0), (390, 2.0)))
 
 
+from tests.test_openflow_vendor import net, netmiko_fake  # noqa: E402,F401 (the switches' lab)
+from tests.test_sdn_switches_v2 import tab as switches_tab  # noqa: E402,F401 (its world)
+
+
+def test_sdn_switches(switches_tab):
+    """C2911: SDN › Switches beside board lab9-sdn A (docs/boards/lab9-sdn.html, copied into
+    NMAS_BOARDS_DIR; artboards A to I on one page) at 1440, 1280 and 390, on
+    tests/test_sdn_switches_v2.py's lab: the lab's NSOT export committed, the controller
+    listing one Arista, OVS's datapath 3 and one datapath no switch carries, a verified and a
+    rolled-back configuration recorded; and at 1440 and 390 with the rolled-back switch's row
+    opened, as the board draws one switch's detail."""
+    from tests import browser
+    from tests.test_openflow_vendor import DPIDS, LIST
+    from tests.test_sdn_switches_v2 import _record
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+    _record("arista-sw1", "verified", switches_tab["sha"], f"{DPIDS['arista-sw1']:016x}")
+    _record("procurve-sw", "rolled_back", switches_tab["sha"])
+
+    def open_row(b):
+        b.js("document.querySelector('details[data-keep=\"of-procurve-sw\"]').open = true; "
+             "return 1")
+
+    page = f"/v2/sdn/switches?list={LIST}"
+    drawn = A.app.test_client().get(page).get_data(as_text=True)
+    assert 'data-switch="procurve-sw"' in drawn and "rolled back" in drawn, \
+        "the shot's data draws the rolled-back switch, or the shot would show another state"
+    with browser.Served(A.app) as served:
+        _shoot("sdn-switches", "lab9-sdn.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+        _shoot("sdn-switches-open", "", lambda w: page, served,
+               widths=((1440, 1.0), (390, 2.0)), act=open_row)
+    # The tab is drawn from stored reads: shooting it opened no session to any switch.
+    assert switches_tab["opened"] == [] and switches_tab["ctl"].reads == 0
+
+
 def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.0)),
            settled="", act=None):
     """*act*: a function of the browser run once the page has loaded, before the shot (a
