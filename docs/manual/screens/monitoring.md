@@ -258,7 +258,8 @@ telemetry alert whose device went silent fires as **Alerting (NoData)** and is l
 any firing alert, its pack saying what was absent (see
 [When no data is the fault](alert-evidence#absence)). Open a card to
 read its pack: each section is collapsed, its summary naming it, how much it holds ("Log lines
-around the onset · 14 lines", "Neighbours · 1 down, 4 up"), its reference and state; open a
+around the onset · 14 lines", "Neighbours · 1 down, 4 up"), its reference and state (an alert
+firing on its data's absence says what was absent in its alert section's summary); open a
 section to read its pieces. **Show** narrows the cards to a rule, device or label, within the
 kind chosen. **Earlier** holds the packs of alerts that have cleared, the newest 50 drawn. A
 Needs attention row about an alert opens its card here. An open pack's **Explain** carries the

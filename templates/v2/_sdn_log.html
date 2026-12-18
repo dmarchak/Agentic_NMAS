@@ -4,8 +4,12 @@
     and start time; Download log gives the run's every line as text. Built by
     modules/sdn_ops_page.log_view, drawn by _sdn_responses.html and alone by
     routes/sdn_v2.log_region. -#}
+{#- C3390: a run picked is the person's view, kept by the live region's merge; the newest run
+    is what the region draws itself, so drawn for the newest it is the region's own part
+    (`data-live-part`), and the next redraw brings its new lines (picked back after an older
+    run, the log stayed as it was when picked). -#}
 {%- from "v2/_macros.html" import clock, clock_option -%}
-<div class="sdn-logbox" id="sdn-log" role="region" aria-label="The loop's log">
+<div class="sdn-logbox" id="sdn-log" role="region" aria-label="The loop's log"{% if lg.runs and lg.job == lg.runs[0].job %} data-live-part{% endif %}>
 {%- if lg.state == 'unreadable' %}
 <p class="notice notice-danger small" role="alert">The loop's log cannot be read: {{ lg.error }}.</p>
 {%- elif lg.state == 'unknown' %}

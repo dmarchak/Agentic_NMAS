@@ -17,6 +17,7 @@ the captured heartbeat ruler entry edited to the telemetry generator's own rule 
 title, labels, query and window), checked against that generator's output.
 """
 import copy
+import re
 from html import unescape
 
 import pytest
@@ -328,6 +329,28 @@ class TestTheHistory:
         assert piece["absence"] == "no heartbeat received for 750 s from r2"
         assert "The fault is the data's absence" in html
         assert explain.fault_shown(pack), "a past absence still shows the fault"
+
+    def test_the_alert_section_s_summary_names_the_absence_with_the_section_closed(
+            self, on_record):
+        """C2192: the pack's sections are drawn closed (the answer card first), and the alert
+        section's summary said only its count, so the fault sat inside it. Build evidence
+        pressed, the pack it keeps says the absence, and so does the summary drawn closed;
+        another section's summary says nothing of it."""
+        e = _past("NMAS heartbeat missing: r2")
+        r = on_record["client"].post(f"/v2/monitoring/alerts/history/{e['id']}/evidence",
+                                     headers={"HX-Request": "true"})
+        html = unescape(r.get_data(as_text=True))
+        assert r.status_code == 200, html
+        [pack] = EP.read()["rows"]
+        alert = next(s for s in pack["sections"] if s["name"] == "alert")
+        assert alert["pieces"][0]["absence"] == "no heartbeat received for 750 s from r2"
+        summaries = dict(re.findall(r'<details class="pack-section" data-ref="([^"]+)"[^>]*>\s*'
+                                    r"<summary>(.*?)</summary>", html, re.S))
+        said = re.sub(r"<[^>]+>", "", summaries[alert["ref"]])
+        assert ("the fault is the data's absence: no heartbeat received for 750 s from r2"
+                in said), said
+        others = [v for k, v in summaries.items() if k != alert["ref"]]
+        assert others and not any("absence" in v for v in others), others
 
     def test_a_telemetry_episodes_window_is_its_rules_own(self, on_record):
         """A backfilled row carries no rule uid and the telemetry rule no window label: the

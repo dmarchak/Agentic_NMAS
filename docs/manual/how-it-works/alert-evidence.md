@@ -41,7 +41,9 @@ label a rule carries never decides it.
 
 The pack's alert section keeps Grafana's own state words, "Alerting (NoData)", and says what
 was absent, over the rule's own window: "The fault is the data's absence: no heartbeat received
-for 750 s from <device>". Explain reads such an alert as firing, so a "no fault found" on it is
+for 750 s from <device>". The alert section's summary says it too, so it is read with the
+section closed: "· the fault is the data's absence: no heartbeat received for 750 s from
+<device>". Explain reads such an alert as firing, so a "no fault found" on it is
 kept needing a person (see [A needs a person set by Mercury](#needs-a-person)).
 
 Past alerts of this kind recorded before {{product}} read them this way are not built again by

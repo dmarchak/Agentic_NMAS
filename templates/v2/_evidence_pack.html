@@ -76,11 +76,14 @@
       *section_counts*), its reference, state and mark; it opens by a click, or by a citation
       chip in the answer above (nmas_v2.js, `jumpToCite`), which highlights the piece. The heading
       is the section's words alone, its title (UI_RULES: "a title is a summary of at most 70
-      characters", C3543); its count, reference, state and mark follow it in the summary. -#}
+      characters", C3543); its count, reference, state and mark follow it in the summary.
+      C2192: an alert firing on its data's absence says so in the alert section's summary, so
+      the fault is read with the section closed (it said only "1 alert"). -#}
   {%- for s in pack.sections %}
   {%- set n = (section_counts or {}).get(s.ref) %}
+  {%- set absent = (s.pieces or []) | selectattr('absence') | list if s.name == 'alert' else [] %}
   <details class="pack-section" data-ref="{{ s.ref }}" id="{{ pack.id }}-{{ s.ref }}" data-keep="sec-{{ pack.id }}-{{ s.ref }}">
-    <summary><h3><span class="pack-sec-words">{{ s.words }}</span></h3>{% if n %} <span class="pack-count" data-count="{{ s.ref }}">· {{ n }}</span>{% endif %} <span class="pack-ref">{{ s.ref }}</span> {{ badge(ST.get(s.state, s.state), SK.get(s.state, 'muted')) }}
+    <summary><h3><span class="pack-sec-words">{{ s.words }}</span></h3>{% if n %} <span class="pack-count" data-count="{{ s.ref }}">· {{ n }}</span>{% endif %}{% if absent %} <span class="pack-absent">· the fault is the data's absence: <strong>{{ absent[0].absence }}</strong></span>{% endif %} <span class="pack-ref">{{ s.ref }}</span> {{ badge(ST.get(s.state, s.state), SK.get(s.state, 'muted')) }}
       {%- if s.provenance == 'captured' %} <span class="pack-prov" data-provenance="captured" title="{{ s.provenance_words }}">captured at the time</span>
       {%- elif s.provenance %} {{ badge(PW.get(s.provenance, s.provenance), PK.get(s.provenance, 'muted'), title=s.provenance_words) }}{% endif %}</summary>
     {%- if s.provenance and s.provenance != 'captured' %}<p class="pack-source" data-provenance="{{ s.provenance }}">{{ s.provenance_words[:1]|upper }}{{ s.provenance_words[1:] }}{% if s.as_of_commit %} (the Intent check at <span class="mono">{{ s.as_of_commit }}</span>){% endif %}.</p>{% endif %}
