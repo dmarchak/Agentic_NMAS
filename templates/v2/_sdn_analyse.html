@@ -22,7 +22,11 @@
 {%- set x = an.result %}
 {%- set said = said or {} %}
 {%- set sev_kind = {'critical': 'danger', 'high': 'danger', 'medium': 'warn', 'low': 'muted', 'info': 'muted'} %}
-<section id="sdn-analyse" class="sdn-analyse" aria-label="Analyse this network" data-network="{{ an.network }}">
+{#- C4134: every press here answers by drawing this card in place inside the live SDN region, so
+    it is the region's own part (`data-live-part`): the region's next redraw, on the collection's
+    announcement, draws the card the server draws then (the new snapshot), never keeps the
+    pressed copy as the page's own (measured: tests/test_sdn_collect_live.py). -#}
+<section id="sdn-analyse" class="sdn-analyse" aria-label="Analyse this network" data-network="{{ an.network }}" data-live-part>
 <div class="sdn-an-bar">
   <form class="op-act" hx-post="{{ url_for('sdn_analyse_v2.ask') }}" hx-target="#sdn-analyse" hx-swap="outerHTML" hx-disabled-elt="find button">
     <input type="hidden" name="list" value="{{ an.network }}">
