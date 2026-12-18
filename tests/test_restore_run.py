@@ -420,6 +420,28 @@ class TestRefusedWithNothingSent:
         assert "Restore waits for them on a device without an archive" in out["error"]
         assert _writes(dev) == []
 
+    def test_a_no_change_window_at_the_run_s_clock(self, run, monkeypatch):
+        """C4469: the run judges the window again at its own clock, under its hold: one that
+        holds now refuses with nothing sent, though the preview passed outside it."""
+        import time
+        from modules import settings_schema
+        make, go = run
+        dev = make()
+        j = RI.plan("Lab", "r2")
+        assert next(g for g in j["gates"] if g["key"] == "window")["state"] == "pass", \
+            "floor: the preview had none"
+        t = time.gmtime(T0)
+        start = f"{t.tm_hour:02d}:{t.tm_min:02d}"
+        end = f"{(t.tm_hour + 1) % 24:02d}:{t.tm_min:02d}"
+        base = settings_schema.get_setting
+        monkeypatch.setattr("modules.settings_schema.get_setting", lambda key, default=None: (
+            [{"start": start, "end": end, "reason": "a freeze"}]
+            if key == "no_change_windows" else base(key, default)))
+        out = go(j["fingerprint"])
+        assert not out["ok"] and "No no-change window holds it: " in out["error"], out
+        assert "(a freeze) holds every change now" in out["error"]
+        assert _writes(dev) == []
+
     def test_a_failing_check_names_it(self, run, monkeypatch):
         make, go = run
         dev = make()

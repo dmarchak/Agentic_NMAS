@@ -87,6 +87,11 @@
     <span class="op-act"><button type="button" class="btn" data-op="restore-intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Read it again</button>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
     {%- endif %}
   </form>
+  {%- if p.offer and not c.can %}
+  {#- C4470 (board prerequisite-offer, A): the archive Restore lacks, offered under its refusal;
+      outside the form, as the plan it draws carries its own. Read it again once it has run. -#}
+  {%- set o = p.offer %}{% include "v2/_prerequisite_offer.html" %}
+  {%- endif %}
 </section>
 {%- elif c.state == 'restoring' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"

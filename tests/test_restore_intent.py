@@ -70,9 +70,9 @@ def _reads(lab, **over):  # noqa: F811
     return reads
 
 
-def _judge(lab, device=None, address=SERVER, address_why="", **over):  # noqa: F811
+def _judge(lab, device=None, address=SERVER, address_why="", now=None, **over):  # noqa: F811
     return RI.judge("Lab", "r2", dict(device or _device(lab)), _reads(lab, **over),
-                    address=address, address_why=address_why)
+                    address=address, address_why=address_why, now=now)
 
 
 def _gate(j, key):
@@ -102,7 +102,7 @@ class TestAtIntent:
         assert states == {"management": "pass", "mask": "pass", "path": "pass",
                           "accounts": "pass", "protected": "pass", "transfer": "pass",
                           "storage": "pass",
-                          "archive": "fail", "busy": "at_apply"}, \
+                          "archive": "fail", "window": "pass", "busy": "at_apply"}, \
             [(g["key"], g["detail"]) for g in j["gates"] if g["state"] == "fail"]
         # r2 has no archive: refused until the route and repair-route checks exist (the
         # independent review's H3, 2026-12-06).
@@ -649,6 +649,37 @@ class TestTheRefusals:
                             lambda l, h: "r2 is held by a deploy")
         g = _gate(_judge(lab), "busy")
         assert g["state"] == "fail" and "held by a deploy" in g["detail"]
+
+    def test_a_no_change_window_now_or_within_the_run_fails(self, lab, monkeypatch):  # noqa: F811,E501
+        """C4469: a configured no-change window (the installation's one source) holds the
+        replace; the run holds the device up to about 9 minutes, so a window beginning within
+        `RUN_SPAN_S` holds it too. None set, or one later, passes."""
+        import calendar
+        from modules import settings_schema
+        base = settings_schema.get_setting
+        win = {"start": "09:30", "end": "10:30", "reason": "a nightly backup"}
+
+        def windows(*set_):
+            monkeypatch.setattr("modules.settings_schema.get_setting",
+                                lambda key, default=None: list(set_) if key ==
+                                "no_change_windows" else base(key, default))
+
+        at = calendar.timegm((2026, 12, 19, 9, 45, 0, 0, 0, 0))
+        g = _gate(_judge(lab, now=at), "window")
+        assert g["state"] == "pass" and g["detail"] == "no no-change window is set", g
+        windows(win)
+        g = _gate(_judge(lab, now=at), "window")
+        assert g["state"] == "fail", g
+        assert "2026-12-19T09:30:00Z to 2026-12-19T10:30:00Z (a nightly backup)" in g["detail"]
+        assert "holds every change now" in g["detail"] and "about 10 minutes" in g["detail"]
+        g = _gate(_judge(lab, now=at - 21 * 60), "window")          # 09:24: begins at 09:30
+        assert g["state"] == "fail" and "begins within the run's 10 minutes" in g["detail"], g
+        j = _judge(lab, now=at - 21 * 60)
+        assert _gate(j, "window") in j["failing"]
+        g = _gate(_judge(lab, now=at - 26 * 60), "window")          # 09:19: ends 09:29
+        assert g["state"] == "pass" and "none of the 1 no-change window(s)" in g["detail"], g
+        g = _gate(_judge(lab, now=at + 46 * 60), "window")          # 10:31: past it
+        assert g["state"] == "pass", g
 
     def test_an_observe_device_fails(self, lab, monkeypatch):  # noqa: F811
         from modules import inventory

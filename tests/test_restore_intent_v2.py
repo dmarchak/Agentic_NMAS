@@ -32,11 +32,11 @@ def _departs(lab):  # noqa: F811
 @pytest.fixture
 def reads(lab, monkeypatch):  # noqa: F811
     """The preview's reads replaced by the real captures; *running* settable per test."""
-    state = {"running": _departs(lab)}
+    state = {"running": _departs(lab), "archive": ARCHIVE_ON}
     monkeypatch.setattr(RI, "_device", lambda list_name, host: _device(lab))
     monkeypatch.setattr(RI, "server", lambda: (SERVER, ""))
     monkeypatch.setattr(RI, "read_device", lambda device, address="": _reads(
-        lab, running=state["running"], archive=ARCHIVE_ON, brief=BRIEF_XE))
+        lab, running=state["running"], archive=state["archive"], brief=BRIEF_XE))
     return state
 
 
@@ -194,6 +194,40 @@ class TestTheCard:
         card = _preview(lab)
         assert 'name="fingerprint"' not in card
         assert re.search(r"Not available: Its own timer \(r2 has no archive", card), card
+
+
+    def test_no_archive_offers_configure_it_and_pressing_it_draws_the_plan(self, lab,  # noqa: F811
+                                                                          reads, monkeypatch):
+        """C4470: a device read as keeping no archive is offered one under the refusal, by
+        the one prerequisite table, outside the confirm's form; pressing Configure it… draws
+        THE plan's card in its place with one allowlisted read, committing nothing."""
+        from html import unescape
+        from tests.test_prerequisites import _answering, _head
+        from tests.test_restore_intent import ARCHIVE_OFF, FS_XE
+        card = _preview(lab)
+        assert 'data-prereq-state="offer"' not in card, "floor: an archive offers nothing"
+        reads["archive"] = ARCHIVE_OFF
+        card = _preview(lab)
+        assert re.search(r"Not available: Its own timer \(r2 has no archive", card), card
+        assert 'data-prereq-state="offer"' in card and "r2 has no configuration archive." in card
+        assert card.index("</form>") < card.index('id="prereq-archive-r2"'), \
+            "outside the confirm's form: the plan it draws carries its own"
+        press = re.search(r'hx-get="([^"]*/prerequisite/archive[^"]*)"[^>]*>'
+                          r'<span class="op-idle">Configure it…', card)
+        assert press, card
+        asked, before = [], _head(lab["repo"])
+        _answering(monkeypatch, FS_XE, asked)
+        html = unescape(lab["client"].get(unescape(press.group(1)),
+                                          headers={"HX-Request": "true"}).get_data(as_text=True))
+        assert asked == ["show file systems"], "one allowlisted read, nothing else sent"
+        assert 'data-prereq-state="card"' in html and 'id="plan-card-prereq-archive-r2"' in html
+        assert _head(lab["repo"]) == before, "nothing committed until Approve"
+
+    def test_an_archive_answer_not_read_offers_nothing(self, lab, reads):  # noqa: F811
+        reads["archive"] = "% Invalid input detected at '^' marker."
+        card = _preview(lab)
+        assert re.search(r"Not available: Its own timer \(`show archive` on r2", card), card
+        assert 'data-prereq-state="offer"' not in card
 
 
 class TestTheConfirm:

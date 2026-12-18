@@ -786,12 +786,43 @@ def _protected_gate(list_name: str, host: str, running: str, text: str, platform
         f"({pset.get('source')})"))
 
 
+#: How far ahead the no-change window check looks: the run holds the device up to about 9
+#: minutes where the device's own timer runs (its timer of `TIMER_MINUTES`, the settle bound
+#: and the watch; slice 3's review), so a run started now must also end before a window.
+RUN_SPAN_S = 10 * 60
+
+
+def _window_gate(host: str, now=None) -> dict:
+    """No configured no-change window (`change_windows`, the installation's one source; none
+    by default) covers now or the run's next `RUN_SPAN_S`: a window holds every change, and a
+    replace the size of a device's whole configuration is never begun into one (C4469)."""
+    from modules import change_windows
+
+    now = time.time() if now is None else float(now)
+    set_ = change_windows.windows()
+    if not set_:
+        return _gate("window", "No no-change window holds it", "pass",
+                     "no no-change window is set")
+    for t in range(int(now), int(now) + RUN_SPAN_S + 1, 60):
+        w = change_windows.holding(t, given=set_)
+        if w:
+            when = "holds every change now" if t == int(now) else (
+                f"begins within the run's {RUN_SPAN_S // 60} minutes")
+            return _gate("window", "No no-change window holds it", "fail", (
+                f"{change_windows.words(w, t)} {when}, and the run holds {host} up to about "
+                f"{RUN_SPAN_S // 60} minutes: preview it again after the window"))
+    return _gate("window", "No no-change window holds it", "pass", (
+        f"none of the {len(set_)} no-change window(s) set covers now or the run's next "
+        f"{RUN_SPAN_S // 60} minutes"))
+
+
 def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool = False,
-          address: str = "", address_why: str = "") -> dict:
+          address: str = "", address_why: str = "", now=None) -> dict:
     """The preview from *reads*: the file, the difference, the gates, the steps and the
     fingerprint; or a refusal (``{"ok": False, "error"}``) when there is no file to judge.
     *holding*: the apply judging under its own hold. *address*: Mercury's responder address
-    (`server`), or "" with *address_why*. Writes nothing."""
+    (`server`), or "" with *address_why*. *now*: the clock the no-change window is judged at
+    (the clock when None). Writes nothing."""
     from modules import redact
     from modules.inventory import management
     from modules.nsot import device_ops, intent_edit
@@ -847,6 +878,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
                                 addresses(running, reads.get("brief") or "")))
     gates.append(_storage_gate(host, reads, len(text.encode("utf-8")), running))
     gates.append(_archive_gate(host, reads))
+    gates.append(_window_gate(host, now))
     busy = "" if holding else device_ops.busy_text(list_name, host)
     gates.append(_gate("busy", "No other operation holds it", "fail" if busy else "at_apply",
                        busy or "checked again when the restore takes the device"))
@@ -863,8 +895,15 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
             f"what {host} runs could not be compared with its intent "
             f"({difference.get('why') or 'no reason given'}), so what the replace changes is "
             "not known")))
+    # C4470: a device read as keeping no archive is offered one (Configure it…, Cancel) under
+    # the refusal, by the one prerequisite table; an answer not read offers nothing.
+    offer = {}
+    if archive_state(reads.get("archive")) == "off":
+        from modules.nsot import prerequisites
+        offer = prerequisites.drawn(list_name, host, "archive")
     return {"ok": True, "host": host, "list": list_name, "platform": platform,
             "gates": gates, "failing": [g for g in gates if g["state"] == "fail"],
+            "offer": offer,
             "at_intent": difference["state"] == "match", "difference": difference,
             "file": redact.redact_text(printed(text)), "file_name": f"{fs}{intent_file}",
             "timed": timed,
@@ -1538,7 +1577,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                 return _refused(host, f"{host} could not be read again: "
                                       f"{type(exc).__name__}: {exc}")
             j = judge(list_name, host, device, reads, holding=True, address=address,
-                      address_why=address_why)
+                      address_why=address_why, now=(clock or time.time)())
             if not j.get("ok"):
                 return j
             if j["fingerprint"] != confirmed:
