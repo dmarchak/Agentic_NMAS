@@ -207,10 +207,10 @@ def ai_feature(key) -> str:
 def model_words(model) -> str:
     """An AI model as people name it, "Claude Haiku 5.5" (`profiles.MODELS`' ``words``, the
     names the estimates and Settings › AI already draw; C2914's shots), never its id as the
-    text; a model Mercury has no profile for is said as it is."""
+    text; a model Mercury has no profile for is said as it is (`profiles.words_of`)."""
     from modules.ai import profiles
 
-    return (profiles.MODELS.get(str(model or "")) or {}).get("words") or str(model or "")
+    return profiles.words_of(model)
 
 
 @bp.app_template_filter("usd")

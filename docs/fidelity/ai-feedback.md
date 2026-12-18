@@ -15,7 +15,8 @@ one) and reached by tests/v2_context.py's `_ai_feedback`.
 Templates compared: templates/v2/_ai_feedback.html, templates/v2/_ai_feedback_review.html, templates/v2/_ai_feedback_row.html, templates/v2/_ai_feedback_detail.html
 Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes through `capital` (`words.capital`), never Jinja's `capitalize`, which lowered every letter after the first (a person's reason, a network's or product's name). No region moves; every verdict is unchanged. Templates sha256 before:
 `2f77d7867500d25ba7a46548d0eb27b8caace2c29a346a1135e3baf00e97fa93`.
-Templates sha256: `5e271f7829eafbbcab208e5638016e3bc172477fc3d4f837e48c96a5b30f96ab`
+Compared again 2026-12-18 (C4562, "Human-facing means human-readable"): words only: the detail's The call names the model as people name it ("Claude Sonnet 5.5", the `model_words` filter), its id on hover, where it drew the id in mono; the drafted case is marked `data-verbatim` (its JSON quoted as written, the id inside it kept). No control or region moves; no region's verdict moved. Compared by the template's diff.
+Templates sha256: `a61641b075c531256ebe684cea9c94062b9eabf69e8f791b31e40ede79536ef7`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_ai_feedback.html`, `_ai_feedback_row.html` and

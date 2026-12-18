@@ -548,8 +548,9 @@ def test_history_names_the_change_and_its_devices(world):
     world.answer = DESCRIBE
     _change(world)
     (e,) = HS.ai_calls({"device": "s1", "limit": 50})["events"]
+    # Premise corrected (C4562): History names the model as people do, not its id.
     assert e["what"].startswith("AI call, intent_patch on an intent change on s1: "
-                                "previewed in the intent editor (claude-sonnet-5-5, $")
+                                "previewed in the intent editor (Claude Sonnet 5.5, $")
     assert HS.ai_calls({"device": "r2", "limit": 50})["events"] == []
 
 

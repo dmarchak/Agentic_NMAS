@@ -155,7 +155,8 @@ def words(name):
     got = intent_words.change(ref.name, sentence, actor=actor, trigger=triggers.person(actor),
                               devices=[host], picks=picks, answer=answer)
     pin = profiles.TASKS.get(intent_words.FEATURE) or {}
-    model = f"{profiles.profile(pin['model'])['words']}, {pin['model']}" if pin else ""
+    # C4562: the model's id; the row says it by name (`model_words`), the id on hover.
+    model = pin.get("model", "")
     # What the row draws, and only that (every carried field is drawn): the answer in words,
     # how the names were read, Mercury's question or the unknown name with the device's
     # interfaces, and each preview as the editor's check partial reads it (the patch and its

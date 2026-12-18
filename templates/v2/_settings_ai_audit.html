@@ -13,7 +13,7 @@
 {%- macro usd(v, places=2) -%}{% if v is none %}unknown{% else %}{{ v | usd(places == 4) }}{% endif %}{%- endmacro -%}
 <div class="ai-audit" id="bg-{{ o.feature }}" data-audit="read-only">
   <h4 class="ai-ts-sub">What Automatic would start on {{ o.network }}, and why</h4>
-  <p class="small muted">For audit: this list turns nothing on. Trigger: {{ o.trigger_words }}; {{ est.calls_per_finding }} calls an investigation, the task <span class="mono">{{ est.task }}</span> on <span class="mono">{{ est.model }}</span>.</p>
+  <p class="small muted">For audit: this list turns nothing on. Trigger: {{ o.trigger_words }}; {{ est.calls_per_finding }} calls an investigation, the task <span class="mono">{{ est.task }}</span> on <span title="{{ est.model }}">{{ est.model | model_words }}</span>.</p>
   {%- if form_refused %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not turned on:</strong> {{ form_refused }}</div></div>
   {%- endif %}

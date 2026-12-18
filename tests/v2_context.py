@@ -463,6 +463,27 @@ def given(name: str, value, injected: dict) -> bool:
         return False
 
 
+def _unquoted(body: str) -> str:
+    """*body*'s text a person reads in Mercury's own words: the UTC scan's parser
+    (tests/utc_drawn.py `_Seen`) with what it leaves out (scripts, styles, an svg's hover, and
+    an element that declares `data-verbatim`, quoting a source's own text), entities read."""
+    from tests.utc_drawn import _Seen
+
+    class _Words(_Seen):
+        def __init__(self):
+            super().__init__()
+            self.parts = []
+
+        def handle_data(self, data):
+            if not self._left():
+                self.parts.append(data)
+
+    parser = _Words()
+    parser.feed(body)
+    parser.close()
+    return " ".join(parser.parts)
+
+
 class _Recorder:
     """The renders of one request at a time, through Flask's `template_rendered` signal."""
 
@@ -481,6 +502,15 @@ class _Recorder:
         # (tests/test_settings_words_name_no_codes.py's CODE), by the route and templates that
         # drew them (tests/test_codes_drawn.py).
         self.codes = {}
+        # C4562: each HTML response's AI model ids (`profiles.MODELS`' keys, "claude-haiku-5-5")
+        # in the text a person reads, where people name the model ("Claude Haiku 5.5"); the id
+        # belongs on hover (tests/test_models_drawn.py). And how many responses named a model
+        # by its words at all, the scan's floor.
+        from modules.ai import profiles
+        self.model_ids = re.compile(r"(?<![\w-])(" + "|".join(
+            re.escape(m) for m in sorted(profiles.MODELS, key=len, reverse=True)) + r")(?![\w-])")
+        self.model_words = [p["words"] for p in profiles.MODELS.values()]
+        self.models, self.named = {}, 0
         # Settings › Installation and About quote the running commit's subject, a record's own
         # words that change with every commit (and often name its rows): left out of the scan.
         import subprocess
@@ -528,6 +558,17 @@ class _Recorder:
                  for m in CODE.finditer(text)}
         if codes:
             self.codes.setdefault(self._key(out), set()).update(codes)
+        # A quoted source's own text (`data-verbatim`: a drafted case, a log) keeps its ids
+        # as written, as the UTC scan leaves it (tests/utc_drawn.py).
+        said = _unquoted(body)
+        for quoted in [self.subject] + self.quoted:
+            if quoted:
+                said = said.replace(quoted, " ")
+        ids = {" ".join(said[max(0, m.start() - 50):m.end() + 15].split())
+               for m in self.model_ids.finditer(said)}
+        if ids:
+            self.models.setdefault(self._key(out), set()).update(ids)
+        self.named += 1 if any(w in text for w in self.model_words) else 0
 
     def __call__(self, sender, template, context, **_extra):
         from flask import request
@@ -773,7 +814,7 @@ def _measure_here() -> dict:
             "providers": len(PROVIDERS), "upstream": upstream, "drew": drew,
             "addresses": recorder.addresses, "bodies": recorder.bodies,
             "records": recorder.records, "utc": recorder.utc, "clocked": recorder.clocked,
-            "codes": recorder.codes}
+            "codes": recorder.codes, "models": recorder.models, "named": recorder.named}
 
 
 def _golden_sha(lab) -> str:

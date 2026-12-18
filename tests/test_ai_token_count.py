@@ -198,11 +198,13 @@ def test_a_fallback_over_the_bound_says_it_was_estimated_and_why(world, monkeypa
     got = _ask(world, parts={"word": "w", "pack": "x" * int(window * 2)}, count=count)
     assert got["error"] == "prompt_too_long" and world.sent == []
     est = _row()["prompt_tokens"]
+    # Premise corrected (C4562): the basis names the model as people do; the context-window
+    # clause keeps the id, the gateway's own words (the irreversible tier, left as it is).
     assert got["detail"] == (
         f"this prompt is {est:,} tokens (by the fallback estimate, {gateway.CHARS_PER_TOKEN} "
         "characters a token (the provider's count failed (overloaded: HTTP 529: busy); the "
         f"fallback over-estimate is used)); with the task's typical answer of {TYPICAL} tokens "
-        "(not measured yet: no connection_check call on claude-haiku-5-5 in the last 30 days; "
+        "(not measured yet: no connection_check call on Claude Haiku 5.5 in the last 30 days; "
         f"the pin's max_tokens ({TYPICAL}) stands in) it is over claude-haiku-5-5's context "
         f"window of {window:,} tokens ({profiles.LIMITS_SOURCE}): the prompt may be at most "
         f"{window - TYPICAL:,}; nothing was sent")

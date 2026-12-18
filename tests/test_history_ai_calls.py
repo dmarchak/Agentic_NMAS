@@ -56,8 +56,9 @@ def test_the_row_says_the_feature_its_subject_and_what_became_of_it(world):  # n
     _call(world)
     ctx = {"device": "", "limit": 50}
     (e,) = HS.ai_calls(ctx)["events"]
+    # Premise corrected (C4562): the model as people name it, not its id.
     assert e["what"].startswith(f"AI call, explain on the alert {world.pack['rule']}: shown: "
-                                "answer (claude-sonnet-5-5, $")
+                                "answer (Claude Sonnet 5.5, $")
     record = dict(e["record"])
     assert record["About"] == f"the alert {world.pack['rule']}"
     assert record["Tokens"] == "4000 in, 300 out, cache 0 written, 0 read"
@@ -88,8 +89,9 @@ def test_a_join_is_drawn_as_a_join_of_its_call_and_the_call_names_who_joined(wor
     by_kind = {e["record"][0][1] != got["call_id"]: e
                for e in HS.ai_calls({"device": "", "limit": 50})["events"]}
     join, call = by_kind[True], by_kind[False]
+    # Premise corrected (C4562): the model as people name it, not its id.
     assert join["what"] == (f"AI call, explain on the alert {world.pack['rule']}: joined call "
-                            f"{got['call_id']}, nothing sent (claude-sonnet-5-5, $0.00)")
+                            f"{got['call_id']}, nothing sent (Claude Sonnet 5.5, $0.00)")
     assert join["outcome"] == "ok" and join["call"] == got["call_id"]
     assert dict(join["record"])["Joined call"] == got["call_id"]
     (row,) = [r for r in calls.read()["rows"] if r.get("verdict") == "joined"]

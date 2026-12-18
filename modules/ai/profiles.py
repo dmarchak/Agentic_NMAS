@@ -130,6 +130,13 @@ TASKS = load_pins()
 DEFAULT_MODEL = "claude-haiku-5-5"
 
 
+def words_of(model) -> str:
+    """*model* as people name it, "Claude Haiku 5.5" (its profile's ``words``), for a person's
+    screen or record; the id itself where Mercury has no profile for it (C4562: an id drawn as
+    the text where the name is known)."""
+    return (MODELS.get(str(model or "")) or {}).get("words") or str(model or "")
+
+
 def profile(model: str) -> dict:
     """The profile of *model*, or KeyError naming the models Mercury knows."""
     try:

@@ -450,13 +450,13 @@ def _measured_cost(task: str, pin: dict, today: str) -> dict:
     if sent:
         usd = sum(float(r.get("cost_usd") or 0) for r in sent) / len(sent)
         return {"usd_per_call": usd, "calls": len(sent), "measured": True,
-                "basis": (f"the mean of {len(sent)} sent {task} call(s) on {pin['model']} in "
+                "basis": (f"the mean of {len(sent)} sent {task} call(s) on {profiles.words_of(pin['model'])} in "
                           f"the last {COST_WINDOW_DAYS} days")}
     stand_in = profiles.unmeasured_cost(task)
     unread = (f" (the record could not be read: {got['error']})"
               if got.get("state") == "unreadable" else "")
     return {"usd_per_call": stand_in, "calls": 0, "measured": False,
-            "basis": (f"not measured yet: no {task} call on {pin['model']} in the last "
+            "basis": (f"not measured yet: no {task} call on {profiles.words_of(pin['model'])} in the last "
                       f"{COST_WINDOW_DAYS} days{unread}; its pin's {pin['max_prompt_tokens']:,} "
                       f"prompt tokens and {pin['max_tokens']:,} answer tokens stand in for "
                       "the estimate (they bound nothing: the spending limits govern a call)")}
@@ -482,11 +482,11 @@ def typical_output(task: str, now=None) -> dict:
             median = outs[mid] if len(outs) % 2 else (outs[mid - 1] + outs[mid]) // 2
             return {"tokens": max(1, int(median)), "measured": True, "calls": len(outs),
                     "basis": (f"the median output of {len(outs)} sent {task} call(s) on "
-                              f"{pin['model']} in the last {COST_WINDOW_DAYS} days")}
+                              f"{profiles.words_of(pin['model'])} in the last {COST_WINDOW_DAYS} days")}
         unread = (f" (the record could not be read: {got['error']})"
                   if got.get("state") == "unreadable" else "")
         return {"tokens": int(pin["max_tokens"]), "measured": False, "calls": 0,
-                "basis": (f"not measured yet: no {task} call on {pin['model']} in the last "
+                "basis": (f"not measured yet: no {task} call on {profiles.words_of(pin['model'])} in the last "
                           f"{COST_WINDOW_DAYS} days{unread}; the pin's max_tokens "
                           f"({int(pin['max_tokens']):,}) stands in")}
 
@@ -538,7 +538,7 @@ def output_bound(task: str, now=None) -> dict:
                     "calls": len(outs), "largest": top,
                     "basis": (f"{OUTPUT_BOUND_FACTOR}x the largest output ({top:,} tokens, "
                               f"thinking included) of {len(outs)} sent {task} call(s) on "
-                              f"{pin['model']} in the last {COST_WINDOW_DAYS} days")}
+                              f"{profiles.words_of(pin['model'])} in the last {COST_WINDOW_DAYS} days")}
         unread = (f" (the record could not be read: {got['error']})"
                   if got.get("state") == "unreadable" else "")
         return {"tokens": int(pin["max_tokens"]), "measured": False, "calls": 0, "largest": 0,

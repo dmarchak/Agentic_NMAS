@@ -1433,7 +1433,7 @@ def ai_calls(ctx):
     then what became of the answer, its own use row). Opened, the row fetches the prompt as
     sent and the answer as received (`/v2/history/ai-call/<id>`). A device's tab shows the
     calls whose subject names the device; the installation's own calls are no device's."""
-    from modules.ai import calls
+    from modules.ai import calls, profiles
     from modules.ai.triggers import JOB_PREFIX
     # One kept read (`calls.kept_all`), its calls and their use rows both: the whole record
     # read twice (`read` and `uses`) was this page's 13 s on the host (2026-10-29).
@@ -1484,7 +1484,7 @@ def ai_calls(ctx):
             head += f"joined call {r.get('joined', '?')}, nothing sent"
         else:
             head += (last or "answered") if verdict == "ok" else verdict.replace("_", " ")
-        return head + f" ({r.get('model', '?')}, {_money.usd(float(r.get('cost_usd') or 0), exact=True)})"
+        return head + f" ({profiles.words_of(r.get('model') or '?')}, {_money.usd(float(r.get('cost_usd') or 0), exact=True)})"
 
     def outcome(r):
         # The gateway's verdict; an answer it passed that its feature then refused showed the
@@ -1516,7 +1516,7 @@ def ai_calls(ctx):
                    record=[("Call", r.get("id")), ("Job", job), ("Joined call", r.get("joined")),
                            ("About", subject_words(r.get("subject"))),
                            ("Prompt", r.get("prompt")), ("Schema", r.get("schema")),
-                           ("Model", r.get("model")), ("Batch", batched(r)),
+                           ("Model", profiles.words_of(r.get("model"))), ("Batch", batched(r)),
                            ("Tokens", tokens(r)),
                            ("Cost", f"{_money.usd(float(r.get('cost_usd') or 0), exact=True)}"),
                            ("Verdict", r.get("verdict")),
