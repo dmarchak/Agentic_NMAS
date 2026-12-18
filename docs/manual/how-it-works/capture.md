@@ -65,7 +65,9 @@ as the preview showed it, and its list. The apply reads the device again, so it 
 the card says at once that it is reading the device again and will record it only if it is the
 one you confirmed, its stepper on the record step, and the result replaces it when the job
 ends. Leave the page meanwhile and **In progress** lists it, running and then finished until
-you open it; the device's page reopens the card on its result. A structure that
+you open it; the device's page reopens the card on its result, in the page itself, and asking
+Save running config again there draws the new card in its place, so the page holds one card
+and its confirm answers in it. A structure that
 shrank without committed intent explaining it needs your reason: the card names that check
 and asks for the reason beside its confirm, which carries it. A reason that is not the shape
 of one (a few words, not a copy of the change) is refused before anything is read; with none,

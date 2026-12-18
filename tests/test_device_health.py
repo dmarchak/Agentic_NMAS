@@ -338,6 +338,33 @@ class TestTheOperationOverThePage:
         assert b.js("return document.activeElement === "
                     "document.querySelector('#actions-menu button[aria-haspopup=\"menu\"]')")
 
+    def test_a_card_already_in_the_tab_is_replaced_there_never_doubled_in_the_layer(
+            self, served):
+        """C4567: a card the page drew in the tab's place (a reopened run, C537, or the page
+        asked with its ``op``) is the page's one operation card. Asked again from More, the
+        new card replaces it there; opened in the layer instead, the page held two
+        `#device-op`, and a press's ``hx-target="#device-op"`` answered into the hidden one
+        behind the layer (measured on Capture: Record's result drawn behind the preview, which
+        stayed on top as if nothing had been recorded)."""
+        b = served["b"]
+        b.go(served["srv"].url("/v2/device/r3?op=declare_drill"))
+        b.wait_for("return !!document.querySelector('#tab-body #device-op') && "
+                   f"window.NMAS && {SETTLED}", 15)
+        b.click('#actions-menu button[aria-haspopup="menu"]')
+        b.wait_for("var m = document.querySelector('#actions-menu .menu');"
+                   "return m && getComputedStyle(m).display !== 'none'", 5)
+        b.js("window.__asked = 0; document.addEventListener('htmx:afterSettle', function () "
+             "{ window.__asked++; }); return 1")
+        b.click('#actions-menu .menu-item[data-op="fault-drill"]')
+        b.wait_for(f"return window.__asked > 0 && {SETTLED}", 10)
+        cards = b.js("return [...document.querySelectorAll('[id=device-op]')].map(function (c)"
+                     " { return c.closest('#op-layer') ? 'layer' : 'tab'; })")
+        assert cards == ["tab"], cards
+        assert "Declare a fault drill on r3" in b.js(
+            "return document.querySelector('#tab-body #op-title').textContent")
+        assert b.js(LAYER)["open"] is False, "the layer opened over the tab's card"
+        assert served["asked"] == [], "opening the card again sends nothing"
+
     def test_a_live_redraw_behind_it_leaves_the_card_open(self, served):
         b = served["b"]
         self._open_card(b)

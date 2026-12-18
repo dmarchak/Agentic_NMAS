@@ -3183,6 +3183,12 @@
     var d = e.detail || {}, layer = opLayer();
     if (!layer || !d.target || d.target.id !== 'tab-body' || !d.shouldSwap || isLiveUpdate(d)) return;
     if (OP_CARD.test(d.serverResponse || '')) {
+      // C4567: a card the page drew in the tab's place (a reopened run, C537, or the page
+      // asked with its `op`) is the page's one operation card, and a new one replaces it there.
+      // Drawn in the layer too, the page held two `#device-op`, and a press's
+      // `hx-target="#device-op"` answered into the hidden one behind the layer (Capture's
+      // Record: the result drawn behind, the preview left on top as if nothing was recorded).
+      if (layer.hidden && d.target.querySelector('#device-op')) return;
       d.target = layer.firstElementChild;
       if (layer.hidden) openOpLayer(layer, askedBy(d, e));
     } else if (!layer.hidden) {
