@@ -38,6 +38,10 @@
 - **CI's history read for the flake rows (in the second end commit):** C3020's browser3
   out-of-memory has not recurred since #2534. C2229's port test has not failed since its
   second fix. No new flake appeared in #2636 to #2760.
+- **Registered last, C4568 (C):** 62 agent worktrees from earlier sessions are still
+  registered (under `<home>/nmas-worktrees` and `<home>/nmas-wt`). 51 hold uncommitted
+  changes and 6 have a HEAD not on main. Nothing was removed: which of them hold work not
+  yet landed is unread. The Count is now 1737 (C 1333).
 - **In the session-end commit:**
   - The Count: 1736 open (A 5, B 274, UNKNOWN 125, C 1332).
   - C2743 closed by measurement.
