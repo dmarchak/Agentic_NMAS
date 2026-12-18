@@ -296,6 +296,30 @@ def change_lines(dev: dict, since: float = None, *, now: float = None) -> dict:
     return view
 
 
+def ask_lines(loki, query: str, since: float, until: float, limit: int,
+              direction: str = "backward") -> dict:
+    """The lines LogQL *query* matches from *since* to *until* (epoch seconds), oldest first,
+    masked: ``{"error", "lines": [{"line", "at", "epoch"}], "cut"}``, *cut* when Loki returned
+    a full page of *limit*. The one read of a line query that errdisable's port problem and
+    known noise share (C534). Never raises: unaskable or unreadable is its error, never "no
+    lines"."""
+    from modules.redact import redact_text
+
+    out = {"error": "", "lines": [], "cut": False}
+    r = loki._get("loki/api/v1/query_range", query=query, limit=limit,  # noqa: SLF001
+                  start=int(since * 1e9), end=int(until * 1e9), direction=direction)
+    if not r.get("ok"):
+        return dict(out, error=f"Loki could not be asked: {r.get('error')}")
+    try:
+        streams = (r["response"].json().get("data") or {}).get("result") or []
+    except (ValueError, AttributeError) as exc:
+        return dict(out, error=f"Loki's answer could not be read: {exc}")
+    rows = [{"line": redact_text(line), "epoch": int(ns) / 1e9, "at": _iso(int(ns))}
+            for s in streams for ns, line in s.get("values") or []]
+    rows.sort(key=lambda x: x["epoch"])
+    return dict(out, lines=rows, cut=len(rows) >= limit)
+
+
 def lines_held(dev: dict, start: float, end: float) -> dict:
     """How many lines of the device Loki holds from *start* to *end* (epoch seconds):
     ``{"configured", "error", "count"}``, *count* None when it could not be asked. It is what

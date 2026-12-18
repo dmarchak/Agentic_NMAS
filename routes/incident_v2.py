@@ -109,3 +109,50 @@ def _settled_words(network: str, found: dict) -> str:
         # approvable (the review of round 1), so the words claim only that it is there.
         return "The AI's plan is below"
     return S._first_sentence(newest.get("words") or "", S.FINDING_CHARS)
+
+
+@bp.route("/<incident_id>/known-noise", methods=["POST"])
+def known_noise(incident_id):
+    """Known noise… (C534; the operator's decision of 2026-10-06 and its board): a verified
+    person classifies one message the lines that fired this incident's alerts named, on the
+    device's platform, with a reason (`known_noise.record`): an acknowledgement of its own kind,
+    drawn in History and withdrawn there. Only a message this incident offers may be sent (its
+    platform and mnemonic; the interfaces are the incident's own, never the form's). From the
+    next read of the alerts, a firing whose lines are all classified opens no incident and is
+    said under What was checked. Sends nothing to a device."""
+    from flask import request
+
+    from modules import identity, incident_page
+    from modules import known_noise as KN
+
+    ref = _page_ref()
+    form = request.form
+    platform, mnemonic = (form.get("platform") or "").strip(), (form.get("mnemonic") or "").strip()
+    why = form.get("why") or ""
+    found = incident_page.resolve(ref.name, incident_id)
+    inc = found.get("incident") or {}
+    offer = next((o for o in (incident_page._noise_offers(ref.name, inc)["offers"]  # noqa: SLF001
+                              if found.get("found") == "page" else [])
+                  if o["platform"] == platform and o["mnemonic"] == mnemonic), None)
+    actor = identity.request_actor()
+    ident = identity.verified_identity()
+    code, ctx = 200, {}
+    try:
+        if offer is None:
+            raise KN.Refused(f"incident {incident_id} on {ref.name} offers no message "
+                             f"{mnemonic or '(none sent)'} on {platform or '(none sent)'}: "
+                             "only a message the lines that fired it named can be classified")
+        if ident is None or ident.kind != "person":
+            raise KN.Refused("a classification is a verified person's record: sign in as a "
+                             "person to make it")
+        ctx["recorded"] = KN.record(ref.name, (offer["devices"] or [inc.get("device") or ""])[0],
+                                    platform, mnemonic, offer["interfaces"], why=why, by=actor,
+                                    verified=identity.actor_verification(actor))
+    except KN.Refused as exc:
+        # Said in the box it was sent from, opened again with the reason kept; a message the
+        # incident does not offer has no box, so it is said above them.
+        code, ctx = 409, {"refused": str(exc), "why": why,
+                          "tried": f"{platform}:{mnemonic}" if offer else ""}
+    p = {"id": incident_id, "network": ref.name, "resolved": False,
+         "noise": incident_page._noise_offers(ref.name, inc)}  # noqa: SLF001
+    return _strict(render_template("v2/_inc_noise.html", p=p, **ctx), code)

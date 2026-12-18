@@ -102,6 +102,8 @@ NOT_AN_OPERATION = {
     # C4470 (board prerequisite-offer): the offer's, its plan's and its refusal's Cancel.
     ("_prerequisite_offer.html", "Cancel"): "closes the offer to configure what a refused "
                                             "command needs: nothing is written or sent",
+    # C534 (known noise): the classification's modal.
+    ("_inc_noise.html", "Cancel"): "closes the classification's reason: nothing is recorded",
     ("_read_account_op.html", "Cancel"): "closes Add's or the rollout's card: nothing was "
                                          "written or sent",
     ("_read_account_op.html", "Back"): "draws Add's ticks again; the preview wrote nothing",

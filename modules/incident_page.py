@@ -1694,6 +1694,22 @@ def _timed(network: str, incident_id: str, attention: dict = None) -> dict:
                  ", ".join(f"{n} {s:.2f}" for n, s in waits) or "none")
 
 
+def _noise_offers(network: str, inc: dict) -> dict:
+    """``{"offers", "error"}``: the incident's Known noise… offers (`known_noise.offers`), or
+    why they cannot be drawn (the acknowledgement record unreadable: never drawn as none
+    classified)."""
+    from modules import known_noise
+
+    if not any(isinstance(t, dict) and t.get("line_messages")
+               for t in (inc or {}).get("triggers") or []):
+        return {"offers": [], "error": ""}
+    got = known_noise.in_force(network)
+    if got["state"] != "ok":
+        return {"offers": [], "error": f"whether its messages are classified cannot be read "
+                                       f"({got['error']})"}
+    return {"offers": known_noise.offers(network, inc, got["records"]), "error": ""}
+
+
 def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     """What the incident's page draws (`templates/v2/incident.html`), for one id of *network*.
     ``{"kind", "id", "network", ...}``: *kind* is ``page`` (drawn in full), ``folded`` (its
@@ -1852,6 +1868,9 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
         related=[{"incident": r.get("incident") or "", "device": r.get("device") or "",
                   "why": r.get("why") or ""} for r in inc.get("related") or []
                  if HI.match(str(r.get("incident") or ""))][:MEMBERS_SHOWN],
+        # Known noise… (C534): the messages of the lines that fired its alerts, each offered
+        # to a person to classify as not a fault on its platform.
+        noise=_noise_offers(network, inc),
         wrong={"cause": cause,
                "change": (f"What changed on {device}: {changed}."
                           if changed and changed not in told else ""),

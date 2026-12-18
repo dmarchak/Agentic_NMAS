@@ -1,0 +1,44 @@
+{%- from "v2/_macros.html" import icon, how, clock -%}
+{%- from "v2/_modal.html" import modal -%}
+{#- Known noise… (C534; the operator's decision of 2026-10-06, its board "C534, Needs attention:
+    known noise" approved that day; the operator's word of 2026-12-18 to stop the incidents and
+    mails a known message raised). Drawn in an incident's What's wrong, by templates/v2/incident.html,
+    and again by routes/incident_v2.known_noise with its answer in place: recorded, or the
+    refusal (naming what it compared) with the reason typed kept and the modal open again.
+    Each message the lines that fired the incident's alerts named is one line: its mnemonic,
+    the platform the device names, the interfaces and how many lines, and whether a person has
+    classified it. Known noise… opens its reason in a modal anchored to it (`_modal.html`, the
+    operator's rule of 2026-11-12); Record sends the platform and mnemonic only, the interfaces
+    being the incident's own. A classification is withdrawn in History, as any
+    acknowledgement is. -#}
+{%- set n = p.noise or {} -%}
+<div class="inc-noise" id="inc-noise">
+{%- if recorded %}
+  <div class="notice notice-muted set-result" role="status">{{ icon('tick', 16) }}<p><strong>Recorded as known noise by you</strong>: {{ recorded.what }}. From the next read of the alerts, a firing whose lines are all this message opens no incident and sends no mail; it is said under Needs attention's What was checked. Withdraw it in History.</p></div>
+{%- endif %}
+{%- if refused and not tried %}
+  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not recorded:</strong> {{ refused }}.</p></div>
+{%- endif %}
+{%- if n.error %}
+  <p class="small warn-text">{{ icon('warn', 14) }} Known noise: {{ n.error }}.</p>
+{%- endif %}
+{%- for o in n.offers or [] %}
+  {%- set mid = 'inc-noise-' ~ o.id -%}
+  {%- set again = refused and tried == (o.platform ~ ':' ~ o.mnemonic) -%}
+  <div class="small inc-noise-line" data-noise="{{ o.mnemonic }}" data-key="{{ o.id }}"><strong>The lines that fired its alert{{ 's' if o.lines != 1 }}:</strong> <span class="mono">%{{ o.mnemonic }}</span> on {{ o.platform }}, {{ o.lines }} line{{ 's' if o.lines != 1 }}{% if o.interfaces | select | list %} on {{ o.interfaces | select | join(', ') }}{% endif %}.
+  {%- if o.held and not o.new %} <span class="inc-noise-held">Classified as known noise by {{ (o.held.by or 'an unrecorded person') | people }} at {{ clock(o.held.at) }}, “{{ o.held.why }}”.</span>
+  {%- else %}{% if o.held %} <span class="inc-noise-held">Classified as known noise on {{ o.held.event.split(',') | map('default', 'no interface', true) | join(', ') }}; not on {{ o.new | map('default', 'no interface', true) | join(', ') }}.</span>{% endif %}
+  <span class="op-act"><button type="button" class="btn btn-small btn-outline inc-noise-open" data-op="heal" data-modal-open="{{ mid }}" aria-haspopup="dialog" aria-controls="{{ mid }}" title="Opens the classification with its reason: nothing is recorded until you press Record"{{ gate('configure') }}>{% if o.held %}Extend the classification…{% else %}Known noise…{% endif %}</button>{{ how('heal', 'known-noise', compact=True, op='classifying a message as known noise') }}</span>
+    {%- call modal(mid, ('Extend the classification of %' ~ o.mnemonic) if o.held else ('%' ~ o.mnemonic ~ ' is known noise'), reopen=again) %}
+      {%- if again %}
+      <p class="small set-result" role="alert">{{ icon('warn', 14) }} <strong>Not recorded:</strong> {{ refused }}.</p>
+      {%- endif %}
+      <p class="small">On {{ o.platform }} (the image the device names in its sysDescr), across {{ p.network }}: a firing whose lines are all <span class="mono">%{{ o.mnemonic }}</span> on {{ o.interfaces | map('default', 'no interface', true) | join(', ') }} opens no incident and sends no mail. A line of any other message, or this one on another interface, still opens one.</p>
+      <div class="fixit-form" id="{{ mid }}-f"><input type="hidden" name="platform" value="{{ o.platform }}"><input type="hidden" name="mnemonic" value="{{ o.mnemonic }}">
+      <label class="heal-field" for="{{ mid }}-why">Why it is not a fault<input id="{{ mid }}-why" name="why" type="text" autocomplete="off" placeholder="what the message is, and why it needs no action" value="{{ (why or '') if again else '' }}" data-modal-focus></label>
+      <span class="modal-actions"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="heal" hx-post="{{ url_for('incident_v2.known_noise', incident_id=p.id, list=p.network) }}" hx-include="#{{ mid }}-f" hx-target="#inc-noise" hx-swap="outerHTML" hx-disabled-elt="this" title="Records the classification with your reason and name, in the acknowledgement record; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">Record</span><span class="op-busy">Recording…</span></button>{{ how('heal', 'known-noise', compact=True, op='classifying a message as known noise') }}</span> <button type="button" class="btn btn-small" data-modal-close>Cancel</button></span>
+      </div>
+    {%- endcall %}
+  {%- endif %}</div>
+{%- endfor %}
+</div>

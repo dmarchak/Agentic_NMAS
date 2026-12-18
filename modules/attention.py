@@ -3284,7 +3284,8 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
                        if (r.get("labels") or {}).get("nmas") == "heartbeat"}
     drained, drained_why = _drained_devices()
     planned_hold, planned_why = _planned_alert_hold()
-    held, held_planned, held_for = [], [], []
+    noise_of, noise_why = _known_noise_judge()
+    held, held_planned, held_for, held_noise = [], [], [], []
     def parts_of(group):
         """The rows one onset group makes: ``[(instances, members, whole_pipeline)]``.
 
@@ -3305,8 +3306,13 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
         drained_here, planned_here, keep = {}, {}, []
         for inst, m in zip(group, members):
             d = m["device"]
+            noise = noise_of(inst) if d else ""
             if d and d in drained:
                 drained_here.setdefault(d, []).append(m)
+            elif noise:
+                # Known noise (C534): every line that fired it is a message a person
+                # classified on the device's platform; said under What was checked.
+                held_noise.append(f"{m['rule']}: {noise}")
             elif d and planned_hold(d):
                 planned_here.setdefault(d, []).append(m)
             else:
@@ -3501,6 +3507,9 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
                     + "; ".join(held) if held else "")
                  + ("; restarting as planned, not raised: " + "; ".join(held_planned)
                     if held_planned else "")
+                 + (f"; {len(held_noise)} alert(s) of known noise, not raised: "
+                    + "; ".join(held_noise) if held_noise else "")
+                 + (f"; {noise_why}" if noise_why else "")
                  + (f"; {len(recorded)} alert(s) whose rule is labelled severity info, a "
                     "record and not raised: "
                     + ", ".join(sorted({str(i.get("rule")) for i in recorded})[:5])
@@ -3509,6 +3518,41 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
                  + (f"; {drained_why}" if drained_why else "")
                  + (f"; {planned_why}" if planned_why else "")
                  + (f"; {inv_why}" if inv is None else "")))
+
+
+def _known_noise_judge() -> tuple:
+    """``(judge, problem)``: *judge(instance)* is the words saying a firing alert is known
+    noise (`known_noise.judge` over the lines the reader kept with it, against the
+    classifications of each network holding its device), or ""; *problem* says why none could
+    be judged (the acknowledgement record or the inventories unreadable), else "". Reads two
+    stores once; never Loki."""
+    from modules import acknowledgements as ACK
+    from modules import known_noise as KN
+
+    got = ACK.read()
+    if got["state"] == "unreadable":
+        return (lambda _i: ""), ("known noise not judged: the acknowledgement record could not "
+                                 f"be read ({got.get('error')})")
+    rows = got["rows"]
+    if not any(r.get("kind") == KN.KIND for r in rows):
+        return (lambda _i: ""), ""
+    nets = _device_networks()
+    if nets is None:
+        return (lambda _i: ""), "known noise not judged: a network's inventory could not be read"
+    by_net = {}
+
+    def judge(inst):
+        held = inst.get("line_messages")
+        if not held:
+            return ""
+        for net in nets.get(inst.get("device") or "") or []:
+            if net not in by_net:
+                by_net[net] = KN.in_force(net, rows)["records"]
+            words = KN.judge(held, by_net[net])["words"]
+            if words:
+                return words
+        return ""
+    return judge, ""
 
 
 def _planned_alert_hold(now: float = None) -> tuple:

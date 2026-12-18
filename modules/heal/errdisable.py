@@ -501,7 +501,6 @@ def log_lines(dev: dict, since: float, until: float) -> dict:
     Never raises; Loki unconfigured or unreadable is its error, never "no lines"."""
     from modules import device_logs
     from modules.integrations.loki import LokiIntegration
-    from modules.redact import redact_text
 
     host = dev.get("hostname", "")
     out = {"error": "", "lines": [], "cut": False}
@@ -514,19 +513,7 @@ def log_lines(dev: dict, since: float, until: float) -> dict:
         sel = device_logs.selector(host, start=since, client=loki)
     except Exception as exc:                          # noqa: BLE001 (said)
         return dict(out, error=f"the syslog job could not be found: {exc}")
-    r = loki._get("loki/api/v1/query_range", query=f"{sel} |~ `{LINE_PATTERN}`",  # noqa: SLF001
-                  limit=LINES_LIMIT, start=int(since * 1e9), end=int(until * 1e9),
-                  direction="backward")
-    if not r.get("ok"):
-        return dict(out, error=f"Loki could not be asked: {r.get('error')}")
-    try:
-        streams = (r["response"].json().get("data") or {}).get("result") or []
-    except (ValueError, AttributeError) as exc:
-        return dict(out, error=f"Loki's answer could not be read: {exc}")
-    rows = [{"line": redact_text(line), "epoch": int(ns) / 1e9, "at": _iso(int(ns) / 1e9)}
-            for s in streams for ns, line in s.get("values") or []]
-    rows.sort(key=lambda x: x["epoch"])
-    return dict(out, lines=rows, cut=len(rows) >= LINES_LIMIT)
+    return device_logs.ask_lines(loki, f"{sel} |~ `{LINE_PATTERN}`", since, until, LINES_LIMIT)
 
 
 # ── Re-classifying open incidents ───────────────────────────────────────────────────────────

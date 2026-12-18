@@ -524,7 +524,7 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
     rule_by_uid = {r.get("uid"): r for r in (value or {}).get("rules") or []
                    if isinstance(r, dict) and r.get("uid")}
     allowed = _store_networks(store, "grafana-alerts")
-    held, redone, withheld = {}, {}, set()
+    held, redone, withheld, noise = {}, {}, set(), {}
     for key, inst, is_again in new + again:
         device = inst.get("device") or ""
         placed_at = ""
@@ -571,6 +571,22 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
             except Exception as exc:                  # noqa: BLE001 (sighted as before)
                 log.warning("heal: whose the alert on %s was could not be read: %s", device,
                             exc)
+        # Known noise (C534): an alert whose lines are every one a message a person classified
+        # on this device's platform opens no incident and reopens none, so nothing is mailed.
+        # Judged from the lines the reader kept (`grafana_alerts.line_messages`), and kept out
+        # of ``seen`` like Mercury's own, so a line it does not cover opens one.
+        if inst.get("line_messages"):
+            from modules import known_noise as KN
+            if network not in noise:
+                noise[network] = KN.in_force(network)["records"]
+            judged = KN.judge(inst["line_messages"], noise[network])
+            if judged["all"]:
+                counts["known_noise"] = counts.get("known_noise", 0) + 1
+                if not is_again:
+                    withheld.add(key)
+                log.info("heal: an alert on %s in %s opens no incident: %s", device, network,
+                         judged["words"])
+                continue
         again_words, reopens = "", ""
         if is_again:
             if network not in held:
@@ -633,6 +649,10 @@ def from_alerts(store: str, value: dict, now: float = None) -> dict:
             base["reads_lines"] = {
                 "window_s": int(rule.get("query_window_seconds") or 0),
                 "interval_s": int(rule.get("interval_seconds") or 0)}
+            if inst.get("line_messages"):
+                # The messages of the lines that fired it, as the reader read them (C534): the
+                # incident's Known noise… offers them after the alert stops firing.
+                base["line_messages"] = inst["line_messages"]
         if labels.get("nmas") == "telemetry" and labels.get("subscription"):
             # A lost telemetry stream (scripts/nmas-telemetry-rules' labels): its subscription,
             # and how long its alert takes to see a stopped stream, for the stream runbook

@@ -122,6 +122,11 @@ and the next session unblocks the item and moves the entry to Answered.
   incident, the line leaves the alert's count, the incident clears when the symptom stops;
   (b) keep it parked, the incidents stay open. **Recommendation:** (a): every network has
   messages like this one.
+- **Answered 2026-12-18 ~16:4x UTC, the operator's words:** "Fix the cause of the repeated
+  Mercury emails about s1 and s2 so they stop" ((a)). Built as C534's decided design (C534
+  closed; the remainder is C4570). **One press is yours:** on an s1 or s2 incident, What's
+  wrong › Known noise…, with your reason; from then a firing whose lines are all that message
+  on that interface opens no incident and sends no mail.
 
 ### ack-withdraw
 

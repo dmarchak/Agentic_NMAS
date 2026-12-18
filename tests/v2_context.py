@@ -6060,6 +6060,21 @@ def _incident_page(client, _lab, _mp):
                            words="AI analysis: not run: feature_off: the background feature "
                                  "is off for the network; nothing was sent")
         assert 'data-advisory="not-run"' in get(busy["page"])
+        # Known noise (C534): a trigger whose alert's lines the reader kept (a real vIOS
+        # capture, its host named r3) offers Known noise… for the message they carry.
+        from modules import known_noise as _KN
+        line = ("Dec 18 14:16:31 r3 6087: r3: *Dec 15 14:41:39.758 UTC: %LINK-2-INTVULN: In "
+                "critical region with interrupt level=0, intfc=GigabitEthernet0/2 -Process= "
+                '"IP Input", ipl= 0, pid= 129')
+        msg = {k: v for k, v in _KN.message_of(line, "r3").items() if k != "text"}
+        noisy = [dict(i, triggers=[dict(i["triggers"][0], line_messages={
+            "host": "r3", "platform": "vios_l2", "messages": [dict(msg, at="2026-09-21T13:56:30Z")],
+            "error": "", "cut": False})]) if i.get("id") == busy["page"] else i
+            for i in busy["incidents"]]
+        with open(paths["incidents"], "w", encoding="utf-8") as fh:
+            _json.dump({"version": HI.VERSION, "incidents": noisy}, fh)
+        assert 'data-noise="LINK-2-INTVULN"' in get(busy["page"])
+        plant("busy")
         assert 'data-state="open"' in get(busy["related"])
         get(busy["folded"], 302)
         assert "No incident hi-000000000000 is recorded" in get("hi-000000000000", 404)

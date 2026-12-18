@@ -263,6 +263,7 @@
   {%- if p.wrong.change %}<p class="inc-change">{{ p.wrong.change }}</p>{% endif %}
   {%- if p.wrong.words %}<p>{% if p.closed_at %}Decided then: {% endif %}{{ p.wrong.words }}.</p>{% endif %}
   {%- if p.wrong.watching %}<p>{{ p.wrong.watching }}</p>{% endif %}
+  {%- if p.noise and (p.noise.offers or p.noise.error) %}{% include "v2/_inc_noise.html" %}{% endif %}
   {%- if not (fx or p.wrong.cause or p.wrong.change or p.wrong.words or p.wrong.watching) %}<p class="muted">Its decision's words are not kept: the steps below are what is recorded.</p>{% endif %}
   {%- if r.likely %}
   <p class="small heal-hyp"><strong>Likely cause (a hypothesis, not checked):</strong> {{ r.likely.device }}'s configuration was changed outside Mercury at {{ clock(r.likely.at) }}{% if r.likely.words %} ({{ r.likely.words }}){% endif %}, shortly before this began, and that change is not fixed yet.</p>

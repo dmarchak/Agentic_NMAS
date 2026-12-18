@@ -305,6 +305,7 @@ GATES = {
     # Right / Wrong on a dry-run record (board H artboard C, C2399): refuses anyone but a
     # verified person too (modules/heal/decisions.mark), whatever a service is granted.
     "heal_proposal_v2.mark": _g(K, "marks one self-healing dry-run record right or wrong, by its decision's id, as a verified person (Wrong with why it was wrong): recorded in the network's heal decisions with who, when and why, and counted per fix kind as the dry run's false-positive rate; sends nothing to a device"),
+    "incident_v2.known_noise": _g(K, "classifies one message the lines that fired an incident's alerts named as known noise on the device's platform, as a verified person with a reason: an acknowledgement of its own kind, drawn in History and withdrawn there; a firing whose lines are all classified then opens no incident; sends nothing to a device"),
     # The incident page's AI troubleshooting section (board recurring-fixes v2, decision 8:
     # Troubleshoot, Retry, Cancel and Hand over as Explain; routes/fixit_v2.py). Each refuses
     # anyone but a verified person too, whatever a service is granted; none sends to a device.

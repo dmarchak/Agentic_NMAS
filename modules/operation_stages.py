@@ -707,6 +707,12 @@ HISTORY = {
     "heal_proposal_v2.mark": ("n/a: a mark is kept in the network's heal decisions "
                               "(modules/heal/decisions.py) with who, when and why, and drawn "
                               "on the dry-run record's own History row (kind heal)"),
+    # Known noise… (C534): a classification is an acknowledgement of its own kind, kept in the
+    # acknowledgement record with who, when and why, drawn in History and withdrawn there.
+    "incident_v2.known_noise": ("n/a: a classification is kept in the acknowledgement "
+                                "record (modules/acknowledgements.py, modules/known_noise.py) "
+                                "with who, when and why, drawn in History; it sends nothing "
+                                "to a device"),
     # The incident page's AI troubleshooting section (board recurring-fixes v2): each choice
     # and proposal is a line of the incident's own troubleshooting record, drawn on its page.
     # The plan's steps' runs are each its device's run records, read by History's privileged

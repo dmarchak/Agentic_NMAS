@@ -516,6 +516,7 @@ DECLARED = {
     # History open elsewhere draws it (C2851, `heal_decisions`); the pressing tab's redraw
     # says "by you" as its answer did (`is_viewer`, routes/v2.py).
     "heal_proposal_v2.mark": ("drift", "heal_decisions"),
+    "incident_v2.known_noise": ("acknowledgements", "heal_decisions"),
     # The incident page's AI troubleshooting section (routes/fixit_v2.py): each post draws the
     # section again in place, and an incident's page open elsewhere (its live region rides on
     # drift) reads the incident's record again; a hand-over's send moves the notifications log.

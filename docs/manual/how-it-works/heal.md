@@ -465,6 +465,45 @@ A mark is refused, naming what it compared, for a record that is not a dry run's
 caller who is not a verified person. When the heal decisions cannot be read, the record says so,
 which is not the same as unmarked.
 
+## Known noise {#known-noise}
+
+Some platforms log a message at critical severity that is not a fault. A virtual switch, for
+example, logs `%LINK-2-INTVULN: In critical region with interrupt level=0` under whatever
+process is running. A Grafana rule that fires on any critical syslog line fires on each one and
+stops a few minutes later, so each line opened an incident: Mercury found the configuration at
+intent, said it could not fix it, told the network's team, then told them it had cleared.
+
+**Known noise** is a person's record that a message is not a fault on a platform. It is never a
+filter and never an exclusion in Grafana.
+
+1. `read`: while a rule that reads log lines fires on a device (its device taken from the line),
+   Mercury's Grafana alerts reader reads the lines that fired it, with the rule's own log query,
+   from its window and one evaluation before it fired. It keeps each line's message: the
+   mnemonic, the interface it names, and the platform the device names as its image in its SNMP
+   sysDescr (for example `vios_l2`). Pages and self-healing read what it kept; neither reads
+   the log.
+2. `offer`: an incident whose alert held such lines says, under **What's wrong**, "The lines
+   that fired its alert: %LINK-2-INTVULN on vios_l2, 3 lines on GigabitEthernet0/2", and offers
+   **Known noise…**. It opens a box over the page beside it: type why the message is not a
+   fault and press **Record**, or **Cancel**.
+3. `record`: Record keeps the platform, the message and the interfaces it was seen on, with your
+   reason, name and time, as an acknowledgement of its own kind. Only a verified person may
+   record one, only for a message the incident offers, and with a reason of three words or
+   more; a refusal opens the box again, saying why, with what you typed. It sends nothing to a
+   device.
+4. `judge`: from the next read of the alerts, a firing whose lines are **all** classified
+   messages on the device's platform, on interfaces the classification names, opens no incident
+   and reopens none, so nothing is sent to the team. Needs attention says it under the Grafana
+   source's **What was checked** ("1 alert(s) of known noise, not raised: Critical syslog
+   received: 1 line on edge1 classified as known noise on vios_l2: LINK-2-INTVULN"). A line of any
+   other message, the same message on another interface, a device that names no platform, or
+   lines that could not be read all open the incident as before.
+
+The same message on a new interface opens its incident, whose **Extend the classification…**
+adds the interface the same way. A classification is drawn in **History** with the other
+acknowledgements, and withdrawn there with a reason; withdrawn, the message opens incidents
+again.
+
 ## Held {#held}
 
 A device is **held** from healing when Mercury may not change it: it is observe-only in

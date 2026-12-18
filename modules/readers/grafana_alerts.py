@@ -169,6 +169,24 @@ def line_patterns(exprs) -> list:
     return found
 
 
+#: A metric query's log range: the stream selector and its line stages inside a range
+#: aggregation (``count_over_time({job=…} |~ "…" | regexp "…" [5m])``), its range the
+#: digits and unit in the last brackets (a pattern's own ``[0-2]`` is no duration).
+_LOG_RANGE = re.compile(
+    r"_over_time\s*\(\s*(?P<log>\{.*?)\s*\[(?P<range>\d+(?:ms|s|m|h|d))\]\s*\)", re.S)
+
+
+def line_query(exprs) -> str:
+    """The log query a line-reading rule counts (C534): the first expression's log range
+    whose stages extract a ``device`` (`line_patterns`), without its range, so Mercury can read
+    the very lines that fired the rule; ``""`` when none is found."""
+    for expr in exprs or []:
+        m = _LOG_RANGE.search(expr or "")
+        if m and line_patterns([m.group("log")]):
+            return m.group("log").strip()
+    return ""
+
+
 def device_source(rule_labels: dict, exprs) -> dict:
     """How this rule's instances name their device, decided from the rule's
     CONFIGURATION, never from whichever instance happens to be firing."""
@@ -322,7 +340,8 @@ def parse(ruler: dict, view: dict, alerts: list, read_at: float, silences=None,
                     "no_data_state": ga.get("no_data_state"),
                     "exec_err_state": ga.get("exec_err_state"),
                     "query_window_seconds": query_window_seconds(ga.get("data")),
-                    "device_source": device_source(rule.get("labels"), exprs)}
+                    "device_source": device_source(rule.get("labels"), exprs),
+                    "line_query": line_query(exprs)}
 
     data = (view or {}).get("data") or {}
     if data.get("groupNextToken"):
@@ -367,6 +386,9 @@ def parse(ruler: dict, view: dict, alerts: list, read_at: float, silences=None,
                 "exec_err_state": cfg.get("exec_err_state"),
                 "query_window_seconds": cfg.get("query_window_seconds", 0),
                 "device_source": source, "configured": uid in config,
+                # The log query a rule reading lines counts (C534's known noise reads the
+                # lines that fired it); "" for any other rule.
+                "line_query": cfg.get("line_query", ""),
                 "value_expr": cfg.get("value_expr", ""),
                 "labels": cfg.get("labels") or r.get("labels") or {}})
             for a in listed_alerts:
@@ -486,7 +508,31 @@ def read(client=None, list_name: str = "") -> dict:
         prom = PrometheusIntegration(list_name=list_name)
     value["bands"] = band_readings(value, prom=prom)
     value["streams"] = lost_streams(value, list_name)
+    line_messages(value)
     return value
+
+
+def line_messages(value: dict, read=None, now: float = None) -> None:
+    """Each firing alert of a rule that reads log lines (``line_query``) keeps the messages of
+    the lines that fired it, ``line_messages`` (C534's step 1, `known_noise.read_messages`):
+    read here, in the job, so the row and the heal step judge known noise from the stored
+    value and neither reads Loki. One bounded Loki read per such firing alert per read; none
+    while none fires. *read* stands in for `known_noise.read_messages` (tests)."""
+    from modules import known_noise
+    from modules.readers import platform_facts
+
+    rules = {r.get("uid"): r for r in value.get("rules") or []}
+    firing = [i for i in value.get("instances") or [] if i.get("kind") == "condition"
+              and i.get("device") and (rules.get(i.get("rule_uid")) or {}).get("line_query")]
+    if not firing:
+        return
+    now = time.time() if now is None else now
+    read = read or known_noise.read_messages
+    known = platform_facts.facts()
+    for inst in firing:
+        fired = (reader_job._parse_iso(str(inst.get("active_at") or "")[:19] + "Z")  # noqa: SLF001
+                 or now)
+        inst["line_messages"] = read(inst["device"], rules[inst["rule_uid"]], fired, now, known)
 
 
 def store_name(list_name: str = "") -> str:
