@@ -245,6 +245,11 @@ CONFIG_IN, CONFIG_OUT = "configure terminal", "end"
 #: ``ctx.transient``), a re-subscribe refuses a save shape (`bounce.assert_no_save`), a deploy
 #: saves once its verify passes (`pipeline._stage_save_startup`: ``write memory``).
 NOT_SAVED, SAVED_AFTER_VERIFY = "not saved", "write memory (once its verify passes)"
+#: The collector step's host action where its preview names no session: a proposal's never
+#: does (`heal.catalog._collector_plan`, `_close_plan_proposed`); the close helper's dry run
+#: names it at Approve, the session it read when the plan was proposed drawn beside it.
+CLOSE_UNNAMED = ("close the collector's stale session, as the close helper's dry run names it "
+                 "at Approve")
 
 
 def sent_of(operation: str, drawn, device: str) -> dict:
@@ -269,9 +274,7 @@ def sent_of(operation: str, drawn, device: str) -> dict:
         # The collector step alone (2026-11-16): the host's one action; nothing to the device.
         close = d.get("close") or {}
         host = (f"close TCP session {close['remote']} -> {close['local']} "
-                f"({os.path.basename(CC.HELPER)})" if close else
-                "close the collector's stale session, as the close helper's dry run names it "
-                "at Approve")
+                f"({os.path.basename(CC.HELPER)})" if close else CLOSE_UNNAMED)
         return dict(out, host=host, binds=f"sends nothing to {device}",
                     parts=[{"system": "the Mercury host (collector)", "actions": [host]}])
     if operation in (R.KEY, R.READD_KEY, R.COLLECTOR_KEY):
@@ -282,8 +285,12 @@ def sent_of(operation: str, drawn, device: str) -> dict:
         # the close's failure with nothing sent to the device, `resubscribe` `not_closed`).
         close = d.get("close") or {}
         lines = R.program_of(d.get("units") or [], operation == R.READD_KEY)
+        # C4220: a proposal's own preview never names the session (`catalog._collector_plan`:
+        # a proposal causes nothing on Mercury's host), so a live page's step carries no
+        # `close`; its host part is still drawn, in the close-alone step's words.
         host = (f"close TCP session {close['remote']} -> {close['local']} "
-                f"({os.path.basename(CC.HELPER)})" if close else "")
+                f"({os.path.basename(CC.HELPER)})" if close else
+                CLOSE_UNNAMED if operation == R.COLLECTOR_KEY else "")
         parts = ([{"system": "the Mercury host (collector)", "actions": [host]}] if host else [])
         parts.append({"system": device, "lines": lines, "save": NOT_SAVED})
         return dict(out, lines=lines, save=NOT_SAVED, host=host, parts=parts)

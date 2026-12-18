@@ -54,6 +54,29 @@ def test_a_resubscribe_with_the_collector_step_is_the_close_then_the_devices_lin
     assert readd["lines"] == readds and readd["host"] == "" and len(readd["parts"]) == 1
 
 
+def test_a_proposals_collector_step_names_no_session_and_still_draws_the_hosts_part():
+    """C4220: a proposal's own preview never names the collector's session (the catalog's
+    `_collector_plan`), so a live page's step, drawn by the catalog's own drawer, carries no
+    `close`; its host part is still the first, in the close-alone step's words."""
+    from modules.heal import catalog
+    p = {"ok": True, "refusals": [], "dialect": "cisco_iosxe", "hash": "h1",
+         "collector_step": "named on the card's own preview",
+         "units": [{"sub": "101", "line": "receiver ip address 192.0.2.9 57500", "hash": "u1",
+                    **UNITS[0]}]}
+    drawn = catalog._resubscribe_drawn(p)
+    assert drawn["close"] == {}, "floor: the drawer carries no session for a proposal"
+    got = PL.sent_of(R.COLLECTOR_KEY, drawn, "r7")
+    assert [x["system"] for x in got["parts"]] == ["the Mercury host (collector)", "r7"], got
+    assert got["parts"][0] == {"system": "the Mercury host (collector)",
+                               "actions": [PL.CLOSE_UNNAMED]}
+    assert got["host"] == PL.CLOSE_UNNAMED and got["lines"] == UNITS[0]["remove"] + \
+        UNITS[0]["readd"]
+    alone = PL.sent_of(R.CLOSE_KEY, {"close": {}}, "r7")
+    assert alone["host"] == PL.CLOSE_UNNAMED, "one set of words for both"
+    plain = PL.sent_of(R.KEY, drawn, "r7")
+    assert plain["host"] == "" and len(plain["parts"]) == 1, "no collector step, no host part"
+
+
 def test_an_intent_deploy_is_saved_once_its_verify_passes_and_an_edit_sends_nothing():
     got = PL.sent_of("intent-deploy", {"program": PROGRAM}, "s1")
     assert got["lines"] == [PL.CONFIG_IN, *PROGRAM, PL.CONFIG_OUT]
