@@ -203,6 +203,16 @@ def ai_feature(key) -> str:
     return (background.FEATURES.get(str(key or "")) or {}).get("words") or str(key or "")
 
 
+@bp.app_template_filter("model_words")
+def model_words(model) -> str:
+    """An AI model as people name it, "Claude Haiku 5.5" (`profiles.MODELS`' ``words``, the
+    names the estimates and Settings › AI already draw; C2914's shots), never its id as the
+    text; a model Mercury has no profile for is said as it is."""
+    from modules.ai import profiles
+
+    return (profiles.MODELS.get(str(model or "")) or {}).get("words") or str(model or "")
+
+
 @bp.app_template_filter("usd")
 def usd(value, exact=False) -> str:
     """An amount as every screen draws it, "$0.25" (`modules.money.usd`, the one formatter; the

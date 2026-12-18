@@ -765,6 +765,68 @@ def test_sdn_switches(switches_tab):
     assert switches_tab["opened"] == [] and switches_tab["ctl"].reads == 0
 
 
+def test_sdn_analyse(tmp_path, monkeypatch):
+    """C2914: SDN › Flows' Analyse this network beside board lab9-sdn I (docs/boards/
+    lab9-sdn.html, copied into NMAS_BOARDS_DIR; artboards A to I on one page) at 1440, 1280 and
+    390, on tests/test_sdn_analyst.py's world built here (hosted AI allowed with a day cap, one
+    Ryu connection answered by the lab's recorded Ryu, a fake provider): one collection kept,
+    three planted issues (one the answer finds, one it misses, one outside the collection), and
+    one answer with a finding that cites the collection and one the check drops."""
+    import types
+
+    from modules.ai import anthropic_adapter, calls, gateway, triggers
+    from modules.sdn import analyst as AN
+    from modules.sdn import connections as C
+    from modules.settings_schema import write_settings
+    from tests import browser
+    from tests import test_sdn_analyst as T
+    from tests.ai_person import PERSON, pressed_by
+    from tests.test_sdn_connections import make_networks
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    folder = make_networks(tmp_path, monkeypatch)
+    assert write_settings({"ai_hosted": {"by": PERSON, "at": "2026-11-09T00:00:00Z",
+                                         "reason": "the lab's proof of concept"},
+                           "ai_cap_usd_per_day": 1.50})["ok"]
+    assert C.save_connection(T.NET, {"name": "ctl-1", "kind": "ryu", "url": T.BASE_URL},
+                             actor="op@example.com")["ok"]
+    monkeypatch.setattr(gateway, "_api_key", lambda: T.KEY)
+    monkeypatch.setattr(calls, "_path", lambda: str(folder / "ai_calls.jsonl"))
+    reply = T.answer(T.finding([f"port:ctl-1:{T.OVS3}:3"]),
+                     T.finding(["drop:never:sent"], "low", "an uncited drop claim"))
+    sent = []
+
+    def send(body, key, **_kw):
+        sent.append(body)
+        return anthropic_adapter.Reply(
+            status=200, body={"content": [{"type": "text", "text": json.dumps(reply)}],
+                              "stop_reason": "end_turn",
+                              "usage": {"input_tokens": 6000, "output_tokens": 400}},
+            attempts=1, latency_s=0.1)
+
+    got, _session = T.collect(links=True)
+    snap = AN.build_snapshot(T.NET, got, by=PERSON)
+    AN.save_snapshot(T.NET, snap)
+    for name, evidence in (("OVS 3's port 3 pulled", f"port:ctl-1:{T.OVS3}:3"),
+                           ("A stale drop", f"drop:ctl-1:{T.OVS3}:*"),
+                           ("Not in the collection", "flow:ctl-9:*")):
+        assert AN.add_planted(T.NET, name, evidence, actor=PERSON)["ok"]
+    with pressed_by(PERSON):
+        assert AN.analyse(T.NET, snap["id"], actor=PERSON, trigger=triggers.person(PERSON),
+                          send=send)["ok"]
+    import app as A
+    page = f"/v2/sdn/flows?list={T.NET}"
+    drawn = A.app.test_client().get(page).get_data(as_text=True)
+    assert 'id="sdn-analyse"' in drawn and "OVS 3&#39;s port 3 pulled" in drawn, \
+        "the shot's data draws the answer and the sheet, or the shot would show another state"
+    with browser.Served(A.app) as served:
+        _shoot("sdn-analyse", "lab9-sdn.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+    # One answer, asked once: drawing the page asked the provider nothing more.
+    assert len(sent) == 1 and (AN.view(T.NET)["found"], AN.view(T.NET)["missed"]) == (1, 2)
+
+
 def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.0)),
            settled="", act=None):
     """*act*: a function of the browser run once the page has loaded, before the shot (a

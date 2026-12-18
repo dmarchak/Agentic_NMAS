@@ -84,7 +84,7 @@
 <div class="sdn-an-cols">
 <section class="card sdn-an-findings" aria-labelledby="sdn-an-f">
   {%- if x and x.ok %}
-  <div class="sdn-ctl-hd"><h2 id="sdn-an-f">{{ x.findings | length }} finding{{ 's' if x.findings | length != 1 }}</h2><span class="faint small">answered {{ stamp(x.at) }} by {{ x.model }} for {{ x.actor | people }} · <a href="{{ url_for('v2.history_page', call=x.call_id) }}" title="{{ x.call_id }}, {{ (x.cost_usd or 0) | usd(true) }}">the call</a></span></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-an-f">{{ x.findings | length }} finding{{ 's' if x.findings | length != 1 }}</h2><span class="faint small">answered {{ stamp(x.at) }} by <span title="{{ x.model }}">{{ x.model | model_words }}</span> for {{ x.actor | people }} · <a href="{{ url_for('v2.history_page', call=x.call_id) }}" title="{{ x.call_id }}, {{ (x.cost_usd or 0) | usd(true) }}">the call</a></span></div>
   {%- if an.stale %}<p class="small notice notice-muted" role="status">This answer is about the snapshot of {{ stamp(x.collected_at) }} ({{ x.snapshot_id }}); a newer one is collected: Analyse this network asks about it.</p>{% endif %}
   {%- if x.findings %}
   <div class="table-wrap"><table class="table sdn-an-tbl"><thead><tr><th>Finding</th><th>Why</th><th>Evidence</th></tr></thead><tbody>
@@ -122,7 +122,7 @@
   </div>
   {%- elif x %}
   <div class="sdn-ctl-hd"><h2 id="sdn-an-f">No findings</h2><span class="faint small">asked {{ stamp(x.at) }} by {{ x.actor | people }}{% if x.call_id %} · <a href="{{ url_for('v2.history_page', call=x.call_id) }}" title="{{ x.call_id }}, {{ (x.cost_usd or 0) | usd(true) }}">the call</a>{% endif %}</span></div>
-  <p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ x.snapshot_id }}: {{ (x.detail or x.error) | times }}. Nothing of an answer is used{% if x.findings %} ({{ x.findings | length }}){% endif %}{% if x.dropped %}, {{ x.dropped }} dropped{% endif %}{% if x.dropped_words %} ({{ x.dropped_words }}){% endif %}{% if x.removed_ids %}; {{ x.removed_ids }} ids removed{% endif %}; {{ x.model }}, collected {{ x.collected_at }}.</p>
+  <p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ x.snapshot_id }}: {{ (x.detail or x.error) | times }}. Nothing of an answer is used{% if x.findings %} ({{ x.findings | length }}){% endif %}{% if x.dropped %}, {{ x.dropped }} dropped{% endif %}{% if x.dropped_words %} ({{ x.dropped_words }}){% endif %}{% if x.removed_ids %}; {{ x.removed_ids }} ids removed{% endif %}; <span title="{{ x.model }}">{{ x.model | model_words }}</span>, collected {{ x.collected_at }}.</p>
   {%- else %}
   <div class="sdn-ctl-hd"><h2 id="sdn-an-f">Findings</h2></div>
   <p class="muted">Not analysed yet: Analyse this network asks about the latest snapshot.</p>

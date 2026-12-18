@@ -735,6 +735,66 @@ def test_the_flows_page_draws_the_region_and_writes_nothing(world):
     assert os.path.exists(AN._dir(NET)) == before is False
 
 
+def test_the_answer_names_its_model_as_people_do_its_id_on_hover(world):
+    """C2914's shots: the findings card said "answered just now by claude-haiku-5-5", the
+    model's id, where the line above it names the same model "Claude Haiku 5.5"; it is said by
+    name now (`model_words`, the profiles' words), its id on hover."""
+    import app as APP
+    from modules.ai import profiles
+
+    snap = snap_of(world)
+    world.answer = answer(finding([f"port:ctl-1:{OVS3}:3"]))
+    r = analyse(world, snap)
+    assert r["ok"], r
+    words = profiles.MODELS[r["model"]]["words"]
+    html = _html(APP.app.test_client().get(f"/v2/sdn/flows?list={NET}"))
+    head = re.search(r'<h2 id="sdn-an-f">.*?</div>', html, re.S).group(0)
+    shown = " ".join(unescape(re.sub(r"<[^>]+>", " ", head)).split())
+    assert f"by {words} for" in shown and r["model"] not in shown, shown
+    assert f'title="{r["model"]}"' in head
+    # Drawing the answer asked the provider nothing more: the one call the press made.
+    assert len(world.sent) == 1
+
+
+def test_the_trace_tool_s_bar_stays_inside_its_card_at_every_width(world):
+    """C2914's shots: the trace tool's bar (its Prompts list, as wide as its longest pair, the
+    AI mark, Analyse with the trace tool and its How does this work?) did not wrap, so it ran
+    past its card at 1440 and far past it at phone width. In a real browser at 1440 and at
+    Firefox's narrowest window (488 px): every control of the bar ends inside the card."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as APP
+
+    snap_of(world)
+    measure = ("var card = document.querySelector('.sdn-an-tools');"
+               "var edge = card.getBoundingClientRect().right, out = [];"
+               "card.querySelectorAll('.sdn-an-bar select, .sdn-an-bar button, .sdn-an-bar a')"
+               ".forEach(function (e) { var r = e.getBoundingClientRect();"
+               "  if (r.width > 0 && r.right > edge + 1) out.push(e.textContent.trim() ||"
+               "  e.tagName); });"
+               "return {out: out, inner: window.innerWidth,"
+               " page: document.documentElement.scrollWidth}")
+    got = {}
+    with browser.Served(APP.app) as srv, browser.Browser() as b:
+        try:
+            for width in (1440, 488):
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": width, "height": 900})
+                b.go(srv.url(f"/v2/sdn/flows?list={NET}"))
+                b.wait_for("return !!document.querySelector('.sdn-an-tools .sdn-an-bar')", 20)
+                got[width] = b.js(measure)
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    for width, m in got.items():
+        assert m["out"] == [], (width, m)
+        assert m["page"] <= m["inner"], (width, m)
+    # Drawing the page asked the provider nothing.
+    assert world.sent == []
+
+
 # ── C4135: an old snapshot says how old, and asks for a collection first ──────────────────────
 
 def snap_at(world, epoch):  # noqa: F811
