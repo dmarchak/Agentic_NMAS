@@ -271,6 +271,15 @@ class TestTheRoutes:
             assert f'aria-current="page"><span>{title}</span>' in html.replace("&#39;", "'"), slug
             assert not re.search(r"<script(?! defer src)|\son[a-z]+=", html.split("<main", 1)[1])
 
+    def test_every_page_s_title_is_a_summary_its_heading_the_same(self):
+        """C3543 (UI_RULES, "a title is a summary of at most 70 characters"): one page's title
+        ran to 80 ("… replace a token, turn NetBox writes off"), its h1 on the walk. Each page's
+        title (its breadcrumb) and its own "# " heading are at most 70 characters."""
+        for slug, title, _g, f in manual.PAGES:
+            assert len(title) <= 70, (slug, len(title), title)
+            head = manual.source(slug).splitlines()[0]
+            assert head.startswith("# ") and len(head) - 2 <= 70, (slug, f, head)
+
     def test_an_unknown_page_is_404(self):
         assert _client().get("/v2/help/no-such-page").status_code == 404
 

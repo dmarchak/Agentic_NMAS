@@ -211,6 +211,26 @@ def test_the_tab_draws_every_control_the_board_draws(networks):
     assert r.status_code == 200 and H.current("Default")["set"] == "off"
 
 
+def test_each_hard_stop_s_change_title_is_a_summary(networks):
+    """C3543 (UI_RULES, "a title is a summary of at most 70 characters"): the repeat window's
+    Edit… opened a modal titled "Change “The repeat window: a second bounce need becomes a
+    dampening proposal” on Lab" (84 characters, on the walk). Each hard stop's modal title, a
+    row's label in "Change “<label>” on <network>", is at most 70 characters on Default; what a
+    second need within the window becomes is the bounce row's to say."""
+    from modules import heal_page
+
+    before = H.current("Default")
+    _r, tab = _get(networks, BASE.format(n="Default") + "/tab")
+    for label, keys, _fmt in heal_page.GUARD_ROWS:
+        card = modal_of(tab, f"heal-guard-{keys[0]}")
+        assert card is not None, keys
+        title = re.search(r'<h3 class="modal-h"[^>]*>(.*?)</h3>', card, re.S).group(1)
+        assert title == f"Change “{label}” on Default" and len(title) <= 70, (keys, title)
+    assert "a second need within the repeat window is a dampening proposal" in tab
+    # Reading the tab changed no policy.
+    assert H.current("Default") == before
+
+
 def test_no_hard_stop_row_claims_a_guard_that_holds_nothing(networks):
     """The correctness review's G2-H2 (2026-11-18; 70e89a47, 9ffa279d): round 2 retired the
     grace (a drifted read settles on its first read, `detect._one`), guard 6 (`decide._g6` is

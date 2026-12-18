@@ -293,6 +293,11 @@ class TestRekey:
         html = _text(r)
         assert r.status_code == 200, html
         assert held in html and presented["fingerprint"] in html
+        # C3543 ("a title is a summary of at most 70 characters"): the heading names the port;
+        # where the key is read from (the host and its port) is the record's first row.
+        head = re.search(r'<h2 id="h-cs-op">(.*?)</h2>', html).group(1)
+        assert head == f"Accept a new host key for console-server port {pid}'s host", head
+        assert f"<dt>Host</dt><dd>{host} port " in html, html
         digest = re.search(r'name="hash" value="([0-9a-f]{16})"', html).group(1)
         r = client.post(f"{TAB}/port/{pid}/rekey", data={"hash": digest})
         html = _text(r)

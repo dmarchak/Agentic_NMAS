@@ -68,7 +68,9 @@ GUARD_ROWS = (
      ("heal_recurrence_count", "heal_recurrence_hours"), "{0} times in {1} h"),
     ("A fix undone this often is a fight",
      ("heal_fight_count", "heal_fight_minutes"), "{0} times, back within {1} min"),
-    ("The repeat window: a second bounce need becomes a dampening proposal",
+    # Its row's label is a modal's title too ("Change “<label>” on <network>"), held to 70
+    # characters (C3543); the bounce row below says what a second need within it becomes.
+    ("The repeat window for a dampening proposal",
      ("heal_repeat_halts_hours",), "{0} h"),
     # The action guards (19.4, H19): 13e's flap, measured from the logs; 13d's once. The port
     # bounce is built (H20; modules/heal/bounce.py, `actions.NOT_BUILT` empty), so the row

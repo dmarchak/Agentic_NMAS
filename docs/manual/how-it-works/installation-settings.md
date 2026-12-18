@@ -1,4 +1,4 @@
-# The installation's settings: save, test, replace a token, turn NetBox writes off
+# The installation's settings: save, test, tokens, NetBox writes
 
 The installation's own settings apply to every network, standalone ones included: the central
 NetBox, Proxmox, the author line of Mercury's commits and this host's address. They are on
