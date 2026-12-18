@@ -41,7 +41,12 @@
 - **Registered last, C4568 (C):** 62 agent worktrees from earlier sessions are still
   registered (under `<home>/nmas-worktrees` and `<home>/nmas-wt`). 51 hold uncommitted
   changes and 6 have a HEAD not on main. Nothing was removed: which of them hold work not
-  yet landed is unread. The Count is now 1737 (C 1333).
+  yet landed is unread.
+- **Registered last, C4569 (UNKNOWN), found while sizing C4568:** the Lab 9 kit's branch
+  `lab9-demo-fixes` holds seven Topology fixes and their rows (C4417, C4418, C4419) that
+  never reached main (`git cherry`: 7 of 7 not on main). The measurement is to apply them to
+  main in a throwaway worktree and read main's Topology tests against each. The Count is now
+  1738 (UNKNOWN 126, C 1333).
 - **In the session-end commit:**
   - The Count: 1736 open (A 5, B 274, UNKNOWN 125, C 1332).
   - C2743 closed by measurement.
