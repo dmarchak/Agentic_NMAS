@@ -703,7 +703,8 @@ def analyse(nodes: list, links: list) -> dict:
 def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: dict,
                   expected: dict = None, previous: dict = None, now: str = "",
                   at_here: list = None, before_links: dict = None, rip: dict = None,
-                  sdn: dict = None, netbox: dict = None, scraped: bool = True) -> dict:
+                  sdn: dict = None, netbox: dict = None, scraped: bool = True,
+                  cables: list = None) -> dict:
     """One network's graph, every layer and its analysis. *hosts* is the inventory (the
     population: a managed device the graph lacks is still a node, drawn apart with why).
     *expected* is the network's declared islands (``{device: {reason, by, at}}``); *previous*
@@ -738,6 +739,7 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         nodes[o] = {"managed": False, "role": "", "polled": False, "answering": False,
                     "lldp_read": False}
     sdn_said = _controller_layer(sdn, hosts, managed, results, nodes, phys, netbox)
+    cable_summary = _cabled(cables or [], nodes, phys)
     layers = {"physical": phys}
     layers.update(routing_links(intents, hosts, results, up))
     layers.update(rip_links(intents, hosts, rip or {}))
@@ -804,18 +806,26 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
             # host had joined them, hiding r6's island and naming itself a weak point). A
             # controller's hosts and the controller itself (S14's overlay) forward nothing
             # either.
-            carrying = [l for l in links if not l.get("manager") and not l.get("overlay")]
+            # NetBox's cables (C4418) place a device on the map but are not measured paths: a
+            # management network's cables would join every switch through its management
+            # switch and hide a data path's single point of failure, so they carry nothing in
+            # the analyses.
+            carrying = [l for l in links if not l.get("manager") and not l.get("overlay")
+                        and l.get("kind") != "cabled"]
             # C3010: a managed device with no LLDP series at all, that no link names and no
             # controller reads, was never measured: "not scraped", never an island.
             linked = {e for l in carrying for e in (l["a"], l["b"])}
+            cabled = {e for l in links if l.get("kind") == "cabled" for e in (l["a"], l["b"])}
             unscraped = sorted(n for n in names if nodes[n].get("managed")
                                and not nodes[n].get("lldp_read") and not nodes[n].get("sdn")
                                and n not in linked)
             for n in unscraped:
-                nodes[n]["not_scraped"] = True
+                # Drawn on its cables, said as placed by NetBox; else "not scraped" as before.
+                nodes[n]["cabled_only" if n in cabled else "not_scraped"] = True
             a = analyse([n for n in names if n != MANAGER and n not in unscraped], carrying)
             a.update(mercury_reach(links, nodes))
-            a["not_scraped"] = unscraped
+            a["not_scraped"] = [n for n in unscraped if n not in cabled]
+            a["cabled_only"] = [n for n in unscraped if n in cabled]
         else:
             a = analyse(names, links)
         # An island is of the FLEET: an outside peer cut off is not one of ours.
@@ -851,6 +861,8 @@ def network_graph(hosts: list, roles: dict, intents: dict, results: dict, up: di
         except Exception as exc:                     # noqa: BLE001 (the page lays out instead)
             log.warning("topology: the map could not be laid out (%s); the page lays it out", exc)
     out = {"nodes": nodes, "layers": layers, "analysis": analysis, "layout": laid}
+    if cable_summary["read"]:
+        out["cables"] = cable_summary
     if sdn_said is not None:
         out["sdn"] = sdn_said
     if not scraped:
@@ -1003,6 +1015,107 @@ def _name_hosts(hosts: list, netbox, switch_label: dict) -> None:
     for h in hosts:
         here_ = f"{h['switch_label']} {SDN.port_words(h['port_no'])}"
         h["elsewhere"] = [w for w in where[h["mac"]] if w != here_]
+
+
+#: A cable's link, said by its source (`_cabled`): NetBox records it, nothing measures it.
+CABLED = "NetBox (cabled)"
+
+
+def _cabled(cables: list, nodes: dict, phys: list) -> dict:
+    """NetBox's cables between two devices of the map that no measured link joins, added as
+    links of their own (``kind`` "cabled", source `CABLED`, ``state`` unknown: recorded, never
+    measured), so a device no LLDP scrape or controller reads is drawn where it is cabled, not
+    as a device apart (the operator, 2026-12-01, Lab 9: "topology should reference more than
+    just SDN controller information for non-SDN devices in the network"; C1863). A measured
+    link (LLDP, a controller) between the same two devices wins; a cable whose end is no device
+    of the map, or a planned one, is left out. *cables* is the committed NSOT export's
+    (`export._cable`'s ``{"a": [[device, interface], ...], "b": [...], "status", "label"}``).
+    Returns what became of them, for the page's coverage chip (a view showing a subset says
+    so): ``{"read", "drawn", "left": {why: [the cable's ends, in words]}}``."""
+    joined = {frozenset((l["a"], l["b"])) for l in phys if not l.get("overlay")}
+    # A cable names its devices as NetBox does: a managed device's node is keyed by that name,
+    # an SDN switch's by its DPID with NetBox's name beside it (`_controller_layer`'s
+    # ``sdn.netbox``; the Lab 9 kit, 2026-12-01: the router's cable to an SDN switch was
+    # skipped, the switch's node keyed "of:…5257").
+    key_of = {k: k for k in nodes}
+    key_of.update({(v.get("sdn") or {}).get("netbox"): k for k, v in nodes.items()
+                   if (v.get("sdn") or {}).get("netbox") and (v.get("sdn") or {})["netbox"]
+                   not in nodes})
+    out = {"read": len(cables), "drawn": 0, "left": {}}
+
+    def left(why, c):
+        ends = " to ".join("/".join(map(str, t)) for side in (c.get("a"), c.get("b"))
+                           for t in (side or [])[:1])
+        out["left"].setdefault(why, []).append(ends)
+
+    for c in cables:
+        # Each end is the cable's terminations on that side (`export._cable`: a list of
+        # ``[device, interface]``); a cable drawn as a link has one on each side.
+        try:
+            ((da, pa),), ((db, pb),) = c["a"], c["b"]
+        except (KeyError, TypeError, ValueError):
+            left("not one interface at each end", c)
+            continue
+        da, db = key_of.get(da, da), key_of.get(db, db)
+        if c.get("status") == "planned":
+            left("planned", c)
+            continue
+        if da == db:
+            left("both ends on one device", c)
+            continue
+        missing = [d for d in (da, db) if d not in nodes]
+        if missing:
+            left("an end on no device of the map", c)
+            continue
+        if frozenset((da, db)) in joined:
+            left("the two already joined by a measured link", c)
+            continue
+        if nodes[da].get("overlay") or nodes[db].get("overlay"):
+            left("an end drawn as a controller's host or the controller", c)
+            continue
+        joined.add(frozenset((da, db)))
+        a, b = sorted(((da, pa), (db, pb)))
+        phys.append({"a": a[0], "port_a": a[1], "b": b[0], "port_b": b[1], "kind": "cabled",
+                     "state": "unknown", "sources": [CABLED], "reported_by": [],
+                     "down_at": [], "cable": c.get("label") or "",
+                     "cable_status": c.get("status") or ""})
+        out["drawn"] += 1
+    return out
+
+
+def cables_of(list_name: str, errors: list) -> list:
+    """*list_name*'s cables from its committed NSOT export, ``[]`` when it has none committed;
+    read in the network's own repository and only where one is there, as `sdn.known.read`
+    reads it (a read creates no list); an export that cannot be read is said in the read's
+    errors."""
+    import os
+
+    from modules import config
+    from modules.nsot import export as X
+    from modules.nsot import listref
+    from modules.nsot.repo import has_repository
+
+    try:
+        if not listref.exists(list_name):
+            return []
+        repo = os.path.join(config.list_data_path(list_name), "config_repo")
+        if not has_repository(repo):
+            return []
+        got = X.read_in(repo, network=list_name)
+    except Exception as exc:                         # noqa: BLE001 (said as the read's error)
+        errors.append(f"{list_name}: NetBox's cables could not be read ({type(exc).__name__}: "
+                      f"{exc})")
+        return []
+    if not got.get("ok"):
+        # Said where a person sees it (the kit, 2026-12-01: a cable never drawn, and nothing
+        # on the page said why): absent is no export committed, never a failure.
+        if "absent" not in str(got.get("state") or "") and got.get("error"):
+            errors.append(f"{list_name}: NetBox's cables were not read: {got.get('error')}")
+        return []
+    # The records are the export's ``body`` (`export.build`: ``{"schema_version", "network",
+    # "netbox_version", "body"}``; the kit, 2026-12-01: read from the top, every network had
+    # no cables and nothing said so).
+    return list(((got.get("export") or {}).get("body") or {}).get("cables") or [])
 
 
 def _merge_by_dpid(nodes: dict, phys: list, managed: set, nb_names: dict) -> int:
@@ -1184,7 +1297,8 @@ def read(source=None, population=None, clock=time.time, previous=None, expected=
             hosts, roles, intents, results, up, expected=declared.get("islands") or {},
             previous=before, now=now, at_here=here() if at_here is None else at_here,
             before_links=before_links, rip=listref.keyed(rip_lists, ref) or {},
-            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors))
+            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors),
+            cables=cables_of(list_name, errors))
     if rip_error:
         errors.append(rip_error)
     return {"configured": True, "networks": networks, "errors": errors, "read_at": now}
@@ -1207,7 +1321,8 @@ def _controllers_only(population, sdn, clock, netbox=None) -> dict:
             continue
         networks[listref.network_id(ref)] = network_graph(
             hosts, {}, {}, {}, {}, expected={}, previous=None, now=now, at_here=[],
-            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors), scraped=False)
+            sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors), scraped=False,
+            cables=cables_of(list_name, errors))
     if not networks:
         return {"configured": False, "networks": {}, "errors": []}
     return {"configured": False, "networks": networks, "errors": errors, "read_at": now}

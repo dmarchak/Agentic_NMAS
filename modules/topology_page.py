@@ -199,7 +199,8 @@ def source_words(l: dict) -> str:
         return "measured"
     if not srcs:
         return "LLDP"
-    kinds = ["LLDP" if s.startswith("LLDP") else "controller" for s in srcs]
+    kinds = ["LLDP" if s.startswith("LLDP") else "NetBox" if s.startswith("NetBox")
+             else "controller" for s in srcs]
     return " + ".join(dict.fromkeys(kinds))
 
 
@@ -370,6 +371,13 @@ def _link(l: dict, layers: dict, on: list, nodes: dict, twoway: dict = None) -> 
         classes.append("bad")
         whats.append(("bad", f"link down at {', '.join(label(d) for d in l.get('down_at') or [])}",
                       l.get("since"), l.get("since_seen")))
+    elif l.get("kind") == "cabled":
+        # NetBox's cable, which nothing measures (2026-12-01, Lab 9: a device no scrape or
+        # controller reads is drawn where it is cabled): never drawn as up.
+        classes.append("unread")
+        whats.append(("unread", "cabled in NetBox"
+                      + (f" (cable {l['cable']})" if l.get("cable") else "")
+                      + "; not measured: no LLDP scrape or controller reports it", "", False))
     elif l.get("state") == "unknown" and l.get("kind") == "controller":
         # S14: a link only its controller reports, the controller not read now: kept as last
         # read, never drawn as up.
@@ -459,6 +467,8 @@ def _link(l: dict, layers: dict, on: list, nodes: dict, twoway: dict = None) -> 
                + (", both directions" if l.get("directions", 0) > 1 else ", one direction"))
     elif l.get("kind") == "hybrid":
         how = f"one link, two sources: {' and '.join(l.get('sources') or [])}"
+    elif l.get("kind") == "cabled":
+        how = "cabled in NetBox, not measured"
     else:
         how = ""
     if l.get("sources"):
@@ -899,6 +909,21 @@ def _coverage(list_name: str, net: dict, value_at: str, now: float = None,
         # words, never drawn.
         if c.get("orphans"):
             chips.append({"text": SDN.orphan_words(c["name"], c["orphans"]), "cls": "warn"})
+        # A host on a port the loop read down is said, never drawn (2026-12-01, Lab 9).
+        if c.get("down_words"):
+            chips.append({"text": c["down_words"], "cls": "warn"})
+    # NetBox's cables (C4418): how many were read and drawn, and why the rest were left out,
+    # each reason with the cables it took.
+    cab = net.get("cables") or {}
+    if cab.get("read"):
+        said = "; ".join(f"{len(v)} {why} ({', '.join(v[:3])}{'…' if len(v) > 3 else ''})"
+                         for why, v in sorted((cab.get("left") or {}).items()))
+        placed = ((net.get("analysis") or {}).get("physical") or {}).get("cabled_only") or []
+        chips.append({"text": f"NetBox's cables · {cab['read']} read, {cab['drawn']} drawn"
+                              + (f"; {len(placed)} device{'s' if len(placed) != 1 else ''} "
+                                 f"placed by them, not measured, so not counted in weak "
+                                 f"points: {', '.join(placed)}" if placed else "")
+                              + (f"; left out: {said}" if said else ""), "cls": ""})
     try:
         got = E.stored(list_name)
     except Exception as exc:                          # noqa: BLE001 (said on the chip)
