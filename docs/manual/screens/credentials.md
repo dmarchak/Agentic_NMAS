@@ -23,7 +23,9 @@ The card at the top answers one question: does the record you hold recover every
 reads one of these:
 
 - **current:** every credential in use is in the last export;
-- **not current:** it names the devices rotated since, which the record cannot recover;
+- **not current:** it names the devices rotated since, which the record cannot recover, and,
+  for a day after the first of them, the time to export it again by (Needs attention's row is
+  a warning until then, critical after);
 - **not intact:** the last download did not arrive whole;
 - **none exported:** nothing says a record exists;
 - **not judged yet:** job health has no judgement of this record yet;

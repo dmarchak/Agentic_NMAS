@@ -109,8 +109,12 @@ The emergency access backup is sealed off the host, so the tool cannot open it. 
 compare: every export logs a salted digest of each device's credential (never the value),
 and job health compares the newest export's digests with the credentials held now. When a
 device was rotated since the export, the network's record gets one row, naming every such
-device: "The emergency access backup is out of date: N device(s) rotated since the last export
-(…)", its detail "the record <made> holds an older credential for <devices>", and its action
+device. For a day after the first rotation it misses it is a warning, "The emergency access
+backup is behind: N device(s) rotated since the last export (…), since <time>; export it again
+by <deadline>", every rotation of that day joining the same row; past the deadline it is
+critical, "… is out of date: …, past its <deadline> deadline". A device the record has no
+entry for (one added since the export) starts no clock, so that row is critical at once. Its
+detail is "the record <made> holds an older credential for <devices>", and its action
 **Export it on Credentials…**. Export again after every rotation, and verify the copy on the
 machine that keeps it: the host logs that an export was made, never where the file went. The
 record has two more rows of its own: its last download did not arrive intact, and it has not

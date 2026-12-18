@@ -224,6 +224,72 @@ class TestJobHealthTracksIt:
         assert level == "danger" and "cannot recover a device rotated since" in words
 
 
+class TestBehindBeforeOutOfDate:
+    """C2032 (the operator, 2026-10-28): at fleet scale every rotation raised a Critical on the
+    most sensitive item. The record is BEHIND, a warning naming its deadline, for a day after
+    the first rotation it misses (`BREAKGLASS_BEHIND_HOURS`), and out of date, danger, past it;
+    a device with no entry starts no clock, so that record is out of date at once."""
+
+    ROTATED = 1_790_000_000.0
+
+    def _rows(self, monkeypatch, now, current=None):
+        from modules import job_health as J
+        from modules.nsot import scheduled_rotation as SR
+        monkeypatch.setattr(SR, "last_rotations",
+                            lambda: {"s1": (self.ROTATED, J._iso(self.ROTATED))})
+        exported = dict(_now_digests(), s1=bg.currency_digest("s1", "admin", "old-s1-pass-1234"))
+        exports = {"state": "ok", "by_list": {"default": {
+            "at": self.ROTATED - 3600, "list": "default", "path": "/media/x.bg",
+            "devices": exported}}}
+        return [r for r in J.breakglass_rows(exports=exports,
+                                             current={"default": current or _now_digests()},
+                                             intact={}, drills={}, all_exports={}, now=now)
+                if r["unit"] == "breakglass:default"]
+
+    def test_inside_the_day_it_is_behind_naming_its_deadline(self, monkeypatch):
+        from modules import job_health as J
+        (row,) = self._rows(monkeypatch, now=self.ROTATED + 23 * 3600)
+        by = J._iso(self.ROTATED + J.BREAKGLASS_BEHIND_HOURS * 3600)
+        assert J.BREAKGLASS_BEHIND_HOURS == 24
+        assert row["state"] == "breakglass_behind" and row["devices"] == ["s1"]
+        assert row["deadline"] == by
+        assert row["headline"] == (
+            "The emergency access backup is behind: 1 device rotated since the last export "
+            f"(s1), since {J._iso(self.ROTATED)}; export it again by {by}")
+        assert row["action"]["open"] == "breakglass_export", "the same one action"
+
+    def test_past_the_day_it_is_out_of_date_naming_the_deadline_it_passed(self, monkeypatch):
+        from modules import job_health as J
+        (row,) = self._rows(monkeypatch, now=self.ROTATED + 25 * 3600)
+        assert row["state"] == "breakglass_stale"
+        assert row["headline"].endswith(
+            f"past its {J._iso(self.ROTATED + 24 * 3600)} deadline")
+
+    def test_a_device_with_no_entry_is_out_of_date_at_once(self, monkeypatch):
+        current = dict(_now_digests(), r9=bg.currency_digest("r9", "admin", "r9-pass-55667"))
+        (row,) = self._rows(monkeypatch, now=self.ROTATED + 60, current=current)
+        assert row["state"] == "breakglass_stale" and "r9" in row["devices"]
+        assert "deadline" not in row["headline"]
+
+    def test_needs_attention_draws_behind_as_a_warning_and_the_page_names_the_deadline(
+            self, monkeypatch):
+        from modules import attention as A
+        from modules import job_health as J
+        rows = self._rows(monkeypatch, now=self.ROTATED + 3600)
+        got = A.job_health_source(health=lambda: {"jobs": rows})
+        (r,) = [x for x in got["rows"] if x["id"] == "job_health:breakglass:default"]
+        assert r["level"] == "warning" and r["what"].startswith(
+            "The emergency access backup is behind")
+        assert A._JOB_STATES["breakglass_behind"][1] == "warning"
+        from modules import breakglass_page as P
+        cached = {"state": "ok", "doc": {"last_good": {
+            "value": {"health": {"jobs": rows}}, "value_at": J._iso(self.ROTATED + 3600)}}}
+        page = P.record("default", cached=cached, intact={}, exports={
+            "state": "ok", "by_list": {"default": {"at": self.ROTATED - 3600, "devices": {}}}})
+        assert page["state"] == "stale" and page["stale"] == ["s1"]
+        assert page["words"].endswith("; export it again by " + J._iso(self.ROTATED + 24 * 3600))
+
+
 class TestTheRotationNamesTheRecord:
     @pytest.mark.parametrize("state", ["rotated_and_persisted",
                                        "rotated_persistence_not_attempted",

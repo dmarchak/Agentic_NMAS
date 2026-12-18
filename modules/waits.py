@@ -101,6 +101,17 @@ WAITS = {
         "reasoned from a late help arriving in pieces with the prompt alone on the screen "
         "between them; the stalls themselves are unmeasured, each skip kept in the record",
         "reasoned", True, ("POLL_S", "QUIET_S")),
+    # ── The emergency access backup (C2032) ──────────────────────────────────────────────
+    "modules/job_health.py::breakglass_rows": _w(
+        "a person to export the network's emergency access backup again after a rotation it "
+        "misses: its row is a warning naming the deadline until BREAKGLASS_BEHIND_HOURS after "
+        "the first such rotation, and danger past it; the next export clears it at once",
+        "a day (24 h): one working day for a person to export it again, every rotation of "
+        "that day in the same row; reasoned from the operator's sort of C2032 (2026-10-28: "
+        "\"a Warning, Critical only past the deadline\"), which named no deadline, and taken "
+        "under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, 2026-12-18); no rate of "
+        "exports exists to measure",
+        "reasoned", True, ("BREAKGLASS_BEHIND_HOURS",)),
     # ── The heal and its operations ──────────────────────────────────────────────────────
     "modules/heal/act.py::read_symptom": _w(
         "a heal's symptom gone from its reader's store, re-read every POLL_SECONDS until gone "

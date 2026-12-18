@@ -1206,6 +1206,24 @@ def startup_rows(read=None, now: float = None) -> list:
     return rows
 
 
+#: C2032 (the operator, 2026-10-28: one break-glass row, "a Warning, Critical only past the
+#: deadline"): how long after the first rotation it misses the emergency access backup is
+#: behind (a warning) before it is out of date (danger). A day: one working day for a person
+#: to export it again, every rotation of that day in the same row. A decision taken under the
+#: Phase 7 mode (docs/STANDING_APPROVAL_LOG.md), not a measurement: no rate of exports exists.
+BREAKGLASS_BEHIND_HOURS = 24
+
+
+def _iso_epoch(text: str):
+    """The epoch of an ISO UTC instant (`_iso`'s shape, or with an offset), None when it is
+    not one."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                     all_exports=None, now=None) -> list:
     """C182: does the emergency access backup hold the credential NMAS holds NOW?
@@ -1325,13 +1343,26 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                         if r["state"] == "differs") if s)
             missing = sorted(r["device"] for r in stale if r["state"] != "differs")
             older = ", ".join(r["device"] for r in stale if r["state"] == "differs") or "none"
+            # C2032: behind (a warning) until BREAKGLASS_BEHIND_HOURS after the first rotation
+            # it misses, out of date (danger) past it. A device with no entry has no rotation
+            # to start the clock, so a record missing one is out of date at once, as before.
+            first = _iso_epoch(sinces[0]) if sinces else None
+            deadline = (first + BREAKGLASS_BEHIND_HOURS * 3600
+                        if first is not None and not missing else None)
+            behind = deadline is not None and now < deadline
+            n = f"{len(devices)} device{'s' if len(devices) != 1 else ''}"
+            headline = (
+                f"The emergency access backup is behind: {n} rotated since the last export "
+                f"({', '.join(devices)}), since {sinces[0]}; export it again by {_iso(deadline)}"
+                if behind else
+                f"The emergency access backup is out of date: {n} rotated since the last export "
+                f"({', '.join(devices)})" + (f", since {sinces[0]}" if sinces else "")
+                + (f", past its {_iso(deadline)} deadline" if deadline is not None else ""))
             rows.append({"unit": f"breakglass:{list_name}", "what": what,
-                         "devices": devices, "list": list_name, "state": "breakglass_stale",
-                         "max_age_minutes": 0,
-                         "headline": (f"The emergency access backup is out of date: "
-                                      f"{len(devices)} device{'s' if len(devices) != 1 else ''} "
-                                      f"rotated since the last export ({', '.join(devices)})"
-                                      + (f", since {sinces[0]}" if sinces else "")),
+                         "devices": devices, "list": list_name,
+                         "state": "breakglass_behind" if behind else "breakglass_stale",
+                         "max_age_minutes": 0, "deadline": _iso(deadline) if deadline else "",
+                         "headline": headline,
                          "action": {"label": "Export it on Credentials…: as it stands it cannot "
                                              "recover the devices named. Verify the copy on the "
                                              "machine that keeps it: this host logs the "

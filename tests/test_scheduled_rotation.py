@@ -1083,16 +1083,21 @@ def test_after_a_rotation_the_break_glass_row_says_since_when(data, monkeypatch)
     from modules.nsot import credential_rotation as cr
     cr.record_outcome("rotate", {"device": "s1", "state": cr.ROTATED_PENDING_PERSIST,
                                  "steps": [], "via": "scheduled rotation (policy set by x)"}, list_name="Lab")
-    when = SR.last_rotations()["s1"][1]
+    at, when = SR.last_rotations()["s1"]
     old = {"s1": bg.currency_digest("s1", "admin", "old-s1-pass-1234")}
     new = {"s1": bg.currency_digest("s1", "admin", "new-s1-pass-5678")}
+    # Read after the rotation's day (C2032: inside it the record is behind, a warning); this
+    # test's `now` was a fixed instant before the rotation it records, which the deadline
+    # now reads.
     rows = breakglass_rows(exports={"state": "ok", "by_list": {"default": {
         "at": 1_790_000_000.0, "list": "default", "path": "/media/x.bg", "devices": old}}},
         current={"default": new}, intact={}, drills={"rows": []}, all_exports={"rows": []},
-        now=1_790_000_100.0)
+        now=at + 2 * 86400)
     (row,) = [r for r in rows if r["state"] == "breakglass_stale"]
+    from modules.job_health import _iso, _iso_epoch
     assert row["headline"] == ("The emergency access backup is out of date: 1 device rotated since "
-                               f"the last export (s1), since {when}")
+                               f"the last export (s1), since {when}, past its "
+                               f"{_iso(_iso_epoch(when) + 86400)} deadline")
     assert row["action"]["open"] == "breakglass_export"
 
 

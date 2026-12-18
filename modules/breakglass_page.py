@@ -78,12 +78,16 @@ def record(list_name: str, cached=None, exports=None, intact=None) -> dict:
             out["words"] = ("Job health has not judged the record yet (it reads every 5 "
                             "minutes); the last export held the credentials in use when made")
         return out
-    stale = [j for j in mine if j.get("state") == "breakglass_stale"]
+    # Behind (C2032, inside its deadline) cannot recover them either: the same words, with
+    # the deadline job health set.
+    stale = [j for j in mine if j.get("state") in ("breakglass_stale", "breakglass_behind")]
     if stale:
         out["stale"] = sorted({d for j in stale for d in (j.get("devices") or [j.get("device", "")])})
+        by = next((j.get("deadline") for j in stale
+                   if j.get("state") == "breakglass_behind" and j.get("deadline")), "")
         out.update(state="stale", words=(
             f"The record cannot recover {', '.join(out['stale'])}: rotated since it was "
-            f"exported ({_iso(last.get('at'))})"))
+            f"exported ({_iso(last.get('at'))})" + (f"; export it again by {by}" if by else "")))
         return out
     if any(j.get("state") == "ok" for j in mine):
         out.update(state="current", words=f"Every device's credential in use is in the record "

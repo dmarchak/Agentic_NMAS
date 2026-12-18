@@ -1159,6 +1159,10 @@ _JOB_STATES = {
     "not_monitored": ("is not configured for an integration the network uses", "warning"),
     "breakglass_stale": ("is out of date: it cannot recover a device rotated since its export",
                          "danger"),
+    # C2032: rotated since its export, inside the day after the first such rotation
+    # (`job_health.BREAKGLASS_BEHIND_HOURS`): a warning naming its deadline; danger past it.
+    "breakglass_behind": ("is behind: export it again by its deadline, or it cannot recover a "
+                          "device rotated since its export", "warning"),
     "breakglass_not_intact": ("emergency access backup's last download did not arrive intact",
                               "danger"),
     # No export of the network is logged (`breakglass.currency`'s "never"): known, and a thing

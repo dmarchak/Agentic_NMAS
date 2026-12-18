@@ -67,7 +67,7 @@ Every rotation and every persist writes a row (each step's name, outcome and rea
 
 ## After a rotation
 
-The emergency access backup holds the old password, so the result's next step is a new break-glass export. Until it is exported again, Needs attention has one row for the network's record, naming every device rotated since its export (a rotation from the device page and a scheduled one alike).
+The emergency access backup holds the old password, so the result's next step is a new break-glass export. Until it is exported again, Needs attention has one row for the network's record, naming every device rotated since its export (a rotation from the device page and a scheduled one alike): a warning naming the deadline, a day after the first rotation it misses, and critical past it.
 
 ## On a schedule {#scheduled}
 
