@@ -618,6 +618,13 @@ def substitute(text: str, derived: dict) -> str:
     return _PLACEHOLDER.sub(one, text)
 
 
+def name_of(t: Template) -> str:
+    """Plan *t*'s name for a screen: its words' first clause, cut at the first colon or
+    bracket, so the clause's detail stays in the words drawn under it (UI_RULES: "a title is a
+    summary of at most 70 characters", C3543; one plan's first clause ran to 136)."""
+    return re.split(r":| \(", t.words)[0].strip()
+
+
 def title_of(key: str, values: dict) -> str:
     """Plan *key*'s title with *values* (an attempt's or a proposal's, the device included),
     each interface also in its short form, for a screen; its words when a value is missing."""
@@ -631,7 +638,7 @@ def title_of(key: str, values: dict) -> str:
     try:
         return substitute(t.title, derived)
     except Refused:
-        return t.words.split(":")[0]
+        return name_of(t)
 
 
 def program(t: Template, derived: dict) -> list:

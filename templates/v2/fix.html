@@ -19,7 +19,7 @@
 {%- else %}
 <div id="fix-live" class="inc" hx-disinherit="*" hx-get="{{ url_for('fixes_v2.fix', key=p.key, list=p.network) }}" hx-select="#fix-live" hx-trigger="nmas:saved_plans from:body, nmas:privileged from:body" hx-swap="outerHTML">
 <section class="card inc-bluf simple" aria-labelledby="fx-title" data-fix="{{ p.key }}">
-  <h1 class="simple-title" id="fx-title">{{ p.name }} {{ info('fixes', 'fix') }}</h1>
+  <h1 class="simple-title" id="fx-title"{% if p.about %} title="{{ p.about }}"{% endif %}>{{ p.name }} {{ info('fixes', 'fix') }}</h1>
   <p class="simple-impact" title="{{ p.fixes }}">Fixes: {{ p.fixes }}</p>
   <p class="simple-status" role="status">{{ badge(p.words, p.badge, title=p.hover) }} {{ p.said }}{% if p.heal_now and p.how == 'automatic' and not p.deleted %} (self-healing on {{ p.network }}: {{ p.heal_now }} now){% endif %}{% if p.version %} · version {{ p.version }}{% endif %} · {{ p.record.summary }}</p>
   <div class="simple-acts">

@@ -1256,7 +1256,7 @@ details.pack-section { border-top: 1px solid var(--line-2); padding: 4px 0; }
 details.pack-section > summary { cursor: pointer; }
 details.pack-section > summary h3 { display: inline; margin: 0; }
 details.pack-section[open] > summary { margin-bottom: 4px; }
-.pack-count { font-weight: 400; color: var(--ink-2); }
+.pack-count { font-weight: 400; color: var(--ink-2); font-size: 13px; }
 /* The intent difference's lines in the pack (`_evidence_pack.html`), one to a line, masked;
    "+ " in intent and not on the device, "- " on the device and not in intent. */
 code.pack-diff { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0;

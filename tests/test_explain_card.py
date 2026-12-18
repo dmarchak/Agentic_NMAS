@@ -193,6 +193,26 @@ def test_who_a_hypothesis_names_is_the_model_s_or_mercury_s(world):  # noqa: F81
 
 # ── the pack collapsed, each section with its count ───────────────────────────────────────
 
+def test_each_section_s_heading_is_its_words_alone_its_marks_after_it(world):  # noqa: F811
+    """C3543 (UI_RULES, "a title is a summary of at most 70 characters"): a section's h3 held
+    its words, its count, its key ("neighbour_events"), its state and its provenance chips,
+    up to 121 characters on the walk (2026-12-18). The h3 is the section's words alone; the
+    count, key, state and mark follow it in the same summary."""
+    html = _pack_page(world)
+    heads = re.findall(r'<details class="pack-section" data-ref="([^"]+)"[^>]*>\s*<summary>'
+                       r'<h3>(.*?)</h3>(.*?)</summary>', html, re.S)
+    assert len(heads) == len(world.pack["sections"]) >= 10, len(heads)
+    for ref, h3, after in heads:
+        s = next(s for s in world.pack["sections"] if s["ref"] == ref)
+        words = " ".join(re.sub(r"<[^>]+>", " ", h3).split())
+        assert words == s["words"] and len(words) <= 70, (ref, words)
+        assert f'<span class="pack-ref">{ref}</span>' in after, (ref, after)
+        if EP.section_count(s):
+            assert 'class="pack-count"' in after, (ref, after)
+    # Reading the pack asked the provider nothing.
+    assert world.sent == []
+
+
 def test_every_section_is_collapsed_and_names_its_count(world):  # noqa: F811
     html = _pack_page(world)
     sections = re.findall(r'<details class="pack-section" data-ref="([^"]+)" id="[^"]+"'

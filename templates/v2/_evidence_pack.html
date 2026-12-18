@@ -74,13 +74,15 @@
   {#- Each section collapsed (board AlertsExplain revised 2026-10-29, "the answer card first"):
       its summary names it, its count (`evidence_pack.section_count`, carried as
       *section_counts*), its reference, state and mark; it opens by a click, or by a citation
-      chip in the answer above (nmas_v2.js, `jumpToCite`), which highlights the piece. -#}
+      chip in the answer above (nmas_v2.js, `jumpToCite`), which highlights the piece. The heading
+      is the section's words alone, its title (UI_RULES: "a title is a summary of at most 70
+      characters", C3543); its count, reference, state and mark follow it in the summary. -#}
   {%- for s in pack.sections %}
   {%- set n = (section_counts or {}).get(s.ref) %}
   <details class="pack-section" data-ref="{{ s.ref }}" id="{{ pack.id }}-{{ s.ref }}" data-keep="sec-{{ pack.id }}-{{ s.ref }}">
-    <summary><h3><span class="pack-sec-words">{{ s.words }}</span>{% if n %} <span class="pack-count" data-count="{{ s.ref }}">· {{ n }}</span>{% endif %} <span class="pack-ref">{{ s.ref }}</span> {{ badge(ST.get(s.state, s.state), SK.get(s.state, 'muted')) }}
+    <summary><h3><span class="pack-sec-words">{{ s.words }}</span></h3>{% if n %} <span class="pack-count" data-count="{{ s.ref }}">· {{ n }}</span>{% endif %} <span class="pack-ref">{{ s.ref }}</span> {{ badge(ST.get(s.state, s.state), SK.get(s.state, 'muted')) }}
       {%- if s.provenance == 'captured' %} <span class="pack-prov" data-provenance="captured" title="{{ s.provenance_words }}">captured at the time</span>
-      {%- elif s.provenance %} {{ badge(PW.get(s.provenance, s.provenance), PK.get(s.provenance, 'muted'), title=s.provenance_words) }}{% endif %}</h3></summary>
+      {%- elif s.provenance %} {{ badge(PW.get(s.provenance, s.provenance), PK.get(s.provenance, 'muted'), title=s.provenance_words) }}{% endif %}</summary>
     {%- if s.provenance and s.provenance != 'captured' %}<p class="pack-source" data-provenance="{{ s.provenance }}">{{ s.provenance_words[:1]|upper }}{{ s.provenance_words[1:] }}{% if s.as_of_commit %} (the Intent check at <span class="mono">{{ s.as_of_commit }}</span>){% endif %}.</p>{% endif %}
     <p class="pack-source">{{ sdn.alert_source if sdn and s.name == 'alert' else (s.source or s.name) }}{% if s.read_at %}, read {{ stamp(s.read_at) }}{% endif %}{% if s.why %}: {{ s.why }}{% endif %}</p>
     {%- if s.name == 'sdn' and sdn %}

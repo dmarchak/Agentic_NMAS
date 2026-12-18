@@ -61,7 +61,8 @@ deviation from board fix-bpdu-guard, logged: "A fix's How it runs offers every m
 in"). No other region moves. Compared by the template's diff and tests/test_fix_mode_lower.py
 and tests/test_confirm_buttons_drawn.py, not by new shots. Templates sha256 before:
 `6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`.
-Templates sha256: `08e5307bbe374c2ae34e7b0a2467deb85975d155095813c3b1c2d5020984a263`
+Compared again 2026-12-18 (C3543, "a title is a summary of at most 70 characters"): a built-in command plan's name, the h1, is its words' first clause cut at the first colon or bracket (`command_plan.name_of`), where it was cut at the colon only, so one plan's h1 ran to 136 characters past its one-line ellipsis; the sentence it summarises is on the h1's hover. The BLUF card keeps its three one-line rows (R5); no region moves; no region's verdict moved. Compared by the template's diff (tests/test_fixes_page.py `test_a_built_in_plan_s_name_is_a_summary_and_its_page_leads_with_it`).
+Templates sha256: `7712269f78db03a0be9c6a3e422b810e27d42fc7ceae411bbebca762dafb1ead`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with

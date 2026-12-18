@@ -116,3 +116,29 @@ def test_the_count_line_says_whether_any_fix_has_run(store):  # noqa: F811
     said = line()
     assert f"{after['ran']} {'has' if after['ran'] == 1 else 'have'} run" in said, said
     assert "none has run yet" not in said
+
+
+def test_a_built_in_plan_s_name_is_a_summary_and_its_page_leads_with_it(store):  # noqa: F811
+    """C3543 (UI_RULES, "a title is a summary of at most 70 characters"): a built-in plan's
+    name was its words cut at the first colon, and one plan's first clause ran to 136 characters
+    ("Restart an IOS-XE device's telemetry stack (its NETCONF-YANG processes, never the device),
+    after …"), the fix page's h1. The name is cut at the first colon or bracket
+    (`command_plan.name_of`), each built-in's at most 70, and its page's h1 draws it, the
+    sentence it summarises on its hover (the card's lines are one line each, R5)."""
+    import app as A
+
+    plans = CP.builtin()
+    assert len(plans) >= 3, sorted(plans)
+    for t in plans.values():
+        name = CP.name_of(t)
+        assert name and len(name) <= 70 and t.words.startswith(name), (t.key, name)
+    t = plans["telemetry-stack-restart"]
+    assert CP.name_of(t) == "Restart an IOS-XE device's telemetry stack"
+    r = A.app.test_client().get(f"/v2/fixes/{t.key}?list={NET}")
+    assert r.status_code == 200, r.status_code
+    tag, h1 = r.get_data(as_text=True).split('id="fx-title"', 1)[1].split(">", 1)
+    assert h1.split("<", 1)[0].strip() == "Restart an IOS-XE device&#39;s telemetry stack", h1
+    # The sentence the name summarises is on its hover, whole.
+    assert "(its NETCONF-YANG processes, never the device), after the collector" in tag, tag
+    # Reading the page saved nothing and ran nothing.
+    assert S.read()["plans"] == {} and FP.listing(NET)["ran"] == 0

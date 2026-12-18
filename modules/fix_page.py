@@ -273,7 +273,7 @@ def builtins(network: str, runs=None, capped=False) -> list:
     for t in CP.builtin().values():
         fixes = "; ".join(_cond_words({"condition": c}) for c in t.fixes) or \
             t.words.split(":")[0]
-        out.append(_builtin_row(t.key, t.words.split(":")[0].strip(), fixes, "manual",
+        out.append(_builtin_row(t.key, CP.name_of(t), fixes, "manual",
                                 PLAN_HOVER, record_of(network, [t.key], runs=runs,
                                                       capped=capped), "plan"))
     for key, name, fixes, hover in TELEMETRY:
@@ -748,8 +748,10 @@ def page(network: str, key: str) -> dict:
     """A fix's page (the module docstring): ``{"kind", "key", "network", "name", "fixes",
     "how", "badge", "words", "said", "hover", "heal_now", "from", "contents", "origin",
     "record", "limits", "changed", "runnable", "why_not"}``, *record* `record_of`'s as the page
-    draws it (`_page_record`). Whether a saved fix is shared is said by its Origin's Scope. A
-    read."""
+    draws it (`_page_record`). A built-in plan's *about* is its words' first sentence, the
+    title's hover (its name is that sentence's summary, `command_plan.name_of`; C3543).
+    Whether a saved fix is shared is said by its Origin's Scope. A read."""
+    from modules.nsot import command_plan as CP
     from modules.nsot import saved_plans as S
 
     got = find(network, key)
@@ -782,7 +784,7 @@ def page(network: str, key: str) -> dict:
         out["limits"] = [{"name": c["name"], **lim} for c in checks + verify
                          for lim in c["limits"]]
     if got["kind"] == "plan":
-        out.update(name=t.words.split(":")[0].strip(),
+        out.update(name=CP.name_of(t), about=t.words.split(". ")[0].rstrip("."),
                    fixes="; ".join(_cond_words({"condition": c}) for c in t.fixes)
                    or t.words, how="manual", hover=PLAN_HOVER,
                    record=_page_record(record_of(network, [key])),
@@ -1166,7 +1168,7 @@ def builtin_offer(network: str, found: dict, key: str) -> dict:
     prob = P.classify(found)
     if not prob.device or prob.condition not in t.fixes:
         return {}
-    name = t.words.split(":")[0].strip()
+    name = CP.name_of(t)
     values, why = builtin_values(t, found)
     if why:
         return {"key": key, "name": name, "values": {}, "hash": "", "refusals": [why]}
@@ -1215,7 +1217,7 @@ def run_card(network: str, key: str, *, incident: str = "", device: str = "",
     # incidents by the conditions it ``fixes:``, else a device and its declared parameters.
     builtin = got["kind"] == "plan"
     f, t = got["fix"] or {}, got["template"]
-    c["name"] = t.words.split(":")[0].strip() if builtin else (f.get("name") or key)
+    c["name"] = CP.name_of(t) if builtin else (f.get("name") or key)
     if f.get("retired"):
         return dict(c, why=f"{c['name']} is deleted: Restore… under How it runs brings it back")
     porting = builtin_port(t) if builtin else S.port_actions(network).get(key)
