@@ -8,6 +8,20 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4573-rung-2
+
+- **Asked (2026-12-19 ~05:35 UTC, 22:35 Denver on the 18th):** the lost stream's rung 2
+  (recreate the subscriptions) restarted r7 on 2026-11-17. Its telemetry process crashed about
+  5 seconds after the lines were sent, and r7 did not answer for about 7 minutes. The other kept
+  run, on r2, did not restart it. You said both "Don't skip rung 2" and "Never a reload anywhere
+  in the ladder"; on this measurement they contradict each other. The card, the ladder and the
+  AI now state the risk, and no fix holding the line runs by itself unless a person accepts it.
+  **Options:** (a) take rung 2 off the ladder: after the receiver re-add, go to rung 3
+  (restart the telemetry stack), whose own effect on a wedged session is not measured;
+  (b) keep it, with the risk stated, run only by your Approve; (c) keep it, and also withdraw the
+  approval of its three lines so each run needs them approved again. **Recommendation:** (b): the
+  crash came on a session already wedged, rung 3 is unmeasured there, and you decide each run.
+
 ### c3097-auto-sentence
 
 - **Asked (2026-12-19 ~02:10 UTC, 19:10 Denver on the 18th):** HEAL_TO_INTENT section 12's

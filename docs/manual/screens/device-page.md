@@ -344,7 +344,10 @@ reload is, and so is a window the tool was told about beforehand. v2's only cont
 declares such a window is the device's own **Reload…**; a restart made any other way can be
 declared beforehand only outside the interface (a known gap, registered to be built). Anything else is
 unplanned, and is also on Needs
-attention for seven days. A device that is down is not read, so its readings around a restart
+attention for seven days. When Mercury sent the device a change around an unplanned restart
+(recorded from 15 minutes before it last answered to 15 minutes after it was back), both name
+that change, how many lines it sent and when: near in time is not proof of the cause, and it is
+the first thing to read. A device that is down is not read, so its readings around a restart
 have a gap as long as the restart; the restart is found by comparing its newest reading with
 the one read before the gap, however long it was gone. While a planned window lasts, the
 header reads "Restarting as planned · by … · back by ~…" in place of "Not reachable"; under a

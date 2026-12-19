@@ -374,9 +374,6 @@ UNDRAWN = {
     "GET /v2/who": [
         ("kind", "person or service: a service is already drawn by its label; the kind itself "
                  "is drawn nowhere")],
-    "POST /v2/device/<name>/intent/check": [
-        ("stage status", "the check's HTTP status and failing stage; the card draws its error "
-                         "with line and column")],
 }
 #: +5 2026-10-16: P7-05's two fragments, the same plumbing as their pages. -4 2026-10-16:
 #: C868 (the restore chooser draws each moment's `subject`, on both routes) and C869 (the
@@ -421,7 +418,8 @@ UNDRAWN = {
 #: carry no coverage row or facts; the card's own route, walked after it, still does.
 #: -12 2026-12-18: C2032 (a), the profiles page's four routes draw a device's `on` (its Next
 #: due), its policy words (the Policy from cell's title) and an unreadable run record.
-UNDRAWN_CEILING = 339
+#: -2 2026-12-19: C1430, the intent editor's check hands its card only what it draws.
+UNDRAWN_CEILING = 337
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

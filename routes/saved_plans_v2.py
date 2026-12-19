@@ -132,7 +132,8 @@ def runs_on(incident):
         on = {"count": 0, "devices": [], "words": f"Couldn't load: {o['why']}"}
     else:
         on = S.runs_on(network, S.kept_match(o["match"], lambda k: args.get(f"keep_{k}") == "1"),
-                       incident, dry_run=args.get("dry_run") == "1", parameters=o["parameters"])
+                       incident, dry_run=args.get("dry_run") == "1", parameters=o["parameters"],
+                       commands=o["commands"])
     return _strict(render_template("v2/_saved_plans_runs_on.html", incident=incident,
                                    on=_line(on)))
 
@@ -153,7 +154,8 @@ def save_script(incident):
     match = S.kept_match(o["match"], lambda k: form.get(f"keep_{k}") == "1")
     # C4050: the other open incidents it runs on are those its line named, or nothing is saved.
     dry_run = form.get("dry_run") == "1"
-    on = S.runs_on(network, match, incident, dry_run=dry_run, parameters=o["parameters"])
+    on = S.runs_on(network, match, incident, dry_run=dry_run, parameters=o["parameters"],
+                   commands=o["commands"])
     posted = (form.get("runs_on") or "").strip()
     if posted != on["digest"]:
         return _draw(network, incident, 409, level="danger", words=(
@@ -189,8 +191,10 @@ def save_script(incident):
         # C4306, C4366: saved, but Manual only, said in place (its line said so before the
         # press): its risk is a person's to accept, in its own press.
         return _draw(network, incident, level="ok", words=(
-            f"Saved Manual only: {e['name']} matches {S.port_scope(e)}, not only access "
-            "ports, so it runs by itself only once a person accepts that risk with Promote…"))
+            f"Saved Manual only: {e['name']} "
+            + ("can restart the device" if S.restart_risk(e) else
+               f"matches {S.port_scope(e)}, not only access ports")
+            + ", so it runs by itself only once a person accepts that risk with Promote…"))
     return _draw(network, incident)
 
 

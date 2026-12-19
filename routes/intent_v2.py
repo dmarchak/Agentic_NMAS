@@ -97,13 +97,18 @@ def normalise_ctx(ref, dev) -> dict:
     return ctx
 
 
-#: A draft's preview keys the row draws: `_intent_words.html`'s and the intent editor's check
-#: partial's (`_intent_check.html`), and no others.
-_DRAFT_DRAWN = ("changed", "changes", "device_keeps", "message", "yaml", "vs_intent_changed",
-                "blocking_reasons",
+#: A preview's keys the intent editor's check partial draws (`_intent_check.html`), for a draft
+#: in words as for an edit typed by hand.
+_CHECK_DRAWN = ("blocking_reasons",
                 "column", "deployable", "diffs", "document_changed", "error", "intent_note",
-                "line", "masked_not_compared", "ok", "rendered", "template", "unmodelled",
-                "vlan_database")
+                "line", "masked_not_compared", "message", "ok", "rendered", "template",
+                "unmodelled", "vlan_database")
+#: A draft's preview keys the row draws: `_intent_words.html`'s and the check partial's, and no
+#: others.
+_DRAFT_DRAWN = _CHECK_DRAWN + ("changed", "changes", "device_keeps", "yaml",
+                               "vs_intent_changed")
+#: A typed edit's: the check partial's, with what only the editor's own commit acts on.
+_TYPED_DRAWN = _CHECK_DRAWN + ("canonical", "path_dropped", "proof")
 #: Of its `diffs`, what the check partial reads (`d.*`), with the golden's sha and time and each
 #: pending line's words.
 _DIFFS_DRAWN = ("edit_changes", "edit_rows", "from_edit", "from_edit_rows", "golden",
@@ -111,11 +116,12 @@ _DIFFS_DRAWN = ("edit_changes", "edit_rows", "from_edit", "from_edit_rows", "gol
 _PENDING_DRAWN = ("at", "line", "section", "sha", "then", "words")
 
 
-def _drawn(p: dict) -> dict:
-    """A draft's preview cut to what the row draws (every carried field is drawn)."""
-    out = {k: p[k] for k in _DRAFT_DRAWN if k in p}
-    out["changes"] = [{"summary": c.get("summary", "")} for c in p.get("changes") or []
-                      if isinstance(c, dict)]
+def _drawn(p: dict, keys: tuple = _DRAFT_DRAWN) -> dict:
+    """A preview cut to what its card draws, *keys* (every carried field is drawn)."""
+    out = {k: p[k] for k in keys if k in p}
+    if "changes" in keys:
+        out["changes"] = [{"summary": c.get("summary", "")} for c in p.get("changes") or []
+                          if isinstance(c, dict)]
     d = p.get("diffs")
     if isinstance(d, dict):
         out["diffs"] = {k: d[k] for k in _DIFFS_DRAWN if k in d}
@@ -267,7 +273,7 @@ def check(name):
         return refusal
     ref, dev = found
     text = request.form.get("yaml", "")
-    p = intent_edit.preview(ref.name, dev.get("hostname", ""), text)
+    p = _drawn(intent_edit.preview(ref.name, dev.get("hostname", ""), text), _TYPED_DRAWN)
     # The editor's Commit, drawn again beside the answer (out of band): for a formatting-only
     # edit it names it and waits on the proof (C1693, board H-N).
     return _strict(render_template("v2/_intent_check.html", p=p, host=dev.get("hostname", ""),
@@ -305,7 +311,8 @@ def commit(name):
     host = dev.get("hostname", "")
     text, base = request.form.get("yaml", ""), request.form.get("base", "")
     summary = request.form.get("summary", "")
-    got = intent_edit.commit(ref.name, host, text, summary, base, identity.request_actor())
+    got = intent_edit.commit(ref.name, host, text, summary, base, identity.request_actor(),
+                             path_ack=request.form.get("path_ack", ""))
     if got.get("stage") == "moved":
         return _card({"state": "moved", "host": host, "list": ref.name, "m": got,
                       "text": text, "summary": summary}, 409)

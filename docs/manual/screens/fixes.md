@@ -95,9 +95,13 @@ Inside **How it runs**, for a saved fix:
   ports, any port, a role Mercury does not recognise) it states **the risk** first, that it
   would run by itself on those ports, uplinks among them, and your press accepts it for this
   fix and this version: the fix keeps who accepted it, when, and the statement (the operator's
-  ruling of 2026-11-29: any port fix may be automatic once a person approves it). A fix made
+  ruling of 2026-11-29: any port fix may be automatic once a person approves it). A fix holding
+  a line that has restarted a device states that as its risk too, whatever it matches: removing a
+  telemetry subscription is one, since on one of its two kept runs the device's telemetry
+  process crashed and the device restarted. A fix made
   Manual only by rule (by the 2026-11-28 access-only rule, as a port fix made Automatic before
-  a person could accept its risk, or as one Automatic with no person recorded) says which here,
+  a person could accept its risk, as one that can restart the device with no person's accepted
+  risk, or as one Automatic with no person recorded) says which here,
   and may be set Automatic again the same way. The Fixes list's hover on an Automatic fix says
   who approved it and how (saving it, or accepting its risk). Restore… brings a deleted fix back
   in the mode a person last set; nothing in Mercury makes a fix Automatic by itself.

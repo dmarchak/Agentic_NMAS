@@ -942,6 +942,54 @@ def append(row: dict) -> None:
     _append("restarts.jsonl", row)
 
 
+def change_before(r: dict, rows: list) -> dict:
+    """The one of *rows* (a device's receipts, `nsot.receipts.read`) whose change was sent to the
+    device shortly before the restart *r*, or ``{}`` (C3905: a repair of Mercury's crashed a
+    router, the run was recorded only as "unverified", and the restart's row named no change).
+    Shortly before: recorded from `PLANNED_SLACK_SECONDS` before the device last answered to the
+    same after it was back, since a run whose device restarts under it records itself only
+    once its reads give up. The newest recorded by the time it was back, else the first after:
+    a repair sent to the device once it was back is never the one named over it. Near in time is not a cause: the row says what was sent and when,
+    and the person reads both. PURE."""
+    from modules.nsot import receipts
+
+    back = _epoch(r.get("at", ""))
+    if not back:
+        return {}
+    seen = _epoch(r.get("last_seen") or "") or back
+    near = sorted((_epoch(x.get("at") or ""), n) for n, x in enumerate(rows or ())
+                  if receipts.row_sent(x)
+                  and seen - PLANNED_SLACK_SECONDS <= _epoch(x.get("at") or "")
+                  <= back + PLANNED_SLACK_SECONDS)
+    by_then = [n for at, n in near if at <= back]
+    return rows[by_then[-1] if by_then else near[0][1]] if near else {}
+
+
+def change_words(r: dict, kept: dict = None) -> str:
+    """"Mercury sent it 14 lines around then (a command plan, recorded at 2026-11-17T01:31:38Z)"
+    for an unplanned restart *r* a change of Mercury's came near (`change_before`), or ``""``.
+    A record that cannot be read is said, never read as no change. *kept* holds each network's
+    record once read, for a caller saying many restarts. ``""`` for a restart naming no
+    network, whose receipts are nobody's to read."""
+    from modules.nsot import receipts
+
+    name, kept = r.get("list") or "", {} if kept is None else kept
+    if not name:
+        return ""
+    if name not in kept:
+        kept[name] = receipts.read(name, limit=None)
+    got = kept[name]
+    if got["state"] == "unreadable":
+        return ("whether Mercury sent it a change around then could not be read "
+                f"({got.get('error') or 'no reason given'})")
+    x = change_before(r, [x for x in got["rows"] if x.get("device") == r.get("device")])
+    if not x:
+        return ""
+    n = receipts.config_lines(x)
+    return (f"Mercury sent it {n} line{'' if n == 1 else 's'} around then "
+            f"({receipts.noun(x)}, recorded at {x['at']})")
+
+
 def words(r: dict) -> str:
     """"r3 restarted unexpectedly at 2026-10-02T08:34:00Z — reason: critical software exception
     (crash file saved)". Its times are instants (C3290): Needs attention and History's restart

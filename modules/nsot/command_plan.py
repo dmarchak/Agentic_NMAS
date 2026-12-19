@@ -631,14 +631,31 @@ def title_of(key: str, values: dict) -> str:
     from modules.nsot import ifnames
 
     t = template_of(key)
+    risk = restart_words(t, values)
     derived = dict(values or {})
     for name, spec in t.parameters.items():
         if spec["type"] == "interface" and derived.get(name):
             derived[f"{name}_short"] = ifnames.abbreviate(ifnames.canonical(derived[name]))
     try:
-        return substitute(t.title, derived)
+        return substitute(t.title, derived) + risk
     except Refused:
-        return name_of(t)
+        return name_of(t) + risk
+
+
+#: How a title says its plan can restart its device (`restart_words`), before the device's name.
+CAN_RESTART = "; it can restart "
+
+
+def restart_words(t: Template, values: dict) -> str:
+    """What every title of plan *t* ends with when one of its lines can restart the device
+    (`command_policy.restart_risk`, C3905), or ``""``: said in the title, so each screen that
+    names the plan (the incident's card, a fix's page, Run…, History) says it before and after
+    Approve."""
+    from modules.nsot import command_policy
+
+    if not command_policy.restart_risk(t.commands):
+        return ""
+    return f"{CAN_RESTART}{(values or {}).get('device') or 'the device'}"
 
 
 def program(t: Template, derived: dict) -> list:
@@ -782,7 +799,8 @@ def preview(network: str, key, values, *, sources=None, store=None,
             if result == "fail":
                 out["refusals"].append(f"{p['name']}: {words}")
     auth = authorised(t, lines)
-    out.update(title=substitute(t.title, derived), program=lines, authorised=auth)
+    out.update(title=substitute(t.title, derived) + restart_words(t, derived), program=lines,
+               authorised=auth)
     if out["refusals"]:
         return out
     out["hash"] = plan_hash(network, t, got["values"], lines, auth)

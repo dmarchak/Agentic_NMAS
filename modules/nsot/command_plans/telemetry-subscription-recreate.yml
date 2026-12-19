@@ -10,22 +10,25 @@
 # configuration after must equal the one before, line for line, or the run is refused and
 # rolled back; the rollback puts back every removed subscription from the pre-change snapshot
 # (pipeline `transient_removal_units`, `removal.restore_program`), then compares the whole
-# configuration again and says NOT RESTORED with each line still differing. Its shapes are
-# NOT measured (scripts/nmas-telemetry-reset-probe measures them on a router): until each is proposed
-# (held PROVISIONAL, modules/nsot/command_policy.py) the plan's preview refuses it; once
-# proposed, a person's Approve of the plan, its lines shown, sends them (32ad9360). Whether the
-# device takes the removals and re-adds in one batch, and how long the streams take to return,
-# are UNMEASURED: the probe measures both.
+# configuration again and says NOT RESTORED with each line still differing. Until each shape is
+# proposed (held PROVISIONAL, modules/nsot/command_policy.py) the plan's preview refuses it; once
+# proposed, a person's Approve of the plan, its lines shown, sends them (32ad9360).
+# MEASURED on its two kept runs (C3905): the probe's on a test router (2026-11-16) took the
+# removals and re-adds in one batch and its streams were back in 11 and 13 s; the other, on a
+# router whose session was wedged (2026-11-17), crashed the device's telemetry process within
+# seconds and the device restarted, not answering for about 7 minutes. So its title says it can
+# restart the device (`command_policy.MAY_RESTART`), and it never runs by itself unless a person
+# accepted that risk (`saved_plans.automatic_risk`).
 kind: command_plan
 key: telemetry-subscription-recreate
-title: "Recreate {device}'s subscriptions on {subscription}'s receiver from intent: those streams pause (time not yet measured); traffic unaffected"
+title: "Recreate {device}'s subscriptions on {subscription}'s receiver from intent: those streams pause"
 words: >-
   Recreate a receiver's telemetry subscriptions from committed intent: every subscription the
   device sends to that receiver removed whole and added back exactly as intent renders it, in one
   batch, after the collector's stale session is closed, for a lost stream whose receiver re-add
-  already failed in the incident. Only those subscriptions' streams pause (unmeasured);
-  routing, forwarding and the device's other subscriptions are untouched. Its lines are
-  unmeasured shapes: once proposed, a person's Approve of this plan, its lines shown, sends them
+  already failed in the incident. On one kept run those streams were back in 13 s; on the other
+  the device's telemetry process crashed and the device restarted, cutting its traffic for about
+  7 minutes. A person's Approve of this plan, its lines shown, sends them
 net_zero: true
 parameters:
   device:

@@ -806,6 +806,50 @@ UPLINK_WHY = {
 _UPLINK_WHY = "a fault seen on an uplink may lie beyond the port"
 
 
+def restart_risk(e: dict) -> str:
+    """What was measured of a line of the saved fix *e* that can restart the device
+    (`command_policy.restart_risk`, C3905), or ``""``. PURE."""
+    from modules.nsot import command_policy
+
+    steps = ((e or {}).get("template") or {}).get("steps") or []
+    return command_policy.restart_risk(
+        [c for s in steps if isinstance(s, dict) for c in s.get("commands") or []])
+
+
+#: A restart among what a risk covers (`risk_scope`).
+RESTARTS = "a plan that can restart the device"
+
+
+def risk_scope(e: dict) -> str:
+    """What the risk of *e* (`automatic_risk`) covers, in a few words: the ports it runs on
+    ("trunk ports") when they are not access ports alone, and that it can restart the device.
+    What an acceptance is bound to (``risk_accepted``'s ``scope``) and what each sentence about
+    it names; ``""`` when there is no risk. PURE."""
+    scope, role = port_scope(e), str(((e or {}).get("match") or {}).get("port_role") or "")
+    parts = [scope] if scope and role not in ROLES_WITHOUT_RISK else []
+    if restart_risk(e):
+        parts.append(RESTARTS)
+    return " and ".join(parts)
+
+
+def risk_said(scope: str, runs: str = "runs by itself on") -> str:
+    """An accepted risk's *scope* (`risk_scope`) as a clause: "it runs by itself on trunk
+    ports", "it can restart the device", or both. PURE."""
+    parts = [p for p in str(scope or "").split(" and ") if p]
+    ports = [p for p in parts if p != RESTARTS]
+    said = [f"it {runs} {' and '.join(ports)}"] if ports else []
+    if RESTARTS in parts:
+        said.append("it can restart the device")
+    return " and ".join(said)
+
+
+def _fix_for(e: dict) -> str:
+    """"a fix for trunk ports", or "a fix that can restart the device", for a sentence about
+    its risk. PURE."""
+    return ("a fix that can restart the device" if restart_risk(e)
+            else f"a fix for {port_scope(e)}")
+
+
 def automatic_risk(e: dict) -> str:
     """The risk a person accepts in making the saved fix *e* Automatic, in words, or ``""``
     when there is none to accept: THE one rule (C4366; the operator's ruling of 2026-11-29,
@@ -817,16 +861,20 @@ def automatic_risk(e: dict) -> str:
     without the acceptance, a stored one Automatic with none accepted reads Manual by rule
     (`ruled_manual`) and its run is refused, and the incident card's Make this fix automatic?,
     its saved line's Promote… and a fix's page's Set Automatic… state it before the press
-    (`promote_line`). An access-port fix, or a fix acting on no port, has none. PURE."""
+    (`promote_line`). An access-port fix, or a fix acting on no port, has none, unless one of
+    its lines can restart the device (`restart_risk`, C3905): that is a risk whatever it
+    matches. PURE."""
     m = (e or {}).get("match") or {}
-    scope = port_scope(e)
+    scope, crash = port_scope(e), restart_risk(e)
+    restart = (f"it can restart the device with no one pressing Run ({crash}); making it "
+               "Automatic, you accept that risk") if crash else ""
     if not scope or str(m.get("port_role") or "") in ROLES_WITHOUT_RISK:
-        return ""
+        return restart
     named = "any port (its match names no port role)" if scope == "any port" else scope
     why = UPLINK_WHY.get(str(m.get("condition") or ""), _UPLINK_WHY)
     return (f"it runs by itself on {named}, not only access ports, so on uplinks too: acting "
             f"on an uplink with no one pressing Run can cut off everything beyond it ({why}); "
-            "making it Automatic, you accept that risk")
+            + (restart or "making it Automatic, you accept that risk"))
 
 
 def _plan_digest(e: dict) -> str:
@@ -862,7 +910,7 @@ def _accepted(e: dict) -> bool:
         return True
     took = e.get("risk_accepted") or {}
     return (bool(took.get("by")) and not _not_a_person(took.get("by"))
-            and took.get("scope") == port_scope(e))
+            and took.get("scope") == risk_scope(e))
 
 
 #: Who converts a stored fix to Manual only by rule (C4311, C4366), and why, by the rule that
@@ -876,6 +924,9 @@ RULED_WHY_RISK = ("made Manual only under the operator's ruling of 2026-11-29: a
                   "for any port but access ports runs by itself only once a person accepts its "
                   "risk, and none had; Set Automatic… makes it Automatic again, stating the "
                   "risk")
+RULED_WHY_RESTART = ("made Manual only: one of its lines can restart the device, and no person "
+                     "had accepted that risk; Set Automatic… makes it Automatic again, stating "
+                     "the risk")
 RULED_WHY_NO_PERSON = ("made Manual only: it was Automatic with no person recorded as making it "
                        "so, and nothing in Mercury makes a fix Automatic by itself; a "
                        "person makes it Automatic again with Set Automatic…")
@@ -885,12 +936,14 @@ def ruled_words(e: dict) -> str:
     """The rule a fix made Manual only by rule (``manual_by_rule``) was converted under, in
     words (its page and History draw them): an Automatic fix naming no person
     (`RULED_WHY_NO_PERSON`), an err-disable fix of the 2026-11-28 ruling's reach
-    (`problem.PORT_ROLE_CONDITIONS`, `RULED_WHY`), else the 2026-11-29 ruling's
-    (`RULED_WHY_RISK`). PURE."""
+    (`problem.PORT_ROLE_CONDITIONS`, `RULED_WHY`), one whose lines can restart the device
+    (`RULED_WHY_RESTART`, C3905), else the 2026-11-29 ruling's (`RULED_WHY_RISK`). PURE."""
     from modules import problem as P
 
     if _not_a_person((e or {}).get("promoted_by")):
         return RULED_WHY_NO_PERSON
+    if restart_risk(e):
+        return RULED_WHY_RESTART
     if ((e or {}).get("match") or {}).get("condition") in P.PORT_ROLE_CONDITIONS:
         return RULED_WHY
     return RULED_WHY_RISK
@@ -912,6 +965,10 @@ def ruled_manual(e: dict) -> str:
                 "Automatic by itself, so it is Manual only until a person sets it Automatic")
     if not automatic_risk(e) or _accepted(e):
         return ""
+    if restart_risk(e):
+        return (f"{name} has a line that can restart the device, and no person has accepted "
+                "that risk, so it is Manual only; Set Automatic… makes it Automatic again, "
+                "stating the risk")
     scope = port_scope(e)
     named = "any port (its match names no port role)" if scope == "any port" else scope
     return (f"{name} matches {named} and was made Automatic before a person could accept that "
@@ -1136,9 +1193,9 @@ def promote(key: str, *, actor: str, actor_verified: str, person: bool,
         if risk:
             e["risk_accepted"] = {"by": actor, "at": e["promoted_at"],
                                   "verified": actor_verified,
-                                  "scope": port_scope(e), "words": risk}
+                                  "scope": risk_scope(e), "words": risk}
             # History keeps 300 characters (`_change`): the scope is the statement's own.
-            said += f"; its risk accepted: it runs by itself on {port_scope(e)}"
+            said += f"; its risk accepted: {risk_said(risk_scope(e))}"
         else:
             e.pop("risk_accepted", None)
         _change(e, "automatic", actor, said)
@@ -2157,7 +2214,9 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
                                         incident_id),
                name=default_name(prob, rec.get("title") or t.title),
                dismissed=put_off(inc), parameters=dict(t.parameters),
-               runs_on=runs_on(network, match, incident_id, parameters=t.parameters))
+               commands=list(t.commands),
+               runs_on=runs_on(network, match, incident_id, parameters=t.parameters,
+                               commands=t.commands))
     return out
 
 
@@ -2239,7 +2298,7 @@ def kept_match(match: dict, keep) -> dict:
 
 
 def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, *,
-            press: str = "Save", parameters: dict = None) -> dict:
+            press: str = "Save", parameters: dict = None, commands=()) -> dict:
     """What Save (Automatic, or Dry run when *dry_run*, with *match*) runs on besides
     *incident_id* ("" for none: a fix's own page), said before the press (*press* names it:
     Save, Promote or Set Automatic, C4261) (ruling 3, the operator, 2026-11-18: "Save names the
@@ -2247,15 +2306,16 @@ def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, 
     redrawn as they change): ``{"count", "devices", "words", "manual"}``, read from the
     script-saved retry's own selection (`heal.retry.would_run`), never a second matching;
     *manual* when Save saves this match Manual only (`automatic_risk`, C4306, C4366, of the
-    fix Save would make: *match* on the verified run's plan, *parameters* its parameters), its
-    words saying so and naming nothing it runs on. A read."""
+    fix Save would make: *match* on the verified run's plan, *parameters* its parameters and
+    *commands* its lines), its words saying so and naming nothing it runs on. A read."""
     from modules.heal import retry
 
     # C4306, C4366: a Save (not Dry run) of a port fix whose match is not access ports saves
     # Manual only (`save_fix`): its risk is a person's to accept in its own press, so it runs on
     # nothing by itself, said so before the press (*manual*).
     would = {"match": match or {}, "name": "this fix",
-             "template": {"parameters": dict(parameters or {})}}
+             "template": {"parameters": dict(parameters or {}),
+                          "steps": [{"commands": list(commands or ())}]}}
     manual = press == "Save" and not dry_run and bool(automatic_risk(would))
     if manual:
         got = {"auto": False, "incidents": [], "devices": [], "error": ""}
@@ -2269,7 +2329,7 @@ def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, 
     n, devices = len(got["incidents"]), got["devices"]
     other = "other " if incident_id else ""
     if manual:
-        words = (f"Saved Manual only: a fix for {port_scope(would)} is made automatic only by a "
+        words = (f"Saved Manual only: {_fix_for(would)} is made automatic only by a "
                  "person accepting its risk, with Promote… once it is saved; until then it "
                  "runs only when a person presses Run")
     elif got["error"]:
@@ -2308,8 +2368,12 @@ def default_name(problem, plan_title: str) -> str:
     ports)"), else the plan's own title. At most 120 characters, as a saved name is kept."""
     cause = str(getattr(problem, "cause", "") or "").strip()
     role = str(getattr(problem, "port_role", "") or "").strip()
+    # A title's "it can restart <device>" is added wherever the plan is named (C3905), for the
+    # device it names then: never kept in a name, which would say it twice.
+    from modules.nsot.command_plan import CAN_RESTART
+
     name = (f"{cause} recovery" + (f" ({role} ports)" if role else "")) if cause else \
-        str(plan_title or "Saved fix")
+        str(plan_title or "Saved fix").split(CAN_RESTART)[0]
     return name[:120]
 
 

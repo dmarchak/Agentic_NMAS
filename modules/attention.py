@@ -6387,10 +6387,14 @@ def restart_source(cached=None) -> dict:
                      if not r.get("planned")]
     except RuntimeError as exc:
         return source_result("restarts", label, read_at=started, took_ms=took, error=str(exc))
-    rows = []
+    rows, receipts_read = [], {}
     for r in unplanned:
         crash = r.get("crash_file", "")
+        # C3905: a change of Mercury's sent to it around then is said first, and opened first.
+        change = R.change_words(r, receipts_read)
         action = (f"Read the crash file ({crash}) and check the host at that time" if crash else
+                  "Read what Mercury sent it on its History, and the device's log around then"
+                  if change.startswith("Mercury sent it") else
                   "Read the device's log around then and check the host at that time")
         rows.append(row(source="restarts", kind="unplanned",
                         key=f"{r.get('list', '')}|{r['device']}|{r['at']}",
@@ -6398,7 +6402,8 @@ def restart_source(cached=None) -> dict:
                         devices=[r["device"]], since=_ts(r.get("at")), event=r["at"],
                         clears_at=(_ts(r.get("at")) + R.ATTENTION_DAYS * 86400
                                    if _ts(r.get("at")) else None),
-                        cause=(f"Its uptime counter reset (found {r.get('seen_at', '?')} in "
+                        cause=((f"{change}. " if change else "")
+                               + f"Its uptime counter reset (found {r.get('seen_at', '?')} in "
                                "Prometheus's sysUpTime), and no reload by the tool and no planned "
                                "window covers it."),
                         operands={"list": r.get("list"), "reason": r.get("reason"),

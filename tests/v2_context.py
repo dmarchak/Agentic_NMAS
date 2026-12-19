@@ -856,9 +856,16 @@ def _intent_check(client, lab, _mp):
     text = open(os.path.join(lab["repo"], "host_vars", "r3.yml"), encoding="utf-8").read()
     edited = text.replace("hostname: r3", "hostname: r3-edited", 1)
     assert edited != text, "r3's committed intent names no hostname to edit"
-    for yaml in (text, edited):
+    # One that drops a line Mercury may reach r3 by (its vty lines, C1430), its syslog block
+    # given the heartbeat the seeded one lacks, which refuses a document before its checks.
+    from modules.nsot import hostvars
+    cut_off = dict(hostvars.from_yaml(text), lines=[])
+    cut_off["logging"]["syslog"]["heartbeat"] = 300
+    cut_off = hostvars.to_yaml(cut_off)
+    for yaml in (text, edited, cut_off):
         r = client.post("/v2/device/r3/intent/check", data={"yaml": yaml})
         assert r.status_code == 200, r.status_code
+    assert "This may cut Mercury off from r3" in r.get_data(as_text=True)
 
 
 def _intent_deploy_offer(client, _lab, _mp):

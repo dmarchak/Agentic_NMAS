@@ -907,10 +907,12 @@ def restarts(ctx):
     acks = _acks.read()
     if acks["state"] == "unreadable" and any(not r.get("planned") for r in rows):
         errors.append(f"the acknowledgement record could not be read: {acks.get('error', '')}")
-    events = []
+    events, receipts_read = [], {}
     for r in rows:
         if not _mine(ctx, r.get("device", "")):
             continue
+        # C3905: a change of Mercury's sent to the device around an unplanned restart is named.
+        change = "" if r.get("planned") else _restarts.change_words(r, receipts_read)
         ack = None if r.get("planned") else _acks.covering(
             f"restarts:{r.get('list', '')}|{r.get('device', '')}|{r.get('at', '')}",
             r.get("at", ""), acks["rows"])
@@ -921,7 +923,8 @@ def restarts(ctx):
                    detail=(("reason: " + r["reason"]) if r.get("reason") else
                            f"reason not read ({r.get('reason_error') or 'no answer'})")
                    + (f"; crash file {r['crash_file']}" if r.get("crash_file") else "")
-                   + (f"; planned: {r['planned_why']}" if r.get("planned_why") else ""),
+                   + (f"; planned: {r['planned_why']}" if r.get("planned_why") else "")
+                   + (f"; {change}" if change else ""),
                    outcome="crash" if r.get("crash_file") else
                    ("planned" if r.get("planned") else "unplanned"),
                    marks=[m for m, on in (("corrected", r.get("planned_correction")),

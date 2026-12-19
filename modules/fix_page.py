@@ -374,8 +374,10 @@ def _approved_by(f: dict) -> str:
     by a person's press, saving it, or setting it Automatic."""
     took = f.get("risk_accepted") or {}
     if took.get("by"):
-        return (f"set Automatic by {_people(took['by'])}, who accepted its risk: it runs on "
-                f"{took.get('scope') or 'its ports'}")
+        from modules.nsot import saved_plans as S
+
+        return (f"set Automatic by {_people(took['by'])}, who accepted its risk: "
+                f"{S.risk_said(took.get('scope') or 'its ports', 'runs on')}")
     if f.get("promoted_at") and f.get("promoted_at") == f.get("saved_at"):
         return (f"saved by {_people(f.get('promoted_by') or f.get('saved_by'))}, and saving it "
                 "was the approval")
@@ -807,8 +809,9 @@ def page(network: str, key: str) -> dict:
           and not f.get("held_manual")):
         # C4366: Automatic only by a person accepting its risk, said where it is set.
         said = ("runs only when a person presses Run…; Set Automatic… makes it run by itself "
-                f"once a person accepts its risk: it runs on {S.port_scope(f)}, not "
-                "only access ports")
+                "once a person accepts its risk: "
+                + ("it can restart the device" if S.restart_risk(f) else
+                   f"it runs on {S.port_scope(f)}, not only access ports"))
     elif how == "manual" and f.get("held_manual"):
         said = (f"was Automatic; Manual only until version {f['held_manual'].get('version')} "
                 "has a verified run, then it can be set Automatic again")

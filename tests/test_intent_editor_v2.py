@@ -246,6 +246,141 @@ class TestCommitting:
         assert "Your whole document, to copy from" in html
 
 
+class TestDroppingTheManagementPath:
+    """C1430: a hand edit deleted a switch's route to the manager in place of the look-alike
+    beside it, and the check said nothing for the 3.5 minutes the record was wrong."""
+
+    MANAGER = "ip route 192.0.2.250 255.255.255.255 192.0.2.1"
+    ALIKE = "ip route 192.0.2.25 255.255.255.255 192.0.2.1"
+
+    @pytest.fixture
+    def routed(self, ed, monkeypatch):
+        """s4's intent committed with both routes; 192.0.2.250 is this host."""
+        from modules.nsot import hostvars
+        from modules.nsot.parsers import get_parser
+        from tests.test_intent_editor import CONFIG
+
+        monkeypatch.setattr("modules.nsot.removal.host_addresses", lambda: ["192.0.2.250"])
+        opened = intent_edit.open_doc("lab", "s4")
+        routes = get_parser("cisco_ios").parse(
+            CONFIG + f"\n{self.MANAGER}\n{self.ALIKE}\n")["static_routes"]
+        assert len(routes) == 2, routes
+        doc = dict(hostvars.from_yaml(opened["yaml"]), static_routes=routes)
+        got = intent_edit.commit("lab", "s4", hostvars.to_yaml(doc), "both routes",
+                                 opened["base"], "t")
+        assert got["ok"] and got["changed"], got
+        return doc
+
+    def _without(self, doc, address):
+        """The edit that drops the one route to *address*, and the version it was opened at."""
+        from modules.nsot import hostvars
+
+        opened = intent_edit.open_doc("lab", "s4")
+        kept = [r for r in doc["static_routes"] if f"{address} " not in str(r)]
+        assert len(kept) == 1, doc["static_routes"]
+        return hostvars.to_yaml(dict(doc, static_routes=kept)), opened["base"]
+
+    def _commit(self, ed, text, base, **form):
+        return _post(ed, "/v2/device/s4/intent/commit", yaml=text, base=base,
+                     summary="the stale route", **form)
+
+    def test_the_check_names_the_line_and_why_and_asks_for_a_tick(self, ed, routed):
+        text, _base_at = self._without(routed, "192.0.2.250")
+        r, html = _post(ed, "/v2/device/s4/intent/check", yaml=text)
+        assert r.status_code == 200 and "This may cut Mercury off from s4" in html, html[:800]
+        assert self.MANAGER in html and "an address of this host (the manager)" in html
+        assert re.search(r'name="path_ack" value="[0-9a-f]{16}" form="intent-form" required', html)
+        assert self.MANAGER.split()[2] in intent_edit.open_doc("lab", "s4")["yaml"], \
+            "a check writes nothing"
+
+    def test_the_look_alike_route_is_dropped_with_nothing_asked(self, ed, routed):
+        text, base = self._without(routed, "192.0.2.25")
+        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=text)
+        assert "path_ack" not in html and self.ALIKE in html, "the diff draws it, no warning"
+        r, html = self._commit(ed, text, base)
+        assert r.status_code == 200 and "Committed to s4's intent" in html, html[:800]
+
+    def test_an_unticked_commit_is_refused_and_a_ticked_one_is_recorded(self, ed, routed):
+        import subprocess
+
+        text, base = self._without(routed, "192.0.2.250")
+        before = intent_edit.open_doc("lab", "s4")["yaml"]
+        for form, said in (({}, "nobody ticked that it is meant"),
+                           ({"path_ack": "0" * 16}, "the lines ticked as meant are not these")):
+            r, html = self._commit(ed, text, base, **form)
+            assert r.status_code == 409 and said in html and self.MANAGER in html, html[:900]
+            assert _text(html) == text, "the edit is kept"
+            assert intent_edit.open_doc("lab", "s4")["yaml"] == before, "nothing written"
+        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=text)
+        key = re.search(r'name="path_ack" value="([0-9a-f]+)"', html).group(1)
+        r, html = self._commit(ed, text, base, path_ack=key)
+        assert r.status_code == 200 and "Committed to s4's intent" in html, html[:900]
+        body = subprocess.run(["git", "-C", ed["repo"], "log", "-1", "--format=%B"],
+                              capture_output=True, text=True).stdout
+        assert f"Path-Line-Dropped: {self.MANAGER}" in body, body
+
+    def test_an_intent_that_moved_is_said_to_have_moved_first(self, ed, routed):
+        text, base = self._without(routed, "192.0.2.250")
+        theirs, _b = self._without(routed, "192.0.2.25")
+        assert intent_edit.commit("lab", "s4", theirs, "theirs", base, "other")["ok"]
+        r, html = self._commit(ed, text, base)
+        assert r.status_code == 409 and "Their change" in html, html[:800]
+        assert intent_edit.open_doc("lab", "s4")["yaml"] == theirs, "nothing of mine written"
+
+
+class TestWhichLinesCarryThePath:
+    """`removal.path_lines_dropped`: what Mode B protects, an interface's or the vty lines' own
+    only where they carry the path."""
+
+    BEFORE = """interface Vlan1
+ description mgmt
+ ip address 192.0.2.14 255.255.255.0
+!
+interface Vlan6
+ description users
+ ipv6 address 2001:db8:6::14/64
+!
+ip ssh version 2
+ipv6 route 2001:db8::/32 2001:db8:6::1
+line vty 0 4
+ exec-timeout 10 0
+ transport input ssh
+"""
+
+    @pytest.mark.parametrize("mgmt, gone, named", [
+        ("192.0.2.14", " ip address 192.0.2.14 255.255.255.0\n", True),
+        ("192.0.2.14", " description mgmt\n", False),
+        ("192.0.2.14", " ipv6 address 2001:db8:6::14/64\n", False),
+        ("2001:DB8:6:0::14", " ipv6 address 2001:db8:6::14/64\n", True),
+        ("192.0.2.14", "ipv6 route 2001:db8::/32 2001:db8:6::1\n", True),
+        ("192.0.2.14", " transport input ssh\n", True),
+        ("192.0.2.14", " exec-timeout 10 0\n", False),
+        ("192.0.2.14", "ip ssh version 2\n", True)])
+    def test_a_line_is_named_only_when_it_carries_the_path(self, monkeypatch, mgmt, gone, named):
+        from modules.nsot import removal
+
+        monkeypatch.setattr(removal, "host_addresses", lambda: ["2001:db8:0:1::5"])
+        assert self.BEFORE.count(gone) == 1
+        got = removal.path_lines_dropped(self.BEFORE, self.BEFORE.replace(gone, ""), mgmt)
+        assert [r["line"] for r in got] == ([gone.strip()] if named else []), got
+        assert all(r["why"] for r in got)
+        assert removal.path_lines_dropped(self.BEFORE, self.BEFORE, mgmt) == []
+
+    def test_the_vty_lines_taken_out_whole_are_named_and_regrouped_are_not(self, monkeypatch):
+        """Mode B answers a whole line stanza by its kind, so the check named none of it: an
+        edit that took out every vty line was committed with nothing said."""
+        from modules.nsot import removal
+
+        monkeypatch.setattr(removal, "host_addresses", lambda: ["2001:db8:0:1::5"])
+        vty = "line vty 0 4\n exec-timeout 10 0\n transport input ssh\n"
+        (got,) = removal.path_lines_dropped(self.BEFORE, self.BEFORE.replace(vty, ""),
+                                            "192.0.2.14")
+        assert (got["line"], got["why"]) == ("line vty 0 4",
+                                             "the vty lines are how the tool logs in")
+        wider = self.BEFORE.replace("line vty 0 4", "line vty 0 15")
+        assert removal.path_lines_dropped(self.BEFORE, wider, "192.0.2.14") == []
+
+
 def test_merge3_places_only_disjoint_changes():
     base = "a\nb\nc\nd\n"
     assert intent_edit.merge3(base, "A\nb\nc\nd\n", "a\nb\nc\nD\n") == "A\nb\nc\nD\n"

@@ -13,8 +13,10 @@ step whose equivalent failed, naming the attempt and the first untried rung) and
 is told (its ``ladder`` section, `section`). A person's and Mercury's proposals keep the
 repeat flag alone (the operator's rule of 2026-11-11).
 
-**The ladder** (`STREAM_LOST`), least disruptive first, never a reload (the operator: "Never a
-reload anywhere in the ladder"). EVERY rung closes the collector's stale half first (the
+**The ladder** (`STREAM_LOST`), least disruptive first, with no rung that sends a reload (the
+operator: "Never a reload anywhere in the ladder"). Rung 2 has restarted a device all the same:
+its lines crashed a router's telemetry process on one of its two kept runs (C3905,
+`command_policy.MAY_RESTART`), so its impact says so, read from that one table. EVERY rung closes the collector's stale half first (the
 operator, 2026-11-16), then resets the device's side, then verifies (each step's verify the
 re-subscribe's own checks: the receiver Connected on a new connection, and the collector's
 new session carrying data, `modules/heal/stream_checks.py`):
@@ -23,11 +25,11 @@ new session carrying data, `modules/heal/stream_checks.py`):
 2. recreate the subscriptions from committed intent: the collector step alone
    (`resubscribe.CLOSE_KEY`), then the built-in plan `telemetry-subscription-recreate` for each
    subscription (``no telemetry ietf subscription <id>`` and its lines as intent renders them,
-   net zero); two subscriptions pause, nothing else;
+   net zero); the receiver's subscriptions pause, and the device can restart;
 3. restart the device's telemetry stack: the collector step alone, then the built-in plan
    `telemetry-stack-restart` (``no netconf-yang`` then ``netconf-yang``, net zero); all of the
    device's NETCONF and telemetry pause.
-The lines of rungs 2 and 3 are shapes not yet measured (scripts/nmas-telemetry-reset-probe
+The lines of rungs 2 and 3 are no built-in measured shapes (scripts/nmas-telemetry-reset-probe
 measures each on a test router; the operator: "measure both on [a test router] first as Mercury
 probes ... I approve the shapes as admin when measured"): a plan holding one is refused, naming
 it, until it is proposed (held PROVISIONAL); then a person's Approve of the plan, its lines
@@ -38,6 +40,8 @@ Reads only: the incident's attempts (`incident.attempts`), never a device or a s
 """
 
 import logging
+
+from modules.nsot.command_policy import restart_risk
 
 log = logging.getLogger(__name__)
 
@@ -81,11 +85,9 @@ STREAM_LOST = (
      "verify": "each subscription's receiver reads Connected on a new connection, and the "
                "collector's new session carries data (alone on its receiver: its bytes grow on "
                "two reads; sharing it: its own series is back and a new session receives)",
-     "impact": "only the recreated subscriptions' streams pause (for a time not yet "
-               "measured); routing, forwarding and other subscriptions untouched",
-     "why": "its lines are shapes no probe has measured yet: the plan's card names them, and "
-            "once they are proposed, a person's Approve of the plan, its lines shown, sends "
-            "them"},
+     "impact": "the recreated subscriptions' streams pause, and it can restart the device: "
+               + restart_risk(["no telemetry ietf subscription {subscription_each}"]),
+     "why": "a person's Approve of the plan, its lines shown, sends it"},
     {"rung": 3, "what": "Restart the device's telemetry stack (its NETCONF-YANG processes, "
                         "never the device), the collector's stale half closed first",
      "tried_as": "telemetry_stack_restarted",

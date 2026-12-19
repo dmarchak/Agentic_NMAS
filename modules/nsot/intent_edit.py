@@ -267,16 +267,36 @@ def validate(hostname: str, text: str, list_name: str = "") -> dict:
     return {"ok": True, "parsed": parsed}
 
 
-def _signs_in_as(list_name: str, hostname: str) -> str:
-    """The account Mercury signs in to *hostname* with, from its inventory row; "" unknown."""
+def _row(list_name: str, hostname: str) -> dict:
+    """*hostname*'s inventory row in *list_name*; ``{}`` when it has none or it is not read."""
     if not list_name:
-        return ""
+        return {}
     from modules.nsot.restore import _devices_of
     try:
-        row = next((d for d in _devices_of(list_name) if d.get("hostname") == hostname), None)
+        return next((d for d in _devices_of(list_name) if d.get("hostname") == hostname), {})
     except Exception:                         # noqa: BLE001 (unknown: the rule asks nothing)
-        return ""
-    return (row or {}).get("username") or ""
+        return {}
+
+
+def _signs_in_as(list_name: str, hostname: str) -> str:
+    """The account Mercury signs in to *hostname* with, from its inventory row; "" unknown."""
+    return _row(list_name, hostname).get("username") or ""
+
+
+def path_dropped(list_name: str, hostname: str, committed_render, edited_render: str) -> dict:
+    """The lines an edit takes out of *hostname*'s intent that may be how Mercury reaches it
+    (`removal.path_lines_dropped`, C1430): ``{"lines", "key"}``, *key* what a person's tick is
+    bound to (those lines, so a tick for one set never covers another), or ``{}`` for none."""
+    import hashlib
+
+    from modules.nsot import removal
+
+    lines = removal.path_lines_dropped(committed_render or "", edited_render,
+                                       _row(list_name, hostname).get("ip") or "")
+    if not lines:
+        return {}
+    said = "\n".join(f"{r['section']} > {r['line']}" for r in lines)
+    return {"lines": lines, "key": hashlib.sha256(said.encode()).hexdigest()[:16]}
 
 
 def unmodelled(parsed: dict) -> list:
@@ -373,7 +393,9 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
     ``vlan_database`` (C2061) is the commit's VLAN check (:func:`vlan_check`) against what is
     committed at HEAD, present only when the edit adds a VLAN: the device's answer is read
     only then, once per request, or not at all when *vlan_databases* (``{hostname: answer}``,
-    as `commit` takes it) hands in the answer its caller read."""
+    as `commit` takes it) hands in the answer its caller read. ``path_dropped`` (C1430,
+    :func:`path_dropped`) is present only when the edit drops a line that may be how Mercury
+    reaches the device."""
     from modules.nsot import hostvars, roundtrip
 
     if not isinstance(text, str) or not text.strip():
@@ -437,6 +459,9 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
         vs_intent = roundtrip.canonical_diff(
             current.rendered_masked, edited.rendered_masked,
             fromfile=f"committed ({hostname})", tofile=f"edited ({hostname})")
+    dropped = path_dropped(list_name, hostname, current_render, edited.rendered_masked)
+    if dropped:
+        checks["path_dropped"] = dropped
     vs_device, masked = roundtrip.canonical_diff(
         capture, edited.rendered_masked, fromfile=f"device ({hostname})",
         tofile=f"edited ({hostname})", report_masked=True)
@@ -808,14 +833,43 @@ def moved(repo: str, hostname: str, base: str, current: str, text: str) -> dict:
 
 def commit(list_name: str, hostname: str, text: str, summary: str, base: str,
            actor: str, *, source: str = SOURCE, extra_trailers: list = None,
-           vlan_databases: dict = None) -> dict:
+           vlan_databases: dict = None, path_ack: str = None) -> dict:
     """Commit an edit to *hostname*'s intent as *actor*, bound to the version opened.
     *source* and *extra_trailers* name the workflow (feature 7's draft commits as
     ``ai-draft`` with its ``AI-Call:``); a typed edit is ``intent-edit``. One device's case of
-    `commit_many`, its answer in the one-device shape."""
+    `commit_many`, its answer in the one-device shape.
+
+    *path_ack* (C1430) is what the typed editor sends: the key of the management-path lines
+    its person ticked as meant (`path_dropped`), ``""`` for none. An edit dropping such lines
+    is refused (409, stage "path", naming them) unless it is theirs, and the commit then
+    records each. None, a workflow that edits named fields rather than text, asks nothing."""
+    from modules.nsot import hostvars
+
+    if path_ack is not None and base and hostvars.committed_blob(
+            _repo_for(list_name), hostname) == base.strip():
+        # (an intent that moved is `commit_many`'s refusal, with both changes)
+        got = preview(list_name, hostname, text, vlan_databases=vlan_databases)
+        dropped = got.get("path_dropped") or {}
+        if dropped and path_ack != dropped["key"]:
+            return {"status": 409, "ok": False, "stage": "path", "hostname": hostname,
+                    "error": (f"this edit takes {_path_words(dropped['lines'])} out of "
+                              f"{hostname}'s intent, which may be how Mercury reaches it, and "
+                              + ("the lines ticked as meant are not these" if path_ack else
+                                 "nobody ticked that it is meant")
+                              + ". Tick it beside the checks, or put the line back")}
+        extra_trailers = list(extra_trailers or []) + [
+            "Path-Line-Dropped: " + (f"{r['section']} > " if r["section"] else "") + r["line"]
+            for r in dropped.get("lines") or ()]
     got = commit_many(list_name, [(hostname, text, base)], summary, actor, source=source,
                       extra_trailers=extra_trailers, vlan_databases=vlan_databases)
     return {k: v for k, v in got.items() if k not in ("hostnames", "bases", "each")}
+
+
+def _path_words(lines: list) -> str:
+    """"`ip route …` and 2 more lines", for a refusal."""
+    more = len(lines) - 1
+    return f"`{lines[0]['line']}`" + (
+        f" and {more} more line{'s' if more > 1 else ''}" if more else "")
 
 
 def commit_many(list_name: str, edits: list, summary: str, actor: str, *,

@@ -67,6 +67,15 @@
     {%- elif p.rendered is defined and p.rendered %}<p class="muted">Nothing: {{ host }} already holds what this document renders.</p>
     {%- else %}<p class="muted">{{ p.message or 'Not rendered.' }}</p>{% endif %}</div>
   {%- endif %}
+  {%- if p.path_dropped and not keeping %}
+  {#- C1430: a look-alike line deleted by hand was the route to the manager. The tick is the
+      editor's own field (its form attribute), bound to these lines; the browser asks for it
+      before the commit, and the server refuses without it. -#}
+  <div class="notice notice-warn ie-path" data-check="management-path">{{ icon('warn', 16) }}<div>
+    <p><strong>This may cut Mercury off from {{ host }}.</strong> The edit takes out of its intent {{ 'a line' if p.path_dropped.lines | length == 1 else 'lines' }} Mercury may reach it by:</p>
+    <ul>{% for r in p.path_dropped.lines %}<li><span class="mono">{{ r.line }}</span>{% if r.section %} <span class="faint">in {{ r.section }}</span>{% endif %} <span class="muted">{{ r.why }}</span></li>{% endfor %}</ul>
+    <label><input type="checkbox" name="path_ack" value="{{ p.path_dropped.key }}" form="intent-form" required> I mean to take {{ 'this line' if p.path_dropped.lines | length == 1 else 'these lines' }} out of {{ host }}'s intent</label></div></div>
+  {%- endif %}
   {%- if not keeping %}
   <div><h3 class="ie-k">Checks</h3>
     <ul class="op-gates">

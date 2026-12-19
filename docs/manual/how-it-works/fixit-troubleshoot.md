@@ -106,7 +106,9 @@ named, a role Mercury does not recognise; a stuck, flapping, shut or down port, 
 neighbour's problem, names no role), the menu also states **the risk**: it would run by
 itself on those ports, uplinks among them, where acting with no one pressing Run can cut off
 everything beyond the port, with the problem's own reason (an err-disable on an uplink is a
-loop or a rogue switch; a flapping uplink is a failing link or a loop). Pressing Make it
+loop or a rogue switch; a flapping uplink is a failing link or a loop). A fix holding a line
+that has restarted a device states that risk too, whatever it matches, and its name ends with
+"it can restart edge1" wherever it is named. Pressing Make it
 automatic accepts that risk: the press is bound to the statement it drew, that fix and its
 version; a promotion that accepted none (or another fix's, or an older version's) is refused,
 and the fix keeps who accepted it, when, and the statement. Nothing in Mercury makes a fix

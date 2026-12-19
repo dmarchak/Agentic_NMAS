@@ -1650,3 +1650,34 @@ class TestTheDevicesOwnIntent:
         monkeypatch.setattr("modules.neighbours.committed_intents_of",
                             lambda network: ({"s1": T.s1_intent()}, ""))
         assert CP.Sources("Lab").intent("s9") == ({}, "")
+
+
+class TestALineThatCanRestartTheDevice:
+    """C3905: the subscriptions' removal crashed a router's telemetry process on one of its two
+    kept runs, and the device restarted, while the plan's card said "traffic unaffected"."""
+
+    RECREATE = "telemetry-subscription-recreate"
+
+    def test_the_plans_title_says_it_wherever_the_plan_is_named(self):
+        said = CP.title_of(self.RECREATE, {"device": "edge1", "subscription": "101"})
+        assert said.endswith("; it can restart edge1"), said
+        assert CP.title_of(self.RECREATE, {}).endswith("; it can restart the device")
+        assert "restart" not in CP.title_of("errdisable-recover", {
+            "device": "edge1", "interface": "GigabitEthernet0/1"})
+
+    def test_the_line_carries_the_risk_whatever_names_its_subscription(self):
+        for line in ("no telemetry ietf subscription {sub}", "no telemetry ietf subscription 101",
+                     " No Telemetry ietf subscription 101", "default tel ietf sub {sub}"):
+            assert "restarted" in POL.restart_risk(["interface {interface}", line]), line
+        for line in ("telemetry ietf subscription {sub}", "no shutdown",
+                     " no receiver ip address {a} 57000 protocol grpc-tcp"):
+            assert POL.restart_risk([line]) == "", line
+
+    def test_the_ladder_states_the_measured_risk_and_no_longer_promises_the_traffic(self):
+        from modules.fixit import ladder
+
+        (rung,) = [r for r in ladder.STREAM_LOST if r["rung"] == 2]
+        assert "it can restart the device: on one of its two kept runs" in rung["impact"]
+        t = CP.builtin()[self.RECREATE]
+        assert "unaffected" not in t.title + t.words + rung["impact"]
+        assert "untouched" not in t.words + rung["impact"]

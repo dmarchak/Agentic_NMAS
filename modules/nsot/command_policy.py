@@ -102,6 +102,28 @@ def literal_object(line: str) -> str:
     return ""
 
 
+#: Lines a kept run of Mercury's showed can restart the device that takes them (C3905), each
+#: with what was measured. Matched on the line whatever names its placeholder, in any case,
+#: shortened as IOS takes it, negated by ``no`` or ``default`` and under any section, so a saved
+#: copy, an edited fix or an AI's plan holding the line carries the same risk: warning by
+#: resemblance is safe.
+MAY_RESTART = (
+    (re.compile(r"(no|default) tel\S* iet\S* sub\S* \S+\Z", re.I),
+     "on one of its two kept runs the device's telemetry process crashed when its subscriptions "
+     "were removed, and the device restarted and did not answer for about 7 minutes"),
+)
+
+
+def restart_risk(lines) -> str:
+    """What was measured of a line of *lines* that can restart the device (`MAY_RESTART`), in
+    words, or ``""`` when none holds one. PURE."""
+    for _raw, shape in shapes(lines):
+        for pattern, words in MAY_RESTART:
+            if pattern.match(shape.rsplit(" > ", 1)[-1]):
+                return words
+    return ""
+
+
 def shapes(lines) -> list:
     """Each template line's shape, ``[(line, shape)]``: a top-level line is its own section;
     an indented line is ``<section> > <line>``. Placeholders are kept."""

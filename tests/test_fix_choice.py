@@ -1149,3 +1149,66 @@ class TestTheReviewOfThePortRule:
             rows[s["key"]]["hover"]
         line = S.runs_on(NET, matched("trunk"), "", parameters=params)["words"]
         assert "with Promote… once it is saved" in line and "Make this fix" not in line, line
+
+
+class TestAFixThatCanRestartTheDevice:
+    """C3905: a fix holding a line measured to restart a device runs by itself only once a
+    person accepted that, whatever it matches."""
+
+    WORDS = "it can restart the device with no one pressing Run (on one of its two kept runs"
+
+    def _planted(self, store, mode: str) -> str:
+        """An access-port fix (no risk of its own), its plan swapped for the recreate's."""
+        e = S.save_script(NET, run_id=store["run"](), name="Recreate", match=matched("access"),
+                          fills=FILLS, dry_run=True, **WHO)
+        doc = CP.builtin()["telemetry-subscription-recreate"].doc
+
+        def swap(d):
+            got = d["plans"][e["key"]]
+            got["match"] = {"condition": "telemetry_lost"}
+            got["template"] = dict(doc, key=e["key"], title="Recreate")
+            if mode == "auto":
+                got.update(mode="auto", promoted_by=PERSON, promoted_at=got["saved_at"],
+                           digest=CP.parse(got["template"]).digest)
+        raw(swap)
+        return e["key"]
+
+    def test_one_stored_automatic_with_no_risk_accepted_runs_nothing(self, store):  # noqa: F811
+        key = self._planted(store, "auto")
+        assert S.fixes(NET)[key]["how"] == "manual"
+        why = S.authority_refusal(key, {"script": key}, NET)
+        assert why.startswith("its automatic run is refused: Recreate has a line that can "
+                              "restart the device"), why
+        S._update(lambda doc: None)
+        assert stored_raw()[key]["changes"][-1]["words"] == S.RULED_WHY_RESTART
+
+    def test_a_person_accepting_the_stated_risk_makes_it_automatic(
+            self, store, monkeypatch):  # noqa: F811
+        key = self._planted(store, "dry_run")
+        monkeypatch.setattr(S, "verified_run", lambda network, e: {"id": "run00001"})
+        who = dict(actor=PERSON, actor_verified="access", person=True, network=NET)
+        with pytest.raises(S.Refused) as no:
+            S.promote(key, **who)
+        assert self.WORDS in str(no.value) and stored_raw()[key]["mode"] == "dry_run"
+        S.promote(key, accepted=S.risk_digest(dict(stored_raw()[key], key=key)), **who)
+        got = stored_raw()[key]
+        assert got["mode"] == "auto" and self.WORDS in got["risk_accepted"]["words"]
+        assert S.ruled_manual(got) == "", "its accepted risk stands at the next read"
+        assert got["changes"][-1]["words"].endswith("; its risk accepted: it can restart the device")
+        from modules import fix_page
+        assert fix_page._approved_by(got).endswith("accepted its risk: it can restart the device")
+
+    def test_a_saved_name_never_keeps_the_devices_restart_words(self):
+        title = CP.title_of("telemetry-subscription-recreate",
+                            {"device": "edge1", "subscription": "101"})
+        assert title.endswith(" it can restart edge1")
+        assert "restart" not in S.default_name(None, title)
+
+    def test_its_save_says_manual_only_and_why(self, store):  # noqa: F811
+        t = CP.builtin()["telemetry-subscription-recreate"]
+        line = S.runs_on(NET, {"condition": "telemetry_lost"}, "", parameters=t.parameters,
+                         commands=t.commands)
+        assert line["manual"] and line["words"].startswith(
+            "Saved Manual only: a fix that can restart the device is made automatic only by a ")
+        assert not S.runs_on(NET, {"condition": "telemetry_lost"}, "", parameters=t.parameters,
+                             commands=["interface {interface}"])["manual"]

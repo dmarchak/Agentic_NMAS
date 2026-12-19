@@ -444,3 +444,87 @@ class TestItsWordsWriteInstants:
         assert got == ("r3 restarted unexpectedly at 2026-10-02T08:45:01Z (last answered "
                        "2026-10-02T08:41:30Z) — reason: reload command"), got
         assert " UTC" not in got
+
+
+class TestAChangeOfMercurysAroundIt:
+    """C3905: a repair of Mercury's crashed a router's telemetry process on 2026-11-17; the run
+    was kept as "unverified" and the restart as unexplained, and neither named the other."""
+
+    RECEIPT = os.path.join(os.path.dirname(__file__), "fixtures", "receipts",
+                           "r7_command_plan_unverified.json")
+    #: The restart as Mercury's record kept it: last answered, then back.
+    KEPT = {"device": "r7", "list": "Default", "at": "2026-11-17T01:31:47Z",
+            "last_seen": "2026-11-17T01:25:26Z", "planned": False,
+            "reason": "Critical process pubd fault on rp_0_0 (rc=139)"}
+
+    def _receipt(self, **over):
+        with open(self.RECEIPT, encoding="utf-8") as fh:
+            return dict(json.load(fh)["receipt"], **over)
+
+    def test_the_run_recorded_around_the_restart_is_the_one_named(self):
+        from modules import restarts as R
+        mine = self._receipt()
+        assert R.change_before(self.KEPT, [mine]) == mine
+        older = self._receipt(id="older", at="2026-11-17T01:20:00Z")
+        assert R.change_before(self.KEPT, [older, mine])["id"] == mine["id"], "the newest"
+        repair = self._receipt(id="repair", at="2026-11-17T01:40:00Z")
+        assert R.change_before(self.KEPT, [repair, mine, older])["id"] == mine["id"], \
+            "a repair sent once it was back is not named over the change before it"
+        assert R.change_before(self.KEPT, [repair])["id"] == "repair", "recorded after its reads"
+
+    @pytest.mark.parametrize("over", [
+        {"sent": False}, {"stage": "pre_snapshot"}, {"at": "2026-11-17T01:10:25Z"},
+        {"at": "2026-11-17T01:46:48Z"}], ids=["not-sent", "stopped-before", "before", "after"])
+    def test_a_run_that_sent_nothing_or_was_not_near_is_not_named(self, over):
+        from modules import restarts as R
+        assert R.change_before(self.KEPT, [self._receipt(**over)]) == {}
+
+    def _row(self, monkeypatch, answer):
+        from modules.attention import restart_source
+        monkeypatch.setattr("modules.nsot.receipts.read", lambda *a, **k: answer)
+        v = {"configured": True, "devices": 1, "window": 3600, "recent_unplanned": [self.KEPT]}
+        (row,) = restart_source(cached=_cached(v))["rows"]
+        return row
+
+    def test_needs_attention_names_the_change_and_sends_the_person_to_it(self, store,
+                                                                         monkeypatch):
+        row = self._row(monkeypatch, {"state": "ok", "rows": [
+            self._receipt(device="r9", at="2026-11-17T01:31:40Z"), self._receipt()]})
+        assert row["cause"].startswith("Mercury sent it 14 lines around then (run of "), row
+        assert "recorded at 2026-11-17T01:31:38Z). Its uptime" in row["cause"]
+        assert row["action"]["label"].startswith("Read what Mercury sent it")
+
+    def test_no_change_is_named_for_another_devices_run(self, store, monkeypatch):
+        row = self._row(monkeypatch, {"state": "ok", "rows": [self._receipt(device="r9")]})
+        assert row["cause"].startswith("Its uptime counter reset"), row["cause"]
+        assert row["action"]["label"].startswith("Read the device's log")
+
+    def test_receipts_that_cannot_be_read_are_said_never_no_change(self, store, monkeypatch):
+        row = self._row(monkeypatch, {"state": "unreadable", "rows": [], "error": "planted"})
+        assert row["cause"].startswith(
+            "whether Mercury sent it a change around then could not be read (planted)")
+        assert row["action"]["label"].startswith("Read the device's log"), "nothing to open"
+
+    def test_history_names_it_on_an_unplanned_restart_only(self, store, monkeypatch):
+        from modules import device_page
+        from modules.nsot import listref
+        boot, _seen = _expected_boot()
+        near = self._receipt(device="s3", list="Lab",
+                             at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(boot)))
+        monkeypatch.setattr("modules.nsot.repo.golden_history", lambda *a, **k: [])
+        monkeypatch.setattr("modules.nsot.hostvars.intent_commits", lambda *a, **k: [])
+        monkeypatch.setattr("modules.nsot.receipts.read",
+                            lambda *a, **k: {"state": "ok", "rows": [near]})
+        ref = listref.ListRef(name="Lab", slug="lab", data_dir=str(store), repo_dir=str(store),
+                              csv_path="")
+
+        def detail():
+            (e,) = [e for e in device_page.history(ref, {"hostname": "s3"})["events"]
+                    if e["kind"] == "restart"]
+            return e["detail"]
+        _read()
+        assert "; Mercury sent it 14 lines around then (run of " in detail()
+        from modules.restarts import record_planned
+        assert record_planned(["s3"], boot - 120, boot + 60, "operator@example.com", "redeploy",
+                              "test", list_name="Lab", correction="the window was only declared after it")["ok"]
+        assert "Mercury sent it" not in detail()

@@ -725,7 +725,7 @@ def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = No
         return (f"the management path: {top if chain else text} is the interface the tool "
                 "reaches this device on, and a rollback would travel over it")
     if top.startswith("line vty"):
-        return "the management path: the vty lines are how the tool logs in"
+        return "the management path: " + VTY_PATH
     name = _defined_name(text) if not chain else ""
     if name:
         uses = _references(name, unit, running, removed_first)
@@ -882,6 +882,46 @@ def negation_program(units: list) -> list:
     _close()
     assert_sendable(commands)
     return commands
+
+
+#: Why the vty lines are the management path.
+VTY_PATH = "the vty lines are how the tool logs in"
+#: The lines under a management interface or the vty lines that carry the path itself; any other
+#: (a description, a timeout) may change without touching it (C1430).
+PATH_UNDER = re.compile(r"^(ip address|ipv6 address|(ip )?vrf forwarding|encapsulation|switchport"
+                        r"|channel-group|transport input|login)\b")
+
+
+def path_lines_dropped(before: str, after: str, mgmt_ip: str) -> list:
+    """The lines of *before* that *after* no longer holds and that may be how Mercury reaches
+    the device, each with why: ``[{"line", "section", "why"}]`` (C1430: a hand edit deleted a
+    switch's route to the manager in place of the look-alike beside it). Judged by what Mode B
+    refuses to remove as the management path (`_refusal`), so an edit of intent and a removal
+    protect the same lines; a line under a management interface counts only when it carries the
+    path (`PATH_UNDER`). Addresses of this host that cannot be read make every static route
+    count, saying so."""
+    running = _chains(before)
+    try:
+        addresses = host_addresses()
+    except Exception as exc:                          # noqa: BLE001 (every route counts, said)
+        log.warning("removal: this host's addresses could not be read: %s", exc)
+        addresses = None
+    ifaces, routes = _management_interfaces(running, mgmt_ip), _management_routes(running,
+                                                                                  addresses)
+    prefix, out = "the management path: ", []
+    for unit in candidates(after, before):
+        why = _refusal(unit, running, ifaces, routes)
+        if unit["line"].startswith("line vty") and not unit["chain"]:
+            # Taken out whole, which `_refusal` answers by its kind (a line stanza); one the
+            # edit regroups into a wider stanza (`0` and `1 4` into `0 4`) is still there.
+            why = "" if _merges_into(unit, after) else prefix + VTY_PATH
+        if not why.startswith(prefix):
+            continue
+        line, section = unit["line"].strip(), " > ".join(unit["chain"])
+        if section and not PATH_UNDER.match(line):
+            continue
+        out.append({"line": line, "section": section, "why": why[len(prefix):]})
+    return out
 
 
 def removal_program(running_config: str, selected: list, *, mgmt_ip: str = "",
