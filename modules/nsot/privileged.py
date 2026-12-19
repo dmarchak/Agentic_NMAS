@@ -334,6 +334,29 @@ def _write(list_name: str, record: dict) -> None:
     write_atomic(_path(list_name, record["id"]), json.dumps(record, indent=1, sort_keys=True))
 
 
+def as_job(rec: dict) -> dict:
+    """What a job row would say of the ended run *rec*, for its reopened card's banner
+    (`device_actions.reopened_words`): who started it, and when it started and ended."""
+    started = (rec or {}).get("started_at") or 0
+    return {"actor": (rec or {}).get("actor"), "state": "done", "started_at": started,
+            "finished_at": (rec or {}).get("finished_at") or started}
+
+
+def arg_of(rec: dict) -> str:
+    """The interface a run of one of `COMMANDS` named, read from its record's ``command``
+    against its key's own command (a record keeps the command sent, not its argument): ``""``
+    for a command that takes none, or a record whose command is not its key's shape."""
+    spec = COMMANDS.get((rec or {}).get("key") or "")
+    sent = str((rec or {}).get("command") or "")
+    if not spec or not spec.get("arg"):
+        return ""
+    head, _, tail = spec["command"].partition("{" + spec["arg"] + "}")
+    if not (sent.startswith(head) and sent.endswith(tail)) or len(sent) <= len(head + tail):
+        return ""
+    found = sent[len(head):len(sent) - len(tail)]
+    return found if found.strip() == found and " " not in found else ""
+
+
 def get(list_name: str, run_id: str, data_dir: str = ""):
     """The run's record, or None; *data_dir* (the list's, `config.list_data_path`) reads
     without creating the list's folder, as `runs` does."""

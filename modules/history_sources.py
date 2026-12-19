@@ -2442,8 +2442,8 @@ def privileged(ctx):
                              + _run_reads(r.get("steps"))))
         events[-1]["read_answers"] = _read_answers(r.get("steps"), ctx["ref"].name)
         # C3172: a re-subscribe or re-add opens its card, drawn from this record on its
-        # device's page (`run_card.named_record`). A Tier 2 run's card is drawn only from its
-        # job, so its row has none yet (C3177).
+        # device's page (`run_card.named_record`); a Tier 2 run's (one of its commands), its
+        # result card drawn from this record there too (`device_v2._tier2_result`, C3177).
         from modules.heal import resubscribe as RS
         # A run an incident's approved plan made (the plan's own record, or a step's run whose
         # record names the incident) opens the run's one home, its incident's card at its
@@ -2456,7 +2456,8 @@ def privileged(ctx):
         if home and r.get("id"):
             events[-1]["card"] = {"device": host, "list": ctx["ref"].name, "run": r["id"],
                                   "page": home}
-        elif r.get("key") in RS.RUN_KEYS and r.get("id") and host:
+        elif ((r.get("key") in RS.RUN_KEYS or (r.get("key") in P.COMMANDS and state != "running"))
+              and r.get("id") and host):
             events[-1]["card"] = {"device": host, "list": ctx["ref"].name, "run": r["id"]}
     return _out(events, errors)
 
@@ -3214,6 +3215,11 @@ def diagnoses(ctx):
             + [("Reads on History › Reads", ", ".join(sorted(set(d.get("runs") or []))))]
             + [(f"{i}. {s.get('step')}", f"{s.get('result')}: {m(s.get('words'))}")
                for i, s in enumerate(d.get("steps") or [], 1)]))
+        # C3177: a diagnosis that ran opens its card on its first device's page, drawn from
+        # this record (`diagnose_page.record_card`); one refused or busy read nothing.
+        if devices and d.get("id") and state not in ("refused", "busy"):
+            events[-1]["card"] = {"device": devices[0], "list": ctx["ref"].name,
+                                  "run": d["id"]}
         if len(events) >= ctx["limit"]:
             break
     return _out(events, cut=[f"the step log's newest {ctx['limit']} diagnoses"]

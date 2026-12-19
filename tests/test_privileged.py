@@ -279,6 +279,78 @@ class TestItsEndIsListedUntilOpened:
         assert ended["words"].startswith(P.ENDED_WORDS[state]), ended
 
 
+class TestHistoryOpensItsCard:
+    """C3177: a Tier 2 run's History row had no Open the card, its card drawn only from its
+    job, which Mercury forgets. The row now opens the device's page on the run's record, and
+    the page draws the card's own result state from that record, after a restart too."""
+
+    def _ended(self, t2, monkeypatch):
+        from modules.nsot import capture_job
+        s = t2["session"]
+        s.reads["show interfaces GigabitEthernet2"] = [COUNTERS_BEFORE, COUNTERS_AFTER]
+        s.sends["clear counters GigabitEthernet2"] = _cap(T2, "r2__clear_counters_Loopback0.txt")
+        got = TestItsEndIsListedUntilOpened()._run(t2, "clear-counters", "GigabitEthernet2")
+        monkeypatch.setattr(capture_job, "_jobs", {})     # Mercury restarted: no job held
+        return got
+
+    def _row(self, t2, run):
+        html = t2["client"].get("/v2/device/r3/history?list=Lab").get_data(as_text=True)
+        rows = re.findall(r'<details class="hist-row tl-row"[^>]*data-kind="privileged".*?'
+                          r'</div>\s*</details>', html, re.S)
+        (row,) = [r for r in rows if run in r]
+        return row
+
+    def test_a_finished_run_s_row_opens_its_result_card_from_its_record(self, t2, monkeypatch):
+        got = self._ended(t2, monkeypatch)
+        m = re.search(r'<a class="btn btn-small" href="([^"]+)"[^>]*>Open the card</a>',
+                      self._row(t2, got["run"]))
+        assert m, "the row opens its card"
+        want = f"/v2/device/r3?list=Lab&result={got['run']}"
+        assert html_mod.unescape(m.group(1)) == want
+        body = html_mod.unescape(t2["client"].get(want).get_data(as_text=True))
+        body = body[body.index('id="tab-body"'):]
+        assert re.search(r'<section class="op-card op-ok" id="device-op"', body), body[:400]
+        title = re.search(r'<h2 id="op-title">(.*?)</h2>', body, re.S).group(1)
+        assert "clear counters GigabitEthernet2</span> on r3" in title, "the command it sent"
+        assert "Sent, answered" in body and "and verified: cleared" in body
+        assert f'"{REASON}"' in body, "the record's reason, as its card draws it"
+        assert "started" in body and "while you were elsewhere" in body, "the reopened banner"
+        # The card is the record's: no job is held now to draw it from.
+        from modules.nsot import capture_job, privileged
+        assert capture_job.card_jobs() == []
+        assert privileged.get("Lab", got["run"])["state"] == "done"
+
+    def test_a_running_run_or_another_device_s_opens_no_card(self, t2, monkeypatch):
+        from modules.nsot import privileged
+        got = self._ended(t2, monkeypatch)
+        rec = privileged.get("Lab", got["run"])
+        running = dict(rec, id="20261109T101500000000Z-" + "b" * 32, state="running",
+                       finished_at=None)
+        privileged._write("Lab", running)
+        assert not re.search(r">Open the card</a>", self._row(t2, running["id"]))
+        # The running record on its own device, and the ended one on another device's page.
+        for device, run in (("r3", running["id"]), ("r9", got["run"])):
+            body = t2["client"].get(f"/v2/device/{device}?list=Lab&result={run}").get_data(
+                as_text=True)
+            assert 'id="device-op"' not in body[body.index('id="tab-body"'):], (device, run)
+        # Reading them wrote nothing: the running record is as it was.
+        assert privileged.get("Lab", running["id"]) == running
+
+    @pytest.mark.parametrize("key, command, arg", [
+        ("clear-counters", "clear counters GigabitEthernet2", "GigabitEthernet2"),
+        ("clear-arp", "clear arp-cache interface Vlan100", "Vlan100"),
+        ("clear-logging", "clear logging", ""),
+        ("undebug-all", "undebug all", ""),
+        # Not its key's shape: no interface is guessed.
+        ("clear-counters", "clear arp-cache interface Vlan100", ""),
+        ("clear-counters", "clear counters ", ""),
+        ("clear-counters", "clear counters Gi0/1 extra", ""),
+        ("telemetry-resubscribe", "telemetry ietf subscription 101", ""),
+    ])
+    def test_a_record_s_interface_is_read_from_the_command_it_sent(self, key, command, arg):
+        assert P.arg_of({"key": key, "command": command}) == arg
+
+
 class TestTheCard:
     def _get(self, t2, url):
         r = t2["client"].get(url)

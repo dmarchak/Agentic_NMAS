@@ -220,7 +220,9 @@ answered; "A reaches B" when all were), each hop checked with what was read and 
 headline then names the hop ("diverges at edge2").
 
 **Open in History** opens the device's History tab on the kind Diagnoses and the day it ran:
-each diagnosis a person ran is a row there, and on History, on every device it read. A
+each diagnosis a person ran is a row there, and on History, on every device it read. Its
+row's **Open the card** draws this card again from the diagnosis's record, on the device it
+read first, at any age. A
 diagnosis self-healing runs for an incident is that incident's, on its row. Leave the page
 while it runs, and the device's page opens the card again when you come back, until you have
 seen its result; the top bar's In progress lists it meanwhile.

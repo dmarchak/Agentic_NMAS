@@ -128,9 +128,13 @@ Open a line for the full record underneath. It shows:
   re-subscribe or **Re-add the receiver**), **Open the card** opens that run's card on its
   device's page, in place of the tab, with its five-stage stepper, drawn from the run's own
   record: it opens the same at any age and after Mercury restarts. A self-healing decision that
-  ran nothing (a dry run, a proposal, a can't-fix) is no run, and has no card. The operations
-  whose card is drawn only while their job is kept (a deploy, a reload, a credential rotation,
-  a Tier 2 command and the rest) have no **Open the card** yet: their rows hold the record
+  ran nothing (a dry run, a proposal, a can't-fix) is no run, and has no card. A finished
+  Tier 2 command's row (**Run a privileged command…**) has **Open the card** too: its result
+  card, before and after, the verdict and the reason, drawn from the run's record at any age;
+  so does a diagnosis you ran (**Diagnose…**), its card opening on the device it read first,
+  drawn from the self-healing step log's record (a refused one read nothing, and has none).
+  The operations whose card is drawn only while their job is kept (a deploy, a reload, a
+  credential rotation and the rest) have no **Open the card** yet: their rows hold the record
   alone. A step that read the device through the read engine (a verify's reads, a Tier 2
   command's before-read) also offers **Open the <step> step's last read**, which opens that
   read's stored, masked answer on its run page, one press from the record;

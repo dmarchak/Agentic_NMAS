@@ -468,7 +468,43 @@ def job_card(network: str, host: str, job_id: str, back: str = "overview") -> di
     elif j["state"] == "failed" or not isinstance(j.get("payload"), dict):
         c.update(state="failed", error=j.get("error") or "the job answered nothing")
     else:
-        d = result(j["payload"])
-        c.update(state="done", d=d, words=d["chip"],
-                 level="warn" if d["chip"] == "not diagnosed" else "ok")
+        c.update(_drawn(j["payload"]))
     return c
+
+
+def _drawn(payload: dict) -> dict:
+    """A finished diagnosis's card state from what it answered (its job's payload, or its
+    record): the diagnosis drawn, and the In progress chip's words and level."""
+    d = result(payload)
+    return {"state": "done", "d": d, "words": d["chip"],
+            "level": "warn" if d["chip"] == "not diagnosed" else "ok"}
+
+
+def record_card(network: str, host: str, diagnosis_id: str, back: str = "overview"):
+    """``(card, job)`` for the diagnosis *diagnosis_id* a person ran from *host*'s page,
+    drawn from its record in the step log (`steplog.diagnoses`, masked) as its job's card
+    draws it, at any age and after a restart: History's Open the card (C3177). *job* is what a
+    job row would say of it, for the reopened banner. None when the step log holds no such
+    diagnosis read from *host* first that ran (one refused or busy read nothing, and one the
+    heal ran for an incident is that incident's)."""
+    from modules.heal import steplog
+
+    if not diagnosis_id:
+        return None
+    got = steplog.diagnoses(network, device=host)
+    rec = next((d for d in got["diagnoses"] if d.get("id") == diagnosis_id
+                and not d.get("incident") and (d.get("devices") or [""])[0] == host
+                and d.get("state") not in ("refused", "busy")), None)
+    if rec is None:
+        return None
+    c = {"op": "diagnose", "host": host, "list": network, "back": back, "job": ""}
+    c.update(_drawn(dict(rec, recorded=True)))
+    started = _epoch(rec.get("started_at"))
+    return c, {"actor": rec.get("actor"), "state": "done", "started_at": started,
+               "finished_at": _epoch(rec.get("finished_at")) or started}
+
+
+def _epoch(when) -> float:
+    from modules import run_stepper
+
+    return run_stepper._epoch(when) or 0                # noqa: SLF001 (its one time reader)

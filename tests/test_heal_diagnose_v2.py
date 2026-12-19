@@ -196,6 +196,75 @@ FAKE = {"id": "dg-test", "runbook": "adjacency_down",
         "recorded": True}
 
 
+def _diagnosis_rows(c, device):
+    import re
+    html = c.get(f"/v2/device/{device}/history?list=Lab").get_data(as_text=True)
+    return re.findall(r'<details class="hist-row tl-row"[^>]*data-kind="diagnosis".*?'
+                      r'</div>\s*</details>', html, re.S)
+
+
+def _card_href(row):
+    import re
+    from html import unescape
+    m = re.search(r'<a class="btn btn-small" href="([^"]+)"[^>]*>Open the card</a>', row)
+    return unescape(m.group(1)) if m else None
+
+
+def _tab(c, href):
+    body = c.get(href).get_data(as_text=True)
+    return body[body.index('id="tab-body"'):]
+
+
+class TestHistoryOpensItsCard:
+    """C3177: a diagnosis's History row opened no card (its card was drawn only from its job,
+    which Mercury forgets in half an hour or at a restart). Its row now opens its first
+    device's page on the diagnosis's id, and the page draws the card from the step log's
+    record (the real writer, `steplog.record_diagnosis`, of the job's own answer)."""
+
+    def test_a_diagnosis_s_row_opens_its_card_from_its_record(self, page, tmp_path,
+                                                              monkeypatch):
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
+        from modules.heal import steplog
+        from modules.nsot import capture_job
+        steplog.record_diagnosis("Lab", FAKE)
+        c = page["client"]
+        (row,) = _diagnosis_rows(c, "r2")
+        href = _card_href(row)
+        assert href == "/v2/device/r2?list=Lab&result=dg-test", row
+        tab = _tab(c, href)
+        assert "Diagnosis: adjacency down with both ends at intent, r2 and r1" in tab
+        assert "r2 Gi2 is administratively down" in tab
+        assert "1 hypothesis · the first decisive" in tab
+        assert "diagnosis dg-test, recorded" in tab, "read from the record, it is recorded"
+        assert "while you were elsewhere" in tab, "the reopened banner"
+        assert f'href="/v2/show-commands/run/{RUN}?list=Lab"' in tab, \
+            "the evidence still opens its read's run"
+        # The card is the record's: no job is held to draw it from.
+        assert [j for j in capture_job.card_jobs() if j.get("list") == "Lab"] == []
+
+    def test_a_refused_one_an_incident_s_and_another_device_s_open_none(self, page, tmp_path,
+                                                                        monkeypatch):
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
+        from modules.heal import steplog
+        steplog.record_diagnosis("Lab", dict(FAKE, id="dg-from-r1", devices=["r1", "r2"]))
+        steplog.record_diagnosis("Lab", dict(FAKE, id="dg-refused", state="refused",
+                                             hypotheses=[], words="r2 is held"))
+        steplog.record_diagnosis("Lab", dict(FAKE, id="dg-incident", incident="hi-0123"))
+        kept = steplog.diagnoses("Lab")["diagnoses"]
+        c = page["client"]
+        rows = _diagnosis_rows(c, "r2")
+        assert len(rows) == 2, "an incident's diagnosis is its incident's row, not its own"
+        (refused,) = [r for r in rows if "dg-refused" in r]
+        assert _card_href(refused) is None, "a refused diagnosis read nothing: no card"
+        (other,) = [r for r in rows if "dg-from-r1" in r]
+        assert _card_href(other) == "/v2/device/r1?list=Lab&result=dg-from-r1", \
+            "a diagnosis opens on the device it read first"
+        for ident in ("dg-from-r1", "dg-incident", "dg-refused"):
+            tab = _tab(c, f"/v2/device/r2?list=Lab&result={ident}")
+            assert "Diagnosis: adjacency down" not in tab, ident
+        assert steplog.diagnoses("Lab")["diagnoses"] == kept, "reading them wrote nothing"
+
+
 class TestThroughTheRoutes:
     def test_the_row_the_card_the_job_and_the_diagnosis_in_place(self, page, sources,
                                                                 monkeypatch):

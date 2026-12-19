@@ -592,12 +592,49 @@ def _named_result(ref, dev, back, result: str):
         log.warning("device_v2: %s's run %s could not be read: %s", host, result, exc)
         return None
     if found is None:
-        return None
+        # A Tier 2 run's record, else a diagnosis's (C3177), each its own card's result.
+        tier2 = _tier2_result(ref, dev, back, result)
+        if tier2 is not None:
+            return tier2
+        from modules.heal import diagnose_page
+        try:
+            found = diagnose_page.record_card(ref.name, host, result, back)
+        except Exception as exc:                      # noqa: BLE001 (the tab is drawn as usual)
+            log.warning("device_v2: %s's diagnosis %s could not be read: %s", host, result, exc)
+            return None
+        if found is None:
+            return None
     c, as_job = found
     c.update(back=back, ip=dev.get("ip", ""),
              reopened=device_actions.reopened_words(as_job, viewer))
     if c.get("state") != "running":
         run_card.mark_opened(c.get("run") or "", viewer)
+    return c
+
+
+def _tier2_result(ref, dev, back, result: str):
+    """The result card of the ended Tier 2 run *result* on *dev* (Run a privileged command…),
+    drawn from its record by the card's own result state (`privileged_v2.card`), as
+    `_reopened` draws one: History's Open the card on a Tier 2 row, at any age and after any
+    restart (C3177). None when *result* names no ended Tier 2 run of *dev*'s (a re-subscribe,
+    a re-add and an approved plan's run have homes of their own)."""
+    from modules import device_actions
+    from modules.nsot import privileged
+    from routes.operations import viewer_key
+
+    host = dev.get("hostname", "")
+    try:
+        rec = privileged.get(ref.name, result)
+    except (ValueError, OSError) as exc:              # not a run's id, or unreadable
+        log.warning("device_v2: %s's Tier 2 run %s could not be read: %s", host, result, exc)
+        return None
+    if (not isinstance(rec, dict) or rec.get("device") != host
+            or rec.get("key") not in privileged.COMMANDS or rec.get("state") == "running"):
+        return None
+    c = _privileged_card(ref, dev, back, {"result": result, "key": rec["key"],
+                                          "arg": privileged.arg_of(rec)})
+    c.update(ip=dev.get("ip", ""),
+             reopened=device_actions.reopened_words(privileged.as_job(rec), viewer_key()))
     return c
 
 

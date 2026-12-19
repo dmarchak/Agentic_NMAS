@@ -42,7 +42,8 @@ Mercury reaches it on is never offered.
    ARP clear reads again for a few seconds while its entries come back), and the card counts
    them in one line under What happened.
 6. `record`: the run is written, with who, when, why, the kept before-state, what the device
-   printed and the verdict. History shows it under Privileged commands.
+   printed and the verdict. History shows it under Privileged commands, and its row's
+   **Open the card** reopens this card on its result, drawn from the record, at any age.
 
 The send runs in the background: leave the page and **In progress** keeps it, and its result
 waits under **Finished, not opened yet**, in the card's own words (done, verified; done, not
