@@ -1433,7 +1433,7 @@ def ai_calls(ctx):
     then what became of the answer, its own use row). Opened, the row fetches the prompt as
     sent and the answer as received (`/v2/history/ai-call/<id>`). A device's tab shows the
     calls whose subject names the device; the installation's own calls are no device's."""
-    from modules.ai import calls, profiles
+    from modules.ai import calls, cases, profiles, triggers
     from modules.ai.triggers import JOB_PREFIX
     # One kept read (`calls.kept_all`), its calls and their use rows both: the whole record
     # read twice (`read` and `uses`) was this page's 13 s on the host (2026-10-29).
@@ -1526,6 +1526,13 @@ def ai_calls(ctx):
                             or "nothing recorded"),
                            ("Joined by", "; ".join(f"{j.get('actor', '?')} at {j.get('at', '?')}"
                                                    for j in joins.get(r.get("id")) or []))])
+        # An evaluation run's call (C1784): its trigger's kind, or, before triggers were kept,
+        # its actor `evaluation:<run>` (`cases.evaluation_actor`): filtered as one
+        # (`filter_kind`), so the Timeline with no kind chosen leaves it out.
+        trig = r.get("trigger") if isinstance(r.get("trigger"), dict) else {}
+        if trig.get("kind") == triggers.EVALUATION or actor.startswith(cases.EVALUATION):
+            e["evaluation"] = trig.get("run") or actor[len(cases.EVALUATION):] or "?"
+            e["record"].append(("Evaluation run", e["evaluation"]))
         # What the answer produced (15.14's links both ways): the last use row's page and
         # anchor, drawn as "Open what it produced".
         e["produced"] = produced((used.get(r.get("id")) or [{}])[-1].get("links"))
@@ -3566,6 +3573,7 @@ KIND_GROUPS = (
                                ("updates", "App updates", ("update",)),
                                ("host_steps", "Host steps done or declined", ("host_step",)),
                                ("ai_calls", "AI calls", ("ai_call", "ai_read")),
+                               ("ai_evaluations", "AI evaluation calls", ("ai_evaluation",)),
                                ("ai_missing", "AI missing capabilities", ("ai_missing",)),
                                ("sdn", "SDN flow operations", ("sdn",)),
                                ("controller_deploy", "Controller app deploys",
@@ -3582,6 +3590,22 @@ KIND_GROUPS = (
                                 ("notification",)))),
 )
 KIND_FILTERS = {key: kinds for _h, group in KIND_GROUPS for key, _w, kinds in group}
+#: An AI call an evaluation run made (C1784, the operator's design of 2026-10-26: "hidden from
+#: the default Timeline, with an Evaluations filter"): drawn as the AI call it is (kind
+#: ``ai_call``), filtered by this kind (`filter_kind`), so the Timeline with no kind chosen
+#: leaves it out and "AI evaluation calls" shows it.
+EVALUATION_KIND = "ai_evaluation"
+#: The filter kinds a Timeline with no kind chosen leaves out: only a filter naming one, a
+#: call's own link or a commit's shows them.
+HIDDEN_UNLESS_ASKED = (EVALUATION_KIND,)
+
+
+def filter_kind(e: dict) -> str:
+    """The kind *e* is filtered and counted by: `EVALUATION_KIND` for an evaluation run's AI
+    call (``e["evaluation"]``, set by `ai_calls`), else the row's own kind."""
+    return EVALUATION_KIND if e.get("evaluation") else e["kind"]
+
+
 #: The kinds one click away, above the timeline on the History page and on a device's History
 #: tab, Goldens first (the operator's walk, 2026-10-18, B: r2's last golden sat behind daily
 #: Save All rows, past the tab's newest 30, and was found only by scrolling the fleet's page).
@@ -3736,7 +3760,8 @@ SOURCE_KINDS = {
     "reloads": ("reload",), "console_ztp": ("console",), "credential_profiles": ("credential",),
     "topology_expected": ("expected",), "topology_layout": ("layout",), "saved_views": ("view",),
     "saved_fixes": ("fix",), "reveals": ("reveal",), "host_keys": ("hostkey",), "netbox": ("netbox",),
-    "grafana_writes": ("grafana",), "heartbeat_windows": ("heartbeat",), "ai_calls": ("ai_call",),
+    "grafana_writes": ("grafana",), "heartbeat_windows": ("heartbeat",),
+    "ai_calls": ("ai_call", EVALUATION_KIND),
     "installation_settings": ("setting",), "sdn_operations": ("sdn",),
     "sdn_collections": ("sdn",),
     "controller_deploys": ("controller_deploy",),
@@ -3946,7 +3971,7 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     # The kind filter keeps its rows BEFORE the newest-*limit* cut below: each source read its
     # own newest *limit*, so a golden older than the page's other rows is still found under
     # "Goldens" (the operator's walk, 2026-10-18, B; tests/test_history_kind_filter.py).
-    wanted = {"ai_call"} if call else \
+    wanted = {"ai_call", EVALUATION_KIND} if call else \
         {k for key in (kinds or ()) for k in KIND_FILTERS.get(key, ())}
     names = [n for n in SOURCES
              if not wanted or n not in SOURCE_KINDS or wanted & set(SOURCE_KINDS[n])]
@@ -4012,17 +4037,24 @@ def _kept(reads, ctx, device, person, wanted, unverified, call, before, reused) 
         # name; the full wording, who with how they were identified, expands under the row.
         e["who_short"] = short_who(e.get("who", ""))
         e["devices_words"] = devices_words(e["devices"], e.pop("subject", ""))
-    # The people filter names each person as the line draws them, by display name.
-    people = sorted({shown_who(e["who_short"]) for e in events if e["who_short"]})
+    # The people filter names each person as the line draws them, by display name; a row shown
+    # only when asked (an evaluation run's call, C1784) names no person unless it is asked for.
+    people = sorted({shown_who(e["who_short"]) for e in events if e["who_short"]
+                     and (filter_kind(e) not in HIDDEN_UNLESS_ASKED
+                          or filter_kind(e) in (wanted or ()))})
     counts = {}
     for e in events:
-        counts[e["kind"]] = counts.get(e["kind"], 0) + 1
+        counts[filter_kind(e)] = counts.get(filter_kind(e), 0) + 1
     if person:
         # The filter names a person as the line draws them, by display name; an address kept
         # from before display names carries the identity, and still finds the same rows.
         events = [e for e in events if shown_who(e["who_short"]) == shown_who(person)]
     if wanted:
-        events = [e for e in events if e["kind"] in wanted]
+        events = [e for e in events if filter_kind(e) in wanted]
+    elif not ctx.get("commit"):
+        # No kind chosen: every kind but those shown only when asked (an evaluation run's AI
+        # calls, C1784).
+        events = [e for e in events if filter_kind(e) not in HIDDEN_UNLESS_ASKED]
     if call:
         events = [e for e in events if e.get("call") == call]
     if ctx.get("commit"):

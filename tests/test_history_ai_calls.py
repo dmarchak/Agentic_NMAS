@@ -17,6 +17,8 @@ on test_ai_explain's world (the real builder's pack, the gateway allowed, a fake
 """
 import json
 
+import pytest
+
 from modules import history_sources as HS
 from modules.ai import calls, explain
 from tests.test_ai_explain import _answer, _explain, world  # noqa: F401 (the fixture)
@@ -284,3 +286,62 @@ def test_a_malformed_or_unknown_id_says_so(world):  # noqa: F811
         as_text=True)
     assert "no AI call ai-0000000000000000 is recorded" in c.get(
         "/v2/history/ai-call/ai-0000000000000000").get_data(as_text=True)
+
+
+class TestEvaluationCallsAreTheirOwnFilter:
+    """C1784 (the operator's design, 2026-10-26): an evaluation run's AI calls are never drawn
+    as a person's and are hidden from the default Timeline, with their own filter, "AI
+    evaluation calls". A call is an evaluation run's by its trigger's kind, or, recorded before
+    triggers were kept, by its actor `evaluation:<run>`; drawn as the AI call it is."""
+
+    @staticmethod
+    def _plant():
+        import time
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        base = {"feature": "explain", "model": "", "prompt": "explain.v1", "verdict": "ok",
+                "cost_usd": 0.0, "subject": {"kind": "alert", "id": "a1", "devices": []},
+                "at": now}
+        calls.record(dict(base, id="person-1", actor="alex@example.invalid",
+                          trigger={"kind": "person", "by": "alex@example.invalid"}))
+        calls.record(dict(base, id="eval-1", actor="evaluation:run-7",
+                          trigger={"kind": "evaluation", "run": "run-7"}))
+        calls.record(dict(base, id="eval-0", actor="evaluation:run-6"))   # before triggers
+
+    @pytest.fixture(autouse=True)
+    def _ai_calls_alone(self, monkeypatch):
+        # The Timeline's reader over the AI calls' source alone: this world plants no
+        # repository, and the reader's filtering, counting and people are what is held here.
+        monkeypatch.setattr(HS, "SOURCES", {"ai_calls": HS.ai_calls})
+
+    @staticmethod
+    def _ids(**kw):
+        import types
+        ref = types.SimpleNamespace(name="Lab", repo_dir=None)
+        got = HS.timeline(ref, members=[], **kw)
+        assert got["errors"] == [], got["errors"]
+        return [e["call"] for e in got["events"] if e["kind"] == "ai_call"], got
+
+    def test_the_default_timeline_leaves_an_evaluation_run_s_calls_out(self, world):  # noqa: F811
+        self._plant()
+        ids, got = self._ids()
+        assert ids == ["person-1"], ids
+        # Counted under their own kind for the filter's choices, never as a person's call.
+        assert got["counts"].get(HS.EVALUATION_KIND) == 2 and got["counts"]["ai_call"] == 1
+        assert not [p for p in got["people"] if "evaluation" in p], got["people"]
+
+    def test_the_evaluations_filter_shows_them_and_only_them(self, world):  # noqa: F811
+        self._plant()
+        ids, got = self._ids(kinds=["ai_evaluations"])
+        assert sorted(ids) == ["eval-0", "eval-1"], ids
+        runs = {e["call"]: dict(e["record"]).get("Evaluation run") for e in got["events"]}
+        assert runs == {"eval-1": "run-7", "eval-0": "run-6"}
+        assert [p for p in got["people"] if "evaluation" in p] == ["evaluation:run-6",
+                                                                   "evaluation:run-7"]
+        ids, _ = self._ids(kinds=["ai_calls"])
+        assert ids == ["person-1"], ids
+
+    def test_a_call_s_own_link_finds_an_evaluation_call(self, world):  # noqa: F811
+        self._plant()
+        ids, _ = self._ids(call="eval-1")
+        assert ids == ["eval-1"], ids
+        assert HS.kind_filter(["ai_evaluations"]) == (["ai_evaluations"], "")

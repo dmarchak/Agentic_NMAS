@@ -104,7 +104,13 @@ Open a line for the full record underneath. It shows:
   the provider did not answer says why: **batch errored**, **batch canceled** or **batch
   expired** costs nothing, because the provider does not bill it. **batch unfinished** or
   **batch missing** counts the request's worst case, because whether it was billed is not
-  known;
+  known.
+
+  **An evaluation run's calls are not on the Timeline until asked for.** A call made by an
+  evaluation run, not a person's press or a background feature, is left out of the Timeline
+  when no kind is chosen, and **AI calls** does not show it either. Choose **AI evaluation
+  calls** to see them. Each is drawn as an AI call, and its record names its **Evaluation
+  run**. A link to one call by its id still opens it;
 - for an **AI read** (shown with the AI calls), one read a self-healing analysis asked Mercury
   for between its two calls: the device, the command as Mercury matched it, why the model
   asked and the hypothesis it tests, and the verdict: **run** (whom it signed in as, the
