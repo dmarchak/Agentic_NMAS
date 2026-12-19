@@ -333,7 +333,8 @@ class _Reader:
         def one(host):
             return D._reads_engine(self.p["network"], host,
                                    [c["command"] for c in batch[host]], self.actor,
-                                   f"diagnosis {self.out['id']}, {label}", self.session)
+                                   f"diagnosis {self.out['id']}, {label}", self.session,
+                                   run_id=self.out["id"], step=label)
 
         for host, ans in zip(hosts, fanout.read_each(one, hosts, name="diagnosis")):
             if isinstance(ans, fanout.Failed):

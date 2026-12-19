@@ -75,7 +75,8 @@ first. Nothing is read until you press **Run the diagnosis**.
    queued.
 3. `read`: both ends at once, through the reads engine, as reads of kind diagnosis: each read
    on its own session (a read takes no hold, so a device another operation holds is read
-   beside it), masked, and a run on Activity › Reads.
+   beside it), masked, and kept as this diagnosis's own (its record names the diagnosis and
+   the step that asked), never a Show commands run of its own on History.
 4. `read again`: the interface counters a second time, 10 s later. The difference is the
    evidence of errors rising; counters are never cleared.
 5. `logs`: each end's configuration lines logged in the last hour, from Loki.
@@ -208,8 +209,8 @@ one recorded since the stream was lost; with none, it says so.
 
 The diagnosis is drawn in the card's place when the run ends: its headline (how many
 hypotheses, the first one's strength), each hypothesis with its layer, strength, evidence and
-what would rule it out, each piece of evidence a link to its read's run on Activity › Reads
-(the masked answer), what was ruled out, what was not checked and why, and every step. With no
+what would rule it out, each piece of evidence a link to its read's page (the masked answer;
+the read is the diagnosis's own, never a row of its own on History), what was ruled out, what was not checked and why, and every step. With no
 rule firing it reads "no cause found in what Mercury reads", then the ruled-out list. It never
 guesses. **Run again…** opens the card again.
 

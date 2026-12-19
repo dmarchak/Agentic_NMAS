@@ -981,7 +981,8 @@ def run_plan(p: dict, out: dict, actor: str, *, session=None, logs=None, collect
         with D.DiagnosisLock(network, [a], out["id"], actor):
             out["steps"].append({"step": "hold", "result": "ok",
                                  "words": f"held for this diagnosis: {a}"})
-            ans = D._reads_engine(network, a, cmds, actor, f"diagnosis {out['id']}", session)
+            ans = D._reads_engine(network, a, cmds, actor, f"diagnosis {out['id']}", session,
+                                  run_id=out["id"], step="read")
             out["commands"] += len(cmds)
             if ans.get("run"):
                 out["runs"].append(ans["run"])

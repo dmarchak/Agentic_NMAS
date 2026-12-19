@@ -766,12 +766,22 @@ def _sources(network: str, model=None, intents=None, held: bool = False) -> tupl
 
 # ── The run ─────────────────────────────────────────────────────────────────────────────────
 
-def _reads_engine(network, host, commands, actor, purpose, session):
-    """One device's round through THE reads engine, as kind ``diagnosis``."""
+#: Where a diagnosis is kept, as each of its reads names it (`reads.part`'s *record*): the heal
+#: step log, `steplog.record_diagnosis`.
+RECORD = "heal steps"
+
+
+def _reads_engine(network, host, commands, actor, purpose, session, *, run_id="", step=""):
+    """One device's round through THE reads engine, as kind ``diagnosis``, and as diagnosis
+    *run_id*'s own reads (C3084, `reads.within` in this thread: the rounds read from fan-out
+    worker threads, which a `within` around the whole run would not reach), so each is kept
+    under the step that made it in the diagnosis's record and is no Show commands row of its
+    own on History."""
     from modules.nsot import reads
     try:
-        rec = reads.run(network, [host], commands, actor, by=KIND, purpose=purpose,
-                        session=session)
+        with reads.within(KIND, run_id, step, RECORD):
+            rec = reads.run(network, [host], commands, actor, by=KIND, purpose=purpose,
+                            session=session)
     except reads.Refused as exc:
         return {"run": "", "state": "refused", "why": str(exc), "answers": {}}
     r = (rec.get("results") or {}).get(host) or {}
@@ -883,7 +893,8 @@ def _read_all(network, p, actor, did, session, sleep, out) -> dict:
 
         def one(host, rnd=rnd, batch=batch):
             return _reads_engine(network, host, [c["command"] for c in batch[host]], actor,
-                                 f"diagnosis {did}, round {rnd}", session)
+                                 f"diagnosis {did}, round {rnd}", session, run_id=did,
+                                 step="read" if rnd == 1 else "read again")
 
         answers = fanout.read_each(one, hosts, name="diagnosis")
         out["commands"] += want

@@ -462,6 +462,23 @@ class TestARun:
             _, run_id, host, command = e["read"].split(":", 3)
             assert reads.answer_of(runs[run_id], host, command)["state"] == "answered"
 
+    def test_its_reads_are_the_diagnosis_own_under_their_step_and_no_history_row(self, world):
+        """C3084: each round's reads are kept as this diagnosis's (``part_of``: its kind, its
+        id, the step that asked, the heal step log as its record), though the rounds read
+        from fan-out worker threads; so none is a run of its own where History, Show
+        commands' recent runs and Ask the device list look (`reads.runs` with
+        ``part=False``), and every one is still reached from the diagnosis by its id."""
+        from modules.nsot import reads
+        got, _f = diagnose()
+        mine = {r["id"]: r for r in reads.runs("Default", part=True)["runs"]}
+        assert set(got["runs"]) == set(mine) and len(mine) == 4
+        assert {(r["part_of"]["kind"], r["part_of"]["id"], r["part_of"]["record"])
+                for r in mine.values()} == {("diagnosis", got["id"], "heal steps")}
+        assert sorted(r["part_of"]["step"] for r in mine.values()) == [
+            "read", "read", "read again", "read again"]
+        assert all(r["by"] == "diagnosis" for r in mine.values()), "never a person's"
+        assert reads.runs("Default", part=False)["runs"] == []
+
     def test_both_ends_are_read_concurrently(self, world):
         gate = threading.Barrier(2, timeout=10)
         seen = []

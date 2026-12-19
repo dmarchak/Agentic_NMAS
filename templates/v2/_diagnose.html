@@ -91,7 +91,7 @@
          hx-trigger="nmas:diagnosis from:body" hx-swap="outerHTML">
   <div class="op-hd"><h2 id="op-title">Diagnose {{ c.host }}</h2>
     <div class="op-hd-actions">{{ how('diagnose') }}{{ close_button('Close') }}</div></div>
-  <div class="op-part"><h3>Running</h3><div><p class="op-wait">Diagnosing on {{ c.list }}: reading, then comparing what was read with intent. Its reads are runs on History › Reads as they land; the diagnosis is drawn here when it ends.</p></div></div>
+  <div class="op-part"><h3>Running</h3><div><p class="op-wait">Diagnosing on {{ c.list }}: reading, then comparing what was read with intent. Its reads are this diagnosis's own, each opened from the step that made it, never runs of their own on History; the diagnosis is drawn here when it ends.</p></div></div>
 </section>
 {%- elif c.state == 'done' %}
 {%- set d = c.d %}
@@ -140,7 +140,7 @@
     {#- Open in History (artboard J): the device's History tab on the kind diagnosis and the
         day it ran, in the diagnosis's own network (History itself reads the active one). -#}
     <a href="{{ url_for('device_v2.device', name=c.host, list=c.list, tab='history', kind='diagnoses', on=d.started_at[:10] or none) }}">Open in History</a>
-    {%- for r in d.runs %} <a href="{{ url_for('reads_v2.show_commands_result', run_id=r, list=c.list) }}">its reads, run {{ loop.index }} on History › Reads</a>{% endfor %}
+    {%- for r in d.runs %} <a href="{{ url_for('reads_v2.show_commands_result', run_id=r, list=c.list) }}">its reads, run {{ loop.index }}</a>{% endfor %}
   </div></div>
 </section>
 {%- else %}

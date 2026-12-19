@@ -1636,7 +1636,7 @@ def diagnose():
         doc("box", 14, 326, 186, 40, "Compare with intent", "the rule table, ranked"),
         num(14, 326, 5),
         store(14, 384, 186, 40, "The diagnosis's record", "with each read"), num(14, 384, 6),
-        t(14, 446, "The card draws it; History › Reads holds the reads.", "sm"),
+        t(14, 446, "The card draws it; its reads are its own.", "sm"),
         t(14, 474, "No device's configuration is changed.", "sm"),
     ])
 
