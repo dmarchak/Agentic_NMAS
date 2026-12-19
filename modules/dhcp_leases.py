@@ -388,12 +388,13 @@ def for_device(list_name: str, *, macs=(), addresses=(), kea=None) -> dict:
 def release_for_device(list_name: str, leases: list, *, actor: str, reason: str,
                        source: str, device: str, kea=None) -> dict:
     """Release the leases a plan named for *device* and record them: ``{"ok", "outcomes",
-    "commit", "error"}``. A lease now held by another client is left and said."""
+    "commit", "error", "gone"}``. A lease now held by another client is left and said. *gone*:
+    Kea holds none of them any more, so a False ``ok`` beside it is the record's alone."""
     from modules.list_settings import ListSettingsUnreadable
 
-    out = {"ok": False, "outcomes": [], "commit": "", "error": ""}
+    out = {"ok": False, "outcomes": [], "commit": "", "error": "", "gone": False}
     if not leases:
-        out["ok"] = True
+        out["ok"] = out["gone"] = True
         return out
     try:
         kea = kea or _kea_for(list_name)
@@ -401,9 +402,11 @@ def release_for_device(list_name: str, leases: list, *, actor: str, reason: str,
         out["error"] = f"whose Kea {list_name} uses could not be read ({exc})"
         return out
     got = release(kea, leases)
-    out["outcomes"] = got["outcomes"]
-    rec = record(list_name, got["outcomes"], actor=actor, reason=reason, source=source,
-                 subject=f"dhcp: {device}'s lease(s) released ({source})")
+    out["outcomes"], out["gone"] = got["outcomes"], got["ok"]
+    from modules.dhcp_reservations import recorded
+
+    rec = recorded(record, list_name, got["outcomes"], actor=actor, reason=reason,
+                   source=source, subject=f"dhcp: {device}'s lease(s) released ({source})")
     out["commit"] = rec.get("commit", "")
     errors = [got["error"]] if got["error"] else []
     if not rec.get("ok"):
@@ -547,8 +550,10 @@ def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: st
     out["read_back"] = f"Kea holds no lease on {p['shown']} for {p['lease']['identity']}"
     out["outcome"] = "released"
     out["at"] = "record"
-    rec = (record_with or record)(list_name, got["outcomes"], actor=actor, reason=reason,
-                                  source="DHCP › Leases", subject=p["subject"])
+    from modules.dhcp_reservations import recorded
+
+    rec = recorded(record_with or record, list_name, got["outcomes"], actor=actor,
+                   reason=reason, source="DHCP › Leases", subject=p["subject"])
     out["commit"] = rec.get("commit", "")
     if not rec.get("ok"):
         out["error"] = f"released in Kea and read back; the record failed: {rec.get('error')}"

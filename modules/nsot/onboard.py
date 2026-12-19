@@ -2020,10 +2020,16 @@ def reserve_step(plan, *, actor: str = "", kea=None, check=None, write=None) -> 
     added = _add_link_subnet(plan, actor=actor, kea=kea)
     try:
         return _reserve(plan, actor=actor, kea=kea, check=check, write=write, added=added)
-    except Exception:
-        if added:
-            _remove_link_subnet(plan, added, actor=actor, kea=kea)
+    except Exception as exc:
+        left = _remove_link_subnet(plan, added, actor=actor, kea=kea) if added else TAKEN_OUT
+        if left != TAKEN_OUT:                  # said to the person, never to the log alone
+            raise RuntimeError(f"{exc}. The link's ZTP subnet {added.get('prefix')} was added "
+                               f"first: {left}") from exc
         raise
+
+
+#: What `_remove_link_subnet` answers for a subnet Kea no longer holds.
+TAKEN_OUT = "it is taken out again"
 
 
 def _add_link_subnet(plan, *, actor: str, kea=None) -> dict:
@@ -2035,7 +2041,7 @@ def _add_link_subnet(plan, *, actor: str, kea=None) -> dict:
     add = getattr(plan, "ztp_subnet_add", None) or {}
     if not add:
         return {}
-    from modules import dhcp_subnets
+    from modules import dhcp_reservations, dhcp_subnets
     from modules.nsot import ztp_relayed
 
     facts = ztp_relayed.intent_everywhere()
@@ -2053,17 +2059,30 @@ def _add_link_subnet(plan, *, actor: str, kea=None) -> dict:
         plan.list_name, add["values"], now["hash"], actor=actor or "unknown",
         reason=f"Add device {plan.hostname}: its link's ZTP subnet", kea=kea,
         intent=facts, created_by=add.get("created_by"))
+    unread = dhcp_reservations.kea_unsure(got)
+    if unread and got.get("unrestored"):
+        # Out of Mercury's file again, and Kea's reload of that failed: nothing to remove.
+        raise RuntimeError(f"the link's ZTP subnet {add.get('prefix')} may still be in Kea: "
+                           f"{got.get('error')}; {got.get('rolled_back')}. Kea drops it at its "
+                           "next reload")
+    if not got.get("ok") and (got.get("outcome") == "added" or unread):
+        # In Kea, or it may be: taken out, or a refused Create leaves it there (C4581).
+        out = _remove_link_subnet(plan, {"id": now["id"], "prefix": add.get("prefix")},
+                                  actor=actor, kea=kea)
+        how = "whether Kea holds it could not be read" if unread else "its record was not kept"
+        raise RuntimeError(f"the link's ZTP subnet {add.get('prefix')} was written to Kea and "
+                           f"{how} ({got.get('error')}): {out}")
     if not got.get("ok"):
         raise RuntimeError(f"the link's ZTP subnet {add.get('prefix')} was not added: "
                            f"{got.get('error') or 'the subnet writer refused'}")
     return {"id": now["id"], "prefix": add.get("prefix"), "commit": got.get("commit", "")}
 
 
-def _remove_link_subnet(plan, added: dict, *, actor: str, kea=None) -> None:
+def _remove_link_subnet(plan, added: dict, *, actor: str, kea=None) -> str:
     """Undo `_add_link_subnet` when the reservation after it failed: the subnet this Create
     added, removed through the same writer, so a refused Create leaves no subnet behind. A
-    removal that fails is logged and named in the raised error's log; it never hides the
-    reservation's failure."""
+    removal that fails is logged, and the caller's error says it; it never hides the
+    reservation's failure. Answers what became of it, in words, its record kept or not."""
     from modules import dhcp_subnets
 
     values = {"op": "remove", "family": "IPv4", "id": str(added.get("id"))}
@@ -2075,15 +2094,24 @@ def _remove_link_subnet(plan, added: dict, *, actor: str, kea=None) -> None:
                 reason=f"Add device {plan.hostname} failed after adding its link's ZTP subnet: "
                        "taken out again", kea=kea)
             if got.get("ok"):
-                return
-            log.error("onboard: the link subnet %s added for %s could not be removed: %s",
-                      added.get("prefix"), plan.hostname, got.get("error"))
-            return
+                return TAKEN_OUT
+            gone = got.get("outcome") == "removed"
+            unread = got.get("at") == "read_back" and not got.get("rolled_back")
+            log.error("onboard: the link subnet %s added for %s %s: %s", added.get("prefix"),
+                      plan.hostname, "was removed and its record was not kept" if gone
+                      else "was taken out of Kea's file, unread" if unread
+                      else "could not be removed", got.get("error"))
+            if gone:
+                return TAKEN_OUT
+            if unread:
+                return ("it is out of Mercury's subnet file again, and whether Kea dropped it "
+                        "could not be read: DHCP › Subnets shows it once Kea answers")
         log.error("onboard: the link subnet %s added for %s could not be planned for removal: "
                   "%s", added.get("prefix"), plan.hostname, p.get("refused"))
     except Exception as exc:                   # noqa: BLE001
         log.error("onboard: removing the link subnet %s added for %s raised: %s",
                   added.get("prefix"), plan.hostname, exc)
+    return ("it could not be taken out again, so press Remove… beside it on DHCP › Subnets")
 
 
 def _reserve(plan, *, actor: str, kea, check, write, added: dict) -> dict:
@@ -2158,7 +2186,10 @@ ABANDON_STEPS = ("intent", "netbox", "credentials", "host_key", "identity")
 #: client-id until it ends (0d's run 2: a recreated VM was answered none of 238 requests).
 #: Only a ZTP device's: a DHCP device's reservation is not Mercury's and stays, so its lease
 #: is still its client's.
-ZTP_ABANDON_STEPS = ("reservation", "leases") + ABANDON_STEPS
+#:
+#: `link_subnet` (C1527) follows both: the relayed ZTP subnet this Add device added for the
+#: device's link (C1460) is removed by Retire's own step, so only when nothing else is in it.
+ZTP_ABANDON_STEPS = ("reservation", "leases", "link_subnet") + ABANDON_STEPS
 
 
 # ---------------------------------------------------------------------------
@@ -2251,10 +2282,11 @@ def read_runs(repo: str) -> dict:
 
 
 def _abandon_leases(_step, entry, hostname: str, list_name: str, *, actor: str,
-                    dry_run: bool, read_leases=None, release_leases=None) -> None:
+                    dry_run: bool, read_leases=None, release_leases=None):
     """Abandon's ``leases`` step (C1403): the leases Kea holds for a ZTP device's MAC or the
     address reserved for it, read (*read_leases*, `dhcp_leases.for_device`), named, and released
-    (*release_leases*, `dhcp_leases.release_for_device`). Each a seam for a test."""
+    (*release_leases*, `dhcp_leases.release_for_device`). Each a seam for a test. Returns the
+    leases it released (or would), None when one may still be held."""
     from modules import dhcp_leases
 
     read_leases = read_leases or dhcp_leases.for_device
@@ -2272,20 +2304,20 @@ def _abandon_leases(_step, entry, hostname: str, list_name: str, *, actor: str,
     if not got.get("ok"):
         _step("leases", False, f"Kea's leases could not be read ({got.get('error')}), so "
               f"whether one is held for {hostname} cannot be told", finish)
-        return
+        return None
     if not got.get("configured", True):
         _step("leases", True, "no Kea lease to release (Kea is not configured for this "
                               "network)")
-        return
+        return []
     leases = got.get("leases") or []
     named = "; ".join(dhcp_leases.words(r, times=False) for r in leases)
     if not leases:
         _step("leases", True, "no Kea lease is held for "
               + " or ".join(([mac] if mac else []) + addresses or ["it"]))
-        return
+        return []
     if dry_run:
         _step("leases", True, f"would release from Kea {named}")
-        return
+        return leases
     try:
         rel = release_leases(list_name, leases, actor=actor or "unknown",
                              reason=f"{hostname}'s onboarding abandoned",
@@ -2297,8 +2329,56 @@ def _abandon_leases(_step, entry, hostname: str, list_name: str, *, actor: str,
     if rel.get("ok"):
         _step("leases", True, said + (f"; recorded ({rel['commit'][:8]})"
                                       if rel.get("commit") else ""))
-    else:
-        _step("leases", False, f"{said}: {rel.get('error') or 'not released'}", finish)
+        return leases
+    gone = bool(rel.get("gone"))
+    _step("leases", False, f"{said}: {rel.get('error') or 'not released'}",
+          "nothing is left to release: only its line in the DHCP history is missing" if gone
+          else finish)
+    return leases if gone else None
+
+
+def _abandon_link_subnet(_step, entry, hostname: str, list_name: str, *, actor: str,
+                         dry_run: bool, reservation_gone: bool, leases) -> None:
+    """Abandon's ``link_subnet`` step (C1527): the relayed ZTP subnet this Add device added for
+    the device's link, by Retire's own facts and removal (`retire._ztp_subnet_facts`,
+    `retire._remove_link_subnets`). *leases* are the ones the step before released (or would),
+    None when one may still be held: then, or with the reservation still there, the subnet is
+    still in use and stays. Not removed is no reason to keep the name: DHCP › Subnets removes
+    it."""
+    from modules.nsot import retire
+
+    finish = "press Remove… beside it on DHCP › Subnets once nothing is in it"
+    try:
+        facts = retire._ztp_subnet_facts(list_name, hostname, entry, [],   # noqa: SLF001
+                                         leases or [], by_name=False)
+        if facts.get("refuse"):
+            _step("link_subnet", False, facts["refuse"], finish)
+            return
+        work = facts.get("work") or []
+        said = "; ".join([facts["step"]] + list(facts.get("not_doing") or []))
+        if not work:
+            _step("link_subnet", True, said)
+        elif leases is None or not (reservation_gone or dry_run):
+            _step("link_subnet", False, "its link's Kea subnet stays: its reservation or a "
+                  "lease in it was not removed", finish)
+        elif dry_run:
+            _step("link_subnet", True, f"would {said}")
+        else:
+            retire._remove_link_subnets(                                   # noqa: SLF001
+                list_name, hostname, work, actor=actor or "unknown",
+                reason="its onboarding was abandoned", by="abandon")
+            _step("link_subnet", True, "removed Kea subnet " + ", ".join(
+                f"{w['id']} ({w['prefix']})" for w in work)
+                + ", which its Add device added for its link")
+    except retire.SubnetRemovedNotRecorded as exc:
+        _step("link_subnet", False, str(exc), "nothing is left to remove: only the change's "
+              "line in the DHCP history is missing")
+    except retire.SubnetRemovalUnread as exc:
+        _step("link_subnet", False, str(exc), "look at DHCP › Subnets once Kea answers: "
+              "Mercury's file no longer holds it, so Kea drops it at its next reload")
+    except Exception as exc:                   # noqa: BLE001
+        log.exception("abandon: link subnet step failed for %r", hostname)
+        _step("link_subnet", False, str(exc), finish)
 
 
 def _planned_record_id(repo: str, entry: dict, hostname: str) -> tuple:
@@ -2595,8 +2675,12 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
     #     bound to them) and released through the one release, read back and recorded. Not
     #     released is not a reason to keep the name: DHCP › Leases' Release lease… finishes it.
     if ztp_device:
-        _abandon_leases(_step, entry, hostname, list_name, actor=actor, dry_run=dry_run,
-                        read_leases=read_leases, release_leases=release_leases)
+        freed = _abandon_leases(_step, entry, hostname, list_name, actor=actor,
+                                dry_run=dry_run, read_leases=read_leases,
+                                release_leases=release_leases)
+        # 0c. ITS LINK'S SUBNET (C1527), once its own reservation and lease are out of it.
+        _abandon_link_subnet(_step, entry, hostname, list_name, actor=actor, dry_run=dry_run,
+                             reservation_gone=reservation_gone, leases=freed)
 
     # 1. INTENT. Staged first because it is the only step that needs the
     #    repo lock, and the only one whose failure is purely local.
@@ -3391,6 +3475,34 @@ def record_detail(kept: dict, base: str) -> str:
     return "; ".join(p for p in (base, f"recorded in commit {kept['commit'][:8]}") if p)
 
 
+def keep_stopped(list_name: str, hostname: str, actor: str, *, at: str, source: str) -> str:
+    """Commit what a run that stopped at step *at* had written to the manifest (C1468: the
+    leased address or the NetBox id a Verify found, the identity an adoption gave): left
+    uncommitted, it refuses every operation that needs a clean repository, such as Retire.
+    Nothing is committed when this device's entry is as it was committed: another run's change is
+    not this person's to record. "", or the words for a commit that failed, to add to the run's
+    reason."""
+    import os
+
+    from modules.config import get_list_data_dir
+    from modules.nsot import manifest as _m
+    from modules.nsot import repo as R
+    from modules.nsot.leased_address import committed_manifest
+
+    repo = os.path.join(get_list_data_dir(list_name), "config_repo")
+    identity, now = _m.find_by_name(repo, hostname)
+    was, unread = committed_manifest(repo)
+    if not unread and (was.get("devices") or {}).get(identity) == now:
+        return ""
+    kept = R.save_manifest(list_name, f"{source}: {hostname} stopped at {at}, its facts kept",
+                           actor=actor or "unknown", source=source, devices=[hostname])
+    if kept.get("ok"):
+        return ""
+    log.error("%s: %s's manifest change was NOT committed: %s", source, hostname,
+              kept.get("error"))
+    return f". Its manifest change was NOT committed: {kept.get('error') or 'no reason'}"
+
+
 def record_unkept(hostname: str, done: str, kept: dict) -> str:
     """Why a run that did everything still is not `ok`: its record is not committed."""
     return (f"{hostname} is {done} and in the inventory, and its manifest change (the NetBox "
@@ -4091,6 +4203,11 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
                 result["steps"].append({"step": step, "ok": False,
                                         "detail": "did not run"})
                 result["remaining"].append({"step": step, "why": reason})
+        # Promoted, it was recorded, or the reason already says why it was not.
+        if (not result.get("promoted")
+                and any(r["step"] == "verify" and r["ok"] for r in result["steps"])):
+            result["reason"] += keep_stopped(list_name, hostname, actor, at=name,
+                                             source="onboarding")
         return _finish()
 
     identity, entry = _m.find_by_name(repo, hostname)

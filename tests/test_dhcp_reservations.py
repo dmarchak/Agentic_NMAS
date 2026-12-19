@@ -295,6 +295,36 @@ class TestTheApply:
         assert out["rolled_back"] == "Mercury's previous file restored and Kea reloaded"
         assert open(kea_dir["files"][("dhcp4", 20)], encoding="utf-8").read() == "[]\n"
 
+    @pytest.mark.parametrize("fails", [False, True], ids=["restored", "unrestored"])
+    def test_a_reload_of_the_restored_file_that_fails_is_never_nothing_changed(self, kea_dir,
+                                                                               fails):
+        """Kea may still run what was written (C4581)."""
+        from modules import dhcp_page as P
+        kea = FakeKea(kea_dir["files"], reloads=False)
+        real, seen = kea.command, []
+
+        def command(cmd, service=None):
+            seen.append(cmd)
+            if fails and cmd == "config-reload" and seen.count(cmd) == 2:
+                return {"ok": False, "error": "planted"}
+            return real(cmd, service)
+        kea.command = command
+        out, _r = _apply(kea_dir, kea, ADD())
+        assert not out["ok"] and out["unrestored"] is fails and D.kea_unsure(out) is fails
+        assert P.write_said(out).startswith("Kea may still run this change" if fails
+                                            else "Nothing was changed in the end")
+
+    def test_a_record_that_raises_is_the_record_s_failure(self, kea_dir):
+        """A full disk: Kea holds the change, and the answer says so (C4581)."""
+        def full(*a, **k):
+            raise OSError("planted: no space left")
+        kea = FakeKea(kea_dir["files"])
+        p = D.plan("Lab", ADD(), kea=kea)
+        out = D.apply("Lab", ADD(), p["hash"], actor="t", reason="r", kea=kea,
+                      run_test=lambda path: (True, "ok"), record=full)
+        assert not out["ok"] and out["outcome"] == "added" and out["at"] == "record"
+        assert "the record failed" in out["error"] and "no space left" in out["error"]
+
     def test_each_outcome_on_the_one_stepper_and_its_first_words(self, kea_dir):
         """The one stepper (2026-10-12): the write path notes the step it reached, and the card
         draws it; "Nothing was changed" only while true (C723)."""

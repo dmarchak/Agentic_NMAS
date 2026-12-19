@@ -116,7 +116,8 @@ the sentence as decided is shown above what comes next. **Cancel** leaves nothin
 - **A description to set with no text** ("set a description on Gi0/1"): its current one is
   said; you type the text, and it reaches the model as a placeholder, never as words to follow.
 - **A change no operation makes:** an interface made a trunk, an access port or a routed port,
-  its access VLAN or allowed VLANs, its MTU, speed or duplex, a static route, an OSPF cost. It
+  its access VLAN or allowed VLANs, its MTU, speed or duplex, a static route, an OSPF cost, a
+  login account. It
   is refused naming the operations there are; make it with **Edit**. A word inside a
   description ("describe Gi0/1 as trunk to edge2") never counts. Anything else outside the
   operations (an address, a hostname) is the model's to refuse.
@@ -153,11 +154,6 @@ fails, or the link does, both are rolled back (see
 When the far end is not a device {{product}} manages (a host), or no read names what the port
 links to, {{product}} asks first: **Draft <device>'s end only**, or, when the far end is unknown,
 the device at the far end as a button.
-- **A change no operation makes:** an interface made a trunk, an access port or a routed port,
-  its access VLAN or allowed VLANs, its MTU, speed or duplex, a static route, an OSPF cost. It
-  is refused naming the operations there are; make it with **Edit**. A word inside a
-  description ("describe Gi0/1 as trunk to edge2") never counts. Anything else outside the
-  operations (an address, a hostname) is the model's to refuse.
 
 ## What it can change {#what}
 

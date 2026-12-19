@@ -48,4 +48,5 @@ on the client changes, since a lease deleted in Kea is not a message to the clie
 [Retire](retire) and a ZTP device's Abandon release the leases the device leaves behind, through
 the same release: every lease Kea holds for the device's MAC or for an address it was known by,
 in either family, named in their plan and released, read back and recorded at the apply. A lease
-on one of those addresses that Kea now holds for another client is left, and said.
+on one of those addresses that Kea now holds for another client is left, and said. Abandon then removes the link's subnet, when its Add device added it and nothing
+else is in it, as Retire does.

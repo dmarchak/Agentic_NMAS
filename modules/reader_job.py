@@ -734,18 +734,21 @@ def run_once(reader: Reader, announce=None, clock=time.time, trigger: dict = Non
         _IN_PROGRESS[reader.name] = {"since": time.time(), "kind": t.get("kind") or "",
                                      "by": t.get("by") or "", "run": t.get("run") or ""}
         try:
-            if not reader.per_group:
-                return _run_once(reader, announce, clock, trigger)
-            # P.8 step 5: one run per distinct configuration. Each is a reader of its own in
-            # the store (its last good value, its failing streak, its runs), so every rule
-            # above holds per configuration; Default's keeps the reader's own name and is
-            # returned.
-            out = None
-            for v in configuration_readers(reader):
-                doc = _run_once(v, announce, clock, trigger)
-                if v.name == reader.name:
-                    out = doc
-            return out
+            from modules.reader_wakes import sign_in_turn
+
+            with sign_in_turn(reader.name):      # C1513: those that sign in to devices
+                if not reader.per_group:
+                    return _run_once(reader, announce, clock, trigger)
+                # P.8 step 5: one run per distinct configuration. Each is a reader of its own
+                # in the store (its last good value, its failing streak, its runs), so every
+                # rule above holds per configuration; Default's keeps the reader's own name
+                # and is returned.
+                out = None
+                for v in configuration_readers(reader):
+                    doc = _run_once(v, announce, clock, trigger)
+                    if v.name == reader.name:
+                        out = doc
+                return out
         finally:
             with _RUN_END_LOCK:
                 ended = _IN_PROGRESS.pop(reader.name, None)

@@ -228,7 +228,7 @@ class TestAbandonForgetsTheKey:
                                                                     person):  # noqa: F811
         servers = pending["servers"]
         held = HK.held(IP)["fingerprint"]
-        r, out = _abandon(client, f"host_key: would forget the SSH host key Mercury kept "
+        r, out = _abandon(client, f"host key: would forget the SSH host key Mercury kept "
                                   f"for {IP}: {held}")
         assert r.status_code == 200 and "is abandoned" in out, out[:1500]
         assert HK.held(IP) is None
@@ -281,7 +281,7 @@ class TestAbandonForgetsTheKey:
         with open(HK.path(), "w", encoding="utf-8") as fh:
             fh.write("{torn")
         os.chmod(HK.path(), 0o600)
-        r, out = _abandon(client, "host_key: Mercury's record of SSH host keys")
+        r, out = _abandon(client, "host key: Mercury's record of SSH host keys")
         assert r.status_code == 409, out[:1500]
         assert manifest.find_by_name(pending["repo"], "bp1")[0], "the name was released"
         (run,) = _runs(pending["repo"])

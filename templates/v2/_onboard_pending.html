@@ -35,7 +35,7 @@
 
   {%- elif mode == 'abandon' and dry %}
   <p><strong>Abandon {{ name }}: remove what its onboarding created, in this order, and free its name.</strong> Nothing has reached the device, so nothing on it is undone.</p>
-  <ol class="set-steps">{% for s in dry.steps %}<li>{{ badge('will run' if s.ok else 'would fail', 'neutral' if s.ok else 'danger') }} <span>{{ s.step }}: {{ s.detail }}</span></li>{% endfor %}</ol>
+  <ol class="set-steps">{% for s in dry.steps %}<li>{{ badge('will run' if s.ok else 'would fail', 'neutral' if s.ok else 'danger') }} <span>{{ s.step | replace('_', ' ') }}: {{ s.detail }}</span></li>{% endfor %}</ol>
   {%- if not dry.ok %}<p class="notice notice-warn" role="status">{{ icon('warn', 16) }}<span>It would not finish: {{ dry.error or 'a step above would fail' }}. Abandon still removes what it can and names what remains.</span></p>{% endif %}
   <form class="set-foot set-form-note" method="post" action="{{ url_for('onboard_v2.abandon', name=name) }}"
         hx-post="{{ url_for('onboard_v2.abandon', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">

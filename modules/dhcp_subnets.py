@@ -913,6 +913,7 @@ def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reaso
             out["rolled_back"] = ("Mercury's previous subnet file restored and Kea reloaded"
                                   if again.get("ok") else "Mercury's previous subnet file "
                                   f"restored, and Kea's reload of it FAILED ({again.get('error')})")
+            out["unrestored"] = not again.get("ok")
             out["error"] = why
 
         out["at"] = "reload"
@@ -939,7 +940,7 @@ def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reaso
                             + ", and every other subnet and setting as before")
         out["outcome"] = {"add": "added", "remove": "removed"}.get(p["op"], "changed")
         out["at"] = "record"
-        rec = (record or record_commit)(list_name, p, actor=actor, reason=reason)
+        rec = D.recorded(record or record_commit, list_name, p, actor=actor, reason=reason)
         out["commit"] = rec.get("commit", "")
         if not rec.get("ok"):
             out["error"] = f"written to Kea and read back; the record failed: {rec.get('error')}"

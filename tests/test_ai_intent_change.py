@@ -131,7 +131,8 @@ def test_an_answer_is_previewed_by_the_intent_editor_and_writes_nothing(world):
      "ask", "one question first: Which interface on s1?", "asked a question back"),
     ("give s1's Gi0/1 the address 192.0.2.9/24",
      _answer(outcome="refuse", why_not="no operation sets an address"), "unanswerable",
-     "this change cannot be drafted in words: no operation sets an address",
+     "this change cannot be drafted in words: no operation sets an address; a change in words "
+     "drafts descriptions (set or clear), shut and no shut",
      "shown: the operations cannot make it"),
     ("shut s1's Gi0/1", _answer(("r2", [_op("shutdown", interface="GigabitEthernet3")])),
      "couldnt_change", "the answer changes 'r2', a device outside the request (it names s1); "

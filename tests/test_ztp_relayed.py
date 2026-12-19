@@ -987,6 +987,79 @@ class TestCreateAddsTheSubnetThenTheReservation:
         assert [c[:2] for c in calls] == [("plan", "add"), ("apply", "add"),
                                           ("plan", "remove"), ("apply", "remove")]
 
+    @pytest.mark.parametrize("at, gone, words", [
+        ("record", True, "its record was not kept.*it is taken out again"),
+        ("record", False, "its record was not kept.*press Remove… beside it"),
+        ("read_back", True, "whether Kea holds it could not be read.*it is taken out again")])
+    def test_a_subnet_added_whose_record_failed_is_taken_out_again(self, monkeypatch, at, gone,
+                                                                   words):
+        """Kea holds it (or may), and a later step failed: a refused Create leaves no subnet
+        behind, and never says one Kea took was not added."""
+        from modules import dhcp_subnets as S
+        from modules.nsot import onboard
+        calls = self._writer(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda l, values, h, **kw: calls.append(
+            ("apply", values["op"])) or {
+                "ok": False, "error": "planted", "rolled_back": "",
+                "at": at if values["op"] == "add" else "record",
+                "outcome": {"add": "added" if at == "record" else "",
+                            "remove": "removed" if gone else ""}[values["op"]]})
+        with pytest.raises(RuntimeError, match=words) as said:
+            onboard.reserve_step(self._p(), actor="t", check=lambda *a, **k: dict(self.CHECK),
+                                 write=lambda *a, **k: calls.append(("reserve",)))
+        assert "was written to Kea" in str(said.value) and "planted" in str(said.value)
+        assert calls == [("plan", "add"), ("apply", "add"), ("plan", "remove"),
+                         ("apply", "remove")]
+
+    def test_a_failed_reservation_says_the_subnet_it_could_not_take_out(self, monkeypatch):
+        """Both failures reach the person; the second was in the log alone (C4581)."""
+        from modules import dhcp_subnets as S
+        from modules.nsot import onboard
+        self._writer(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda l, values, h, **kw: {
+            "ok": values["op"] == "add", "error": "planted removal", "rolled_back": "",
+            "at": "test", "outcome": "added" if values["op"] == "add" else ""})
+
+        def write(*a, **k):
+            raise RuntimeError("planted reservation")
+        with pytest.raises(RuntimeError, match="planted reservation.*added first: it could "
+                                               "not be taken out again, so press Remove…"):
+            onboard.reserve_step(self._p(), actor="t", check=lambda *a, **k: dict(self.CHECK),
+                                 write=write)
+
+    def test_one_whose_removal_is_unread_is_never_sent_to_a_button_that_is_gone(self,
+                                                                                monkeypatch):
+        """Out of Mercury's file already: Remove… there would refuse it."""
+        from modules import dhcp_subnets as S
+        from modules.nsot import onboard
+        self._writer(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda l, values, h, **kw: {
+            "ok": False, "error": "planted", "rolled_back": "", "at": "read_back",
+            "outcome": ""})
+        with pytest.raises(RuntimeError, match="out of Mercury's subnet file again") as said:
+            onboard.reserve_step(self._p(), actor="t", check=lambda *a, **k: dict(self.CHECK),
+                                 write=lambda *a, **k: None)
+        assert "Remove…" not in str(said.value)
+
+    @pytest.mark.parametrize("at, words", [
+        ("read_back", "may still be in Kea.*reload FAILED"),
+        ("reload", "was not added: planted")])
+    def test_one_put_back_whose_reload_failed_says_what_kea_may_run(self, monkeypatch, at,
+                                                                    words):
+        """Kea took the first reload and may still run it, with nothing in Mercury's file to
+        remove; a first reload Kea refused never reached it."""
+        from modules import dhcp_subnets as S
+        from modules.nsot import onboard
+        calls = self._writer(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda l, values, h, **kw: calls.append(
+            ("apply", values["op"])) or {
+                "ok": False, "error": "planted", "rolled_back": "restored, and the reload FAILED",
+                "unrestored": True, "at": at, "outcome": ""})
+        with pytest.raises(RuntimeError, match=words):
+            onboard.reserve_step(self._p(), actor="t", check=lambda *a, **k: dict(self.CHECK),
+                                 write=lambda *a, **k: calls.append(("reserve",)))
+        assert calls == [("plan", "add"), ("apply", "add")]
+
     def test_a_subnet_that_moved_since_the_preview_is_refused_and_nothing_is_written(
             self, monkeypatch):
         from modules.nsot import onboard

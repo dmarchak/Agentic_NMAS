@@ -676,6 +676,7 @@ def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: st
             out["rolled_back"] = ("Mercury's previous file restored and Kea reloaded" if
                                   again.get("ok") else "Mercury's previous file restored, and "
                                   f"Kea's reload of it FAILED ({again.get('error')})")
+            out["unrestored"] = not again.get("ok")
             out["error"] = (f"Kea's running configuration does not hold what was written: "
                             f"expected {missing or 'nothing more'}, but it holds "
                             f"{extra or 'nothing more'}")
@@ -685,13 +686,30 @@ def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: st
                             "nothing else changed")
         out["outcome"] = {"add": "added", "edit": "changed", "remove": "removed"}[p["op"]]
         out["at"] = "record"
-        rec = (record or record_commit)(list_name, p, actor=actor, reason=reason)
+        rec = recorded(record or record_commit, list_name, p, actor=actor, reason=reason)
         out["commit"] = rec.get("commit", "")
         if not rec.get("ok"):
             out["error"] = (f"written to Kea and read back; the record failed: {rec.get('error')}")
             return out
         out["ok"] = True
         return out
+
+
+def recorded(record, *args, **kwargs) -> dict:
+    """The record of a change Kea has already taken: *record*'s answer, or its exception said as
+    one that failed, so a full disk never loses what Kea now holds (C4581)."""
+    try:
+        return record(*args, **kwargs)
+    except Exception as exc:                   # noqa: BLE001 - said as the record's failure
+        log.exception("dhcp: the record of a change Kea took raised")
+        return {"ok": False, "commit": "", "error": f"{type(exc).__name__}: {exc}"}
+
+
+def kea_unsure(got: dict) -> bool:
+    """Whether a writer's not-ok answer leaves what Kea runs unknown: written and the read-back
+    unread, or put back and Kea's reload of that failed too (C4581)."""
+    return got.get("at") == "read_back" and bool(not got.get("rolled_back")
+                                                 or got.get("unrestored"))
 
 
 #: The trailer a DHCP record carries when the change was made from another network than the

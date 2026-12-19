@@ -345,6 +345,133 @@ class TestAbandonReleasesAZtpDevicesLeases:
         assert "would release from Kea 10.255.96.2 (IPv4, client-id 00:39:4a:4c:4e:58:47)" in \
             step["detail"]
 
+    # ── its link's subnet, after its lease (C1527) ──
+
+    LINK = "10.255.96.0/30"
+
+    def _subnets(self, monkeypatch, reservations=(), leases=()):
+        """Add device's own subnet for the link, its reservations and leases planted; every call
+        to the one subnet writer kept."""
+        from modules import dhcp_subnets as S
+        from modules.nsot import retire
+        calls = []
+        monkeypatch.setattr(retire, "_created_link_subnets", lambda l, h: [{
+            "id": 41, "prefix": self.LINK, "reservations": list(reservations),
+            "leases": list(leases)}])
+        monkeypatch.setattr(S, "plan", lambda l, values, **kw: {
+            "ok": True, "before": {"subnet": self.LINK}, "hash": "h-rm", "refused": ""})
+        monkeypatch.setattr(S, "apply_edit", lambda l, values, h, **kw: calls.append(
+            (values["op"], values["id"], h, kw["actor"], kw["reason"])) or {"ok": True})
+        return calls
+
+    def _with_lease(self, repo, ok=True, **kw):
+        return self._abandon(
+            repo, lambda l, macs, addresses: {"ok": True, "configured": True,
+                                              "leases": [self._lease()], "error": ""},
+            lambda l, leases, **k: {"ok": ok, "outcomes": [], "error": "" if ok else "refused"},
+            **kw)
+
+    @staticmethod
+    def _of(out, name="link_subnet"):
+        return next(s for s in out["steps"] if s["step"] == name)
+
+    def test_the_subnet_its_add_device_added_goes_with_it(self, tmp_path, monkeypatch):
+        repo = self._repo(tmp_path, monkeypatch)
+        calls = self._subnets(monkeypatch, leases=[self._lease()])
+        said = self._of(self._with_lease(repo, dry_run=True))
+        assert said["ok"] and "would remove Kea subnet 41 (10.255.96.0/30)" in said["detail"]
+        assert calls == [], "a dry run writes nothing"
+        out = self._with_lease(repo)
+        assert out["ok"] and "removed Kea subnet 41" in self._of(out)["detail"], out
+        assert [c[:4] for c in calls] == [("remove", "41", "h-rm", "op@example.com")]
+        assert calls[0][4].startswith("abandon of zr6:"), calls
+
+    def test_one_still_serving_another_device_stays_and_the_name_goes(self, tmp_path,
+                                                                      monkeypatch):
+        repo = self._repo(tmp_path, monkeypatch)
+        calls = self._subnets(monkeypatch, reservations=[
+            {"hw-address": "aa:bb:cc:00:09:09", "ip-address": "10.255.96.3",
+             "hostname": "other-dev"}])
+        out = self._with_lease(repo)
+        step = self._of(out)
+        assert step["ok"] and "1 other reservation(s)" in step["detail"], step
+        assert calls == [] and out["released"] == "zr6", out
+
+    def test_one_whose_lease_was_not_released_stays_and_says_how_to_finish(self, tmp_path,
+                                                                           monkeypatch):
+        repo = self._repo(tmp_path, monkeypatch)
+        calls = self._subnets(monkeypatch)
+        out = self._with_lease(repo, ok=False)
+        assert calls == [] and not self._of(out)["ok"], out
+        assert any(r["step"] == "link_subnet" and "DHCP › Subnets" in r["how_to_finish"]
+                   for r in out["remaining"]), out["remaining"]
+
+    def test_a_lease_released_whose_record_failed_lets_the_subnet_go(self, tmp_path,
+                                                                      monkeypatch):
+        """`release_for_device` itself, its record failing: the lease is gone from Kea."""
+        from modules import dhcp_leases as L
+        repo = self._repo(tmp_path, monkeypatch)
+        calls = self._subnets(monkeypatch)
+        monkeypatch.setattr(L, "release", lambda kea, rows: {"ok": True, "error": "", "outcomes": [
+            {"lease": r, "outcome": "released", "detail": "released"} for r in rows]})
+        monkeypatch.setattr(L, "record", lambda *a, **k: {"ok": False, "error": "planted"})
+        out = self._abandon(
+            repo, lambda l, macs, addresses: {"ok": True, "configured": True,
+                                              "leases": [self._lease()], "error": ""},
+            lambda l, leases, **k: L.release_for_device(l, leases, kea=object(), **k))
+        left = next(r for r in out["remaining"] if r["step"] == "leases")
+        assert "planted" in self._of(out, "leases")["detail"]
+        assert "nothing is left to release" in left["how_to_finish"], left
+        assert len(calls) == 1 and self._of(out)["ok"], out
+
+    def test_one_removed_whose_record_failed_is_said_removed(self, tmp_path, monkeypatch):
+        """Gone from Kea: "press Remove…" would send a person to a subnet that is not there."""
+        from modules import dhcp_subnets as S
+        repo = self._repo(tmp_path, monkeypatch)
+        self._subnets(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda *a, **k: {
+            "ok": False, "outcome": "removed", "error": "the record failed: planted"})
+        out = self._with_lease(repo)
+        step = self._of(out)
+        assert not step["ok"] and "is removed" in step["detail"] and "planted" in step["detail"]
+        assert "not removed" not in step["detail"], step
+        left = next(r for r in out["remaining"] if r["step"] == "link_subnet")
+        assert "nothing is left to remove" in left["how_to_finish"], left
+
+    def test_one_whose_removal_is_unread_is_not_sent_to_remove(self, tmp_path, monkeypatch):
+        from modules import dhcp_subnets as S
+        repo = self._repo(tmp_path, monkeypatch)
+        self._subnets(monkeypatch)
+        monkeypatch.setattr(S, "apply_edit", lambda *a, **k: {
+            "ok": False, "outcome": "", "at": "read_back", "rolled_back": "", "error": "planted"})
+        out = self._with_lease(repo)
+        left = next(r for r in out["remaining"] if r["step"] == "link_subnet")
+        assert "could not be read" in self._of(out)["detail"]
+        assert "Remove…" not in left["how_to_finish"], left
+
+    def test_a_record_that_raises_still_says_the_lease_is_gone(self, monkeypatch):
+        """A full disk is the record's failure: Kea's answer is kept (C4581)."""
+        def full(*a, **k):
+            raise OSError("planted: no space left")
+        monkeypatch.setattr(L, "release", lambda kea, rows: {"ok": True, "error": "", "outcomes": [
+            {"lease": r, "outcome": "released", "detail": "released"} for r in rows]})
+        monkeypatch.setattr(L, "record", full)
+        got = L.release_for_device("Lab", [self._lease()], actor="t", reason="r", source="s",
+                                   device="zr6", kea=object())
+        assert not got["ok"] and got["gone"] and "no space left" in got["error"], got
+
+    def test_its_name_on_another_mac_keeps_the_subnet_in_the_preview_too(self, tmp_path,
+                                                                         monkeypatch):
+        """Abandon removes its MAC's reservation alone, so the writer would refuse this one."""
+        repo = self._repo(tmp_path, monkeypatch)
+        calls = self._subnets(monkeypatch, reservations=[
+            {"hw-address": "aa:bb:cc:00:09:09", "ip-address": "10.255.96.3",
+             "hostname": "zr6"}])
+        for dry in (True, False):
+            step = self._of(self._with_lease(repo, dry_run=dry))
+            assert "1 other reservation(s)" in step["detail"], (dry, step)
+        assert calls == []
+
     def test_kea_unreadable_is_a_failed_step_naming_how_to_finish(self, tmp_path, monkeypatch):
         repo = self._repo(tmp_path, monkeypatch)
         out = self._abandon(

@@ -69,6 +69,15 @@ class TestAdoptLeavesItClean:
         _i, entry = manifest.find_by_name(_repo(), HOST)
         assert entry["verified_at"], "the promotion is not undone"
 
+    def test_an_adoption_whose_promotion_is_refused_keeps_the_netbox_id(self, lab):
+        """C1468: a run that stops commits what it wrote, so Retire is not refused."""
+        out = _apply(lab, promote=lambda *a, **k: {"ok": False, "error": "the row was refused"})
+        assert out["ok"] is False and out["reason"] == "the row was refused", out
+        assert _git(_repo(), "status", "--porcelain") == ""
+        entry = _manifest_at_head(_repo(), HOST)
+        assert entry["netbox_id"] == 7 and not entry.get("verified_at"), entry
+        assert "Actor: op@example.com" in _git(_repo(), "log", "-1", "--format=%B").splitlines()
+
     def test_the_steps_are_still_the_declared_ones(self, lab):
         out = _apply(lab)
         assert [s["step"] for s in out["steps"]] == list(A.APPLY_STEPS)
@@ -90,6 +99,69 @@ class TestVerifyLeavesItClean:
         assert out["ok"] is False and out["promoted"] is True, out
         assert out["steps"][-1]["ok"] is False and out["stopped_at"] == "promote", out
         assert "NOT committed" in out["reason"] and "planted" in out["reason"], out["reason"]
+
+    def test_a_run_stopped_after_the_leased_address_is_found_keeps_it(self, world, monkeypatch):
+        """C1468: the address a DHCP device was found at is written before the capture, so a
+        capture that fails left the manifest uncommitted and Retire refused."""
+        from modules.nsot import onboard
+        real = onboard.verify_device
+        monkeypatch.setattr(onboard, "verify_device", lambda *a, **k: dict(
+            real(*a, **k), mgmt_ip="192.0.2.77", prefix_length=24,
+            address_note="discovered from Kea's lease"))
+        out = onboard.run_phase_two(world["repo"], "bp1", "probe", actor="t", **_steps(
+            capture=lambda *a, **k: {"ok": False, "error": "no prompt"}))
+        assert out["ok"] is False and out["stopped_at"] == "capture", out
+        assert _git(world["repo"], "status", "--porcelain") == ""
+        entry = _manifest_at_head(world["repo"], "bp1")
+        assert entry["mgmt_ip"] == "192.0.2.77" and not entry.get("verified_at"), entry
+        assert "Actor: t" in _git(world["repo"], "log", "-1", "--format=%B").splitlines()
+
+    def test_a_promotion_that_fails_keeps_the_netbox_id(self, world):
+        from modules.nsot.onboard import run_phase_two
+        out = run_phase_two(world["repo"], "bp1", "probe", actor="t", **_steps(
+            promote=lambda *a, **k: {"ok": False, "error": "the row was refused"}))
+        assert out["ok"] is False and out["reason"] == "the row was refused", out
+        assert _git(world["repo"], "status", "--porcelain") == ""
+        assert _manifest_at_head(world["repo"], "bp1")["netbox_id"] == 7
+
+    def test_a_stopped_run_that_wrote_nothing_records_no_other_devices_change(self, world):
+        """A concurrent Verify's uncommitted entry is not this person's to commit."""
+        from modules.nsot import manifest
+        from modules.nsot import repo as R
+        from modules.nsot.onboard import run_phase_two
+        assert R.save_manifest("probe", "as staged", actor="t", source="test")["commit"]
+        path = manifest.manifest_path(world["repo"])
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["devices"]["uid:other"] = {"name": "other-dev", "netbox_id": 9}
+        head = _git(world["repo"], "rev-parse", "HEAD")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        out = run_phase_two(world["repo"], "bp1", "probe", actor="t", **_steps(
+            capture=lambda *a, **k: {"ok": False, "error": "no prompt"}))
+        assert out["stopped_at"] == "capture" and out["reason"] == "no prompt", out
+        assert _git(world["repo"], "rev-parse", "HEAD") == head
+
+    def test_a_promoted_device_whose_record_failed_is_tried_once(self, world, monkeypatch):
+        """Promoted, the reason already says the record was not kept: no second commit
+        contradicts it."""
+        from modules.nsot import repo as R
+        from modules.nsot.onboard import run_phase_two
+        tried = []
+        monkeypatch.setattr(R, "save_manifest", lambda *a, **k: tried.append(a[1]) or {
+            "ok": False, "commit": "", "error": "planted"})
+        out = run_phase_two(world["repo"], "bp1", "probe", actor="t", **_steps())
+        assert out["stopped_at"] == "promote" and len(tried) == 1, (out["reason"], tried)
+        assert out["reason"].count("NOT committed") == 1, out["reason"]
+
+    def test_a_stop_whose_commit_fails_says_both(self, world, monkeypatch):
+        from modules.nsot import repo as R
+        from modules.nsot.onboard import run_phase_two
+        monkeypatch.setattr(R, "save_manifest", lambda *a, **k: {
+            "ok": False, "commit": "", "error": "planted"})
+        out = run_phase_two(world["repo"], "bp1", "probe", actor="t", **_steps(
+            promote=lambda *a, **k: {"ok": False, "error": "the row was refused"}))
+        assert out["reason"].startswith("the row was refused. ") and "planted" in out["reason"]
 
     def test_a_run_that_changes_no_manifest_makes_no_extra_commit(self, world):
         """The control: no NetBox id and a promotion that writes nothing leave the

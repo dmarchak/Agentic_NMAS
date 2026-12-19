@@ -33,10 +33,17 @@ reader opened a session beside a deploy's own, and the deploy's sign-in timed ou
 operation's end still does while a deploy runs. While any device is held, the reader's burst
 stays open (`SIGNS_IN`, `_waits_for_a_hold`), and it reads once the last hold is released.
 
+**Readers that sign in take turns** (C1513): two of them started together opened two sessions
+to every device in the same seconds, all crossing the device the rest are reached through, and
+that device's own sign-in timed out in 35% of such runs against 8% of one reader's alone
+(measured on the host over 7.4 days, 2026-12-19). Every run of one, scheduled or asked for,
+takes the one turn there is (`sign_in_turn`, from `reader_job.run_once`).
+
 A wake runs only where the readers run (`reader_job.running`): the app starts them; a CLI, a
 test or another process asks nothing, as `/jobs/finished` does.
 """
 
+import contextlib
 import functools
 import logging
 import threading
@@ -186,6 +193,29 @@ HOLD_POLL_S = 5.0
 #: How long it waits before running anyway: 2.5x the longest of ten heal batches measured on
 #: the host (197 s, 2026-12-19), beyond which the reader's own schedule reads beside it too.
 HOLD_BOUND_S = 500.0
+#: How long a run waits for another's turn before reading beside it: 2.5x the longest of the
+#: 40 runs the two readers kept on the host (31.6 s, 2026-12-19), so a read that hangs delays
+#: the other reader and never stops it.
+TURN_BOUND_S = 80.0
+_TURN = threading.Lock()
+
+
+@contextlib.contextmanager
+def sign_in_turn(name: str):
+    """Holds the one turn the readers that sign in to devices share while *name*'s run reads;
+    nothing to wait for when *name* is not one of them."""
+    if name not in SIGNS_IN:
+        yield
+        return
+    held = _TURN.acquire(timeout=TURN_BOUND_S)
+    if not held:
+        log.warning("reader %s: another reader that signs in to devices has read for over "
+                    "%.0f s: reading beside it", name, TURN_BOUND_S)
+    try:
+        yield
+    finally:
+        if held:
+            _TURN.release()
 
 
 def _reader(name: str):
@@ -261,15 +291,19 @@ def _by_words(ops: list) -> str:
 
 
 def _waits_for_a_hold(name: str, since: float) -> bool:
-    """True when *name* signs in to devices, an operation holds one, and the burst's end was
-    put off (`_fire` again in `HOLD_POLL_S`), at most `HOLD_BOUND_S` after *since*. Holds that
-    cannot be read, or a timer that cannot start, put nothing off."""
+    """True when *name* signs in to devices, an operation holds one or another such reader is
+    reading, and the burst's end was put off (`_fire` again in `HOLD_POLL_S`), at most
+    `HOLD_BOUND_S` after *since*: waiting for a turn after this look would miss a hold taken
+    meanwhile. Holds that cannot be read, or a timer that cannot start, put nothing off."""
     if name not in SIGNS_IN:
         return False
     try:
         from modules.nsot import device_ops
+        from modules import reader_job
         held = device_ops.held_anywhere()
-        if not held:
+        reading = _TURN.locked() or any(reader_job.request_in_flight(n) for n in SIGNS_IN
+                                        if n != name)
+        if not held and not reading:
             return False
         if _clock() - since >= HOLD_BOUND_S:
             log.warning("reader wake: %s waited %.0f s and %d device(s) are still held; it runs "

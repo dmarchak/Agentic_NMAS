@@ -1236,6 +1236,11 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
             if s not in ran:
                 result["steps"].append({"step": s, "ok": False, "detail": "did not run"})
                 result["remaining"].append({"step": s, "why": why})
+        # The steps that write the manifest; adopted, the reason already says why its record
+        # was not kept.
+        if ran & {"golden", "netbox", "promote"} and result["state"] != "adopted":
+            result["reason"] += onboard.keep_stopped(list_name, hostname, actor, at=name,
+                                                     source="adopt")
         return _finish()
 
     # ---- confirm: the plan again, from the device as it is NOW -------------

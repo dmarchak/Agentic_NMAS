@@ -46,7 +46,8 @@ interface, VLAN or device, and never widens the scope. The rules:
 
 **Requests Mercury answers itself, before any call** (item b and C1890): an operation outside
 the vocabulary (:func:`not_an_operation`: switchport mode or access VLAN, a routed port, MTU,
-speed, duplex, a static route, an OSPF cost), refused naming the operations there are; and on a
+speed, duplex, a static route, an OSPF cost, a login account), refused naming the operations
+there are; and on a
 device's tab the questions `intent_names.questions` asks (alternatives, an OSPF network with no
 area, a description with no text, both ends of a link with no managed far end), each answered
 with controls that continue the same draft from the sentence as decided (C1907).
@@ -353,7 +354,8 @@ def quoted_note(quoted: dict) -> str:
 #: Settings no operation makes, each as a request names it in a setting position (never a
 #: word inside a description or a VLAN's name, which `intent_names.blank_values` blanks first):
 #: an interface made a trunk, an access port or a routed port; switchport words; MTU, speed and
-#: duplex set; a static route; an OSPF cost. Refusing by resemblance is safe (CLAUDE.md): a
+#: duplex set; a static route; an OSPF cost; a login account (C2290), never a "user" whose clause
+#: goes on to a VLAN, a port, a subnet or OSPF. Refusing by resemblance is safe (CLAUDE.md): a
 #: person who meant something else rewords it. An address is not among them: "add the address
 #: 192.0.2.1 to OSPF" is an OSPF network (one address is /32), so it stays the model's.
 _STATE = r"(?:trunk|access|routed|switched|layer[- ]?[23])"
@@ -378,6 +380,12 @@ NOT_OPERATIONS = (
     ("a static route", re.compile(r"\bstatic\s+routes?\b|\bip\s+route\b", re.I)),
     ("an OSPF cost", re.compile(
         r"\b(?:set|change|raise|lower)\s+(?:the\s+)?(?:ospf\s+)?cost\b|\bospf\s+cost\b", re.I)),
+    ("a login account (its name, privilege or password)", re.compile(
+        r"\b(?:add|create|make|remove|delete|change|set|give)\s+(?:(?:an?|the|another|new|local"
+        r"|admin|login|read-only)\s+)*(?:(?:user(?:name)?|account)s?|logins?\s+for)\b"
+        r"(?!(?:(?!\band\b)[^;,])*\b(?:vlans?|ports?|(?:sub)?networks?|subnets?|v?lans?|links?|interfaces?"
+        r"|uplinks?|segments?|switch(?:es)?|wi-?fi|access|facing|side|descriptions?|ospf)\b)"
+        r"|\bprivilege\s+(?:level\s+)?\d+\b", re.I)),
 )
 #: The operations there are, in words, as a refusal names them.
 OPERATIONS_IN_WORDS = ("descriptions (set or clear), shut and no shut, VLANs (add or remove) "
@@ -1122,8 +1130,10 @@ def _drafted(list_name: str, sentence: str, named: list, *, actor: str, trigger:
     if answer.outcome is Outcome.refuse:
         calls.record_use(asked["call_id"], "shown: the operations cannot make it", actor=actor,
                          detail=detail(answer.why_not), links=links)
+        # What it does cover, beside why this one is not (C2290).
         return dict(base, ok=False, error="unanswerable",
-                    detail=f"this change cannot be drafted in words: {why_not}")
+                    detail=(f"this change cannot be drafted in words: {why_not.rstrip('. ')}; a "
+                            f"change in words drafts {OPERATIONS_IN_WORDS} only"))
     if not answer.patches:
         calls.record_use(asked["call_id"], "refused by validation", actor=actor,
                          detail=detail("an answer with no patch"), links=links)

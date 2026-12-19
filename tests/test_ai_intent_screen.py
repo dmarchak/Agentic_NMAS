@@ -178,6 +178,13 @@ def test_a_quoted_name_is_never_read_into_the_scope():
     ("add a static route to 192.0.2.0/24 via Gi2", "a static route"),
     ("add a static route to 2001:db8:10::/64 via Gi2", "a static route"),
     ("set the OSPF cost on Gi4 to 10", "an OSPF cost"),
+    ("add a local user lab with privilege 15 using the secret reference user_lab_secret",
+     "a login account"),
+    ("remove the account netops", "a login account"),
+    ("add a login account for bob", "a login account"),
+    ("create a login for bob", "a login account"),
+    ("add a read-only user bob", "a login account"),
+    ("remove the account netops and shut the port Gi0/1", "a login account"),
 ], ids=lambda v: v if len(v) < 30 else None)
 def test_a_change_no_operation_makes_is_refused_naming_the_operations(sentence, what):
     why = intent_words.not_an_operation(sentence)
@@ -187,6 +194,15 @@ def test_a_change_no_operation_makes_is_refused_naming_the_operations(sentence, 
 
 @pytest.mark.parametrize("sentence", [
     "describe Gi0/3 as trunk to s2 Gi0/3 - VRRP rides this",
+    "add the user subnet 192.0.2.0/24 to OSPF area 0",
+    "add the user subnet 2001:db8:10::/64 to OSPF area 0",
+    "remove the user LAN 192.0.2.0/24 from OSPF",
+    "add the user subnet 192.0.2.0/24 to area 0",
+    "remove the user LAN 2001:db8:10::/64 from area 0",
+    "set the user switch Gi0/2 to shut",
+    "add a user data VLAN 20",
+    "set the user's port description to desk 4",
+    "change the user switch port Gi0/2 description to spare",
     "set the description of Gi0/1 to access layer uplink",
     "desc Gi0/1 as mtu 9000 test port",
     "describe the trunk as trunk to s2 Gi0/3",
@@ -196,6 +212,9 @@ def test_a_change_no_operation_makes_is_refused_naming_the_operations(sentence, 
     "add the address 192.0.2.1 to OSPF area 0",
     "add 2001:db8:10::/64 to OSPF area 0",
     "shut the trunk",
+    "add a user VLAN 30 named staff",
+    "set the user-facing port Gi0/1 description to desk 4",
+    "describe Gi0/1 as add a user here",
 ], ids=lambda v: v[:30])
 def test_words_inside_a_value_or_beside_no_setting_refuse_nothing(sentence):
     assert intent_words.not_an_operation(sentence) == ""

@@ -833,13 +833,23 @@ def _created_link_subnets(list_name: str, hostname: str) -> list:
             for s in mine]
 
 
+class SubnetRemovalUnread(RuntimeError):
+    """The subnet is out of Mercury's file, and whether Kea dropped it could not be read."""
+
+
+class SubnetRemovedNotRecorded(RuntimeError):
+    """A link's Kea subnet is gone, read back, and only its record failed."""
+
+
 def _ztp_subnet_facts(list_name: str, hostname: str, entry, ztp_work: list,
-                      lease_work: list) -> dict:
+                      lease_work: list, *, by_name: bool = True) -> dict:
     """Its link's ZTP subnet (C1460): removed only when Add device added it for this device
     (its record) AND nothing else is in it once the reservations and leases steps have taken
     this device's own. A subnet a person added, or one still holding another device's
     reservation or lease, stays, said in what is not done. The parent's relay stays in its
-    intent and the NetBox prefix stays: the parent's interface is still on the link."""
+    intent and the NetBox prefix stays: the parent's interface is still on the link. *by_name*:
+    a reservation of the device's name is its own whatever its MAC, as Retire removes it;
+    Abandon removes only its MAC's, so one of another MAC keeps the subnet (C1527)."""
     from modules.nsot import ztp
 
     try:
@@ -857,7 +867,7 @@ def _ztp_subnet_facts(list_name: str, hostname: str, entry, ztp_work: list,
     for s in subs:
         res = [r for r in s["reservations"] if isinstance(r, dict)
                and ztp._mac(r.get("hw-address", "")) not in macs                 # noqa: SLF001
-               and (r.get("hostname") or "").lower() != hostname.lower()]
+               and not (by_name and (r.get("hostname") or "").lower() == hostname.lower())]
         held = [r for r in s["leases"] if (r.get("address"), r.get("mac")) not in gone
                 and ztp._mac(r.get("mac") or "") not in macs]                      # noqa: SLF001
         if res or held:
@@ -877,12 +887,33 @@ def _ztp_subnet_facts(list_name: str, hostname: str, entry, ztp_work: list,
             "done": False, "work": work, "not_doing": not_doing}
 
 
+def _not_removed(what: str, got: dict) -> str:
+    """Why a removal the DHCP writer answered not ok is not done, from where it stopped: gone
+    and not recorded, written with the read-back unread, put back with Kea's reload of that
+    failed, or not removed (C4581)."""
+    from modules.dhcp_reservations import kea_unsure
+
+    if got.get("outcome") == "removed":
+        how = "is removed, and its record was not kept"
+    elif kea_unsure(got) and not got.get("rolled_back"):
+        how = "was taken out of Kea's file, and whether Kea dropped it could not be read"
+    elif kea_unsure(got):
+        return (f"{what} may be gone from Kea: {got.get('error') or 'no reason'}; "
+                f"{got['rolled_back']}")
+    else:
+        how = "was not removed"
+    return f"{what} {how}: {got.get('error') or 'no reason'}"
+
+
 def _remove_link_subnets(list_name: str, hostname: str, work: list, *, actor: str,
-                         reason: str) -> None:
+                         reason: str, by: str = "retire") -> None:
     """Each subnet the plan named, removed through the one subnet writer (`apply_edit`), bound
-    by the hash its plan gives now, after checking it is still the subnet named."""
+    by the hash its plan gives now, after checking it is still the subnet named. *by* is the
+    operation the record names (Retire, or Abandon: C1527). One removed whose record failed
+    raises `SubnetRemovedNotRecorded`, after the rest are removed: it is gone all the same."""
     from modules import dhcp_subnets as S
 
+    unkept = []
     for w in work:
         values = {"op": "remove", "family": "IPv4", "id": str(w["id"]), "ack": "1"}
         p = S.plan(list_name, values)
@@ -893,11 +924,16 @@ def _remove_link_subnets(list_name: str, hostname: str, work: list, *, actor: st
                                f"{(p.get('before') or {}).get('subnet')}, not {w['prefix']}: "
                                "re-run the plan")
         got = S.apply_edit(list_name, values, p["hash"], actor=actor,
-                           reason=(f"retire of {hostname}: its link's ZTP subnet, added by "
+                           reason=(f"{by} of {hostname}: its link's ZTP subnet, added by "
                                    f"its Add device: {reason}"))
-        if not got.get("ok"):
-            raise RuntimeError(f"Kea subnet {w['id']} ({w['prefix']}) was not removed: "
-                               f"{got.get('error')}")
+        if got.get("ok"):
+            continue
+        unkept.append(_not_removed(f"Kea subnet {w['id']} ({w['prefix']})", got))
+        if got.get("outcome") != "removed":
+            unread = got.get("at") == "read_back" and not got.get("rolled_back")
+            raise (SubnetRemovalUnread if unread else RuntimeError)("; ".join(unkept))
+    if unkept:
+        raise SubnetRemovedNotRecorded("; ".join(unkept))
 
 
 def _tag_facts(repo: str, hostname: str, identity: str) -> dict:
@@ -2302,8 +2338,7 @@ def _remove_reservations(list_name: str, hostname: str, w: dict, *, actor: str,
         got = D.apply(list_name, d["values"], d["hash"], actor=actor,
                       reason=f"{hostname} retired: {reason}")
         if not got.get("ok"):
-            raise RuntimeError(f"the DHCP reservation {d['what']} was not removed: "
-                               + (got.get("error") or "no reason"))
+            raise RuntimeError(_not_removed(f"the DHCP reservation {d['what']}", got))
 
 
 def _release_leases(list_name: str, hostname: str, leases: list, *, actor: str,
@@ -2316,7 +2351,9 @@ def _release_leases(list_name: str, hostname: str, leases: list, *, actor: str,
     got = dhcp_leases.release_for_device(list_name, leases, actor=actor, reason=reason,
                                          source=f"retirement of {hostname}", device=hostname)
     if not got["ok"]:
-        raise RuntimeError(f"its Kea leases were not all released: {got['error']}")
+        how = ("are released, and the record of it was not kept" if got.get("gone")
+               else "were not all released")
+        raise RuntimeError(f"its Kea leases {how}: {got['error']}")
 
 
 def _archive_tags(repo: str, list_name: str, hostname: str, moves: list, *,

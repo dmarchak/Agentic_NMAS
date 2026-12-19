@@ -69,6 +69,8 @@ def write_said(got: dict) -> str:
         return "Written to Kea and read back, and not recorded."
     if at == "read_back" and not back:
         return "Written and Kea reloaded; what Kea runs now could not be read back."
+    if at == "read_back" and got.get("unrestored"):
+        return f"Kea may still run this change: {back}."
     return "Nothing was changed" + (f" in the end: {back}" if back else "") + "."
 
 

@@ -613,6 +613,29 @@ class TestAddAndRemove:
         assert open(fresh, encoding="utf-8").read() == "[]\n"
         assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [10, 20, 255, 30]
 
+    def test_an_add_whose_record_raises_or_whose_undo_fails_says_what_kea_may_hold(self, moved):
+        """Never an answer lost to a full disk, nor "not added" while Kea may run it (C4581)."""
+        from modules import dhcp_reservations as D
+
+        def full(*a, **k):
+            raise OSError("planted: no space left")
+        p = S.plan("Lab", ADD, kea=moved["kea"], intent=_vlan30())
+        kwargs = dict(actor="p", reason="r", run_test=_ok_test, intent=_vlan30())
+        moved["kea"].reloads, real, seen = False, moved["kea"].command, []
+
+        def command(cmd, service=None):
+            seen.append(cmd)
+            if cmd == "config-reload" and seen.count(cmd) == 2:
+                return {"ok": False, "error": "planted"}
+            return real(cmd, service)
+        moved["kea"].command = command
+        got = S.apply_edit("Lab", ADD, p["hash"], kea=moved["kea"], record=full, **kwargs)
+        assert got["unrestored"] is True and D.kea_unsure(got), got
+        moved["kea"].command, moved["kea"].reloads = real, True
+        got = S.apply_edit("Lab", ADD, p["hash"], kea=moved["kea"], record=full, **kwargs)
+        assert not got["ok"] and got["outcome"] == "added", got
+        assert "no space left" in got["error"] and not D.kea_unsure(got)
+
     @pytest.mark.parametrize("values, words", [
         (dict(ADD, prefix="10.10.10.0/25"), "overlaps Kea's subnet 10"),
         (dict(ADD, prefix="10.10.30.5/24"), "has host bits set"),

@@ -186,6 +186,33 @@ class TestTheMechanism:
         assert asked == [("rip", "commit", "after_operation")] and W.pending() == {}
         assert put_off == []
 
+    @pytest.mark.parametrize("how", ["reading", "asked for"])
+    def test_a_woken_one_waits_while_another_signs_in_then_looks_at_the_holds(
+            self, asked, monkeypatch, how):
+        """Waiting for its turn after the look, it would read beside a deploy that took its
+        device meanwhile."""
+        from modules.nsot import device_ops
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: [])
+        put_off = []
+        monkeypatch.setattr(W, "_schedule", lambda seconds, fn: put_off.append(fn))
+        other = {"on": how == "asked for"}
+        monkeypatch.setattr(reader_job, "request_in_flight",
+                            lambda n: {"run": "x"} if other["on"] and n == "endpoints" else None)
+        W._BURSTS["rip"] = ["commit"]
+        if how == "reading":
+            with W.sign_in_turn("endpoints"):
+                W._fire("rip")
+        else:
+            W._fire("rip")
+        assert asked == [] and len(put_off) == 1
+        other["on"] = False
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: [{"device": "edge1"}])
+        put_off.pop()()
+        assert asked == [] and len(put_off) == 1, "a hold taken meanwhile is seen"
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: [])
+        put_off.pop()()
+        assert asked == [("rip", "commit", "after_operation")]
+
     def test_the_readers_that_sign_in_are_named(self):
         """By parsing: every reader module that opens a session to a device, and no other."""
         import ast
@@ -235,6 +262,62 @@ class TestTheMechanism:
         assert woke == [(I.DECLARED["device_v2.persist_confirm"], "device_v2.persist_confirm")]
         client.post("/x?no=1")
         assert len(woke) == 1, "a refusal changed nothing, so it wakes nothing"
+
+
+class TestReadersThatSignInTakeTurns:
+    """C1513: two readers signing in to every device in the same seconds timed out the sign-in
+    of the device the rest are reached through, in 35% of such runs against 8% alone."""
+
+    def _run(self, tmp_path, monkeypatch, names, first_holds=None):
+        """Each name's run started on its own thread; the most reads seen inside at once."""
+        import threading
+        import time
+        from modules import reader_job as J
+        monkeypatch.setattr(J, "store_path", lambda n: str(tmp_path / f"{n}.json"))
+        inside, most, mu, meet = [], [], threading.Lock(), threading.Event()
+
+        def read(name):
+            def _read():
+                with mu:
+                    inside.append(name)
+                    most.append(len(inside))
+                    if len(inside) > 1:
+                        meet.set()
+                meet.wait(first_holds or 0.3)
+                with mu:
+                    inside.remove(name)
+                return {"read": name}
+            return _read
+        readers = [J.Reader(name=n, what="w", endpoints=("e",), interval_seconds=300,
+                            interval_basis="b", invalidates=(), read=read(n))
+                   for n in names]
+        threads = [threading.Thread(target=J.run_once, args=(r,)) for r in readers]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        assert len(most) == len(names), most
+        assert all(J.read_cached(n)["doc"]["last_good"]["value"] == {"read": n} for n in names)
+        return max(most)
+
+    def test_two_that_sign_in_never_read_at_once(self, tmp_path, monkeypatch):
+        assert len(W.SIGNS_IN) >= 2
+        assert self._run(tmp_path, monkeypatch, W.SIGNS_IN) == 1
+
+    def test_one_that_signs_in_to_nothing_waits_for_nobody(self, tmp_path, monkeypatch):
+        """The control: beside a reader that signs in, another reader reads at once."""
+        assert self._run(tmp_path, monkeypatch, (W.SIGNS_IN[0], "dhcp"), first_holds=20) == 2
+
+    def test_a_read_that_hangs_delays_the_next_and_never_stops_it(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(W, "TURN_BOUND_S", 0.05)
+        assert self._run(tmp_path, monkeypatch, W.SIGNS_IN, first_holds=20) == 2
+
+    def test_a_read_that_raises_gives_its_turn_back(self):
+        with pytest.raises(RuntimeError, match="planted"):
+            with W.sign_in_turn(W.SIGNS_IN[0]):
+                raise RuntimeError("planted")
+        assert W._TURN.acquire(blocking=False)                               # noqa: SLF001
+        W._TURN.release()                                                    # noqa: SLF001
 
 
 class TestARotationMidJobRaisesNoRow:

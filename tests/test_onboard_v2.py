@@ -410,6 +410,7 @@ class TestAbandon:
         html = r.get_data(as_text=True)
         assert r.status_code == 200, html
         assert "intent: would remove host_vars/bp1.yml" in html
+        assert "<span>host key: " in html and "host_key:" not in html, "a step's name in words"
         assert manifest.find_by_name(repo, "bp1")[0], "a preview released the name"
         fps = re.findall(r'name="fingerprint" value="([0-9a-f]{64})"', html)
         assert len(fps) == 1

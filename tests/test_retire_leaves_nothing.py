@@ -359,6 +359,26 @@ class TestKeaReservations:
             ("hw-address=52:54:00:00:21:02", "h-hw-address=52:54:00:00:21:02")]
         assert calls["apply"][0][3] == f"{HOST} retired: {REASON}"
 
+    def test_what_kea_dropped_is_never_said_kept_when_only_its_record_failed(self, monkeypatch):
+        from modules import dhcp_leases as L
+        from modules import dhcp_reservations as D
+        work = {"dhcp": [{"what": "IPv6 subnet 9: DUID 00:01:aa", "values": {}, "hash": "h"}]}
+        for got, words in (
+                ({"outcome": "removed", "at": "record"}, "is removed, and its record"),
+                ({"at": "read_back"}, "whether Kea dropped it could not be read"),
+                ({"at": "read_back", "rolled_back": "restored"}, "was not removed"),
+                ({"at": "read_back", "rolled_back": "its reload FAILED", "unrestored": True},
+                 "may be gone from Kea.*its reload FAILED"),
+                ({"at": "test"}, "was not removed")):
+            monkeypatch.setattr(D, "apply", lambda *a, **k: dict(got, ok=False, error="planted"))
+            with pytest.raises(RuntimeError, match=words):
+                RT._remove_reservations("Lab", HOST, work, actor=ACTOR, reason=REASON)
+        for gone, words in ((True, "are released, and the record"), (False, "not all released")):
+            monkeypatch.setattr(L, "release_for_device", lambda *a, **k: {
+                "ok": False, "gone": gone, "outcomes": [], "error": "planted"})
+            with pytest.raises(RuntimeError, match=words):
+                RT._release_leases("Lab", HOST, [], actor=ACTOR, reason=REASON)
+
     def test_a_reservation_is_matched_by_address_in_either_family(self, lab):
         """IPv6 beside IPv4: an address the device was known by, written in another form."""
         for addr, held in (("192.0.2.21", "192.0.2.21"), ("2001:db8::21", "2001:DB8:0::21")):
