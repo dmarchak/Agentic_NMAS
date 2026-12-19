@@ -24,6 +24,14 @@ ready to Verify", a ZTP device's stage ("ZTP: fetched its config; not reachable 
 "pending: not read yet", the stage's detail on hover and "read <age>" after it; a ZTP device's
 address says ZTP. The list draws itself again when that reader sees a pending device move.
 
+**Switches a controller reports.** On a network with an SDN controller, a line under the list
+counts the switches its controllers report that no device here is: none carries their datapath ID,
+in NetBox or in a configuration {{product}} made. Open it for each one's reported name, datapath
+ID, controller and ports up, with **Its flows** and **Plan it in NetBox**
+([Plan a device](netbox-import#plan-device)). {{product}} adds none by itself. A network with no
+devices of its own says how many its controllers report. Read: what the SDN reader last stored,
+never a switch or a controller.
+
 ## Under a planned operation {#planned}
 
 A device an operation is working on reads as that operation in its status, amber and linked

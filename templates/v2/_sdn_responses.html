@@ -334,6 +334,10 @@
       {%- endfor %}
     </tbody>
   </table></div>
+  {#- C2015: what each rule did, beside where it is approved; the approval keeps the same words. -#}
+  <details class="sdn-declare" data-keep="sdn-auto-records"><summary class="small">What each rule did in the last 90 days</summary>
+    <dl class="facts" data-auto-records>{% for r in ar.rows %}<div><dt>{{ r.label }}</dt><dd class="small">{{ r.record or 'cannot be read' }}{% if r.approval and r.approval.record %}<br><span class="faint">approved on: {{ r.approval.record }}</span>{% endif %}</dd></div>{% endfor %}</dl>
+  </details>
   <details class="sdn-declare" data-keep="sdn-auto-approve"><summary class="small">Approve a rule for AUTO…</summary>
     <form class="sdn-mode-form" hx-post="{{ url_for('sdn_v2.declared_add') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}"><input type="hidden" name="kind" value="auto">
@@ -344,7 +348,7 @@
       <label>For (days) <input type="number" name="days" min="0.1" max="{{ ar.max_days }}" step="0.1" value="7" required></label>
       <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Approve the rule</span><span class="op-busy">Approving…</span></button>{{ how('sdn', 'auto-rules', compact=True, op='Approve the rule') }}
     </form>
-    <p class="small faint">Approving sends nothing. AUTO answers this rule only while AUTO is on, at the lower of the two risks.</p>
+    <p class="small faint">Approving sends nothing. AUTO answers this rule only while AUTO is on, at the lower of the two risks. The approval keeps what the rule did in the last 90 days, as above, and ends by itself, so the rule is looked at again.</p>
   </details>
 </section>
 
@@ -433,7 +437,7 @@
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">Rule</th><th scope="col">Fires when</th><th scope="col">Threshold</th><th scope="col">Needs</th><th scope="col">Responses allowed</th></tr></thead>
     <tbody>
-      <tr><td>Scan</td><td>distinct destination ports per source over the window</td><td>{{ v.sdn_scan_ports }} ports in {{ v.sdn_scan_window_seconds }} s</td><td>L4 flows</td><td>{{ allowed(p.by_rule.scan, p.ok) }}</td></tr>
+      <tr><td>Scan</td><td>distinct destination ports per source over the window, or as many hosts tried on one TCP port</td><td>{{ v.sdn_scan_ports }} ports or hosts in {{ v.sdn_scan_window_seconds }} s</td><td>L4 flows</td><td>{{ allowed(p.by_rule.scan, p.ok) }}</td></tr>
       <tr><td>High packet rate</td><td>a port's packet rate on a switch whose flows name no transport ports</td><td>{{ v.sdn_scan_fallback_pps }} packets a second</td><td>port stats; lower confidence; proposes nothing, joins a flood</td><td><span class="faint">none: watched, never answered</span></td></tr>
       <tr><td>Flood</td><td>a port's packet rate against its baseline, of small packets; one large-packet stream is watched and left to a person, several sources to one host one attack</td><td>{{ v.sdn_flood_factor }} × baseline for {{ v.sdn_flood_window_seconds }} s, packets averaging {{ v.sdn_flood_max_mean_bytes }} B or less</td><td>two port-stat samples a stated interval apart</td><td>{{ allowed(p.by_rule.flood, p.ok) }}</td></tr>
       <tr><td>Unauthorised flow</td><td>a cookie neither Mercury's nor the controller's own</td><td>any</td><td>flow tables</td><td>{{ allowed(p.by_rule.unauthorised_flow, p.ok) }}</td></tr>

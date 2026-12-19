@@ -886,6 +886,28 @@ def install_ratify():
     return _fragment("v2/_install_access.html", acc=I.access_view(ident), done=out)
 
 
+@bp.route("/installation/access/own-pages", methods=["POST"])
+def install_own_pages():
+    """Refuse changes from other pages (C2522): turns the same-origin write check on, never off.
+    Refused, with nothing changed: anyone but a verified person holding the admin right, and a
+    press the check would itself refuse, so nobody turns it on from an address it shuts out."""
+    from modules import identity, request_origin
+    from modules import installation_settings as I
+
+    ident = identity.identify(request)
+    verified = identity.verified_identity()
+    try:
+        own = {"done": I.require_own_pages(
+            identity.request_actor(), _verified(),
+            verified is not None and verified.kind == "person",
+            request_origin.trial(request.method, request.host, request.host_url.rstrip("/"),
+                                 request.headers))}
+    except I.Refused as exc:
+        return _fragment("v2/_install_access.html", 409, acc=I.access_view(ident),
+                         own={"refused": str(exc)})
+    return _fragment("v2/_install_access.html", acc=I.access_view(ident), own=own)
+
+
 # ── Board E2a, Display names (the operator, 2026-11-11): how each person is named on
 #    Mercury's screens, records' summaries and exports (modules/display_names.py). ───────────
 

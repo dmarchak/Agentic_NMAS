@@ -113,11 +113,11 @@ TODO = {
                      "cause is elsewhere",
     # C2839: a security kind is a can't-fix only while its removal is not measured; otherwise
     # it is a proposal, the person's two answers on its card.
-    "security_acl": "decide on the ACL: keep it (add it to intent in the device's intent "
-                    "editor), or remove it through the device's deploy plan; self-healing "
+    "security_acl": "decide on the ACL: keep it (add it to intent with Keep device, on "
+                    "the device's page), or remove it through the device's deploy plan; self-healing "
                     "proposes it once its removal is measured on the platform",
-    "security_control": "decide on the security control: keep it (add it to intent in the "
-                        "device's intent editor), or remove it through the device's deploy "
+    "security_control": "decide on the security control: keep it (add it to intent with "
+                        "Keep device, on the device's page), or remove it through the device's deploy "
                         "plan; self-healing proposes it once its removal is measured",
     "credentials": "decide on the change: accounts and AAA change only through their own "
                    "operations",
@@ -128,7 +128,7 @@ TODO = {
 #: C2824's two answers (C2876): a can't-fix is a change that something went wrong beside, so it
 #: is never offered Capture, which would record it as the approved state.
 TODO_DEFAULT = ("decide on the change: put it back to intent through the device's deploy plan, "
-                "or keep it by adding it to intent in the device's intent editor")
+                "or keep it by adding it to intent with Keep device, on the device's page")
 #: The act's outcomes that notify as a can't-fix, and what each says to do.
 TODO_OUTCOME = {
     "symptom_remains": "the configuration is back at intent and the symptom remains: read the "

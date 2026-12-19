@@ -40,6 +40,26 @@
     {%- if p.refused_by.port %}<p class="small">Console-server ports are set up on <a href="{{ url_for('settings_v2.installation', tab='console') }}">Settings › Installation › Console servers</a>.</p>{% endif %}
   {%- endcall %}
   {%- endif %}
+  {%- if d.offer %}
+  {#- Plan an address (C1634): the Planned record has none, so the one its link leaves free is
+      offered (or typed, with why none follows), previewed and confirmed by the NetBox job's own
+      card (templates/v2/_netbox_job.html) in the slot below; then this review is read again. -#}
+  <div class="op-part" id="oob-plan-address"><h3>Plan its address</h3><div>
+    <p class="muted small">{% if d.offer.address %}{{ who }}'s record has no address in NetBox. {{ d.offer.address }} is {{ d.offer['from'] }}.{% else %}{{ who }}'s record has no address in NetBox, and none is offered: {{ d.offer.why }}. Type the one it is to have.{% endif %}</p>
+    <form class="op-form" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
+      <input type="hidden" name="operation" value="address"><input type="hidden" name="list" value="{{ c.list_name }}"><input type="hidden" name="device" value="{{ who }}">
+      <label class="sc-f">Address, with its prefix length<input type="text" name="address" value="{{ d.offer.address }}" autocomplete="off" required placeholder="192.0.2.14/30"></label>
+      <label class="sc-f">On its interface<input type="text" name="interface" value="{{ d.offer.interface }}" autocomplete="off" required placeholder="Vlan1"></label>
+      <div class="op-ft"><p class="op-note">Draws what will be written to NetBox first, and writes nothing yet.</p>
+        <span class="op-act"><button type="submit" class="btn" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Plan this address…</span><span class="op-busy">Reading {{ who }}'s record…</span></button>{{ how('netbox-import', 'plan-address', compact=True, op='planning an address') }}</span></div>
+    </form>
+    <div id="netbox-job"></div>
+    <form class="op-form" hx-post="{{ url_for('oob_onboard_v2.preview_view') }}" hx-target="#oob-card" hx-swap="outerHTML">
+      {{ hidden() }}
+      <div class="op-ft"><p class="op-note">Once the address is planned: reads NetBox again, contacts no device and writes nothing.</p>
+        <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this"><span class="op-idle">Review again</span><span class="op-busy">Reading NetBox…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span></div>
+    </form></div></div>
+  {%- endif %}
   {%- if 'uplink' in (d.asked or []) %}
   <form class="op-form" hx-post="{{ url_for('oob_onboard_v2.preview_view') }}" hx-target="#oob-card" hx-swap="outerHTML">
     {{ hidden(False) }}

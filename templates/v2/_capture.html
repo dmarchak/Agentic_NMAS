@@ -116,7 +116,8 @@
     {#- Which way it departs decides the offer (C486): lines the device holds and intent does
         not are taken off by Remove lines; lines intent holds and the device lacks are sent by a
         deploy, or put back by restoring an earlier state. Edit intent fits either way. -#}
-    <div><a class="btn" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1, list=c.list) }}">Edit intent…</a><span class="muted">to make intent hold what the device holds, on its Intent tab's editor, which this opens: the device stays as it is</span></div>
+    <div><a class="btn" data-op="keep-device" data-next-acts="keep_card" href="{{ url_for('device_v2.device', name=c.host, tab='overview', op='keep_device', list=c.list) }}">Keep device…</a>{{ how('keep-device', compact=True, op='Keep device') }}<span class="muted">to make intent what the device runs, taken from the saved config just recorded, in the keep card, which this opens with its preview: nothing is typed and nothing is sent</span></div>
+    <div><a class="btn" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1, list=c.list) }}">Edit intent…</a><span class="muted">to choose by hand what intent holds, on its Intent tab's editor, which this opens: the device stays as it is</span></div>
     {%- if c.intent.device_has_extra %}
     <div><a class="btn" data-op="removal" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=c.host, tab='overview', op='deploy', focus='removal', list=c.list) }}">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}<span class="muted">to take the lines intent does not have off the device, in the deploy card, which this opens at each line to tick: intent stays as it is</span></div>
     {%- endif %}

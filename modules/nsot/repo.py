@@ -274,6 +274,10 @@ def has_repository(repo: str) -> bool:
     return os.path.exists(os.path.join(repo, ".git"))
 
 
+#: What a git call on a network that names no repository answers.
+NO_REPOSITORY = "no repository was named, so git was not run"
+
+
 def run_git(repo: str, *args, env=None, timeout=GIT_TIMEOUT, text=True, input=None):
     """THE git subprocess on a list's repository: ``git -C <repo> <args>`` pinned to *repo*
     (`pinned_env`), returning the `subprocess.CompletedProcess`. Every git call on a list's
@@ -282,7 +286,14 @@ def run_git(repo: str, *args, env=None, timeout=GIT_TIMEOUT, text=True, input=No
 
     Raises what `subprocess.run` raises (`FileNotFoundError`, `TimeoutExpired`). A failure in
     a folder with no ``.git`` names the folder: git's own words say only "not a git
-    repository"."""
+    repository".
+
+    An empty *repo* is refused (C4587): to git, and to every path joined to it, it is the
+    folder this process runs in, which on the host is the application's own checkout."""
+    if not repo:
+        said = NO_REPOSITORY
+        return subprocess.CompletedProcess(list(args), 128, "" if text else b"",
+                                           said if text else said.encode())
     proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=text,
                           input=input, timeout=timeout, env=pinned_env(repo, env))
     if proc.returncode != 0 and not has_repository(repo):
@@ -297,6 +308,8 @@ def git(repo: str, *args) -> tuple:
         i = args.index("-m")
         if i + 1 < len(args):
             args = args[:i + 1] + (with_actor_verification(args[i + 1]),) + args[i + 2:]
+    if not repo:
+        return 128, "", NO_REPOSITORY
     _clear_stale_lock(repo)
     ensure_repo_hygiene(repo)
     try:
@@ -318,6 +331,8 @@ def git_raw(repo: str, *args) -> tuple:
     as the porcelain-offset bug — a helper that tidies for display, used where
     exactness is the requirement.
     """
+    if not repo:
+        return 128, "", NO_REPOSITORY
     _clear_stale_lock(repo)
     ensure_repo_hygiene(repo)
     try:

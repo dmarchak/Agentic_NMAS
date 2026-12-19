@@ -204,6 +204,71 @@ class TestItIsComparedWithThePerson:
             "flood": {"would": 1, "same": 1, "other": 0, "dismissed": 0, "waiting": 0}}
 
 
+class TestAnApprovalIsTheRulesReview:
+    """C2015: what the rule did is put before the person approving it, and kept with that."""
+
+    @staticmethod
+    def did(n, how="", rule="scan", at=T0, **kw):
+        rid = LP.propose(NET, fired(rule, key=f"k{rule}{n}"), "drop_source", "low", why="x",
+                         now=at + n, refused_call=kw.pop("refused_call", ""))["id"]
+        if how:
+            LP.resolve(NET, rid, how, actor=PERSON, now=at + n, **kw)
+
+    @staticmethod
+    def sent(monkeypatch, *rows, state="ok"):
+        monkeypatch.setattr("modules.sdn.flow_intent.operations", lambda _n: {
+            "state": state, "error": "the flow record: bad line" if state != "ok" else "",
+            "rows": [{"kind": "operation", "at": LP._iso(T0 + i), "mode": mode, "outcome": outcome,
+                      "response": {"kind": kind, "detection": {"rule": rule}}}
+                     for i, (mode, outcome, kind, rule) in enumerate(rows)]})
+
+    def test_what_people_did_what_auto_did_and_what_failed(self, net, monkeypatch):
+        self.did(1, "confirmed")
+        for n in (2, 3):
+            self.did(n, "dismissed", why="our own backup")
+        self.did(4, "dismissed", why="a test")
+        self.did(5, refused_call="call-1")
+        self.did(1, "confirmed", rule="flood")
+        self.sent(monkeypatch, ("auto", "verified", "response", "scan"),
+                  ("auto", "rolled_back", "response", "scan"),
+                  ("hitl", "rollback_failed", "response", "scan"),
+                  ("auto", "rolled_back", "reapply", "scan"))
+        got = MD.rule_records(NET, T0 + 100)["rules"]
+        assert got["scan"] == {"proposed": 5, "confirmed": 1, "dismissed": 3, "refused": 1,
+                               "answered": 2, "failed": 2,
+                               "reasons": [["our own backup", 2], ["a test", 1]]}
+        assert (got["flood"]["proposed"], got["flood"]["answered"]) == (1, 0)
+
+    def test_only_the_last_ninety_days(self, net):
+        self.did(1, "dismissed", why="long ago")
+        self.did(2, "confirmed", at=T0 + 80 * 86400)
+        got = MD.rule_records(NET, T0 + 91 * 86400)["rules"]["scan"]
+        assert (got["proposed"], got["dismissed"], got["reasons"]) == (1, 0, []), got
+
+    def test_the_approval_keeps_it_and_history_says_it(self, net):
+        import time
+        now = time.time()
+        self.did(1, "dismissed", why="our own backup", at=now - 100)
+        row = approve(now=now)
+        assert "1 put to a person (0 confirmed, 1 dismissed)" in row["record"], row
+        assert "our own backup (1)" in row["record"]
+        assert approve("flood", now=now)["record"] == "nothing in the last 90 days"
+        drawn = [e for e in H.sdn_modes(_ctx())["events"] if "approved" in e["what"]]
+        assert row["record"] in str(drawn[0]["record"]), drawn
+
+    def test_one_that_cannot_be_read_approves_nothing(self, net, monkeypatch):
+        self.sent(monkeypatch, state="unreadable")
+        with pytest.raises(D.DeclaredRefused, match="the flow record: bad line"):
+            approve()
+        assert D.approvals(NET, T0)["rows"] == []
+
+    def test_more_reasons_than_are_said_are_counted(self):
+        words = MD.record_words({"proposed": 9, "confirmed": 0, "dismissed": 9, "refused": 0,
+                                 "answered": 0, "failed": 0,
+                                 "reasons": [["a", 4], ["b", 2], ["c", 1], ["d", 1], ["e", 1]]})
+        assert words.endswith("dismissed as: a (4); b (2); c (1); and 2 more"), words
+
+
 class TestOnTheScreen:
     @staticmethod
     def card(html):
@@ -250,6 +315,8 @@ class TestOnTheScreen:
                                           data=fields).get_data(as_text=True)
         html = self.card(c.post("/v2/sdn/mode", data={"list": NET, "mode": "hitl"})
                          .get_data(as_text=True))
+        assert "1 put to a person (1 confirmed, 0 dismissed), 0 answered by AUTO, 0 not " \
+               "verified" in html, "C2015"
         assert "the same in 1 of 1" in html and "Start a dry run…" in html
 
     def test_history_has_the_dry_run_and_the_approval(self, net):

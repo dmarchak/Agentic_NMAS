@@ -210,6 +210,9 @@ and the next session unblocks the item and moves the entry to Answered.
   and walking a write and the live connection in a real browser through the proxy straight
   after (turned off at once on any refusal); (b) first a screen for it on Settings ›
   Installation (a board); (c) leave it off. **Recommendation:** (a).
+- **Now one press (2026-12-19):** Settings › Installation › Access and identity, **Requests**,
+  **Refuse changes from other pages**. It turns the check on only if your own press would pass
+  it, and says why when it would not. It is yours to press or leave.
 
 ### c1476-halt-retired
 

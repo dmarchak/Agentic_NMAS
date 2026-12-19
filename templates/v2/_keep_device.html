@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how, op_details_rows -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, clock, op_details_rows -%}
 {#- The device page's Keep device (board restore-or-keep B, C and D, signed off 2026-12-06
     under the Phase 7 mode; docs/RESTORE_OR_KEEP_DESIGN.md item 3, its screen): the card in
     place of the tab, as Restore intent's is (the board drew a modal; the same deviation as
@@ -13,6 +13,14 @@
 {%- endmacro -%}
 {%- macro read_again() -%}
 <p><button type="button" class="btn" data-op="keep-device" hx-get="{{ url_for('device_v2.keep_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML"><span class="op-idle">Read it again</span><span class="op-busy">Reading…</span></button>{{ how('keep-device', compact=True, op='Keep device') }}</p>
+{%- endmacro -%}
+{#- C2871: a saved config the device has left is saved first, on its own card; its result offers
+    Keep device… again. The editor stays beside a refusal, for what Keep cannot take. -#}
+{%- macro save_first(primary) -%}
+<span class="op-act"><button type="button" class="btn{{ ' btn-primary' if primary }}" data-op="capture" hx-get="{{ url_for('device_v2.capture', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML"><span class="op-idle">Save running config…</span><span class="op-busy">Opening…</span></button>{{ how('capture', compact=True, op='Save running config') }}</span>
+{%- endmacro -%}
+{%- macro by_hand() -%}
+<p class="muted small">Or choose by hand what its intent holds: <a data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1, list=c.list) }}">Edit intent…</a></p>
 {%- endmacro -%}
 {%- macro checks_list(rows, extra=none) -%}
 {%- set GM = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'at_apply': ('at confirm', 'info'),
@@ -33,6 +41,7 @@
     <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Cancel') }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     <p>Commits {{ c.host }}'s intent from its saved config <span class="mono">{{ p.golden }}</span>, merged into the intent committed now (document <span class="mono">{{ (p.base or '')[:7] }}</span>), as you, in one commit. Nothing is sent to {{ c.host }}.</p>
+    <p class="muted small" data-keep="since-saved">Since that saved config: {{ p.since_saved.text }}{% if p.since_saved.at %}, {{ clock(p.since_saved.at, 'date') }}{% endif %}.</p>
     {%- if not p.at_device %}<p class="notice notice-warn" data-keep="not-at-device">{{ icon('warn', 16) }} <span><strong>{{ c.host }} will not read at intent after this.</strong> {{ p.message }}</span></p>{% endif %}</div></div>
   <div class="op-part op-focus"><h3>What changes in its intent</h3><div>
     {%- with p=p, host=c.host, text=p.yaml, keeping=True %}{% include "v2/_intent_check.html" %}{% endwith %}
@@ -65,6 +74,8 @@
   <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('unchanged', 'muted') }}</h2>
     <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What</h3><div><p data-keep="nothing">{{ c.p.message }}</p>
+    <p class="small" data-keep="since-saved">Since that saved config: {{ c.p.since_saved.text }}{% if c.p.since_saved.at %}, {{ clock(c.p.since_saved.at, 'date') }}{% endif %}. A change made after that is not in it: save its running config, then keep it.</p>
+    <p>{{ save_first(false) }}</p>
     <p class="muted small">If Intent against what it runs still says {{ c.host }} departs, the difference is held outside its own intent (a section its network's profile gives it): Keep never writes an inherited line into a device's own intent.</p></div></div>
 </section>
 {%- elif c.state == 'kept' %}
@@ -85,7 +96,12 @@
 <section class="op-card op-warn" id="device-op" aria-labelledby="op-title" role="alert">
   <div class="op-hd"><h2 id="op-title">Keep {{ c.host }} as it runs {{ badge('Not kept', 'warn') }}</h2>
     <div class="op-hd-actions">{{ how('keep-device') }}{{ close_button('Close') }}</div></div>
-  <div class="op-part"><h3>Why</h3><div><p data-keep="refused">{{ c.error }}</p>{{ read_again() }}</div></div>
+  <div class="op-part"><h3>Why</h3><div><p data-keep="refused">{{ c.error }}</p>
+    {%- set r = c.p or c.got or {} %}
+    {%- if r.stage == 'saved' %}
+    <p data-keep="save-first">{{ save_first(true) }}</p>
+    <p class="muted small">{% if r.since_saved.at %}That check ran {{ clock(r.since_saved.at, 'date') }}. {% endif %}Saving records what {{ c.host }} runs now as its saved config, after its own preview; its result offers Keep device… again. Until you keep it, {{ c.host }} still departs from its intent.</p>
+    {%- else %}{{ read_again() }}{% endif %}{{ by_hand() }}</div></div>
   {{ checks_list(c.checks) }}
 </section>
 {%- else %}

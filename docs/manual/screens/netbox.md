@@ -43,6 +43,10 @@ could not be read.
   object could not be read, or what a deletion takes with it could not be established, the
   card says **Remove is not offered** and why, with **Read again**
   ([how](netbox-import#remove-preview)).
+- **Plan a device…** makes a Planned record for a device {{product}} has never read, on any
+  platform. Its form lists the sites, roles, types and platforms NetBox holds, and its management
+  address is optional; **Preview this device…** draws each object it will create, and
+  **Plan <device>** writes them ([how](netbox-import#plan-device)).
 - **Import every network…** previews one import of them all.
 - **Free <address> from <record>…** appears on a network's or a device's import preview when a
   retired record (Decommissioning) still holds a device's management address. It previews

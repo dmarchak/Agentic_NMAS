@@ -2789,6 +2789,7 @@ def sdn_modes(ctx):
             outcome="off" if ended else "on",
             record=[("Until", r.get("until")), ("Rules", ", ".join(r.get("rules") or ())),
                     ("Highest risk", r.get("risk")), ("Owner", r.get("owner")),
+                    ("Approved on", r.get("record")),
                     ("Verified by", r.get("actor_verified"))]))
     events.sort(key=lambda e: str(e.get("at") or ""))
     return _out(events[-ctx["limit"]:])

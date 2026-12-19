@@ -30,7 +30,7 @@ import uuid
 
 log = logging.getLogger(__name__)
 
-STATES = ("previewing", "previewed", "refused", "importing", "imported", "failed")
+STATES = ("previewing", "choosing", "previewed", "refused", "importing", "imported", "failed")
 
 #: The Remove card's second choice (C954): its words, as the card draws them and the removal
 #: preview names them.
@@ -67,8 +67,12 @@ def run_card(job: dict, progress) -> dict:
     elif op == "free":
         # Free reads the retired record and its addresses (C1504); it names no phase.
         steps, current = (("read", "The retired record, read"), ("preview", "The preview")), 0
+    elif op == "plan_device":
+        # Plan a device reads what NetBox can give it (C2527); no phase.
+        steps, current = (("read", "Sites, roles and types, read"), ("form", "The form")), 0
     elif op in SET_OPERATIONS:
-        # Set status and Set management read the device's record (C4422, C2617); no phase.
+        # Set status, Set management and Plan an address read the device's record (C4422,
+        # C2617, C1634); no phase.
         steps, current = (("read", "The device's record, read"), ("preview", "The preview")), 0
     elif state == "previewing":
         steps = tuple((k, w + (" read and planned" if k == "devices" else ""))
@@ -136,7 +140,7 @@ def new_id() -> str:
 IMPORT_OPERATIONS = ("import", "import_all")
 #: The jobs that set one thing on one device's record (C4422, C2617); the job's ``status`` is
 #: what it sets: a NetBox status, or the management mark.
-SET_OPERATIONS = ("status", "management")
+SET_OPERATIONS = ("status", "management", "address", "device")
 IMPORT_STATES = ("importing", "imported", "failed")
 
 
@@ -174,7 +178,7 @@ def history(list_name: str) -> dict:
 
 def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
                   device: str = "", holder: int = 0, address: str = "",
-                  status: str = "") -> str:
+                  status: str = "", fields: dict = None) -> str:
     """Start a preview job; its id. *confirm* is who would confirm, read in the request.
     *device* scopes an import to one device of the list (C1344); the job keeps it, so its
     confirm recomputes the same plan. Free (``free``, C1504) previews freeing *address* (the
@@ -182,20 +186,24 @@ def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
     the job keeps all three, so its confirm recomputes the same plan."""
     from modules import netbox_ops, op_progress
     from modules.outbound import mask_payload
-    from modules.preview_confirm import (netbox_forget_preview, netbox_free_preview,
+    from modules.preview_confirm import (netbox_address_preview, netbox_forget_preview,
+                                         netbox_device_preview, netbox_free_preview,
                                          netbox_import_preview, netbox_management_preview,
                                          netbox_removal_preview,
                                          netbox_status_preview)
 
     job_id = new_id()
-    device = device if operation in ("import", "free") + SET_OPERATIONS else ""
+    device = device if operation in ("import", "free", "plan_device") + SET_OPERATIONS else ""
     label = "every network" if operation == "import_all" else (
         f"{device} in {list_name}" if device else list_name)
     op_progress.start(job_id, "previewed for " + {"remove": "removal",
                                                   "forget": "stopping tracking",
                                                   "free": "freeing an address",
                                                   "status": "setting a status",
-                                                  "management": "setting management"}.get(
+                                                  "management": "setting management",
+                                                  "address": "planning an address",
+                                                  "plan_device": "planning a device",
+                                                  "device": "planning a device"}.get(
                                                       operation, "import"),
                       f"NetBox ({label})", actor=actor)
     op_progress.on_phase(job_id, _announce)           # THE stepper redraws as the phase moves
@@ -203,7 +211,7 @@ def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
     if operation == "free":
         scope.update(holder=holder, address=address)
     if operation in SET_OPERATIONS:
-        scope.update(status=status)
+        scope.update(status=status, **({"fields": dict(fields)} if fields else {}))
     _write(job_id, {"state": "previewing", "operation": operation, "list": list_name,
                     "actor": actor, **scope})
 
@@ -211,7 +219,14 @@ def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
         try:
             d = netbox_ops.dry_run(operation, list_name, actor, progress_id=job_id,
                                    device=device, holder=holder, address=address,
-                                   status=status)
+                                   status=status, fields=fields)
+            if operation == "plan_device":
+                # Plan a device's form (C2527), drawn from what NetBox holds: nothing to
+                # confirm yet, so no token and no preview.
+                _write(job_id, {"state": "choosing", "operation": operation,
+                                "list": list_name, **scope, "actor": actor,
+                                "choices": d["choices"]})
+                return
             extra = {}
             if operation == "remove":
                 # v2's Remove card offers Stop tracking beside it (C954).
@@ -219,8 +234,9 @@ def start_preview(operation: str, list_name: str, actor: str, confirm: dict,
             elif operation == "forget":
                 pv = netbox_forget_preview(d, confirm)
             elif operation in SET_OPERATIONS:
-                pv = (netbox_management_preview if operation == "management"
-                      else netbox_status_preview)(d, confirm)
+                pv = {"status": netbox_status_preview, "management": netbox_management_preview,
+                      "address": netbox_address_preview,
+                      "device": netbox_device_preview}[operation](d, confirm)
                 extra = {"record": d.get("record") or {}}
             elif operation == "free":
                 pv = netbox_free_preview(d, confirm)
@@ -401,14 +417,15 @@ def free(job_id: str, data: dict, actor: str) -> dict:
 
 
 def set_status(job_id: str, data: dict, actor: str) -> dict:
-    """Confirm the previewed Set status (C4422) or Set management (C2617) *job_id* and run it
-    in the request
+    """Confirm the previewed Set status (C4422), Set management (C2617), Plan an address
+    (C1634) or Plan a device (C2527) *job_id* and run it in the request
     (`netbox_ops.set_status`: bound to the preview's hash, through the write gate, read back).
     Its record is this job's: who confirmed it, when, the status before and after, and what
     NetBox read back (the PATCH's before is in the modification record too). Raises
     `netbox_ops.Refused`."""
     from modules import netbox_ops
-    from modules.preview_confirm import netbox_management_result, netbox_status_result
+    from modules.preview_confirm import (netbox_address_result, netbox_device_result,
+                                         netbox_management_result, netbox_status_result)
 
     job = read(job_id)
     what = job.get("operation") or ""
@@ -416,8 +433,10 @@ def set_status(job_id: str, data: dict, actor: str) -> dict:
         raise netbox_ops.Refused({"ok": False, "error": "that preview is not one ready to "
                                   "confirm: preview again"}, 409)
     result = netbox_ops.set_status(job["list"], job.get("device") or "", job.get("status") or "",
-                                   dict(data, token=job.get("token", "")), actor, what=what)
-    drawn = netbox_management_result if what == "management" else netbox_status_result
+                                   dict(data, token=job.get("token", "")), actor, what=what,
+                                   fields=job.get("fields"))
+    drawn = {"status": netbox_status_result, "management": netbox_management_result,
+             "address": netbox_address_result, "device": netbox_device_result}[what]
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     row = dict(result, actor=actor, at=at)
     record = dict(_confirmed(job, actor), state="imported" if result.get("ok") else "failed",

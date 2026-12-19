@@ -497,8 +497,9 @@ changed from outside Mercury, and something broke at the same time") and in its 
 changed it, when, and what broke), and offers two actions: **Put it back to intent…** (the
 device's [Restore intent](restore-intent): it reads the device now, previews every line it
 removes and adds, and on your confirm makes the device exactly its intent, with no capture
-first) and **Keep it: add it to intent…** (the device's Intent tab, its editor open, committed
-with your reason). The queued drift item's Save running config does not replace them. When self-healing's incidents cannot be read, whether something
+first) and **Keep it: add it to intent…** (the device's [Keep device](keep-device), which
+takes the lines from its saved config, so you type none of them, and asks for that to be saved
+first while the device has changed since it). The queued drift item's Save running config does not replace them. When self-healing's incidents cannot be read, whether something
 broke is not known, and Save running config is not offered until they can be. It stays offered where
 the change broke nothing, and where self-healing holds no incident for the change (it is off,
 or saw no change): the words say which.

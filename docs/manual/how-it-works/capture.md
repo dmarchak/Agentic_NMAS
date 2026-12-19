@@ -116,8 +116,9 @@ below.
    record: the History page and the device page's History tab read it back.
 
 On the device page's card, a recorded saved config that departs from intent is drawn with what to
-do next, each opening its card on the device page: **Edit intent…** (make intent hold what
-the device holds), **Remove lines…** when the device holds lines intent does not, and
+do next, each opening its card on the device page: **Keep device…** (make its intent what it
+runs, taken from the saved config just recorded, with nothing typed), **Edit intent…** (choose
+by hand what intent holds), **Remove lines…** when the device holds lines intent does not, and
 **Deploy intent…** or **Restore from…** when intent holds lines the device lacks. Nothing is
 sent until that card's own confirm. A preview that could not be confirmed, or a result that
 recorded nothing, offers **Preview it again**, which reads the device afresh.

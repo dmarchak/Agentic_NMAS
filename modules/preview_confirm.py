@@ -2297,6 +2297,195 @@ def netbox_management_result(row: dict, record_status: dict = None) -> dict:
         titles={"sent": "What was written to NetBox", "checks": "What holds after"})
 
 
+def _nb_planned_preview(action: str, d: dict, confirm: dict, *, summary: str, lines: list,
+                        operands: list, read: list, kept: list) -> dict:
+    """The preview of something planned in NetBox (an address, C1634; a device's record,
+    C2527): *lines* the writes, *read* what was read and passed, *kept* what is left alone."""
+    device = d.get("device") or "the device"
+    minutes = max(1, round((d.get("expires_in") or 300) / 60))
+    target = {
+        "name": device, "state": "ready", "selectable": True,
+        "program": {"lines": lines, "dangerous": [], "authorised": [],
+                    "authorisation_error": "", "notes": [],
+                    "caption": "What will be written to NetBox", "unit": "write(s) to NetBox",
+                    "none": "Nothing."},
+        "operands": [{"name": n, "value": v} for n, v in operands]
+        + [{"name": "Plan hash", "value": (d.get("plan_hash") or "")[:16]}],
+        "gates": [gate(name, "pass", words) for name, words in read] + [
+            _writes_gate(d.get("writes_allowed")),
+            gate("NetBox unchanged since this preview", "at_apply",
+                 "what this needs is read again when you confirm: if what would be written "
+                 "changed, nothing is written and you are asked to preview again"),
+            gate("no other NetBox write holds this network", "at_apply",
+                 "an import or removal running for it refuses this, naming who"),
+            gate("a one-shot confirmation", "at_apply",
+                 f"valid {minutes} minute(s), once, for this plan only")],
+    }
+    return build(action=action, summary=summary, targets=[target],
+                 what_not=[{"target": device, "kind": "kept", "lines": [], "text": w}
+                           for w in ["No device is reached and nothing in git changes.", *kept,
+                                     "What is created is tagged and recorded as Mercury's; "
+                                     "what is changed keeps its before in Mercury's "
+                                     "modification record."]],
+                 nothing_left_out="", confirm=confirm,
+                 titles={"program": "What will be written to NetBox"})
+
+
+def _nb_address_lines(plan: dict, device: str, cidr: str, iface: str, family) -> list:
+    """The lines of an address planned on *device*'s *iface* (C1634, C2527), from the write's
+    own dry run: the interface, the address, and the record's primary."""
+    lines = []
+    for c in plan.get("creates") or []:
+        if c.get("endpoint") == "ipam/ip-addresses":
+            lines.append(f"create ipam/ip-addresses: {cidr} on {device} {iface}, active")
+        elif c.get("endpoint") == "dcim/interfaces":
+            lines.append(f"create dcim/interfaces: {iface} on {device}")
+    for u in plan.get("updates") or []:
+        # A record made by the same confirm has no id yet.
+        which = f" #{u['id']}" if str(u.get("id") or "").isdigit() else ""
+        lines.append(f"update ipam/ip-addresses{which} {cidr}: assigned to {device} {iface}"
+                     if u.get("endpoint") == "ipam/ip-addresses" else
+                     f"update dcim/devices{which} {device}: primary IPv{family} address none -> "
+                     f"{cidr}")
+    return lines
+
+
+def _nb_planned_result(action: str, row: dict, record_status, *, done: str, not_done: str,
+                       read_back: str, then: str,
+                       again: str = "Preview it again to finish it.") -> dict:
+    """The result of something planned in NetBox: each write that landed and what NetBox read
+    back (*read_back*); *again* is how one that stopped part-way is finished. Success only when that is what was planned; partial when something was
+    written and it is not."""
+    device, now = row.get("device") or "the device", row.get("now")
+    wrote = list(row.get("wrote") or [])
+    if row.get("ok"):
+        level, summary = "success", f"{done}, read back. Written: {'; '.join(wrote)}."
+    else:
+        level = "partial" if wrote else "failed"
+        summary = (not_done
+                   + (f" yet, and part of it was written ({'; '.join(wrote)})" if wrote else "")
+                   + f": {row.get('error') or 'no reason'}."
+                   + (f" {again}" if wrote else ""))
+    target = {"name": device, "outcome": {"success": "deployed"}.get(level, level),
+              "words": {"success": "planned", "partial": "partly planned",
+                        "failed": "not planned"}[level],
+              "sent": {"lines": wrote, "program_hash": "",
+                       "caption": "What was written to NetBox", "none": "Nothing was written."},
+              "checks": {"ran": now is not None, "ok": now == row.get("to"),
+                         "statements": [read_back] if now is not None else [],
+                         "why": "NetBox could not be read back"}}
+    rs = record_status or {"ok": True}
+    statement = (f"Recorded {row.get('at', '?')} by {row.get('actor') or 'an unrecorded actor'} "
+                 "in this card's record (the NetBox job); each object created is in Mercury's "
+                 "created record; NetBox's changelog holds the writes."
+                 if rs.get("ok") else
+                 f"THE JOB RECORD WAS NOT WRITTEN: {rs.get('error') or 'no reason'}. The writes "
+                 "happened; Mercury's created record and NetBox's changelog hold them.")
+    return build_result(
+        action=action, level=level, summary=summary, targets=[target],
+        did_not=[{"target": device, "kind": "no_device", "lines": [], "text": then}],
+        nothing_left_out="",
+        record={"commit": "", "tags": [], "baseline": "", "statement": statement,
+                "written": _record_written(record_status)},
+        not_watched="NetBox is read back once, here; nothing watches the record afterwards.",
+        titles={"sent": "What was written to NetBox", "checks": "What NetBox held after"})
+
+
+def netbox_address_preview(d: dict, confirm: dict) -> dict:
+    """Plan an address (C1634), drawn by the component (7.1): a Planned record's management
+    address, every object NetBox will hold and the record's primary, from the write's own dry
+    run. *d* is `netbox_ops.dry_run`'s ``address``."""
+    rec, device = d.get("record") or {}, d.get("device") or "the device"
+    rid, cidr, iface = rec.get("id"), d.get("status"), d.get("interface")
+    plan, family, held = d.get("plan") or {}, d.get("family"), d.get("held") or {}
+    lines = _nb_address_lines(plan, device, cidr, iface, family)
+    return _nb_planned_preview(
+        "netbox_address", d, confirm, lines=lines,
+        summary=f"Plan {cidr} on {device} {iface} as its management address in NetBox (device "
+                f"{rid}).",
+        operands=[("Record", f"{device} (NetBox device {rid})"), ("Address", cidr),
+                  ("Interface", iface)],
+        read=[("the device's NetBox record, read",
+               f"NetBox device {rid} is named {device}, Planned, with no primary IPv{family} "
+               "address"),
+              ("the address is free in NetBox",
+               f"address {held.get('id')} holds {cidr}"
+               + (" unassigned, and is used" if not held.get("held") else f" on {device} already")
+               if held else f"NetBox holds no object at {cidr}")],
+        kept=["This is the record's plan, which onboarding reads its address from.",
+              f"{device}'s other fields, its cables and any interface it has already are left "
+              "as NetBox holds them; its status stays Planned."])
+
+
+def netbox_address_result(row: dict, record_status: dict = None) -> dict:
+    """Plan an address (C1634), drawn by the result component (7.1) from the job's record of
+    it."""
+    device = row.get("device") or "the device"
+    rid, to = (row.get("record") or {}).get("id"), row.get("to")
+    return _nb_planned_result(
+        "netbox_address", row, record_status,
+        done=f"{to} is {device}'s management address in NetBox, on {row.get('interface')}",
+        not_done=f"{to} is not {device}'s management address in NetBox",
+        read_back=f"NetBox device {rid} read back with {row.get('now') or 'no address'} as its "
+                  "primary",
+        then="No device was reached, and nothing was onboarded: review the onboarding again.")
+
+
+def netbox_device_preview(d: dict, confirm: dict) -> dict:
+    """Plan a device (C2527), drawn by the component (7.1): a device's Planned record and each
+    object it needs that NetBox does not hold, from the write's own dry run. *d* is
+    `netbox_ops.dry_run`'s ``device``."""
+    device, f = d.get("device") or "the device", d.get("fields") or {}
+    made = [c for c in (d.get("plan") or {}).get("creates") or []
+            if c.get("endpoint") not in ("dcim/devices", "dcim/interfaces",
+                                         "ipam/ip-addresses")]
+    address = d.get("address") or {}
+    cidr, iface = address.get("status"), address.get("interface")
+    words = (f"{f.get('role')}, {f.get('manufacturer')} {f.get('model')}, at {f.get('site')}, "
+             f"platform {f.get('platform') or 'not known'}, Planned")
+    return _nb_planned_preview(
+        "netbox_device", d, confirm,
+        lines=[f"create {c.get('endpoint')}: {c.get('name') or f.get('model')}" for c in made]
+        + [f"create dcim/devices: {device} ({words})"]
+        + _nb_address_lines(d.get("plan") or {}, device, cidr, iface, address.get("family")),
+        summary=f"Plan {device} in NetBox: {words}"
+                + (f", with {cidr} on {iface} as its management address." if cidr else "."),
+        operands=[("Name", device), ("Site", f.get("site")), ("Role", f.get("role")),
+                  ("Type", f"{f.get('manufacturer')} {f.get('model')}"),
+                  ("Platform", f.get("platform") or "not known"),
+                  ("Management address", f"{cidr} on {iface}" if cidr else "none yet")],
+        read=[("the name is free in NetBox", f"NetBox holds no device named {device}"),
+              ("its site, role and type, read",
+               f"{len(made)} of what it needs is not in NetBox and is made with it" if made
+               else "NetBox holds each of them already")]
+        + ([("the address is free in NetBox", f"nothing holds {cidr}")] if cidr else []),
+        kept=["The record is a plan: the device is not onboarded, and no configuration of it is "
+              "kept.",
+              "No cable is planned with it." if cidr else
+              "No address, interface or cable is planned with it: a network whose inventory is "
+              "NetBox shows the device only once it has an address."])
+
+
+def netbox_device_result(row: dict, record_status: dict = None) -> dict:
+    """Plan a device (C2527), drawn by the result component (7.1) from the job's record of
+    it."""
+    device = row.get("device") or "the device"
+    rid, cidr = (row.get("record") or {}).get("id"), (row.get("fields") or {}).get("address")
+    return _nb_planned_result(
+        "netbox_device", row, record_status,
+        done=f"{device} is Planned in NetBox (device {rid})",
+        not_done=f"{device} is not in NetBox" if not rid else
+        f"{device} is Planned in NetBox (device {rid}), and {cidr} is not its address",
+        **({"again": "Plan its address… finishes it."} if rid and cidr else {}),
+        read_back=f"NetBox read back {device}, {row.get('now')}" if row.get("now")
+        else f"NetBox holds no device named {device}",
+        then=f"{device} was not reached and is not onboarded."
+             + {True: f" {row.get('list')}'s inventory, read again from NetBox, holds it.",
+                False: f" {row.get('list')}'s inventory, read again from NetBox, does not hold "
+                       "it: it lists a device with a management address that its filter takes."
+                }.get(row.get("in_inventory"), ""))
+
+
 #: What phase 1 of onboarding creates, per completed step, in words (C86).
 _ONBOARD_STEP_WORDS = {
     "credentials": "the bootstrap credential, staged in the credential store for this device",

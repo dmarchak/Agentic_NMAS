@@ -13,7 +13,8 @@ run and its two ends; H, at intent; I, the incident card), signed off 2026-12-06
 7 mode and amended to Restore's measurements the same day (docs/STANDING_APPROVAL_LOG.md, "Board
 restore-or-keep"). Compared 2026-12-06.
 Templates compared: templates/v2/_restore_intent.html, templates/v2/_keep_device.html
-Templates sha256: `649b8263e23630bb7b94892c6544e3ab78e16a6ccf38f258b8e9a22371630279`
+Compared again 2026-12-19 (C2871: every Keep it: add it to intent opens Keep device in place of the Intent editor, its link and its words alone changed (the drift card's, the drift row's, a security proposal's). Keep device's card says what the last drift check found since the saved config; refused where that check found the device changed since it, it offers Save running config… as its primary in place of Read it again, with the check's time; any refusal, and nothing to keep, keeps a way on (Edit intent…, Save running config…). Save running config's result gains Keep device… first under What next. No new kind of element: the cards' own buttons and links. Compared by the templates' diff and the HTML the tests draw, not by new shots: deviation (log: Keep it types nothing))
+Templates sha256: `a2638c5e4843733ac39a66521e6e5842abf10e6a7148a163f42ae58b50cb0582`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later**.

@@ -581,6 +581,19 @@ def would(network: str, risk: str, now: float = None, *, detection: dict = None,
     return _judged(network, risk, mode, detection, action, now, approval=False)
 
 
+#: The effects (`flow_intent.effect`) of an unauthorised flow AUTO may remove by itself (C2021;
+#: the operator's Lab 8 decision: only a divert); every other is a person's.
+REMOVES_BY_ITSELF = ("diverts",)
+#: How each other effect is said; a class without words here is said as it is.
+EFFECT_SAID = {"lifts": "it undoes one of Mercury's own flows",
+               "shadows": "it overrides one of Mercury's own flows",
+               "drops": "it drops the traffic it matches",
+               "mirrors": "it delivers the traffic and copies it to another port",
+               "copies_to_controller": "it copies its traffic to the controller",
+               "forwards": "it forwards as the controller would",
+               "unknown": "not known"}
+
+
 def _judged(network: str, risk: str, mode: dict, detection: dict, action: str, now: float,
             *, approval: bool) -> dict:
     """`decide`'s answer once AUTO may run on *network* as *mode* allows it: whether this
@@ -597,6 +610,10 @@ def _judged(network: str, risk: str, mode: dict, detection: dict, action: str, n
         if never["never"]:
             return {"auto": False, "autonomous": None,
                     "words": f"{THIS_ONE_WORDS}: {never['words']}"}
+    if (detection or {}).get("rule") == "scan" and (detection or {}).get("basis") == "hosts":
+        return {"auto": False, "autonomous": None,
+                "words": f"{THIS_ONE_WORDS}: it tried one port on many hosts, which a monitoring "
+                         "server does too"}
     allowed = RISKS[: RISKS.index(mode["allowed_risk"]) + 1] if mode["allowed_risk"] in RISKS \
         else ()
     if risk not in allowed:
@@ -608,6 +625,13 @@ def _judged(network: str, risk: str, mode: dict, detection: dict, action: str, n
         no = hosts.not_approved(network, (detection or {}).get("rule"), risk, now)
         if no:
             return {"auto": False, "autonomous": None, "words": f"{THIS_ONE_WORDS}: {no}"}
+    if action == "remove_flow":
+        effect = ((detection or {}).get("effect") or {}).get("class") or "unknown"
+        if effect not in REMOVES_BY_ITSELF:
+            return {"auto": False, "autonomous": None,
+                    "words": f"{THIS_ONE_WORDS}: AUTO removes only an unauthorised flow that "
+                             f"diverts traffic, and this one's effect is: "
+                             f"{EFFECT_SAID.get(effect, effect)}"}
     # The basis AUTO acted on for its source, kept with the action (C4154: the operation's
     # record and History said only who turned AUTO on, so a source NetBox declared (C4133)
     # could not be told from one the flows named).
@@ -649,6 +673,79 @@ def agreement(network: str) -> dict:
             else:
                 rule["would"] -= 1
     return {"state": got["state"], "error": got["error"], "rules": rules}
+
+
+#: How far back a rule's record goes: the longest an approval may hold (`declared.MAX_DAYS`), so
+#: each approval is made on at least what the one before it did.
+RECORD_DAYS = 90
+#: The most dismissal reasons said, the commonest first; the rest are counted.
+REASONS_SAID = 3
+
+
+def rule_records(network: str, now: float = None) -> dict:
+    """Each rule's last `RECORD_DAYS` days, for the person approving it for AUTO (C2015):
+    ``{"state", "error", "rules": {rule: {"proposed", "confirmed", "dismissed", "reasons":
+    [[why, count]], "refused", "answered", "failed"}}}``. *proposed* the responses put to a
+    person, *confirmed* and *dismissed* what people did with them and *reasons* why dismissed;
+    *refused* those whose AI answer the check refused; *answered* the responses AUTO sent;
+    *failed* the responses sent, by anyone, that did not verify (rolled back or not). Two
+    records read, the responses' and the flow operations'; one unreadable makes the whole
+    answer so, never a smaller count."""
+    from modules.sdn import flow_intent, loop
+
+    since = (time.time() if now is None else now) - RECORD_DAYS * 86400
+    responses, sent = loop.responses_record(network), flow_intent.operations(network)
+    bad = next((g for g in (responses, sent) if g["state"] == "unreadable"), None)
+    if bad:
+        return {"state": "unreadable", "error": bad["error"], "rules": {}}
+    rules, of, reasons = {}, {}, {}
+
+    def rule_of(detection):
+        return rules.setdefault((detection or {}).get("rule") or "", dict.fromkeys(
+            ("proposed", "confirmed", "dismissed", "refused", "answered", "failed"), 0))
+
+    for r in responses["rows"]:
+        if _epoch(r.get("at")) < since:
+            continue
+        kind, rid = r.get("kind"), r.get("id")
+        if kind == "proposed":
+            mine = of[rid] = rule_of(r.get("detection"))
+            mine["proposed"] += 1
+            mine["refused"] += bool(r.get("refused_call"))
+        elif kind in ("confirmed", "dismissed") and rid in of:
+            of[rid][kind] += 1
+            if kind == "dismissed":
+                said = reasons.setdefault(id(of[rid]), {})
+                why = r.get("why") or "no reason recorded"
+                said[why] = said.get(why, 0) + 1
+    for r in sent["rows"]:
+        answer = r.get("response") or {}
+        if _epoch(r.get("at")) < since or answer.get("kind") != "response":
+            continue
+        mine = rule_of(answer.get("detection"))
+        mine["answered"] += r.get("mode") == "auto"
+        mine["failed"] += r.get("outcome") != "verified"
+    for mine in rules.values():
+        mine["reasons"] = sorted(([w, n] for w, n in reasons.get(id(mine), {}).items()),
+                                 key=lambda x: (-x[1], x[0]))
+    return {"state": "ok", "error": "", "rules": rules}
+
+
+def record_words(record: dict) -> str:
+    """One rule's record (`rule_records`) in a sentence, as its row draws it and its approval
+    keeps it."""
+    if not record:
+        return f"nothing in the last {RECORD_DAYS} days"
+    parts = [f"{record['proposed']} put to a person ({record['confirmed']} confirmed, "
+             f"{record['dismissed']} dismissed)",
+             f"{record['answered']} answered by AUTO", f"{record['failed']} not verified",
+             f"{record['refused']} AI answers refused by the check"]
+    said = record["reasons"]
+    if said:
+        more = sum(n for _w, n in said[REASONS_SAID:])
+        parts.append("dismissed as: " + "; ".join(
+            f"{w[:80]} ({n})" for w, n in said[:REASONS_SAID]) + (f"; and {more} more" if more else ""))
+    return f"the last {RECORD_DAYS} days: " + ", ".join(parts)
 
 
 def history(network: str) -> dict:

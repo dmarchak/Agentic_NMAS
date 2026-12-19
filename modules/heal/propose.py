@@ -270,9 +270,9 @@ def security_choice(decision: dict):
     or a security control removed or changed outside intent, `policy.SECURITY_KINDS`) offers
     two answers, each a person's: **Remove it (back to intent)**, the proposal's approval
     (Mode B's measured removal, by hash, with a reason), and **Keep it: add it to intent**,
-    which writes nothing here: it opens the device's intent editor (the one write path for
-    intent, previewed and committed as the person), where the lines named are added; once
-    intent holds them they are no longer a departure, and the proposal is refused at its plan
+    which writes nothing here: it opens the device's Keep device (`nsot/keep.py`, previewed and
+    committed as the person through the Intent editor's own path), which takes the lines named
+    from the device's saved config, so nobody types them (C2871); once intent holds them they are no longer a departure, and the proposal is refused at its plan
     step if approved after. ``{"lines", "remove_words", "keep_words"}`` (the lines masked), or
     None for any other proposal."""
     from modules.heal.policy import SECURITY_KINDS
@@ -284,10 +284,11 @@ def security_choice(decision: dict):
     return {"lines": lines,
             "remove_words": ("Remove it (back to intent): the program below, sent as you once "
                              "approved by its hash with a reason"),
-            "keep_words": ("Keep it: add it to intent: open the intent editor, add the "
-                           f"{len(lines)} line(s) below and commit as you; nothing is sent to "
-                           "the device, and once intent holds them this proposal no longer "
-                           "applies (decline it with your reason)")}
+            "keep_words": ("Keep it: add it to intent: Keep device makes its intent what it "
+                           f"runs, the {len(lines)} line(s) below and any other it differs by, "
+                           "committed as you; nothing is sent to the device, and once intent "
+                           "holds them this proposal no longer applies (decline it with your "
+                           "reason)")}
 
 
 def view(network: str, decision_id: str, *, now: float = None, sources=None) -> dict:

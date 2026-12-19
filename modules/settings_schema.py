@@ -1746,8 +1746,9 @@ DESCRIPTIONS: dict = {
                               "branch.",
     "code_review": "Who may publish an app version: another person, or its own author, "
                    "recorded.",
-    "sdn_scan_ports": "Distinct ports one source must reach to count as a scan.",
-    "sdn_scan_window_seconds": "Seconds within which those ports must be reached.",
+    "sdn_scan_ports": "Distinct ports one source must reach, or hosts it must try on one port, to "
+                      "count as a scan.",
+    "sdn_scan_window_seconds": "Seconds within which those ports or hosts must be reached.",
     "sdn_scan_fallback_pps": "Packets a second on one port that raise a watch-only high-rate "
                              "alert where flows carry no port numbers.",
     "sdn_flood_factor": "Times a port's normal rate that counts as a flood.",

@@ -966,6 +966,7 @@ HISTORY = {
     "settings_v2.ai_ts_level": ("installation_settings",),
     "settings_v2.ai_ts_limits": ("installation_settings",),
     "settings_v2.install_ratify": NOT_A_DEVICE,
+    "settings_v2.install_own_pages": NOT_A_DEVICE,
     "settings_v2.platforms_preview": NOT_A_DEVICE,
     "settings_v2.platforms_apply": NOT_A_DEVICE,
     "settings_v2.diag_drift_interval": NOT_A_DEVICE,

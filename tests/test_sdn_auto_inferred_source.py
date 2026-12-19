@@ -236,7 +236,8 @@ def test_auto_s_record_and_its_log_keep_the_basis_it_acted_on_for_the_source(net
     named = flood("walk-flood-2-s1", stored(edit=plus(H5)))
     assert MD.decide(NET, "low", detection=named, action="drop_source")["autonomous"][
         "source"] == "the flows name it"
-    assert "source" not in MD.decide(NET, "low", detection=d, action="remove_flow")[
+    assert "source" not in MD.decide(NET, "low", detection=dict(
+        d, effect={"class": "diverts"}), action="remove_flow")[
         "autonomous"], "an action on no source names none"
     logged, real_log = [], CL.log_response
     _out, seen = _pass(monkeypatch, d, action="rate_limit_source", logged=logged)

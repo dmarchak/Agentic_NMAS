@@ -1,0 +1,24 @@
+{%- from "v2/_macros.html" import icon, badge, stamp, how -%}
+{#- Devices' second part (C1989): the switches a controller reports that no device here is, from
+    the SDN reader's stored read (`sdn_switches_page.not_adopted`). Folded, so a fabric of
+    hundreds is one line until it is opened. Adoption stays the gate: nothing here adds one. -#}
+<div id="dev-reported" hx-get="{{ url_for('v2.devices_reported') }}" hx-trigger="nmas:sdn from:body" hx-swap="outerHTML">
+{%- if r.error %}
+  <div class="notice notice-warn">{{ icon('warn') }}<p>Which of the switches {{ list_name }}'s controllers report are devices here could not be read ({{ r.error | times }}).</p></div>
+{%- endif %}
+{%- if r.rows %}
+  <details class="dev-reported" data-keep="dev-reported">
+    <summary><strong>{{ r.rows | length }} switch{{ '' if r.rows | length == 1 else 'es' }} reported by a controller, not {{ 'a device' if r.rows | length == 1 else 'devices' }} here</strong> <span class="muted small">read {{ stamp(r.at) }}</span></summary>
+    <p class="muted small">No device of {{ list_name }} carries {{ 'its' if r.rows | length == 1 else 'their' }} datapath ID. {{ brand.short }} reads {{ 'it' if r.rows | length == 1 else 'them' }} through the controller only, and adds none by itself: plan {{ 'it' if r.rows | length == 1 else 'each' }} in NetBox, or give the NetBox device you have its datapath ID.</p>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Switch</th><th scope="col">Datapath ID</th><th scope="col">Reported by</th><th scope="col">Ports up</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {%- for s in r.rows %}
+        <tr data-key="dpid-{{ s.dpid }}"><th scope="row">{{ s.name or 'no name reported' }}</th><td class="mono">{{ s.dpid }}</td><td>{{ s.controller }}</td><td>{% if s.up is none %}<span class="muted">not read</span>{% else %}{{ s.up }} of {{ s.ports }}{% endif %}</td>
+          <td class="nowrap"><a href="{{ url_for('sdn_v2.flows', q=s.dpid) }}">Its flows</a> · <a href="{{ url_for('netbox_v2.page', plan=s.name) }}">Plan it in NetBox</a></td></tr>
+      {%- endfor %}
+      </tbody>
+    </table></div>
+  </details>
+{%- endif %}
+</div>

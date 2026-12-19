@@ -264,8 +264,8 @@ class TestEligibility:
         got = O.eligibility(LIST, "nosuch", **self.nb(world))
         assert got["state"] == "no_record"
         assert got["why"].startswith("NetBox holds no device named nosuch")
-        assert got["fix"] == {"href": "http://nb.invalid/dcim/devices/",
-                              "words": "Open NetBox's devices", "where": "netbox"}
+        assert got["fix"] == {"href": "", "words": "Plan nosuch in NetBox",
+                              "where": "plan_device"}
 
     def test_another_status_is_refused_naming_it(self, world):
         world.dev["status"] = "active"

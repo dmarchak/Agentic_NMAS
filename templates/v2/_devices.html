@@ -23,7 +23,9 @@
   <div class="notice notice-warn">{{ icon('warn') }}<p>{{ d.error | times }}.</p></div>
   {%- endif %}
   {%- if not d.total %}
-  <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet. {{ setup_step('devices', d.list) }}.</p>
+  {#- A network whose controllers report switches is not empty (C1989): the part below names
+      them, so the sentence counts them and never says there is nothing. -#}
+  <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet{% if d.reported %}, and its controllers report {{ d.reported }} switch{{ '' if d.reported == 1 else 'es' }}, listed below{% endif %}. {{ setup_step('devices', d.list) }}.</p>
   {%- elif not d.rows %}
   <p class="cov-head">{{ icon('info') }} No device of {{ d.total }} matches{% if d.q %} "{{ d.q }}"{% endif %}{% if d.state %}, state {{ d.state | replace('_', ' ') }}{% endif %}{% if d.platform %}, platform {{ d.platform }}{% endif %}.</p>
   {%- else %}
@@ -105,4 +107,5 @@
     <p class="dev-actions muted">Startup is the hourly startup check's last reading: it compares the accounts only. A device pending onboarding has no tick. Tick devices to plan a deploy for them (Actions › Plan a deploy for the ticked devices…).</p>
   </form>
   {%- endif %}
+  <div id="dev-reported" hx-get="{{ url_for('v2.devices_reported') }}" hx-trigger="load" hx-swap="outerHTML"></div>
 </section>

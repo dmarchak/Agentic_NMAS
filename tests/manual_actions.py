@@ -269,6 +269,8 @@ NOT_AN_OPERATION = {
     ("_install_platforms_preview.html", "Cancel"): "puts the map cards back, saving nothing",
     ("_records_stores.html", "Cancel"): "puts the record stores back, moving nothing",
     ("_remote_setup.html", "Close"): "closes the remote set-up card, recording nothing",
+    ("_netbox_job.html", "Add …"): "opens Add device for the device just planned (C2527), a "
+                                   "page whose own controls carry their help",
     ("_netbox_job.html", "Close"): "returns to the NetBox page, a read; a job runs on",
     ("_netbox_removals.html", "Close"): "returns to the NetBox page, a read",
     ("_network_create.html", "Change the name"): "puts the name's form back, creating nothing",
@@ -389,6 +391,8 @@ NOT_AN_OPERATION = {
                                                     "changed since the device's last answer; "
                                                     "reads only the kept runs"),
     ("_capture.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
+    ("_keep_device.html", "Edit intent…"): ("opens the device's Intent tab editor on v2 "
+                                            "(C2871), whose own actions carry their links"),
     ("_capture.html", "Edit intent…"): ("opens the device's Intent tab editor on v2 (C569); "
                                         "editing intent has no How it works page of its own"),
     ("_persist.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",

@@ -118,8 +118,8 @@ class TestBroke:
         assert ('href="/v2/device/core-b?list=Default&amp;tab=overview&amp;op=restore_intent">'
                 'Put it back to intent…</a>' in html), html
         assert "op=deploy" not in html, "C2848: the deploy planned against the golden left"
-        assert ('href="/v2/device/core-b?list=Default&amp;tab=intent&amp;edit=1">Keep it: add '
-                "it to intent…</a>" in html), html
+        assert ('href="/v2/device/core-b?list=Default&amp;tab=overview&amp;op=keep_device">Keep '
+                "it: add it to intent…</a>" in html), html
         assert "op=capture" not in html and "Save core-b's running config" not in html
         assert "which closes this" not in html, "the queued item's Capture replaced them"
         assert "Also: An approval is waiting: Config drift detected on core-b — 4 changed " \

@@ -486,7 +486,9 @@ mode and whether the loop is running.
   within an hour. The detection that did it awaits you, nothing sent. The card and
   [Needs attention](needs-attention) say when and why, and only a person turns AUTO on again.
   [History](history) has a row for each change: on, off, its expiry, and turned off by Mercury.
-  AUTO never acts on a host [declared never targeted](#declared-hosts).
+  AUTO never acts on a host [declared never targeted](#declared-hosts), and of the unauthorised
+  flows it removes only one that **diverts** traffic
+  ([What an unauthorised flow does](sdn-flows#classify)); any other awaits you, its effect named.
   **Stop self-healing everywhere…** (Settings › a network › Self-healing) is the one switch that
   stops everything Mercury does to a network unattended: while it is on, the card says **AUTO is
   suspended**, every response awaits you, and AUTO cannot be turned on until a person resumes.
@@ -595,7 +597,12 @@ mode and whether the loop is running.
 - **Detection rules**: each rule's threshold on this network (High packet rate's among them,
   which takes no response), the responses each rule may take (its default first), and the
   response timeouts: every response flow expires at its hard
-  timeout. The responses are set under the table ([Response policy](#response-policy)).
+  timeout. **The scan rule counts destination ports from one source**: a server's answers to
+  its clients, each to a port of the client's own, are not counted. One source trying one TCP
+  port on as many hosts, each with fewer than 5 packets, is a scan too, **a sweep of hosts**, at
+  lower confidence: a monitoring server looks the same, so AUTO leaves it to a person, and you
+  can [expect it](#declared-hosts). The rule does not see one host probed by several sources
+  that each stay under the threshold. The responses are set under the table ([Response policy](#response-policy)).
 
 Verify checks installation and counters; testing traffic between the hosts is yours.
 
@@ -742,6 +749,12 @@ you. Approving sends nothing and does not turn AUTO on.
 - While AUTO is on, a rule with no approval awaits you, saying so. An approved one runs
   unattended at the lower of two risks: the approval's, and the one AUTO was turned on with.
 - **End approval** ends it at once, and it ends by itself at its time.
+- **An approval is the rule's review.** It lasts at most 90 days, so each rule is looked at again
+  at least that often. **What each rule did in the last 90 days** says how many of its responses
+  were put to a person, how many they confirmed or dismissed and for which reasons, how many AUTO
+  answered, how many were not verified, and how many AI answers the check refused. The approval
+  keeps that sentence as it stood, under the rule and in [History](history). If that record cannot
+  be read, nothing is approved.
 - If the approvals cannot be read, AUTO answers nothing and the card says why.
 
 [History](history) has a row for each dry run, approval and end.

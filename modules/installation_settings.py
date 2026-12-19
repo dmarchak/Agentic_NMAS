@@ -1237,6 +1237,31 @@ def _origin(key: str, origin: str, value, default, ratified: dict) -> dict:
     return {"state": "recorded", "words": "recorded in the file (who and when not recorded here)"}
 
 
+def require_own_pages(actor: str, verified: str, person: bool, trial: str) -> dict:
+    """Refuse changes from other pages (C2522): `require_same_origin_writes` turned on, the one
+    request check a screen raises, and never lowers (a session must never lower the check it
+    came through). *trial* is why the press itself would then be refused
+    (`request_origin.trial`), "" when it would pass. A holder of the admin right; recorded.
+    Raises `Refused`, nothing written."""
+    from modules import identity
+    from modules.config import settings_lock
+    from modules.settings_schema import get_setting, write_settings
+
+    why = identity.right_refusal("admin", actor=actor, actor_verified=verified, person=person)
+    if why:
+        raise Refused(why.removeprefix("Refused: "))
+    if trial:
+        raise Refused(f"this press would itself be refused once the check is on: {trial}")
+    with settings_lock():
+        if get_setting("require_same_origin_writes", False):
+            raise Refused("changes from other pages are refused already")
+        out = write_settings({"require_same_origin_writes": True}, actor=actor)
+    if not out.get("ok"):
+        raise Refused(str(out.get("error") or "the settings file could not be written"))
+    return _record({"kind": "own_pages", "actor": actor, "actor_verified": verified,
+                    "fields": ["require_same_origin_writes"], "to": True})
+
+
 def access_view(ident) -> dict:
     """Board F4's Access and identity tab: the twelve gates paired per action, the Cloudflare
     Access values (shown to a verified person only), the service tokens, the checks every

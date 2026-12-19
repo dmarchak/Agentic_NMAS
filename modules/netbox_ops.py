@@ -14,6 +14,10 @@ confirmed the same way, bound to a hash of Mercury's created record for the netw
 that record, never NetBox, so the master switch is not one of its gates. Free (`free_facts`,
 `free`, C1504) frees the IP addresses of a Decommissioning record holding a device's management
 address, previewed from that record and confirmed the same way, with Retire's own freeing code.
+Plan an address (`address_facts`, C1634) creates a Planned record's management address: its
+interface, the address on it and the record's primary, planned by the write itself run dry.
+Plan a device (`device_facts`, C2527) creates the Planned record itself the same way, from what
+NetBox holds (`device_choices`) or a name it is given.
 """
 
 import logging
@@ -25,7 +29,8 @@ log = logging.getLogger(__name__)
 #: Pseudo-list name for the all-lists import, so a token issued for it cannot be replayed
 #: against a single named list.
 ALL_LISTS = "__all_lists__"
-OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status", "management")
+OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status", "management",
+              "address", "plan_device", "device")
 
 #: A NetBox device's statuses, as NetBox names them (`dcim.choices.DeviceStatusChoices`), each
 #: with its label: Set status (C4422) takes exactly one.
@@ -413,12 +418,18 @@ def _record_to_set(list_name: str, devices, device: str, what: str) -> dict:
     """*device*'s NetBox record, for an operation that sets its *what* (Set status, Set
     management): *devices* (the network's inventory) hold it, and NetBox holds exactly one by
     its name. Raises `Refused`, naming both operands. Reads only."""
-    from modules.device_netbox import record_by_name
-    from modules.netbox_client import _nb_ready
-
     if not any(d.get("hostname") == device for d in devices or ()):
         raise Refused({"ok": False, "error": f"{list_name}'s inventory holds no device named "
                        f"{str(device)[:64]!r}"}, 404)
+    return _one_record(device, what)[2]
+
+
+def _one_record(device: str, what: str) -> tuple:
+    """``(session, base, record)``: the one record NetBox holds by *device*'s exact name, for an
+    operation on its *what*. Raises `Refused` for none, several, and unreadable. Reads only."""
+    from modules.device_netbox import record_by_name
+    from modules.netbox_client import _nb_ready
+
     ok, err, session, base = _nb_ready()
     if not ok:
         raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
@@ -431,7 +442,7 @@ def _record_to_set(list_name: str, devices, device: str, what: str) -> dict:
                        "into NetBox… records it first"}, 404)
     if state == "several":
         raise Refused({"ok": False, "error": f"{record}: which one to set is not known"}, 409)
-    return record
+    return session, base, record
 
 
 #: Set management's two choices (C2617), as the NetBox tab offers them: what Mercury may do
@@ -511,6 +522,349 @@ def management_facts(list_name: str, device: str, mode: str) -> dict:
                                   "payload": {"local_context_data": local}}]}}
 
 
+def address_holders(session, base: str, host: str) -> list:
+    """NetBox's address objects at *host* (no prefix length), each ``{"id", "address",
+    "device_id", "device", "interface"}``; ``device_id`` None on one nothing holds, and its
+    holder's words in ``device`` when that is not a device's interface. A read."""
+    from modules.netbox_client import _nb_get
+
+    out = []
+    for row in _nb_get(session, base, "ipam/ip-addresses/", address=host):
+        if host_of(row.get("address")) != host:
+            continue
+        kind, on = row.get("assigned_object_type") or "", row.get("assigned_object") or {}
+        dev = on.get("device") or {}
+        out.append({"id": row.get("id"), "address": str(row.get("address") or ""),
+                    "held": bool(kind or row.get("assigned_object_id")),
+                    "device_id": dev.get("id") if kind == "dcim.interface" else None,
+                    "device": dev.get("name") or (f"a {kind}" if kind else ""),
+                    "interface": on.get("name") or ""})
+    return out
+
+
+def _address_asked(address: str, interface: str) -> tuple:
+    """``(ip_interface, interface)`` of Plan an address's two fields, each one value of its
+    shape: a host address with its prefix length (IPv4 or IPv6), and an interface name.
+    Raises `Refused`, naming what was given."""
+    import ipaddress
+
+    from modules.nsot.console_survey import check_param
+
+    text = str(address or "").strip()
+    try:
+        if "/" not in text:
+            raise ValueError("no prefix length")
+        asked = ipaddress.ip_interface(text)
+    except ValueError:
+        raise Refused({"ok": False, "error": f"{text[:64]!r} is not an address with its prefix "
+                       "length, as 192.0.2.14/30 or 2001:db8::e/64"}, 400) from None
+    net = asked.network
+    if net.num_addresses > 2 and (asked.ip == net.network_address or (
+            asked.version == 4 and asked.ip == net.broadcast_address)):
+        raise Refused({"ok": False, "error": f"{asked.ip} is {net}'s own "
+                       + ("network" if asked.ip == net.network_address else "broadcast")
+                       + " address, not a device's"}, 400)
+    try:
+        return asked, check_param("interface", "interface", str(interface or "").strip())
+    except ValueError as exc:
+        raise Refused({"ok": False, "error": str(exc)}, 400) from None
+
+
+def _address_held(session, base: str, device: str, rid, asked) -> tuple:
+    """``(own, held)``: the address object at *asked* that record *rid* of *device* holds (None
+    for a record not made yet), and the one to use rather than make twice (that, or one nothing
+    holds), each None when there is none. Raises `Refused` when NetBox cannot be asked, another
+    object holds it, or it is held with another prefix length."""
+    cidr = asked.with_prefixlen
+    try:
+        holders = address_holders(session, base, asked.ip.compressed)
+    except Exception as exc:                          # noqa: BLE001 - said as the refusal
+        raise Refused({"ok": False, "error": f"NetBox could not be asked who holds {asked.ip} "
+                       f"({exc}): unknown is not free"}, 502) from None
+    own = next((h for h in holders if rid and h["device_id"] == rid), None)
+    other = next((h for h in holders if h["held"] and h is not own), None)
+    if other and not own:
+        raise Refused({"ok": False, "error": f"{other['address']} is held by "
+                       f"{other['device'] or 'another object'}"
+                       + (f" {other['interface']}" if other["interface"] else "")
+                       + f" in NetBox (address {other['id']}), so {device} cannot take it"}, 409)
+    held = own or next((h for h in holders if not h["held"]), None)
+    if held and held["address"] != cidr:
+        raise Refused({"ok": False, "error": f"NetBox holds {held['address']} (address "
+                       f"{held['id']}), not {cidr}: plan it with that prefix length"}, 409)
+    return own, held
+
+
+def address_facts(list_name: str, device: str, address: str, interface: str) -> dict:
+    """Plan an address (C1634, C3706): *address* (with its prefix length) as the management
+    address of *device*'s Planned record, on its *interface*: the interface where the record
+    has none by that name, the address, and the record's primary of that family. The plan is
+    the write itself (`_write_address`) run dry, so what is drawn is what is sent. ``{"device",
+    "record": {"id", "name", "status", "site"}, "status", "interface", "family", "held",
+    "plan"}``, *status* the address, so Set status's job, confirm and record carry it, and
+    ``held`` the address object NetBox holds already (unassigned, or on this record), used
+    rather than made twice.
+
+    A Planned record only: a working device's address is the device's own, which Import reads.
+    Raises `Refused`, naming both operands: an address or interface of another shape, no
+    record or several, another status, a primary already set, an address another object holds,
+    and one NetBox holds with another prefix length. Reads only."""
+    from modules import netbox_guard as nbg
+    from modules.device_netbox import _name
+
+    asked, interface = _address_asked(address, interface)
+    cidr, primary = asked.with_prefixlen, f"primary_ip{asked.version}"
+    session, base, record = _one_record(device, "address")
+    rid, now = record.get("id"), _status_of(record)
+    if now != "planned":
+        raise Refused({"ok": False, "error": f"{device}'s NetBox record (device {rid}) is "
+                       f"{STATUSES.get(now, now) or 'without a status'}, not Planned: a "
+                       "working device's address is its own, and Import into NetBox… reads it"},
+                      409)
+    if record.get(primary):
+        raise Refused({"ok": False, "error": f"{device}'s NetBox record (device {rid}) has "
+                       f"{(_primary_of(record, primary) or 'one')} as its primary "
+                       f"IPv{asked.version} address already: nothing to plan"}, 409)
+    own, held = _address_held(session, base, device, rid, asked)
+    facts = {"device": device, "status": cidr, "family": asked.version, "held": held,
+             "interface": (own or {}).get("interface") or interface,
+             "record": {"id": rid, "name": record.get("name") or device, "status": "",
+                        "site": _name(record.get("site"))}}
+    try:
+        with nbg.dry_run() as dry:
+            _write_address(session, base, facts)
+    except Exception as exc:                          # noqa: BLE001 - said as the refusal
+        raise Refused({"ok": False, "error": f"{device}'s interfaces could not be read from "
+                       f"NetBox ({exc}): what would be written is unknown"}, 502) from None
+    return dict(facts, plan={k: dry.summary()[k] for k in ("creates", "updates", "deletes")})
+
+
+#: Plan a device's fields (C2527): each a name NetBox holds, or is given by this.
+DEVICE_FIELDS = ("site", "role", "manufacturer", "model", "platform", "address", "interface")
+#: Those that may be left empty; an address needs its interface.
+DEVICE_OPTIONAL = ("platform", "address", "interface")
+#: The roles the import makes where NetBox holds none (`netbox_client`, the kinds it names).
+MADE_ROLES = ("Router", "Switch", "Firewall")
+
+
+def device_choices(list_name: str) -> dict:
+    """What Plan a device offers (C2527), read from NetBox: ``{"sites", "roles": [{"name",
+    "kind"}], "manufacturers", "models", "platforms", "new": {"site", "roles"}}``, *new* what
+    NetBox lacks and the import would make: the network's own site, and the roles Mercury
+    names. A role's kind is what Mercury treats its devices as, "" where NetBox does not say.
+    Raises `Refused` when NetBox cannot be read. Reads only."""
+    from modules.inventory.role_kind import FIELD
+    from modules.netbox_client import _nb_get, _nb_ready
+
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
+
+    def names(endpoint, field="name"):
+        return sorted({str(o.get(field)) for o in _nb_get(session, base, endpoint)
+                       if o.get(field)}, key=str.lower)
+    try:
+        roles = [{"name": r["name"], "kind": str((r.get("custom_fields") or {}).get(FIELD) or "")}
+                 for r in _nb_get(session, base, "dcim/device-roles/") if r.get("name")]
+        out = {"sites": names("dcim/sites/"), "manufacturers": names("dcim/manufacturers/"),
+               "models": names("dcim/device-types/", "model"),
+               "platforms": names("dcim/platforms/")}
+    except Exception as exc:                          # noqa: BLE001 - said as the refusal
+        raise Refused({"ok": False, "error": f"NetBox's sites, roles and types could not be "
+                       f"read: {exc}"}, 502) from None
+    held = {r["name"].lower() for r in roles}
+    return dict(out, roles=sorted(roles, key=lambda r: r["name"].lower()), new={
+        "site": "" if list_name.lower() in {s.lower() for s in out["sites"]} else list_name,
+        "roles": [r for r in MADE_ROLES if r.lower() not in held]})
+
+
+def device_facts(list_name: str, device: str, fields: dict) -> dict:
+    """Plan a device (C2527, C3706): a Planned NetBox record named *device*, from *fields*
+    (`DEVICE_FIELDS`): its site, role and platform as NetBox holds them (or the site and role
+    the import itself makes), its manufacturer and model, made where NetBox holds neither, and
+    its management address on an interface when one is given, as Plan an address writes it. The
+    plan is the write itself (`_write_device`) run dry. ``{"device", "record", "status":
+    "planned", "fields", "address", "plan"}``, *address* what `_write_address` takes, or None.
+    No driver is needed and no device is reached, so a platform Mercury cannot sign in to is
+    planned like any other. Raises `Refused`, naming both operands: a name of another shape or
+    one NetBox holds already, whatever its status, an empty field, a site, role or platform
+    NetBox does not hold, and an address another object holds. Reads only."""
+    from modules import netbox_guard as nbg
+    from modules.device_netbox import record_by_name
+    from modules.netbox_client import _nb_ready
+    from modules.nsot.console_survey import check_param
+
+    device = str(device or "").strip()
+    fields = {k: " ".join(str((fields or {}).get(k) or "").split())[:64] for k in DEVICE_FIELDS}
+    try:
+        check_param("name", "hostname", device)
+    except ValueError as exc:
+        raise Refused({"ok": False, "error": str(exc)}, 400) from None
+    empty = [k for k in DEVICE_FIELDS if k not in DEVICE_OPTIONAL and not fields[k]]
+    if empty:
+        raise Refused({"ok": False, "error": f"{device}'s {', '.join(empty)} is not given: "
+                       "NetBox takes no device without it"}, 400)
+    asked = None
+    if fields["address"]:
+        asked, fields["interface"] = _address_asked(fields["address"], fields["interface"])
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
+    state, record = record_by_name(session, base, device)
+    if state == "unreadable":
+        raise Refused({"ok": False, "error": f"{record}: unknown is not absent"}, 502)
+    if state != "absent":
+        raise Refused({"ok": False, "error": record if state == "several" else
+                       f"NetBox holds a device named {device} already (device "
+                       f"{record.get('id')}, {STATUSES.get(_status_of(record), 'no status')})"},
+                      409)
+    choices = device_choices(list_name)
+    offered = {"site": choices["sites"] + [choices["new"]["site"]],
+               "role": [r["name"] for r in choices["roles"]] + choices["new"]["roles"],
+               "platform": choices["platforms"] + [""]}
+    for key, held in offered.items():
+        if fields[key] not in held:
+            raise Refused({"ok": False, "error": f"NetBox holds no {key} named "
+                           f"{fields[key]!r}"}, 409)
+    address = None
+    if asked:
+        _own, held = _address_held(session, base, device, None, asked)
+        address = {"status": asked.with_prefixlen, "family": asked.version, "held": held,
+                   "interface": fields["interface"]}
+    facts = {"device": device, "status": "planned", "fields": fields, "address": address,
+             "record": {"id": None, "name": device, "status": "", "site": fields["site"]}}
+    try:
+        with nbg.dry_run() as dry:
+            _write_device(session, base, facts)
+    except Exception as exc:                          # noqa: BLE001 - said as the refusal
+        raise Refused({"ok": False, "error": f"what {device}'s record needs could not be read "
+                       f"from NetBox ({exc})"}, 502) from None
+    return dict(facts, plan={k: dry.summary()[k] for k in ("creates", "updates", "deletes")})
+
+
+def _write_device(session, base: str, facts: dict) -> None:
+    """Plan a device's writes: each thing it needs found by the name the form offered (NetBox's
+    slug may not follow it), else made by the importer's own get-or-create: the site where it is the
+    network's own and NetBox has none, the manufacturer and model, the role, then the record,
+    Planned, then its address (`_write_address`) when one is planned with it. Run dry it is the
+    preview's plan."""
+    from modules.netbox_client import (_ensure_device_role, _ensure_device_type,
+                                       _ensure_manufacturer, _ensure_region, _ensure_site,
+                                       _nb_first, _nb_post)
+
+    f = facts["fields"]
+
+    def held(endpoint, **by):
+        return _nb_first(session, base, endpoint, **by)
+    site = held("dcim/sites/", name=f["site"]) or _ensure_site(
+        session, base, f["site"], _ensure_region(session, base, f["site"])["id"])
+    made_by = held("dcim/manufacturers/", name=f["manufacturer"]) or _ensure_manufacturer(
+        session, base, f["manufacturer"])
+    model = held("dcim/device-types/", model=f["model"], manufacturer_id=made_by["id"]
+                 ) or _ensure_device_type(session, base, f["model"], made_by["id"])
+    role = held("dcim/device-roles/", name=f["role"]) or _ensure_device_role(
+        session, base, f["role"])
+    payload = {"name": facts["device"], "site": site["id"], "role": role["id"],
+               "device_role": role["id"], "device_type": model["id"], "status": "planned"}
+    if f["platform"]:
+        payload["platform"] = held("dcim/platforms/", name=f["platform"])["id"]
+    made = _nb_post(session, base, "dcim/devices/", payload)
+    if facts["address"]:
+        _write_address(session, base, dict(facts["address"], record={
+            "id": made["id"], "name": facts["device"]}))
+
+
+def write_device(list_name: str, facts: dict, actor: str, authority: str) -> dict:
+    """Plan a device's write (C2527): `_write_device` through the write gate, each object it
+    makes tagged and recorded as Mercury's, then the record read back by its name, with the
+    address planned for it. ``wrote`` is what the created record holds that it did not before,
+    so a run that stopped part-way says what it made. A network whose inventory is NetBox reads
+    it again at once: ``in_inventory`` is whether it then holds the device, None for a network
+    with a list of its own."""
+    from modules import inventory
+    from modules import netbox_guard as nbg
+    from modules.device_netbox import record_by_name
+    from modules.inventory import management, source_config
+
+    address = facts["address"]
+
+    def read_back(session, base, _rid):
+        state, back = record_by_name(session, base, facts["device"])
+        if state == "ok":
+            facts["record"]["id"] = back.get("id")
+            lacks = address and _primary_of(back, f"primary_ip{address['family']}"
+                                            ) != address["status"]
+            return state, _status_of(back) + (f" without {address['status']}" if lacks else "")
+        return ("ok", "") if state == "absent" else (state, back)
+
+    before = set(nbg.recorded_objects(list_name)[0])
+    out = _write_record(list_name, facts, actor, authority,
+                        lambda session, base, _rid: _write_device(session, base, facts),
+                        read_back, "status")
+    made = [m for m in nbg.recorded_objects(list_name)[0] if m not in before]
+    held = None
+    if out["ok"] and source_config.is_netbox_sourced(list_name):
+        inventory.refresh_list(list_name)
+        held = bool(management.row_of(list_name, facts["device"]))
+    return dict(out, fields=facts["fields"], in_inventory=held,
+                wrote=[f"created {endpoint} #{oid}: {name or facts['fields']['model']}"
+                       for endpoint, oid, name in made])
+
+
+def _primary_of(record: dict, primary: str) -> str:
+    held = record.get(primary)
+    return str((held.get("address") if isinstance(held, dict) else held) or "")
+
+
+def _write_address(session, base: str, facts: dict, done: list = None) -> None:
+    """Plan an address's writes, in order, by the importer's own get-or-create: the interface
+    where the record has none by its name (one it has is left as it is), the address on it, the
+    record's primary. Each step finds what an earlier try made, so a run that stopped half way
+    is finished by the next. *done*, when given, gets each write in words as it lands. Run dry
+    it is the preview's plan."""
+    from modules.netbox_client import (_ensure_interface, _ensure_ip_address, _nb_first,
+                                       _nb_patch)
+
+    rid, held = facts["record"]["id"], facts["held"]
+    name, on = facts["record"]["name"], f"{facts['record']['name']} {facts['interface']}"
+    done = [] if done is None else done
+    iface = _nb_first(session, base, "dcim/interfaces/", device_id=rid, name=facts["interface"])
+    if not iface:
+        iface = _ensure_interface(session, base, rid, facts["interface"])
+        done.append(f"created dcim/interfaces #{iface['id']}: {on}")
+    if held and not held["held"]:
+        ip = _nb_patch(session, base, f"ipam/ip-addresses/{held['id']}/",
+                       {"assigned_object_type": "dcim.interface",
+                        "assigned_object_id": iface["id"]})
+        done.append(f"assigned ipam/ip-addresses #{ip['id']}: {facts['status']} on {on}")
+    elif held:
+        ip = held
+    else:
+        ip = _ensure_ip_address(session, base, facts["status"], iface["id"])
+        done.append(f"created ipam/ip-addresses #{ip['id']}: {facts['status']} on {on}")
+    _nb_patch(session, base, f"dcim/devices/{rid}/",
+              {f"primary_ip{facts['family']}": ip["id"]})
+    done.append(f"updated dcim/devices #{rid} {name}: primary IPv{facts['family']} address "
+                f"{facts['status']}")
+
+
+def write_address(list_name: str, facts: dict, actor: str, authority: str) -> dict:
+    """Plan an address's write (C1634): `_write_address` through the write gate, each object it
+    makes tagged and recorded as Mercury's, then the record's primary read back."""
+    def read_back(session, base, rid):
+        from modules.netbox_client import _nb_read_by_id
+
+        state, back = _nb_read_by_id(session, base, "dcim/devices", rid)
+        return (state, _primary_of(back, f"primary_ip{facts['family']}")
+                if state == "ok" else back)
+
+    wrote = []
+    out = _write_record(list_name, facts, actor, authority,
+                        lambda session, base, _rid: _write_address(session, base, facts, wrote),
+                        read_back, "address")
+    return dict(out, interface=facts["interface"], wrote=wrote)
+
+
 def _status_of(record: dict) -> str:
     from modules.netbox_client import _status_value
 
@@ -523,7 +877,8 @@ def write_status(list_name: str, facts: dict, actor: str, authority: str) -> dic
     the write gate (`_nb_patch`: the master switch, its before in the modification record) as
     *actor* on *authority*, then read back. Run inside the caller's `list_writer`.
     ``{"ok", "list", "device", "record", "from", "to", "now", "error"}``."""
-    return _write_record(list_name, facts, actor, authority, {"status": facts["status"]},
+    return _write_record(list_name, facts, actor, authority,
+                         _patching({"status": facts["status"]}),
                          lambda session, base, rid: _read_status(session, base, rid), "status")
 
 
@@ -549,7 +904,8 @@ def write_management(list_name: str, facts: dict, actor: str, authority: str) ->
         return (state, management.mark(back)["mode"]) if state == "ok" else (state, back)
 
     out = _write_record(list_name, facts, actor, authority,
-                        facts["plan"]["updates"][0]["payload"], read_back, "management")
+                        _patching(facts["plan"]["updates"][0]["payload"]), read_back,
+                        "management")
     if out["now"] is None:
         return out
     got = inventory.refresh_list(list_name)
@@ -566,13 +922,22 @@ def write_management(list_name: str, facts: dict, actor: str, authority: str) ->
     return out
 
 
-def _write_record(list_name: str, facts: dict, actor: str, authority: str, payload: dict,
+def _patching(payload: dict):
+    """The write of one PATCH of the device record with *payload* (`_write_record`)."""
+    def write(session, base, rid):
+        from modules.netbox_client import _nb_patch
+
+        _nb_patch(session, base, f"dcim/devices/{rid}/", payload)
+    return write
+
+
+def _write_record(list_name: str, facts: dict, actor: str, authority: str, write,
                   read_back, what: str) -> dict:
-    """PATCH *facts*' device record with *payload* through the write gate, then read its *what*
-    back by *read_back(session, base, id)* (``("ok", value)`` or why not): the one write Set
-    status and Set management share."""
+    """Run *write(session, base, id)* on *facts*' device record through the write gate, then
+    read its *what* back by *read_back(session, base, id)* (``("ok", value)`` or why not): the
+    one write Set status, Set management and Plan an address share."""
     from modules import netbox_guard as nbg
-    from modules.netbox_client import _nb_patch, _nb_ready
+    from modules.netbox_client import _nb_ready
 
     rec = facts["record"]
     out = {"ok": False, "list": list_name, "device": facts["device"], "record": rec,
@@ -583,7 +948,7 @@ def _write_record(list_name: str, facts: dict, actor: str, authority: str, paylo
         return out
     try:
         with nbg.for_list(list_name, actor=actor, authority=authority):
-            _nb_patch(session, base, f"dcim/devices/{rec['id']}/", payload)
+            write(session, base, rec["id"])
     except Exception as exc:                          # noqa: BLE001 (said in the result)
         log.exception("netbox_ops: setting %s's NetBox %s failed", facts["device"], what)
         out["error"] = str(exc)
@@ -603,8 +968,11 @@ def _write_record(list_name: str, facts: dict, actor: str, authority: str, paylo
 def _moved(device: str, what: str, read: dict):
     """The refusal of a record that moved since the preview, naming both hashes and its *what*
     now (*read*'s facts, as the confirm just read them)."""
-    def words(approved: str, now: str, _plan: dict) -> str:
+    def words(approved: str, now: str, plan: dict) -> str:
         held = ((read.get("facts") or {}).get("record") or {}).get("status")
+        if what in ("address", "device"):
+            held = (f"not planned, with {len(plan['creates'])} object(s) to create and "
+                    f"{len(plan['updates'])} to update")
         return (f"{device}'s NetBox record changed since the preview: the preview's plan hashed "
                 f"{approved[:12]}, NetBox's now hashes {now[:12]} (its {what} now "
                 f"{held or 'unknown'}): preview again")
@@ -612,9 +980,11 @@ def _moved(device: str, what: str, read: dict):
 
 
 def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
-               where: str = "the device's NetBox tab", what: str = "status") -> dict:
-    """Confirm and run Set status (C4422), or Set management (C2617, *what* ``management``,
-    *status* the mark): one network writer held from the check to the read-back, the confirm
+               where: str = "the device's NetBox tab", what: str = "status",
+               fields: dict = None) -> dict:
+    """Confirm and run Set status (C4422), Set management (C2617, *what* ``management``,
+    *status* the mark), Plan an address (C1634, ``address``, *status* the address and
+    *fields* its ``interface``) or Plan a device (C2527, ``device``, its *fields*): one network writer held from the check to the read-back, the confirm
     (`authorize`: the master switch, the token, the facts again, refusing a record that moved),
     then its write. Raises `Refused` before anything is written."""
     from modules import netbox_guard as nbg
@@ -622,10 +992,9 @@ def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
     if not list_name:
         raise Refused({"ok": False, "error": "list_name is required"}, 400)
     read = {}
-    facts_of = management_facts if what == "management" else status_facts
 
     def recompute():
-        read["facts"] = facts_of(list_name, device, status)
+        read["facts"] = facts_to_set(what, list_name, device, status, fields)
         return read["facts"]["plan"]
     try:
         with nbg.list_writer(list_name, f"setting {device}'s NetBox {what}", actor):
@@ -635,6 +1004,10 @@ def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
                          f"from {facts['record']['status'] or 'none'} to {status}, by {actor}")
             if what == "management":
                 return write_management(list_name, facts, actor, authority)
+            if what == "address":
+                return write_address(list_name, facts, actor, authority)
+            if what == "device":
+                return write_device(list_name, facts, actor, authority)
             return write_status(list_name, facts, actor, authority)
     except nbg.NetBoxBusy as exc:
         raise Refused({"ok": False, "busy": True, "error": (
@@ -642,8 +1015,21 @@ def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
             409) from None
 
 
+def facts_to_set(what: str, list_name: str, device: str, status: str,
+                 fields: dict = None) -> dict:
+    """The plan of setting *device*'s *what* (status, management or address) to *status*, or
+    of making its record (device) from *fields*."""
+    if what == "address":
+        return address_facts(list_name, device, status, (fields or {}).get("interface", ""))
+    if what == "device":
+        return device_facts(list_name, device, fields)
+    return (management_facts if what == "management" else status_facts)(
+        list_name, device, status)
+
+
 def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
-            device: str = "", holder: int = 0, address: str = "", status: str = "") -> dict:
+            device: str = "", holder: int = 0, address: str = "", status: str = "",
+            fields: dict = None) -> dict:
     """The preview's facts: ``{"ok", "list", "device"?, "device_count"?, "plan", "cables"?,
     "held"?, ...authorization}``, the raw dry run kept here (the caller masks what it draws).
     *device* scopes an import to one device of the list (C1344). A one-list import carries
@@ -655,13 +1041,15 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
 
     if operation not in OPERATIONS:
         raise Refused({"ok": False, "error": f"no operation {operation!r}"}, 404)
-    if operation in ("status", "management"):
+    if operation == "plan_device":
+        return {"ok": True, "list": list_name, "device": device,
+                "choices": device_choices(list_name)}
+    if operation in ("status", "management", "address", "device"):
         if not configured():
             raise Refused({"ok": False, "error": "NetBox is not configured — set URL and API "
                            "token first."}, 400)
         from modules.netbox_guard import writes_allowed
-        facts = (management_facts if operation == "management" else status_facts)(
-            list_name, device, status)
+        facts = facts_to_set(operation, list_name, device, status, fields)
         return {"ok": True, "list": list_name, **facts, "writes_allowed": writes_allowed(),
                 **authorization_for(operation, list_name, facts["plan"])}
     if operation == "free":

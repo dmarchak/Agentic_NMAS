@@ -681,8 +681,22 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     return {"list": ref.name, "error": "; ".join(errors), "rows": shown, "total": total,
             "managed": len(inventory),
             "counts": counts, "platforms": platforms, "q": q, "state": state,
-            "platform": platform, "bound": LOG_BOUND}
+            "platform": platform, "bound": LOG_BOUND,
+            # Asked only of an empty list, whose sentence counts them; else the part below the
+            # list loads them itself (`v2.devices_reported`), so the list never waits on it.
+            "reported": 0 if total else len(reported(ref.name)["rows"])}
 
+
+
+def reported(network: str) -> dict:
+    """The switches *network*'s controllers report and no device here is (C1989;
+    `sdn_switches_page.not_adopted`): a wrong store is its ``error``, never an empty answer."""
+    from modules import sdn_switches_page
+    try:
+        return sdn_switches_page.not_adopted(network)
+    except Exception as exc:                      # noqa: BLE001 - said where it is drawn
+        log.warning("devices: %s's controllers' switches could not be read: %s", network, exc)
+        return {"at": "", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
 
 
 def _devices(n: int) -> str:

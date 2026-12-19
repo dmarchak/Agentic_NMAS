@@ -385,6 +385,28 @@ stable label (`person-3f9a1c`), keyed under this installation's own secret; an o
 prompt keeps what it sent. A notification's destination address is a
 setting's value, not a person: Settings › Installation › Notifications draws it whole.
 
+## Refuse changes from other pages {#own-pages}
+
+A web page on another site can make a signed-in person's browser send a change to {{product}}.
+With this check on, a change is refused unless the browser says it came from {{product}}'s own
+pages: its `Sec-Fetch-Site`, `Origin` or `Referer` header. A change carrying none of them is
+refused too, and so is a live connection from another address. Reading is never affected.
+
+On the Access and identity tab, under **Requests**, **Refuse changes from other pages** turns it
+on:
+
+1. **Check.** The press is judged as if the check were on already. If it would be refused, nothing
+   changes and the card says why. Behind an access proxy the usual reason is that {{product}} does
+   not know the address people open it by: set **Mercury's address, for links** on the Connections
+   tab first. Only a
+   verified person who holds the Admin right may press it.
+2. **Write.** The setting `require_same_origin_writes`, in force from the next request.
+3. **Record.** Who turned it on and when, in the installation's settings record.
+
+No screen turns it off, because a session must never lower the check it came through. The operator
+does that in the settings file on the host. A script that posts to {{product}} must send an
+`Origin` naming the address it calls.
+
 ## Approval rights {#approval-rights}
 
 Running a fix is any verified person's. Two things reach further, and each has a right of its

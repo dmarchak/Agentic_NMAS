@@ -1388,10 +1388,14 @@ class TestNetBoxCards(_Cards):
     from tests import test_free_held_address as _fh
     from tests import test_netbox_status as _ns
     from tests import test_netbox_management as _nm
+    from tests import test_plan_an_address as _pa
+    from tests import test_plan_a_device as _pd
     networks, nb, tracked = hosted(_st.networks), hosted(_nv.nb), hosted(_nv.tracked)
     retired_v4 = hosted(_fh.retired_v4)
     rec = hosted(_ns.rec)
     marked = hosted(_nm.rec)
+    planned = hosted(_pa.plan)
+    unplanned = hosted(_pd.world)
 
     CASES = {
         # C1504: Free <address> from <record>…'s own preview, its confirm Free <address>.
@@ -1400,6 +1404,10 @@ class TestNetBoxCards(_Cards):
         "status": ("_netbox_job.html", "Set status", r"Set status", "viewer"),
         # C2617: Set management…'s own preview, its confirm Set management.
         "management": ("_netbox_job.html", "Set management", r"Set management", "viewer"),
+        # C1634: Plan this address…'s own preview, its confirm Plan this address.
+        "address": ("_netbox_job.html", "Plan this address", r"Plan this address", "viewer"),
+        # C2527: Preview this device…'s own preview, its confirm Plan <device>.
+        "device": ("_netbox_job.html", "Plan {{ job.device }}", r"Plan edge9", "viewer"),
         "import": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
                    r"Import", "viewer"),
         "remove": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
@@ -1434,6 +1442,28 @@ class TestNetBoxCards(_Cards):
         from tests.test_netbox_management import _card
         request.getfixturevalue("marked")
         return _card(request.getfixturevalue("networks"))[2]
+
+    def drawn_address(self, request):
+        from tests.test_plan_an_address import _asked, _card
+        request.getfixturevalue("planned")
+        return _card(request.getfixturevalue("networks"), _asked())[2]
+
+    def drawn_device(self, request):
+        from tests.test_plan_a_device import ASKED, _job
+        request.getfixturevalue("unplanned")
+        return _job(request.getfixturevalue("networks"), ASKED)[2]
+
+    def blocked_device(self, request, monkeypatch):
+        as_service(monkeypatch)
+        html = self.drawn_device(request)
+        assert "create dcim/devices: edge9" in html, "floor: the device preview is drawn"
+        return html
+
+    def blocked_address(self, request, monkeypatch):
+        as_service(monkeypatch)
+        html = self.drawn_address(request)
+        assert "none -&gt; 192.0.2.14/30" in html, "floor: the address preview is drawn"
+        return html
 
     def blocked_management(self, request, monkeypatch):
         from tests.test_netbox_management import _card
@@ -3122,9 +3152,11 @@ class TestThePopulation:
         its intent, C4469's slice 3, 2026-12-06; 109 until Keep device's Keep <device> as it
         runs, C4375, 2026-12-07; 110 until an incident's Approve the shorter route, C4572,
         2026-12-19; 111 until NetBox's job card's Set management, C2617, the same day;
-        112 until the Update page's Return to <release>, C2523, the same day)."""
+        112 until the Update page's Return to <release>, C2523, the same day; 113 until
+        NetBox's job card's Plan this address, C1634, the same day; 114 until its
+        Plan <device>, C2527, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 113, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 115, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

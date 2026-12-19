@@ -231,3 +231,31 @@ class TestARepositoryLessFolderNeverReachesItsParent:
         rc, _out, _err = R.git(nested["child"], "status")
         assert rc != 0, "GIT_DIR made a folder with no .git read as the parent"
         assert nested["state"]() == nested["before"]
+
+
+class TestNoRepositoryNamed:
+    """C4587: an empty path is the folder the process runs in, to git and to every path joined
+    to it: a network that names no repository must not read, unlock or write that folder's."""
+
+    @pytest.fixture
+    def here(self, nested, monkeypatch):
+        """The process runs inside a repository holding a fresh lock and no ignore rules."""
+        parent = nested["parent"]
+        monkeypatch.chdir(parent)
+        return parent
+
+    @pytest.mark.parametrize("call", ["git", "git_raw"])
+    def test_nothing_is_run_or_written(self, here, call):
+        from modules.nsot import repo
+        before = {p: p.stat().st_mtime_ns for p in here.rglob("*")}
+        rc, out, err = getattr(repo, call)("", "rev-parse", "HEAD")
+        assert (rc, out, err) == (128, "", "no repository was named, so git was not run")
+        assert {p: p.stat().st_mtime_ns for p in here.rglob("*")} == before
+
+    @pytest.mark.parametrize("text,empty", [(True, ""), (False, b"")])
+    def test_the_one_subprocess_refuses_it_too(self, here, text, empty):
+        from modules.nsot import repo
+        got = repo.run_git("", "rev-parse", "HEAD", text=text)
+        assert got.returncode == 128 and got.stdout == empty
+        said = got.stderr if text else got.stderr.decode()
+        assert said == "no repository was named, so git was not run"

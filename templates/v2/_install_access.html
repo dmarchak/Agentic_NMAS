@@ -15,7 +15,7 @@
 {%- endmacro -%}
 {#- At rest it reads again when a response announces `posture` (P7-05); a result (recorded or
     refused) stays until the page is read again, as the Record stores card does. -#}
-{%- set live = not done and not refused -%}
+{%- set live = not done and not refused and not own -%}
 <div id="install-access" class="set-cards"
   {%- if live %} hx-disinherit="*" hx-get="{{ url_for('settings_v2.install_access') }}" hx-trigger="nmas:posture from:body" hx-swap="outerHTML"{% endif %}>
   {%- if refused %}
@@ -80,7 +80,17 @@
       <div><dt>Host names</dt><dd>{% if acc.requests.hosts %}<span class="mono">{{ acc.requests.hosts | join(', ') }}</span> <span class="set-origin">a request addressed to any other name is refused</span>{% else %}{{ badge('any', 'warn') }} <span class="set-origin">not checked: a request may name any host, so nothing stops DNS rebinding</span>{% endif %} <span class="set-origin">{{ acc.request_origins.allowed_host_names.words }}</span>{{ setting_desc('allowed_host_names') }}</dd></div>
       <div><dt>Changes from other pages</dt><dd>{{ badge('refused', 'ok') if acc.requests.same_origin else badge('NOT refused', 'warn') }} <span class="set-origin">{{ 'a change must come from Mercury’s own pages' if acc.requests.same_origin else 'a change sent from another site is not refused for where it came from' }}; {{ acc.request_origins.require_same_origin_writes.words }}</span>{{ setting_desc('require_same_origin_writes') }}</dd></div>
     </dl>
-    <p class="muted small">Read-only, as the gates are: the operator changes them in the installation's settings file on the host.</p>
+    {%- if own and own.refused %}
+    <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not turned on:</strong> {{ own.refused | people }}. Nothing was changed.</div></div>
+    {%- elif own %}
+    <div class="notice notice-{{ 'muted' if own.done.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<div><strong>On:</strong> a change that does not come from {{ brand.short }}'s own pages is refused. Yours did, and this page still works.{% if not own.done.recorded %} Its record could not be written: {{ own.done.record_error }}.{% endif %}</div></div>
+    {%- endif %}
+    {%- if not acc.requests.same_origin and acc.readable %}
+    <form class="set-inline" method="post" action="{{ url_for('settings_v2.install_own_pages') }}" hx-post="{{ url_for('settings_v2.install_own_pages') }}" hx-target="#install-access" hx-swap="outerHTML">
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this" title="Turned on only if this press itself would pass it"{{ gate('configure') }}><span class="op-idle">Refuse changes from other pages</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'own-pages', op='refusing changes from other pages') }}</span>
+    </form>
+    {%- endif %}
+    <p class="muted small">A page can turn this check on and never off, as no session lowers the check it came through: the host names, and turning it off, are the operator's, in the installation's settings file on the host.</p>
     {%- set dq = acc.request_origins.items() | selectattr('1.state', 'equalto', 'defaulted') | map(attribute='0') | list %}
     {{ record(dq, 'the request checks') }}
   </section>

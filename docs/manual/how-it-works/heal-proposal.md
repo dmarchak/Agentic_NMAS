@@ -110,8 +110,10 @@ asked for. Its proposal names the lines (masked) and offers two answers, each yo
 - **Remove it (back to intent)**: the proposal's approval, as above: the measured removal, by
   its hash, with your reason. A removal not yet measured on the device's platform is not a
   proposal: the row says self-healing cannot fix it yet and names the probe.
-- **Keep it: add it to intent**: opens the device's intent editor (its Intent tab), where you
-  add the lines and commit as you; nothing is sent to the device. Once intent holds them they
+- **Keep it: add it to intent**: opens [Keep device](keep-device), which makes the device's
+  intent what it runs, these lines and any other it differs by, committed as you; you type none
+  of them, and nothing is sent to the device. Where the device has changed since its saved
+  config, its card asks you to save that first. Once intent holds them they
   are no longer a departure: decline the proposal with your reason, and an approval after it is
   refused at its plan step.
 

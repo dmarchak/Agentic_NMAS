@@ -3601,6 +3601,18 @@ def devices_table():
     return _strict(render_template("v2/_devices.html", **ctx))
 
 
+@bp.route("/devices/reported", methods=["GET"])
+def devices_reported():
+    """The switches this network's controllers report that are not devices here (C1989): the
+    Devices list's own part, loaded after it so the list never waits on it."""
+    from modules import device_list
+    from modules.nsot import listref
+
+    ref = listref.active()
+    return _strict(render_template("v2/_devices_reported.html", list_name=ref.name,
+                                   r=device_list.reported(ref.name)))
+
+
 # ---------------------------------------------------------------------------
 # Devices › Save (C593, boards A and C, approved 2026-10-04): the ticked devices, or every
 # device of the network, saved to startup and recorded as golden together

@@ -199,6 +199,10 @@ def _dialect(slug: str) -> str:
 
 # ── NetBox reads ───────────────────────────────────────────────────────────────────────────
 
+#: How `_planned` starts its words when NetBox holds no such device.
+ABSENT = "NetBox holds no device named"
+
+
 def _planned(session, base, hostname: str) -> tuple:
     """``(record, why)``: NetBox's Planned record named *hostname* (its list brief), or None and
     why not (none, more than one, another status, unreadable)."""
@@ -210,8 +214,8 @@ def _planned(session, base, hostname: str) -> tuple:
     except Exception as exc:                          # noqa: BLE001 - said, never raised
         return None, f"NetBox could not be asked for {hostname}: {type(exc).__name__}: {exc}"
     if not hits:
-        return None, (f"NetBox holds no device named {hostname}: plan it there (a Planned "
-                      "record with its console port cabled to a console server's port)")
+        return None, (f"{ABSENT} {hostname}: plan it first, then cable its record's "
+                      "console port to a console server's port in NetBox")
     if len(hits) > 1:
         return None, (f"NetBox holds {len(hits)} devices named {hostname} (ids "
                       + ", ".join(str(d.get("id")) for d in hits) + ")")
@@ -232,7 +236,8 @@ def eligibility(list_name: str, hostname: str, *, session=None, base: str = "") 
     """Whether Add device offers **Out-of-band (console)** for *hostname*, and why not, with
     what fixes it: ``{"state": "ok" | "no_name" | "no_record" | "no_path" | "no_port" |
     "unreadable", "why", "fix": {"href", "words", "where"}, "netbox_id", "port_id"}``. *where*
-    is ``netbox`` (an absolute NetBox link) or ``console_servers`` (Settings › Installation ›
+    is ``netbox`` (an absolute NetBox link), ``plan_device`` (Mercury's NetBox page, where Plan
+    a device makes the record, C2527) or ``console_servers`` (Settings › Installation ›
     Console servers, the route draws its link). Reads NetBox and Mercury's store; writes
     nothing."""
     from modules.nsot import console_path, console_servers
@@ -248,6 +253,9 @@ def eligibility(list_name: str, hostname: str, *, session=None, base: str = "") 
     dev, why = _planned(session, base, hostname)
     if dev is None:
         state = "unreadable" if why.startswith("NetBox could not") else "no_record"
+        if why.startswith(ABSENT):
+            return dict(out, state=state, why=why, fix={
+                "href": "", "words": f"Plan {hostname} in NetBox", "where": "plan_device"})
         return dict(out, state=state, why=why,
                     fix={"href": _ui(base, "dcim/devices/"), "words": "Open NetBox's devices",
                          "where": "netbox"})
@@ -284,11 +292,12 @@ def eligibility(list_name: str, hostname: str, *, session=None, base: str = "") 
 def _planned_address(session, base, dev: dict) -> dict:
     """NetBox IPAM's address for the Planned record: its primary IPv4 address when set, else
     the one address assigned to it. ``{"address", "mask", "prefix_len", "family", "on",
-    "from", "why"}``; *why* when none can be chosen (none, several and no primary)."""
+    "from", "why", "none"}``; *why* when none can be chosen (several and no primary, or none
+    at all: ``none``, which the review offers to plan)."""
     from modules.netbox_client import _nb_get
 
     out = {"address": "", "mask": "", "prefix_len": None, "family": None, "on": "",
-           "from": "", "why": ""}
+           "from": "", "why": "", "none": False}
     try:
         rows = _nb_get(session, base, "ipam/ip-addresses", device_id=dev.get("id"))
     except Exception as exc:                          # noqa: BLE001 - said, never raised
@@ -304,7 +313,8 @@ def _planned_address(session, base, dev: dict) -> dict:
         out["why"] = (f"NetBox assigns {len(chosen)} addresses to {dev.get('name')} and marks no "
                       "primary IPv4 one" if chosen else
                       f"NetBox assigns no address to {dev.get('name')}: plan its management "
-                      "address in NetBox IPAM, on its management interface")
+                      "address below")
+        out["none"] = not chosen
         return out
     row = chosen[0]
     try:
@@ -324,16 +334,14 @@ def _planned_address(session, base, dev: dict) -> dict:
     return out
 
 
-def _uplink(session, base, dev: dict, relay_device: str) -> tuple:
-    """``(interface, from, why)``: the device's interface NetBox cables to *relay_device*."""
+def _cabled(session, base, dev: dict) -> list:
+    """``[(interface, cable id, peer device, peer interface)]``: each of the device's interfaces
+    NetBox cables to another device's interface. Raises when its interfaces cannot be read; a
+    cable that cannot is left out."""
     from modules.netbox_client import _nb_get, _nb_read_by_id
 
-    try:
-        ifaces = _nb_get(session, base, "dcim/interfaces", device_id=dev.get("id"))
-    except Exception as exc:                          # noqa: BLE001 - said, never raised
-        return "", "", f"NetBox's interfaces for {dev.get('name')} could not be read: {exc}"
     hits = []
-    for iface in ifaces:
+    for iface in _nb_get(session, base, "dcim/interfaces", device_id=dev.get("id")):
         cable = iface.get("cable")
         cable_id = cable.get("id") if isinstance(cable, dict) else cable
         if not isinstance(cable_id, int):
@@ -344,9 +352,20 @@ def _uplink(session, base, dev: dict, relay_device: str) -> tuple:
         for end in (body or {}).get("a_terminations", []) + (body or {}).get("b_terminations",
                                                                             []):
             obj = end.get("object") or {}
-            peer = (obj.get("device") or {}).get("name")
-            if peer and peer == relay_device and end.get("object_type") == "dcim.interface":
-                hits.append((iface.get("name"), cable_id, obj.get("name")))
+            peer = obj.get("device") or {}
+            if peer.get("name") and peer.get("id") != dev.get("id") \
+                    and end.get("object_type") == "dcim.interface":
+                hits.append((iface.get("name"), cable_id, peer["name"], obj.get("name")))
+    return hits
+
+
+def _uplink(session, base, dev: dict, relay_device: str) -> tuple:
+    """``(interface, from, why)``: the device's interface NetBox cables to *relay_device*."""
+    try:
+        hits = [(name, cable_id, far) for name, cable_id, peer, far
+                in _cabled(session, base, dev) if peer == relay_device]
+    except Exception as exc:                          # noqa: BLE001 - said, never raised
+        return "", "", f"NetBox's interfaces for {dev.get('name')} could not be read: {exc}"
     if len(hits) == 1:
         name, cable_id, far = hits[0]
         return name, f"NetBox: cable {cable_id} to {relay_device} {far}", ""
@@ -359,6 +378,65 @@ def _uplink(session, base, dev: dict, relay_device: str) -> tuple:
                     "relay on")
 
 
+#: A link prefix with more hosts than this free in intent is never asked about address by
+#: address: more than one is free, so none is chosen.
+FREE_ASKED = 6
+
+
+def plan_offer(session, base, dev: dict, role: str, facts: dict) -> dict:
+    """The management address the review offers to plan in NetBox for a Planned record that has
+    none (C1634): the one host left free on the link prefix of the interface its record is
+    cabled to, from committed intent and NetBox, and the interface it goes on (a switch's
+    Vlan1, a router's cabled port). ``{"address", "interface", "from", "why"}``: *address* ""
+    with *why* when no one address follows, and a person types it. A read; never raises."""
+    from modules.netbox_ops import address_holders
+
+    name = dev.get("name")
+    out = {"address": "", "interface": "Vlan1" if role == "switch" else "", "from": "",
+           "why": ""}
+    try:
+        cabled = _cabled(session, base, dev)
+    except Exception as exc:                          # noqa: BLE001 - said, never raised
+        out["why"] = f"NetBox's interfaces for {name} could not be read: {exc}"
+        return out
+    links = []
+    for mine, cable_id, peer, far in cabled:
+        for prefix, entries in ((facts or {}).get("IPv4") or {}).items():
+            if any(e.get("device") == peer and e.get("iface") == far for e in entries):
+                links.append((prefix, entries, mine, f"cable {cable_id} to {peer} {far}"))
+    if len(links) != 1:
+        out["why"] = (f"{name}'s cables in NetBox reach {len(links)} prefixes in committed "
+                      f"intent ({', '.join(sorted(link[0] for link in links))})" if links else
+                      f"NetBox shows no cable from {name} to an interface with an address in "
+                      "committed intent, so its link's prefix is not known")
+        return out
+    prefix, entries, mine, said = links[0]
+    out["interface"] = out["interface"] or mine
+    net = ipaddress.ip_network(prefix, strict=False)
+    used = {str(e.get("address")) for e in entries}
+    left = []
+    for host in net.hosts():
+        if str(host) not in used:
+            left.append(str(host))
+        if len(left) > FREE_ASKED:
+            break
+    if len(left) <= FREE_ASKED:
+        try:
+            left = [h for h in left if not any(o["held"] for o in
+                                               address_holders(session, base, h))]
+        except Exception as exc:                      # noqa: BLE001 - said, never raised
+            out["why"] = f"NetBox could not be asked which addresses on {net} are free: {exc}"
+            return out
+    if len(left) != 1:
+        out["why"] = (f"{'more than one address is' if left else 'no address is'} free on "
+                      f"{net}, the prefix of {said}")
+        return out
+    out.update(address=f"{left[0]}/{net.prefixlen}",
+               **{"from": f"the one address free on {net}, the prefix of {said} in committed "
+                          "intent"})
+    return out
+
+
 _VLAN_IFACE = re.compile(r"^[Vv]lan(\d{1,4})$")
 
 
@@ -367,14 +445,15 @@ def derive(list_name: str, hostname: str, role: str, asked: dict = None, *, sess
     """Every field the run needs, derived; asked only when it cannot be (*asked*: the asked
     fields the review's form sent). ``{"netbox_id", "device", "address", "mask", "prefix_len",
     "vlan", "interface", "uplink", "gateway", "relay", "server", "filename", "from": {field:
-    words}, "asked": [fields to ask], "why": {field: why}, "refused_by": {key: why}}``.
+    words}, "asked": [fields to ask], "why": {field: why}, "refused_by": {key: why}, "offer":
+    `plan_offer`'s or None}``.
     Contacts no device: NetBox, committed intent."""
     from modules.nsot import console_path, ztp_relayed
 
     asked = dict(asked or {})
     out = {"netbox_id": None, "device": hostname, "address": "", "mask": "", "prefix_len": None,
            "vlan": 1, "interface": "", "uplink": "", "gateway": "", "relay": None, "server": "",
-           "filename": "", "from": {}, "asked": [], "why": {}, "refused_by": {}}
+           "filename": "", "from": {}, "asked": [], "why": {}, "refused_by": {}, "offer": None}
 
     def refuse(key, text):
         out["refused_by"].setdefault(key, text)
@@ -391,6 +470,9 @@ def derive(list_name: str, hostname: str, role: str, asked: dict = None, *, sess
     got = _planned_address(session, base, dev)
     if got["why"]:
         refuse("address", got["why"])
+        if got["none"]:
+            out["offer"] = plan_offer(session, base, dev, role, facts if facts is not None
+                                      else ztp_relayed.intent_everywhere())
         return out
     out.update(address=got["address"], mask=got["mask"], prefix_len=got["prefix_len"])
     out["from"]["address"] = got["from"]

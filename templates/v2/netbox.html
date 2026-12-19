@@ -49,6 +49,10 @@
           <input type="hidden" name="operation" value="remove"><input type="hidden" name="list" value="{{ n.name }}">
           <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"{% if not v.configured %} disabled title="NetBox is not configured"{% endif %}><span class="op-idle">Remove from NetBox…</span><span class="op-busy">Starting the dry run…</span></button>{{ how('netbox-import', 'remove-preview', compact=True, op='removing from NetBox') }}</span>
         </form>
+        <form class="inline" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
+          <input type="hidden" name="operation" value="plan_device"><input type="hidden" name="list" value="{{ n.name }}"><input type="hidden" name="device" value="{{ plan }}">
+          <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"{% if not v.configured %} disabled title="NetBox is not configured"{% endif %}><span class="op-idle">{% if plan %}Plan {{ plan }}…{% else %}Plan a device…{% endif %}</span><span class="op-busy">Reading NetBox…</span></button>{{ how('netbox-import', 'plan-device', compact=True, op='planning a device') }}</span>
+        </form>
       </td>
     </tr>
     {%- else %}

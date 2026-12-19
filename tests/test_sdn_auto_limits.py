@@ -59,7 +59,8 @@ def a_pass(monkeypatch, at, d, outcome="verified", refused=""):
 
     monkeypatch.setattr(CL, "respond_to_threat", respond)
     monkeypatch.setattr(LP, "classify", lambda _n, _d, _job, **_kw: {
-        "action": "drop_source", "risk": "low", "params": {},
+        "action": CL.DEFAULT_ACTION[d["rule"]], "params": {},
+        "risk": CL.CATALOGUE[CL.DEFAULT_ACTION[d["rule"]]]["risk"],
         "classification": {} if refused else {"threat_type": "planted"},
         "person": bool(refused), "why": "the check refused it" if refused else "",
         "refused_call": refused, "words": "planted"})
@@ -131,6 +132,44 @@ class TestWhatTurnsItOff:
         why = _left_to_a_person(*a_pass(monkeypatch, T0 + 60, _from("192.0.2.7")))
         assert "what AUTO already did cannot be read (torn)" in why
         assert MD.current(NET, T0 + 61)["mode"] == "auto", "only this one is a person's"
+
+
+class TestWhichFlowItRemoves:
+    """C2021: of the unauthorised flows, AUTO removes only one that diverts traffic."""
+
+    def _flow(self, effect):
+        return {**detection("k1", "unauthorised_flow"), **({"effect": effect} if effect else {})}
+
+    @pytest.mark.parametrize("cls", [c for c in F.EFFECTS if c != "diverts"] + [None])
+    def test_any_other_effect_is_a_person_s(self, networks, cls):  # noqa: F811
+        turned_on()
+        got = MD.decide(NET, "low", T0 + 60, action="remove_flow",
+                        detection=self._flow(cls and {"class": cls, "words": "x"}))
+        assert not got["auto"] and got["autonomous"] is None
+        assert got["words"].endswith(
+            "AUTO removes only an unauthorised flow that diverts traffic, and this one's effect "
+            f"is: {MD.EFFECT_SAID[cls or 'unknown']}")
+
+    def test_one_that_diverts_is_removed(self, networks):  # noqa: F811
+        turned_on()
+        assert MD.decide(NET, "low", T0 + 60, action="remove_flow",
+                         detection=self._flow({"class": "diverts", "words": "x"}))["auto"]
+
+    def test_an_effect_changes_no_other_action(self, networks):  # noqa: F811
+        turned_on()
+        assert MD.decide(NET, "low", T0 + 60, action="drop_source", detection=dict(
+            _from("192.0.2.9"), effect={"class": "forwards"}))["auto"]
+
+    def test_the_loop_sends_nothing_and_says_why(self, networks, monkeypatch):  # noqa: F811
+        """Through the real pass: a flow that only forwards awaits a person, the reason kept."""
+        turned_on()
+        MD.turn_on(NET, actor=PERSON, actor_verified="access", reason="lab 8 run",
+                   until=T0 + 20 * 3600, allowed_risk="medium", now=T0)
+        out, sent = a_pass(monkeypatch, T0 + 60, self._flow({"class": "forwards", "words": "x"}))
+        assert sent == [] and out["applied"] == []
+        (row,) = LP.awaiting(NET)["rows"]
+        assert row["action"] == "remove_flow"
+        assert "this one's effect is: it forwards as the controller would" in row["why"]
 
 
 class TestWhereItIsSaid:

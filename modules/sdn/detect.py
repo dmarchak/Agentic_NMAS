@@ -9,7 +9,13 @@ alert in Mercury's alert stream with an evidence pack, so Explain works on it un
   address reached on that switch within the window (`sdn_scan_ports`, 20, in
   `sdn_scan_window_seconds`, 60). A flow is a sighting whether or not it counted a packet: a
   reactive application installs a flow on a SYN's packet-in, and that packet is sent by the
-  controller, never counted by the flow. Sightings are kept between collections and dropped
+  controller, never counted by the flow. A server's answers are no sighting (`_answers`): a
+  flow to a client's own port (32768 or over) while that client asks the server on a lower one;
+  a scan of such ports alone, sent by a host its target is asking, is what that leaves out.
+  **A sweep** (C4588) is the same rule on hosts: as many hosts as the threshold's ports tried on
+  one TCP port by one source within the window, each with fewer packets than a session
+  (`_sweep`). UDP is not judged so: a resolver asks many servers with one packet each.
+  Sightings are kept between collections and dropped
   past the window, so a scan spread over several collections is counted whole, and a scan
   that stopped resolves when its sightings age out. **Confidence high.** Where the flows are
   not L4 (L3, L2, none, or not read), no scan is judged; the ports' rates are **High packet
@@ -508,11 +514,88 @@ def _tripwire_scans(collected: dict, ctl: dict, sw: dict, conn: str, dh: str) ->
     return out
 
 
+#: The least port a client's side of a session uses on the systems a host runs (Linux 32768,
+#: Windows and macOS 49152): a destination port at or over it, sent by a host that is itself
+#: being asked on a lower one, is an answer.
+CLIENT_PORTS_FROM = 32768
+
+
+def _asked(flows: list) -> set:
+    """``{(who asks, who is asked)}`` over one switch's *flows*: a flow to a port under
+    `CLIENT_PORTS_FROM`."""
+    out = set()
+    for f in flows:
+        match = f.get("match") or {}
+        number = (_dst_port(match) or "").partition("/")[2]
+        src, dst = _address(match, "src"), _address(match, "dst")
+        if src and dst and number.isdigit() and int(number) < CLIENT_PORTS_FROM:
+            out.add((src, dst))
+    return out
+
+
+def _answers(port: str, src: str, dst, asked: set) -> bool:
+    """Whether *src*'s flow to *dst*'s *port* carries a session's answers: the port a client's,
+    and *dst* asking *src* on a server's port at the same time (C2169, BS6)."""
+    number = port.partition("/")[2]
+    return bool(dst) and number.isdigit() and int(number) >= CLIENT_PORTS_FROM \
+        and (dst, src) in asked
+
+
+def _probed(entry: dict, port: str, f: dict, dst, at) -> None:
+    """Flow *f* of *entry*'s source to *dst*'s TCP *port*, kept as a probe of that host, or no
+    longer one once it carries a session's packets (C4588; `benign.SESSION_PACKETS`)."""
+    from modules.sdn.benign import SESSION_PACKETS
+
+    if not dst or not port.startswith("tcp/"):
+        return
+    hosts = entry.setdefault("hosts", {}).setdefault(port, {})
+    if int(f.get("packet_count") or 0) < SESSION_PACKETS:
+        hosts[dst] = {"at": at, "id": f.get("id")}
+    else:
+        hosts.pop(dst, None)
+
+
+def _sweep(entry: dict, collected: dict, held: tuple, need: int, window: int):
+    """The detection of *entry*'s source probing at least *need* hosts on one TCP port within
+    the window (C4588), or None. A monitoring server looks the same, so its confidence is
+    lower and AUTO leaves it to a person (`modes._judged`)."""
+    from modules.sdn.benign import SESSION_PACKETS
+
+    swept = {port: hosts for port, hosts in (entry.get("hosts") or {}).items()
+             if len(hosts) >= need}
+    if not swept:
+        return None
+    ctl, sw = held
+    most = max(len(hosts) for hosts in swept.values())
+    ports = sorted(swept, key=_port_order)
+    now_ids = {f.get("id") for f in sw.get("flows") or []}
+    found = [dict(v, port=port, dst=dst) for port in ports
+             for dst, v in sorted(swept[port].items())]
+    return _detection(
+        "scan", collected, ctl, sw, subject=("source", entry["source"]),
+        scope=flows_scope(entry["connection"], entry["dpid_hex"]),
+        source=entry["source"], targets=sorted({v["dst"] for v in found}),
+        words=(f"{entry['source']} tried {', '.join(ports)} on {most} hosts on switch "
+               f"{entry['dpid_hex']} ({entry['connection']}) in the last {window} s, each with "
+               f"under {SESSION_PACKETS} packets, at or above the threshold of {need} "
+               "(sdn_scan_ports): a sweep of hosts"),
+        measurement={"what": "hosts probed on one port by one source", "value": most,
+                     "unit": "hosts", "window_s": window, "ports": ports,
+                     "in_this_collection": sum(v["id"] in now_ids for v in found)},
+        threshold={"what": "the scan's hosts in its window, the same figure as its ports",
+                   "value": need, "unit": "hosts", "window_s": window,
+                   "setting": "sdn_scan_ports", "window_setting": "sdn_scan_window_seconds"},
+        confidence="lower",
+        confidence_why=("each host probed is a flow of its own, carrying too few packets for a "
+                        "session; a monitoring server that checks many hosts looks the same"),
+        evidence=sorted({v["id"] for v in found if v["id"]}), basis="hosts", sightings=found)
+
+
 def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) -> dict:
     """The scan rule over one collection: ``{"detections", "judged", "seen", "notes"}``.
     *values* the thresholds (`thresholds`' ``values``); *seen* the sightings kept from earlier
     collections (``{key: {"connection", "dpid_hex", "source", "ports": {port: {"at", "id",
-    "dst"}}}}``), answered updated and pruned to the window; *topo* the controllers' stored
+    "dst"}}, "hosts": {port: {dst: {"at", "id"}}}}}``), answered updated and pruned to the window; *topo* the controllers' stored
     topology (`topology.stored`), where a fallback's port names its source when its flows name
     none (`port_source`); None names none from it."""
     from modules.sdn.flow_intent import is_tripwire
@@ -531,7 +614,7 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
         if cov and cov.get("scan_by_ports"):
             judged.add(flows_scope(conn, dh))
             by_ports[(conn, dh)] = (ctl, sw)
-            unsourced = 0
+            unsourced, asked, answering = 0, _asked(sw.get("flows") or []), collections.Counter()
             for f in sw.get("flows") or []:
                 if is_tripwire(f.get("cookie")):
                     continue                # Mercury's own probe, judged apart below
@@ -543,10 +626,19 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
                 if src is None:
                     unsourced += 1
                     continue
+                # A server answers each client session on a port of its own, so a busy one
+                # reaches as many ports as a scan (C2169): its answers are not counted.
+                if _answers(port, src, _address(match, "dst"), asked):
+                    answering[src] += 1
+                    continue
                 entry = seen.setdefault(f"{conn}|{dh}|{src}", {
                     "connection": conn, "dpid_hex": dh, "source": src, "ports": {}})
                 entry["ports"][port] = {"at": at, "id": f.get("id"),
                                         "dst": _address(match, "dst")}
+                _probed(entry, port, f, _address(match, "dst"), at)
+            notes += [f"{src}'s {n} flows on {dh} ({conn}) to its clients' own ports are "
+                      "answers, not a scan's, and were not counted"
+                      for src, n in answering.items() if n >= need]
             if unsourced:
                 notes.append(f"{unsourced} L4 flow(s) on {dh} ({conn}) name no single source "
                              "address and were not counted")
@@ -604,8 +696,16 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
         if not entry["ports"]:
             del seen[key]
             continue
+        hosts = {port: {d: v for d, v in of.items() if at is not None and at - v["at"] <= window}
+                 for port, of in (entry.get("hosts") or {}).items()}
+        entry["hosts"] = {port: of for port, of in hosts.items() if of}
         held = by_ports.get((entry["connection"], entry["dpid_hex"]))
-        if held is None or len(entry["ports"]) < need:
+        if held is None:
+            continue
+        if len(entry["ports"]) < need:
+            swept = _sweep(entry, collected, held, need, window)
+            if swept:
+                detections.append(swept)
             continue
         ctl, sw = held
         ports = entry["ports"]

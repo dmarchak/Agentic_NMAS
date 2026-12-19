@@ -285,6 +285,41 @@ def _switch_dpid(values: dict, rec) -> str:
     return values.get("openflow.datapath_id") or (rec or {}).get("dpid_hex") or ""
 
 
+def not_adopted(network: str) -> dict:
+    """The switches *network*'s controllers list that no device here carries the datapath id of
+    (C1989), for Devices: ``{"at", "error", "rows": [{"dpid", "name", "controller", "ports",
+    "up"}]}``, *name* what the switch reports for itself ("" when it reports none) and *up* its
+    ports with link, None where the reader holds no port read. Stored reads only, and only the
+    SDN reader's where no controller lists a switch: a network with no controller costs one read.
+    *error* is why a device's own datapath id could not be read, so every switch is listed."""
+    from modules.nsot import export as X
+    from modules.sdn import openflow_values as V
+
+    listed = _listed(network)
+    out = {"at": listed["at"], "error": "", "rows": []}
+    if not listed["dpids"]:
+        return out
+    got = X.read(network)
+    if not got["ok"] and not got.get("absent"):
+        out["error"] = got["error"]
+    records, failed = _records_by_switch(network)
+    out["error"] = out["error"] or failed
+    here = set()              # a device's, never a record's alone: a retired one's outlives it
+    for dev in (_marked(got["export"]) if got["ok"] else []):
+        values = V.from_export(got["export"], dev["name"]).get("values") or {}
+        here.add(_dpid_int(_switch_dpid(values, records.get(dev["name"]))))
+    for dpid, controller in sorted(listed["dpids"].items()):
+        if dpid in here:
+            continue
+        switch = listed["ports"].get(dpid) or {}
+        ports = port_health(switch, [])
+        out["rows"].append({
+            "dpid": f"{dpid:016x}", "name": str(switch.get("name") or ""),
+            "controller": controller, "ports": ports.get("total"),
+            "up": len(ports["up"]) if ports["state"] == "read" else None})
+    return out
+
+
 def missing(network: str, planned=()) -> dict:
     """The switches NetBox marks for OpenFlow that should be at a controller and are not, for
     Needs attention (C2766): ``{"rows": [{"name", "dpid", "controller", "since",

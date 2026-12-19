@@ -13,24 +13,44 @@
     whose confirm frees that record's addresses as Retire does, then offers the import's
     preview again. Set status (C4422), from the device page's NetBox tab: its own preview job
     (`status`) and the same confirm, writing one record's status. Set management (C2617), beside
-    it, is the same job and confirm for the record's observe-only mark (`management`). -#}
+    it, is the same job and confirm for the record's observe-only mark (`management`). Plan an
+    address (C1634), from the out-of-band review, is the same again for a Planned record's
+    management address (`address`), and Plan a device (C2527) for the record itself: its form is
+    drawn from what NetBox holds (`plan_device`, state choosing), then previewed (`device`). -#}
 {%- set op = job.operation or '' %}
 {%- set label = 'every network' if op == 'import_all' else (job.list or '') %}
 {%- set live = job.state in ('previewing', 'importing') %}
 <section class="card" id="netbox-job" aria-labelledby="h-netbox-job"
   {%- if live %} hx-get="{{ url_for('netbox_v2.job', job_id=job.id) }}" hx-trigger="nmas:netbox from:body" hx-swap="outerHTML"{% endif %}>
-  <div class="card-head"><h2 id="h-netbox-job">{% if op == 'status' %}Set {{ job.device or 'a device' }}'s NetBox status{% elif op == 'management' %}Set what {{ brand.short }} may do with {{ job.device or 'a device' }}{% elif op == 'free' %}Free {{ job.address or 'an address' }} in NetBox{% if job.holder_name %} from {{ job.holder_name }}{% endif %}{% else %}{{ {'remove': 'Remove from NetBox', 'forget': 'Stop tracking in NetBox'}.get(op, 'Import into NetBox') }}{% if label %}: {{ label }}{% endif %}{% endif %}</h2>
+  <div class="card-head"><h2 id="h-netbox-job">{% if op == 'status' %}Set {{ job.device or 'a device' }}'s NetBox status{% elif op == 'management' %}Set what {{ brand.short }} may do with {{ job.device or 'a device' }}{% elif op in ('plan_device', 'device') %}Plan {{ job.device or 'a device' }} in NetBox{% elif op == 'address' %}Plan {{ job.device or 'a device' }}'s address in NetBox{% elif op == 'free' %}Free {{ job.address or 'an address' }} in NetBox{% if job.holder_name %} from {{ job.holder_name }}{% endif %}{% else %}{{ {'remove': 'Remove from NetBox', 'forget': 'Stop tracking in NetBox'}.get(op, 'Import into NetBox') }}{% if label %}: {{ label }}{% endif %}{% endif %}</h2>
     <a class="btn btn-small" href="{{ url_for('netbox_v2.page') }}">Close</a></div>
   {%- if refused %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not done:</strong> {{ refused }}. {{ "Nothing was forgotten, and nothing was sent to NetBox." if op == 'forget' else "Nothing was written to NetBox." }}</div></div>
   {%- endif %}
   {%- if job.state == 'previewing' %}
   {{ run_stepper(run) }}
-  <p class="muted">{% if op == 'forget' %}A read of Mercury's own record of what it created for this network; NetBox is not asked.{% elif op == 'free' %}A read of the retired record and its addresses in NetBox, writing nothing.{% elif op in ('status', 'management') %}A read of {{ job.device }}'s record in NetBox, writing nothing.{% else %}A dry run of the real {{ 'removal' if op == 'remove' else 'import' }} against the real NetBox, writing nothing.{% endif %} This card fills in when it is ready.</p>
+  <p class="muted">{% if op == 'forget' %}A read of Mercury's own record of what it created for this network; NetBox is not asked.{% elif op == 'free' %}A read of the retired record and its addresses in NetBox, writing nothing.{% elif op == 'plan_device' %}A read of the sites, roles, types and platforms NetBox holds.{% elif op == 'device' %}A read of what {{ job.device }}'s record needs in NetBox, writing nothing.{% elif op in ('status', 'management', 'address') %}A read of {{ job.device }}'s record in NetBox, writing nothing.{% else %}A dry run of the real {{ 'removal' if op == 'remove' else 'import' }} against the real NetBox, writing nothing.{% endif %} This card fills in when it is ready.</p>
   {%- elif job.state == 'refused' %}
   <p class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<span>{{ job.error or 'Not previewed' }}.</span></p>
   {%- elif job.state == 'unknown' %}
   <p class="notice notice-warn" role="status">{{ icon('warn', 16) }}<span>This job is not known here{% if job.error %} ({{ job.error }}){% endif %}: preview again.</span></p>
+  {%- elif job.state == 'choosing' %}
+  {%- set ch = job.choices or {} %}
+  <form class="op-form" id="nb-plan-device" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
+    <input type="hidden" name="operation" value="device"><input type="hidden" name="list" value="{{ job.list }}">
+    <label class="sc-f">Name<input type="text" name="device" value="{{ job.device or '' }}" autocomplete="off" required></label>
+    <label class="sc-f">Site<select name="site" required>{% for s in ch.sites %}<option value="{{ s }}">{{ s }}</option>{% endfor %}{% if ch.new.site %}<option value="{{ ch.new.site }}">{{ ch.new.site }} (a new site, as the import makes)</option>{% endif %}</select></label>
+    <label class="sc-f">Role<select name="role" required>{% for r in ch.roles %}<option value="{{ r.name }}">{{ r.name }}{% if not r.kind %} (no kind set){% elif r.kind | lower != r.name | lower %} ({{ r.kind }}){% endif %}</option>{% endfor %}{% for r in ch.new.roles %}<option value="{{ r }}">{{ r }} (a new role)</option>{% endfor %}</select></label>
+    <label class="sc-f">Manufacturer<input type="text" name="manufacturer" list="nb-manufacturers" autocomplete="off" required></label>
+    <datalist id="nb-manufacturers">{% for m in ch.manufacturers %}<option value="{{ m }}"></option>{% endfor %}</datalist>
+    <label class="sc-f">Model<input type="text" name="model" list="nb-models" autocomplete="off" required></label>
+    <datalist id="nb-models">{% for m in ch.models %}<option value="{{ m }}"></option>{% endfor %}</datalist>
+    <label class="sc-f">Platform<select name="platform"><option value="">Not known yet</option>{% for p in ch.platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></label>
+    <label class="sc-f">Management address, with its prefix length (optional)<input type="text" name="address" value="" autocomplete="off" placeholder="192.0.2.14/24"></label>
+    <label class="sc-f">On its interface<input type="text" name="interface" value="" autocomplete="off" placeholder="Management1"></label>
+    <div class="op-ft"><p class="op-note">A manufacturer or model NetBox does not hold is made with the record. Draws what will be written first, and writes nothing yet.</p>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Preview this device…</span><span class="op-busy">Reading NetBox…</span></button>{{ how('netbox-import', 'plan-device', compact=True, op='planning a device') }}</span></div>
+  </form>
   {%- elif job.state == 'previewed' %}
   {%- set pv = job.preview %}
   {#- A target that cannot be selected is never confirmed (C932; B9: a removal whose cascade was
@@ -64,6 +84,10 @@
       <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Set status</span><span class="op-busy">Setting…</span></button>{{ how('netbox-import', 'set-status', op='setting a status') }}</span>
       {%- elif op == 'management' %}
       <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Set management</span><span class="op-busy">Setting…</span></button>{{ how('netbox-import', 'set-management', op='setting management') }}</span>
+      {%- elif op == 'address' %}
+      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Plan this address</span><span class="op-busy">Writing…</span></button>{{ how('netbox-import', 'plan-address', op='planning an address') }}</span>
+      {%- elif op == 'device' %}
+      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Plan {{ job.device }}</span><span class="op-busy">Writing…</span></button>{{ how('netbox-import', 'plan-device', op='planning a device') }}</span>
       {%- elif op == 'free' %}
       <span class="op-act"><button type="submit" class="btn btn-danger btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Free {{ job.address }}</span><span class="op-busy">Freeing…</span></button>{{ how('netbox-import', 'free-address', op='freeing an address') }}</span>
       {%- else %}
@@ -90,6 +114,16 @@
   {%- set results = [job.removal] if job.removal else ([job.freed] if job.freed else ([job.set_result] if job.set_result else (job.results or {}).values() | list)) %}
   {%- if job.outcome == 'failed' and not results %}<p class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<span>The import failed before it recorded a result: the app's log names why.</span></p>{% endif %}
   {%- for r in results if r %}{{ result_parts(r) }}{% endfor %}
+  {%- set planned = job.fields or {} %}
+  {%- if op == 'device' and job.state == 'failed' and ((job.status_record or {}).record or {}).id and planned.address %}
+  <form class="set-foot" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
+    <input type="hidden" name="operation" value="address"><input type="hidden" name="list" value="{{ job.list }}"><input type="hidden" name="device" value="{{ job.device }}"><input type="hidden" name="address" value="{{ planned.address }}"><input type="hidden" name="interface" value="{{ planned.interface }}">
+    <span class="op-act"><button type="submit" class="btn btn-small" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Plan its address…</span><span class="op-busy">Reading NetBox…</span></button>{{ how('netbox-import', 'plan-address', compact=True, op='planning an address') }}</span>
+  </form>
+  {%- endif %}
+  {%- if op == 'device' and job.state == 'imported' %}
+  <p class="set-foot"><a class="btn btn-small" href="{{ url_for('onboard_v2.new', list=job.list, hostname=job.device) }}">Add {{ job.device }}…</a> <span class="muted small">Onboards it, when {{ brand.short }} can sign in to its platform.</span></p>
+  {%- endif %}
   {%- if op == 'free' and job.device %}
   <form class="set-form" method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
     <input type="hidden" name="operation" value="import"><input type="hidden" name="list" value="{{ job.list }}"><input type="hidden" name="device" value="{{ job.device }}">

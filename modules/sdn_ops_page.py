@@ -577,23 +577,28 @@ def responses_view(network: str, run: str = "", q: str = "", sev: str = "",
 
 def auto_rules_view(network: str) -> dict:
     """SDN › Responses' rules AUTO may answer (C2013), beside what a dry run measured of each
-    (C2012): ``{"state", "error", "rows", "approved", "max_days"}``, one row per rule."""
+    (C2012) and its record of the last 90 days (C2015): ``{"state", "error", "rows",
+    "approved", "max_days"}``, one row per rule."""
     from modules.sdn import closed_loop as CL
     from modules.sdn import declared as D
     from modules.sdn import modes
 
     got, seen = D.approvals(network), modes.agreement(network)
+    records = modes.rule_records(network)
     held = {r["rules"][0]: r for r in got["rows"]}
     rows = []
     for rule in CL.RULES:
         r, n = held.get(rule), seen["rules"].get(rule)
         done = n["same"] + n["other"] + n["dismissed"] if n else 0
         rows.append({"rule": rule, "label": RULE_LABELS[rule], "approval": r and {
-            k: r.get(k) for k in ("id", "risk", "owner", "reason", "by", "at", "until")},
+            k: r.get(k) for k in ("id", "risk", "owner", "reason", "by", "at", "until",
+                                  "record")},
+            "record": "" if records["state"] == "unreadable"
+            else modes.record_words(records["rules"].get(rule)),
             "judged": done and {"same": n["same"], "of": done,
                                 "other": n["other"], "dismissed": n["dismissed"]},
             "waiting": n["waiting"] if n else 0})
-    bad = next((x for x in (got, seen) if x["state"] == "unreadable"), None)
+    bad = next((x for x in (got, seen, records) if x["state"] == "unreadable"), None)
     return {"state": "unreadable" if bad else "ok", "error": bad["error"] if bad else "",
             "rows": rows, "approved": len(held), "max_days": D.MAX_DAYS}
 

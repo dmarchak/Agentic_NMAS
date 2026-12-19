@@ -69,6 +69,7 @@ def review_view(pv: dict) -> dict:
                     "vlan": d.get("vlan"), "interface": d.get("interface", ""),
                     "uplink": d.get("uplink", ""), "gateway": d.get("gateway", ""),
                     "server": d.get("server", ""), "filename": d.get("filename", ""),
+                    "offer": _pick(d.get("offer"), ("address", "interface", "from", "why")),
                     "from": {k: said.get(k, "") for k in ("address", "vlan", "interface",
                                                           "uplink", "gateway")}},
         "gate": pv.get("gate", ""), "creates": list(pv.get("creates") or []),
@@ -112,6 +113,8 @@ def source_ctx(list_name: str, hostname: str, chosen: str) -> dict:
     fix = _pick(el.get("fix") or {}, ("href", "words", "where"))
     if fix.get("where") == "console_servers":
         fix["href"] = url_for("settings_v2.installation", tab="console")
+    if fix.get("where") == "plan_device":
+        fix["href"] = url_for("netbox_v2.page", plan=hostname)
     return {"oob": {"state": el.get("state", ""), "why": el.get("why", ""), "fix": fix},
             "chosen": chosen or "static", "hostname": hostname}
 

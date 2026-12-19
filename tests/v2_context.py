@@ -1834,6 +1834,8 @@ def _keep_device(client, _lab, mp):
         "golden": "0123456789ab", "base": "fedcba987654",
         "yaml": f"hostname: {h}\n", "diffs": {}, "at_device": True, "deploy_sends": 0,
         "message": "", "hash": "a1b2c3d4e5f60718", "bound": {"golden": "0123456789ab"},
+        "since_saved": {"changed": False, "text": "unchanged at the last run",
+                        "at": "2026-11-09T14:00:00Z"},
         "kept": ["the VTY's access-class", "the banner's delimiter"]})
     r = client.get("/v2/device/r3/keep?back=overview&list=Lab")
     assert r.status_code == 200, r.status_code
@@ -4059,6 +4061,11 @@ def _oob_onboard(client, _lab, _mp):
         assert '<option value="ztp_console" selected>' in r.get_data(as_text=True)
         refused = client.post("/v2/onboard/preview", data=dict(form, role="router"))
         assert refused.status_code == 409, refused.status_code
+        # C1634: a Planned record with no address is offered the one its link leaves free.
+        addresses, fake.store["ipam/ip-addresses"] = fake.store["ipam/ip-addresses"], []
+        offered = client.post("/v2/onboard/preview", data=form).get_data(as_text=True)
+        assert 'id="oob-plan-address"' in offered and 'value="192.0.2.14/30"' in offered
+        fake.store["ipam/ip-addresses"] = addresses
         pv = client.post("/v2/onboard/preview", data=form)
         digest = re.search(r'name="hash" value="([0-9a-f]{64})"', pv.get_data(as_text=True))
         assert digest, pv.status_code
@@ -5835,6 +5842,13 @@ def _sdn_switches(client, _lab, _mp):
                    lambda network, device="", limit=200: {"captures": [capture],
                                                           "unreadable": []})
         mp.setattr("modules.discovery.capture", lambda network, name: dict(capture))
+        # Devices' own part about the same switches (C1989): the one no device carries.
+        from types import SimpleNamespace
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr("modules.nsot.listref.active",
+                      lambda: SimpleNamespace(name="Lab", csv_path="", repo_dir=""))
+            part = client.get("/v2/devices/reported").get_data(as_text=True)
+        assert 'data-key="dpid-00000000000003e7"' in part, part[:600]
         base = "/v2/sdn/switches"
         page = client.get(f"{base}?list=Lab").get_data(as_text=True)
         assert 'data-state="differs"' in page and "00000000000003e7" in page

@@ -234,6 +234,77 @@ refused, and nothing is written.
    mark is in force when the result is drawn. An inventory that could not be read again is said
    as **set, not in force yet**, never as done.
 
+## Plan a device {#plan-device}
+
+The import builds records from saved configs, so it cannot make one for a device {{product}} has
+never read. **Plan a device…**, on each network's row of the [NetBox page](netbox), makes that
+record: a **Planned** device with its site, role, type and platform. It reaches no device, so it
+also serves a platform {{product}} has no driver for. Add device's **Out-of-band (console)** links
+here when NetBox holds no device by the name you gave.
+
+**The form.** Read: the sites, roles, manufacturers, models and platforms NetBox holds. Nothing is
+written. Site, role and platform are chosen from those; the network's own site, and the roles
+Router, Switch and Firewall, are offered as new when NetBox has none. A manufacturer or a model may
+be typed, and one NetBox does not hold is made with the record. A role with no kind set says so:
+its `mercury_kind` in NetBox is what tells {{product}} a switch from a router. The management address, with its prefix length (IPv4 or IPv6), and its interface are optional, as the
+platform is. A network whose inventory is NetBox shows the device only once it has an address.
+
+**Preview.** Press **Preview this device…**. It writes nothing.
+1. **Read what it needs.** Read: every device by that exact name, and every address object at the
+   address given. A name NetBox holds already, whatever its status, an empty field, and an address
+   another device holds are each refused, naming both.
+2. **Run the write dry.** Every object the record needs and NetBox lacks is drawn as its own line.
+3. **Bind a one-time confirmation** to a hash of those writes.
+
+**Confirm and apply.** **Plan <device>** confirms as the verified person, as Set status does: the
+permit box and the master switch, one NetBox writer per network, the confirmation consumed, and
+NetBox read again. Anything that changed what would be written is refused.
+1. **Write.** The site, manufacturer, model and role that were missing, then the record, then its
+   interface, address and primary address, through the write gate. Recorded: each object created,
+   tagged and kept as {{product}}'s.
+2. **Read back.** Read: the record by its name, with its address. A network whose inventory is
+   NetBox reads it again at once, and the result says whether it now holds the device.
+
+A write that stops part-way says what it made. With no record yet, previewing it again finishes
+it; with the record there and its address not, **Plan its address…** does.
+
+Cabling its console port is still done on its page in NetBox.
+
+## Plan a device's address {#plan-address}
+
+A device being onboarded through its console takes its management address from its **Planned**
+record in NetBox. When that record has none, the onboarding's review offers to plan one, so
+nobody has to open NetBox to finish the job. The device is not reached.
+
+**What is offered.** The review follows the record's cable in NetBox to the interface at its
+other end, takes that interface's prefix from committed intent, and offers the one address on it
+that neither intent nor NetBox holds. A switch's goes on `Vlan1`, a router's on its cabled port.
+When no cable leads to a known prefix, or the prefix has no free address or more than one, the
+review says which, offers none, and you type the address with its prefix length (IPv4 or IPv6)
+and the interface.
+
+**Preview.** Press **Plan this address…**. It writes nothing.
+1. **Read the record and the address.** Read: NetBox's device named exactly as the device, and
+   every address object at that address. No record, several, a status other than Planned, a
+   primary address already set, and an address another device holds are each refused, naming
+   both.
+2. **Run the write dry.** The interface is created only if the record has none by that name; an
+   address NetBox holds unassigned is used, never made twice.
+3. **Bind a one-time confirmation** to a hash of those writes, and draw them, object by object.
+
+**Confirm and apply.** **Plan this address** confirms as the verified person, as Set status does:
+the permit box and the master switch, one NetBox writer per network, the confirmation consumed,
+and the record and the address read again. Anything that changed what would be written is
+refused, and nothing is written.
+1. **Write.** The interface, the address on it, and the record's primary address, in that order,
+   through the write gate. Recorded: each object created, tagged and kept as {{product}}'s, so
+   retiring the device frees it.
+2. **Read back.** Read: the record. Its primary must be the address planned. A write that stopped
+   part-way is said as partly planned, with what was written; previewing it again finishes it.
+
+Then press **Review again** on the onboarding. An address for a device already working is not
+planned here: it is the device's own, and the import reads it.
+
 ## The import: confirm and apply {#apply}
 
 1. **The permit box, if ticked.** Recorded: `netbox_allow_writes` turned on, as a saved

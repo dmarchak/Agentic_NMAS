@@ -88,16 +88,19 @@ def _accepted(own: str, declared: str) -> str:
     return words
 
 
-def refusal(method: str, host_header: str, own_origin: str, headers) -> str:
+def refusal(method: str, host_header: str, own_origin: str, headers,
+            required: bool = None) -> str:
     """Why this request is refused, or "" when it may go on. *own_origin* is the request's own
-    ``scheme://host[:port]``; *headers* is any mapping with ``get``."""
+    ``scheme://host[:port]``; *headers* is any mapping with ``get``; *required* whether a write
+    must come from Mercury's own pages, as set when None."""
+    required = same_origin_required() if required is None else required
     hosts = allowed_hosts()
     if hosts:
         name = host_name(host_header)
         if name not in hosts:
             return (f"the Host header names {name or '(none)'!r}, and this installation "
                     f"answers only to {', '.join(hosts)} (allowed_host_names)")
-    if method.upper() in SAFE_METHODS or not same_origin_required():
+    if method.upper() in SAFE_METHODS or not required:
         return ""
     own = (own_origin or "").lower()
     declared = declared_origin()
@@ -136,12 +139,25 @@ def enforce():
     return jsonify({"ok": False, "error": f"Refused: {why}"}), status
 
 
-def socket_origin_allowed(origin: str) -> bool:
+def trial(method: str, host_header: str, own_origin: str, headers) -> str:
+    """Why this request, or the live connection of the page that sent it, would be refused were
+    a write required to come from Mercury's own pages (C2522), or "": asked of the very press
+    that turns the check on, so nobody can turn it on from where it would then refuse them."""
+    why = refusal(method, host_header, own_origin, headers, required=True)
+    origin = (headers.get("Origin") or "").strip() or _origin_of(headers.get("Referer") or "")
+    if not why and not socket_origin_allowed(origin, required=True):
+        why = (f"its page's live connection, from {origin or 'no origin'!r}, would be refused: it "
+               f"is neither on Mercury's own port nor the address people open it by "
+               f"({declared_origin() or 'not set'}, notify_link_base)")
+    return why
+
+
+def socket_origin_allowed(origin: str, required: bool = None) -> bool:
     """engineio's `cors_allowed_origins` callable. Off (both settings at their defaults): every
     Origin, as `"*"` was. On: an Origin on an allowed host and Mercury's own port, or the
     address people open Mercury by (`declared_origin`) where its host is allowed."""
     hosts = allowed_hosts()
-    if not hosts and not same_origin_required():
+    if not hosts and not (same_origin_required() if required is None else required):
         return True
     from modules import config
 

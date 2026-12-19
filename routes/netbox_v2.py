@@ -98,9 +98,11 @@ def _card(job: dict, code: int = 200, **ctx):
 
 @bp.route("", methods=["GET"])
 def page():
-    """The NetBox page."""
+    """The NetBox page; ``plan`` is the device Add device found no record of (C2527), which
+    Plan a device's form then starts with."""
     return _strict(render_template("v2/netbox.html", who=_who(), active_nav="netbox",
-                                   v=_view()))
+                                   v=_view(),
+                                   plan=(request.args.get("plan") or "").strip()[:64]))
 
 
 @bp.route("/preview", methods=["POST"])
@@ -115,11 +117,13 @@ def preview():
     # A one-device import (C1344): the device page's NetBox tab sends its device. Free (C1504)
     # names the device whose import found its address held.
     device = ((request.form.get("device") or "").strip()
-              if operation in ("import", "free", "status", "management") else "")
+              if operation in ("import", "free", "status", "management", "address",
+                               "plan_device", "device") else "")
     if operation not in ("import", "import_all", "remove", "forget", "free", "status",
-                         "management"):
+                         "management", "address", "plan_device", "device"):
         return _card({"state": "refused", "error": f"no operation {operation!r}: import, "
-                      "import_all, remove, forget, free, status or management"}, 404)
+                      "import_all, remove, forget, free, status, management, address, "
+                      "plan_device or device"}, 404)
     if operation != "import_all":
         from modules.nsot import listref
         if not listref.exists(list_name):
@@ -157,9 +161,27 @@ def preview():
                           "error": "Set management needs a device and one of "
                                    f"{', '.join(MANAGEMENT)}: got {device[:64]!r} and "
                                    f"{status[:40]!r}"}, 400)
+    fields = None
+    if operation == "device":
+        # Plan a device (C2527): `netbox_ops.device_facts` holds each field to what NetBox has.
+        from modules.netbox_ops import DEVICE_FIELDS
+        fields = {k: (request.form.get(k) or "").strip()[:64] for k in DEVICE_FIELDS}
+        status = "planned"
+    if operation == "address":
+        # Plan an address (C1634): a Planned record's management address and its interface, as
+        # the out-of-band review offers them; `netbox_ops.address_facts` holds each to its shape.
+        status = (request.form.get("address") or "").strip()[:64]
+        interface = (request.form.get("interface") or "").strip()[:64]
+        if not device or not status or not interface:
+            return _card({"state": "refused", "operation": "address", "list": list_name,
+                          "error": "Plan an address needs a device, an address with its prefix "
+                                   f"length and an interface: got {device[:64]!r}, {status!r} "
+                                   f"and {interface!r}"}, 400)
+        fields = {"interface": interface}
     job_id = netbox_jobs.start_preview(operation, list_name, identity.request_actor(),
                                        confirm_part(request, "approve"), device=device,
-                                       holder=holder, address=address, status=status)
+                                       holder=holder, address=address, status=status,
+                                       fields=fields)
     return _card(netbox_jobs.read(job_id))
 
 

@@ -203,6 +203,8 @@ def test_a_flow_changed_since_the_preview_moves_the_hash_and_awaits_a_person(net
     flows = scan_flows(0)
     dets = D.unauthorised(collect(T0, flows=flows), F.intent(NET))["detections"]
     d = next(x for x in dets if x["measurement"]["cookie"] == F.cookie_hex(UNAUTHORISED))
+    # AUTO removes only a flow that diverts (C2021), so the one it previews is one.
+    d = dict(d, effect=dict(d["effect"], **{"class": "diverts"}))
     fake = switch_with(flows)
     auto_on()
     assert MD.decide(NET, "medium", detection=d, action="remove_flow")["auto"] is True, \

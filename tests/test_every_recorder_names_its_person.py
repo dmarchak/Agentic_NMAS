@@ -143,9 +143,9 @@ def seen(monkeypatch):
     got = {}
 
     def start_preview(operation, list_name, actor, confirm, device="", holder=0, address="",
-                      status=""):
+                      status="", fields=None):
         # C1504 (2026-10-21): the route passes Free's holder and address on every preview;
-        # C4422 (2026-12-01): and Set status's status.
+        # C4422 (2026-12-01): and Set status's status; C2527: and a planned record's fields.
         got["netbox"] = actor
         return "job-b2"
 

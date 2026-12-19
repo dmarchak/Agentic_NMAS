@@ -1509,8 +1509,9 @@ def _drift_back_action(host: str, lst: str) -> dict:
     """C2824's two actions, each opening its card on the device's page: Put it back to intent
     (its Restore intent, C2848: planned from its own read of the device now, never from the
     golden the device has left, so it completes on a drifted device without a Capture) and
-    Keep it: add it to intent (its Intent tab's editor, committed with a reason; C2871)."""
-    return {"label": (f"Put it back to intent, or keep it: add it to intent (Edit intent, then "
+    Keep it: add it to intent (its Keep device, which takes the lines from its saved config
+    and asks for that to be saved first while the device has changed since it; C2871)."""
+    return {"label": (f"Put it back to intent, or keep it: add it to intent (Keep device, then "
                       f"commit). Put it back is Restore intent: it reads {host} now and makes "
                       f"it exactly its intent, removing the lines only {host} holds; nothing "
                       "changes until you confirm its preview"),

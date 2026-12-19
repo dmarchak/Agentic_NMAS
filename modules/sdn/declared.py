@@ -24,7 +24,11 @@ the classifier, the declaration is never sent to a provider.
 
 **A rule approved for AUTO** (``auto``, `approve`): the detection rule AUTO may answer, the
 highest risk it may take on it, an owner, a reason and an expiry of at most `MAX_DAYS` days. One
-in force per rule. `modes.decide` asks `not_approved` of each response; with none, AUTO cannot be
+in force per rule. **An approval is the rule's review (C2015):** it ends, so the rule is looked at
+again at least every `MAX_DAYS` days, and it keeps the rule's record as it stood when it was made
+(``record``, `modes.rule_records`: what people dismissed and why, the AI answers refused, the
+responses that did not verify, what AUTO did), the same sentence the form draws beside the rule; a
+record that cannot be read approves nothing. `modes.decide` asks `not_approved` of each response; with none, AUTO cannot be
 turned on.
 
 **It can hide an attack, so it is narrow and seen.** A detection naming any source outside the
@@ -222,7 +226,12 @@ def approve(network: str, rule: str, *, risk: str, owner: str, days, reason: str
     reason = " ".join((reason or "").split())
     if not reason:
         raise DeclaredRefused("an approval carries a reason, and none was given")
+    seen = modes.rule_records(network, now)
+    if seen["state"] == "unreadable":
+        raise DeclaredRefused("what the rule did so far cannot be read "
+                              f"({seen['error']}), so there is nothing to approve it on")
     row = {"kind": "auto", "id": f"dec-{secrets.token_hex(4)}", "network": network, "address": "",
+           "record": modes.record_words(seen["rules"].get(rule)),
            "rules": [rule], "risk": risk, "reason": reason[:300], "by": actor,
            "actor_verified": actor_verified, "at": _iso(now),
            **_owned(owner, days, now, "an approval")}

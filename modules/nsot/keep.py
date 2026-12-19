@@ -55,6 +55,12 @@ again, refuses unless the hash is the one the person confirmed, and commits thro
 `intent_edit.commit` (which refuses when intent moved since), one commit as the person,
 ``Source: keep``, the lines a deploy would send recorded, the device held throughout.
 
+**A saved config the device has left is never kept (C2871).** Keep reads the saved config, so
+while the network's last drift check says the device has changed since it, a keep would commit
+what the device ran before the change, under the words "as it runs": refused, naming the check
+and the count (:func:`changed_since_saved`, the ``saved`` check), at the preview and again at
+the confirm. Saving its running config first is the person's, on its own card.
+
 Nothing here opens a session or writes to a device: the golden and intent are read from git.
 """
 
@@ -413,6 +419,8 @@ BOUND_WORDS = {"document": "the kept document", "golden": "its saved config",
 CHECKS = (
     ("device", "{host} is in its network's inventory"),
     ("intent", "{host} has full intent, not only onboarding's bootstrap: Seed is not the path"),
+    ("saved", "Its saved config is what it runs, as far as the last drift check read: one the "
+              "device has left would keep what it ran before the change"),
     ("parse", "Its saved config parses through its platform's parser"),
     ("format", "Its committed intent round-trips through Mercury's formatting, so no comment "
                "or layout is lost"),
@@ -489,6 +497,20 @@ def _device(list_name: str, hostname: str):
     from modules.device import load_saved_devices
     return next((d for d in load_saved_devices(_ref(list_name).csv_path)
                  if d.get("hostname") == hostname), None)
+
+
+def changed_since_saved(list_name: str, hostname: str) -> dict:
+    """``{"changed", "text", "at"}``: whether the network's last drift check found *hostname*
+    changed since its saved config, in the words and time the Overview's Since last capture row
+    draws (`device_page.drift_row`, the one reading of that record). Saving the running config
+    answers the drift record's row (`drift_check.answer_by_golden`), so a save clears it. A
+    record that is absent, unreadable or never compared the device is not ``changed``: its
+    words say which, and the card draws them. Contacts no device."""
+    from modules import device_page
+
+    row = device_page.drift_row(_ref(list_name), hostname)
+    return {"changed": bool(row.get("open")), "text": row.get("text") or "",
+            "at": row.get("at") or ""}
 
 
 def _seed_words(hostname: str, state: str) -> str:
@@ -597,6 +619,13 @@ def plan(list_name: str, hostname: str, text: str = None, base: str = None) -> d
                 f"Not kept: {hostname}'s committed intent could not be opened: "
                 f"{opened.get('error') or 'no reason was given'}. Nothing was written."))
         text, base = opened["yaml"], opened["base"]
+    since = changed_since_saved(list_name, hostname)
+    if since["changed"]:
+        return _refusal(409, "saved", (
+            f"Not kept: Keep takes intent from {hostname}'s saved config, and the last drift "
+            f"check found {hostname} has changed since it ({since['text']}): keeping now would "
+            "record what it ran before the change. Save its running config first, then keep it. "
+            "Nothing was written."), since_saved=since)
     entry = seed.entry_for(list_name, device)
     if entry["error"]:
         return _refusal(409, "parse", f"Not kept: {entry['error']}. Nothing was written.")
@@ -652,7 +681,7 @@ def plan(list_name: str, hostname: str, text: str = None, base: str = None) -> d
             "Not kept: the kept intent is refused by the editor's check: " + checked["error"])}
     return {"ok": True, "text": new_text, "was": text, "base": base,
             "golden": entry["golden"], "golden_commit": entry["_golden_commit"],
-            "kept": merged["kept"], "kept_keys": merged["kept_keys"],
+            "since_saved": since, "kept": merged["kept"], "kept_keys": merged["kept_keys"],
             "renames": merged["renames"]}
 
 
@@ -685,6 +714,7 @@ def preview(list_name: str, hostname: str) -> dict:
     carried = {"hash": keep_hash(got["text"], got["golden_commit"], got["base"], rows, edit),
                "bound": _bound(got["text"], got["golden_commit"], got["base"], rows, edit),
                "base": got["base"], "golden": got["golden"], "kept": got["kept"],
+               "since_saved": got["since_saved"],
                "yaml": redact_text(got["text"])}
     if shown is None:
         return {"status": 200, "ok": True, "changed": False, **carried, "message": (

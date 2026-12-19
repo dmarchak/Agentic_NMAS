@@ -554,6 +554,7 @@ DECLARED = {
     "settings_v2.install_replace": ("settings",),
     "settings_v2.install_writes_off": ("settings",),
     "settings_v2.install_ratify": ("posture", "settings"),
+    "settings_v2.install_own_pages": ("posture", "settings"),
     "settings_v2.display_name": ("people",),
     # The viewer's own time zone: only their pages move, each drawn in it at its next read;
     # the posting card draws its own result.
