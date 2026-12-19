@@ -70,9 +70,12 @@ MAY_HOLD = frozenset({
 HOST_DEPLOY = "controller app deploy"
 HOST_MAY_HOLD = frozenset({"read", "rekey", "retire", "onboard", "onboard (create)", "abandon",
                            "reload", HOST_DEPLOY})
+#: Where a person sets the mark in Mercury (C2617).
+SET_AT = "its page's NetBox tab, Set management…"
 #: The refusal's last words for a reload of an observe device (C2626).
 RELOAD_WORDS = (" A reload restarts it, which observe forbids as it forbids a change: to reload "
-                "it through Mercury, set it to manage first in NetBox, on its record.")
+                "it through Mercury, set it to manage first in NetBox, on its record "
+                f"({SET_AT}).")
 
 #: What a host is excluded from, in the order the design names them (section 9a).
 HOST_EXCLUDED = ("goldens", "deploys", "config drift", "heal", "features",
@@ -158,7 +161,7 @@ def refusal(dev: dict, what: str = "a device-changing operation") -> str:
         return (f"REFUSED: {what} on {name}: NetBox's config context sets {KEY_WORDS} to "
                 f"observe ({where}{'; ' + problem if problem else ''}), so Mercury reads, "
                 "captures and reports drift on it and changes nothing. Set it to manage in "
-                "NetBox to allow changes. Nothing was sent.")
+                f"NetBox ({SET_AT}) to allow changes. Nothing was sent.")
     return ""
 
 

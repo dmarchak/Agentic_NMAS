@@ -61,6 +61,7 @@ DECLARED = {
     ("scripts/check_removed_definitions.py", "_git"): "the APPLICATION's checkout (the diff)",
     ("scripts/nmas-fast-checks", "git"): "the APPLICATION's checkout and nmas-control's "
         "throwaway worktree of it (the fast checks before a gate)",
+    ("scripts/nmas-fidelity", "changed_here"): "the APPLICATION's checkout (a template's diff)",
     ("scripts/nmas_coverage.py", "measured_files"): "the APPLICATION's checkout",
     ("scripts/nmas_mutation.py", "reach_fresh"): "the APPLICATION's checkout",
     ("scripts/nmas_mutation.py", "git"): "the APPLICATION's checkout",

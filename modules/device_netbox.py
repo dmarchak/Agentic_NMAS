@@ -73,13 +73,14 @@ def modifications(list_name: str, obj_id: int) -> dict:
     return {"count": len(rows), "last": rows[-1] if rows else None, "error": ""}
 
 
-def record_by_name(session, base: str, host: str) -> tuple:
+def record_by_name(session, base: str, host: str, context: bool = False) -> tuple:
     """NetBox's device record named exactly *host*: ``("ok", record)``, ``("absent", None)``,
     ``("several", words)`` naming each id, or ``("unreadable", words)``. The one lookup of a
-    device's record by its name: the NetBox tab's and Set status's (`netbox_ops.status_facts`).
-    """
+    device's record by its name: the NetBox tab's, Set status's (`netbox_ops.status_facts`) and
+    Set management's, which asks for the rendered config context too (*context*)."""
+    params = {"name": host, **({"include": "config_context"} if context else {})}
     try:
-        r = session.get(f"{base}/api/{ENDPOINT}/", params={"name": host}, timeout=15)
+        r = session.get(f"{base}/api/{ENDPOINT}/", params=params, timeout=15)
         r.raise_for_status()
         hits = [d for d in r.json().get("results") or [] if d.get("name") == host]
     except Exception as exc:                          # noqa: BLE001 (said by the caller)

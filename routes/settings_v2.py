@@ -396,6 +396,10 @@ def install_save(name):
     if saved.get("confirm"):
         return _install(name, 409 if saved["confirm"]["refused"] else 200,
                         confirm=saved["confirm"])
+    from modules import reader_job
+
+    if reader_job.OUTSIDE_SETTING in saved["written"]:
+        reader_job.ask_outside_again(identity.request_actor())
     return _install(name, saved=saved)
 
 

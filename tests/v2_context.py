@@ -2937,8 +2937,9 @@ def _netbox_lag(client, _lab, _mp):
 
 def _netbox_record(client, _lab, _mp):
     """The device page's NetBox tab with NetBox holding r3's record (Active), so Set status…
-    (C4422) draws NetBox's statuses, the record's own chosen. Its patches are undone before the
-    next provider."""
+    (C4422) draws NetBox's statuses, the record's own chosen, and Set management… (C2617) its
+    two choices, as on a network read from NetBox (Lab reads its own list here). Its patches
+    are undone before the next provider."""
     import pytest
 
     mp = pytest.MonkeyPatch()
@@ -2957,10 +2958,14 @@ def _netbox_record(client, _lab, _mp):
             "state": "held", "record": rec, "counts": {"interfaces": 4, "addresses": 3},
             "value_at": "2026-10-19T00:00:00Z", "why": "",
             "error": "its newest read failed: NetBox answered 503"})
+        from modules.netbox_ops import MANAGEMENT
+        mp.setattr("modules.netbox_ops.management_choice",
+                   lambda list_name, dev: {"choices": MANAGEMENT, "now": "observe"})
         r = client.get("/v2/device/r3/netbox?list=Lab", headers={"Accept": "text/html"})
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and '<option value="active" selected>Active</option>' in html, \
             r.status_code
+        assert '<option value="observe" selected>Observe only</option>' in html
         assert 'id="nb-held"' in html and "This is the last good read" in html
     finally:
         mp.undo()

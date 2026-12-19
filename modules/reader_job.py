@@ -562,8 +562,57 @@ def _read_from_database(name: str) -> dict:
     return {"state": "ok", "doc": doc, "why": ""}
 
 
+#: C2512: the installation's one switch for the readers that ask an optional outside service
+#: (`Reader.optional_outside`: GitHub). On by default, as every release before it.
+OUTSIDE_SETTING = "ask_github"
+#: The switch off, as Needs attention marks a source with it.
+OUTSIDE_MARK = "turned off in Settings"
+#: The same, with where it is turned on again.
+OUTSIDE_OFF = ("GitHub is not asked: it is turned off in Settings › Installation › Connections, "
+               "Outside services")
+
+
+def outside_off(name: str) -> str:
+    """Why reader *name* may not ask its outside service now, or "" when it may (C2512). Only
+    a reader marked `optional_outside` is ever held. A settings file that cannot be read holds
+    it too, saying so: on a network where an attempt to reach GitHub is itself an incident,
+    asking without knowing is the wrong side to fail on."""
+    reader = _REGISTRY.get(str(name or "").split("@", 1)[0])
+    if reader is None or not reader.optional_outside:
+        return ""
+    from modules.settings_schema import get_setting
+
+    try:
+        return "" if get_setting("ask_github", True) is not False else OUTSIDE_OFF
+    except Exception as exc:                            # noqa: BLE001 (said, never a raise)
+        return ("GitHub is not asked: whether it may be could not be read from the settings "
+                f"({type(exc).__name__})")
+
+
+def ask_outside_again(by: str) -> list:
+    """The switch was just saved (C2512): run each reader it holds once now, for *by*, where
+    the readers run. On, each asks at once, never waiting out its interval; off, its run asks
+    nothing and tells the open pages. Returns the readers run."""
+    asked = [r for r in readers() if r.optional_outside and running(r.name)]
+    for r in asked:
+        request_run(r, by, announce=announce_via_page)
+    return [r.name for r in asked]
+
+
 def read_cached(name: str) -> dict:
-    """``{"state": "absent"|"unreadable"|"ok", "doc": ..., "why": ...}``.
+    """``{"state": "absent"|"unreadable"|"ok", "doc": ..., "why": ...}``, as `_stored` reads
+    it. A reader of an outside service that is turned off (C2512) answers absent, saying so:
+    what it last stored is never drawn as today's answer. It is kept, and is drawn again once
+    the switch is on."""
+    off = outside_off(name)
+    if off:
+        return {"state": "absent", "doc": None, "why": off}
+    return _stored(name)
+
+
+def _stored(name: str) -> dict:
+    """``{"state": "absent"|"unreadable"|"ok", "doc": ..., "why": ...}``: what reader *name*
+    last stored, the outside switch aside.
     Absent and unreadable are different facts (rule 3's sibling). From the records database
     once the stored values are moved there (C1330), else the reader's file."""
     try:
@@ -897,9 +946,16 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
     started = clock()
     t0 = time.monotonic()
     value, error, no_answer = None, "", False
+    off = outside_off(reader.name)
     try:
-        value = reader.read()
-        if not isinstance(value, dict):
+        if off:
+            # C2512: no request and no name looked up. Recorded as an attempt that did not ask,
+            # so its last good value stands and turning it on again never reads as a reader
+            # that had stopped.
+            error = off
+        else:
+            value = reader.read()
+        if not off and not isinstance(value, dict):
             error = f"the read returned {type(value).__name__}, not a mapping"
     except Exception as exc:                            # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
@@ -919,7 +975,7 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
     # The lock stays on the file's path when the value is on the records database (C1330), as
     # every document store's owner keeps its own (records_docs), so runs stay one at a time.
     with _filestore.PathLock(path):
-        prior = read_cached(reader.name)
+        prior = _stored(reader.name)
         replaced = ""
         if prior["state"] == "unreadable" and prior.get("unanswered"):
             # Nothing could ask where the last good value is: storing now would replace it with
@@ -962,7 +1018,7 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
         if error:
             was_failing = before.get("failing_since")
             doc["failing_since"] = was_failing or _iso(started)
-            log.error("reader %s: the read failed (%s); the last good value from %s is kept",
+            (log.debug if off else log.error)("reader %s: the read failed (%s); the last good value from %s is kept",
                       reader.name, doc["last_attempt"]["error"],
                       (doc["last_good"] or {}).get("value_at", "never"))
         elif ((before.get("last_good") or {}).get("read_started") or 0) > started:
@@ -1073,7 +1129,18 @@ def health_rows(now: float = None, population: list = None) -> list:
         unit = f"reader:{r.name}"
         base = {"unit": unit, "what": r.what, "state": "ok",
                 "max_age_minutes": (r.interval_seconds * r.stale_after_intervals) // 60}
-        got = read_cached(r.name)
+        off = outside_off(r.name)
+        got = _stored(r.name)
+        if off:
+            # C2512: turned off by a person, so never a reader that has stopped or failed.
+            at = (((got.get("doc") or {}).get("last_good") or {}).get("value_at"))
+            rows.append({**base, "state": "not_asked",
+                         "headline": (f"not asked: {off}; "
+                                      + (f"last answered {at}" if at else
+                                         "it has never answered")),
+                         "detail": (f"{off}. Nothing is asked of it, and no row is raised "
+                                    "about it, until it is turned on again")})
+            continue
         if r.liveness is not None:
             # Its own rows, never this reader row (C3330: self-healing's detection).
             try:

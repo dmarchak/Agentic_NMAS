@@ -270,9 +270,12 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
     person must act: a refusal, an answer later than the bound, a failed check. -#}
 {% macro check_again(c=None) -%}
 {%- set c = c or {} -%}
+{%- if c.off %}<span class="muted" data-outside-off>{{ c.off }}. <a href="{{ url_for('settings_v2.installation') }}#card-outside">Change it</a></span>
+{%- else -%}
 <span class="check-again" x-data="check" data-url="{{ url_for('update.check') }}" data-running-for="{{ c.running_for if c.running_for is not none else '' }}" data-bound="{{ c.bound_seconds or '' }}" data-bound-basis="{{ c.bound_basis or '' }}"><button type="button" class="btn btn-small" x-on:click="run" x-bind:disabled="busy" x-text="label">{{ 'Checking…' if c.running_for is not none else 'Check again' }}</button><span class="check-late" x-text="said"></span>
 {%- if c.failed %}<span class="check-failed">The last check, {{ stamp(c.failed.at, note=c.failed.words) }}, failed: {{ c.failed.error }}. What is shown is the answer before it.</span>{% endif -%}
 </span>
+{%- endif %}
 {%- endmacro %}
 
 {#- The panel grid: ONE renderer for the device page's Monitoring tab and the

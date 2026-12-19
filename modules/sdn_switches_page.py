@@ -613,8 +613,7 @@ def configure_job_card(network: str, job_id: str, got) -> dict:
     applying, so_far = got.get("kind") == APPLY_KIND, got.get("so_far") or {}
     if got["state"] == "running":
         return dict(card, state_card="configuring" if applying else "planning",
-                    elapsed_s=got.get("elapsed_s"), results=so_far.get("results") or [],
-                    left=so_far.get("left") or [])
+                    results=so_far.get("results") or [], left=so_far.get("left") or [])
     payload = got.get("payload") or {}
     if got["state"] == "failed" and so_far.get("results"):
         # Some switches were configured before it stopped: never "Nothing was configured".

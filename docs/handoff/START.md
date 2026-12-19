@@ -61,7 +61,8 @@ why | how to reverse) and carry on.
   full-suite time is in `latest.md`).
 - At 02:30, stop at the next clean point: never mid-deploy, mid-merge or mid-commit. Revert any
   half-done uncommitted edits. Then commit, rewrite `latest.md` (keeping the previous one as
-  `docs/handoff/<yyyy-mm-dd>.md`), write the daily report and exit.
+  `docs/handoff/<yyyy-mm-dd>.md`; at most 1,500 words, this session's part alone:
+  tests/test_handoff_is_short.py), write the daily report and exit.
 
 ## The daily report
 

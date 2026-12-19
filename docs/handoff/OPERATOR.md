@@ -8,50 +8,6 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
-### alert-mail-recipient
-
-- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** another of the operator's sessions passed on, at
-  2026-12-18 17:17 UTC, a request to send Mercury's alert mails to the operator's second address (the
-  one with "+mercury" in it), so a mail filter can catch them. It was read only 16 hours later, and
-  the operator's words in it came without the message they answered, so nothing was changed.
-  **Options:** (a) the operator's words here, and the agent changes the recipient only, the
-  "[Mercury]" subject kept; (b) the operator changes it in Settings; (c) leave it.
-  **Recommendation:** (a).
-
-### gate-on-the-poweredge
-
-- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** the operator approved five ways to speed the
-  findings up ("Do all five", 2026-12-18 17:23 UTC, read 16 hours later). One of them, the gate on
-  the PowerEdge, needs a machine there to run it, and the hypervisor is read-only for the agent.
-  **Needed from the operator:** a Linux VM with about 32 GB of memory and 10 or more vCPUs, apart from the
-  lab host and the NMAS host, reachable by ssh from the laptop. (From 29 GB free the gate runs its
-  ten jobs at once, not in three waves.) Moving the gate there also changes a protected guard
-  (`scripts/nmas-gate`), so it needs the operator's words for that change.
-
-### c2346-hook-missing-file
-
-- **Asked (2026-12-19 08:57 UTC, 01:57 Denver):** the hook that keeps the agent from reading
-  raw configs on a host does not check a script that is not on disk yet when it looks, so a
-  script written and sent in two calls started together goes through (C2346; it happened once,
-  printing only commit times and ids). The hook is a protected guard. **Options:** (a) your
-  words, e.g. "c2346-hook-missing-file: (a). I authorise `claude-no-raw-config-reads` refusing a
-  host send whose script file is missing, and its test. No other change."; (b) leave it.
-  **Recommendation:** (a).
-
-### c4573-rung-2
-
-- **Asked (2026-12-19 ~05:35 UTC, 22:35 Denver on the 18th):** the lost stream's rung 2
-  (recreate the subscriptions) restarted r7 on 2026-11-17. Its telemetry process crashed about
-  5 seconds after the lines were sent, and r7 did not answer for about 7 minutes. The other kept
-  run, on r2, did not restart it. You said both "Don't skip rung 2" and "Never a reload anywhere
-  in the ladder"; on this measurement they contradict each other. The card, the ladder and the
-  AI now state the risk, and no fix holding the line runs by itself unless a person accepts it.
-  **Options:** (a) take rung 2 off the ladder: after the receiver re-add, go to rung 3
-  (restart the telemetry stack), whose own effect on a wedged session is not measured;
-  (b) keep it, with the risk stated, run only by your Approve; (c) keep it, and also withdraw the
-  approval of its three lines so each run needs them approved again. **Recommendation:** (b): the
-  crash came on a session already wedged, rung 3 is unmeasured there, and you decide each run.
-
 ### c3097-auto-sentence
 
 - **Asked (2026-12-19 ~02:10 UTC, 19:10 Denver on the 18th):** HEAL_TO_INTENT section 12's
@@ -64,6 +20,13 @@ and the next session unblocks the item and moves the entry to Answered.
   "approved once by a person by hash, or covered by a standing approval: an AUTO window a person
   turns on with a reason and an expiry of at most 24 hours, on networks marked lab, covering
   catalog operations only"; (b) other wording. **Recommendation:** (a).
+- **2026-12-19 18:44 UTC, 11:44 Denver:** asked for more detail; given in chat with one sentence to add after the
+  2026-11-14 rule, which stays as it is (section 12 and the charter): "The one standing
+  approval is SDN AUTO: on a network marked lab, a verified person may turn on an AUTO window
+  with a reason, the risk it allows and an expiry of at most 24 hours. While it is open,
+  Mercury may apply a catalogue response without a person approving that run; code still
+  checks it and binds it to its own preview. No other operation is covered." **Needed:**
+  "use it", or other words.
 
 ### ci-log-token
 
@@ -73,6 +36,8 @@ and the next session unblocks the item and moves the entry to Answered.
   never sees its value. **Options:** (a) renew it before 2026-12-30; (b) let it lapse, and a failing
   run's log then needs you to open it on GitHub. **Recommendation:** (a), so a red CI's log stays
   readable without you.
+- **2026-12-19 18:44 UTC, 11:44 Denver:** "We still have 11 days, we'll renew it closer to time". Open until it is
+  renewed.
 
 ### c3006-gate-local-files
 
@@ -202,6 +167,8 @@ and the next session unblocks the item and moves the entry to Answered.
   Credentials › Profiles › default › Rotation policy…, Attended only: s3 (Why kept); its row
   then asks for an attended rotation at once; (b) leave it outside, as today.
   **Recommendation:** (a). A policy is set only by a verified person, so it is yours.
+- **2026-12-19 18:44 UTC, 11:44 Denver:** asked where it is edited; answered in chat: Credentials, the Profiles tab,
+  Rotation policy… on default's row. The press is still the operator's.
 
 ### ack-withdraw
 
@@ -284,6 +251,57 @@ and the next session unblocks the item and moves the entry to Answered.
   digests, no login), a fix outside ci.yml. Caching (a) still answers a slow or failing mirror.
 
 ## Answered
+
+### c4573-rung-2
+
+- **Asked (2026-12-19 ~05:35 UTC, 22:35 Denver on the 18th):** the lost stream's rung 2
+  (recreate the subscriptions) restarted r7 on 2026-11-17. Its telemetry process crashed about
+  5 seconds after the lines were sent, and r7 did not answer for about 7 minutes. The other kept
+  run, on r2, did not restart it. You said both "Don't skip rung 2" and "Never a reload anywhere
+  in the ladder"; on this measurement they contradict each other. The card, the ladder and the
+  AI now state the risk, and no fix holding the line runs by itself unless a person accepts it.
+  **Options:** (a) take rung 2 off the ladder: after the receiver re-add, go to rung 3
+  (restart the telemetry stack), whose own effect on a wedged session is not measured;
+  (b) keep it, with the risk stated, run only by your Approve; (c) keep it, and also withdraw the
+  approval of its three lines so each run needs them approved again. **Recommendation:** (b): the
+  crash came on a session already wedged, rung 3 is unmeasured there, and you decide each run.
+- **Answered 2026-12-19 18:44 UTC, 11:44 Denver:** "keep it", to "I'd keep it, with the risk stated and only run
+  when you approve it": option (b), which is how the code stands.
+
+### c2346-hook-missing-file
+
+- **Asked (2026-12-19 08:57 UTC, 01:57 Denver):** the hook that keeps the agent from reading
+  raw configs on a host does not check a script that is not on disk yet when it looks, so a
+  script written and sent in two calls started together goes through (C2346; it happened once,
+  printing only commit times and ids). The hook is a protected guard. **Options:** (a) your
+  words, e.g. "c2346-hook-missing-file: (a). I authorise `claude-no-raw-config-reads` refusing a
+  host send whose script file is missing, and its test. No other change."; (b) leave it.
+  **Recommendation:** (a).
+- **Answered 2026-12-19 18:44 UTC, 11:44 Denver:** "Close the gap", to "May I close that gap?". Built: the hook
+  refuses a host send fed a file it does not find (C2346).
+
+### gate-on-the-poweredge
+
+- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** the operator approved five ways to speed the
+  findings up ("Do all five", 2026-12-18 17:23 UTC, read 16 hours later). One of them, the gate on
+  the PowerEdge, needs a machine there to run it, and the hypervisor is read-only for the agent.
+  **Needed from the operator:** a Linux VM with about 32 GB of memory and 10 or more vCPUs, apart from the
+  lab host and the NMAS host, reachable by ssh from the laptop. (From 29 GB free the gate runs its
+  ten jobs at once, not in three waves.) Moving the gate there also changes a protected guard
+  (`scripts/nmas-gate`), so it needs the operator's words for that change.
+- **Answered 2026-12-19 18:44 UTC, 11:44 Denver:** "Poweredge doesn't have that much available, so continue to gate
+  locally for now". The gate stays on the laptop.
+
+### alert-mail-recipient
+
+- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** another of the operator's sessions passed on, at
+  2026-12-18 17:17 UTC, a request to send Mercury's alert mails to the operator's second address (the
+  one with "+mercury" in it), so a mail filter can catch them. It was read only 16 hours later, and
+  the operator's words in it came without the message they answered, so nothing was changed.
+  **Options:** (a) the operator's words here, and the agent changes the recipient only, the
+  "[Mercury]" subject kept; (b) the operator changes it in Settings; (c) leave it.
+  **Recommendation:** (a).
+- **Answered 2026-12-19 18:44 UTC, 11:44 Denver:** "No, keep alert address the same". Nothing changes.
 
 ### gate-refusal-reason
 

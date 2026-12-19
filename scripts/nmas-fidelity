@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""The fidelity records whose templates changed, and the line and hash a comparison writes
+(tests/test_board_fidelity.py holds them; one of the operator's five speed-ups, 2026-12-18).
+
+    nmas-fidelity                              each record whose hash no longer matches, with the
+                                               templates of it this checkout changed
+    nmas-fidelity again --words FILE RECORD…   "Compared again <date> (<FILE's words>)" and the
+                                               new hash, written to each RECORD (docs/fidelity/)
+
+It never writes a hash without words: a hash says a person or the agent looked at the change
+beside the record's regions, and the words say what was looked at. A record whose templates did
+not change is refused, so a line is never written about nothing. What the words claim is not
+checked: a region whose verdict moved is still edited by hand.
+
+Cost: none. Prevents: a gate refused by a stale hash, and a hash copied by hand from a failing
+test's message.
+
+Exit: 0 nothing stale, or every RECORD written; 1 stale records listed; 2 refused, nothing
+written.
+"""
+import argparse
+import datetime
+import os
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+from tests import test_board_fidelity as F  # noqa: E402
+
+HASH_LINE = re.compile(r"^Templates sha256: `?[0-9a-f]{64}`?$", re.M)
+#: A comparison's words say at least what changed: shorter is a label ("updated", "hash").
+WORDS_MIN = 40
+
+
+def records() -> list:
+    """Every record's file name, once (an incident's record serves two screens)."""
+    return sorted(set(F.RECORDS.values()) | set(F.COMPONENTS.values()))
+
+
+def stale(names=None) -> dict:
+    """``{record: {"paths", "digest"}}`` of each record whose templates are not as compared."""
+    out = {}
+    for name in names if names is not None else records():
+        r = F._record(name)
+        now = F.templates_hash(r["paths"])
+        if now != r["digest"]:
+            out[name] = {"paths": r["paths"], "digest": now}
+    return out
+
+
+def changed_here(paths) -> list:
+    """Those of *paths* that differ from HEAD in this checkout."""
+    got = subprocess.run(["git", "-C", F.ROOT, "diff", "--name-only", "HEAD", "--", *paths],
+                         capture_output=True, text=True)
+    return got.stdout.split() if got.returncode == 0 else []
+
+
+def compared_again(text: str, words: str, digest: str, day: str) -> str:
+    """*text* with the comparison's line above its hash line, and the hash line now *digest*."""
+    found = HASH_LINE.findall(text)
+    if len(found) != 1:
+        raise ValueError(f"the record has {len(found)} hash lines, not one")
+    return HASH_LINE.sub(lambda _m: f"Compared again {day} ({words})\n"
+                                    f"Templates sha256: `{digest}`", text)
+
+
+def again(names, words: str, day: str) -> str:
+    """Write the comparison to every record of *names*, or none; the refusal, or ""."""
+    words = " ".join(words.split())
+    if len(words) < WORDS_MIN:
+        return (f"the words are {len(words)} characters, under {WORDS_MIN}: say what changed and "
+                "which regions were looked at")
+    unknown = [n for n in names if n not in records()]
+    if unknown:
+        return f"no such record: {', '.join(unknown)}"
+    old = stale(names)
+    same = [n for n in names if n not in old]
+    if same:
+        return f"its templates are as they were compared: {', '.join(same)}"
+    texts = {}
+    for name in names:
+        path = os.path.join(F.FIDELITY, name)
+        with open(path, encoding="utf-8") as fh:
+            try:
+                texts[path] = compared_again(fh.read(), words, old[name]["digest"], day)
+            except ValueError as exc:
+                return f"{name}: {exc}"
+    for path, text in texts.items():
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    return ""
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="nmas-fidelity", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("again")
+    p.add_argument("--words", required=True, help="a file holding what was compared")
+    p.add_argument("record", nargs="+")
+    a = ap.parse_args(argv)
+    if a.cmd == "again":
+        try:
+            with open(a.words, encoding="utf-8") as fh:
+                words = fh.read()
+        except OSError as exc:
+            print(f"nmas-fidelity: REFUSED: {exc}", file=sys.stderr)
+            return 2
+        names = list(dict.fromkeys(os.path.basename(n) for n in a.record))
+        day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        why = again(names, words, day)
+        if why:
+            print(f"nmas-fidelity: REFUSED: {why}; nothing was written", file=sys.stderr)
+            return 2
+        print(f"wrote {len(names)} record(s): {', '.join(names)}")
+        return 0
+    found = stale()
+    for name, r in found.items():
+        here = changed_here(r["paths"])
+        print(f"STALE docs/fidelity/{name}: "
+              + (f"changed here: {', '.join(here)}" if here else
+                 f"none of its {len(r['paths'])} templates differs from HEAD, so HEAD is stale"))
+    print(f"{len(found)} of {len(records())} records stale")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

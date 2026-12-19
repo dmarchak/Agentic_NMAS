@@ -900,7 +900,8 @@ def check_state(name: str = "app-pushed") -> dict:
     if attempt and not attempt.get("ok"):
         failed = {"at": attempt.get("at"), "error": attempt.get("error") or "no reason recorded",
                   "words": _run_words(attempt, me)}
-    return {"running_for": round(time.time() - flight["since"], 1) if flight else None,
+    return {"off": reader_job.outside_off(name),
+            "running_for": round(time.time() - flight["since"], 1) if flight else None,
             "bound_seconds": bound["seconds"], "bound_basis": bound["basis"],
             "hover": _run_words(good, me) if good else "", "failed": failed}
 

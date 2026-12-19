@@ -14,6 +14,12 @@
                                               --check (the ratchet: exit 1 on a failure)
     nmas-coverage baseline --data D --tiers T writes tests/coverage_baseline.json from the run:
                                               the ONLY way the baseline moves
+    nmas-coverage reach [--report FILE]       keeps which test files ran each function
+                                              (scripts/nmas_reach.py's map, for nmas-pregate
+                                              --nearest), from the newest coverage nightly whose
+                                              drill-down was made (its tests may have failed),
+                                              read with scripts/nmas-ci-log's token; or from
+                                              FILE, a drill-down's coverage.json
 
 The coverage run itself is the suite with contexts, for example:
     NMAS_TEST_TIERS=<folder> scripts/nmas-test -n 4 --cov=modules --cov=routes --cov=app \\
@@ -48,8 +54,12 @@ def main(argv=None) -> int:
             p.add_argument("--only", default="", help="draw only the modules under this path "
                            "(a folder ending /, or one file), such as modules/heal/; the "
                            "ratchet is still the whole report's")
+    p = sub.add_parser("reach")
+    p.add_argument("--report", help="a drill-down's coverage.json, in place of the nightly's")
     args = ap.parse_args(argv)
 
+    if args.cmd == "reach":
+        return _reach(args.report)
     if args.cmd == "scope":
         placed = C.classify_all(C.measured_files(), C.load_scope())
         counts = {}
@@ -105,6 +115,58 @@ def main(argv=None) -> int:
     if failures:
         print("\nTHE RATCHET:\n" + "\n".join(f"  {f}" for f in failures))
     return 1 if (args.check and failures) else 0
+
+
+#: The nightly and the artifact its report job keeps (.github/workflows/coverage-nightly.yml).
+NIGHTLY, ARTIFACT = "coverage-nightly.yml", "coverage-drilldown"
+
+
+def _ci_log():
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader("nmas_ci_log_for_coverage", os.path.join(
+        C.ROOT, "scripts", "nmas-ci-log"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def _reach(report_file, L=None) -> int:
+    """Keep the map `nmas-pregate --nearest` ranks by; 2 when no drill-down can be read."""
+    import tempfile
+
+    import nmas_reach as R
+    try:
+        if report_file:
+            with open(report_file, encoding="utf-8") as fh:
+                reach = R.distil(json.load(fh), "unknown", "an unknown date", report_file)
+        else:
+            L = L or _ci_log()
+            token = L.read_token()
+            runs = L._json(L.get(f"/repos/{L.REPO}/actions/workflows/{NIGHTLY}/runs"
+                                 "?status=completed&per_page=5", token))["workflow_runs"]
+            found = next(((run, a) for run in runs for a in L._json(L.get(
+                f"/repos/{L.REPO}/actions/runs/{run['id']}/artifacts", token))["artifacts"]
+                if a["name"] == ARTIFACT and not a.get("expired")), None)
+            if found is None:
+                print(f"nmas-coverage: none of the newest {len(runs)} runs of {NIGHTLY} kept a "
+                      f"{ARTIFACT}", file=sys.stderr)
+                return 2
+            run, artifact = found
+            with tempfile.TemporaryDirectory(prefix="nmas-reach-") as tmp:
+                L.unzip_into(L.get(f"/repos/{L.REPO}/actions/artifacts/{artifact['id']}/zip",
+                                   token, timeout=120).body, tmp)
+                with open(os.path.join(tmp, "coverage.json"), encoding="utf-8") as fh:
+                    reach = R.distil(json.load(fh), run["head_sha"], run["created_at"],
+                                     run["run_number"])
+    except Exception as exc:  # noqa: BLE001 - the token refused, GitHub, the archive: said
+        print(f"nmas-coverage: no map was kept: {exc}", file=sys.stderr)
+        return 2
+    path = R.save(reach)
+    print(f"kept {path}: {sum(map(len, reach['modules'].values()))} functions, "
+          f"{len(reach['files'])} test files, from run {reach['run']} at "
+          f"{reach['commit'][:12]} ({reach['date']})")
+    return 0
 
 
 def _baseline() -> dict:

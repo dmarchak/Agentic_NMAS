@@ -985,6 +985,22 @@ class TestConfigureIsAJob:
         (row,) = [j for j in capture_job.card_jobs() if j["job"] == run]
         assert row["page"] == f"/v2/sdn/switches?list={LIST}&config_job={run}"
 
+    def test_a_running_card_carries_only_what_its_page_draws(self, tab):
+        """C4583: the running card carried the job's seconds, which its template never reads;
+        tests/test_v2_context_is_drawn.py saw it only when the job outlived the request. Held
+        here at running, for both jobs, with no race."""
+        from modules import sdn_switches_page as P
+        from tests import v2_context as V
+
+        env = tab["client"].application.jinja_env
+        read = V.template_reads(env, "v2/_sdn_of_config.html").names
+        for kind, state in ((P.APPLY_KIND, "configuring"), ("", "planning")):
+            card = P.configure_job_card(LIST, "a" * 32, {
+                "state": "running", "kind": kind, "elapsed_s": 3.2,
+                "so_far": {"results": [], "left": ["arista-sw1"]}})
+            assert card["state_card"] == state and card["left"] == ["arista-sw1"]
+            assert set(card) - read == set(), state
+
     def test_in_progress_s_link_draws_the_card_in_place_and_opens_it(self, tab, monkeypatch):
         from modules import in_flight
         from modules.nsot import capture_job

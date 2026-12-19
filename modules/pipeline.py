@@ -80,6 +80,31 @@ _DANGEROUS_PATTERNS: list[re.Pattern] = [
     re.compile(r"^\s*reload",                                  re.IGNORECASE),
 ]
 
+#: A line giving a privilege level a command: its mode, its level and the command.
+_PRIVILEGE_LINE = re.compile(r"^\s*priv[a-z]*\s+(?P<mode>\S+)\s+(?:all\s+)?level\s+"
+                             r"(?P<level>\d+)\s+(?P<command>\S.*)$", re.IGNORECASE)
+
+
+def _opens_a_command(command: str) -> bool:
+    """Is *command* a ``privilege`` line that gives accounts below level 15 a command that is
+    not a read (C3515: ``privilege exec level 1 reload`` lets every account restart the
+    device)? A read (`privilege_exec.READ_VERBS`) at any level is not, so the read-only
+    account's own lines, which Mercury renders, need no reason; a configuration mode's command
+    always is."""
+    from modules.nsot.privilege_exec import READ_VERBS
+
+    got = _PRIVILEGE_LINE.match(str(command or ""))
+    if got is None or int(got["level"]) >= 15:
+        return False
+    return got["mode"].lower() != "exec" or got["command"].split()[0].lower() not in READ_VERBS
+
+
+def is_dangerous(command: str) -> bool:
+    """Does the CI gate halt on *command* unless a person authorised it with a reason? One
+    answer, for the gate and for every preview that says so first."""
+    return (any(p.search(command) for p in _DANGEROUS_PATTERNS) or _opens_a_command(command))
+
+
 def dangerous_commands(commands) -> list:
     """Every command in *commands* that the CI gate treats as dangerous.
 
@@ -90,7 +115,7 @@ def dangerous_commands(commands) -> list:
     """
     flagged = []
     for command in commands or []:
-        if any(pattern.search(command) for pattern in _DANGEROUS_PATTERNS):
+        if is_dangerous(command):
             flagged.append(command.strip())
     return flagged
 
@@ -878,8 +903,8 @@ def _stage_ci_gate(ctx: PipelineContext) -> None:
     """A DANGEROUS-COMMAND check, before any SSH connection is opened.
 
     The stage keeps its historical name, `ci_gate`, and is local: it checks
-    that every target device has commands, and that no command matches
-    `_DANGEROUS_PATTERNS` unless that exact line is authorised in
+    that every target device has commands, and that no command is dangerous
+    (`is_dangerous`) unless that exact line is authorised in
     ``params["allowed_dangerous"]``.
 
     It used to claim two more checks (P.4, docs/NSOT_CI.md):
@@ -919,12 +944,11 @@ def _stage_ci_gate(ctx: PipelineContext) -> None:
         if not cmds:
             raise PipelineStageError(f"CI gate: no rendered commands for {hostname}")
         for cmd in cmds:
-            for pat in _DANGEROUS_PATTERNS:
-                if pat.search(cmd) and _auth_key(cmd) not in allowed:
-                    raise PipelineStageError(
-                        f"CI gate: dangerous command detected for {hostname}: {cmd!r}. "
-                        f"Add the exact command string to params['allowed_dangerous'] to override."
-                    )
+            if is_dangerous(cmd) and _auth_key(cmd) not in allowed:
+                raise PipelineStageError(
+                    f"CI gate: dangerous command detected for {hostname}: {cmd!r}. "
+                    f"Add the exact command string to params['allowed_dangerous'] to override."
+                )
 
     ctx.ci_passed = True
     log.info(

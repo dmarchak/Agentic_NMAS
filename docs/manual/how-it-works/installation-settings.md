@@ -3,8 +3,8 @@
 The installation's own settings apply to every network, standalone ones included: the central
 NetBox, Proxmox, the author line of Mercury's commits and this host's address. They are on
 **Settings › Installation**: the **NetBox connection**, **Proxmox**, **Commit author**,
-**Server** and **No-change windows** cards on the Connections tab (beside the records
-database, which has its own page).
+**Server**, **No-change windows** and **Outside services** cards on the Connections tab
+(beside the records database, which has its own page).
 Its other tabs are Access and identity, Platforms and roles, and Diagnostics. Nothing here
 contacts a device.
 
@@ -59,6 +59,22 @@ that is not a window, a time past 23:59, a window whose start is its end (it wou
 nothing) or a reason over 200 characters refuses the whole Save, naming it, and nothing is
 written. The scheduled credential rotation reads them: no run starts inside a window, and a
 run that reaches one stops there.
+
+### Outside services {#outside}
+
+**Ask GitHub** is whether {{product}} asks GitHub about its own releases: whether a newer one
+was pushed, and what the checks of the running and the newer ones said. On is the default. Turn
+it off on a network with no route to GitHub, or where trying to reach it is itself an incident.
+
+Off, {{product}} sends GitHub nothing and looks up no name. Help › About and Update say it is
+turned off, with a link to this card in place of **Check again**; Needs attention lists each
+check it holds under What was checked, as turned off, and raises no row about one. Update
+offers no release, and an update already waiting for its checks is not started: it ends when
+its own time limit is reached. What was last read is kept, not drawn. Saving the card with the
+switch on asks GitHub at once.
+
+It holds nothing else: each network's configuration repository has its own remote, set under
+that network, and a deploy started from a terminal on the host asks GitHub itself.
 
 ## Test {#test}
 

@@ -115,10 +115,11 @@ def preview():
     # A one-device import (C1344): the device page's NetBox tab sends its device. Free (C1504)
     # names the device whose import found its address held.
     device = ((request.form.get("device") or "").strip()
-              if operation in ("import", "free", "status") else "")
-    if operation not in ("import", "import_all", "remove", "forget", "free", "status"):
+              if operation in ("import", "free", "status", "management") else "")
+    if operation not in ("import", "import_all", "remove", "forget", "free", "status",
+                         "management"):
         return _card({"state": "refused", "error": f"no operation {operation!r}: import, "
-                      "import_all, remove, forget, free or status"}, 404)
+                      "import_all, remove, forget, free, status or management"}, 404)
     if operation != "import_all":
         from modules.nsot import listref
         if not listref.exists(list_name):
@@ -146,6 +147,15 @@ def preview():
             return _card({"state": "refused", "operation": "status", "list": list_name,
                           "error": f"Set status needs a device and one of NetBox's statuses "
                                    f"({', '.join(STATUSES)}): got {device[:64]!r} and "
+                                   f"{status[:40]!r}"}, 400)
+    if operation == "management":
+        # Set management (C2617): what Mercury may do with the device, one of two words.
+        from modules.netbox_ops import MANAGEMENT
+        status = (request.form.get("mode") or "").strip()
+        if status not in MANAGEMENT or not device:
+            return _card({"state": "refused", "operation": "management", "list": list_name,
+                          "error": "Set management needs a device and one of "
+                                   f"{', '.join(MANAGEMENT)}: got {device[:64]!r} and "
                                    f"{status[:40]!r}"}, 400)
     job_id = netbox_jobs.start_preview(operation, list_name, identity.request_actor(),
                                        confirm_part(request, "approve"), device=device,
@@ -177,7 +187,7 @@ def confirm(job_id):
             done = netbox_jobs.forget(job_id, data, identity.request_actor())
         elif current.get("operation") == "free":
             done = netbox_jobs.free(job_id, data, identity.request_actor())
-        elif current.get("operation") == "status":
+        elif current.get("operation") in netbox_jobs.SET_OPERATIONS:
             done = netbox_jobs.set_status(job_id, data, identity.request_actor())
         else:
             done = netbox_jobs.start_import(job_id, data, identity.request_actor())

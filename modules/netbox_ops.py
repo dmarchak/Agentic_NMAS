@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 #: Pseudo-list name for the all-lists import, so a token issued for it cannot be replayed
 #: against a single named list.
 ALL_LISTS = "__all_lists__"
-OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status")
+OPERATIONS = ("import", "import_all", "remove", "forget", "free", "status", "management")
 
 #: A NetBox device's statuses, as NetBox names them (`dcim.choices.DeviceStatusChoices`), each
 #: with its label: Set status (C4422) takes exactly one.
@@ -367,8 +367,7 @@ def status_facts(list_name: str, device: str, status: str) -> dict:
     now, so a status a person changes after the preview moves its hash. Raises `Refused`,
     naming both operands, for a device the inventory lacks, a status NetBox does not name,
     NetBox unreadable, no record or several, and a record already at *status*. Reads only."""
-    from modules.device_netbox import _name, record_by_name
-    from modules.netbox_client import _nb_ready
+    from modules.device_netbox import _name
 
     if status not in STATUSES:
         raise Refused({"ok": False, "error": f"{str(status)[:40]!r} is not a NetBox device "
@@ -391,21 +390,7 @@ def status_facts(list_name: str, device: str, status: str) -> dict:
                            f"devices whose status is {wanted} (its filter): "
                            f"{STATUSES[status]} would take {device} out of the inventory, and "
                            "nothing could set it back"}, 409)
-    if not any(d.get("hostname") == device for d in devices or ()):
-        raise Refused({"ok": False, "error": f"{list_name}'s inventory holds no device named "
-                       f"{str(device)[:64]!r}"}, 404)
-    ok, err, session, base = _nb_ready()
-    if not ok:
-        raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
-    state, record = record_by_name(session, base, device)
-    if state == "unreadable":
-        raise Refused({"ok": False, "error": f"{record}: its status is unknown, and an unknown "
-                       "status is never overwritten"}, 502)
-    if state == "absent":
-        raise Refused({"ok": False, "error": f"NetBox holds no device named {device}: Import "
-                       "into NetBox… records it first"}, 404)
-    if state == "several":
-        raise Refused({"ok": False, "error": f"{record}: which one to set is not known"}, 409)
+    record = _record_to_set(list_name, devices, device, "status")
     now = _status_of(record)
     rid = record.get("id")
     if now == status:
@@ -424,6 +409,108 @@ def status_facts(list_name: str, device: str, status: str) -> dict:
                                   "payload": {"status": status}}]}}
 
 
+def _record_to_set(list_name: str, devices, device: str, what: str) -> dict:
+    """*device*'s NetBox record, for an operation that sets its *what* (Set status, Set
+    management): *devices* (the network's inventory) hold it, and NetBox holds exactly one by
+    its name. Raises `Refused`, naming both operands. Reads only."""
+    from modules.device_netbox import record_by_name
+    from modules.netbox_client import _nb_ready
+
+    if not any(d.get("hostname") == device for d in devices or ()):
+        raise Refused({"ok": False, "error": f"{list_name}'s inventory holds no device named "
+                       f"{str(device)[:64]!r}"}, 404)
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        raise Refused({"ok": False, "error": f"NetBox could not be reached: {err}"}, 502)
+    state, record = record_by_name(session, base, device, context=what == "management")
+    if state == "unreadable":
+        raise Refused({"ok": False, "error": f"{record}: its {what} is unknown, and an unknown "
+                       f"{what} is never overwritten"}, 502)
+    if state == "absent":
+        raise Refused({"ok": False, "error": f"NetBox holds no device named {device}: Import "
+                       "into NetBox… records it first"}, 404)
+    if state == "several":
+        raise Refused({"ok": False, "error": f"{record}: which one to set is not known"}, 409)
+    return record
+
+
+#: Set management's two choices (C2617), as the NetBox tab offers them: what Mercury may do
+#: with the device (`inventory.management`).
+MANAGEMENT = {"manage": "Managed", "observe": "Observe only"}
+
+
+def management_choice(list_name: str, dev: dict):
+    """What the NetBox tab's Management select draws: the choices and the mark *dev*'s inventory
+    row holds now; None where Set management is not offered (a network with its own list, whose
+    rows carry no mark, and a host, never changed whatever it says)."""
+    from modules.inventory import management, source_config
+
+    if not source_config.is_netbox_sourced(list_name) or management.is_host(dev):
+        return None
+    return {"choices": MANAGEMENT, "now": management.OBSERVE if management.is_observe(dev)
+            else management.MANAGE}
+
+
+def management_facts(list_name: str, device: str, mode: str) -> dict:
+    """Set management's plan (C2617): *device*'s mark, `mercury.management`, set to *mode* in
+    its own local config context data, where it wins over any context NetBox assigns to it
+    (`inventory.management.mark`); every other key that data holds is sent back as it is.
+    ``{"device", "record": {"id", "name", "status", "from", "site"}, "status", "others",
+    "plan"}``, *status* the mode here, so Set status's job, confirm and record carry it. The
+    plan's payload is the whole local data, so anything changed in it after the preview moves
+    the plan's hash. Raises `Refused`: a mode that is neither word, a network not read from
+    NetBox (its devices carry no mark), a host, a context NetBox did not render, local data
+    that cannot take the key, and a device already at *mode*. Reads only."""
+    import copy
+
+    from modules.device_netbox import _name
+    from modules.inventory import management, source_config
+
+    if mode not in MANAGEMENT:
+        raise Refused({"ok": False, "error": f"{str(mode)[:40]!r} is not a management mark: one "
+                       f"of {', '.join(MANAGEMENT)}"}, 400)
+    name, devices = list_devices(list_name)
+    if name is None:
+        raise Refused({"ok": False, "error": f"there is no network {list_name!r}"}, 404)
+    if not source_config.is_netbox_sourced(list_name):
+        raise Refused({"ok": False, "error": f"{list_name} reads its devices from its own list, "
+                       "not from NetBox, so NetBox's mark would change nothing Mercury does"},
+                      409)
+    record = _record_to_set(list_name, devices, device, "management")
+    if management.is_host(management.row_of(list_name, device)):
+        raise Refused({"ok": False, "error": f"{device} is a host by its NetBox role, which "
+                       "keeps it out of every change already: the mark is a network device's"},
+                      409)
+    rid = record.get("id")
+    if not isinstance(record.get("config_context"), dict):
+        raise Refused({"ok": False, "error": f"NetBox's answer for {device} (device {rid}) "
+                       "carried no rendered config context: its mark now is unknown, and an "
+                       "unknown mark is never overwritten"}, 502)
+    now = management.mark(record)
+    local = record.get("local_context_data")
+    local = {} if local is None else copy.deepcopy(local)
+    top, key = management.KEY
+    if not isinstance(local, dict) or not isinstance(local.get(top, {}), dict):
+        raise Refused({"ok": False, "error": f"{device}'s local config context data holds "
+                       f"something other than a mapping where {management.KEY_WORDS} goes: "
+                       "correct it in NetBox first"}, 409)
+    if now["mode"] == mode and not now["problem"]:
+        raise Refused({"ok": False, "error": f"{device} is {MANAGEMENT[mode]} already "
+                       f"({now['from']}): nothing to write"}, 409)
+    held = copy.deepcopy(local)
+    others = sorted([k for k in local if k != top]
+                    + [f"{top}.{k}" for k in local.get(top, {}) if k != key])
+    local.setdefault(top, {})[key] = mode
+    return {"device": device,
+            "record": {"id": rid, "name": record.get("name") or device, "status": now["mode"],
+                       "from": now["problem"] or now["from"], "site": _name(record.get("site"))},
+            "status": mode, "others": others,
+            "plan": {"updates": [{"endpoint": "dcim/devices", "id": rid,
+                                  "name": f"{device} (management {now['mode']})",
+                                  "before": {"local_context_data": held},
+                                  "payload": {"local_context_data": local}}]}}
+
+
 def _status_of(record: dict) -> str:
     from modules.netbox_client import _status_value
 
@@ -436,8 +523,56 @@ def write_status(list_name: str, facts: dict, actor: str, authority: str) -> dic
     the write gate (`_nb_patch`: the master switch, its before in the modification record) as
     *actor* on *authority*, then read back. Run inside the caller's `list_writer`.
     ``{"ok", "list", "device", "record", "from", "to", "now", "error"}``."""
+    return _write_record(list_name, facts, actor, authority, {"status": facts["status"]},
+                         lambda session, base, rid: _read_status(session, base, rid), "status")
+
+
+def _read_status(session, base: str, rid) -> tuple:
+    from modules.netbox_client import _nb_read_by_id
+
+    state, back = _nb_read_by_id(session, base, "dcim/devices", rid)
+    return (state, _status_of(back)) if state == "ok" else (state, back)
+
+
+def write_management(list_name: str, facts: dict, actor: str, authority: str) -> dict:
+    """Set management's write (C2617): the mark PATCHed as `write_status` writes a status, read
+    back as NetBox renders it, then the network's inventory read again at once, so the mark is
+    in force in Mercury when this answers: until the inventory holds it, an observe-only device
+    is still one Mercury changes. An inventory that could not be read is the result's error,
+    never a success."""
+    from modules import inventory
+    from modules.device_netbox import record_by_name
+    from modules.inventory import management
+
+    def read_back(session, base, _rid):
+        state, back = record_by_name(session, base, facts["record"]["name"], context=True)
+        return (state, management.mark(back)["mode"]) if state == "ok" else (state, back)
+
+    out = _write_record(list_name, facts, actor, authority,
+                        facts["plan"]["updates"][0]["payload"], read_back, "management")
+    if out["now"] is None:
+        return out
+    got = inventory.refresh_list(list_name)
+    row = management.row_of(list_name, facts["device"])
+    out["in_force"] = ((management.OBSERVE if management.is_observe(row) else management.MANAGE)
+                       if got.get("ok") and row else "")
+    if out["ok"] and out["in_force"] != facts["status"]:
+        out["ok"] = False
+        out["error"] = (f"Mercury's inventory of {list_name} "
+                        + (f"could not be read again ({got.get('error') or 'no reason'})"
+                           if not got.get("ok") else
+                           f"holds {out['in_force'] or 'no row for it'}")
+                        + ": the mark is not in force here until the inventory is next read")
+    return out
+
+
+def _write_record(list_name: str, facts: dict, actor: str, authority: str, payload: dict,
+                  read_back, what: str) -> dict:
+    """PATCH *facts*' device record with *payload* through the write gate, then read its *what*
+    back by *read_back(session, base, id)* (``("ok", value)`` or why not): the one write Set
+    status and Set management share."""
     from modules import netbox_guard as nbg
-    from modules.netbox_client import _nb_patch, _nb_read_by_id, _nb_ready
+    from modules.netbox_client import _nb_patch, _nb_ready
 
     rec = facts["record"]
     out = {"ok": False, "list": list_name, "device": facts["device"], "record": rec,
@@ -448,54 +583,58 @@ def write_status(list_name: str, facts: dict, actor: str, authority: str) -> dic
         return out
     try:
         with nbg.for_list(list_name, actor=actor, authority=authority):
-            _nb_patch(session, base, f"dcim/devices/{rec['id']}/", {"status": facts["status"]})
+            _nb_patch(session, base, f"dcim/devices/{rec['id']}/", payload)
     except Exception as exc:                          # noqa: BLE001 (said in the result)
-        log.exception("netbox_ops: setting %s's NetBox status failed", facts["device"])
+        log.exception("netbox_ops: setting %s's NetBox %s failed", facts["device"], what)
         out["error"] = str(exc)
-    state, back = _nb_read_by_id(session, base, "dcim/devices", rec["id"])
+    state, back = read_back(session, base, rec["id"])
     if state == "ok":
-        out["now"] = _status_of(back)
+        out["now"] = back
         if not out["error"] and out["now"] != facts["status"]:
-            out["error"] = (f"NetBox read back {out['now'] or 'no status'} on device "
+            out["error"] = (f"NetBox read back {out['now'] or f'no {what}'} on device "
                             f"{rec['id']}, not {facts['status']}: the write did not land")
     else:
         out["error"] = out["error"] or (f"the read-back of NetBox device {rec['id']} failed "
-                                        f"({back}): whether its status changed is unknown")
+                                        f"({back}): whether its {what} changed is unknown")
     out["ok"] = not out["error"]
     return out
 
 
-def _status_moved(device: str):
-    def words(approved: str, now: str, plan: dict) -> str:
-        before = ((plan.get("updates") or [{}])[0].get("before") or {}).get("status")
+def _moved(device: str, what: str, read: dict):
+    """The refusal of a record that moved since the preview, naming both hashes and its *what*
+    now (*read*'s facts, as the confirm just read them)."""
+    def words(approved: str, now: str, _plan: dict) -> str:
+        held = ((read.get("facts") or {}).get("record") or {}).get("status")
         return (f"{device}'s NetBox record changed since the preview: the preview's plan hashed "
-                f"{approved[:12]}, NetBox's now hashes {now[:12]} (its status now "
-                f"{before or 'unknown'}): preview again")
+                f"{approved[:12]}, NetBox's now hashes {now[:12]} (its {what} now "
+                f"{held or 'unknown'}): preview again")
     return words
 
 
 def set_status(list_name: str, device: str, status: str, data: dict, actor: str,
-               where: str = "the device's NetBox tab") -> dict:
-    """Confirm and run Set status (C4422): one network writer held from the check to the
-    read-back, the confirm (`authorize`: the master switch, the token, `status_facts` again,
-    refusing a record that moved), then `write_status`. Raises `Refused` before anything is
-    written."""
+               where: str = "the device's NetBox tab", what: str = "status") -> dict:
+    """Confirm and run Set status (C4422), or Set management (C2617, *what* ``management``,
+    *status* the mark): one network writer held from the check to the read-back, the confirm
+    (`authorize`: the master switch, the token, the facts again, refusing a record that moved),
+    then its write. Raises `Refused` before anything is written."""
     from modules import netbox_guard as nbg
 
     if not list_name:
         raise Refused({"ok": False, "error": "list_name is required"}, 400)
     read = {}
+    facts_of = management_facts if what == "management" else status_facts
 
     def recompute():
-        read["facts"] = status_facts(list_name, device, status)
+        read["facts"] = facts_of(list_name, device, status)
         return read["facts"]["plan"]
     try:
-        with nbg.list_writer(list_name, f"setting {device}'s NetBox status", actor):
-            authorize(data, "status", list_name, recompute, actor,
-                      moved=_status_moved(device))
+        with nbg.list_writer(list_name, f"setting {device}'s NetBox {what}", actor):
+            authorize(data, what, list_name, recompute, actor, moved=_moved(device, what, read))
             facts = read["facts"]
-            authority = (f"{where}'s one-time confirmation of setting {device}'s NetBox status "
+            authority = (f"{where}'s one-time confirmation of setting {device}'s NetBox {what} "
                          f"from {facts['record']['status'] or 'none'} to {status}, by {actor}")
+            if what == "management":
+                return write_management(list_name, facts, actor, authority)
             return write_status(list_name, facts, actor, authority)
     except nbg.NetBoxBusy as exc:
         raise Refused({"ok": False, "busy": True, "error": (
@@ -516,14 +655,15 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
 
     if operation not in OPERATIONS:
         raise Refused({"ok": False, "error": f"no operation {operation!r}"}, 404)
-    if operation == "status":
+    if operation in ("status", "management"):
         if not configured():
             raise Refused({"ok": False, "error": "NetBox is not configured — set URL and API "
                            "token first."}, 400)
         from modules.netbox_guard import writes_allowed
-        facts = status_facts(list_name, device, status)
+        facts = (management_facts if operation == "management" else status_facts)(
+            list_name, device, status)
         return {"ok": True, "list": list_name, **facts, "writes_allowed": writes_allowed(),
-                **authorization_for("status", list_name, facts["plan"])}
+                **authorization_for(operation, list_name, facts["plan"])}
     if operation == "free":
         if not configured():
             raise Refused({"ok": False, "error": "NetBox is not configured — set URL and API "

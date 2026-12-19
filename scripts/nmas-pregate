@@ -2,7 +2,8 @@
 """Choose and run the tests a change touches, before the gate, so a gate is not refused on them
 (the operator's overnight item 9, 2026-11-12).
 
-    scripts/nmas-pregate [--range A..B] [--message FILE] [--list] [--no-wait] [--repo DIR]
+    scripts/nmas-pregate [--range A..B] [--nearest N] [--message FILE] [--list] [--no-wait]
+                         [--repo DIR]
     scripts/nmas-pregate --verdict TREE-OR-COMMIT
 
 The change is what is staged (`git diff --cached`), or the commits of `--range A..B`.
@@ -45,7 +46,15 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
      tree) gain or lose a name;
    - the changed test files themselves;
    - the fixed convention set (CONVENTIONS), the manual and fidelity tests (MANUAL) when
-     `docs/manual/` or a template changes, and the route tests (ROUTES) when `routes/` does.
+     `docs/manual/` or a template changes, the route tests (ROUTES) when `routes/` does, and
+     the script tests (SCRIPTS) when `scripts/` does.
+   **With `--nearest N`**, for a fix's own quick runs: in place of every parsed reason, the
+   changed test files and the N files nearest the change by what the coverage nightly measured
+   each test to run (scripts/nmas_reach.py; `scripts/nmas-coverage reach` fetches the map), with
+   the fixed sets. Chosen in about a second where the whole selection took 130 to 260 s beside a
+   gate, and 40 files where it chose 854 (2026-12-19). It says what the map could not answer: a
+   function written since, and a changed file no test is measured against (a script, a style).
+   It records no verdict: the pre-push hook asks for one of the whole selection.
 2. **The runs**, only while no gate runs: the full-suite lock names a live process (the same
    check the build briefs make), and then it waits, saying why every WAIT_EVERY_S, for at most
    WAIT_BOUND_S (`scripts/nmas-workers`' gate wait), or refuses at once with `--no-wait`.
@@ -134,6 +143,10 @@ MANUAL = ("tests/test_manual.py", "tests/test_manual_references.py",
 #: When routes/ changes.
 ROUTES = ("tests/test_route_gates.py", "tests/test_invalidation_map.py",
           "tests/test_route_reachability.py")
+#: When scripts/ changes: every test that scans the folder's scripts by property (2026-12-19: a
+#: new script refused two 20-minute gates, on two of these).
+SCRIPTS = ("tests/test_app_interpreter.py", "tests/test_git_is_pinned_to_its_repository.py",
+           "tests/test_requirements_lock.py", "tests/test_script_entry_points.py")
 
 #: The confined run's bound. Measured 2026-11-12 on the laptop at -n 2: the convention set alone
 #: took 81 s (no gate running); this tool's own first change, 18 files, took 191 s (a gate
@@ -1122,6 +1135,63 @@ def reached(change_, affected_of, products):
     return out
 
 
+def fixed_sets(files, add):
+    """The sets a change runs whatever it touches, and those its kind of file adds."""
+    for t in CONVENTIONS:
+        add(t, "the convention set")
+    manual = any(f.startswith("docs/manual/") for f in files)
+    if manual or any(f.startswith("templates/") and f.endswith(".html") for f in files):
+        why = "docs/manual/ changed" if manual else "a template changed"
+        for t in MANUAL:
+            add(t, f"the manual and fidelity tests ({why})")
+    if any(f.startswith("routes/") and f.endswith(".py") for f in files):
+        for t in ROUTES:
+            add(t, "the route tests (routes/ changed)")
+    if any(f.startswith("scripts/") for f in files):
+        for t in SCRIPTS:
+            add(t, "the script tests (scripts/ changed)")
+
+
+def select_nearest(repo, change_, tests, limit, reach):
+    """``({test path: [why, ...]}, [what the map could not answer])``: the changed test files,
+    the *limit* files nearest the change by measured reach, then the fixed sets."""
+    R = _load("nmas_reach_for_pregate", os.path.join(REPO, "scripts", "nmas_reach.py"))
+    chosen = {}
+
+    def add(t, why):
+        chosen.setdefault(t, []).append(why)
+
+    files, unread, templates, changed = change_.files, [], set(), {}
+    refs, _urls = template_graph(repo)
+    for f in files:
+        if f in tests:
+            add(f, "a changed test file")
+        elif f.endswith(".py") and not f.startswith("tests/"):
+            changed[f] = (R.touched(change_.text(f, "new"), change_.new_spans.get(f, []))
+                          | R.touched(change_.text(f, "old"), change_.old_spans.get(f, [])))
+        elif f.startswith("templates/") and f.endswith(".html"):
+            templates |= users_of(f[len("templates/"):], refs)
+        elif not f.startswith(("docs/", "tests/")):
+            unread.append(f"{f}: no test is measured against it: name its tests yourself")
+    texts = {}
+    for path in git(repo, "ls-files", "app.py", "routes/*.py", "modules/*.py").stdout.split():
+        with open(os.path.join(repo, path), encoding="utf-8", errors="replace") as fh:
+            texts[path] = fh.read()
+    for path, names in (R.rendering(texts, templates) if templates else {}).items():
+        changed.setdefault(path, set()).update(names)
+    near, unmeasured = R.nearest(reach, changed, len(reach["files"]))
+    here = [x for x in near if x[0] in tests and x[0] not in chosen]
+    for t, _points, n in here[:limit]:
+        add(t, f"ran {n} of the functions changed or drawing a changed template")
+    unread += [f"{name}: not in the map of {reach['commit'][:12]} (written since, or run by no "
+               "test)" for name in unmeasured]
+    if len(here) > limit:
+        unread.append(f"{len(here) - limit} further file(s) ran a changed function, each less "
+                      "of them alone: the gate runs them")
+    fixed_sets(files, add)
+    return chosen, unread
+
+
 def select(repo, change_, tests=None, routes=None, graph=None, products=None):
     """``{test path: [why, ...]}`` in a stable order: the change's own tests, the parsed
     reasons, then the fixed sets."""
@@ -1245,16 +1315,7 @@ def select(repo, change_, tests=None, routes=None, graph=None, products=None):
                             if lit:
                                 add(t, f"a browser file naming {r.rule}, whose page loads a "
                                        f"changed route (the literal {lit!r})")
-    for t in CONVENTIONS:
-        add(t, "the convention set")
-    if any(f.startswith("docs/manual/") for f in files) or templates:
-        why = "docs/manual/ changed" if any(f.startswith("docs/manual/") for f in files) \
-            else "a template changed"
-        for t in MANUAL:
-            add(t, f"the manual and fidelity tests ({why})")
-    if route_files:
-        for t in ROUTES:
-            add(t, "the route tests (routes/ changed)")
+    fixed_sets(files, add)
     return chosen
 
 
@@ -1656,6 +1717,8 @@ def summary(chosen, states):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--range", help="A..B: the commits after A up to B, in place of the index")
+    ap.add_argument("--nearest", type=int, metavar="N", help="the changed tests, the N files "
+                    "nearest the change by measured reach, and the fixed sets, alone")
     ap.add_argument("--message", help="a commit message file for scripts/hooks/commit-msg")
     ap.add_argument("--list", action="store_true", help="list the tests and why; run nothing")
     ap.add_argument("--no-wait", action="store_true", help="refuse at once while a gate runs")
@@ -1677,6 +1740,18 @@ def main(argv=None):
         say(f"nmas-pregate: no message file at {a.message}")
         return 2
     what = f"the range {a.range}" if a.range else "staged"
+    a.reach = None
+    if a.nearest is not None:
+        if a.nearest < 1:
+            say(f"nmas-pregate: --nearest is at least 1 file, not {a.nearest}")
+            return 2
+        R = _load("nmas_reach_for_pregate", os.path.join(REPO, "scripts", "nmas_reach.py"))
+        a.reach = R.load()
+        if not a.reach:
+            say(f"nmas-pregate: --nearest needs the measured map, and {R.STORE} holds none that "
+                "reads: fetch it with scripts/nmas-coverage reach")
+            return 2
+        what += f", the {a.nearest} nearest"
     if a.range:
         lo, sep, hi = a.range.partition("..")
         base_r = git(repo, "rev-parse", "--verify", "-q", f"{lo}^{{commit}}")
@@ -1724,7 +1799,14 @@ def _tested(a, repo, snap, tree, base, what, say):
                 f"working tree, and are not in the tested tree: {', '.join(loose[:8])}"
                 f"{' ...' if len(loose) > 8 else ''}")
     tests = test_files(snap)
-    chosen = select(snap, got, tests=tests)
+    if a.reach:
+        chosen, unread = select_nearest(snap, got, tests, a.nearest, a.reach)
+        say(f"nmas-pregate: the {a.nearest} nearest, by the coverage nightly of "
+            f"{a.reach['date']} at {a.reach['commit'][:12]}")
+        for line in unread:
+            say(f"  {line}")
+    else:
+        chosen = select(snap, got, tests=tests)
     absent = [t for t in chosen if not os.path.isfile(os.path.join(snap, t))]
     browser = [t for t in chosen if t in tests and tests[t].browser]
     confined = [t for t in chosen if t not in browser and t not in absent]
@@ -1914,8 +1996,12 @@ def _tested(a, repo, snap, tree, base, what, say):
     }
     if prior is not None:
         record["tests_carried_from"] = prior["at"]
-    path = record_verdict(repo, record)
-    say(f"nmas-pregate: the verdict for tree {tree}: {record['verdict']}, recorded in {path}")
+    if a.reach:
+        say(f"nmas-pregate: tree {tree}, its {a.nearest} nearest: {record['verdict']}; no verdict "
+            "recorded, since the rest of the selection was not run")
+    else:
+        path = record_verdict(repo, record)
+        say(f"nmas-pregate: the verdict for tree {tree}: {record['verdict']}, recorded in {path}")
     if failed:
         say("nmas-pregate: FAILED")
     elif not_run:

@@ -373,6 +373,9 @@ DEFAULTS: dict = {
     #: change starts (`modules/change_windows.py`). None by default: nothing is held. What an
     #: installation sets is its own; nothing in the product names one.
     "no_change_windows": [],
+    #: C2512: whether Mercury asks GitHub whether a newer release was pushed and what its
+    #: checks said (`reader_job.outside_off`). On, as every release before it.
+    "ask_github": True,
     # Heal to intent's kill switch (board H, guard 1; IBN_DESIGN section 3's global kill
     # switch): self-healing stopped everywhere. Off, as every release before it (nothing
     # healed). Written only by `modules/heal/policy.py` (`stop`, one press, no confirm;
@@ -1034,6 +1037,7 @@ SCHEMA: dict = {
         "ai_read_account_ping_traceroute": _BOOL,
         "ai_device_reads_as": {"enum": ["mercury", "read_only"]},
         "ai_assistant_on": _BOOL,
+        "ask_github": _BOOL,
         "wf_read_first": _BOOL,
         "wf_auto_backup": _BOOL,
         "wf_run_jenkins": _BOOL,
@@ -1546,6 +1550,8 @@ DESCRIPTIONS: dict = {
                                 "records; never a permission.",
     "credential_rotation_policies": "Per credential profile, the scheduled password rotation: "
                                     "how often, when and how many devices at once.",
+    "ask_github": "Let Mercury ask GitHub whether a newer release was pushed and whether its "
+                  "checks passed.",
     "no_change_windows": "Daily times when no scheduled change may start, such as a backup "
                          "window.",
     "heal_stopped": "Stop switch: when on, no network heals, whatever its own mode.",

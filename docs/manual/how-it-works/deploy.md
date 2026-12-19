@@ -79,6 +79,12 @@ the server answers from git and the credential store. Planning opens no device s
    capture by its hash, the device by reading it before anything is sent; see `pre_snapshot`
    below), and no credential changes.
 
+A dangerous line is one that can cut the device or its users off, or hand out a command that
+can: `shutdown`, `no ip address`, `no router` of a routing process, `reload`, erasing the saved
+configuration or the device's keys, and a `privilege` line that gives accounts below level 15 a
+command that is not a read (`privilege exec level 1 reload`). The read-only account's own
+`privilege` lines give it reads alone, and need no reason.
+
 To authorise a dangerous line you tick its box and type a reason (at least three words, not a
 copy of the line); typing it redraws only the card's checks, operands and authorisation note,
 never the box you type in, so you can type one reason after another, and the device is

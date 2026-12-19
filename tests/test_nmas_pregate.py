@@ -37,6 +37,9 @@ What each test holds:
   removed, a range tests its last commit's tree, the local-only files are never copied and
   their tests run in the checkout, an edit during the run is said and decides nothing, and a
   snapshot a gone run left is removed;
+- `--nearest N`: the changed tests, the N files nearest by measured reach and the fixed sets,
+  no other; a template counts through the functions drawing it; what the map cannot answer is
+  said; it records no verdict, and refuses with no map;
 - (C3421) the verdict per tree: a pass, a failure, a run that did not happen and a refused
   message recorded by the tree's id, asked by tree or commit (`--verdict`, 0 only for a pass),
   replaced by a later run, absent for --list, none for a tree never run.
@@ -45,6 +48,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -136,7 +140,7 @@ def _repo(tmp_path):
     r = tmp_path / "repo"
     r.mkdir()
     _git(tmp_path, "init", "-q", str(r))
-    for t in _tool().CONVENTIONS + _tool().MANUAL + _tool().ROUTES:
+    for t in _tool().CONVENTIONS + _tool().MANUAL + _tool().ROUTES + _tool().SCRIPTS:
         _write(r, t, "def test_a():\n    assert True\n")
     _write(r, "scripts/nmas-test", RUNNER, 0o755)
     # The skip check stood in: with NMAS_PREGATE_SKIP_REFUSE it refuses that test, as the real
@@ -273,7 +277,7 @@ class TestTheSelection:
         assert "tests/test_uses_g.py" not in chosen
         for t in _tool().CONVENTIONS:
             assert chosen[t] == ["the convention set"]
-        assert not set(_tool().MANUAL + _tool().ROUTES) & set(chosen)
+        assert not set(_tool().MANUAL + _tool().ROUTES + _tool().SCRIPTS) & set(chosen)
 
     def test_a_name_reading_a_changed_one_is_changed_too(self, tmp_path):
         r = _repo(tmp_path)
@@ -317,6 +321,14 @@ class TestTheSelection:
         assert "tests/test_page_client.py" not in chosen
         for t in _tool().ROUTES:
             assert chosen[t] == ["the route tests (routes/ changed)"]
+
+    def test_a_new_script_chooses_the_script_tests(self, tmp_path):
+        r = _repo(tmp_path)
+        _write(r, "scripts/nmas-new", "#!/usr/bin/env python3\nprint(1)\n", 0o755)
+        _git(r, "add", "scripts/nmas-new")
+        chosen = _chosen(r)
+        for t in _tool().SCRIPTS:
+            assert "the script tests (scripts/ changed)" in chosen[t]
 
     def test_a_manual_change_chooses_the_manual_tests(self, tmp_path):
         r = _repo(tmp_path)
@@ -1100,6 +1112,72 @@ class TestTheVerdict:
         rc, out = _run(r, "--list")
         assert rc == 0 and "no verdict recorded" in out, out
         assert not (r / ".git" / "nmas-pregate").exists()
+
+
+class TestTheNearest:
+    """`--nearest N` (the operator's speed-ups, 2026-12-18): ranked by the coverage nightly's
+    measurement, planted here as a map of the repository's own functions."""
+
+    FILES = ["tests/test_uses_f.py", "tests/test_uses_g.py", "tests/test_uses_h.py",
+             "tests/test_page_client.py", "tests/test_names_part.py"]
+
+    def _map(self, tmp_path):
+        path = tmp_path / "reach.json"
+        path.write_text(json.dumps({
+            "commit": "c" * 40, "date": "2026-12-19", "run": 83, "files": self.FILES,
+            "modules": {"modules/alpha.py": {"f": [0, 1], "g": [1], "h": [0, 1, 2]},
+                        "routes/pages.py": {"page": [3], "other": [4]}}}))
+        return {"NMAS_TEST_REACH": str(path)}
+
+    def _listed(self, repo, n, env):
+        rc, out = _run(repo, "--nearest", str(n), "--list", env=env)
+        assert rc == 0, out
+        tool = _tool()
+        fixed = set(tool.CONVENTIONS + tool.MANUAL + tool.ROUTES + tool.SCRIPTS)
+        got = re.findall(r"^  listed .* (tests/\w+\.py): ", out, re.M)
+        return [t for t in got if t not in fixed], out
+
+    def test_the_file_that_alone_runs_what_changed_comes_first(self, tmp_path):
+        r = _repo(tmp_path)
+        _edit(r, "modules/alpha.py", "    return f() + 1", "    return f() + 2")
+        _edit(r, "modules/alpha.py", "    return 3", "    return 4")
+        env = self._map(tmp_path)
+        # g is test_uses_g's alone; h is run by three. test_uses_f's and _h's tie by name.
+        assert self._listed(r, 1, env)[0] == ["tests/test_uses_g.py"]
+        got, out = self._listed(r, 2, env)
+        assert got == ["tests/test_uses_g.py", "tests/test_uses_f.py"]
+        assert "1 further file(s) ran a changed function" in out
+
+    def test_a_template_counts_through_the_function_drawing_it(self, tmp_path):
+        r = _repo(tmp_path)
+        _edit(r, "templates/v2/_part.html", "part", "a part")
+        assert self._listed(r, 5, self._map(tmp_path))[0] == ["tests/test_page_client.py"]
+
+    def test_what_the_map_cannot_answer_is_said(self, tmp_path):
+        r = _repo(tmp_path)
+        _edit(r, "modules/alpha.py", "def h():", "def new():\n    return 0\n\n\ndef h():")
+        _write(r, "static/js/x.js", "1;\n")
+        _git(r, "add", "static/js/x.js")
+        _got, out = self._listed(r, 5, self._map(tmp_path))
+        assert "modules/alpha.py::new: not in the map" in out
+        assert "static/js/x.js: no test is measured against it" in out
+
+    def test_a_pass_records_no_verdict_and_a_failure_is_one(self, tmp_path):
+        r = _repo(tmp_path)
+        _edit(r, "modules/alpha.py", "    return f() + 1", "    return f() + 2")
+        env = self._map(tmp_path)
+        rc, out = _run(r, "--nearest", "1", env=env)
+        assert rc == 0 and "no verdict recorded" in out, out
+        assert _line(out, "tests/test_uses_g.py").strip().startswith("passed")
+        assert _run(r, "--verdict", _git(r, "write-tree").strip())[0] == 1
+        _edit(r, "tests/test_uses_g.py", "== 2", "== 3  # PLANT_FAIL")
+        assert _run(r, "--nearest", "1", env=env)[0] == 1
+
+    def test_without_a_map_it_refuses_and_names_the_fetch(self, tmp_path):
+        r = _repo(tmp_path)
+        _edit(r, "modules/alpha.py", "    return 3", "    return 4")
+        rc, out = _run(r, "--nearest", "3", env={"NMAS_TEST_REACH": str(tmp_path / "none")})
+        assert rc == 2 and "scripts/nmas-coverage reach" in out, out
 
 
 def test_a_bound_that_fires_ends_its_run(tmp_path):

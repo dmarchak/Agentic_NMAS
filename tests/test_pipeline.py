@@ -362,6 +362,31 @@ class TestSafetyConstants:
     def test_no_router_ospf_is_dangerous(self):
         assert any(p.search("no router ospf 1") for p in _DANGEROUS_PATTERNS)
 
+    @pytest.mark.parametrize("line", [
+        "privilege exec level 1 reload", "privilege exec all level 3 configure",
+        " privilege exec level 0 clear", "privilege configure level 3 interface",
+        "privilege interface all level 7 shutdown", "priv exec level 14 debug"])
+    def test_a_line_giving_a_low_level_a_command_that_is_not_a_read_is_dangerous(self, line):
+        """C3515: it changes what every account below 15 may run, so a person says why: the
+        preview flags it and the gate halts on it, by one answer."""
+        from modules.pipeline import dangerous_commands
+
+        assert dangerous_commands([line, "hostname edge1"]) == [line.strip()]
+        gate = TestTheCIGateSaysWhatItChecks()
+        with pytest.raises(PipelineStageError, match="dangerous command detected"):
+            gate._run([line])
+        assert gate._run([line], allowed=[line.strip()]).ci_passed is True
+
+    @pytest.mark.parametrize("line", [
+        "privilege exec level 3 show telemetry ietf subscription", "privilege exec level 1 show",
+        "privilege exec all level 3 ping", "privilege exec level 15 reload",
+        "no privilege exec level 1 reload", "username ops privilege 15 secret x"])
+    def test_a_read_at_any_level_and_a_line_that_gives_nothing_need_no_reason(self, line):
+        """The read-only account's own lines, which Mercury renders, among them."""
+        from modules.pipeline import dangerous_commands
+
+        assert dangerous_commands([line]) == []
+
     def test_ordinary_interface_command_is_not_dangerous(self):
         cmd = "interface GigabitEthernet0/0"
         assert not any(p.search(cmd) for p in _DANGEROUS_PATTERNS)

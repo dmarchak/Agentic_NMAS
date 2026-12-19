@@ -193,6 +193,9 @@ def check():
     from modules import reader_job
     from modules.readers import app_pushed
 
+    off = reader_job.outside_off(app_pushed.READER.name)
+    if off:
+        return jsonify({"ok": False, "error": off}), 409
     if not reader_job.running(app_pushed.READER.name):
         return jsonify({"ok": False, "error": (
             "the reader jobs do not run in this process, so nothing was asked; the app's "

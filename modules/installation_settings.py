@@ -400,6 +400,19 @@ CARDS = {
         "note": "No scheduled change starts inside a window, and a run that reaches one stops "
                 "there (the scheduled credential rotation today). Times are UTC, every day.",
     },
+    # C2512: whether Mercury asks GitHub at all (`reader_job.outside_off`), for a network where
+    # an attempt to reach it is itself an incident.
+    "outside": {
+        "group": "outside_services", "title": "Outside services", "tab": "connections",
+        "fields": (_f("ask_github", "Ask GitHub", "switch",
+                      "on: Mercury asks whether a newer release was pushed, and what the "
+                      "checks of each release said; off: it asks GitHub nothing and looks up "
+                      "no name"),),
+        "secret": None, "with_id": None, "integration": None,
+        "note": "While it is off, Update offers no release, and an update waiting for its "
+                "checks is not started. Each network's configuration repository has its own "
+                "remote, under that network.",
+    },
     # Phase 8's gateway (modules/ai; PHASE8_PLAN 13.1, 15.8, 15.12): the key, the two caps,
     # the hosted allowance with its recorded reason, and a Test that is one real, paid call
     # through the whole gateway, run only when a person presses it (never the integrations

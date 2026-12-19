@@ -1387,15 +1387,19 @@ class TestNetBoxCards(_Cards):
     from tests import test_settings_v2 as _st, test_netbox_v2 as _nv
     from tests import test_free_held_address as _fh
     from tests import test_netbox_status as _ns
+    from tests import test_netbox_management as _nm
     networks, nb, tracked = hosted(_st.networks), hosted(_nv.nb), hosted(_nv.tracked)
     retired_v4 = hosted(_fh.retired_v4)
     rec = hosted(_ns.rec)
+    marked = hosted(_nm.rec)
 
     CASES = {
         # C1504: Free <address> from <record>…'s own preview, its confirm Free <address>.
         "free": ("_netbox_job.html", "Free {{ job.address }}", r"Free 192\.0\.2\.9", "viewer"),
         # C4422: Set status…'s own preview, its confirm Set status.
         "status": ("_netbox_job.html", "Set status", r"Set status", "viewer"),
+        # C2617: Set management…'s own preview, its confirm Set management.
+        "management": ("_netbox_job.html", "Set management", r"Set management", "viewer"),
         "import": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
                    r"Import", "viewer"),
         "remove": ("_netbox_job.html", "{{ 'Remove' if op == 'remove' else 'Import' }}",
@@ -1425,6 +1429,19 @@ class TestNetBoxCards(_Cards):
         from tests.test_netbox_status import _status_card
         request.getfixturevalue("rec")
         return _status_card(request.getfixturevalue("networks"))[2]
+
+    def drawn_management(self, request):
+        from tests.test_netbox_management import _card
+        request.getfixturevalue("marked")
+        return _card(request.getfixturevalue("networks"))[2]
+
+    def blocked_management(self, request, monkeypatch):
+        from tests.test_netbox_management import _card
+        request.getfixturevalue("marked")
+        as_service(monkeypatch)
+        html = _card(request.getfixturevalue("networks"))[2]
+        assert "manage -&gt; observe" in html, "floor: the management preview is drawn"
+        return html
 
     def blocked_status(self, request, monkeypatch):
         from tests.test_netbox_status import _status_card
@@ -3079,9 +3096,9 @@ class TestThePopulation:
         job card's Set status, C4422, 2026-12-01; 108 until Restore intent's Restore <device> to
         its intent, C4469's slice 3, 2026-12-06; 109 until Keep device's Keep <device> as it
         runs, C4375, 2026-12-07; 110 until an incident's Approve the shorter route, C4572,
-        2026-12-19)."""
+        2026-12-19; 111 until NetBox's job card's Set management, C2617, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 111, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 112, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

@@ -2177,6 +2177,126 @@ def netbox_status_result(row: dict, record_status: dict = None) -> dict:
         titles={"sent": "What was written to NetBox", "checks": "What NetBox held after"})
 
 
+def _management_words(value: str) -> str:
+    from modules.netbox_ops import MANAGEMENT
+
+    return MANAGEMENT.get(value or "", value or "unknown")
+
+
+def netbox_management_preview(d: dict, confirm: dict) -> dict:
+    """Set management (C2617), drawn by the component (7.1): one device's observe-only mark in
+    NetBox, from what holds now to the one chosen, and what Mercury may do with the device
+    after. *d* is `netbox_ops.dry_run`'s ``management``."""
+    from modules.inventory.management import FROM_ASSIGNED, KEY_WORDS, OBSERVE
+
+    rec, device = d.get("record") or {}, d.get("device") or "the device"
+    rid, to = rec.get("id"), _management_words(d.get("status"))
+    was = _management_words(rec.get("status"))
+    minutes = max(1, round((d.get("expires_in") or 300) / 60))
+    others = list(d.get("others") or [])
+    after = (f"Mercury then reads {device}, captures it and reports its drift, and refuses every "
+             "change to it: a deploy, a restore, self-healing, a reload."
+             if d.get("status") == OBSERVE else
+             f"Mercury may then change {device}: a deploy, a restore or a reload a person "
+             "confirms, and self-healing as its network's policy allows.")
+    what_not = [
+        {"target": device, "kind": "in_force", "lines": [], "text": after},
+        {"target": device, "kind": "status_only", "lines": [],
+         "text": "Only this mark changes, in the record's own local config context data: "
+                 + (f"what else that holds ({', '.join(others)}) is sent back as it is"
+                    if others else "it holds nothing else")
+                 + ", and every other field is left as NetBox holds it."},
+        {"target": device, "kind": "survives", "lines": [],
+         "text": "Where the data survives: the local config context data before is in Mercury's "
+                 "modification record (netbox_modified.json) and NetBox's changelog."},
+        {"target": device, "kind": "no_device", "lines": [],
+         "text": "No device is reached and nothing in git changes."},
+    ]
+    if rec.get("from") == FROM_ASSIGNED:
+        what_not.insert(1, {
+            "target": device, "kind": "overrides", "lines": [],
+            "text": f"{was} comes from {FROM_ASSIGNED}. The device's own mark wins over it, "
+                    "for this device alone."})
+    gates = [
+        gate("the device's NetBox record, read", "pass",
+             f"NetBox device {rid} is named {device}; {was}: {rec.get('from')}"),
+        _writes_gate(d.get("writes_allowed")),
+        gate("NetBox unchanged since this preview", "at_apply",
+             "the record is read again when you confirm: if its mark or its local config "
+             "context data changed, nothing is written and you are asked to preview again"),
+        gate("no other NetBox write holds this network", "at_apply",
+             "an import or removal running for it refuses this, naming who"),
+        gate("a one-shot confirmation", "at_apply",
+             f"valid {minutes} minute(s), once, for this plan only"),
+    ]
+    target = {
+        "name": device, "state": "ready", "selectable": True,
+        "program": {"lines": [f"update dcim/devices #{rid} {device}: local config context data, "
+                              f"{KEY_WORDS} {rec.get('status')} -> {d.get('status')}"],
+                    "dangerous": [], "authorised": [], "authorisation_error": "", "notes": [],
+                    "caption": "What will be written to NetBox", "unit": "write(s) to NetBox",
+                    "none": "Nothing."},
+        "operands": [{"name": "Record", "value": f"{device} (NetBox device {rid})"},
+                     {"name": "Management now", "value": was},
+                     {"name": "Management set", "value": to},
+                     {"name": "Plan hash", "value": (d.get("plan_hash") or "")[:16]}],
+        "gates": gates,
+    }
+    return build(action="netbox_management",
+                 summary=f"Set {device} from {was} to {to} in NetBox (device {rid}).",
+                 targets=[target], what_not=what_not, nothing_left_out="", confirm=confirm,
+                 titles={"program": "What will be written to NetBox"})
+
+
+def netbox_management_result(row: dict, record_status: dict = None) -> dict:
+    """Set management (C2617), drawn by the result component (7.1) from the job's record of it.
+    Success only when NetBox read back the mark set and Mercury's inventory holds it."""
+    from modules.inventory.management import KEY_WORDS
+
+    device = row.get("device") or "the device"
+    rid = (row.get("record") or {}).get("id")
+    was, to = _management_words(row.get("from")), _management_words(row.get("to"))
+    now, held = row.get("now"), row.get("in_force") or ""
+    if row.get("ok"):
+        level, summary = "success", (f"{device} is {to} (was {was}), read back from NetBox and "
+                                     "in force in Mercury.")
+    else:
+        level = "partial" if now == row.get("to") else "failed"
+        summary = (f"{device} was set to {to} in NetBox, but " if level == "partial" else
+                   f"{device} was not set to {to}: ") + f"{row.get('error') or 'no reason'}."
+    said = [f"NetBox device {rid} read back {_management_words(now)}"] if now is not None else []
+    if said:
+        said.append(f"Mercury's inventory holds {_management_words(held)}" if held else
+                    "Mercury's inventory does not hold it yet")
+    target = {"name": device, "outcome": {"success": "deployed"}.get(level, level),
+              "words": {"success": "set", "partial": "set, not in force yet",
+                        "failed": "not set"}[level],
+              "sent": {"lines": [f"update dcim/devices #{rid} {device}: local config context "
+                                 f"data, {KEY_WORDS} {row.get('from')} -> {row.get('to')}"],
+                       "program_hash": "", "caption": "What was written to NetBox",
+                       "none": "Nothing was written."},
+              "checks": {"ran": now is not None, "ok": bool(row.get("ok")), "statements": said,
+                         "why": "NetBox could not be read back"}}
+    rs = record_status or {"ok": True}
+    statement = (f"Recorded {row.get('at', '?')} by {row.get('actor') or 'an unrecorded actor'} "
+                 "in this card's record (the NetBox job); the local config context data before "
+                 "in Mercury's modification record; NetBox's changelog holds the write."
+                 if rs.get("ok") else
+                 f"THE JOB RECORD WAS NOT WRITTEN: {rs.get('error') or 'no reason'}. The write "
+                 "happened; the modification record and NetBox's changelog hold it.")
+    return build_result(
+        action="netbox_management", level=level, summary=summary, targets=[target],
+        did_not=[{"target": device, "kind": "status_only", "lines": [],
+                  "text": "Only the record's management mark was written; no device was "
+                          "reached."}],
+        nothing_left_out="",
+        record={"commit": "", "tags": [], "baseline": "", "statement": statement,
+                "written": _record_written(record_status)},
+        not_watched="NetBox is read back once, here; the inventory reads the mark again on its "
+                    "own interval.",
+        titles={"sent": "What was written to NetBox", "checks": "What holds after"})
+
+
 #: What phase 1 of onboarding creates, per completed step, in words (C86).
 _ONBOARD_STEP_WORDS = {
     "credentials": "the bootstrap credential, staged in the credential store for this device",

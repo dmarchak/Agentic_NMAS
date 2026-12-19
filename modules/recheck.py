@@ -200,6 +200,10 @@ def ask(name: str, by: str, now: float = None) -> dict:
         return {"ok": False, "refused": "unknown", "reader": name,
                 "reason": f"no check named {name or '(none given)'} is registered",
                 "operands": {"asked": name, "registered": len(reader_job.readers())}}
+    off = reader_job.outside_off(name)
+    if off:
+        return {"ok": False, "refused": "turned_off", "reader": name, "reason": off,
+                "operands": {}}
     if not reader_job.running(name):
         return {"ok": False, "refused": "not_here", "reader": name,
                 "reason": (f"the checks do not run in this process, so nothing was asked; "

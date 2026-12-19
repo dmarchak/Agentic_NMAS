@@ -141,6 +141,8 @@ SCOPES: dict = {
     **_group(HOST, "credential_rotation", "credential_rotation_policies"),
     # C1317: the installation's (a nightly backup or a freeze is the host's, not a network's).
     **_group(HOST, "no_change_windows", "no_change_windows"),
+    # C2512: whether this installation asks GitHub about Mercury's own releases.
+    **_group(HOST, "outside_services", "ask_github"),
     # Heal to intent's kill switch (board H, guard 1): one for the installation, stopping every
     # network's healing at once.
     **_group(HOST, "heal_kill_switch", "heal_stopped"),

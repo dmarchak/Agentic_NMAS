@@ -40,7 +40,7 @@ Rotate credential, Persist and Run a privileged command are greyed, each saying 
 every one of them is refused by the server too, naming the key. **Reload** opens its card, and
 the card's first gate, "Mercury may change it", fails on an observe-only device: observe means
 Mercury changes nothing on it, its running state included (a router's reload takes down what it
-serves). To reload one through Mercury, set it to manage in NetBox first, on its record. No
+serves). To reload one through Mercury, set it to **Managed** first (its NetBox tab, **Set management…**). No
 onboarding is accepted at an observe-only device's management address either (its primary IPv4
 or IPv6, or its out-of-band address), whatever name it is given. **A host** (its role's
 `mercury_kind` is `host`, a Linux host Mercury manages services on) is offered no Save running config or
@@ -459,6 +459,11 @@ shows the status now and the status set, writing nothing. Confirm with **Set sta
 **Setting…**): the record is read again, refused if its status changed, written, and read back
 ([how](netbox-import#set-status)). The assistant can propose the same change as a plan, which
 you approve.
+
+**Set management…** sets whether {{product}} may change the device: **Managed**, or **Observe
+only**, which it reads and never changes. Its preview says what follows and writes nothing;
+confirm with **Set management** (busy as **Setting…**)
+([how](netbox-import#set-management)). It is offered on a network read from NetBox.
 
 ## Neighbours {#neighbours}
 

@@ -22,6 +22,10 @@ broken hook must not stop every command.
   names configuration (`golden`, `config_repo`, `.cfg`, `running-config`, `show run`,
   `LISTS_DIR`…) in the part run there, OR in any local file the segment names (a script
   redirected or piped into the host's interpreter is read here, before it is sent).
+- **C2346:** a segment that reaches a host and is fed a local file (`< file`, `cat file |`, a
+  `.py` or `.sh` named before the pipe) the hook does not find: not written yet, or named
+  through a shell variable the hook cannot expand. What it cannot read, it cannot check, and a
+  script written by a call started beside this one was sent unread (2026-12-19).
 - A local segment naming a script outside this checkout (a scratch script) whose text
   names a config store.
 
@@ -191,16 +195,39 @@ def _remote_part(seg):
     return None
 
 
-def _local_files(seg):
+def _local_files(seg, cwd=""):
     """Existing local files the segment names (a script redirected or piped to a host)."""
     out = []
     for tok in seg:
         if tok in ("<", ">", "|") or _base(tok) in ("nmas-host",) + READERS:
             continue
-        path = os.path.expanduser(tok)
+        path = os.path.join(cwd, os.path.expanduser(tok))
         if os.path.isfile(path) and os.path.getsize(path) < 1_000_000:
             out.append(path)
     return out
+
+
+def _missing_input(seg, cwd=""):
+    """The local file *seg* feeds to a host that is not on disk as it is named, or None
+    (C2346): a redirect's file anywhere in the segment, and, before the program that reaches
+    the host, `cat`'s operands and any `.py` or `.sh`. `/dev/null` is no script."""
+    host = next(i for i, tok in enumerate(seg) if _base(tok) in ("nmas-host", "ssh", "scp"))
+    fed, program = [], ""
+    for i, tok in enumerate(seg):
+        prev = seg[i - 1] if i else "|"
+        if prev in ("<", "<>"):
+            fed.append(tok)
+        elif i < host:
+            if prev == "|":
+                program = _base(tok)
+            elif tok.endswith((".py", ".sh")) or (
+                    program == "cat" and not tok.startswith(("-", "<", ">", "|"))
+                    and not prev.startswith((">", "<"))):
+                fed.append(tok)
+    for tok in fed:
+        if not os.path.exists(os.path.join(cwd, os.path.expanduser(tok))):
+            return tok
+    return None
 
 
 def _read(path):
@@ -215,7 +242,8 @@ def _inside_checkout(path):
     return os.path.abspath(path).startswith(ROOT + os.sep)
 
 
-def bash_offence(command):
+def bash_offence(command, cwd=None):
+    cwd = cwd or ""
     for seg in _segments(_tokens(command)):
         if _runs_reader(seg):
             continue
@@ -228,13 +256,19 @@ def bash_offence(command):
             m = CONFIG_WORDS.search(" ".join(remote))
             if m:
                 return f"this command reads configuration on a host ({m.group(0)!r})"
-            for path in _local_files(seg):
+            missing = _missing_input(seg, cwd)
+            if missing is not None:
+                return (f"this command feeds {missing!r} to a host, and no file is there by "
+                        "that name now, so what it holds was not checked (write it first, in "
+                        "a call of its own that has finished, and name it by its full path, "
+                        "not through a shell variable)")
+            for path in _local_files(seg, cwd):
                 m = CONFIG_WORDS.search(_read(path))
                 if m:
                     return (f"the script {os.path.basename(path)} sent to a host names "
                             f"configuration ({m.group(0)!r})")
             continue
-        for path in _local_files(seg):
+        for path in _local_files(seg, cwd):
             if not _inside_checkout(path) and path.endswith((".py", ".sh")):
                 m = SCRIPT_STORE_WORDS.search(_read(path))
                 if m:
@@ -254,10 +288,11 @@ def path_offence(path):
 
 
 def offence(call):
+    cwd = call.get("cwd")
     name = call.get("tool_name") or ""
     args = call.get("tool_input") or {}
     if name == "Bash":
-        return bash_offence(args.get("command") or "")
+        return bash_offence(args.get("command") or "", cwd if isinstance(cwd, str) else None)
     if name in ("Read", "Grep"):
         return path_offence(args.get("file_path") or args.get("path") or "")
     return None

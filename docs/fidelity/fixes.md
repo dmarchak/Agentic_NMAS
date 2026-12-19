@@ -36,7 +36,8 @@ Compared again 2026-12-11 (C1811's age half): `INTENT_KIND` gains `at_intent_old
 Compared again 2026-12-14 (C3291): `_macros.html`'s `clock` comment names its new 'date-year' form, which only History › Query draws; nothing on this page moves. Compared by the template's diff. Templates sha256 before: `4e044d94bd6860eb78addcd88be0623e2fe17c0198fa3ff935c15526322871d2`.
 Compared again 2026-12-14 (C3562): `_macros.html`'s `icon` says its stroke (no fill, the text's colour, 2 wide, round ends and joins) once in the stylesheet's `.ico` rule rather than on every icon's tag; every icon draws as before and nothing moves. Compared by the template's and the stylesheet's diff, not a new shot. Templates sha256 before: `4a6366a1eb0768e8cdd2aceffd2dfd258271a89a6025fce4f61db657295d9c5a`.
 Compared again 2026-12-19 (C3777): screen 1b, the command shapes waiting on an admin, above the list and only while one waits (`_fixes_shapes.html`, `_line_shapes.html`), shot in Firefox at 1280 and 390 beside the board; the first shot showed the rows running off the card (C4576, fixed in the same commit). Every other region is unchanged; its row below is new. Templates sha256 before: `38950f9059fb4cd3215ad33e436a61ad80abd8f71080eb2bb49f083f6ea0f448`.
-Templates sha256: `e46cefa55798eab518b814626b6b6cb31b28b0c41925d0334dd31c4710a6e3a8`
+Compared again 2026-12-19 (Only `check_again` in `_macros.html` changed (C2512: one sentence in place of the button while GitHub is turned off), a macro Update and About draw and this page does not; nothing this page draws moved.)
+Templates sha256: `82e18a11e0974ac098a8edff51582e327bd7d04af05cf05712458a5c4bfddfb6`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.

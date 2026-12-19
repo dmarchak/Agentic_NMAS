@@ -1091,16 +1091,26 @@ def _no_devices_source(source: str, label: str, lst: str, what: str, presence=No
                                  "its first device")
 
 
+#: The sources that draw an outside service's reader, each with that reader (C2512).
+OUTSIDE_SOURCES = {"ci": "ci-verdict", "pushed": "app-pushed", "ci_agreement": "ci-agreement",
+                   "scheduled_jobs": "scheduled-jobs"}
+
+
 def _not_applicable_source(source: str, label: str):
     """The result of a source this installation has no use for as a whole (C2521: the laptop
     kit's server-only sources, `installation_kind.SOURCES`), or None to read it as before. Its
     finding is the reason, "not applicable on a laptop kit: ...", one line under What was
-    checked; it is not read and raises no row."""
+    checked; it is not read and raises no row. A source whose reader asks GitHub is marked the
+    same way while the installation has that turned off (C2512, `OUTSIDE_SOURCES`)."""
     from modules import installation_kind as K
 
     why = K.source(source)
     if not why:
-        return None
+        from modules import reader_job
+
+        off = reader_job.outside_off(OUTSIDE_SOURCES.get(source, ""))
+        return source_result(source, label, read_at=time.time(), took_ms=0, checked=off,
+                             marked=reader_job.OUTSIDE_MARK) if off else None
     return source_result(source, label, read_at=time.time(), took_ms=0,
                          checked=f"{K.MARK}: {why}", marked=K.MARK)
 

@@ -323,6 +323,69 @@ class TestTheHook:
         assert r.returncode == 1 and "could not read the tool call" in r.stderr
 
 
+class TestAFileTheHookCannotFind:
+    """C2346 (the operator, 2026-12-19: "Close the gap"): a script written by one call and sent
+    to a host by another started beside it was not on disk when the hook looked, so it was sent
+    unread. A host send fed a file the hook does not find is refused, naming the file."""
+
+    @staticmethod
+    def sends(path):
+        return [f"scripts/nmas-host nmas -- env PYTHONDONTWRITEBYTECODE=1 python3 - < {path}",
+                f"scripts/nmas-host nmas -- python3 - 2>/dev/null <{path} | head -5",
+                f"cat {path} | scripts/nmas-host nmas -- python3 -",
+                f"ssh someone@host python3 - < {path}"]
+
+    def test_a_script_not_on_disk_yet_is_refused_and_named(self, tmp_path):
+        path = str(tmp_path / "later.py")
+        for command in self.sends(path):
+            r = hook("Bash", command=command)
+            assert r.returncode == 2, (command, r.stderr)
+            assert path in r.stderr and "no file is there" in r.stderr, command
+
+    def test_the_same_script_once_written_is_judged_by_what_it_holds(self, tmp_path):
+        path = tmp_path / "later.py"
+        path.write_text("print(1)\n", encoding="utf-8")
+        for command in self.sends(str(path)):
+            r = hook("Bash", command=command)
+            assert r.returncode == 0, (command, r.stderr)
+        path.write_text('open("golden/r1.cfg")\n', encoding="utf-8")
+        for command in self.sends(str(path)):
+            r = hook("Bash", command=command)
+            assert r.returncode == 2 and "names configuration" in r.stderr, (command, r.stderr)
+
+    def test_a_script_written_and_sent_in_one_command_is_refused(self, tmp_path):
+        path = tmp_path / "now.py"
+        r = hook("Bash", command=f"cp /x/a.py {path} && scripts/nmas-host nmas -- python3 - "
+                                 f"< {path}")
+        assert r.returncode == 2 and str(path) in r.stderr, r.stderr
+
+    def test_a_name_behind_a_shell_variable_is_refused(self, tmp_path):
+        (tmp_path / "x.py").write_text("print(1)\n", encoding="utf-8")
+        r = hook("Bash", command=f"S={tmp_path}; scripts/nmas-host nmas -- python3 - < $S/x.py")
+        assert r.returncode == 2 and "$S/x.py" in r.stderr, r.stderr
+
+    def test_a_relative_name_is_looked_for_in_the_calls_folder(self, tmp_path):
+        (tmp_path / "x.py").write_text('open("golden/r1.cfg")\n', encoding="utf-8")
+        command = "scripts/nmas-host nmas -- python3 - < x.py"
+        for cwd, words in ((str(tmp_path), "names configuration"),
+                           (str(tmp_path.parent), "no file is there")):
+            r = subprocess.run([sys.executable, HOOK], capture_output=True, text=True,
+                               input=json.dumps({"tool_name": "Bash", "cwd": cwd,
+                                                 "tool_input": {"command": command}}))
+            assert r.returncode == 2 and words in r.stderr, (cwd, r.stderr)
+
+    def test_what_feeds_no_missing_file_still_runs(self):
+        for command in (
+                "scripts/nmas-host nmas -- date < /dev/null",
+                "echo 'a b' | scripts/nmas-host nmas -- cat",
+                # A script named in the part run there is the host's own file.
+                "scripts/nmas-host nmas -- python3 /srv/app/scripts/none_here.py",
+                # No host is reached: a missing file is the shell's to report.
+                "python3 /nowhere/none_here.py < /nowhere/in.txt"):
+            r = hook("Bash", command=command)
+            assert r.returncode == 0, (command, r.stderr)
+
+
 class TestTheSettings:
     def test_wired_for_bash_read_and_grep(self):
         settings = json.load(open(SETTINGS, encoding="utf-8"))

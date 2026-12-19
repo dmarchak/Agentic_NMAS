@@ -689,7 +689,8 @@ EDGE_ARCHITECTURE section 9.3's table. "Fixed public" is a public host written i
   stored key. `egress_classes.classification_marking` answers "" for every network, so no marking
   can force it off yet (C1720). EDGE_ARCHITECTURE 9.3's sentence saying none was called is
   corrected.
-- **Three readers reach public or remote hosts with no switch:**
+- **Three readers reach public or remote hosts with no switch** (a fourth, `scheduled_jobs`, every
+  1800 s, was found on 2026-12-19; since then one setting, `ask_github`, stops all four, C2512):
   - `ci_verdict` (every 900 s) and `ci_agreement` (every 900 s) call `api.github.com`;
   - `app_pushed` (every 300 s) runs `git ls-remote origin`;
   - all three are registered unconditionally (`modules/reader_job.py`); C2512.
@@ -807,7 +808,7 @@ register searched first.
 | Updates have a local path | Update and `nmas-deploy` gate on GitHub's CI verdict, with no signed-bundle path | C2370, C1008 |
 | Install has a local path | The host steps fetch from PyPI and Docker Hub, with no offline bundle (section 10) | C1008 |
 | Certificates have a local path | Mercury serves plain HTTP on Werkzeug, and TLS comes only from Cloudflare's edge | C248 |
-| Online features are off until configured | `ci_verdict`, `ci_agreement` and `app_pushed` run with no switch | C2512 |
+| Online features are off until configured | `ci_verdict`, `ci_agreement`, `app_pushed` and `scheduled_jobs` ask GitHub unless `ask_github` is turned off (on by default) | C2512 (closed) |
 | Online features are off until configured | The stack's phone-homes (NetBox census, Grafana and Loki reporting, update checks) are at their defaults | C2513 |
 | Removing an online feature breaks nothing | An unreachable GitHub raises Needs attention rows, CRITICAL among them | C2241 |
 | Removing an online feature breaks nothing | Publishing and the remote checks are GitHub-shaped (`check_private` calls `api.github.com`) | C1011 |

@@ -204,6 +204,36 @@ the plan once by its hash, and the step reads the record again (refused if it mo
 through the same code, and reads back. The master switch must already be on: a plan never turns
 it on.
 
+## Set what {{product}} may do with a device {#set-management}
+
+**Observe only** is a device {{product}} reads, saves the configuration of and reports drift on,
+and never changes: every deploy, restore, self-healing action and reload refuses it by name.
+**Managed** is every other device. The mark is NetBox's, `mercury.management` in the device's
+config context, and it is set from the device's NetBox tab. It is offered for a network device
+of a network read from NetBox: a network with its own list carries no mark, and a host is never
+changed whatever it says. No plan and no AI step sets it.
+
+**Preview.** Choose **Managed** or **Observe only** and press **Set management…**. It writes
+nothing.
+1. **Read the record.** Read: NetBox's device named exactly as the device, with its rendered
+   config context. No record, several, one that cannot be read, or a device already so marked is
+   refused, naming which.
+2. **Bind a one-time confirmation** to a hash of the write, which holds the whole of the
+   device's own local config context data: its other keys are sent back as they are.
+3. **Draw the preview.** The write, what {{product}} may do with the device afterwards, and where
+   the mark now comes from. When a config context NetBox assigns (by site, role or tag) gives
+   it, the preview says the device's own mark wins over that one, for this device alone.
+
+**Confirm and apply.** **Set management** confirms as the verified person, as Set status does:
+the permit box and the master switch, one NetBox writer per network, the confirmation consumed
+and the record read again. A mark or any other key of that data changed since the preview is
+refused, and nothing is written.
+1. **Write.** One PATCH of the record's local config context data, through the write gate.
+   Recorded: that data as it was, in the modification record.
+2. **Read back.** Read: the record, as NetBox renders it, and the network's inventory, so the
+   mark is in force when the result is drawn. An inventory that could not be read again is said
+   as **set, not in force yet**, never as done.
+
 ## The import: confirm and apply {#apply}
 
 1. **The permit box, if ticked.** Recorded: `netbox_allow_writes` turned on, as a saved
