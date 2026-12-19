@@ -783,6 +783,14 @@ def _persist_action(device: str) -> dict:
             "open": "persist", "device": device}
 
 
+def _verify_action(device: str) -> dict:
+    """The ONE action for a device still being onboarded whose rotation is recorded and not
+    saved (C1214): Verify…, which changes the password again, saves it and reads it back. A
+    persist works from an inventory row, which this device gets only when Verify finishes."""
+    return {"label": f"Press Verify… on {device}'s page again: it finishes the onboarding, "
+                     "saving the password on the device and reading it back"}
+
+
 def _held_devices() -> set:
     """Every device an operation holds now, in any list, lower-cased (a READ).
 
@@ -864,17 +872,19 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
                                 "config carries the running credential")
         elif state in (cr.SAVE_NOT_PERSISTED, cr.SAVE_UNVERIFIED):
             # The device's own save (C362): its words claim no rotation.
+            again = ("press Verify… on its page again" if rec.get("pending") else
+                     f"persist it again (Persist… on its page, or nmas-persist-native "
+                     f"{device} --list <list>)")
             st, detail = (("not_safe_to_reboot",
                            f"at {at} a save read the startup config back WITHOUT a credential "
                            f"line the running config holds: the running config holds the only "
-                           f"copy. Do not reload it; persist it again (Persist… on its page, "
-                           f"or nmas-persist-native {device} --list <list>)")
+                           f"copy. Do not reload it; {again}")
                           if state == cr.SAVE_NOT_PERSISTED else
                           ("unknown",
                            f"a save at {at} could not run or be read back, and no earlier "
                            f"record says whether the startup config carries the running "
-                           f"credential. Persist it again"))
-            act = _persist_action(device)
+                           f"credential. {again[0].upper()}{again[1:]}"))
+            act = _verify_action(device) if rec.get("pending") else _persist_action(device)
         elif state in (cr.REVERTED, cr.NOT_STARTED):
             st, detail = "ok", f"unchanged: the last rotation ended {state} at {at}"
         elif state == cr.ROTATED_UNVERIFIED:
@@ -916,8 +926,9 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
             st, detail = ("not_safe_to_reboot",
                           f"rotated at {at}; persistence NOT ATTEMPTED: {device} runs the new "
                           f"credential and its startup config still holds the old one, so a "
-                          f"reload would boot the old credential. Persist it now")
-            act = _persist_action(device)
+                          f"reload would boot the old credential. "
+                          + ("Verify finishes it" if rec.get("pending") else "Persist it now"))
+            act = _verify_action(device) if rec.get("pending") else _persist_action(device)
         elif state == cr.REVERT_FAILED:
             st, detail = "revert_failed", (f"the new credential did not verify and the "
                                            f"revert failed at {at}: the device may be "

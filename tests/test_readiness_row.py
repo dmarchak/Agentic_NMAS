@@ -47,9 +47,10 @@ class TestTheRowIsRaised:
         assert r["level"] == "danger" and r["kind"] == "not_ready"
         assert r["what"] == (f"The deployed release {TO[:10]} is not ready: ai-calls failed: "
                              "OSError: the record could not be read")
-        assert f"scripts/nmas-rollback {FROM[:10]} --push" in r["action"]["label"]
-        assert r["action"]["label"].startswith(f"Roll back to the previous deployed release, "
-                                               f"{FROM[:10]}")
+        # C2523: the row opens the Update page's own return, where it named a laptop command.
+        assert r["action"]["label"] == (f"Return to the previous deployed release, {FROM[:10]}, "
+                                        "on the Update page")
+        assert r["action"]["href"] == "/v2/update#update-return"
         assert "the Update button by person@example.invalid" in r["cause"]
         assert "not rolled back" in r["cause"]
         assert r["operands"]["previous"] == FROM and r["operands"]["route"] == "updater"

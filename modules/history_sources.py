@@ -2734,6 +2734,66 @@ def sdn_collections(ctx):
     return _out(events[-ctx["limit"]:])
 
 
+#: What each change of a network's SDN mode reads as (`modes.history`).
+SDN_MODE_CHANGES = {"on": "AUTO turned on for SDN responses",
+                    "dry_run": "Dry run started for SDN responses",
+                    "off": "AUTO turned off for SDN responses",
+                    "expired": "AUTO for SDN responses reached its expiry",
+                    "tripped": "Mercury turned AUTO off for SDN responses"}
+#: A declaration about the network's hosts, and its end (C2010, C2262), by its kind.
+SDN_DECLARED = {"never": "Host never targeted by SDN responses",
+                "expected": "Activity declared expected by SDN responses",
+                "auto": "Rule approved for AUTO SDN responses"}
+
+
+def sdn_modes(ctx):
+    """Each change of the network's SDN mode (`modules/sdn/modes.py`, its own record): AUTO
+    turned on, with who, why, until when and the risk it allows; off; at its expiry; and turned
+    off by Mercury at one of its own limits, with which (C2011). The network's own row, about no
+    one device, so a device's History tab draws none."""
+    if ctx["device"]:
+        return _out()
+    from modules.sdn import modes
+
+    got = modes.history(ctx["ref"].name)
+    if got["state"] == "unreadable":
+        return _out(errors=[f"the SDN mode's record could not be read: {got['error']}"])
+    events = []
+    for r in got["rows"]:
+        if not _recent(ctx, r.get("at")):
+            continue
+        kind = r.get("kind") or ""
+        events.append(_event(
+            r.get("at"), "sdn", SDN_MODE_CHANGES.get(kind, f"SDN mode: {kind}"), [],
+            who=_who(r.get("by", ""), r.get("actor_verified", "")),
+            detail=str(r.get("reason") or r.get("why") or ""),
+            outcome={"on": "on", "dry_run": "on"}.get(kind, "off"),
+            record=[("Until", r.get("until")), ("Risk allowed", r.get("allowed_risk")),
+                    ("Verified by", r.get("actor_verified"))]))
+    from modules.sdn import declared
+
+    said = declared.history(ctx["ref"].name)
+    if said["state"] == "unreadable":
+        return _out(events[-ctx["limit"]:], errors=[
+            f"the hosts declared to SDN responses could not be read: {said['error']}"])
+    for r in said["rows"]:
+        if not _recent(ctx, r.get("at")):
+            continue
+        ended = r.get("kind") == "ended"
+        what = SDN_DECLARED.get(r.get("of") if ended else r.get("kind"), "SDN declaration")
+        events.append(_event(
+            r.get("at"), "sdn", what + (": ended" if ended else ""), [],
+            who=_who(r.get("by", ""), r.get("actor_verified", "")),
+            detail=f"{r.get('address') or ', '.join(r.get('rules') or ())}: "
+                   f"{r.get('why') if ended else r.get('reason')}".rstrip(": "),
+            outcome="off" if ended else "on",
+            record=[("Until", r.get("until")), ("Rules", ", ".join(r.get("rules") or ())),
+                    ("Highest risk", r.get("risk")), ("Owner", r.get("owner")),
+                    ("Verified by", r.get("actor_verified"))]))
+    events.sort(key=lambda e: str(e.get("at") or ""))
+    return _out(events[-ctx["limit"]:])
+
+
 def controller_deploys(ctx):
     """Each controller app deploy (P6, modules/apps/deploy_op.py; board controller-app-deploy,
     artboard H): what changed on which controller, the outcome, who confirmed it and the
@@ -3547,6 +3607,7 @@ SOURCES = {
     "host_keys": host_keys, "netbox": netbox, "grafana_writes": grafana_writes, "heartbeat_windows": heartbeat_windows,
     "ai_calls": ai_calls, "installation_settings": installation_settings,
     "sdn_operations": sdn_operations, "sdn_collections": sdn_collections,
+    "sdn_modes": sdn_modes,
     "controller_deploys": controller_deploys,
     "alert_rule_changes": alert_rule_changes, "secret_values": secret_values,
     "page_stalls": page_stalls, "notifications": notifications, "heal": heal,
@@ -3575,7 +3636,8 @@ ANNOUNCED = {
     "saved_fixes": ("saved_plans",), "reveals": ("reveals",), "host_keys": ("host_keys",),
     "netbox": ("netbox",), "grafana_writes": ("restarts", "alerts"), "ai_calls": ("ai_calls",),
     "installation_settings": ("settings",), "sdn_operations": ("sdn",),
-    "sdn_collections": ("sdn",), "controller_deploys": ("controller_deploy",),
+    "sdn_collections": ("sdn",), "sdn_modes": ("sdn",),
+    "controller_deploys": ("controller_deploy",),
     "alert_rule_changes": ("alerts",), "secret_values": ("credentials",),
     "notifications": ("notifications",), "heal": ("heal_decisions",),
     "diagnoses": ("diagnosis",), "ai_reads": ("ai_calls",), "ai_missing": ("ai_calls",),
@@ -3823,7 +3885,7 @@ SOURCE_KINDS = {
     "grafana_writes": ("grafana",), "heartbeat_windows": ("heartbeat",),
     "ai_calls": ("ai_call", EVALUATION_KIND),
     "installation_settings": ("setting",), "sdn_operations": ("sdn",),
-    "sdn_collections": ("sdn",),
+    "sdn_collections": ("sdn",), "sdn_modes": ("sdn",),
     "controller_deploys": ("controller_deploy",),
     "alert_rule_changes": ("alert_rule",), "secret_values": ("secret_value",),
     "page_stalls": ("stall",), "notifications": ("notification",), "heal": ("heal",),

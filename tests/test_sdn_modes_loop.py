@@ -37,9 +37,25 @@ T0 = 1_790_000_000.0
 
 def mark_lab(network=NET, value="lab"):
     """Mark *network* (C2009: AUTO is turned on only on a network marked lab until the AUTO
-    production-readiness gate is complete), as a verified person with a reason."""
+    production-readiness gate is complete), as a verified person with a reason, its rules
+    approved for AUTO (`approve_rules`)."""
+    if value == "lab":
+        approve_rules(network)
     return MD.set_stage(network, value, actor="admin@example.com", actor_verified="access",
                         reason="the course lab's network")
+
+
+def approve_rules(network=NET, risk="medium"):
+    """Approve every rule for AUTO on *network* (C2013), each once, on the real clock and on
+    `T0`'s: until 90 days after the later."""
+    import time
+
+    from modules.sdn import closed_loop, declared
+    held = {r["rules"][0] for r in declared.approvals(network, T0)["rows"]}
+    for rule in set(closed_loop.RULES) - held:
+        declared.approve(network, rule, risk=risk, owner="the lab's owner", days=90,
+                         reason="the lab's own rules", actor="admin@example.com",
+                         actor_verified="access", now=max(T0, time.time()))
 
 
 def test_hitl_is_the_default_and_an_unreadable_record_is_never_auto(networks):  # noqa: F811

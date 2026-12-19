@@ -160,6 +160,15 @@ def stored(actor: str) -> str:
     return zone if zone_info(zone) is not None else ""
 
 
+def known() -> list:
+    """Every person whose zone is kept, by identity (a first visit keeps it, so: everyone who
+    has opened Mercury), or none when the store cannot be read. A READ."""
+    try:
+        return sorted(_read())
+    except Unreadable:
+        return []
+
+
 def zone_of(actor: str):
     """The zone *actor*'s screens draw in: their stored zone's `ZoneInfo`, else None, the
     host's own (`time.localtime`)."""

@@ -303,15 +303,17 @@ def response_confirm():
         network, row.get("detection") or None, action,
         confirm={"ask": ask, "hash": (request.form.get("hash") or "").strip()}, actor=actor,
         actor_verified=identity.actor_verification(actor),
-        classified_by=closed_loop.classified_words(row.get("classification"), action))
+        classified_by=closed_loop.classified_words(row.get("classification"), action),
+        override=request.form.get("override", ""))
     # The response's line in the loop's log, as AUTO's is written (`closed_loop.log_response`):
     # the switch, the operation and the entries as Verify read them back.
     logged = closed_loop.log_response(network, done, action=ask.get("action") or action,
-                                      who=actor, ask=ask, response_id=rid)
+                                      who=actor, ask=ask, response_id=rid,
+                                      overrode=done.get("overrode") or "")
     if done.get("outcome") == "verified" and rid:
         try:
             loop.resolve(network, rid, "confirmed", actor=actor, operation=done.get("id", ""),
-                         actor_verified=identity.actor_verification(actor))
+                         action=ask.get("action") or action, actor_verified=identity.actor_verification(actor))
         except ValueError as exc:
             done["note"] = str(exc)
     if not logged.get("logged"):
@@ -503,8 +505,9 @@ def capabilities_read():
 
 @bp.route("/mode", methods=["POST"])
 def mode_set():
-    """Turn AUTO on (a verified person, a reason, an expiry, the allowed risk) or off, for this
-    network (17.4). Recorded."""
+    """Turn AUTO on (a verified person, a reason, an expiry, the allowed risk), start a dry run
+    (C2012: a reason, the risk it is judged at), or turn either off, for this network (17.4).
+    Recorded."""
     import time
 
     from modules import identity
@@ -520,11 +523,54 @@ def mode_set():
                           reason=request.form.get("reason", ""),
                           until=time.time() + hours * 3600,
                           allowed_risk=request.form.get("risk", "low"))
+        elif request.form.get("mode") == "dry_run":
+            modes.start_dry_run(network, actor=actor,
+                                actor_verified=identity.actor_verification(actor),
+                                reason=request.form.get("reason", ""),
+                                allowed_risk=request.form.get("risk", "low"))
         else:
             modes.turn_off(network, actor=actor,
                            actor_verified=identity.actor_verification(actor),
                            why=request.form.get("reason", ""))
     except (ValueError, modes.ModeRefused) as exc:
+        return _refused_beside(str(exc))
+    return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))
+
+
+@bp.route("/declared/add", methods=["POST"])
+def declared_add():
+    """Declare a host this network's responses never target, or activity to expect from one
+    (C2010, C2019, C2262; `declared.declare`), or approve a rule for AUTO (C2013,
+    `declared.approve`), as the verified person with their reason."""
+    from modules import identity
+    from modules.sdn import declared
+
+    network = _network_of_form()
+    f, actor = request.form, identity.request_actor()
+    who = {"actor": actor, "actor_verified": identity.actor_verification(actor),
+           "reason": f.get("reason", ""), "owner": f.get("owner", ""), "days": f.get("days")}
+    try:
+        if f.get("kind") == "auto":
+            declared.approve(network, f.get("rule", ""), risk=f.get("risk", ""), **who)
+        else:
+            declared.declare(network, f.get("kind", ""), f.get("address", ""),
+                             rules=f.getlist("rule"), **who)
+    except declared.DeclaredRefused as exc:
+        return _refused_beside(str(exc))
+    return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))
+
+
+@bp.route("/declared/<did>/end", methods=["POST"])
+def declared_end(did):
+    """End one declaration now (`declared.end`), as the verified person."""
+    from modules import identity
+    from modules.sdn import declared
+
+    network, actor = _network_of_form(), identity.request_actor()
+    try:
+        declared.end(network, did, actor=actor,
+                     actor_verified=identity.actor_verification(actor))
+    except declared.DeclaredRefused as exc:
         return _refused_beside(str(exc))
     return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))
 

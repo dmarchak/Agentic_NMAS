@@ -167,16 +167,22 @@ def write_atomic(path: str, text: str, *, newline: str = None, tmp_dir: str = No
 
 
 def preserve_corrupt(path: str, reason: str, aside: str = None) -> str:
-    """Copy a damaged store aside, owner-only, before anything overwrites it.
+    """Copy a damaged store aside, owner-only, before anything overwrites it; once for one
+    damage, however often it is read (`config.kept_copy`, C4584).
 
     *aside* is the copy's name without its suffix, when it must not sit beside the store
     (a store inside a git repository: C345); by default it is the store's own path."""
     target = f"{aside or path}.corrupt-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     try:
+        from modules.config import kept_copy, open_secure
+        with open(path, "rb") as src:
+            data = src.read()
+        kept = kept_copy(aside or path, data)
+        if kept:
+            return kept
         if not os.path.exists(target):
-            from modules.config import open_secure
-            with open(path, "rb") as src, open_secure(target, "wb") as dst:
-                dst.write(src.read())
+            with open_secure(target, "wb") as dst:
+                dst.write(data)
         log.error("store %s: %s; preserved as %s", os.path.basename(path), reason,
                   os.path.basename(target))
     except OSError as exc:

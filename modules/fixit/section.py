@@ -1501,7 +1501,7 @@ def card_of(out: dict, found: dict) -> dict:
     state = out.get("state") or ""
     card = {"status": out.get("status") or "", "source": out.get("status_source") or "",
             "kind": "", "step": "", "how": None, "fixed_at": "", "plan_ready": False, "run": [], "run_page": "", "proof": {},
-            "tail": {}}
+            "tail": {}, "after": {}}
     network, iid, device = out.get("network") or "", out.get("id") or "", out.get("device") or ""
     # The compact live stepper while the AI investigates or a run goes (the operator,
     # 2026-11-16): its steps stand in for the one status line (`progress.of`).
@@ -1572,6 +1572,7 @@ def card_of(out: dict, found: dict) -> dict:
         # The heal's tail under Fixed (the operator, 2026-11-16, decisions (a) and (b)): its
         # save, golden commit and read again, live while they run, a failure its flag.
         card["tail"] = _tail_of(network, device, found)
+        card["after"] = _after_fix(network, device, iid, card["how"].get("run") or "", at)
         return card
     if state == "investigating":
         from modules import troubleshoot_job
@@ -1600,6 +1601,29 @@ def _tail_of(network: str, device: str, found: dict) -> dict:
         return act.tail_card(network, device, (found or {}).get("entry") or {})
     except Exception as exc:                          # noqa: BLE001 (drawn without it)
         log.error("fixit: %s's tail could not be read: %s", device, exc)
+        return {}
+
+
+def _after_fix(network: str, device: str, iid: str, run_id: str, at: str) -> dict:
+    """What opened near the fix after it ran (C3107; `heal.after_fix.read`): by the record of
+    the run *run_id* that fixed it, else (self-healing's own act, which keeps no run) by *at*,
+    when it was verified. ``{}`` when it could not be asked at all, said in the log."""
+    from modules.config import list_data_path
+    from modules.heal import after_fix
+    from modules.nsot import privileged, run_links
+
+    try:
+        rec = (privileged.get(network, run_id, data_dir=list_data_path(network))
+               if run_id else None)
+        if rec:
+            got = after_fix.of_run(network, rec, incident=iid)
+        else:
+            end = run_links._iso_epoch(at)
+            got = after_fix.read(network, device, end, end, incident=iid)
+        return dict(got, device=(rec or {}).get("device") or device,
+                    minutes=after_fix.WATCH_S // 60)
+    except Exception as exc:                          # noqa: BLE001 (drawn without it)
+        log.error("fixit: what opened after %s's fix could not be read: %s", iid, exc)
         return {}
 
 

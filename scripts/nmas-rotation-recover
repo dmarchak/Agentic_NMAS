@@ -9,6 +9,7 @@ only copy. This asks the device, and removes nothing until the record it
 protects is proven:
 
     accepts the staged password     -> recorded; the staged file cleared; persist next
+                                       (a device still being onboarded: press Verify… next)
     refuses it, accepts the stored  -> the rotation never landed; the staged file cleared
     refuses both                    -> nothing changed; recover on the console
     could not be asked              -> nothing changed
@@ -47,7 +48,7 @@ def main(argv=None) -> int:
         print(f"  [{'ok' if step['ok'] else 'XX'}] {step['name']:<18} {step.get('detail', '')}")
     print(f"\nstate: {out['state']}")
     print(out.get("reason", ""))
-    if out["state"] in (cr.ROTATED_PENDING_PERSIST,):
+    if out["state"] in (cr.ROTATED_PENDING_PERSIST,) and not out.get("pending"):
         print(f"\nNext: nmas-persist-native {args.device} --list {args.list_name}, or "
               "Persist… on its Device page, so a reload boots the recorded credential.")
     if out["state"] in (cr.ROTATED_PENDING_PERSIST, cr.STAGED_NEVER_APPLIED, cr.NOTHING_STAGED):

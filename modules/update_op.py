@@ -716,6 +716,62 @@ def operations_words(ops: list) -> str:
     return "; ".join(one(h) for h in ops)
 
 
+def _host_gates(gate, *, install, pend, last, holder, wait, operations, loops,
+                gates_run) -> None:
+    """The gates about this host, whichever way the app is about to move (an update, or a
+    return to the release before, `update_return`): the installed updater, nothing already
+    moving the app, no device held, no SDN loop running, and the updater's own gates. Each is
+    said through *gate*; the arguments are `plan`'s."""
+    gate("the updater is installed, root-owned, can run, and the path unit is watching",
+         install["state"] in ("ok", "differs"),
+         {"ok": "yes", "differs": "yes; " + "; ".join(install.get("differs") or []),
+          "not_installed": "not installed (docs/UPDATE.md)",
+          "writable": "DANGER: " + "; ".join(install.get("writable") or []),
+          "cannot_run": "it would fail before moving anything: "
+                        + "; ".join(install.get("cannot_run") or []),
+          "inactive": "nmas-update.path is not active"}.get(install["state"], install["state"]))
+    running_now = (last.get("value") or {}).get("outcome") == "running"
+    held = lock_holder() if holder is None else holder
+    gate("no update or terminal deploy is waiting or running",
+         not pend and not running_now and not held and not wait,
+         ("the updater is running: " + str((last.get("value") or {}).get("step") or "")
+          if running_now else f"{len(pend)} request(s) not taken yet" if pend
+          else held if held
+          else (f"an update to {str(wait.get('target') or '?')[:10]} is waiting for CI, asked "
+                f"by {wait.get('requested_by') or 'someone'}" if wait.get("target")
+                else f"the wait record could not be read ({wait['unreadable']})")
+          if wait else "none"))
+    unread = ""
+    if operations is None:
+        from modules.nsot import device_ops
+        try:
+            operations = device_ops.held_anywhere()
+        except OSError as exc:
+            # Unreadable is not "nothing held" (C988): the restart might cut one off.
+            log.error("update: the device holds could not be read: %s", exc)
+            operations, unread = [], f"the device holds could not be read: {exc}"
+    gate(OPERATIONS_GATE, not operations and not unread,
+         (f"{unread}. Nothing can say no device is held, so the restart is refused until "
+          "they can be read" if unread else "none" if not operations else
+          "the restart would end it half-applied: " + operations_words(operations)
+          + ". Update when it finishes"))
+    # C2337 (the operator, 2026-11-03): one deploy path, with the safe-deploy script's gates.
+    # A restart stops a running SDN loop and it does not resume by itself (C2000).
+    loops_now = sdn_loops_running() if loops is None else loops
+    gate(SDN_LOOP_GATE, not loops_now,
+         "none" if not loops_now else
+         f"{', '.join(loops_now)}: the restart would stop it, and it does not resume by itself; "
+         "a person stops it first")
+    # The page smoke and the rest of the safe-deploy script's gates run by the updater itself.
+    runs = updater_gates(install) if gates_run is None else set(gates_run)
+    lacking = [g for g in SAFE_DEPLOY_GATES if g not in runs]
+    gate(SAFE_DEPLOY_GATE, not lacking,
+         "yes" if not lacking else
+         ("the installed updater does not run " + ", ".join(SAFE_DEPLOY_WORDS[g] for g in lacking)
+          + ", which the terminal deploy (nmas-deploy) does: install this release's updater, "
+          "which runs them (a host step, docs/UPDATE.md, \"Re-install\")"))
+
+
 def plan(cached=None, install=None, running=None, pending_now=None, now_outcome=None,
          holder=None, waiting=None, operations=None, pin=None, loops=None,
          gates_run=None, kit=None) -> dict:
@@ -777,55 +833,9 @@ def plan(cached=None, install=None, running=None, pending_now=None, now_outcome=
     gate("the checkout has no local changes", changes == [],
          "clean" if changes == [] else ("could not be read" if changes is None
                                         else "; ".join(changes)))
-    gate("the updater is installed, root-owned, can run, and the path unit is watching",
-         install["state"] in ("ok", "differs"),
-         {"ok": "yes", "differs": "yes; " + "; ".join(install.get("differs") or []),
-          "not_installed": "not installed (docs/UPDATE.md)",
-          "writable": "DANGER: " + "; ".join(install.get("writable") or []),
-          "cannot_run": "it would fail before moving anything: "
-                        + "; ".join(install.get("cannot_run") or []),
-          "inactive": "nmas-update.path is not active"}.get(install["state"], install["state"]))
-    running_now = (last.get("value") or {}).get("outcome") == "running"
-    held = lock_holder() if holder is None else holder
     wait = deferred() if waiting is None else waiting
-    gate("no update or terminal deploy is waiting or running",
-         not pend and not running_now and not held and not wait,
-         ("the updater is running: " + str((last.get("value") or {}).get("step") or "")
-          if running_now else f"{len(pend)} request(s) not taken yet" if pend
-          else held if held
-          else (f"an update to {str(wait.get('target') or '?')[:10]} is waiting for CI, asked "
-                f"by {wait.get('requested_by') or 'someone'}" if wait.get("target")
-                else f"the wait record could not be read ({wait['unreadable']})")
-          if wait else "none"))
-    unread = ""
-    if operations is None:
-        from modules.nsot import device_ops
-        try:
-            operations = device_ops.held_anywhere()
-        except OSError as exc:
-            # Unreadable is not "nothing held" (C988): the restart might cut one off.
-            log.error("update: the device holds could not be read: %s", exc)
-            operations, unread = [], f"the device holds could not be read: {exc}"
-    gate(OPERATIONS_GATE, not operations and not unread,
-         (f"{unread}. Nothing can say no device is held, so the restart is refused until "
-          "they can be read" if unread else "none" if not operations else
-          "the restart would end it half-applied: " + operations_words(operations)
-          + ". Update when it finishes"))
-    # C2337 (the operator, 2026-11-03): one deploy path, with the safe-deploy script's gates.
-    # A restart stops a running SDN loop and it does not resume by itself (C2000).
-    loops_now = sdn_loops_running() if loops is None else loops
-    gate(SDN_LOOP_GATE, not loops_now,
-         "none" if not loops_now else
-         f"{', '.join(loops_now)}: the restart would stop it, and it does not resume by itself; "
-         "a person stops it first")
-    # The page smoke and the rest of the safe-deploy script's gates run by the updater itself.
-    runs = updater_gates(install) if gates_run is None else set(gates_run)
-    lacking = [g for g in SAFE_DEPLOY_GATES if g not in runs]
-    gate(SAFE_DEPLOY_GATE, not lacking,
-         "yes" if not lacking else
-         ("the installed updater does not run " + ", ".join(SAFE_DEPLOY_WORDS[g] for g in lacking)
-          + ", which the terminal deploy (nmas-deploy) does: install this release's updater, "
-          "which runs them (a host step, docs/UPDATE.md, \"Re-install\")"))
+    _host_gates(gate, install=install, pend=pend, last=last, holder=holder, wait=wait,
+                operations=operations, loops=loops, gates_run=gates_run)
     from modules import host_steps as HS
     # Each BEFORE step checked where the tool can check it (the operator,
     # 2026-09-30): a step the check finds done needs no box; one it finds not
@@ -976,13 +986,15 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def _write_request(p: dict, ack: list, actor: str) -> dict:
+def _write_request(p: dict, ack: list, actor: str, back: bool = False) -> dict:
+    """Write *p*'s request for the updater; *back*: it returns to the release that ran before
+    (`update_return`), which the request says and an update's never does."""
     from modules.filestore import write_atomic
 
     rid = os.urandom(8).hex()
     doc = {"id": rid, "target": p["facts"]["target"], "from": p["facts"]["running"],
            "requested_by": actor, "requested_at": _now(),
-           "acknowledged_host_steps": ack}
+           "acknowledged_host_steps": ack, **({"return": True} if back else {})}
     config.secure_dir(STAGING_DIR)
     config.secure_dir(REQUEST_DIR)
     # Written OUTSIDE the watched directory and renamed in: the path unit

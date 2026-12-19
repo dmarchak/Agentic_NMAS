@@ -2059,7 +2059,11 @@ def _update_ctx() -> dict:
 @bp.route("/update", methods=["GET"])
 def update():
     """Update NMAS: the preview, the confirm, and the last update's outcome."""
-    return _page("v2/update.html", active_nav="help", **_update_ctx())
+    from modules import update_return
+    from routes import health
+    # The way back is the page's own card, outside the panel that redraws (C2523).
+    return _page("v2/update.html", active_nav="help",
+                 back=update_return.previous(health._COMMIT or ""), **_update_ctx())
 
 
 @bp.route("/update/panel", methods=["GET"])

@@ -26,6 +26,7 @@ from modules.sdn import incidents
 from modules.sdn import loop as LP
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
 from tests.test_sdn_incidents import T0, a_pass, calls, det  # noqa: F401 - the fixture
+from tests.test_sdn_modes_loop import mark_lab
 
 pytestmark = pytest.mark.usefixtures("calls")
 SRC = "192.0.2.61"
@@ -416,8 +417,7 @@ def _auto(monkeypatch) -> list:
     response the loop previews or confirms, appended to the list returned."""
     from modules.sdn import closed_loop as CL
     from modules.sdn import modes as MD
-    MD.set_stage("Default", "lab", actor="admin@example.com", actor_verified="access",
-                 reason="the course lab's network")
+    mark_lab("Default")
     MD.turn_on("Default", actor="admin@example.com", actor_verified="access", reason="a lab run",
                until=T0 + 600, allowed_risk=MD.RISKS[-1], now=T0 - 1)
     sent = []

@@ -390,6 +390,12 @@ STAGES = {
         "n/a: the root-owned updater (deploy/update/nmas-update) confirms the new version by identity",
         "n/a: the root-owned updater rolls back a version not up in 120 s",
         "modules.update_op._audit"),
+    "update.return_to": Stages(
+        "update.return_preview", "hash",
+        "n/a: the root-owned updater (deploy/update/nmas-update) confirms the release by identity",
+        "n/a: the root-owned updater puts back the release it left when this one is not up in "
+        "120 s",
+        "modules.update_op._audit"),
     "update.step_done": Stages(
         "n/a: a person records that a host step is done", "n/a: nothing is previewed",
         "n/a: a step nothing can check is said done by a person", "n/a: a record only",
@@ -641,6 +647,7 @@ HISTORY = {
     "dhcp_v2.exclusion_confirm": ("n/a: changes a Kea subnet's pools, never one device's "
                                   "record; the network's repository keeps it "
                                   "(dhcp/exclusions.yml)"),
+    "update.return_to": NOT_A_DEVICE,
     "update.step_done": NOT_A_DEVICE,
     "update.step_decline": NOT_A_DEVICE,
     # ---- approve: a decision a later device change acts on
@@ -801,6 +808,8 @@ HISTORY = {
     # A person's own time zone, kept in the installation's time zones store with who set it,
     # when and where from (its card on Settings › Installation draws that), never a device's.
     "settings_v2.time_zone": NOT_A_DEVICE,
+    # C3776: who holds an approval right, kept in the installation's settings record.
+    "settings_v2.approval_right": NOT_A_DEVICE,
     # C2777: the network's NSOT export, one commit in its repository (History › Commits), never
     # one device's record.
     "sdn_v2.export_confirm": NOT_A_DEVICE,
@@ -894,8 +903,9 @@ HISTORY = {
                             "(modules/sdn/loop.py), never a device's record; the response's "
                             "confirm is recorded by sdn_v2.response_confirm",
     "sdn_v2.policy_set": NOT_A_DEVICE,
-    "sdn_v2.mode_set": "n/a: the network's SDN mode is kept in its own record "
-                       "(modules/sdn/modes.py), never a device's",
+    "sdn_v2.mode_set": ("sdn_modes",),
+    "sdn_v2.declared_add": ("sdn_modes",),
+    "sdn_v2.declared_end": ("sdn_modes",),
     "sdn_v2.loop_set": "n/a: the loop's start and stop are kept in its log (modules/sdn/loop.py), "
                        "never a device's record",
     "sdn_v2.response_classify": "n/a: one AI call, kept in the fleet's ai_calls record (its "

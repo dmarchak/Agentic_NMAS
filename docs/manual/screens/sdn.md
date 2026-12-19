@@ -475,10 +475,21 @@ mode and whether the loop is running.
   refused by the check (or no classification could be made), the card says so ("AI
   classification refused: why; proposed by the catalogue default") with **The refused answer
   in History**, and the rule's catalogue default awaits you, even in AUTO.
-- **Mode**: **A person confirms** each response, the default. **Turn AUTO on** takes a
-  reason, how many hours (at most 24) and the allowed risk (low: rate-limit and drop; medium:
+- **Mode**: **A person confirms** each response, the default. AUTO answers only the rules a
+  person approved for it, and can be practised first in a dry run
+  ([Rules AUTO may answer](#auto-rules)). **Turn AUTO on** takes a reason, how many hours (at most 24) and the allowed risk (low: rate-limit and drop; medium:
   also remove a flow). While AUTO is on the card names who turned it on, why and until when;
   **Turn AUTO off** ends it at once. At its expiry a person confirms each response again, and the record says so.
+  **Mercury turns AUTO off by itself** when: it has answered 5 detections within an hour and
+  another fires; a source it already answered fires again, so the answer did not hold; an answer
+  of its own is not verified, or is rolled back; or 3 AI classifications are refused by the check
+  within an hour. The detection that did it awaits you, nothing sent. The card and
+  [Needs attention](needs-attention) say when and why, and only a person turns AUTO on again.
+  [History](history) has a row for each change: on, off, its expiry, and turned off by Mercury.
+  AUTO never acts on a host [declared never targeted](#declared-hosts).
+  **Stop self-healing everywhere…** (Settings › a network › Self-healing) is the one switch that
+  stops everything Mercury does to a network unattended: while it is on, the card says **AUTO is
+  suspended**, every response awaits you, and AUTO cannot be turned on until a person resumes.
   The card says the network's stage in one line: "This network is marked lab.", or that it is
   not marked (or marked pilot or production) and that AUTO is turned on only on a network marked
   lab until Mercury is cleared for production use, with a link to the stage on
@@ -702,6 +713,78 @@ itself.
 
 The fallback is said on the response's line in the loop's log, in either mode, and the
 protected set still refuses a fallback drop that would touch a protected flow.
+
+## Rules AUTO may answer {#auto-rules}
+
+Under **Mode**, one row per rule (Scan, Flood, Unauthorised flow) says whether AUTO may answer it,
+who approved that and why, and how a dry run's answers compared with what people did.
+
+**First, practise: the dry run.** **Start a dry run…** takes a reason and the risk to judge at;
+**Start the dry run** starts it. You still confirm each response, exactly as before. Beside each
+one, on its incident and in the loop's log, Mercury writes what AUTO would have done:
+
+- **AUTO would have sent** the action it names, at that time. Mercury previewed it as AUTO does,
+  which reads the switch, and sent nothing.
+- **AUTO would have left this to a person**, and why: the source was not named by the flows, the
+  host is never targeted, the risk is too high, or the action could not be previewed.
+
+Then you do what you would have done anyway. The rule's row counts it: **the same** (you sent the
+action AUTO would have), **another action**, or **dismissed**. Many of the same, over enough
+incidents, is the case for approving that rule; a dismissal is an answer AUTO would have sent that
+should not have been. A dry run sends nothing, so a network of any stage may run one, and it lasts
+until **End the dry run**. It does not judge AUTO's own limits (how many answers in an hour).
+
+**Then, approve a rule.** **Approve a rule for AUTO…** takes the rule, the highest risk AUTO may
+take on it, its owner, why, and for how many days (at most 90). **Approve the rule** records it as
+you. Approving sends nothing and does not turn AUTO on.
+
+- **Turn AUTO on** is refused until a rule is approved.
+- While AUTO is on, a rule with no approval awaits you, saying so. An approved one runs
+  unattended at the lower of two risks: the approval's, and the one AUTO was turned on with.
+- **End approval** ends it at once, and it ends by itself at its time.
+- If the approvals cannot be read, AUTO answers nothing and the card says why.
+
+[History](history) has a row for each dry run, approval and end.
+
+## Declared hosts {#declared-hosts}
+
+Under **Mode**, **Declared hosts** is what people have told Mercury about this network's hosts.
+Its line counts each kind, and each row says who declared it, when, why, and until when.
+
+**Never targeted.** Some hosts must never be cut off by an automatic answer: a DNS server, a
+gateway, a monitoring station. **Never target a host…** takes an address or a prefix (IPv4 or
+IPv6) and a reason; **Never target it** declares it.
+
+- **AUTO answers nothing from such a host.** Its detection awaits you, and its line in the loop's
+  log says why.
+- **You still may.** The preview says **Never targeted**, by whom and why, and asks **Why answer
+  it anyway**. Without a reason nothing is sent; with one, the reason is kept with the response
+  and said in the loop's log.
+- **Some are never targeted with nothing declared**, listed under the table: each device Mercury
+  manages on this network, by its management address; each controller; Mercury's own host; and
+  NetBox, Grafana, Prometheus, Loki, Kea, the syslog collector and the NTP servers, where the
+  network's settings name them by address. One named by hostname is not looked up: declare its
+  address here.
+- On a network whose devices come from NetBox, a service tagged `mercury-protected` there is
+  refused for every flow, whoever asks, with no override. This list is beside that one.
+
+**Expected.** An approved scanner, a nightly backup or a load test looks like an attack.
+**Expect activity from a host…** takes its address or prefix, the rules it is expected under
+(**Scan**, **Flood**), who owns it, why, and for how many days (at most 90, then it is declared
+again); **Expect it** declares it.
+
+- While it holds, a detection under those rules that names **only** that source is recorded and
+  goes no further: no AI call, no response proposed, nothing sent. The loop's log has a line for
+  each. A flood's earlier stage, **High packet rate**, is not watched either.
+- A detection that names any other source, or no source, is answered as usual.
+- **The moment it ends** (its time passes, or you press **End**), a detection still firing is
+  answered as new.
+- **It can hide a real attack from that host**, so each row says how many detections it has held
+  off and when the last was. Keep it short and narrow.
+
+**End** ends a declaration at once. [History](history) has a row for each declaration and each
+end. If the record cannot be read, the card says so in red, and Mercury takes the careful side:
+AUTO answers nothing, a response you send asks for your reason, and nothing is expected.
 
 ## Response policy {#response-policy}
 

@@ -558,6 +558,7 @@ DECLARED = {
     # The viewer's own time zone: only their pages move, each drawn in it at its next read;
     # the posting card draws its own result.
     "settings_v2.time_zone": ("time_zone",),
+    "settings_v2.approval_right": ("posture", "settings"),
     "settings_v2.local_sign_in": ("posture",),
     "settings_v2.local_sign_out": ("posture",),
     "settings_v2.platforms_test": ("reads",),
@@ -615,6 +616,7 @@ DECLARED = {
     # The Update button: a request is written now; the version moves when the
     # root-owned updater acts, and the page waits on /health for it.
     "update.apply": ("app_version",),
+    "update.return_to": ("app_version",),
     "update.step_done": ("app_version",),
     # A declined host step leaves "Still to do on the host" and its Needs attention row (the
     # host-steps source re-reads on app_version).
@@ -782,6 +784,8 @@ DECLARED = {
     # C2313: a watching row made a response awaiting a person (its Needs attention row too).
     "sdn_v2.watch_propose": ("sdn",),
     "sdn_v2.mode_set": ("sdn",),
+    "sdn_v2.declared_add": ("sdn",),
+    "sdn_v2.declared_end": ("sdn",),
     "sdn_v2.policy_set": ("settings", "sdn"),
     "sdn_v2.loop_set": ("sdn",),
     # PHASE8_PLAN 17.1 S7: a person's Classify is one recorded AI call, and its answer is kept

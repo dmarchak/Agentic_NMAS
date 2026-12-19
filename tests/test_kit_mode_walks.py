@@ -1355,7 +1355,7 @@ class TestB3ClosedLoop:
         k.recorded_by_name(mine["actor"])
 
     def test_turning_auto_on(self, lab, kit):
-        from modules.sdn import modes
+        from modules.sdn import declared, modes
 
         k = kit()
         assert _ops.mark_stage(k.me, "lab").status_code == 200
@@ -1364,6 +1364,15 @@ class TestB3ClosedLoop:
         out = k.nobody.post("/v2/sdn/mode", data=form)
         assert out.status_code == 409 and modes.current(self.NET)["mode"] == "hitl"
         k.refused_by_itself(out, "AUTO is turned on by a verified person")
+        # C2013: AUTO answers only the rules a person approved for it, so one is approved first.
+        rule = {"list": self.NET, "kind": "auto", "rule": "scan", "risk": "medium",
+                "owner": "the lab's owner", "reason": "the lab's AUTO pass", "days": "1"}
+        out = k.nobody.post("/v2/sdn/declared/add", data=rule)
+        assert out.status_code == 409 and declared.approvals(self.NET)["rows"] == []
+        r = k.me.post("/v2/sdn/declared/add", data=rule)
+        assert r.status_code == 200, _text(r)[:800]
+        (approved,) = declared.approvals(self.NET)["rows"]
+        k.recorded(approved["by"], approved["actor_verified"])
         r = k.me.post("/v2/sdn/mode", data=form)
         assert r.status_code == 200 and modes.current(self.NET)["mode"] == "auto", \
             _text(r)[:800]

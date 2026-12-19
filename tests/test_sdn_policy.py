@@ -353,7 +353,8 @@ def test_the_edit_control_round_trips_through_the_real_app(networks):  # noqa: F
     assert CL.policy(NET)["rules"]["scan"] == {"allowed": ["rate_limit_source"],
                                                "default": "rate_limit_source"}
     assert {r_: CL.policy(NET)["rules"][r_]["allowed"] for r_ in CL.RULES} == SDN_LAB
-    scan_row = html[html.index("<td>Scan</td>"):]
+    rules = html[html.index('class="card sdn-rules"'):]
+    scan_row = rules[rules.index("<td>Scan</td>"):]
     scan_row = scan_row[:scan_row.index("</tr>")]
     assert ('<span class="mono">rate_limit_source</span> <span class="faint">(default)</span>'
             in scan_row) and "drop_source" not in scan_row

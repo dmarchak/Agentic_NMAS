@@ -105,8 +105,9 @@ class TestTheCard:
         assert "Save this fix so Mercury handles it automatically?" in html
         assert 'data-save="default"' in html and "Save as a reusable action" in html
         assert 'data-refused="action"' not in html, "rights unset: every person holds them"
-        # Review 7: and the card says so, until access_rights names who holds each.
-        assert ('data-rights="unset">Until Settings\' access_rights names who holds them, '
+        # Review 7: and the card says so, until the Approval rights card names who holds each.
+        assert ('data-rights="unset">Until Settings › Installation › Access and identity '
+                'names who holds them, '
                 'every verified person holds self-healing and admin rights.') in html
         card["rights"]["admin"] = [PERSON]
         assert "every verified person holds self-healing rights." in _html(_get(card))

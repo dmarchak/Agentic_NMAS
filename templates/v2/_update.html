@@ -20,7 +20,7 @@
     {%- if o.to %}<div><dt>From, to</dt><dd><span class="mono">{{ (o['from'] or '')[:10] }}</span> → <span class="mono">{{ o.to[:10] }}</span></dd></div>{% endif %}
     {%- if o.requested_by and o.route != 'terminal' %}<div><dt>Requested by</dt><dd>{{ o.requested_by | people }}{% if o.requested_at %} <span class="muted">· {{ stamp(o.requested_at) }}</span>{% endif %}</dd></div>{% endif %}
     {%- if o.route == 'terminal' %}<div><dt>How</dt><dd>a terminal deploy (nmas-deploy) by {{ (o.requested_by or 'someone') | people }}</dd></div>{% endif %}
-    <div><dt>Outcome</dt><dd>{{ words.get(o.outcome, o.outcome) }}{% if o.step and o.outcome != 'updated' %}, at the step "{{ step_words.get(o.step, o.step)|replace('<target>', (o.to or '')[:10]) }}"{% endif %}{% if o.ended_at %} <span class="muted">· {{ stamp(o.ended_at) }}</span>{% endif %}</dd></div>
+    <div><dt>Outcome</dt><dd>{% if o['return'] %}A return to the release that ran before: {% endif %}{{ words.get(o.outcome, o.outcome) }}{% if o.step and o.outcome != 'updated' %}, at the step "{{ step_words.get(o.step, o.step)|replace('<target>', (o.to or '')[:10]) }}"{% endif %}{% if o.ended_at %} <span class="muted">· {{ stamp(o.ended_at) }}</span>{% endif %}</dd></div>
     {%- if o.reason %}<div><dt>Why</dt><dd>{{ o.reason }}</dd></div>{% endif %}
     {%- for n in o.notes or [] %}<div><dt>Note</dt><dd>{{ n }}</dd></div>{% endfor %}
   </dl>

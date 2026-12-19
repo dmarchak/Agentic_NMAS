@@ -36,6 +36,7 @@ from modules.sdn import modes as MD
 from tests.sdn_fakes import FakeRyu
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
 from tests.test_sdn_flow_ops import captured_table
+from tests.test_sdn_modes_loop import approve_rules
 
 BASE = "http://192.0.2.10:8080"
 
@@ -292,6 +293,7 @@ def test_auto_on_and_off_and_the_loop_started_and_stopped(lab, monkeypatch):
     c = lab["client"]
     # C2009: AUTO is turned on only on a network marked lab.
     assert mark_stage(c, "lab").status_code == 200
+    approve_rules("Default")
     r = c.post("/v2/sdn/mode", data={"list": "Default", "mode": "auto", "reason": "",
                                      "hours": "1", "risk": "low"})
     assert r.status_code == 409 and "recorded reason" in r.get_data(as_text=True)
@@ -402,6 +404,7 @@ def test_the_mode_card_says_the_stage_and_draws_turn_auto_on_disabled_off_lab(la
     assert MD.current("Default")["mode"] == "hitl"
     # Marked lab: the line says so, and the button is pressable.
     assert mark_stage(c, "lab").status_code == 200
+    approve_rules("Default")
     page = unescape(c.get("/v2/sdn/responses?list=Default").get_data(as_text=True))
     assert "This network is marked lab." in page
     assert " disabled" not in _turn_on_button(page)

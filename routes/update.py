@@ -16,6 +16,12 @@ docs/UPDATE.md). The page is `v2.update` (routes/v2.py).
                        `why`; the operator, 2026-11-11): recorded beside done,
                        no longer owed, kept by History; it answers with the
                        panel drawn again;
+- GET  /update/return  the preview of a return to the release that ran before
+                       this one (C2523, modules/update_return.py), asked by the
+                       Update page's own button;
+- POST /update/return/confirm  confirms it by the preview's hash: the same request the
+                       updater reads, saying it goes back; it answers with the
+                       card drawn again, following the request, or the refusal;
 - GET  /update/status  what runs, what waits, what the updater last said: the
                        waiting page reads it beside /health;
 - POST /update/check   runs the `app-pushed` reader now, on a thread, as the
@@ -178,6 +184,43 @@ def step_decline():
             return refused(got["reason"])
     # Drawn back under "Host steps declined": who, when and why; History keeps it.
     return _panel(200)
+
+
+def _return_card(code: int = 200, **ctx):
+    """The Return card's preview (`v2/_update_return.html`), from `update_return.plan`."""
+    from flask import render_template
+
+    from modules import update_op, update_return
+    from modules.outbound import mask_payload
+    from modules.preview_confirm import confirm_part
+    from routes.device_v2 import _strict
+
+    r = update_return.plan()
+    run = update_op.run_card(r["facts"]["target"])
+    # What the card draws, and no more: the one row's bar and counts are never drawn.
+    run = {**{k: v for k, v in run.items() if k not in ("counts", "total", "groups")},
+           "rows": [{k: v for k, v in x.items() if k != "elapsed_s"} for x in run["rows"]]}
+    return _strict(render_template(
+        "v2/_update_return.html", r=mask_payload(r),
+        confirm=confirm_part(request, "confirm"), return_run=run,
+        updater_timeout_s=update_op.UPDATER_TIMEOUT_S, **ctx), code)
+
+
+@bp.route("/return", methods=["GET"])
+def return_preview():
+    return _return_card()
+
+
+@bp.route("/return/confirm", methods=["POST"])
+def return_to():
+    from modules import identity, update_return
+
+    got = update_return.request(str(request.form.get("hash") or ""),
+                                [str(a) for a in request.form.getlist("host_step") if a],
+                                identity.request_actor())
+    if not got["ok"]:
+        return _return_card(409, refusal="Not requested: " + got["reason"])
+    return _return_card(202, following=str(got.get("id") or ""))
 
 
 @bp.route("/status", methods=["GET"])

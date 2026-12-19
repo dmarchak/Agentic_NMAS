@@ -137,16 +137,15 @@ and for the updater's root-owned copy of it.
    updater's `history.jsonl`, read past a later refusal, and `nmas-deploy`'s
    `data/deploy_audit.jsonl`): "The deployed release <sha> is not ready:
    <step> failed: <error>" or "<step> still warming after 100 s". Its action
-   is the rollback to the release it replaced: today
-   `scripts/nmas-rollback <sha> --push`, then Update (Mercury has no one-click
-   rollback yet); for a release still warming, waiting too. It clears when
+   is the return to the release it replaced, on the Update page (below, "Return
+   to the release before"); for a release still warming, waiting too. It clears when
    the running process's `/health` says ready, or when another release runs
    (a rollback landed, or a later deploy by either route).
 
    **The terminal deploy's gates (C2339; the operator, 2026-11-03: "one deploy
-   path").** The updater declares `GATES = ("sdn_loop", "smoke")`, and the app
+   path").** The updater declares `GATES = ("sdn_loop", "smoke", "return")`, and the app
    offers the in-app update only while the installed copy is this file and
-   declares both (`update_op.updater_gates`); an older copy runs neither, so the
+   declares the first two (`update_op.updater_gates`); an older copy runs neither, so the
    update is drawn held until the re-install below. Both run the checkout's code
    as the SERVICE USER (`runuser`), in the interpreter the app's unit runs (read
    from its ExecStart), never as root:
@@ -248,6 +247,29 @@ health keeps asking. Its `updater` row is:
 - **not installed** while it is absent;
 - a warning (`differs`) when this release's copy has moved on from the
   installed one.
+
+## Return to the release before
+
+C2523. The Update page offers the release that ran before the running one
+(`modules/update_return.py`: the newest record of the running release being put in place, by
+the updater or by `nmas-deploy`). The confirm writes the same request with one more field,
+`"return": true`, and the updater (its `GATES` names `return`) then:
+
+- requires the target to be BEHIND the running commit, still on origin/main, and one this
+  checkout has been at (`nmas-deploy`'s `deployed_shas`, its reflog). So the most anything that
+  can write a request achieves is still running a commit CI passed, and now only one that ran
+  here;
+- asks CI's verdict on it again, reads the `Host-Step:` lines of the commits being left, plans
+  the venv, refuses while an SDN loop runs, and moves the checkout with `git reset --hard`;
+- restarts, confirms by identity, waits for ready, runs the page smoke, and puts the release left
+  back when any of those that can roll back fails.
+
+An updater without `return` refuses the field by name, and the app says so before anyone presses.
+One release back only: stored data expands first and contracts a release later, and the preview
+refuses across a change of `settings_schema.SCHEMA_VERSION`.
+
+origin/main still holds the release left, so Update offers it again, and `nmas-deploy` deploys
+it. `scripts/nmas-rollback <sha> --push` is the developer's way to make the return the tip.
 
 ## Re-install
 

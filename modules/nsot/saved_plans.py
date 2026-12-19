@@ -352,6 +352,22 @@ def scripts(network: str) -> dict:
     return {k: f for k, f in fixes().items() if f["match"] and f["network"] == network}
 
 
+def automatic_by() -> dict:
+    """``{actor: count}``: the fixes set Automatic on every network, by the person whose
+    promotion each stands on (`authority_refusal` asks whether they still hold the self-healing
+    right at every fire); a deleted one is none. Raises `Refused` when the store cannot be
+    read, never read as none."""
+    got = read()
+    if got.get("unreadable"):
+        raise Refused(f"the saved fixes could not be read ({got['unreadable']})")
+    out = {}
+    for e in got["plans"].values():
+        if (isinstance(e, dict) and not e.get("retired") and _is_matched(e)
+                and e.get("mode") == "auto" and not _not_a_person(e.get("promoted_by"))):
+            out[e["promoted_by"]] = out.get(e["promoted_by"], 0) + 1
+    return out
+
+
 # ── Delete… and Restore… (the operator, 2026-11-16: kept, never removed) ───────────────────
 
 #: Each deletion and restore kept on the entry, newest last (``retirements``).
@@ -667,6 +683,36 @@ def _again(old: dict, entry: dict) -> dict:
     return dict(as_fix(old), already=False, changed=True)
 
 
+def after_fix_hold(network: str, rec: dict, incident: str = "") -> str:
+    """Why the verified run *rec* is not saved as Automatic now (C3107): a problem that opened
+    on its device or a neighbour after it ran is still open, or that could not be read
+    (`heal.after_fix.hold_words`); ``""`` when nothing holds it. *incident* is the one it fixed,
+    else the one its record names. A read."""
+    from modules.heal import after_fix
+    from modules.nsot import run_links
+
+    return after_fix.hold_words(after_fix.of_run(
+        network, rec, incident=incident or run_links.named(rec)[0]))
+
+
+def last_run_hold(network: str, e: dict) -> str:
+    """`after_fix_hold` of the newest run the saved fix *e* made by itself that verified: an
+    Automatic fix that may have just made a problem is not run by itself again while that
+    problem is open. ``""`` for a fix that has made none, or whose run's record is gone. A
+    read."""
+    from modules.config import list_data_path
+    from modules.nsot import privileged
+
+    row = next((r for r in reversed(e.get("track") or []) if r.get("sent") and r.get("ok")
+                and r.get("run")), None)
+    try:
+        rec = (privileged.get(network, row["run"], data_dir=list_data_path(network))
+               if row else None)
+    except ValueError:              # not a run id's shape: no record can be kept under it
+        rec = None
+    return after_fix_hold(network, rec, row.get("incident") or "") if rec else ""
+
+
 def save_fix(network: str, *, run_id: str, name: str, actor: str, actor_verified: str,
              person: bool, match: dict = None, fills: dict = None, words: str = "",
              shared: bool = False, dry_run: bool = False, incident: str = "") -> dict:
@@ -700,6 +746,13 @@ def save_fix(network: str, *, run_id: str, name: str, actor: str, actor_verified
         if why:
             raise Refused(why)
     rec = _verified_run(network, run_id)
+    if match and not dry_run:
+        # C3107: its verify asked only whether its own problem was gone; a problem that opened
+        # beside it since, still open, keeps it from running by itself.
+        why = after_fix_hold(network, rec, incident)
+        if why:
+            raise Refused(f"{why}: it is not made Automatic on this run. Save it as a Dry run "
+                          "(under Customize…), or once that is settled; nothing was saved")
     # The plan saved is the one the run verified (the correctness review's G3-H2, 2026-11-18):
     # a plan changed since (an edited fix's new version, a built-in plan a deploy changed) is
     # no verified fix. A record from before runs kept their digest names none, and is saved as
@@ -1718,7 +1771,13 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
         held = decide.script_hold(network, record or {"id": incident,
                                                      "device": values.get("device")},
                                   batch=bool(batch))
-        if held:
+        # C3107: a batch is a person's approval of every run in it; any other fire is the fix's
+        # own, and one that may have just made a problem beside it waits for a person.
+        beside = "" if held or batch else last_run_hold(network, e)
+        if beside:
+            out.update(ok=False, words=(f"held: on its last run, {beside}. It waits for a "
+                                        "person's Run…; nothing was sent"))
+        elif held:
             out.update(ok=False, words=(f"held by guard {held['guard']} ({held['name']}): "
                                         f"{held['words']}; nothing was sent"))
         else:
@@ -2162,7 +2221,8 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
     person holds each, and the card says so), *saved* what is saved from the run already
     (`saved_from`), *name* the name Save gives it by default (`default_name`) and *dismissed*
     whether Not now put the offer off (`put_off`), *runs_on* what the default Save runs on
-    besides this incident (`runs_on`). A read."""
+    besides this incident (`runs_on`); *hold* why Save does not make it Automatic now
+    (`after_fix_hold`, C3107), ``""`` for none. A read."""
     from modules import identity, incident_page
     from modules import problem as P
     from modules.fixit import incident as F
@@ -2178,7 +2238,7 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
                       "action": identity.right_refusal("admin", **who)},
            "unset": identity.rights_unset(), "actions": sorted(actions(network)),
            "saved": {"script": None, "action": None}, "name": "", "dismissed": None,
-           "parameters": {}, "runs_on": {"count": 0, "devices": [], "words": ""}}
+           "parameters": {}, "runs_on": {"count": 0, "devices": [], "words": ""}, "hold": ""}
     found = incident_page.resolve(network, incident_id)
     if found.get("found") != "page":
         return dict(out, why=f"{incident_id} has no page")
@@ -2213,7 +2273,8 @@ def offer(network: str, incident_id: str, *, actor: str, actor_verified: str,
                saved=_with_promote_line(network, saved_from(network, run_id),
                                         incident_id),
                name=default_name(prob, rec.get("title") or t.title),
-               dismissed=put_off(inc), parameters=dict(t.parameters),
+               dismissed=put_off(inc), hold=after_fix_hold(network, rec, incident_id),
+               parameters=dict(t.parameters),
                commands=list(t.commands),
                runs_on=runs_on(network, match, incident_id, parameters=t.parameters,
                                commands=t.commands))

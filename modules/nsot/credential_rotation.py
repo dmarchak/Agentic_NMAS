@@ -1900,6 +1900,9 @@ def record_outcome(phase: str, result: dict, *, list_name: str) -> None:
                # two CLI rows the step never wrote: C110's shape, a marker
                # the path under watch is not the only writer of (C111).
                "via": result.get("via") or "not named"}
+        if result.get("pending"):
+            # Still being onboarded: Verify finishes it, for a persist needs an inventory row.
+            row["pending"] = True
         line = json.dumps(row, sort_keys=True)
         if _record_on_database():
             from modules import records_migrate
@@ -2073,6 +2076,8 @@ def rotate(list_name: str, hostname: str, **kw) -> dict:
     def recorded(result):
         result.setdefault("device", hostname)
         result.setdefault("via", via)
+        if kw.get("record") == "override":
+            result["pending"] = True           # a device being onboarded (C1214)
         record_outcome("rotate", result, list_name=list_name)
         return result
     try:
@@ -2165,6 +2170,34 @@ def _privilege_of(user_line: str) -> int:
     return int(m.group(1)) if m else 15
 
 
+def _pending_row(repo: str, hostname: str):
+    """The device row of a PENDING onboarding, as Verify builds it (C1214), or ``None``.
+
+    Such a device has no inventory row (promotion writes it, last): its address is the
+    manifest's and its login is the device override held at that address. Only a pending
+    entry with an override answers, so a name that is simply not in the list, and a device
+    whose login would come from a shared profile, still have nothing to ask with."""
+    from modules import credentials
+    from modules.device import fernet
+    from modules.nsot import manifest
+    from modules.nsot.adopt import is_adoption_staged
+    from modules.nsot.platform import netmiko_type_for_dialect
+
+    _identity, entry = manifest.find_by_name(repo, hostname)
+    if (not entry or not entry.get("onboarded_at") or entry.get("verified_at")
+            or is_adoption_staged(repo, hostname)):      # an adoption has its own recovery
+        return None
+    for address in dict.fromkeys([entry.get("mgmt_ip", ""), entry.get("reserved_address", "")]):
+        held = credentials.resolve(address) if address else {}
+        if held.get("source") == "device-override":
+            platform = entry.get("platform", "")
+            return {"hostname": hostname, "ip": address, "username": held["username"],
+                    "device_type": netmiko_type_for_dialect(platform), "platform": platform,
+                    "password": fernet.encrypt(held["password"].encode()).decode(),
+                    "secret": fernet.encrypt(held["secret"].encode()).decode()}
+    return None
+
+
 def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
                    verify=None) -> dict:
     """Settle a credential a rotation STAGED and never cleared, by asking the
@@ -2186,6 +2219,10 @@ def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
       working credential;
     * it refuses BOTH: keep the file, and name the console;
     * the device could not be asked: nothing is changed.
+
+    A device still being onboarded has no inventory row (C1214): it is asked at the
+    manifest's address, recorded where Verify's own rotation records it (the device
+    override), and Verify is what finishes it, never a persist.
 
     Holds the device, like every other change (C98). Records its outcome where
     job health reads it. Never prints or returns a credential."""
@@ -2210,9 +2247,18 @@ def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
     row = next((d for d in load_saved_devices(_csv_path_for(list_name))
                 if d.get("hostname") == hostname), None)
     if row is None:
+        why = ""
+        try:
+            row = _pending_row(repo, hostname)
+        except Exception as exc:               # noqa: BLE001 - said as the refusal
+            why = f" (its onboarding's record could not be read: {type(exc).__name__})"
+        result["pending"] = row is not None
+    pending = bool(result.get("pending"))
+    if row is None:
         result["state"] = RECOVERY_INCONCLUSIVE
-        result["reason"] = (f"{hostname} is not in list {list_name!r}'s inventory, so there is "
-                            "no address to ask and no record to write. The staged file is kept")
+        result["reason"] = (f"{hostname} is not in list {list_name!r}'s inventory, and no "
+                            f"onboarding of it waits for Verify with a login held{why}, so there "
+                            "is no address to ask and no record to write. The staged file is kept")
         _step("inventory", False, result["reason"])
         record_outcome("recover", result, list_name=list_name)
         return result
@@ -2227,14 +2273,18 @@ def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
                 new_hash = captured_hash(staged_check.get("config", ""), username)
                 commit = _commit(list_name, repo, hostname, row, username,
                                  _privilege_of(line), staged, new_hash,
-                                 _current_golden(repo, hostname), actor, record="csv")
+                                 "" if pending else _current_golden(repo, hostname), actor,
+                                 record="override" if pending else "csv")
                 _step("commit", commit.get("ok"), commit.get("error", commit.get("commit", "")))
                 if commit.get("ok"):
                     clear_staged(repo, hostname)
                     _step("clear_staged", True, "cleared, after the record was written")
                     result.update(state=ROTATED_PENDING_PERSIST, new_hash=new_hash,
                                   reason="recovered: the device held the staged credential, "
-                                         "and it is now recorded; persist it next")
+                                         "and it is now recorded; "
+                                         + ("press Verify… to finish its onboarding, which "
+                                            "saves it on the device" if pending
+                                            else "persist it next"))
                 else:
                     result.update(state=ROTATED_NOT_RECORDED,
                                   staged_at=os.path.join(repo, STAGING_REL, f"{hostname}.enc"),
@@ -2253,13 +2303,15 @@ def recover_staged(list_name: str, hostname: str, *, actor: str, via: str,
                                 secret=enable_secret(row))
                 if stored.get("ok"):
                     _step("recorded_accepted", True,
-                          "the device accepts the credential the inventory holds")
+                          "the device accepts the credential the "
+                          + ("onboarding" if pending else "inventory") + " holds")
                     clear_staged(repo, hostname)
                     _step("clear_staged", True, "cleared: the rotation never landed")
                     result.update(state=STAGED_NEVER_APPLIED,
                                   reason="the device refuses the staged credential and "
                                          "accepts the recorded one: the rotation never "
-                                         "landed, and nothing is lost")
+                                         "landed, and nothing is lost"
+                                         + ("; press Verify… again" if pending else ""))
                 elif not stored.get("attempted", True):
                     _step("recorded_accepted", False, stored.get("error", ""))
                     result.update(state=RECOVERY_INCONCLUSIVE,

@@ -77,14 +77,15 @@ class TestTheRows:
         assert "failed at Tests (R1, R4), confined to loopback, measured by tier, in test (a)" \
             in r["what"]
         assert "reruns GitHub's run once" in r["action"]["label"]
-        assert f"scripts/nmas-rollback {B[:10]} --push, then Update" in r["action"]["label"]
+        # C2523: the return is Mercury's own control, never a command on somebody's laptop.
+        assert f"return to {B[:10]} on the Update page" in r["action"]["label"]
         assert r["action"]["run_url"].endswith("/runs/90")
 
     def test_the_rerun_is_offered_once(self, CA):
         v = _value([_commit(A, "FAILED", "passed", 9, attempt=2, failed_at=STEPS)])
         r = attention.ci_agreement_source(cached=_cached(v), now=0)["rows"][0]
         assert r["action"]["label"].startswith("Stop new work. The rerun is spent; if it stays "
-                                               "red, fix it forward or roll back")
+                                               "red, fix it forward, or return to ")
         assert CA.judge(v)[0]["rerun_left"] is False
 
     def test_a_green_rerun_clears_it(self, CA):
@@ -144,8 +145,7 @@ class TestTheRows:
                "green)" in r["what"]
         label = r["action"]["label"]
         assert label.startswith("Stop new work. ") and "reruns GitHub's run once" in label
-        assert f"fix it forward or roll back: scripts/nmas-rollback {B[:10]} --push, then " \
-               "Update" in label
+        assert f"fix it forward, or return to {B[:10]} on the Update page" in label
         assert r["cause"] == "GitHub failed, the gate passed"
 
     def test_a_gate_green_github_agrees_with_raises_nothing(self, CA):
@@ -436,7 +436,7 @@ class TestTheNotice:
                 "The release keeps running: this is no outage.") in text
         assert text.rstrip().endswith("Times are in IST (UTC+05:30), the time zone of the host "
                                       "Mercury runs on.")
-        assert f"scripts/nmas-rollback {B[:10]} --push, then Update" in text
+        assert f"fix it forward, or return to {B[:10]} on Mercury's Update page" in text
         assert "Open in Mercury: /v2/history?kind=updates" in text
 
     def test_a_release_deployed_by_another_record_names_nobody(self, CA):

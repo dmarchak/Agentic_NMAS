@@ -11,8 +11,38 @@ miniature. Deterministic; no AI.
   mode is HITL again, and the record says so once (``expired``). Turning it off is one action
   and takes effect at once.
 
+- **Dry run (C2012; PHASE8_PLAN 17.7, item 3).** A person confirms each response, as by
+  default, and beside each one the loop records what AUTO would have done with it (`would`): the
+  action it would have sent, previewed as AUTO's is and never sent, or why it would have left it
+  to a person. What the person then did is compared with it, per rule (`agreement`), so AUTO can
+  be judged before it acts. It sends nothing, so any network may run one, whatever its stage, and
+  it has no expiry. AUTO's own limits (below) are not judged in it.
+
+**AUTO answers only the rules a person approved for it (C2013; PHASE8_PLAN 17.7, item 4).** Each
+approval (`declared.approve`) names its rule, the highest risk AUTO may take on it, an owner, a
+reason and an end within `declared.MAX_DAYS` days. `turn_on` refuses a network with none; the
+window's allowed risk and the rule's both bind (`decide`); an approval that cannot be read is
+none.
+
+**Stop self-healing everywhere stops AUTO too (C2016; PHASE8_PLAN 17.7, item 8).** The
+installation's one stop switch (`heal.policy.stopped`) suspends AUTO on every network: nothing
+runs unattended (`decide`, and asked again at the send, `closed_loop.respond_to_threat`), and
+AUTO cannot be turned on until a person resumes; a switch that cannot be read is stopped.
+Resuming lifts the suspension of an AUTO not yet at its expiry, as its preview says.
+
+**AUTO turns itself off (C2011; PHASE8_PLAN 17.7, item 2).** Whatever it runs, it stops, and a
+person confirms each response again, when: it answered `ACTIONS_AN_HOUR` detections on the
+network within an hour and another fires (that one is a person's, nothing sent); a source it
+already answered since it was turned on fires again, so its answer did not hold (a person's
+too); an action of its own ends otherwise than verified (a Verify that failed, a rollback); or
+`REFUSED_AN_HOUR` AI classifications are refused by the check within an hour. `breaker` asks the
+first two before AUTO's preview, `refusals` the last, and the loop says the third (`trip`, once,
+with its reason). Only a person turns AUTO on again. The numbers are in code, not settings: each
+can only end AUTO early. Cost: a person's press to turn AUTO on again after a busy hour.
+Prevents: a wrong rule, or an answer that does not work, repeated unattended until the expiry.
+
 **The store** (``sdn_mode.jsonl`` in the network's folder): append-only, one line per change
-(``on``, ``off``, ``expired``), owner-only, under a cross-process lock; the mode now is the last
+(``on``, ``dry_run``, ``off``, ``expired``, ``tripped``), owner-only, under a cross-process lock; the mode now is the last
 line's, judged against the clock. An unreadable store answers HITL and says so: it never reads
 as AUTO.
 
@@ -45,7 +75,7 @@ import time
 log = logging.getLogger(__name__)
 
 FILE_NAME = "sdn_mode.jsonl"
-MODES = ("hitl", "auto")
+MODES = ("hitl", "dry_run", "auto")
 #: The words for the default mode, from this one place (C4295, Stage 5 step 6's plain language:
 #: "HITL" was drawn on SDN › Responses, Needs attention and the loop's stored words). The mode's
 #: key stays "hitl"; AUTO keeps its name (its button and the gate name it).
@@ -55,11 +85,16 @@ THIS_ONE_WORDS = "A person confirms this one"
 #: A response kept for a person's confirm, as the loop's record says it.
 AWAITING_WORDS = "Awaiting a person's confirm"
 #: The mode in a badge or a summary line, by its key.
-BADGE = {"hitl": "A person confirms", "auto": "AUTO"}
+BADGE = {"hitl": "A person confirms", "dry_run": "Dry run", "auto": "AUTO"}
 RISKS = ("low", "medium")
 #: The longest AUTO may be on before it must be turned on again (a day): an expiry is
 #: required, and one past this is refused.
 MAX_AUTO_SECONDS = 24 * 3600
+#: When AUTO turns itself off (C2011): one more detection than this many answered within an hour
+#: on one network, and this many classifications refused by the check within an hour.
+ACTIONS_AN_HOUR = 5
+REFUSED_AN_HOUR = 3
+HOUR = 3600
 #: A network's stage (C2009): the setting, its values, and the one AUTO may be turned on in
 #: until the AUTO production-readiness gate (PHASE8_PLAN 17.7) is complete.
 STAGE_KEY = "network_stage"
@@ -125,6 +160,15 @@ def _stage_refusal(network: str) -> str:
     tail = ", and a stage that cannot be read is never read as lab" \
         if got["state"] == "unreadable" else ""
     return f"{GATE_WORDS}; {got['words']}{tail}"
+
+
+def stopped_words() -> str:
+    """Why nothing unattended runs on any network now, or "": the installation's one stop
+    switch, Stop self-healing everywhere (C2016; `heal.policy.stopped`, the one reader)."""
+    from modules.heal import policy
+
+    kill = policy.stopped()
+    return kill["words"] if kill["stopped"] else ""
 
 
 def auto_refusal(network: str) -> str:
@@ -209,18 +253,30 @@ def _rows(network: str) -> dict:
 
 def current(network: str, now: float = None) -> dict:
     """The mode on *network* now: ``{"mode", "allowed_risk", "reason", "by", "since", "until",
-    "words", "state", "error", "expired"}``. AUTO past its expiry is HITL, ``expired`` naming
-    the setting that lapsed (recorded once by `record_expiry`)."""
+    "words", "state", "error", "expired", "tripped"}``. AUTO past its expiry is HITL, ``expired``
+    naming the setting that lapsed (recorded once by `record_expiry`); ``tripped`` is the row of
+    AUTO turning itself off (C2011), until a person turns it on again."""
     now = time.time() if now is None else now
     got = _rows(network)
     hitl = {"mode": "hitl", "allowed_risk": "", "reason": "", "by": "", "since": "",
             "until": "", "state": got["state"], "error": got["error"], "expired": None,
-            "words": PERSON_WORDS, "badge": BADGE["hitl"]}
+            "tripped": None, "words": PERSON_WORDS, "badge": BADGE["hitl"]}
     if got["state"] == "unreadable":
         hitl["words"] = (f"{PERSON_WORDS}: the mode's record cannot be read ({got['error']}), "
                          "so no response runs unattended")
         return hitl
     last = got["rows"][-1] if got["rows"] else None
+    if last and last.get("kind") == "tripped":
+        return dict(hitl, tripped=last, words=f"{PERSON_WORDS}: Mercury turned AUTO off at "
+                                              f"{last.get('at')}, because {last.get('why')}")
+    if last and last.get("kind") == "dry_run":
+        return dict(hitl, mode="dry_run", badge=BADGE["dry_run"], by=last.get("by"),
+                    since=last.get("at"), reason=last.get("reason"),
+                    allowed_risk=last.get("allowed_risk"),
+                    words=f"Dry run since {last.get('at')}, by {last.get('by')}: "
+                          f"{last.get('reason')}. A person confirms each response, and Mercury "
+                          f"records what AUTO would have done (risk {last.get('allowed_risk')} "
+                          "and below)")
     if not last or last.get("kind") != "on":
         return hitl
     if now >= float(last.get("until_epoch") or 0):
@@ -229,7 +285,7 @@ def current(network: str, now: float = None) -> dict:
                           f"{last.get('until')}")
     return {"mode": "auto", "allowed_risk": last.get("allowed_risk"), "reason": last.get("reason"),
             "by": last.get("by"), "since": last.get("at"), "until": last.get("until"),
-            "state": "ok", "error": "", "expired": None,
+            "state": "ok", "error": "", "expired": None, "tripped": None,
             "words": (f"AUTO until {last.get('until')}, by {last.get('by')}: "
                       f"{last.get('reason')} (risk {last.get('allowed_risk')} and below)"),
             "badge": BADGE["auto"]}
@@ -274,20 +330,51 @@ def turn_on(network: str, *, actor: str, actor_verified: str, reason: str, until
     refused = _stage_refusal(network)
     if refused:
         raise ModeRefused(refused)
+    halted = stopped_words()
+    if halted:
+        raise ModeRefused(f"{halted}. AUTO is turned on once a person resumes it")
+    from modules.sdn import declared
+    approved = declared.approvals(network, now)
+    if not approved["rows"]:
+        raise ModeRefused("AUTO answers only the rules approved for it, and "
+                          + (f"the approvals cannot be read ({approved['error']})"
+                             if approved["state"] == "unreadable" else "none is approved now")
+                          + ": approve a rule first")
     return _append(network, {"kind": "on", "network": network, "by": actor,
                              "actor_verified": actor_verified, "reason": reason.strip(),
                              "allowed_risk": allowed_risk, "at": _iso(now),
                              "until": _iso(until), "until_epoch": float(until)})
 
 
+def start_dry_run(network: str, *, actor: str, actor_verified: str, reason: str,
+                  allowed_risk: str = "low", now: float = None) -> dict:
+    """A dry run on *network* as *actor* with *reason*, judged as AUTO allowing *allowed_risk*
+    and below would be (C2012). Refused while AUTO is on: that is turned off first."""
+    now = time.time() if now is None else now
+    if not network:
+        raise ModeRefused("a dry run is for one network, and none was named")
+    if not actor or actor_verified in ("", "none"):
+        raise ModeRefused("a dry run is started by a verified person")
+    if not (reason or "").strip():
+        raise ModeRefused("a dry run is started with a recorded reason, and none was given")
+    if allowed_risk not in RISKS:
+        raise ModeRefused(f"the allowed risk is {' or '.join(RISKS)}, not {allowed_risk!r}")
+    if current(network, now)["mode"] != "hitl":
+        raise ModeRefused(f"{BADGE[current(network, now)['mode']]} is on for {network}: turn it "
+                          "off first")
+    return _append(network, {"kind": "dry_run", "network": network, "by": actor,
+                             "actor_verified": actor_verified, "reason": reason.strip()[:300],
+                             "allowed_risk": allowed_risk, "at": _iso(now)})
+
+
 def turn_off(network: str, *, actor: str, actor_verified: str = "", why: str = "",
              now: float = None) -> dict:
-    """AUTO off on *network*, at once."""
+    """AUTO, or a dry run, off on *network*, at once."""
     now = time.time() if now is None else now
     if not actor:
         raise ModeRefused("AUTO is turned off by someone, and no actor was given")
-    if current(network, now)["mode"] != "auto":
-        raise ModeRefused(f"AUTO is not on for {network}")
+    if current(network, now)["mode"] == "hitl":
+        raise ModeRefused(f"AUTO is not on for {network}, nor a dry run")
     return _append(network, {"kind": "off", "network": network, "by": actor,
                              "actor_verified": actor_verified, "at": _iso(now),
                              "why": (why or "").strip()})
@@ -307,6 +394,79 @@ def record_expiry(network: str, now: float = None) -> dict:
                              f"expiry {last.get('until')}; {PERSON_WORDS[0].lower()}"
                              f"{PERSON_WORDS[1:]} again"})
     return {"recorded": True}
+
+
+def _epoch(iso: str) -> float:
+    import calendar
+
+    try:
+        return float(calendar.timegm(time.strptime(str(iso or ""), "%Y-%m-%dT%H:%M:%SZ")))
+    except ValueError:
+        return 0.0
+
+
+def _times(n: int) -> str:
+    return "once" if n == 1 else f"{n} times"
+
+
+def trip(network: str, why: str, now: float = None) -> dict:
+    """AUTO turned off by Mercury itself, because *why* (C2011), at once and once: nothing is
+    recorded when AUTO is not on. ``{"tripped": bool, "words"}``."""
+    now = time.time() if now is None else now
+    if current(network, now)["mode"] != "auto":
+        return {"tripped": False, "words": ""}
+    row = _append(network, {"kind": "tripped", "network": network, "by": "Mercury",
+                            "actor_verified": "system", "at": _iso(now), "why": why})
+    return {"tripped": True, "words": f"Mercury turned AUTO off: {row['why']}"}
+
+
+def breaker(network: str, detection: dict, now: float = None) -> dict:
+    """Asked before AUTO answers *detection* (C2011): ``{"trip", "person"}``, *trip* why AUTO is
+    turned off now and the detection left to a person, *person* why only this one is (the record
+    of what AUTO did cannot be read, so it cannot be counted: never read as none), both ``""``
+    when AUTO may go on. What AUTO did is the operations' own record (`flow_intent.operations`),
+    since the hour or this turning on began."""
+    from modules.sdn import flow_intent
+
+    now = time.time() if now is None else now
+    mode = current(network, now)
+    got = flow_intent.operations(network)
+    if got["state"] == "unreadable":
+        return {"trip": "", "person": ("what AUTO already did cannot be read "
+                                       f"({got['error']}), so it cannot be counted")}
+    mine = [r for r in got["rows"] if r.get("mode") == "auto"
+            and (r.get("response") or {}).get("kind") == "response"]
+    recent = [r for r in mine if _epoch(r.get("at")) > now - HOUR]
+    if len(recent) >= ACTIONS_AN_HOUR:
+        return {"person": "", "trip": (
+            f"it answered {len(recent)} detections within an hour, and {ACTIONS_AN_HOUR} is the "
+            "most it may before a person looks")}
+    source = (detection or {}).get("source") or ""
+    again = [r for r in mine if source
+             and ((r.get("response") or {}).get("detection") or {}).get("source") == source
+             and (r.get("autonomous") or {}).get("since") == mode["since"]]
+    if again:
+        return {"person": "", "trip": (
+            f"{source} fired again after AUTO answered it {_times(len(again))} (operation "
+            f"{again[-1].get('id')}), so that answer did not hold")}
+    return {"trip": "", "person": ""}
+
+
+def refusals(network: str, now: float = None) -> str:
+    """Why AUTO is turned off for the AI classifications the check refused (C2011), or "": as
+    many as `REFUSED_AN_HOUR` in the responses' own record, within the hour and since AUTO was
+    turned on."""
+    from modules.sdn import loop
+
+    now = time.time() if now is None else now
+    since = max(now - HOUR, _epoch(current(network, now)["since"]))
+    refused = [r for r in loop.responses_record(network)["rows"]
+               if r.get("kind") == "proposed" and r.get("refused_call")
+               and _epoch(r.get("at")) >= since]
+    if len(refused) < REFUSED_AN_HOUR:
+        return ""
+    return (f"the check refused {len(refused)} AI classifications within an hour, and "
+            f"{REFUSED_AN_HOUR} is the most before a person looks")
 
 
 def declared_source(network: str, detection: dict) -> str:
@@ -388,7 +548,9 @@ def decide(network: str, risk: str, now: float = None, *, detection: dict = None
     turned on, or a stage that cannot be read, answers HITL naming the stage and the gate.
     *action* on *detection* whose source the flows do not name (`source_refusal`, C2147) is a
     person's, whatever the action's risk, unless NetBox declares that source on its port
-    (`declared_source`); the decision's words then say so."""
+    (`declared_source`); the decision's words then say so. A source never targeted on the
+    network (C2010, `declared.never_of`) is a person's too, as is a rule no one has approved for
+    AUTO, or a risk above its approval's (C2013, `declared.approvals`)."""
     mode = current(network, now)
     if mode["mode"] != "auto":
         return {"auto": False, "words": mode["words"], "autonomous": None}
@@ -396,17 +558,56 @@ def decide(network: str, risk: str, now: float = None, *, detection: dict = None
     if refused:
         return {"auto": False, "autonomous": None,
                 "words": f"{PERSON_WORDS}: AUTO is on and suspended, since {refused}"}
+    halted = stopped_words()
+    if halted:
+        return {"auto": False, "autonomous": None,
+                "words": f"{PERSON_WORDS}: AUTO is on and suspended, since {halted}"}
+    from modules.sdn import closed_loop
+    # An action outside the catalogue sends nothing (a link failure's verify of its reroute), so
+    # there is nothing to approve.
+    return _judged(network, risk, mode, detection, action, now,
+                   approval=action in closed_loop.CATALOGUE)
+
+
+def would(network: str, risk: str, now: float = None, *, detection: dict = None,
+          action: str = "") -> dict:
+    """What AUTO would do with this response, while *network* runs a dry run (C2012): `decide`'s
+    ``auto`` and ``words``, judged on its source, its host and its risk; None outside one. The
+    network's stage, the stop switch and the rules' approvals are not asked: they say whether
+    AUTO may run here at all, and a dry run is how a rule earns its approval."""
+    mode = current(network, now)
+    if mode["mode"] != "dry_run":
+        return None
+    return _judged(network, risk, mode, detection, action, now, approval=False)
+
+
+def _judged(network: str, risk: str, mode: dict, detection: dict, action: str, now: float,
+            *, approval: bool) -> dict:
+    """`decide`'s answer once AUTO may run on *network* as *mode* allows it: whether this
+    response, by its source, its host, its risk and (*approval*) its rule's approval, runs
+    unattended."""
     declared = (declared_source(network, detection)
                 if action in SOURCE_ACTIONS and (detection or {}).get("source_from") else "")
     inferred = source_refusal(detection, action, declared)
     if inferred:
         return {"auto": False, "autonomous": None, "words": f"{THIS_ONE_WORDS}: {inferred}"}
+    if action in SOURCE_ACTIONS:
+        from modules.sdn import declared as hosts
+        never = hosts.never_of(network, (detection or {}).get("source"), now)
+        if never["never"]:
+            return {"auto": False, "autonomous": None,
+                    "words": f"{THIS_ONE_WORDS}: {never['words']}"}
     allowed = RISKS[: RISKS.index(mode["allowed_risk"]) + 1] if mode["allowed_risk"] in RISKS \
         else ()
     if risk not in allowed:
         return {"auto": False, "autonomous": None,
                 "words": f"{THIS_ONE_WORDS}: its risk is {risk}, and AUTO allows "
                          f"{mode['allowed_risk']} and below"}
+    if approval:
+        from modules.sdn import declared as hosts
+        no = hosts.not_approved(network, (detection or {}).get("rule"), risk, now)
+        if no:
+            return {"auto": False, "autonomous": None, "words": f"{THIS_ONE_WORDS}: {no}"}
     # The basis AUTO acted on for its source, kept with the action (C4154: the operation's
     # record and History said only who turned AUTO on, so a source NetBox declared (C4133)
     # could not be told from one the flows named).
@@ -418,6 +619,36 @@ def decide(network: str, risk: str, now: float = None, *, detection: dict = None
                            "since": mode["since"], "until": mode["until"],
                            "allowed_risk": mode["allowed_risk"],
                            **({"source": basis} if basis else {})}}
+
+
+def agreement(network: str) -> dict:
+    """What people did with each response a dry run judged AUTO would have answered (C2012):
+    ``{"state", "error", "rules": {rule: {"would", "same", "other", "dismissed", "waiting"}}}``.
+    *same* a person sent the action AUTO would have, *other* another one, *dismissed* sent
+    nothing; one the loop itself closed counts as none of them, and *waiting* is still open."""
+    from modules.sdn import loop
+
+    got = loop.responses_record(network)
+    open_rows, rules = {}, {}
+    for r in got["rows"]:
+        kind, rid = r.get("kind"), r.get("id")
+        said = r.get("dry_run") or {}
+        if kind == "proposed" and said.get("auto"):
+            rule = rules.setdefault((r.get("detection") or {}).get("rule") or "", dict.fromkeys(
+                ("would", "same", "other", "dismissed", "waiting"), 0))
+            rule["would"] += 1
+            rule["waiting"] += 1
+            open_rows[rid] = (rule, said.get("action"))
+        elif kind in loop.CLOSED and rid in open_rows:
+            rule, action = open_rows.pop(rid)
+            rule["waiting"] -= 1
+            if kind == "confirmed":
+                rule["same" if r.get("action") == action else "other"] += 1
+            elif kind == "dismissed":
+                rule["dismissed"] += 1
+            else:
+                rule["would"] -= 1
+    return {"state": got["state"], "error": got["error"], "rules": rules}
 
 
 def history(network: str) -> dict:

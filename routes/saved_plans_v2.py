@@ -60,7 +60,7 @@ def _draw(network: str, incident: str, code: int = 200, *, show: bool = False, *
     # What the card draws, and nothing it does not (the run's id and the problem stay the
     # offer's: a save reads them again).
     c = {k: got[k] for k in ("state", "why", "plan", "match", "optional", "fills", "rights",
-                             "unset", "saved", "name", "dismissed", "runs_on")}
+                             "unset", "saved", "name", "dismissed", "runs_on", "hold")}
     # What a Save is bound to (C4057): the run, match and fills as drawn, never their values.
     c["drawn"] = got.get("drawn") or ""
     c["runs_on"] = _line(got.get("runs_on") or {})

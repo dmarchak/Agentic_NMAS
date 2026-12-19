@@ -246,7 +246,11 @@ record). For a heal, the proof is its own verify (at intent, symptom gone), and 
 Fixed (save to startup, commit the saved config, read it again) are listed under it with their state,
 live while they run; one that failed is flagged, and the incident reopens
 ([Self-healing](heal#outcomes)). The proof reads only what the fix already kept; it asks no
-device. Below, collapsed:
+device. Under it, what opened near the fix: a fix's verify asks only whether its own problem is
+gone, so for ten minutes after the fix Mercury lists every new problem on its device or on a
+device cabled to it, each linked to its incident and marked still open or closed since. Until
+then the line says how long it is watched; with nothing new it says so. A new problem near a fix
+was not always made by it: read its incident. Below, collapsed:
 
 - **Attempts**: each fix tried in this incident, one line each: when, the operation, who
   proposed and approved it, its outcome, its AI cost and **Open the run**.

@@ -20,7 +20,10 @@ instruction:
 - the target must still be ON origin/main after a fetch (the tip or an
   ancestor of it: a later push does not refuse a confirmed commit, C436), and
   the checkout must still be at the commit the preview named and clean; the
-  checkout moves by fast-forward to exactly the target, never past it;
+  checkout moves by fast-forward to exactly the target, never past it. A
+  request that says `return` (C2523) goes the other way: to a commit BEHIND
+  the running one that this checkout has itself been at, and to nothing else;
+  every check below is the same;
 - every `Host-Step:` trailer between the two must be one the person said is
   done.
 So the most anything that can write the request can achieve is running a
@@ -96,7 +99,8 @@ STEPS = ("checkout", "fetch", "ci", "loops", "move", "restart", "wait", "ready",
 #: an SDN loop runs (the step `loops`, before anything moves), and `smoke`, the page smoke after
 #: the restart, rolling back on a red one (the step `smoke`). Both run the checkout's code AS
 #: THE SERVICE USER, in the app's own interpreter, never as root.
-GATES = ("sdn_loop", "smoke")
+#: `return`: this updater takes a request that goes back to a release this host ran (C2523).
+GATES = ("sdn_loop", "smoke", "return")
 
 #: The loops read's bound: measured on the host 2026-12-10 at 0.12 to 0.18 s (three runs, idle,
 #: the app's interpreter importing `modules.update_op`). 10 s is far above it on purpose: a
@@ -129,6 +133,9 @@ HOST_STEP = re.compile(r"^Host-Step:\s*(.+?)\s*$", re.M)
 #: The request's shape, exactly: a key it lacks, or one it adds, is refused.
 FIELDS = {"id": str, "target": str, "from": str, "requested_by": str,
           "requested_at": str, "acknowledged_host_steps": list}
+#: What a request may add: `return`, true when it goes back to a release this host ran. Absent,
+#: it is an update, as every request was before C2523.
+OPTIONAL = {"return": bool}
 
 
 class Refused(Exception):
@@ -156,13 +163,13 @@ def validate(doc, now: float) -> dict:
     if not isinstance(doc, dict):
         raise Refused("the request is not a JSON object")
     missing = sorted(set(FIELDS) - set(doc))
-    extra = sorted(set(doc) - set(FIELDS))
+    extra = sorted(set(doc) - set(FIELDS) - set(OPTIONAL))
     if missing or extra:
         raise Refused("the request's fields are not the updater's: "
                       + (f"missing {missing}" if missing else "")
                       + ("; " if missing and extra else "")
                       + (f"unexpected {extra}" if extra else ""))
-    for key, kind in FIELDS.items():
+    for key, kind in dict(FIELDS, **{k: OPTIONAL[k] for k in OPTIONAL if k in doc}).items():
         if not isinstance(doc[key], kind):
             raise Refused(f"the request's {key} is not a {kind.__name__}")
     if not re.fullmatch(r"[0-9a-f]{16}", doc["id"]):
@@ -459,9 +466,11 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
     `loops()` names each network whose SDN loop runs, and any refuses before the move;
     `smoke(target)` is the page smoke once the target runs and is ready, and a red one rolls
     back to the commit it ran, as the terminal deploy reverts on one."""
-    target, head_req = req["target"], req["from"]
+    target, head_req, back = req["target"], req["from"], bool(req.get("return"))
     rec = {"id": req["id"], "from": head_req, "to": target, "requested_by": req["requested_by"],
            "requested_at": req["requested_at"], "started_at": iso(clock())}
+    if back:
+        rec["return"] = True
 
     report("checkout")
     dirty = git(repo, "status", "--porcelain", "--untracked-files=no")
@@ -484,17 +493,23 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
     except RuntimeError:
         raise Refused(f"{target[:10]} is no longer on origin/main (now {tip[:10]}). Nothing "
                       "was moved; preview again to update to what is pushed now")
-    try:
-        git(repo, "merge-base", "--is-ancestor", head, target)
-    except RuntimeError:
-        raise Refused(f"{target[:10]} is not a fast-forward of {head[:10]}. Nothing was moved")
-    report("ci")
     gate.git = git                      # the gate's git, as the service user
+    if back:
+        returnable(git, repo, gate, head, target)
+    else:
+        try:
+            git(repo, "merge-base", "--is-ancestor", head, target)
+        except RuntimeError:
+            raise Refused(f"{target[:10]} is not a fast-forward of {head[:10]}. Nothing was "
+                          "moved")
+    report("ci")
     code, sentence = gate.ci_verdict(repo, target)
     rec["ci"] = sentence
     if code != gate.OK:
         raise Refused(f"the CI gate does not pass {target[:10]}: {sentence}")
-    steps = host_steps(git, repo, head, target)
+    # Going back, the steps are those of the releases being left: done on the host, and they
+    # stay done.
+    steps = host_steps(git, repo, *((target, head) if back else (head, target)))
     undone = [s for s in steps if s["sha"] not in set(req["acknowledged_host_steps"])]
     if undone:
         raise Refused("host step(s) not confirmed as done: "
@@ -518,7 +533,10 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
     before = unit()
     rec["pid_before"] = before["MainPID"]
     report("move")
-    git(repo, "merge", "--ff-only", "--quiet", target)
+    if back:
+        git(repo, "reset", "--hard", "--quiet", target)
+    else:
+        git(repo, "merge", "--ff-only", "--quiet", target)
     if plan["state"] == "swap":
         # Just before the restart; a link that cannot move puts the checkout back, unrestarted.
         try:
@@ -615,6 +633,21 @@ def update(req: dict, *, repo: str, gate, git, restart, unit, health, clock=time
     return rollback(rec, reason, repo=repo, head=head, gate=gate, git=git, restart=restart,
                     unit=unit, health=health, clock=clock, sleep=sleep, report=report,
                     venv=venv if plan["state"] == "swap" else None, plan=plan)
+
+
+def returnable(git, repo: str, gate, head: str, target: str) -> None:
+    """Refuse a return (C2523) unless *target* is behind *head* and is a commit this checkout
+    has been at, by the gate's own `deployed_shas` (the reflog): going back is to a release this
+    host ran, never to any older commit on main."""
+    try:
+        git(repo, "merge-base", "--is-ancestor", target, head)
+    except RuntimeError:
+        raise Refused(f"{target[:10]} is not behind {head[:10]}, so there is nothing to return "
+                      "to. Nothing was moved")
+    ran = getattr(gate, "deployed_shas", None)
+    if target == head or ran is None or target not in ran(repo):
+        raise Refused(f"{target[:10]} is not a release this host ran before {head[:10]}, as the "
+                      "checkout's own record says. Nothing was moved")
 
 
 def wait_ready(gate, health, clock, sleep, report) -> dict:

@@ -337,7 +337,7 @@ def run_text(network: str, job: str = "") -> dict:
 def propose(network: str, detection: dict, action: str, risk: str, *, why: str,
             now: float = None, classification: dict = None, params: dict = None,
             classified: str = "", refused_call: str = "", incident: dict = None,
-            auto_failed: str = "") -> dict:
+            auto_failed: str = "", dry_run: dict = None) -> dict:
     """Keep a response awaiting a person: one incident's (C1999). One per detection key: a
     second for a key already awaiting (its incident's own, or one seen also) is not added.
     *classification* the loop's AI classification, when one passed; *params* the action's
@@ -348,7 +348,7 @@ def propose(network: str, detection: dict, action: str, risk: str, *, why: str,
     detection alone. *auto_failed* why AUTO, having decided to act, sent nothing: its own
     preview's failure (C2159) or its confirm's refusal before any request (C2195): the
     response is a person's as if AUTO were off, and the failure is kept on it, for its card
-    and its Needs attention row."""
+    and its Needs attention row. *dry_run* what AUTO would have done (C2012, `_dry_run`)."""
     from modules.sdn import incidents
 
     now = time.time() if now is None else now
@@ -366,6 +366,8 @@ def propose(network: str, detection: dict, action: str, risk: str, *, why: str,
     row.update(_choices(network, detection, action))
     if auto_failed:
         row["auto_failed"] = auto_failed
+    if dry_run:
+        row["dry_run"] = dry_run
     if incident:
         row["incident"] = incident
     _append(network, PENDING_FILE, row)
@@ -422,8 +424,10 @@ def classified(network: str, response_id: str, got: dict, *, actor: str,
 
 
 def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = "",
-            operation: str = "", now: float = None, actor_verified: str = "none") -> dict:
-    """Close an awaiting response, a person's act: ``confirmed`` (with its operation's id) or
+            operation: str = "", now: float = None, actor_verified: str = "none",
+            action: str = "") -> dict:
+    """Close an awaiting response, a person's act: ``confirmed`` (with its operation's id, and
+    the *action* sent, which a dry run's is compared with, `modes.agreement`) or
     ``dismissed`` (a reason required), kept with how the person was verified (*actor_verified*,
     `identity.actor_verification`; ``none`` when the caller does not say, C3023). Nothing else
     closes one: a detection that resolves
@@ -440,7 +444,8 @@ def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = 
         raise ValueError(f"no response {response_id!r} is awaiting a person on {network}")
     now = time.time() if now is None else now
     row = {"kind": how, "id": response_id, "at": _iso(now), "actor": actor,
-           "actor_verified": actor_verified, "why": (why or "").strip(), "operation": operation}
+           "actor_verified": actor_verified, "why": (why or "").strip(), "operation": operation,
+           **({"action": action} if action else {})}
     _append(network, PENDING_FILE, row)
     return row
 
@@ -992,12 +997,19 @@ def _judge_holds(network: str, collected: dict, seen: dict, candidates: list,
     that would cover it lost, expired or not judged); *releasing* each detection held so far
     that is still detected and whose response no longer holds it off (its hold released here).
     A held detection that resolved, or is no longer detected, has its hold released; one not
-    judged in this collection stays held."""
+    judged in this collection stays held. **Activity a person declared expected** (C2019, C2262,
+    `declared.hold_of`) holds a detection the same way, and first: released, and answered as new,
+    the moment its declaration ends."""
+    from modules.sdn import declared
+
     holding, notes, releasing = {}, {}, []
     still_open = open_holds(network)["rows"]
     if not candidates and not still_open:
         return holding, notes, releasing
     judged = holds(network, collected, now)
+    expected = declared.expecting(network, now)
+    unread = (f"whether it is declared expected could not be read ({expected['error']})"
+              if expected["state"] == "unreadable" else "")
     fired = set(seen.get("fired") or [])
     current = {d["key"]: d for d in seen.get("detections") or []}
     resolved = set(seen.get("resolved") or [])
@@ -1008,6 +1020,16 @@ def _judge_holds(network: str, collected: dict, seen: dict, candidates: list,
         if key in resolved or key in fired:
             release(network, r["id"], "its detection resolved" if key in resolved else
                     "its detection fired again, judged afresh", now=now)
+        elif key in current and r.get("action") == declared.EXPECTED:
+            if declared.hold_of([e for e in expected["rows"] if e["id"] == r.get("operation")],
+                                current[key]):
+                continue
+            why = unread or f"declaration {r.get('by')} ended"
+            release(network, r["id"], why, now=now)
+            releasing.append(current[key])
+            notes.setdefault(key, []).append(
+                f"{_source_words(current[key])} is still detected, and is no longer expected "
+                f"({why}): hold {r['id']} released")
         elif key in current:
             h = by_op.get(r.get("operation"))
             if judged["state"] == "ok" and h is not None and h["state"] == "active":
@@ -1025,6 +1047,12 @@ def _judge_holds(network: str, collected: dict, seen: dict, candidates: list,
             release(network, r["id"], "its detection is no longer detected", now=now)
     for d in candidates + releasing:
         key = d["key"]
+        hold = declared.hold_of(expected["rows"], d)
+        if hold is not None:
+            holding[key] = hold
+            continue
+        if unread and d not in releasing:
+            notes.setdefault(key, []).append(f"{_source_words(d)}: {unread}: answered as new")
         if judged["state"] != "ok":
             notes.setdefault(key, []).append(
                 f"{_source_words(d)}: whether a response already holds it off could not be "
@@ -1608,6 +1636,29 @@ def capable(network: str, d: dict, verdict: dict, *, got: dict = None) -> dict:
                 words=f"{verdict.get('words')}; {fb['words']}")
 
 
+def _dry_run(network: str, d: dict, action: str, params: dict, risk: str, now: float, driver,
+             *, person: str = "") -> dict:
+    """What AUTO would have done with *d* (C2012), while the network runs a dry run, else None:
+    ``{"auto", "action", "at", "words"}``. An action it would have sent is previewed as AUTO's
+    is, so one that could not have been sent is said so; the preview reads the switch and
+    nothing is sent. *person* why the classification is a person's in any mode."""
+    from modules.sdn import closed_loop, modes
+
+    got = modes.would(network, risk, now, detection=d, action=action)
+    if got is None:
+        return None
+    named = action.replace("_", " ")
+    why = person or ("" if got["auto"] else got["words"].removeprefix(
+        f"{modes.THIS_ONE_WORDS}: "))
+    if not why:
+        preview = closed_loop.respond_to_threat(network, d, action, params, driver=driver)
+        if not preview["ok"]:
+            why = f"it could not preview {named}: {preview.get('error') or 'no reason given'}"
+    return {"auto": not why, "action": action, "at": _iso(now), "words": (
+        f"Dry run: AUTO would have left this to a person ({why})" if why else
+        f"Dry run: AUTO would have sent the {named} at {_iso(now)}; nothing was sent")}
+
+
 def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, now=time.time,
              sleep=time.sleep, collect=None, observe=None, job: str = "", send=None,
              clock=time.monotonic) -> dict:
@@ -1621,7 +1672,8 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
     its background AI calls name;
     *send* replaces the AI provider (tests)."""
     from modules.fanout import Failed, read_each
-    from modules.sdn import closed_loop, detect, flow_ops, incidents, link_failure, modes
+    from modules.sdn import (closed_loop, declared, detect, flow_ops, incidents, link_failure,
+                             modes)
 
     job = job or job_id(network)
 
@@ -1650,6 +1702,14 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         line("respond", f"{failed}: nothing was sent; awaiting a person ({row['id']})",
              response=row["id"])
 
+    def trip(why) -> str:
+        """AUTO turned off by its own limits (`modes.trip`, C2011), said once in the log."""
+        got = modes.trip(network, why, now())
+        if got["tripped"]:
+            line("mode", f"{got['words']}. {modes.PERSON_WORDS} until a person turns AUTO on "
+                         "again")
+        return got["words"] or f"AUTO is off: {why}"
+
     def respond(d, inc, rec, verdict):
         """Detection *d*'s response in the network's mode (the module's docstring, step 4),
         on its classification *verdict*, for its new incident *inc* (*rec* its record)."""
@@ -1664,15 +1724,30 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         decision = modes.decide(network, risk, now(), detection=d, action=action)
         if verdict["person"]:
             decision = {"auto": False, "words": verdict["why"]}
+        if decision["auto"]:
+            # AUTO's own limits (C2011), before anything is previewed or sent.
+            stop = modes.breaker(network, d, now())
+            if stop["trip"]:
+                decision = {"auto": False, "words": trip(stop["trip"])}
+            elif stop["person"]:
+                decision = {"auto": False, "words": f"{modes.THIS_ONE_WORDS}: {stop['person']}"}
         if not decision["auto"]:
+            said = _dry_run(network, d, action, params, risk, now(), driver,
+                            person=verdict["why"] if verdict["person"] else "")
             row = propose(network, d, action, risk, why=decision["words"], now=now(),
                           classification=verdict["classification"], params=params,
                           classified=verdict["words"],
-                          refused_call=verdict["refused_call"], incident=rec)
+                          refused_call=verdict["refused_call"], incident=rec,
+                          dry_run=said)
             out["proposed"].append(row["id"])
             out["incidents"].append({"key": inc["key"], "id": row["id"], "joined": False,
                                      "switches": 1 + len(rec["seen_also"])})
-            line("respond", f"{modes.AWAITING_WORDS} ({row['id']}): {decision['words']}")
+            line("respond", f"{modes.AWAITING_WORDS} ({row['id']}): {decision['words']}"
+                 + (f". {said['words']}" if said else ""))
+            if verdict["refused_call"]:
+                refused = modes.refusals(network, now())
+                if refused:
+                    trip(refused)
             return
         preview = closed_loop.respond_to_threat(network, d, action, params, driver=driver)
         if not preview["ok"]:
@@ -1709,6 +1784,10 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         out["lines"].append(closed_loop.log_response(
             network, done, action=action, who=AUTO_ACTOR, ask=preview["ask"], now=now(),
             basis=(decision["autonomous"] or {}).get("source") or ""))
+        if done.get("outcome") != "verified":
+            # An action of AUTO's own that did not end verified (C2011): the rest are a person's.
+            trip(f"its {action.replace('_', ' ')} (operation {done.get('id')}) ended "
+                 f"{str(done.get('outcome') or 'with no outcome').replace('_', ' ')}")
 
     try:
         if modes.record_expiry(network, now())["recorded"]:
@@ -1868,6 +1947,12 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
                 row = mitigated(network, d, hold, now=now())
                 out["mitigated"].append({"key": d["key"], "by": hold["id"],
                                          "until": row["until"], "hold": row["id"]})
+                if hold["action"] == declared.EXPECTED:
+                    line("respond", (
+                        f"{_source_words(d)} fired and is {hold['words']}, until "
+                        f"{row['until']}: recorded ({row['id']}), not classified and nothing "
+                        "proposed: no AI call, nothing sent"), hold=row["id"], by=hold["id"])
+                    continue
                 log.info("sdn loop: %s on %s fired again while mitigated by response %s until "
                          "%s: recorded, not proposed", d.get("rule"), d.get("dpid_hex"),
                          hold["id"], row["until"])
@@ -1969,8 +2054,15 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
             again = waiting.get(d["key"])
             if again is not None and again.get("inactive_since"):
                 mark(network, again["id"], "active", now=now())
-        watched_now = _watch_pass(network, seen, [d for d in rated if d["key"] not in waiting],
-                                  floods, now(), line)
+        # A declared source's rate is not watched either (C2262): said once, as it fires.
+        fresh, expected = [], declared.expecting(network, now())["rows"]
+        for d in rated:
+            hold = declared.hold_of(expected, d)
+            if hold is not None:
+                line("watch", f"{d.get('words')}: {hold['words']}: not watched")
+            elif d["key"] not in waiting:
+                fresh.append(d)
+        watched_now = _watch_pass(network, seen, fresh, floods, now(), line)
         out["seen_also"] += watched_now.pop("seen_also")
         out.update(watched_now)
         # Link failure (Lab 9 B3, board F): a card per link down, in the network's mode; in

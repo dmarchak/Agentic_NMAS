@@ -965,6 +965,52 @@ def display_name():
                                 "default": out["default"], "nothing": out["nothing"]})
 
 
+# ── Approval rights (C3776): who holds the self-healing and admin rights
+#    (modules/approval_rights.py; the rights themselves are modules/identity.py's). ─────────────
+
+def _approval_rights(status: int = 200, **ctx):
+    """The Approval rights card for this request's viewer: each right and its holders, and the
+    controls only for a verified person who holds the admin right."""
+    from modules import approval_rights, identity
+
+    ident = identity.viewer()
+    person = bool(ident.is_identified and ident.kind == "person")
+    actor = ident.actor if person else ""
+    why = identity.right_refusal("admin", actor=actor, person=person,
+                                 actor_verified=identity.verification_of(ident))
+    return _fragment("v2/_approval_rights.html", status,
+                     ar=approval_rights.view(actor, why.removeprefix("Refused: ")),
+                     **ctx)
+
+
+@bp.route("/installation/approval-rights", methods=["GET"])
+def approval_rights_card():
+    """The Approval rights card at rest, read again when a response announces `posture`; a
+    result (saved or refused) stays where its press drew it."""
+    return _approval_rights()
+
+
+@bp.route("/installation/approval-rights/save", methods=["POST"])
+def approval_right():
+    """Give one right to one person Mercury has met, or take it from one holder: the person by
+    the key their row or choice carries, bound to the holders the card drew. Recorded in the
+    installation's settings record. Refused, with nothing changed: a requester who is no
+    verified person or does not hold the admin right, a card drawn before another change, and a
+    change that would take from the presser the right to undo it."""
+    from modules import approval_rights, identity
+
+    ident = identity.verified_identity()
+    form = request.form
+    try:
+        done = approval_rights.change(
+            form.get("right", ""), form.get("person", ""), add=form.get("change") == "give",
+            drawn=form.get("drawn", ""), actor=identity.request_actor(),
+            actor_verified=_verified(), person=ident is not None and ident.kind == "person")
+    except approval_rights.Refused as exc:
+        return _approval_rights(409, refused=str(exc))
+    return _approval_rights(done=done)
+
+
 # ── Time zone (the operator, 2026-11-12): the zone each person's screens draw their times in,
 #    kept per person as a display name is (modules/time_zones.py). ────────────────────────────
 

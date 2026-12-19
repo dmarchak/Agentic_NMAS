@@ -2617,7 +2617,8 @@ def response_shape_refusal(ask: dict, action_id: str) -> str:
 def respond_to_threat(network: str, detection: dict, action_id: str = None,
                       params: dict = None, *, confirm: dict = None, actor: str = "",
                       actor_verified: str = "", mode: str = "hitl", autonomous: dict = None,
-                      classified_by: str = DEFAULT_WORDS, driver=None, **apply_kwargs) -> dict:
+                      classified_by: str = DEFAULT_WORDS, driver=None, override: str = "",
+                      **apply_kwargs) -> dict:
     """S8: answer *detection* with a catalogue action, through the flow-operation core.
 
     Without *confirm*: the PREVIEW, writing nothing: ``{"ok", "error", "action", "risk",
@@ -2628,8 +2629,12 @@ def respond_to_threat(network: str, detection: dict, action_id: str = None,
     *actor*, in *mode* (``hitl``: a
     person's confirm; ``auto``: *autonomous* names the setting and its reason), recorded with
     the detection it answers and *classified_by*, who chose the action: the catalogue's
-    default in code, or the AI call that proposed it (`classified_words`)."""
-    from modules.sdn import flow_ops
+    default in code, or the AI call that proposed it (`classified_words`).
+
+    **A source never targeted on the network** (C2010, `declared.never_in`): the preview says so
+    (``never_target``, and a warning), and the confirm is refused unless a person gives their
+    reason (*override*), kept with the response; AUTO's is refused whatever it carries."""
+    from modules.sdn import declared, flow_ops, modes
 
     if confirm is None:
         built = build_response(network, detection, action_id, params, driver=driver)
@@ -2646,7 +2651,9 @@ def respond_to_threat(network: str, detection: dict, action_id: str = None,
             gap = drop_gap(source, built.get("same_host"))
             if gap:
                 p["will_not"].append(gap)
-        return dict(built, plan=p, ok=p["ok"], error=p["error"])
+        never = (declared.never_in(network, built["ask"])
+                 if p["ok"] and built["action"] in modes.SOURCE_ACTIONS else "")
+        return dict(built, plan=p, ok=p["ok"], error=p["error"], never_target=never)
     ask = (confirm or {}).get("ask")
     if not isinstance(ask, dict):
         return {"ok": False, "error": "a confirm carries the previewed ask", "outcome": "refused"}
@@ -2678,8 +2685,16 @@ def respond_to_threat(network: str, detection: dict, action_id: str = None,
     # AUTO never acts on an inferred source (C2147): an unattended confirm whose ask's source
     # was found in the topology or chosen (its ``source_from``), or whose detection's source
     # the flows do not name, sends nothing; the loop's `modes.decide` hands it to a person first.
+    never = declared.never_in(network, ask) if action_id in modes.SOURCE_ACTIONS else ""
+    override = " ".join((override or "").split())[:300]
+    if never and (mode == "auto" or not override):
+        return {"ok": False, "outcome": "refused", "error": never + (
+            ", and AUTO never acts on such a host" if mode == "auto" else
+            ", and a response against it carries your reason, and none was given")
+            + ": nothing was sent"}
     if mode == "auto":
-        refusal = auto_source_refusal(ask, detection, action_id, network)
+        # The one stop switch, asked again at the send (C2016): pressed since the preview.
+        refusal = modes.stopped_words() or auto_source_refusal(ask, detection, action_id, network)
         if refusal:
             return {"ok": False, "outcome": "refused", "error": f"{refusal}: nothing was sent"}
     # The control-plane guard and B again at the confirm, on the ask carried back (C2022,
@@ -2687,11 +2702,14 @@ def respond_to_threat(network: str, detection: dict, action_id: str = None,
     response = {"kind": "response", "action": action_id, "risk": CATALOGUE.get(
         action_id or "", {}).get("risk", ""), "detection": ask.get("detection") or {},
         "classified_by": classified_by or DEFAULT_WORDS}
+    if never:
+        response["never_target"] = {"words": never, "reason": override}
     from modules import protected
-    return flow_ops.apply(network, ask, (confirm or {}).get("hash", ""), actor=actor,
+    done = flow_ops.apply(network, ask, (confirm or {}).get("hash", ""), actor=actor,
                           actor_verified=actor_verified, mode=mode, autonomous=autonomous,
                           response=response, driver=driver, writer=protected.RESPONSE_WRITER,
                           **apply_kwargs)
+    return dict(done, overrode=override) if never else done
 
 
 #: The meter's unit as a response's log line says it, from its flags.
@@ -2785,7 +2803,8 @@ def response_words(done: dict, *, action: str, who: str, switch: str) -> str:
 
 
 def log_response(network: str, done: dict, *, action: str, who: str, ask: dict = None,
-                 now: float = None, response_id: str = "", basis: str = "") -> dict:
+                 now: float = None, response_id: str = "", basis: str = "",
+                 overrode: str = "") -> dict:
     """Write a response's line to the loop's log (`loop.say`, step ``respond``): the one
     writer, for AUTO's apply in a pass and a person's confirm on SDN › Responses
     (`response_words` says what it holds). Never raises: a line that could not be written is
@@ -2811,6 +2830,8 @@ def log_response(network: str, done: dict, *, action: str, who: str, ask: dict =
     if basis:
         # AUTO's basis for the source it acted on (C4154): NetBox's declaration, or the flows.
         words += f"; its source: {basis}"
+    if overrode:
+        words += f"; sent against a host never targeted, because: {overrode}"
     extra = {"operation": done.get("id") or "", "action": action, "actor": who,
              "dpid": switch, "outcome": done.get("outcome") or "refused",
              "read_back": (done.get("verify") or {}).get("read_back") or []}

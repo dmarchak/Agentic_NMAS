@@ -452,6 +452,12 @@ def handle_exception(error):
         return _error_response(error, error.code or 500,
                                error.description or error.name)
     app.logger.error(f'Unhandled Exception: {error}', exc_info=True)
+    from modules.config import SettingsUnreadable
+
+    if isinstance(error, SettingsUnreadable):
+        # C4584: every request meets it before any page does, so the answer says which file
+        # and what to do, never "an unexpected error".
+        return _error_response(error, 503, str(error))
     return _error_response(error, 500, None)
 
 
@@ -620,6 +626,14 @@ def _start_background_daemons():
         _sdn_loop.after_restart()
     except Exception as _e:
         app.logger.error("SDN loops' restart record: %s", _e)
+
+    # A network's config repository is checked on GitHub by the release that runs here: its pin
+    # follows a deploy (C1602). On its own thread: a commit's push waits on the network.
+    try:
+        from modules.nsot import config_pin as _config_pin
+        threading.Thread(target=_config_pin.after_start, name="config-pin", daemon=True).start()
+    except Exception as _e:
+        app.logger.error("The config repositories' pins were not checked: %s", _e)
 
     # The reader jobs (modules/reader_job.py): each reads one outside service
     # on its own thread and stores the result for every consumer. A reader

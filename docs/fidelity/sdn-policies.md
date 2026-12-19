@@ -45,7 +45,8 @@ Compared again 2026-11-30 (Stage 5 step 6, the survey's Policies line: "lead wit
 `a78c07864a27b4fced227f9256aafcd3938febab7d5ee5590317f76d4f449bae`.
 Compared again 2026-12-15 (C3290, the viewer's zone): `_sdn_policy_answer.html`'s refusal and `_sdn_op.html`'s "Classified:" draw their words through `times`, so a moment they say in UTC by name (the AI gateway's usage-limit refusal; `routes.v2.UTC_IN_WORDS`) reads in the viewer's zone by the one clock, its UTC on the hover. No element moves and no region's verdict changed; compared by the template's diff, not by new shots. Templates sha256 before: `37763f999abdae3a1f40734127960057bcd0a9e8acf57fcd0c4f6f6a7aea368c`.
 Compared again 2026-12-18 (C3543, "a title is a summary of at most 70 characters": the preview's heading ran to 117 on the walk): the preview card's heading is the policy in its words; its id and the switch's DPID are the faint line beside it ("policy <id> on <DPID>, nothing sent yet"). The preview region's verdict stays **deviation**, now headed "<words>" with "policy <id> on <DPID>" beside it; every other region stands. Compared by the template's diff and `tests/test_sdn_policies_v2.py`, not by new shots. Templates sha256 before: `f84b229168c167d0269eaadb2ca1e2ce1e11d41dc9ea8fb89fbb73393303f097`.
-Templates sha256: `486619274009cb899ad6f506e337c6a8b4d4ba25a6253a6bd7a24113cb6775bd`
+Compared again 2026-12-19 (for one addition in the shared operation card: a response against a host a person declared never targeted draws a warning and one required field, Why answer it anyway, above Send (C2010). A policy's card never has it, so no region here changed.)
+Templates sha256: `cdf6b4aadcfebf8b457c7d072ddd17936fae00b460bfda5a3f636b2815194bac`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_sdn_policies.html`, the policies table's "by" column

@@ -6383,3 +6383,31 @@ tests/test_credential_store_integrity.py, 26 tests. Run 2026-12-19 03:40 UTC.
 | M5 raised as a plain `RuntimeError` | killed (1 failed) | the same |
 
 **The result: 5 mutants with the canary, all killed.**
+
+## 2026-12-19: a rotation that died on a device still being onboarded is settled (C1214), by hand
+
+**The change.** `modules/nsot/credential_rotation.py` `recover_staged` stores a secret value, so it
+is the irreversible tier's. A device still being onboarded has no inventory row, so `_pending_row`
+builds one from the onboarding's own record. The password the device accepts is then written to the
+device override, where Verify reads it. `modules/job_health.py` names Verify, never Persist, for
+such a device.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control), and the file put back after it. The script is in the session's
+scratch: `c1214_hand.py`. Each was run against tests/test_rotation_recover.py, 28 tests. The first
+run left M4, M5 and M6 alive, and their tests were written then. Final run 2026-12-19 20:06 UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: a pending device never found | killed (6 failed) | `TestAPendingOnboardingsRotationIsSettled`'s tests, among them `test_accepted_is_recorded_where_verify_reads_it` |
+| M1 recorded to the inventory file | killed (1 failed) | `test_accepted_is_recorded_where_verify_reads_it` |
+| M2 a saved config passed for a pending device | killed (1 failed) | the same |
+| M3 a promoted device taken as pending | killed (1 failed) | `test_with_nothing_to_ask_with_no_device_is_asked`, its promoted case |
+| M4 a login that is not the device's own | killed (1 failed) | the same test, its shared-login case |
+| M5 an adoption's staged password taken | killed (1 failed) | the same test, its adoption case |
+| M6 only the manifest's first address asked | killed (1 failed) | `test_a_ztp_devices_reserved_address_answers_for_it` |
+| M7 the only copy cleared before the record | killed (2 failed) | `test_a_record_that_fails_keeps_the_only_copy` and the inventory device's |
+| M8 the record does not say the device is being onboarded | killed (3 failed) | `test_the_row_after_it_names_verify_and_never_persist` and the two save cases |
+| M9 Persist named for a pending device | killed (1 failed) | `test_the_row_after_it_names_verify_and_never_persist` |
+
+**The result: 10 mutants with the canary, all killed.**

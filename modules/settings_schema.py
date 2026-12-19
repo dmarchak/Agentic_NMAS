@@ -1554,7 +1554,8 @@ DESCRIPTIONS: dict = {
                   "checks passed.",
     "no_change_windows": "Daily times when no scheduled change may start, such as a backup "
                          "window.",
-    "heal_stopped": "Stop switch: when on, no network heals, whatever its own mode.",
+    "heal_stopped": "Stop switch: when on, no network heals, whatever its own mode, and SDN AUTO "
+                    "answers nothing.",
     "require_identity_for_reveal": "Require a verified sign-in to reveal a secret or a "
                                    "device's configuration.",
     "require_identity_for_approve": "Require a verified sign-in to approve a change.",

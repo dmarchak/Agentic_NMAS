@@ -210,7 +210,11 @@ not hold is said beside its button, which is drawn disabled.
 **Saving is the approval** (the operator, 2026-11-15). Once a fix verified, the incident's card
 asks "Save this fix so Mercury handles it automatically?". **Save** saves it as a self-heal
 script in **Automatic**, with the problem's name and its match ticked, promoted by you: it runs
-when its match holds while the network's self-healing is on. Before you press it, the card
+when its match holds while the network's self-healing is on. If a new problem opened on the
+fix's device or on a device cabled to it, from its start until ten minutes after it, and is still
+open, the fix is not saved as Automatic: the card names that problem, and saves the fix as a Dry
+run until it closes. An Automatic fix asks the same of its own last run before it runs again, and
+waits for a person's **Run…** while such a problem is open. Before you press Save, the card
 names how many other open incidents Save runs it on and their devices ("Save runs it now on 2
 other open incidents, on edge1 and edge2"; "once self-healing is on" while it is not in Auto), read
 from the same selection the retry below makes. **Customize…** holds the same form

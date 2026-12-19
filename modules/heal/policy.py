@@ -36,7 +36,8 @@ its lab default (`LAB_DEFAULTS`: a 120 s grace period and a 60-minute topology h
 the production default the schema holds (900 s, 240 minutes). Each value says which it is.
 
 **The kill switch** (`stopped`, `stop`, `resume_plan`, `resume`): ``heal_stopped``, the
-installation's. Stop is one press, no confirm, recorded with who, when and why in the
+installation's, and the one stop for everything Mercury does to a network unattended: SDN
+responses' AUTO is suspended by it too (C2016, `modules/sdn/modes.py`). Stop is one press, no confirm, recorded with who, when and why in the
 installation's settings record; resuming is previewed (every network's mode once resumed) and
 confirmed by hash as a verified person with a reason.
 """
@@ -187,6 +188,8 @@ RECORD_KINDS = ("heal_policy", "heal_off", "heal_auto_expired")
 #: And in the installation's.
 INSTALL_RECORD_KINDS = ("heal_stopped", "heal_resumed")
 
+#: What stopping everywhere stops besides (C2016), said wherever the stop is.
+SDN_EFFECT = "SDN AUTO answers nothing on any network, and each response waits for a person"
 #: Turn off's words: what it stops and what it lets finish (section 16).
 OFF_EFFECT = ("nothing new starts; a heal already applying finishes its own verify and "
               "rollback")
@@ -768,13 +771,15 @@ def stop(*, actor: str, actor_verified: str = "", why: str = "") -> dict:
     blind_notice.notify_paused("", actor, OFF_EFFECT)
     return {"ok": True, "nothing": False, "recorded": entry.get("recorded", False),
             "at": entry.get("at_iso", ""),
-            "words": f"Self-healing stopped everywhere by {actor}: {OFF_EFFECT}"}
+            "words": f"Self-healing stopped everywhere by {actor}: {OFF_EFFECT}; {SDN_EFFECT}"}
 
 
 def resume_plan(now: float = None) -> dict:
-    """What resuming self-healing does: each network's mode once resumed. ``{"stopped",
+    """What resuming self-healing does: each network's mode once resumed, and where its SDN AUTO
+    runs again (C2016). ``{"stopped",
     "networks": [{"network", "mode", "words"}], "fingerprint", "confirmable", "why"}``."""
     from modules.integration_groups import network_names
+    from modules.sdn import modes
 
     kill = stopped()
     if kill["state"] != "ok":
@@ -784,9 +789,14 @@ def resume_plan(now: float = None) -> dict:
     rows = []
     for name in network_names():
         got = _resumed(name, now)
-        rows.append({"network": name, "mode": got["mode"], "words": got["words"]})
+        sdn = modes.current(name, now)
+        rows.append({"network": name, "mode": got["mode"], "words": got["words"] + (
+            f"; SDN AUTO runs again until {sdn['until']}" if sdn["mode"] == "auto" else ""),
+            "sdn_auto": sdn["mode"] == "auto"})
+    auto = [r["network"] for r in rows if r["sdn_auto"]]
     operands = {"stopped_at": kill["at"], "stopped_by": kill["by"],
-                "networks": [[r["network"], r["mode"]] for r in rows]}
+                "networks": [[r["network"], r["mode"]] for r in rows],
+                **({"sdn_auto": auto} if auto else {})}
     return {"stopped": kill, "networks": rows, "fingerprint": _hash(operands),
             "operands": operands, "confirmable": True,
             "why": (f"{sum(1 for r in rows if r['mode'] != 'off')} of {len(rows)} networks "

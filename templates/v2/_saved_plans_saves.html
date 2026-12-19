@@ -60,6 +60,9 @@
   {#- C4306: a match on any port saves Manual only, said in the title and the line. -#}
   <h2 class="simple-title" id="save-title-{{ c.incident }}">{{ 'Save this fix?' if c.runs_on.manual else 'Save this fix so Mercury handles it automatically?' }}</h2>
   <p class="simple-impact">{% with incident=c.incident, on=c.runs_on %}{% include "v2/_saved_plans_runs_on.html" %}{% endwith %}</p>
+  {#- C3107: a problem that opened near the fix after it ran is still open: said before the press,
+      which is refused for the same reason; Dry run, under Customize…, saves it. -#}
+  {%- if c.hold %}<p class="small bluf-refused" data-hold="after-fix">{{ c.hold[:1] | upper }}{{ c.hold[1:] }}. It is saved as a Dry run (under Customize…) until then.</p>{% endif %}
   <div class="simple-acts">
     <span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="plans" data-save="default" hx-post="{{ url_for('saved_plans_v2.save_script', incident=c.incident, list=c.list) }}" hx-include="#saved-script-{{ c.incident }}, #runs-on-{{ c.incident }}" hx-target="#saved-plans-{{ c.incident }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Saves {{ c.plan }} as a self-heal script named {{ c.name }}, running automatically when self-healing is on (Dry run under Customize…), matching the problem's fields ticked there{% if c.runs_on.words %}. With every field ticked: {{ c.runs_on.words }}{% endif %}"{% if c.rights.script %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('plans', compact=True, op='saving a fix') }}</span>
     <span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('saved_plans_v2.not_now', incident=c.incident, list=c.list) }}" hx-target="#saved-plans-{{ c.incident }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Puts the offer off for this incident: nothing is saved; Save this fix… stays on this card"{{ gate('configure') }}><span class="op-idle">Not now</span><span class="op-busy">Recording…</span></button>{{ how('plans', compact=True, op='Not now') }}</span>
@@ -67,7 +70,7 @@
   {%- if c.rights.script %}<p class="small bluf-refused" data-refused="script">{{ c.rights.script | people }}</p>{% endif %}
   <details class="simple-details" data-card-details data-keep="saved-customize-{{ c.incident }}"><summary>Customize…</summary>
   {%- if c.unset %}
-    <p class="faint small" data-rights="unset">Until Settings' access_rights names who holds them, every verified person holds {% for r in c.unset %}{{ r | replace('_', '-') }}{{ ' and ' if not loop.last }}{% endfor %} rights.</p>
+    <p class="faint small" data-rights="unset">Until Settings › Installation › Access and identity names who holds them, every verified person holds {% for r in c.unset %}{{ r | replace('_', '-') }}{{ ' and ' if not loop.last }}{% endfor %} rights.</p>
   {%- endif %}
     <p class="small"><strong>{{ c.plan }} ran and passed its own verify.</strong> Save, above, saves it with these choices, its parameters left open. {{ how('plans', compact=True, op='a saved plan') }}</p>
     <form id="saved-script-{{ c.incident }}" class="small simple-form" data-save="script" hx-get="{{ url_for('saved_plans_v2.runs_on', incident=c.incident, list=c.list) }}" hx-trigger="change" hx-target="#runs-on-{{ c.incident }}" hx-swap="outerHTML">

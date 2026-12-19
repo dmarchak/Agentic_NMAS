@@ -70,7 +70,7 @@ def _device(accepts):
             return {"ok": False, "attempted": False, "error": "OSError: no route"}
         if password in accepts:
             return {"ok": True, "attempted": True,
-                    "config": "username admin privilege 15 secret 9 $9$salt$hash"}
+                    "config": f"username {username} privilege 15 secret 9 $9$salt$hash"}
         return {"ok": False, "attempted": True, "error": "NetmikoAuthenticationException"}
     return verify, asked
 
@@ -239,6 +239,116 @@ class TestAPendingOnboardingIsNotARotation:
 
         M.mark_verified(pending["repo"], "uid:s6", actor="op")
         assert self._by_device()["s6"]["state"] == "not_recorded"
+
+
+class TestAPendingOnboardingsRotationIsSettled:
+    """C1214: Verify's rotation that died between its push and its record, on a device with no
+    inventory row. Recovery stopped at "not in the inventory", the staged file the only copy of
+    the device's password, and job health said to run the same recovery again."""
+
+    @pytest.fixture
+    def died(self, pending, monkeypatch):
+        from modules.nsot import manifest as M
+
+        monkeypatch.setattr("modules.nsot.platform.netmiko_type_for_dialect",
+                            lambda d: "cisco_xe")
+        M.upsert_device(pending["repo"], "uid:s6", "s6", mgmt_ip=BOOT_ADDR)
+        cr.stage_plaintext(pending["repo"], "s6", STAGED)
+        return pending
+
+    @staticmethod
+    def _kept(lab):
+        return cr.staged_plaintext(lab["repo"], "s6")
+
+    def test_accepted_is_recorded_where_verify_reads_it(self, died, monkeypatch):
+        seen = []
+        verify, asked = _device({STAGED})
+
+        def _asks(device, username, password, **kw):
+            seen.append((device["ip"], username))
+            return verify(device, username, password, **kw)
+
+        # A golden here would be a capture onboarding has not cleaned yet: none is passed.
+        monkeypatch.setattr(cr, "_current_golden", lambda *_a: pytest.fail("a golden was read"))
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=_asks)
+        assert out["state"] == cr.ROTATED_PENDING_PERSIST, out["reason"]
+        assert died["commits"] == [{"host": "s6", "password_is_staged": True, "privilege": 15,
+                                    "new_hash": "9 $9$salt$hash", "record": "override"}]
+        assert seen == [(BOOT_ADDR, "nmas")] and asked[0]["held"]
+        assert self._kept(died) is None, "cleared once the record was written"
+        assert "Verify" in out["reason"] and "persist it next" not in out["reason"]
+
+    def test_the_row_after_it_names_verify_and_never_persist(self, died):
+        verify, _asked = _device({STAGED})
+        cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        (row,) = [r for r in job_health.rotation_rows(known=({"s6", "r2"}, ""), held=set())
+                  if r["device"] == "s6"]
+        assert row["state"] == "not_safe_to_reboot"
+        assert "Verify" in row["action"]["label"] and "open" not in row["action"]
+        assert "Persist" not in row["detail"] + row["action"]["label"]
+
+    @pytest.mark.parametrize("saved", ["not_persisted", "unread"])
+    def test_a_save_verify_could_not_prove_names_verify_again(self, died, saved):
+        from modules.nsot import onboard
+
+        for via, word in (("onboarding phase 2", "Verify"), ("adopt", "Persist")):
+            onboard._record_native_persist("s6", {"ok": False, "state": saved}, "op",
+                                           via=via, list_name="Lab")
+            (row,) = [r for r in job_health.rotation_rows(
+                records=cr.rotation_records()[-1:], known=({"s6"}, ""), held=set())]
+            assert word in row["action"]["label"] and word.lower() in row["detail"].lower()
+            assert ("open" in row["action"]) == (word == "Persist")
+
+    def test_refused_and_the_onboardings_own_accepted_never_landed(self, died):
+        verify, _asked = _device({BOOT})
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        assert out["state"] == cr.STAGED_NEVER_APPLIED
+        assert died["commits"] == [] and self._kept(died) is None
+
+    @pytest.mark.parametrize("accepts,state", [(set(), cr.NEITHER_ACCEPTED),
+                                               ({None}, cr.RECOVERY_INCONCLUSIVE)])
+    def test_otherwise_the_only_copy_is_kept(self, died, accepts, state):
+        verify, _asked = _device(accepts)
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        assert out["state"] == state
+        assert died["commits"] == [] and self._kept(died) == STAGED
+
+    def test_a_record_that_fails_keeps_the_only_copy(self, died):
+        died["state"]["commit_ok"] = False
+        verify, _asked = _device({STAGED})
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        assert out["state"] == cr.ROTATED_NOT_RECORDED and self._kept(died) == STAGED
+
+    def test_a_ztp_devices_reserved_address_answers_for_it(self, pending, monkeypatch):
+        """Before Verify records the address it reached, a ZTP device has only the reserved one."""
+        monkeypatch.setattr("modules.nsot.platform.netmiko_type_for_dialect",
+                            lambda d: "cisco_xe")
+        cr.stage_plaintext(pending["repo"], "s6", STAGED)
+        verify, _asked = _device({STAGED})
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        assert out["state"] == cr.ROTATED_PENDING_PERSIST, out["reason"]
+
+    @pytest.mark.parametrize("gone", ["promoted", "only a shared login", "an adoption's"])
+    def test_with_nothing_to_ask_with_no_device_is_asked(self, died, gone):
+        from modules import credentials
+        from modules.nsot import manifest as M
+
+        if gone == "promoted":
+            M.mark_verified(died["repo"], "uid:s6", actor="op")
+        elif gone == "an adoption's":
+            from modules.nsot import adopt
+
+            side = adopt._sidecar_path(died["repo"], "s6")
+            os.makedirs(os.path.dirname(side), exist_ok=True)
+            with open(side, "w", encoding="utf-8") as fh:
+                fh.write("{}")
+        else:
+            credentials.clear_device_override(BOOT_ADDR)
+            credentials.save_profile("default", "shared", "Shared-Passw0rd-11")
+        verify, asked = _device({STAGED})
+        out = cr.recover_staged("Lab", "s6", actor="op", via="test", verify=verify)
+        assert out["state"] == cr.RECOVERY_INCONCLUSIVE and asked == []
+        assert self._kept(died) == STAGED and STAGED not in str(out) and BOOT not in str(out)
 
 
 class TestTheCommand:

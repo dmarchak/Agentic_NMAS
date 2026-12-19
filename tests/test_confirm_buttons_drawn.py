@@ -1539,6 +1539,31 @@ class TestUpdateCards(_Cards):
         return html
 
 
+class TestUpdateReturnCards(_Cards):
+    """Return to the release before (C2523), on test_update_return's two releases."""
+    from tests import test_update_return as _ur
+    released, page = hosted(_ur.released), hosted(_ur.page)
+
+    CASES = {"update_return": ("_update_return.html", "Return to {{ f.target[:10] or '?' }}",
+                               r"Return to [0-9a-f]{10}", "data: the checkout has local changes")}
+
+    def _card(self, request):
+        request.getfixturevalue("reader_stores_in_tmp")
+        html = _text(request.getfixturevalue("page")["client"].get("/update/return"))
+        assert 'id="update-return-confirm"' in html, "floor: the card is the preview"
+        return html
+
+    def drawn_update_return(self, request):
+        return self._card(request)
+
+    def blocked_update_return(self, request, monkeypatch):
+        work = request.getfixturevalue("released")["work"]
+        (work / "modules" / "settings_schema.py").write_text("SCHEMA_VERSION = 1\n# edited\n")
+        html = self._card(request)
+        assert 'id="update-return-why-not"' in html, "floor: the reason it cannot is drawn"
+        return html
+
+
 # ── It is done, on test_host_steps' record ──────────────────────────────────
 
 class TestHostStepCards(_Cards):
@@ -3096,9 +3121,10 @@ class TestThePopulation:
         job card's Set status, C4422, 2026-12-01; 108 until Restore intent's Restore <device> to
         its intent, C4469's slice 3, 2026-12-06; 109 until Keep device's Keep <device> as it
         runs, C4375, 2026-12-07; 110 until an incident's Approve the shorter route, C4572,
-        2026-12-19; 111 until NetBox's job card's Set management, C2617, the same day)."""
+        2026-12-19; 111 until NetBox's job card's Set management, C2617, the same day;
+        112 until the Update page's Return to <release>, C2523, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 112, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 113, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

@@ -32,7 +32,7 @@ import pytest
 
 from modules.sdn import loop as LP
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
-from tests.test_sdn_modes_loop import T0, collected, observed
+from tests.test_sdn_modes_loop import T0, approve_rules, collected, observed
 from tests.test_sdn_ops_v2 import lab, mark_stage  # noqa: F401 - the fixture
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -82,6 +82,7 @@ def test_every_form_that_redraws_the_region_is_refused_beside_itself(lab):
     # Both of the loop's and of the mode's forms: stopped and running, HITL and AUTO.
     forms += _region_forms(c.get("/v2/sdn/responses?list=Default").get_data(as_text=True))
     assert mark_stage(c, "lab").status_code == 200
+    approve_rules("Default")
     assert c.post("/v2/sdn/mode", data={"list": "Default", "mode": "auto", "reason": "a test",
                                         "hours": "1", "risk": "low"}).status_code == 200
     forms += _region_forms(c.get("/v2/sdn/responses?list=Default").get_data(as_text=True))

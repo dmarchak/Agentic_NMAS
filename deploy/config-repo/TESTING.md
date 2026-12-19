@@ -13,7 +13,8 @@ repository are therefore checks of the data, run by Mercury's own code.
 It checks out this repository and the **Mercury release named in `.nsot/nmas-pin`** (a public
 repository and an exact commit), installs that release's pinned requirements, and runs its
 `scripts/nmas-config-check` over the whole repository: the same check Mercury runs before every
-commit it makes here. Mercury's own unit tests, its coverage tool and the test of this check live
+commit it makes here. Mercury moves the pin to the release it runs after an update that changes
+the check, in a commit of its own, so the two never check differently for long. Mercury's own unit tests, its coverage tool and the test of this check live
 in Mercury's repository (its `docs/TESTING.md`), and run in its CI; this repository needs no test
 code of its own.
 

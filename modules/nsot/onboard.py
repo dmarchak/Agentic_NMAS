@@ -4061,6 +4061,7 @@ def _record_native_persist(hostname: str, pers: dict, actor: str, *, via: str,
              cr.SAVE_UNVERIFIED)
     cr.record_outcome("persist", {
         "device": hostname, "actor": actor, "via": via, "state": state,
+        "pending": via == "onboarding phase 2",    # Verify again, not Persist… (C1214)
         "persistence": [{"name": "device_startup_config", "ok": bool(pers.get("ok")),
                          "detail": pers.get("detail", "")}]}, list_name=list_name)
 

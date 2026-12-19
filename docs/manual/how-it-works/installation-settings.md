@@ -385,6 +385,36 @@ stable label (`person-3f9a1c`), keyed under this installation's own secret; an o
 prompt keeps what it sent. A notification's destination address is a
 setting's value, not a person: Settings › Installation › Notifications draws it whole.
 
+## Approval rights {#approval-rights}
+
+Running a fix is any verified person's. Two things reach further, and each has a right of its
+own:
+
+- **Self-healing**: save a fix from a run, and set one Automatic.
+- **Admin**: save a reusable action, add a shape to the rule for raw lines, and change this card.
+
+A right that names nobody is held by **every verified person**. Once it names somebody, only the
+people named hold it. The AI holds neither, whatever is set.
+
+The **Approval rights** card, on the Access and identity tab, lists who holds each right. A
+holder of the Admin right changes it, one person at a time:
+
+- **Give the right** gives it to the person chosen. The list holds the people who have opened
+  Mercury, so nobody is named by a typing mistake. While every verified person holds the right
+  the choice reads **Only**: after it, that person is the only holder.
+- **Remove** takes it from one person. On the last holder the button reads **Open to
+  everyone**: the right then names nobody, so every verified person holds it.
+- The Admin right names you first, and another holder removes you from it: either change made
+  the other way would take from you the right to undo it.
+
+**What a removal stops.** A fix set Automatic runs by itself only while the person who set it
+Automatic holds the Self-healing right. The card counts those fixes by person and marks one that
+no longer runs by itself **(stopped)**; a holder of the right sets it Automatic again.
+
+A change is refused, with nothing written, when the holders changed after the card was drawn and
+when you do not hold the Admin right. Who, when and what changed are kept in the installation's
+settings record.
+
 ## Time zone {#time-zone}
 
 Every screen draws your times in **your time zone**, kept for you as your display name is: the

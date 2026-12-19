@@ -421,8 +421,8 @@ scheduled run succeeds; a dispatched one does not clear it); the verdicts on one
 (GitHub's CI against the commit gate's recorded verdict, and the local runner's where this host
 has one): a red from GitHub on the commit this host runs, after it was deployed on the gate's
 or the local runner's green (a warning, since the release keeps running, naming where it
-failed: stop new work, rerun GitHub's run once, and if it stays red fix forward or roll back
-with the `scripts/nmas-rollback` command it names; one notice of the kind "CI disagrees with
+failed: stop new work, rerun GitHub's run once, and if it stays red fix forward or return to
+the release before on the [Update page](update#return); one notice of the kind "CI disagrees with
 the deployed release" goes to the teams your networks tell), a commit they disagree on, or a gate note or local record that cannot be
 trusted or read. Back in the list: host steps owed; a NetBox-sourced network's unreadable
 inventory; a rollback's record; pending onboardings (overdue, or still holding a staged

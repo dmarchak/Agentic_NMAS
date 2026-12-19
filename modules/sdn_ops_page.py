@@ -78,7 +78,9 @@ def response_preview(network: str, row: dict, got: dict, refusal: dict = None) -
              "params": {k: params[k] for k in PARAMS_DRAWN if k in params},
              "label": closed_loop.CATALOGUE.get(got.get("action") or "", {}).get("label", ""),
              "classified": closed_loop.classified_words(row.get("classification"),
-                                                        got.get("action") or "")}
+                                                        got.get("action") or ""),
+             # C2010: a host never targeted, sent only with the person's typed reason.
+             "never_target": got.get("never_target") or ""}
     if not got.get("ok") or not got.get("plan"):
         return dict(refused(network, "response", got.get("error") or "refused", refusal),
                     **extra)
@@ -316,6 +318,8 @@ def incident_rows(awaiting: dict, network: str = "") -> list:
                      "label": entry.get("label", r.get("action")),
                      "risk": r.get("risk"), "action_words": entry.get("words", ""),
                      "why": r.get("why", ""),
+                     # What AUTO would have done with it, in a dry run (C2012).
+                     "dry_run": (r.get("dry_run") or {}).get("words", ""),
                      "classified": r.get("classified") or closed_loop.DEFAULT_WORDS,
                      "refused_call": r.get("refused_call") or "",
                      "inactive_since": r.get("inactive_since") or "",
@@ -552,8 +556,12 @@ def responses_view(network: str, run: str = "", q: str = "", sev: str = "",
             "log": log_view(network, run),
             "thresholds": th, "limits": limits, "risks": modes.RISKS,
             "max_hours": modes.MAX_AUTO_SECONDS // 3600,
+            # C2016: the installation's one stop switch suspends AUTO here too.
+            "auto_stopped": modes.stopped_words(),
+            "auto_limits": {"actions": modes.ACTIONS_AN_HOUR, "refused": modes.REFUSED_AN_HOUR},
             "verify_limit": flow_ops.VERIFY_LIMIT, "controllers": True,
-            "policy": policy_view(network),
+            "policy": policy_view(network), "declared": declared_view(network),
+            "auto_rules": auto_rules_view(network),
             # A person's Classify answered in place: its refusal drawn on its card (the route
             # sets it; a read has none).
             "classify": None,
@@ -565,6 +573,57 @@ def responses_view(network: str, run: str = "", q: str = "", sev: str = "",
                         "max": int(loop.MAX_RUN_FOR_S // 60)},
             "gone_reads": link_failure.GONE_READS,
             "links_deadline": link_failure.VERIFY_WINDOW_S}
+
+
+def auto_rules_view(network: str) -> dict:
+    """SDN › Responses' rules AUTO may answer (C2013), beside what a dry run measured of each
+    (C2012): ``{"state", "error", "rows", "approved", "max_days"}``, one row per rule."""
+    from modules.sdn import closed_loop as CL
+    from modules.sdn import declared as D
+    from modules.sdn import modes
+
+    got, seen = D.approvals(network), modes.agreement(network)
+    held = {r["rules"][0]: r for r in got["rows"]}
+    rows = []
+    for rule in CL.RULES:
+        r, n = held.get(rule), seen["rules"].get(rule)
+        done = n["same"] + n["other"] + n["dismissed"] if n else 0
+        rows.append({"rule": rule, "label": RULE_LABELS[rule], "approval": r and {
+            k: r.get(k) for k in ("id", "risk", "owner", "reason", "by", "at", "until")},
+            "judged": done and {"same": n["same"], "of": done,
+                                "other": n["other"], "dismissed": n["dismissed"]},
+            "waiting": n["waiting"] if n else 0})
+    bad = next((x for x in (got, seen) if x["state"] == "unreadable"), None)
+    return {"state": "unreadable" if bad else "ok", "error": bad["error"] if bad else "",
+            "rows": rows, "approved": len(held), "max_days": D.MAX_DAYS}
+
+
+#: The declarations drawn before the rest are counted.
+DECLARED_DRAWN = 50
+
+
+def declared_view(network: str) -> dict:
+    """SDN › Responses' declared hosts (C2010, C2019, C2262): ``{"state", "error", "rows",
+    "never", "expected", "derived", "derived_total", "rules", "max_days"}``; each row with how
+    many detections it has held off and the last, so one hiding something is seen."""
+    from modules.sdn import declared as D
+
+    got, never = D.rows(network), D.never_targets(network)
+    held = D.held_counts(network)
+    rows = [{"id": r["id"], "kind": r["kind"], "address": r["address"], "reason": r["reason"],
+             "by": r["by"], "at": r["at"], "until": r.get("until") or "",
+             "owner": r.get("owner") or "",
+             "rules": " and ".join(D.RULE_WORDS[x] for x in r.get("rules") or ()),
+             "held": (held.get(r["id"]) or {}).get("count", 0),
+             "last": (held.get(r["id"]) or {}).get("last", "")} for r in reversed(got["rows"])
+            if r["kind"] in D.HOST_KINDS]
+    return {"state": "unreadable" if got["state"] == "unreadable" else never["state"],
+            "error": got["error"] or never["error"],
+            "never": sum(1 for r in rows if r["kind"] == "never"),
+            "expected": sum(1 for r in rows if r["kind"] == "expected"),
+            "rows": rows[:DECLARED_DRAWN], "more": max(0, len(rows) - DECLARED_DRAWN),
+            "derived": never["derived"][:DECLARED_DRAWN], "derived_total": len(never["derived"]),
+            "rules": list(D.RULE_WORDS.items()), "max_days": D.MAX_DAYS}
 
 
 #: The link-failure cards drawn before the rest are counted (CLAUDE.md's large-fleets rule):

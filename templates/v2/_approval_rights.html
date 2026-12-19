@@ -1,0 +1,70 @@
+{%- from "v2/_macros.html" import icon, badge, how -%}
+{#- C3776: Settings › Installation › Access and identity's Approval rights card, from
+    modules/approval_rights.view through routes/settings_v2. One row per right: who holds it
+    ("every verified person" while it names nobody), Remove beside each, and Give it to…, whose
+    choices are the people Mercury has met, so nothing is typed. The verified identity is in a
+    holder's own collapsed record, as the Display names card has it; a form names a person by a
+    key. Controls are drawn only for a holder of the Admin right. The result is drawn here, in
+    place; at rest the card reads again on `posture`. -#}
+{%- set live = not done and not refused -%}
+<section class="card set-card set-card-wide" id="card-approval-rights" aria-labelledby="h-approval-rights"
+  {%- if live %} hx-disinherit="*" hx-get="{{ url_for('settings_v2.approval_rights_card') }}" hx-trigger="nmas:posture from:body" hx-swap="outerHTML"{% endif %}>
+  <div class="card-head"><h2 id="h-approval-rights">Approval rights</h2>{{ badge('every network', 'neutral') }}</div>
+  {%- if refused %}
+  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not saved:</strong> {{ refused | people }}. Nothing was changed.</div></div>
+  {%- endif %}
+  {%- if done %}
+  <div class="notice notice-{{ 'muted' if done.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<div><strong>Saved:</strong>
+    {%- if done.everyone %} the {{ done.right }} right names nobody now, so every verified person holds it.
+    {%- elif done.added %} {{ 'you now hold' if done.you else done.shown ~ ' now holds' }} the {{ done.right }} right{% if done.first %}, and nobody else does{% endif %}.
+    {%- else %} {{ done.shown }} no longer holds the {{ done.right }} right.{% endif %}
+    {%- if not done.recorded %} Its record could not be written: {{ done.record_error }}.{% endif %}</div></div>
+  {%- endif %}
+  <p class="muted small">Running a fix is any verified person's. These two rights are narrower once somebody is named. The AI holds neither.</p>
+  <div class="table-wrap"><table class="table set-table">
+    <thead><tr><th>Right</th><th>Lets a person</th><th>Held by</th><th></th></tr></thead>
+    <tbody>
+    {%- set said = namespace(how=false) %}
+    {%- for r in ar.rights %}
+    <tr data-right="{{ r.right }}" data-key="ar-{{ r.right }}">
+      <td>{{ r.name }}</td>
+      <td class="small">{{ r.may }}</td>
+      <td>
+        {%- if r.everyone %}{{ badge('every verified person', 'neutral') }}
+        {%- else %}
+        <ul class="plain-list">
+          {%- for h in r.holders %}
+          <li data-person="{{ h.key }}" data-key="ar-{{ r.right }}-{{ h.key }}"><strong>{{ h.shown }}</strong>{% if h.you %} (you){% endif %}
+            {%- if not ar.refusal %}
+            <form class="set-inline" method="post" action="{{ url_for('settings_v2.approval_right') }}" hx-post="{{ url_for('settings_v2.approval_right') }}" hx-target="#card-approval-rights" hx-swap="outerHTML">
+              <input type="hidden" name="right" value="{{ r.right }}"><input type="hidden" name="person" value="{{ h.key }}"><input type="hidden" name="drawn" value="{{ r.drawn }}"><input type="hidden" name="change" value="take">
+              <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if h.kept %} disabled title="Another holder of the Admin right removes you: you could not undo it yourself"{% else %} title="{{ 'Names nobody, so every verified person holds it' if h.last else 'Takes the ' ~ r.name ~ ' right from ' ~ h.shown }}"{{ gate('configure') }}{% endif %}><span class="op-idle">{{ 'Open to everyone' if h.last else 'Remove' }}</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'approval-rights', compact=said.how, op='an approval right' if said.how else '') }}{% set said.how = true %}</span>
+            </form>
+            {%- endif %}
+            <details class="id-record small muted" data-keep="ar-id-{{ r.right }}-{{ h.key }}"><summary>The verified identity</summary><span class="mono">{{ h.identity }}</span></details></li>
+          {%- endfor %}
+        </ul>
+        {%- endif %}
+      </td>
+      <td>
+        {%- if not ar.refusal and r.offered %}
+        <form class="set-inline" method="post" action="{{ url_for('settings_v2.approval_right') }}" hx-post="{{ url_for('settings_v2.approval_right') }}" hx-target="#card-approval-rights" hx-swap="outerHTML">
+          <input type="hidden" name="right" value="{{ r.right }}"><input type="hidden" name="drawn" value="{{ r.drawn }}"><input type="hidden" name="change" value="give">
+          <label for="ar-give-{{ r.right }}">{{ 'Only' if r.everyone else 'Also' }}</label>
+          <select id="ar-give-{{ r.right }}" name="person">{% for p in r.offered %}<option value="{{ p.key }}">{{ p.shown }}{% if p.you %} (you){% endif %}</option>{% endfor %}</select>
+          <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this" title="{{ 'Every verified person holds the ' ~ r.name ~ ' right now; after this, only the person chosen does' if r.everyone else 'Gives the ' ~ r.name ~ ' right to the person chosen' }}"{{ gate('configure') }}><span class="op-idle">Give the right</span><span class="op-busy">Saving…</span></button>{{ how('installation-settings', 'approval-rights', compact=said.how, op='an approval right' if said.how else '') }}{% set said.how = true %}</span>
+        </form>
+        {%- endif %}
+        {%- if r.right == 'self_healing' %}
+        <p class="muted small" data-automatic>
+          {%- if not ar.automatic.readable %}The saved fixes could not be read, so which ones run by themselves is not known.
+          {%- elif ar.automatic.by %}Set Automatic now: {% for who, n, holds in ar.automatic.by %}{{ n }} by {{ who | people }}{{ ' (stopped)' if not holds }}{{ ', ' if not loop.last }}{% endfor %}. A fix stops running by itself when the person who set it Automatic does not hold this right.
+          {%- else %}No fix is set Automatic.{% endif %}</p>
+        {%- endif %}
+      </td>
+    </tr>
+    {%- endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted small">{% if ar.refusal %}You can read this card and not change it: {{ ar.refusal | people }}.{% else %}A person is offered here once they have opened Mercury.{% endif %}</p>
+</section>

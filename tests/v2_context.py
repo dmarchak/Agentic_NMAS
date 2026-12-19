@@ -2907,6 +2907,31 @@ def _display_names(client, _lab, _mp):
                 _os.remove(left)
 
 
+def _approval_rights(client, _lab, _mp):
+    """Settings › Installation › Access and identity's Approval rights card (C3776) in the
+    states the walk's own settings do not hold: a right the viewer and another person hold,
+    drawn beside the fixes each person set Automatic, one no longer holding it. Its presses are
+    tests/test_approval_rights.py's. Its patches are undone before the next provider."""
+    from pytest import MonkeyPatch
+
+    from modules import identity
+    from modules.nsot import saved_plans
+    from tests.conftest import TEST_PERSON
+
+    real, left = identity._setting, "walk-left@example.invalid"
+    rights = {"self_healing": [TEST_PERSON, "walk-other@example.invalid"]}
+    mp = MonkeyPatch()
+    try:
+        mp.setattr(identity, "_setting", lambda key, default=None: (
+            rights if key == "access_rights" else real(key, default)))
+        mp.setattr(saved_plans, "automatic_by", lambda: {TEST_PERSON: 1, left: 2})
+        html = client.get("/v2/settings/installation/approval-rights",
+                          headers={"HX-Request": "true"}).get_data(as_text=True)
+        assert ">Remove<" in html and "2 by walk-left (stopped)" in html, html[:400]
+    finally:
+        mp.undo()
+
+
 def _netbox_lag(client, _lab, _mp):
     """The device page's NetBox tab with NetBox holding less than r3's committed golden
     (C1344): the reader's stored answer as tests/test_netbox_after_intent.py reads it from the
@@ -3163,6 +3188,41 @@ UPDATER_STEPS = (
      "deploy/update/nmas-update and scripts/nmas-deploy (docs/UPDATE.md, \"Re-install\"); the "
      "updater check reads done once they match.\n"),
 )
+
+
+def _update_return(client, _lab, _mp):
+    """Update's return to the release before (C2523) in the states this checkout's own record
+    does not hold: the card naming the release that ran before, its preview with a commit, a
+    host step and an updater file of the releases left, and the request followed. From
+    `update_return.plan` over a stand-in git, its patches undone before the next provider."""
+    from pytest import MonkeyPatch
+
+    from modules import update_return
+    from modules.readers import app_pushed
+
+    old, new = "a" * 40, "b" * 40
+    back = {"sha": old, "running": new, "at": "2026-12-01T10:00:00Z"}
+
+    def git(_root, *args):
+        if args[0] == "log" and "%B" in args[1]:
+            return 0, f"{new}\x1fthe release left\n\nHost-Step-After: install foo on the host\x1e", ""
+        if args[0] == "log":
+            return 0, f"{new}\x1fthe release left\x1fwalk\x1f2026-12-01T10:00:00Z", ""
+        return 0, {"diff": "deploy/update/nmas-update", "show": "SCHEMA_VERSION = 1"}.get(
+            args[0], ""), ""
+
+    real = update_return.plan
+    mp = MonkeyPatch()
+    try:
+        mp.setattr(app_pushed, "_git", git)
+        mp.setattr(update_return, "previous", lambda running, *a: back)
+        mp.setattr(update_return, "plan", lambda **kw: real(running=new, back=back, **kw))
+        html = client.get("/v2/update").get_data(as_text=True)
+        assert "Return to aaaaaaaaaa…" in html
+        html = client.get("/update/return", headers={"HX-Request": "true"}).get_data(as_text=True)
+        assert "Fits: install foo on the host" in html and "the release left" in html, html[:400]
+    finally:
+        mp.undo()
 
 
 def _update_owed(client, _lab, _mp):
@@ -4447,6 +4507,36 @@ def _sdn_operations(client, mp, session):
                        data={"list": "Lab", "reason": "the lab's own iperf"}).status_code == 200
     _sdn_reapply(client, session, d, fields)
     _sdn_picker(client, d)
+    # The dry run and the rules AUTO may answer (C2012, C2013): one kept response judged and then
+    # dismissed, one awaiting a person, and a rule approved.
+    assert client.post("/v2/sdn/mode", data={"list": "Lab", "mode": "dry_run", "risk": "low",
+                                             "reason": "a week of traffic"}).status_code == 200
+    said = {"auto": True, "action": "drop_source", "at": "2026-12-01T10:00:00Z",
+            "words": "Dry run: AUTO would have sent the drop source at 2026-12-01T10:00:00Z"}
+    for n in ("a", "b", "c"):
+        dry = LP.propose("Lab", dict(d, key=f"k-dry-{n}"), "drop_source", "low", why="HITL",
+                         dry_run=said)
+        if n == "a":
+            LP.resolve("Lab", dry["id"], "dismissed", actor="op@example.com", why="our own test")
+        elif n == "b":
+            LP.resolve("Lab", dry["id"], "confirmed", actor="op@example.com",
+                       action="rate_limit_source")
+    page = client.get("/v2/sdn/responses?list=Lab").get_data(as_text=True)
+    assert "another action in 1" in page and "dismissed in 1" in page and "End the dry run" in page
+    LP.resolve("Lab", dry["id"], "dismissed", actor="op@example.com", why="our own test")
+    assert client.post("/v2/sdn/mode", data={"list": "Lab", "mode": "hitl"}).status_code == 200
+    assert client.post("/v2/sdn/declared/add", data={
+        "list": "Lab", "kind": "auto", "rule": "scan", "risk": "low", "days": "7",
+        "owner": "the security team", "reason": "12 of 12 in the dry run"}).status_code == 200
+    # The declared hosts (C2010, C2262): one of each kind, and one that has held a detection off.
+    assert client.post("/v2/sdn/declared/add", data={
+        "list": "Lab", "kind": "never", "address": "192.0.2.9", "reason": "the DNS server"})\
+        .status_code == 200
+    assert client.post("/v2/sdn/declared/add", data={
+        "list": "Lab", "kind": "expected", "address": "192.0.2.0/29", "rule": "scan", "days": "1",
+        "owner": "the security team", "reason": "the weekly scan"}).status_code == 200
+    from modules.sdn import declared
+    LP.mitigated("Lab", d, declared.hold_of(declared.expecting("Lab")["rows"], d))
     # The response policy (objective 3.1): one refused (an action that does not answer its
     # rule), one saved and the region drawn again with it.
     page = client.get("/v2/sdn/responses?list=Lab").get_data(as_text=True)
@@ -6380,8 +6470,10 @@ def _fixit_captured(client, _lab, _mp):
     collector's session the one the proposal kept, which a page draw's preview never asks),
     and the section's state, proposed, over each closed incident for the plan's one draw.
     Lab's three heal stores are written for this provider alone, and put back as they were."""
+    import calendar
     import json as _json
     import os as _os
+    import time
 
     import pytest
 
@@ -6463,6 +6555,14 @@ def _fixit_captured(client, _lab, _mp):
         assert 'data-tail="ok"' in fixed and "Saved config committed: 4e2e7da21b" in fixed, \
             fixed[:400]
         assert "Verified: at intent · show proof" in fixed and 'data-check="pass"' in fixed
+        # C3107: a problem that opened on the same device while that fix is watched, by the
+        # incidents store's own writer.
+        at = [i for i in healed["incidents"] if i["id"] == healed["page"]][0]["closed_at"]
+        now = calendar.timegm(time.strptime(at[:19], "%Y-%m-%dT%H:%M:%S")) + 60.0
+        HI.sight("Lab", [i for i in healed["incidents"] if i["id"] == healed["page"]][0]["device"],
+                 {"kind": "alert", "key": "after-the-fix", "words": "BGP session down",
+                  "epoch": now, "at": HI._iso(now)}, now=now)
+        assert 'data-after="new" data-open="1"' in get(healed["page"])
         mp.setattr(PL, "_check_one", preview)
         mp.setattr(FS, "view", view)
         recover = get("hi-0614b58f49f7")
@@ -6765,8 +6865,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _save_no_golden, _profile_versions,
                    _no_change_window, _rotation_policy_form, _read_only_account, _read_account_fleet,
                    _lab9_sitting_findings,
-                   _display_names,
-                   _update_owed, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
+                   _display_names, _approval_rights,
+                   _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
                    _console_ztp, _console_servers, _day_cap_confirm, _settings_find, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _sdn, _sdn_apps,

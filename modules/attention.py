@@ -376,6 +376,11 @@ ROW_KINDS = {
     ("sdn_loop", "restart_stopped"): ("a network's SDN loop was running and the app's restart "
                                       "stopped it, so its detections are not watched",
                                       "start the loop on SDN › Responses, or leave it stopped"),
+    ("sdn_loop", "auto_tripped"): ("AUTO on a network reached one of its own limits, or an action "
+                                   "of its own did not end verified, and turned itself off "
+                                   "(C2011)",
+                                   "read what AUTO did on SDN › Responses, then turn AUTO on "
+                                   "again, or leave it off"),
     # C2018: a switch's restart drops a response's flows and meter before their hard timeout.
     # P6 (board controller-app-deploy, artboard I): a controller app deploy that ended leaving
     # what the controller runs not known, or not back as it was.
@@ -671,6 +676,9 @@ CLEARS = {
     ("sdn_loop", "restart_stopped"): (("resolves", "time"), "the loop is started again on SDN "
                                       "› Responses, or 24 hours after the restart (the loop's "
                                       "log keeps the stop either way)"),
+    ("sdn_loop", "auto_tripped"): (("resolves", "time"), "a person turns AUTO on again, or 24 "
+                                   "hours after it turned itself off (History keeps it either "
+                                   "way)"),
     ("controller_deploy", "outcome_unknown"): (("resolves",), "the controller's next deploy "
                                                "from SDN › Apps writes a receipt whose outcome "
                                                "is known"),
@@ -4067,7 +4075,7 @@ def ci_agreement_source(cached=None, now: float = None) -> dict:
     * red-after-deploy (WARNING; the operator, 2026-11-11: "severity by impact: it's no
       outage"): the running commit was deployed on the gate's (or the local runner's) green and
       GitHub's CI has since failed it, naming where: stop, rerun once, then fix forward or roll
-      back (`scripts/nmas-rollback <previous> --push`); its notice, the kind "CI disagrees
+      back (the Update page's Return to the release before); its notice, the kind "CI disagrees
       with the deployed release", is the reader's (`ci_agreement.notify_reds`);
     * disagree (WARNING): a commit the host does not run, one green and one red;
     * unread (WARNING): the gate's note or the local runner's record for a commit cannot be
@@ -4113,8 +4121,8 @@ def ci_agreement_source(cached=None, now: float = None) -> dict:
                     "Stop new work. "
                     + ("The developer reruns GitHub's run once (a green rerun clears this); "
                        if r.get("rerun_left") else "The rerun is spent; ")
-                    + (f"if it stays red, fix it forward or roll back: scripts/nmas-rollback "
-                       f"{back[:10]} --push, then Update" if back else
+                    + (f"if it stays red, fix it forward, or return to {back[:10]} on the "
+                       "Update page" if back else
                        "if it stays red, fix it forward or roll back to the release before it "
                        "with scripts/nmas-rollback, then Update")))))
         elif r["kind"] == "disagree":
@@ -4912,19 +4920,24 @@ def scheduled_rotation_source(found=None) -> dict:
 SDN_LOOP_ROW_S = 24 * 3600
 
 
-def sdn_loop_source(found=None, now: float = None) -> dict:
+def sdn_loop_source(found=None, now: float = None, tripped=None) -> dict:
     """Each network's SDN loop that the app's restart stopped (`loop.stopped_by_restart`,
     C2000): a WARNING row naming the network, the restart's time and the loop's last line,
-    standing until the loop is started again or 24 hours pass. One small file read per
-    network, never a controller. *found* is ``{network: stop row or None}`` (tests)."""
+    standing until the loop is started again or 24 hours pass. And each network whose AUTO
+    turned itself off (`modes.trip`, C2011), until a person turns it on again or 24 hours pass.
+    Two small file reads per network, never a controller. *found* is ``{network: stop row or
+    None}`` and *tripped* ``{network: modes.current's tripped}`` (tests)."""
     from modules.nsot import listref
     from modules.sdn import loop as LP
+    from modules.sdn import modes
 
     started = time.time() if now is None else now
     label = "SDN closed loop"
     try:
         stops = found if found is not None else {n: LP.stopped_by_restart(n)
                                                  for n in listref.names()}
+        offs = tripped if tripped is not None else {n: modes.current(n, started)["tripped"]
+                                                    for n in stops}
     except Exception as exc:                          # noqa: BLE001 (said as the source's error)
         return source_result("sdn_loop", label, read_at=started, took_ms=0,
                              error=f"the loops' logs could not be read: {type(exc).__name__}")
@@ -4949,10 +4962,26 @@ def sdn_loop_source(found=None, now: float = None) -> dict:
             action={"label": f"Start the loop on {network}'s SDN › Responses (or leave it "
                              "stopped; this clears 24 hours after the restart)",
                     "href": f"/v2/sdn/responses?list={network}"}))
+    stopped = len(rows)
+    for network, off in sorted(offs.items()):
+        at = _ts((off or {}).get("at"))
+        if not off or at is None or started - at >= SDN_LOOP_ROW_S:
+            continue
+        rows.append(row(
+            source="sdn_loop", kind="auto_tripped", key=f"{network}:auto:{off.get('at')}",
+            level="warning", since=at, clears_at=at + SDN_LOOP_ROW_S,
+            what=f"Mercury turned SDN AUTO off on {network}",
+            cause=(f"At {off.get('at')}, because {off.get('why')}. A person confirms each response "
+                   "until AUTO is turned on again"),
+            operands={"network": network, "turned_off_at": off.get("at") or ""},
+            action={"label": f"Read what AUTO did on {network}'s SDN › Responses, then turn AUTO on "
+                             "again or leave it off (this clears 24 hours after)",
+                    "href": f"/v2/sdn/responses?list={network}"}))
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("sdn_loop", label, read_at=started, took_ms=took, rows=rows,
-                         checked=f"{len(stops)} network(s)' loops: {len(rows)} stopped by a "
-                                 "restart within 24 hours")
+                         checked=f"{len(stops)} network(s)' loops: {stopped} stopped by a "
+                                 f"restart and {len(rows) - stopped} whose AUTO turned itself "
+                                 "off, within 24 hours")
 
 
 #: The setting an unanswered SDN incident escalates after (C1999), and its default.
@@ -6024,6 +6053,10 @@ def _ready_now():
     return warmup.status()
 
 
+#: Where the release before is returned to (C2523): the Update page's own card.
+RETURN_HREF = "/v2/update#update-return"
+
+
 def readiness_source(deployed=None, ready_now=None, running=None) -> dict:
     """The deployed release that runs and is not ready (C2514; the operator, 2026-11-05:
     "a timeout or failed step reports FAILED with a critical row and offers rollback, no
@@ -6083,18 +6116,17 @@ def readiness_source(deployed=None, ready_now=None, running=None) -> dict:
              f"FAILED, not ready ({rec.get('ended_at') or 'at an unrecorded time'}); it was not "
              f"rolled back, by the operator's rule. {now_words}")
     if prev:
-        label_words = (f"Roll back to the previous deployed release, {prev[:10]}: the developer "
-                       f"runs scripts/nmas-rollback {prev[:10]} --push, then Update installs "
-                       "it. Mercury has no one-click rollback yet")
+        label_words = f"Return to the previous deployed release, {prev[:10]}, on the Update page"
     else:
         label_words = ("Roll back to the release deployed before this one (the record does not "
                        "name it): the developer runs scripts/nmas-rollback <that release> "
-                       "--push, then Update installs it. Mercury has no one-click rollback yet")
+                       "--push, then Update installs it")
     if ready.get("state") != "failed":
         label_words += "; or wait, while it may still finish warming: this clears once it is ready"
     r = row(source="readiness", kind="not_ready", key=to[:10], level="danger",
             what=f"The deployed release {to[:10]} is not ready: {step} {said}",
-            cause=cause, action={"label": label_words},
+            cause=cause, action=dict({"label": label_words},
+                                     **({"href": RETURN_HREF} if prev else {})),
             since=update_op.epoch_of(rec.get("ended_at")) or None,
             operands={"release": to, "previous": prev, "route": rec.get("route") or "",
                       "step": step, "state": ready.get("state") or "", "bound_s": bound,
@@ -8570,7 +8602,8 @@ def _heal_halted_rows(lst: str, halt: dict = None, stopped: dict = None) -> list
             what=("Self-healing is stopped everywhere: the installation's kill switch"
                   + (f", by {stopped['by']}" if stopped.get("by") else "")),
             cause=(f"{stopped.get('words') or 'self-healing is stopped everywhere'}. No device "
-                   "on any network is healed or proposed until a person resumes it"),
+                   "on any network is healed or proposed, and SDN AUTO answers nothing, until a "
+                   "person resumes it"),
             action={"label": ("Read why, then resume self-healing as previewed with a reason "
                               f"(Resume self-healing… on {lst}'s Self-healing tab)"),
                     "href": f"/v2/settings/network/{lst}?tab=heal"},

@@ -515,12 +515,13 @@ AI_NEVER_ENDPOINTS = {"templates_v2.approve": "approving a template",
 
 #: The approval rights (the operator, 2026-11-15, Gate 1b): running a plan is any engineer's
 #: (any verified person); saving or promoting a self-heal script needs self-healing rights;
-#: saving a reusable action or adding a shape to Mercury's rule for raw lines is an admin's.
+#: saving a reusable action or adding a shape to Mercury's rule for raw lines is an admin's, and
+#: so is choosing who holds each (C3776, `modules/approval_rights.py`).
 #: The AI proposes each and approves none. Each right's holders: `access_rights`.
 RIGHTS = {"run_plan": "running a plan (any engineer)",
           "self_healing": "saving or promoting a self-heal script (self-healing rights)",
-          "admin": "saving a reusable action or adding a shape to Mercury's rule for raw lines "
-                   "(an admin)"}
+          "admin": "saving a reusable action, adding a shape to Mercury's rule for raw lines or "
+                   "choosing who holds a right (an admin)"}
 #: The rights a list in `access_rights` may narrow; running a plan is every verified person's.
 LISTED_RIGHTS = ("self_healing", "admin")
 
@@ -546,7 +547,7 @@ def right_refusal(right: str, *, actor: str, actor_verified: str, person: bool) 
     if not holds(right, actor):
         return (f"Refused: {actor} does not hold the {right.replace('_', '-')} right "
                 f"({what}); its holders are {', '.join(sorted(holders(right)))} "
-                "(Settings' access_rights)")
+                "(Settings › Installation › Access and identity, Approval rights)")
     return ""
 
 

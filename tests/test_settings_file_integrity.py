@@ -337,3 +337,69 @@ class TestTheEmptyDefaultGuardListIsDerivedNotRemembered:
         assert "settings_schema.py" not in "".join(
             sum(discover_empty_default_guards().values(), [])), (
             "the scanner is matching its own explanatory prose")
+
+
+class TestADamagedFileIsSaidAndKeptOnce:
+    """C4584: every request and job reads the settings, so a damaged file is met many times a
+    minute until a person corrects it."""
+
+    def test_one_damage_is_kept_once_and_the_next_one_too(self, settings, monkeypatch):
+        import time
+
+        cfg, path = settings
+        clock = [1_800_000_000]
+        monkeypatch.setattr(time, "gmtime", lambda *a: time.struct_time(
+            (2027, 1, 15, 8, clock[0] // 60 % 60, clock[0] % 60, 4, 15, 0)))
+
+        def read():
+            clock[0] += 1
+            with pytest.raises(cfg.SettingsUnreadable) as said:
+                cfg.load_user_settings()
+            return str(said.value)
+
+        def kept():
+            return sorted(p for p in os.listdir(path.parent) if ".corrupt-" in p)
+
+        path.write_text('{"netbox_url": "https://n', encoding="utf-8")
+        first = [read() for _ in range(5)]
+        assert len(kept()) == 1, kept()
+        assert all(f"kept as {kept()[0]}" in said for said in first), "each names the copy"
+        path.write_text("{", encoding="utf-8")
+        read()
+        assert len(kept()) == 2, "a different damage is its own copy"
+
+    def test_a_store_s_damage_is_kept_once(self, tmp_path, monkeypatch):
+        import time
+
+        from modules import filestore
+
+        store = tmp_path / "store.json"
+        store.write_text("{", encoding="utf-8")
+        made = []
+        for second in range(3):
+            monkeypatch.setattr(time, "strftime", lambda *a, _s=second: f"20270115T08000{_s}Z")
+            made.append(filestore.preserve_corrupt(str(store), "unreadable"))
+        assert len(set(made)) == 1 and os.path.exists(made[0])
+        assert [p for p in os.listdir(tmp_path) if ".corrupt-" in p] == [
+            os.path.basename(made[0])]
+
+    @pytest.mark.parametrize("headers, kind", [
+        ({"Accept": "text/html"}, "page"), ({"HX-Request": "true"}, "part"),
+        ({"Accept": "application/json"}, "json")])
+    def test_every_request_names_the_file_and_what_to_do(self, settings, headers, kind):
+        import app as A
+
+        _cfg, path = settings
+        path.write_text("{", encoding="utf-8")
+        A.app.config["TESTING"] = False
+        A.app.config["PROPAGATE_EXCEPTIONS"] = False
+        try:
+            r = A.app.test_client().get("/v2/", headers=headers)
+        finally:
+            A.app.config["TESTING"] = True
+            A.app.config["PROPAGATE_EXCEPTIONS"] = None
+        said = r.get_data(as_text=True)
+        assert r.status_code == 503, said[:300]
+        assert "settings file cannot be read" in said and "put back a good copy" in said
+        assert "unexpected error" not in said
+        assert path.read_text(encoding="utf-8") == "{"

@@ -313,8 +313,26 @@ def settings_read_health() -> dict:
     return dict(_read_failure)
 
 
+def kept_copy(base: str, data: bytes) -> str:
+    """The path of a copy already kept of exactly *data* (``<base>.corrupt-<when>``), or "".
+    A damaged store is read again by every request and job until a person corrects it: one copy
+    of one damage is kept, never one a second (C4584)."""
+    import glob
+
+    for path in sorted(glob.glob(glob.escape(base) + ".corrupt-*")):
+        try:
+            if os.path.getsize(path) == len(data):
+                with open(path, "rb") as fh:
+                    if fh.read() == data:
+                        return path
+        except OSError:
+            continue
+    return ""
+
+
 def _preserve_corrupt(reason: str) -> str:
-    """Copy the damaged file aside before anything can overwrite it.
+    """Copy the damaged file aside before anything can overwrite it, once for one damage
+    (`kept_copy`).
 
     Owner-only: it is a settings file, and settings files hold secrets --
     true of this one in general even when the particular values are already
@@ -326,9 +344,12 @@ def _preserve_corrupt(reason: str) -> str:
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     target = f"{USER_SETTINGS_FILE}.corrupt-{stamp}"
     try:
+        with open(USER_SETTINGS_FILE, "rb") as src:
+            data = src.read()
+        kept = kept_copy(USER_SETTINGS_FILE, data)
+        if kept:
+            return kept
         if not os.path.exists(target):
-            with open(USER_SETTINGS_FILE, "rb") as src:
-                data = src.read()
             with open_secure(target, "wb") as dst:
                 dst.write(data)
         log.error("settings: %s — preserved the damaged file as %s",
@@ -374,7 +395,12 @@ def load_user_settings(strict: bool = False) -> dict:
             "effect": ("settings are being read from defaults; writes are "
                        "refused until the file is repaired or removed"),
         }
-        raise SettingsUnreadable(reason) from exc
+        raise SettingsUnreadable(
+            f"Mercury's settings file cannot be read ({reason}), so every page waits until it is "
+            f"put right: on the host, correct {os.path.basename(USER_SETTINGS_FILE)} in "
+            "Mercury's data folder, or put back a good copy of it. Nothing is written over it"
+            + (f"; the damaged file is kept as {_read_failure['preserved_as']}"
+               if preserved else "")) from exc
 
 
 import threading as _threading

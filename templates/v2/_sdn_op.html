@@ -63,6 +63,12 @@
   <input type="hidden" name="hash" value="{{ d.hash }}">
   {%- if d.kind == 'response' %}<input type="hidden" name="rid" value="{{ d.rid }}"><input type="hidden" name="action" value="{{ d.action }}">{% endif %}
   {%- if d.kind == 'policy' %}<input type="hidden" name="policy" value="{{ d.policy }}">{% endif %}
+  {%- if d.never_target %}
+  {#- C2010: a host this network declares never targeted. A person may still answer it, with
+      their reason, kept with the response; AUTO never does (modules/sdn/declared.py). -#}
+  <div class="notice notice-warn sdn-op-never" role="status">{{ icon('warn', 16) }}<p><strong>Never targeted:</strong> {{ d.never_target | people }}. Sending is refused without your reason.</p></div>
+  <label class="small">Why answer it anyway <input type="text" name="override" maxlength="300" autocomplete="off" required></label>
+  {%- endif %}
   {%- if d.needs_typed %}
   <label class="small">Type <span class="mono">{{ d.needs_typed }}</span> to confirm <input type="text" name="typed" autocomplete="off" required></label>
   {%- endif %}

@@ -193,7 +193,7 @@
 {%- if not h.stopped.stopped %}
 {%- call modal('heal-stop', 'Stop self-healing everywhere?', reopen=(stopping and refused)) %}
   {%- if stopping and refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not stopped:</strong> {{ refused }}.</p></div>{% endif %}
-  <p class="small">Every network stops at once, whatever its mode: nothing new starts, and a heal already applying finishes its own verify and rollback. One press, no confirm, recorded with who, when and why. Resuming is previewed and confirmed by a person with a reason.</p>
+  <p class="small">Every network stops at once, whatever its mode: nothing new starts, and a heal already applying finishes its own verify and rollback. SDN AUTO stops with it: each SDN response waits for a person. One press, no confirm, recorded with who, when and why. Resuming is previewed and confirmed by a person with a reason.</p>
   <form class="heal-form" method="post" action="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-post="{{ url_for('heal_v2.stop_everywhere', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML">
     <label class="heal-field">Why (asked, never required)<input type="text" name="why" autocomplete="off" data-modal-focus></label>
     <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-danger" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Stop self-healing everywhere</span><span class="op-busy">Stopping…</span></button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span>

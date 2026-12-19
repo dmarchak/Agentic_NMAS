@@ -1,0 +1,62 @@
+{%- from "v2/_macros.html" import icon, stamp, how -%}
+{%- from "v2/_doc.html" import doc_section -%}
+{%- from "v2/_run_stepper.html" import run_stepper -%}
+{#- C2523: the preview of a return to the release that ran before this one, in the place of the
+    button that asked for it (templates/v2/update.html), from modules/update_return.plan. The
+    Update card's own pattern: what it does, the host steps to look at, the one confirm, then
+    the checks and the commits in sections that open. The confirm's answer is this card again,
+    following the updater's record and /health through the same component (nmas_update.js), or
+    the refusal with its reason. -#}
+{%- set f = r.facts -%}
+{%- set failing = r.gates | rejectattr('state', 'equalto', 'pass') | list -%}
+{%- set refusal = refusal | default('') -%}
+{%- set following = following | default('') -%}
+<section class="card" id="update-return">
+  <div class="card-head"><h2>Return{% if f.target %} from <span class="mono">{{ f.running[:10] }}</span> to <span class="mono">{{ f.target[:10] }}</span>{% else %} to the release before{% endif %}</h2></div>
+  {%- if f.target %}
+  <p>Mercury restarts on <span class="mono">{{ f.target[:10] }}</span>{% if f.until %}, which ran here until {{ stamp(f.until) }}{% endif %}, without the {{ f.behind }} commit{{ '' if f.behind == 1 else 's' }} since. Settings, records and saved configurations written since are kept. No network device is touched. Update then offers the newer release again, so fix it before anyone presses Update.</p>
+  {%- endif %}
+  {%- if f.updater_changes %}
+  <div class="notice notice-warn" id="update-return-updater">{{ icon('warn') }}<p>The releases being left changed the updater's own files ({{ f.updater_changes | join(', ') }}). The installed copy stays the newer one, so Update is held until the copy matching the release that runs is installed (docs/UPDATE.md, "Re-install").</p></div>
+  {%- endif %}
+  {%- if f.host_steps %}
+  <h3 class="sub-head">Host steps that stay done</h3>
+  <p class="muted">The releases being left asked for these on the host, and nothing undoes them. Tick each once you know <span class="mono">{{ f.target[:10] }}</span> runs with it in place.</p>
+  <ul class="plain-list" id="update-return-steps">
+    {%- for s in f.host_steps %}
+    <li data-key="rs-{{ s.sha }}-{{ loop.index0 }}"><label><input type="checkbox" name="host_step" value="{{ s.sha }}"> Fits: {{ s.step }} <span class="muted mono">({{ s.sha[:10] }})</span></label></li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+  <div class="confirm" x-data="update" data-target="{{ f.target }}"
+       data-status-url="{{ url_for('update.status') }}"
+       data-health-url="{{ url_for('health.health') }}" data-timeout="{{ updater_timeout_s }}"
+       data-waiting="no"{% if following %} data-follow-id="{{ following }}"{% endif %}
+       data-refusal="{{ refusal | times_text }}"{% if refusal %} data-update-hold="result"{% elif following %} data-update-hold="yes"{% endif %}>
+    <p>{{ confirm.statement }}</p>
+    {%- if failing %}
+    <p class="muted" id="update-return-why-not" title="{{ r.why_not }}">Not now: {{ failing | length }} of {{ r.gates | length }} checks don't pass ({{ failing | map(attribute='name') | series }}). Checks, below, says why.</p>
+    {%- endif %}
+    <span class="op-act" x-show="showButton"{% if following %} x-cloak{% endif %}><button type="button" class="btn btn-primary" id="update-return-confirm" data-op="update"
+            hx-post="{{ url_for('update.return_to') }}" hx-target="#update-return" hx-swap="outerHTML"
+            hx-include="#update-return-steps" hx-vals='{{ {"hash": r.hash} | tojson }}'
+            hx-disabled-elt="this"{% if confirm.may and not r.selectable %} disabled{% endif %}{{ gate('confirm') }}><span class="op-idle">Return to {{ f.target[:10] or '?' }}</span><span class="op-busy">Sending the request…</span></button>{{ how('update', 'return') }}</span>
+    <div class="notice notice-danger" x-show="refused" x-cloak role="alert"><p x-text="refusal">{{ refusal }}</p></div>
+    <div data-update-steps x-show="running" x-cloak>{{ run_stepper(return_run) }}</div>
+    <p class="wait" x-show="running" x-text="words" role="status" aria-live="polite"></p>
+  </div>
+  {% call doc_section('update-return-checks', 'Checks', (r.gates | length - failing | length) ~ ' of ' ~ (r.gates | length) ~ ' pass', ('ready' if not failing else (failing | length) ~ ' to look at'), ('ok' if not failing else 'warn')) %}
+  <ul class="gate-list" id="update-return-gates">
+    {%- for g in r.gates %}<li class="gate-{{ g.state }}">{{ icon('check' if g.state == 'pass' else 'warn', 14) }} <strong>{{ g.name }}</strong><span class="muted"> · {{ g.detail | times }}</span></li>{% endfor %}
+  </ul>
+  <p class="muted small">The updater asks for CI's verdict on {{ f.target[:10] or 'the release' }} again before it moves anything, and refuses one that is not a pass.</p>
+  {% endcall %}
+  {%- if f.commits %}
+  {% call doc_section('update-return-commits', 'The commits it leaves', (f.behind) ~ ' commit' ~ ('' if f.behind == 1 else 's') ~ ', newest first') %}
+  <ul class="commit-list">
+    {%- for c in f.commits %}<li><span class="mono">{{ c.sha[:10] }}</span> {{ c.subject }} <span class="muted">· {{ c.author | people }}, {{ stamp(c.at) }}</span></li>{% endfor %}
+  </ul>
+  {%- if f.commits_cut %}<p class="muted">Showing the newest {{ f.commits | length }} of {{ f.behind }}.</p>{% endif %}
+  {% endcall %}
+  {%- endif %}
+</section>

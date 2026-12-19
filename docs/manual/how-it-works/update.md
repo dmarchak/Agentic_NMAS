@@ -188,9 +188,7 @@ and the Update page draws each step as the updater records it:
    warming. It is NOT rolled back: the version came up, so the decision is yours. Needs
    attention raises a critical row, "The deployed release <commit> is not ready: <step>
    failed: <error>" (or "still warming after 100 s"), whose action is the rollback to the
-   release it replaced. Mercury has no one-click rollback yet: the row names the developer's
-   `scripts/nmas-rollback <commit> --push`, after which this page offers the rollback as an
-   update. The row clears once `/health` says ready, or once another release runs.
+   release it replaced, [on this page](#return). The row clears once `/health` says ready, or once another release runs.
    A version whose `/health` has no `ready` (from before the warm-up) is said and not waited
    for. While it warms, the stepper shows this step with `/health`'s own reason, never
    Updated. A terminal `nmas-deploy` waits the same way, with the same bound, and ends with
@@ -233,6 +231,37 @@ requested:
 
 It never installs a newer release in place of the one you chose. **Stop waiting** ends it,
 naming you.
+
+## Return to the release before {#return}
+
+When a release runs and turns out to be wrong, the Update page can put back the one that ran
+before it. **Return to <commit>…**, under the update's own card, opens the preview. The card is
+there only while the deploy record names that release. One release back is as far as it goes:
+stored data is only ever guaranteed readable by the release before.
+
+The preview says which commits the app leaves, and asks one thing of you: each host step those
+commits needed stays done on the host, so tick each once you know the earlier release runs with
+it in place. **Return to <commit>** confirms it, as a verified person.
+
+It then runs as an update does, with the same steps and refusals, and these differences:
+
+- Read: the deploy record (the updater's history and `nmas-deploy`'s audit) for the release
+  before, and the checkout's own history for what lies between. Sent: nothing to any device.
+  Recorded: the request, saying it is a return, and the outcome, drawn as "A return to the
+  release that ran before".
+- The updater accepts only a commit behind the running one that this host has itself run, and
+  asks for CI's verdict on it again. CI not passing it refuses the return.
+- The checkout is moved back with `git reset --hard`, as the service user, where an update moves
+  it forward.
+- If the earlier release does not come up or fails its page check, the release you were leaving
+  is put back.
+
+Settings, records and saved configurations written since are kept. A return is refused when the
+stored settings changed shape between the two releases.
+
+**Afterwards Update offers the newer release again**, because it is still the newest one CI
+passed. Publish the fix first, and update to that. Once the app has returned there is no card to
+return further.
 
 ## Declining a host step {#declining-a-host-step}
 

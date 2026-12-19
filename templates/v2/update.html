@@ -1,5 +1,5 @@
 {%- extends "v2/base.html" -%}
-{%- from "v2/_macros.html" import info -%}
+{%- from "v2/_macros.html" import info, how, stamp -%}
 {% block title %}Update · {{ brand.short }}{% endblock %}
 {% block main %}
 <div class="page-head">
@@ -9,4 +9,13 @@
   </div>
 </div>
 {% include "v2/_update.html" %}
+{#- C2523: the way back, outside the panel above so a redraw of it leaves an open preview
+    alone. Drawn only when the deploy record names the release that ran before this one. -#}
+{%- if back %}
+<section class="card" id="update-return">
+  <div class="card-head"><h2>Return to the release before</h2></div>
+  <p class="muted"><span class="mono">{{ back.sha[:10] }}</span> ran here before <span class="mono">{{ back.running[:10] }}</span>{% if back.at %}, until {{ stamp(back.at) }}{% endif %}.</p>
+  <span class="op-act"><button type="button" class="btn" data-op="update" hx-get="{{ url_for('update.return_preview') }}" hx-target="#update-return" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Return to {{ back.sha[:10] }}…</span><span class="op-busy">Reading…</span></button>{{ how('update', 'return') }}</span>
+</section>
+{%- endif %}
 {% endblock %}

@@ -159,6 +159,8 @@ class TestARowThatClearsByTime:
                          ("ai_spend", "workspace_limit"),
                          # 24 hours after the restart that stopped an SDN loop (C2000).
                          ("sdn_loop", "restart_stopped"),
+                         # 24 hours after SDN AUTO turned itself off (C2011).
+                         ("sdn_loop", "auto_tripped"),
                          # A lost response's hard timeout, when it would have expired (C2018).
                          ("sdn_mitigation", "lost"),
                          # A day after the last AI call that withheld a line (C2272).

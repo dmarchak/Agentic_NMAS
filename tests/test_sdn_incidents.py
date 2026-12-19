@@ -37,6 +37,7 @@ from modules.sdn import detect, incidents
 from modules.sdn import loop as LP
 from modules.sdn import modes as MD
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
+from tests.test_sdn_modes_loop import mark_lab
 from tests.test_sdn_topology import READ_EPOCH, _cached, _stored_controller
 
 NET = "Default"
@@ -204,8 +205,7 @@ def test_a_flood_groups_within_its_own_shorter_window(calls, topology):
 
 
 def test_auto_applies_once_per_incident_at_its_ingress(calls, topology, monkeypatch):
-    MD.set_stage(NET, "lab", actor="admin@example.com", actor_verified="access",
-                 reason="the course lab's network")
+    mark_lab(NET)
     MD.turn_on(NET, actor="admin@example.com", actor_verified="access", reason="lab 8 run",
                until=T0 + 600, allowed_risk="low", now=T0 - 1)
     seen = []

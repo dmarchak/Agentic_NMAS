@@ -168,6 +168,7 @@ NOT_DIRECT = {
                         "plan_engine._description_preview), its devices named in its JSON",
     "dhcp_v2.subnet_confirm": "changes Kea, not a device",
     "update.apply": "updates the app, not a device",
+    "update.return_to": "returns the app to its release before, not a device",
     "update.step_done": "records a host step, not a device",
     "update.step_decline": "records a host step declined, not a device",
     "netbox_v2.confirm": "writes NetBox's records, not a device",

@@ -303,11 +303,12 @@ def test_a_rate_limit_whose_meter_the_reader_reads_installed_holds(lab):  # noqa
 
 # ── once per attack in AUTO ───────────────────────────────────────────────────────────────────
 
-def test_auto_applies_once_across_two_passes_and_again_once_the_hold_ends(
+def test_auto_applies_once_and_leaves_the_same_source_to_a_person_once_the_hold_ends(
         lab, monkeypatch):  # noqa: F811 - the fixture
     """Pass 1: the scan fires, is classified and dropped. Pass 2: it fires again (its window
     still held the ports): held, no call, no write. Pass 3, past the drop's hard timeout, the
-    scan still detected: the hold is released, said, and the scan answered as new."""
+    scan still detected: the hold is released, said, and the scan classified as new; AUTO's answer
+    did not hold, so AUTO turns itself off and the scan is a person's (C2011)."""
     mark_lab(NET)
     MD.turn_on(NET, actor="admin@example.com", actor_verified="access", reason="lab 8 run",
                until=T + 3600, allowed_risk="low", now=T)
@@ -324,7 +325,8 @@ def test_auto_applies_once_across_two_passes_and_again_once_the_hold_ends(
     lab.table[1] = [f for f in lab.table[1] if f["cookie"] not in dropped]
     third = a_pass(T + 601, d, fired=False)
     assert third["released"] == [d["key"]] and asked == [d["key"], d["key"]]
-    assert [a["outcome"] for a in third["applied"]] == ["verified"], third["lines"]
+    assert third["applied"] == [] and len(third["proposed"]) == 1, third["lines"]
+    assert MD.current(NET, T + 602)["tripped"]["why"].startswith("192.0.2.1 fired again after")
     assert respond_lines(third)[0].startswith(
         "SDN scan from 192.0.2.1 on 0000000000000001 is still detected, and response "
         f"{first['applied'][0]['id']} no longer holds it off (its hard timeout ended at "

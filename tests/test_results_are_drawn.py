@@ -138,6 +138,10 @@ PAGE_RECORD = {
     # outcome and reason) on the Update page, whose panel route re-reads it.
     "update.apply": ("templates/v2/_update.html", ('id="update-last"', "o.outcome", "o.reason"),
                      "v2.update_panel"),
+    # The return to the release before (C2523): the updater's record of it is the same one,
+    # drawn as "The last update" once the app is back.
+    "update.return_to": ("templates/v2/_update.html",
+                         ('id="update-last"', "o['return']", "o.reason"), "v2.update_panel"),
     # "It is done" for an AFTER host step: the record drawn back as who said
     # each step done and when, on the Update page.
     "update.step_done": ("templates/v2/_update.html", ('id="update-said-done"', "d.by", "d.at"),

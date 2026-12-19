@@ -44,6 +44,7 @@ from modules.sdn import flow_intent as F
 from modules.sdn import loop as LP
 from tests.conftest import TEST_PERSON
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
+from tests.test_sdn_modes_loop import mark_lab
 from tests.test_sdn_ops_v2 import form_fields, lab  # noqa: F401 - the fixture
 from tests.test_sdn_source_from_topology import H2, stored, walk_flood
 
@@ -308,8 +309,7 @@ def test_auto_never_acts_on_a_high_packet_rate(lab, no_ai):  # noqa: F811
 
     from modules.sdn import modes as MD
 
-    MD.set_stage(NET, "lab", actor="admin@example.com", actor_verified="access",
-                 reason="the course lab's network")
+    mark_lab(NET)
     now = time.time()
     MD.turn_on(NET, actor="admin@example.com", actor_verified="access", reason="lab 9 run",
                until=now + 600, allowed_risk="medium", now=now)

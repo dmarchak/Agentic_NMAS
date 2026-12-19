@@ -578,7 +578,7 @@ and others have left since too.
   own account (`nmas`, never the supplied name) through the SUPPLIED credential, with rotation's
   staging, held session, fresh-login verify and record; an existing account by that name is
   refused as somebody's; a failed verify removes only what was added; the supplied account is
-  never changed. `nmas-rotation-recover` does not cover it (no inventory row yet).
+  never changed. `nmas-rotation-recover` does not cover it (an adoption has no inventory row yet, and only a pending onboarding's own login stands in for one).
   **The SUPPLIED credential is never written** (the operator, 2026-09-29): it is somebody else's
   login, useless to the tool once its own account is proven, and its owner still holds it if
   adoption fails. In memory for the call only (`redact.transient_secret()` for log lines, a scrub

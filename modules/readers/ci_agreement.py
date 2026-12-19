@@ -162,9 +162,9 @@ def notice(r: dict, deployed: dict, now: float = None) -> dict:
         "detected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                      time.gmtime(time.time() if now is None else now)),
         "todo": ("Stop new work. Rerun GitHub's run once (a green rerun clears it); if it "
-                 "stays red, fix it forward or roll back: "
-                 + (f"scripts/nmas-rollback {back[:10]} --push, then Update" if back else
-                    "scripts/nmas-rollback to the release before it, then Update")),
+                 "stays red, fix it forward, or return to "
+                 + (f"{back[:10]}" if back else "the release before it")
+                 + " on Mercury's Update page"),
         "link": "/v2/history?kind=updates"}
 
 
