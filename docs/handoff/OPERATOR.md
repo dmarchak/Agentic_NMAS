@@ -8,6 +8,19 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3097-auto-sentence
+
+- **Asked (2026-12-19 ~02:10 UTC, 19:10 Denver on the 18th):** HEAL_TO_INTENT section 12's
+  rule says a plan is "approved once by a person by hash"; SDN AUTO applies a catalogue
+  response with no person approving that run. Your 2026-11-11 wording (LAB9-RESUME.md, C3097)
+  covered AUTO by a standing approval, but was written against the one-operation sentence your
+  2026-11-14 plan wording later replaced; applying it as written would undo the plan wording.
+  The check is built (tests/test_ai_fix_rule.py, SDN AUTO: one apply, bound to its preview,
+  catalogue only). **Options:** (a) your words for a merged sentence, e.g. the 11-14 rule with
+  "approved once by a person by hash, or covered by a standing approval: an AUTO window a person
+  turns on with a reason and an expiry of at most 24 hours, on networks marked lab, covering
+  catalog operations only"; (b) other wording. **Recommendation:** (a).
+
 ### ci-log-token
 
 - **Asked (2026-12-16 06:35 UTC, 23:35 Denver on the 15th):** the CI-log token that

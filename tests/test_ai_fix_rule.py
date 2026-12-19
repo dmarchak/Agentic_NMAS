@@ -34,6 +34,11 @@ person's approval; any other shape is refused and recorded.
   exactly (the plan wording of 2026-11-14, its saved-fix clause in the same bullet and in no
   other), its Mechanised bullet
   names this file, and the charter's fix-it path holds the rule too.
+- **F, SDN AUTO is a catalogue operation validated in code (C3097):** parsed, the SDN loop's
+  `respond` is the one AUTO confirm of `closed_loop.respond_to_threat` in app.py, modules/ and
+  routes/, bound to its own preview's ask and plan hash for the same action and verified as
+  the system, with planted calls found; driven, an AUTO confirm naming an action outside the
+  catalogue is refused with nothing sent.
 
 **What C assumes, and does not see.** Its population is `modules/ai/`: a caller of the
 gateway outside it is not scanned (the SDN responder's classification and policy drafting live
@@ -1205,6 +1210,163 @@ class TestNeverARetryOnItsOwn:
         assert len(d.records()) == 4
         d.run(run)
         assert len(d.sent()) == 2 * len(program) and len(d.records()) == 5
+
+
+# ── F: SDN AUTO's one apply is a catalogue operation validated in code (C3097) ─────────────────
+
+#: Where a response may be confirmed: the product's modules, routes and app.
+RESPONSE_CALLERS = ("app.py", "modules", "routes")
+
+
+def _named(node, name: str) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    return (
+        (isinstance(func, ast.Attribute) and func.attr == name)
+        or (isinstance(func, ast.Name) and func.id == name))
+
+
+def _keyword(call, name):
+    return next((k.value for k in call.keywords if k.arg == name), None)
+
+
+def response_calls(sources: dict) -> list:
+    """Every call of `closed_loop.respond_to_threat` in *sources* ({path: text}), as
+    ``(path, function, call, mode)``: *mode* the keyword's constant, ``"hitl"`` when it is
+    not given (the function's default), and ``"?"`` when it is not a constant, which only a
+    reader can tell from AUTO."""
+    out = []
+    for path, text in sorted(sources.items()):
+        tree = ast.parse(text)
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if not _named(node, "respond_to_threat"):
+                    continue
+                m = _keyword(node, "mode")
+                mode = ("hitl" if m is None else m.value if isinstance(m, ast.Constant)
+                        else "?")
+                if any(k.arg is None for k in node.keywords):
+                    mode = "?"
+                out.append((path, fn, node, mode))
+    # A nested function's call is walked under its parent first (`ast.walk` is breadth
+    # first), then under its own definition, which is the one kept.
+    inner = {}
+    for row in out:
+        inner[id(row[2])] = row
+    return sorted(inner.values(), key=lambda r: (r[0], r[2].lineno))
+
+
+def auto_refusals(fn, call) -> list:
+    """Why an AUTO confirm *call* in *fn* is not bound to its own preview, or ``[]``: the
+    same function previews first (a call with no ``confirm``), assigns it a name, and the
+    AUTO call carries that preview's ``ask`` and its plan's ``hash``, for the same action,
+    as Mercury (AUTO), verified ``system``."""
+    why = []
+    previews = {}
+    for node in ast.walk(fn):
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and _named(node.value,
+                                                                     "respond_to_threat")
+                and _keyword(node.value, "confirm") is None and node.lineno < call.lineno):
+            previews[node.targets[0].id] = node.value
+    if not previews:
+        return ["no preview before it in its function"]
+    conf = _keyword(call, "confirm")
+    if not isinstance(conf, ast.Dict):
+        return ["its confirm is not a dict of the preview's ask and hash"]
+    got = {k.value: ast.unparse(v) for k, v in zip(conf.keys, conf.values)
+           if isinstance(k, ast.Constant)}
+    bound = [name for name in previews
+             if got.get("ask") == f"{name}['ask']"
+             and got.get("hash") == f"{name}['plan']['hash']"]
+    if not bound:
+        why.append(f"its confirm {got} is not a preview's ask and plan hash")
+    else:
+        prev = previews[bound[0]]
+        if not prev.args[2:3] or not call.args[2:3] or \
+                ast.unparse(prev.args[2]) != ast.unparse(call.args[2]):
+            why.append("its action is not its preview's")
+    verified = _keyword(call, "actor_verified")
+    if not (isinstance(verified, ast.Constant) and verified.value == "system"):
+        why.append("it is not verified as the system")
+    return why
+
+
+@pytest.fixture
+def sdn_lab(networks):  # noqa: F811 - the fixture, used
+    from tests.test_sdn_detect import save
+    save()
+    return networks
+
+
+class TestSdnAutoIsACatalogueOperation:
+    """The SDN responder's AUTO mode is the one path where an AI answer runs with no person
+    approving that run (C3097): held here that its one apply is the catalogue operation its
+    own preview built, bound to that preview's hash, and that the confirm refuses any action
+    outside the catalogue with nothing sent. What it assumes: a call through ``**kwargs`` or a
+    non-constant mode is counted as a possible AUTO (``"?"``) and fails the count."""
+
+    def _sources(self):
+        return {os.path.relpath(p, ROOT): _source(os.path.relpath(p, ROOT))
+                for p in tracked(*RESPONSE_CALLERS, suffix=".py")}
+
+    def test_the_loop_is_the_one_auto_confirm_and_it_is_bound_to_its_own_preview(self):
+        calls_ = response_calls(self._sources())
+        # The floor: the loop's preview and confirm, the route's preview and confirm.
+        assert len(calls_) >= 4, [(p, c.lineno) for p, _f, c, _m in calls_]
+        auto = [(p, f, c) for p, f, c, m in calls_ if m != "hitl"]
+        assert [(p, f.name) for p, f, _c in auto] == [("modules/sdn/loop.py", "respond")], auto
+        (_p, fn, call), = auto
+        assert auto_refusals(fn, call) == []
+
+    def test_a_planted_auto_or_an_unbound_one_is_found(self):
+        sources = self._sources()
+        loop = sources["modules/sdn/loop.py"]
+        planted = dict(sources, **{"routes/planted.py": (
+            "def go(n, d, a):\n"
+            "    return closed_loop.respond_to_threat(n, d, a, confirm={}, mode='auto')\n")})
+        assert ("routes/planted.py", "go") in [
+            (p, f.name) for p, f, _c, m in response_calls(planted) if m != "hitl"]
+        hidden = dict(sources, **{"routes/planted.py": (
+            "def go(n, d, a, how):\n    return respond_to_threat(n, d, a, **how)\n")})
+        assert [m for p, _f, _c, m in response_calls(hidden) if p == "routes/planted.py"] \
+            == ["?"]
+        for old, new, words in (
+                ('"hash": preview["plan"]["hash"]', '"hash": "x"', "plan hash"),
+                ('confirm={"ask": preview["ask"]', 'confirm={"ask": d', "plan hash"),
+                ('network, d, action, confirm=', 'network, d, "drop_source", confirm=',
+                 "its action is not its preview's"),
+                ('actor_verified="system", mode="auto"', 'actor_verified="none", mode="auto"',
+                 "not verified as the system")):
+            assert old in loop, old
+            auto = [(f, c) for p, f, c, m in response_calls(
+                {"modules/sdn/loop.py": loop.replace(old, new)}) if m != "hitl"]
+            (fn, call), = auto
+            assert any(words in w for w in auto_refusals(fn, call)), (old, auto_refusals(fn, call))
+
+    @pytest.mark.usefixtures("sdn_lab")
+    def test_an_auto_confirm_outside_the_catalogue_sends_nothing(self):
+        from modules.sdn import closed_loop as CL
+        from tests.test_sdn_detect import scan_flows
+        from tests.test_sdn_respond import scan_detection, switch_with
+
+        flows = scan_flows(25)
+        d = scan_detection(flows)
+        fake = switch_with(flows)
+        preview = CL.respond_to_threat("Default", d, driver=fake.driver)
+        assert preview["ok"], preview["error"]
+        assert preview["action"] in CL.CATALOGUE
+        ask = dict(preview["ask"], action="shutdown_port")
+        got = CL.respond_to_threat(
+            "Default", d, confirm={"ask": ask, "hash": preview["plan"]["hash"]},
+            actor="Mercury (AUTO)", actor_verified="system", mode="auto",
+            driver=fake.driver, sleep=lambda s: None)
+        assert got["outcome"] == "refused", got
+        assert "'shutdown_port' is not in the response catalogue" in got["error"], got["error"]
+        assert fake.writes == []
 
 
 @pytest.fixture
