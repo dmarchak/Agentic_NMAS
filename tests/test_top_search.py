@@ -7,6 +7,9 @@ in the network's inventory):
   each group capped; nothing typed answers nothing;
 - the answers fragment: the three groups as links, the first marked, `data-q` the text they
   answer; an unreadable inventory said, never drawn as no device; nothing found said;
+- the endpoints (C1783): a host by its name, an IPv4 or IPv6 address or its MAC, whole or in
+  part, with the port it is on, when it was last seen there and whether that is stale; a store
+  never read or unreadable said, never drawn as no host;
 - typed in a real browser: the answers open, ↓ moves the mark, Enter opens the marked answer;
   with nothing found Enter opens a device by the name typed, as the box always did.
 """
@@ -99,6 +102,130 @@ class TestTheAnswers:
         assert re.search(r'id="search-results" data-q="" hidden', none), none
 
 
+# ------------------------------------------------------------------- C1783: the endpoints group
+
+#: Four hosts as the endpoint reader holds them: one named and dual-stack on r3's port, one with
+#: no name, one on a switch only its controller knows, one never located.
+NOW = 1_700_000_000.0                      # 2023-11-14T22:13:20Z
+HOSTS = [
+    {"mac": "aa:c1:ab:99:f6:e2", "hostname": "h1", "addresses": ["192.0.2.101",
+                                                                 "2001:db8:10::101"],
+     "device": "r3", "interface": "GigabitEthernet2", "vlan": "10",
+     "last_seen": "2023-11-14T19:13:20Z"},
+    {"mac": "00:11:22:33:44:55", "hostname": "", "addresses": ["192.0.2.110"],
+     "device": "r3", "interface": "GigabitEthernet3", "vlan": "",
+     "last_seen": "2023-11-10T22:13:20Z"},
+    {"mac": "00:00:00:00:00:01", "hostname": "h7", "addresses": ["198.51.100.7"],
+     "device": "of:0000000000000001", "interface": "port 2", "vlan": "",
+     "last_seen": "2023-11-14T22:13:00Z"},
+    {"mac": "00:11:22:33:44:77", "hostname": "printer", "addresses": ["203.0.113.9"],
+     "device": "", "interface": "", "vlan": "", "last_seen": ""}]
+HELD = {"state": "read", "why": "", "endpoints": HOSTS}
+
+
+def _ends(typed, held=HELD, devices=FLEET):
+    return S.find("Lab", typed, devices, endpoints=held, now=NOW)
+
+
+class TestTheEndpointsFound:
+    """"Which port is h1 on?" from the box (the operator's ruling of 2026-10-26): a hostname, an
+    address of either family, or a MAC in any common format."""
+
+    @pytest.mark.parametrize("typed", [
+        "h1", "H1", "192.0.2.101", "2001:db8:10::101", "2001:DB8:10:0::101",
+        "aa:c1:ab:99:f6:e2", "AA-C1-AB-99-F6-E2", "aac1.ab99.f6e2", "aac1ab99f6e2",
+        "aa:c1:ab", "ab99.f6", "2001:db8:10:"])
+    def test_by_its_name_either_address_or_its_mac_whole_or_in_part(self, typed):
+        got = _ends(typed)["endpoints"]
+        assert [e["words"] for e in got] == ["h1 · 192.0.2.101"], got
+        assert got[0]["where"] == "r3 GigabitEthernet2 · VLAN 10 · last seen 3 h ago"
+        assert (got[0]["endpoint"], got[0]["args"]) == (
+            "device_v2.device", {"name": "r3", "tab": "intent",
+                                 "_anchor": "ifa-at-GigabitEthernet2"})
+
+    def test_a_whole_address_comes_before_one_it_starts(self):
+        """192.0.2.10 is also the start of .101: the host that has it is first."""
+        host = dict(HOSTS[0], mac="02:00:00:00:00:0a", hostname="zeta", addresses=["192.0.2.10"])
+        got = _ends("192.0.2.10", dict(HELD, endpoints=HOSTS + [host]))["endpoints"]
+        assert [e["words"] for e in got] == ["zeta · 192.0.2.10", "h1 · 192.0.2.101"], got
+
+    def test_a_number_or_a_word_is_no_address(self):
+        """Control: "10" and "101" are in addresses and MACs, and answer with none."""
+        for typed in ("10", "101", "1122", "cisco"):
+            assert _ends(typed)["endpoints"] == [], typed
+
+    def test_a_stale_place_an_unmanaged_switch_and_no_place_are_said(self):
+        """Never drawn as where it is now: the age, "stale", the controller's switch (which
+        opens the map, no page of a device Mercury lacks) and "not located"."""
+        old, = _ends("192.0.2.110")["endpoints"]
+        assert old["where"] == "r3 GigabitEthernet3 · last seen 4 days ago, stale"
+        sdn, = _ends("h7")["endpoints"]
+        assert (sdn["where"], sdn["endpoint"]) == ("of:…0001 port 2 · last seen just now",
+                                                   "topology_v2.page")
+        lost, = _ends("printer")["endpoints"]
+        assert (lost["where"], lost["endpoint"]) == ("not located on a port",
+                                                     "topology_v2.page")
+
+    def test_the_group_is_capped(self):
+        many = [dict(HOSTS[0], mac=f"02:00:00:00:00:{i:02x}", hostname=f"h{i}")
+                for i in range(40)]
+        assert len(_ends("h", dict(HELD, endpoints=many))["endpoints"]) == S.LIMITS["endpoints"]
+
+    @pytest.mark.parametrize("typed", ["192.0.2.101", "2001:db8:10::101", "aac1.ab99.f6e2"])
+    def test_endpoints_never_read_are_said_where_only_one_could_answer(self, typed):
+        held = {"state": "absent", "why": "the endpoint reader has not read this network",
+                "endpoints": []}
+        assert _ends(typed, held)["no_endpoints"] == held["why"]
+        assert _ends("r3", held)["no_endpoints"] == "", "a device's name is no address"
+        assert _ends(typed)["no_endpoints"] == ""
+
+
+@pytest.fixture
+def held_hosts():
+    """The endpoint reader's stored value for Lab written by the call, removed after."""
+    from tests.test_device_v2 import _store, _unstore
+    yield lambda hosts: _store("endpoints", {"lists": {"lab": {
+        "endpoints": hosts, "devices": {}, "read_at": "2023-11-14T22:13:20Z"}}})
+    _unstore("endpoints")
+
+
+class TestTheEndpointsDrawn:
+    def test_an_address_answers_with_the_port_it_is_on_linked(self, lab,  # noqa: F811
+                                                              held_hosts, monkeypatch):
+        from modules import endpoints
+        held_hosts(HOSTS)
+        asked, real = [], endpoints.stored
+        monkeypatch.setattr(endpoints, "stored", lambda n: asked.append(n) or real(n))
+        _r, html = _drop(lab, "192.0.2.101")
+        assert asked == ["Lab"], "the store of the network the page shows, once"
+        link = re.search(r'<a class="search-res on"[^>]* href="([^"]+)"><span class="[^"]*">'
+                         r'([^<]+)</span><span class="search-where">([^<]+)<', html)
+        assert link, html
+        assert link.group(2) == "h1 · 192.0.2.101"
+        assert link.group(3).startswith("r3 GigabitEthernet2 · VLAN 10 · last seen ")
+        href, _hash, anchor = link.group(1).partition("#")
+        assert "/v2/device/r3" in href and "tab=intent" in href
+        assert anchor == "ifa-at-GigabitEthernet2"
+        assert lab["client"].get(href).status_code == 200
+        assert '<div class="search-grp" role="presentation">Endpoints</div>' in html
+
+    def test_endpoints_never_read_or_unreadable_are_said(self, lab, monkeypatch):  # noqa: F811
+        _r, html = _drop(lab, "2001:db8:10::101")
+        assert "Lab's endpoints are not held (" in html and "so none is offered" in html
+        _r, name = _drop(lab, "r3")
+        assert "endpoints are not held" not in name
+
+        asked = []
+
+        def broken(network):
+            asked.append(network)
+            raise OSError("the stored value is unreadable")
+        monkeypatch.setattr("modules.endpoints.stored", broken)
+        _r, html = _drop(lab, "192.0.2.101")
+        assert asked == ["Lab"], asked
+        assert "Lab's endpoints are not held (the stored value is unreadable)" in html
+
+
 # ------------------------------------------------ typed in a real browser, where Firefox runs
 
 SETTLED = "document.readyState === 'complete' && !!window.NMAS"
@@ -160,3 +287,32 @@ class TestTypedInARealBrowser:
         b.js("document.querySelector('form.jump input[name=name]').dispatchEvent("
              "new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
         assert b.js("return document.getElementById('search-results').hidden") is True
+
+    def test_an_endpoint_s_answer_opens_at_its_port_in_a_folded_card(self, served, held_hosts,
+                                                                     tmp_path):
+        """C1783: Enter on h1 opens r3's Configuration at h1's port, shown though the card folds
+        a device's interfaces past twelve."""
+        import subprocess
+
+        import yaml
+        repo = tmp_path / "lab" / "config_repo"
+        (repo / "host_vars").mkdir(exist_ok=True)
+        (repo / "host_vars" / "r3.yml").write_text(yaml.safe_dump({"hostname": "r3", "interfaces": [
+            {"name": f"GigabitEthernet{n}", "ipv4": f"198.51.100.{n} 255.255.255.255"}
+            for n in range(1, 31)]}), encoding="utf-8")
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*git, "add", "host_vars/r3.yml"], check=True)
+        subprocess.run([*git, "commit", "-qm", "r3's intent"], check=True)
+        held_hosts([dict(HOSTS[0], interface="GigabitEthernet28")])
+        b, srv = served["b"], served["srv"]
+        b.go(srv.url("/v2/"))
+        b.wait_for(f"return {SETTLED}", 15)
+        _type(b, "2001:db8:10::101")
+        b.wait_for("var d = document.getElementById('search-results');"
+                   " return d && d.getAttribute('data-q') === '2001:db8:10::101'"
+                   " && !!d.querySelector('.search-res')", 10)
+        b.js("document.querySelector('form.jump').requestSubmit()")
+        b.wait_for("return location.hash === '#ifa-at-GigabitEthernet28'", 10)
+        b.wait_for("var r = document.getElementById('ifa-at-GigabitEthernet28');"
+                   " if (!r) return false; var q = r.getBoundingClientRect();"
+                   " return q.height > 0 && q.top >= 0 && q.bottom <= window.innerHeight", 10)

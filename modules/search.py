@@ -1,9 +1,13 @@
 """The top bar's one search (C4462; board top-search; the UX proposal: "one search (devices,
 pages and commands, opened with /)"): what a person typed, answered from what is already held,
-in three groups.
+in four groups.
 
 - **Devices**: the network's devices as its inventory holds them (`reads_page.inventory`, no
   I/O), a name starting with the text first, then one containing it.
+- **Endpoints** (C1783, the operator's ruling of 2026-10-26): the hosts the endpoint reader last
+  held for the network (`endpoints.stored`), by hostname, by IPv4 or IPv6 address, or by MAC in
+  any common format, whole or in part; each says its device, interface, VLAN and when it was
+  last seen there (`endpoints.seen`), and opens that interface.
 - **Commands**: Mercury's actions by their words and the words they are known by, each opening
   where it is done, never doing it (Save all configs… opens Save's plan, which still asks for
   its confirmation); and any text starting "show " offered to Run commands, filled in.
@@ -13,10 +17,19 @@ Nothing here asks a device or a service. A group has at most its `LIMITS`; none 
 said, and Enter then opens a device of the name typed, as the device box always did.
 """
 
+import ipaddress
+import re
+
 from modules import nav
 
-#: The most a group draws: (devices, commands, pages).
-LIMITS = {"devices": 6, "commands": 5, "pages": 5}
+#: The most a group draws.
+LIMITS = {"devices": 6, "endpoints": 5, "commands": 5, "pages": 5}
+
+#: Part of an IPv4 address as a person types it: one to four groups of up to three digits, a dot
+#: among them. A MAC's dotted groups have four digits, so the two never read as each other.
+_V4_PART = re.compile(r"^\d{1,3}(?:\.\d{1,3}){0,3}\.?$")
+#: Part of a MAC: hexadecimal digits in any common grouping.
+_MAC_PART = re.compile(r"^[0-9a-f]{1,4}(?:[:.-][0-9a-f]{1,4})*[:.-]?$|^[0-9a-f]{12}$")
 
 #: Mercury's commands: (words, the words it is also known by, endpoint, its arguments, where it
 #: is done). Each opens a page; none acts.
@@ -62,16 +75,85 @@ def _pages():
     return out
 
 
-def find(list_name: str, typed: str, devices: list, unreadable: str = "") -> dict:
+def _mac_part(low: str) -> str:
+    """The hexadecimal digits of *low* when it reads as a MAC or a part of one (four digits or
+    more, with a separator, or all twelve), else ""."""
+    if not _MAC_PART.match(low) or _V4_PART.match(low):
+        return ""
+    digits = re.sub(r"[:.-]", "", low)
+    return digits if 4 <= len(digits) <= 12 and (digits != low or len(low) == 12) else ""
+
+
+def address_like(typed: str) -> bool:
+    """Whether what was typed can only mean an endpoint: an address or a MAC, or part of one."""
+    low = (typed or "").strip().lower()
+    if ("." in low and _V4_PART.match(low)) or _mac_part(low):
+        return True
+    return low.count(":") >= 2 and not re.search(r"[^0-9a-f:.]", low)
+
+
+def _endpoint_rank(e: dict, low: str) -> int:
+    """How well endpoint *e* answers *low*: 0 whole (its hostname, an address, its MAC), 1 its
+    hostname or an address starts with it, 2 its hostname or its MAC contains it, else -1."""
+    host = (e.get("hostname") or "").lower()
+    addresses = [a.lower() for a in e.get("addresses") or []]
+    digits = _mac_part(low)
+    mac = re.sub(r"[^0-9a-f]", "", (e.get("mac") or "").lower())
+    whole = low
+    try:
+        whole = str(ipaddress.ip_address(low))          # 2001:DB8:0::5 is 2001:db8::5
+    except ValueError:
+        pass
+    if low == host or whole in addresses or (digits and digits == mac):
+        return 0
+    if (host and host.startswith(low)) or (("." in low or ":" in low)
+                                           and any(a.startswith(low) for a in addresses)):
+        return 1
+    return 2 if (host and low in host) or (digits and digits in mac) else -1
+
+
+def _endpoint_answer(e: dict, held: set, stale_hours: int, now: float = None) -> dict:
+    """Endpoint *e* as an answer: its hostname (its address, else its MAC, when it has none),
+    where and when it was last seen, opening that interface on its device's Configuration; one
+    on a switch only its controller knows, or never located, opens the map."""
+    from modules import endpoints as E
+    from modules import interface_actions
+    from modules.sdn import topology as SDN
+
+    addresses = e.get("addresses") or []
+    named = [w for w in (e.get("hostname"), *addresses, e.get("mac")) if w]
+    device, iface = e.get("device") or "", e.get("interface") or ""
+    if device in held:
+        opens = ("device_v2.device", {"name": device, "tab": "intent",
+                                      "_anchor": f"ifa-at-{interface_actions.key_of(iface)}"})
+    else:
+        opens = ("topology_v2.page", {})
+    seen = E.seen(e, now=now, stale_hours=stale_hours)
+    if seen["located"]:
+        place = SDN.short(device) if device.startswith(SDN.SWITCH_PREFIX) else device
+        where = " · ".join(w for w in (f"{place} {e.get('port_name') or iface}".strip(),
+                                       f"VLAN {e['vlan']}" if e.get("vlan") else "",
+                                       f"last seen {seen['age']}"
+                                       + (", stale" if seen["stale"] else "")) if w)
+    else:
+        where = "not located on a port"
+    return {"words": " · ".join(named[:2]), "endpoint": opens[0], "args": opens[1],
+            "where": where}
+
+
+def find(list_name: str, typed: str, devices: list, unreadable: str = "",
+         endpoints: dict = None, stale_hours: int = 24, now: float = None) -> dict:
     """The answers for *typed* in *list_name*, *devices* its inventory rows (``name``,
     ``platform``), *unreadable* why they could not be read (drawn: no device found is not the
-    same as none read): ``{"q", "list", "devices", "commands", "pages", "any",
-    "unreadable"}``, each answer ``{"words", "endpoint", "args", "where"}`` (a device's
-    ``where`` its platform)."""
+    same as none read), *endpoints* the endpoint store's value (`endpoints.stored`): ``{"q",
+    "list", "devices", "endpoints", "commands", "pages", "any", "unreadable",
+    "no_endpoints"}``, each answer ``{"words", "endpoint", "args", "where"}`` (a device's
+    ``where`` its platform). ``no_endpoints`` is why no endpoint is held, said when what was
+    typed can only be one's address."""
     q = " ".join((typed or "").split())
     low = q.lower()
-    out = {"q": q, "list": list_name, "devices": [], "commands": [], "pages": [], "any": False,
-           "unreadable": unreadable}
+    out = {"q": q, "list": list_name, "devices": [], "endpoints": [], "commands": [],
+           "pages": [], "any": False, "unreadable": unreadable, "no_endpoints": ""}
     if not low:
         return out
     ranked = sorted(((r, d["name"].lower(), d) for d in devices
@@ -79,6 +161,16 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "") -> dic
     out["devices"] = [{"words": d["name"], "endpoint": "device_v2.device",
                        "args": {"name": d["name"]}, "where": d.get("platform", "")}
                       for _r, _n, d in ranked[:LIMITS["devices"]]]
+    ends = endpoints or {}
+    if ends.get("state") == "read":
+        held = {d["name"] for d in devices}
+        best = sorted(((r, (e.get("hostname") or "~").lower(), e.get("mac", ""), e)
+                       for e in ends.get("endpoints") or []
+                       for r in [_endpoint_rank(e, low)] if r >= 0), key=lambda t: t[:3])
+        out["endpoints"] = [_endpoint_answer(e, held, stale_hours, now)
+                            for *_r, e in best[:LIMITS["endpoints"]]]
+    elif address_like(low):
+        out["no_endpoints"] = ends.get("why") or "the endpoint store was not asked"
     if low.startswith("show "):
         out["commands"].append({"words": f"Run {q} on devices…",
                                 "endpoint": "reads_v2.show_commands", "args": {"command": q},
@@ -96,5 +188,5 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "") -> dic
                     for r in [_rank(label, low)] if r >= 0), key=lambda t: t[0])
     out["pages"] = [{"words": label, "endpoint": e, "args": a, "where": wh}
                     for _r, label, e, a, wh in pages[:LIMITS["pages"]]]
-    out["any"] = bool(out["devices"] or out["commands"] or out["pages"])
+    out["any"] = bool(out["devices"] or out["endpoints"] or out["commands"] or out["pages"])
     return out

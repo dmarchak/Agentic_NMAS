@@ -3594,6 +3594,8 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 .pq-slot.faint { border-style: dashed; font-weight: 500; }
 .pq-slot:hover, .pq-slot:focus-visible { background: var(--accent); color: var(--surface); }
 .lq-row:target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r); }
+/* C1783: the interface the top bar's search opened, among its device's. */
+.ifa-table tr:target { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 640px) { .pq-sentence { flex-direction: column; align-items: stretch; font-size: 15px; } }
 .lq-pick { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }

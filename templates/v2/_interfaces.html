@@ -26,7 +26,7 @@
     <thead><tr><th>Interface</th><th>Description</th><th>Admin</th><th>Mode</th><th>Addresses</th><th><span class="sr-only">Changes</span></th></tr></thead>
     {%- for r in ifa.rows %}
     <tbody data-ifa="{{ r.name }}">
-    <tr>
+    <tr id="ifa-at-{{ r.key }}">
       <td><code>{{ r.name }}</code></td>
       <td>{% if r.description %}{{ r.description }}{% else %}<span class="faint">none</span>{% endif %}</td>
       <td class="ifa-admin"><span class="seg ifa-switch" role="group" data-op="plans" aria-label="{{ r.name }}'s admin state in intent" data-ifa-admin="{{ r.admin }}">

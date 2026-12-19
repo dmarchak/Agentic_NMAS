@@ -228,10 +228,10 @@ drawn: status is shown in the top bar by exception, and the sidebar is navigatio
 
 ## Search {#search}
 
-**Search devices, pages and commands** is the box in the top bar (a button that opens it, at
-phone width). As you type, its answers open under it in three groups: **Devices** of the
-network the page you are on names (a name starting with what you typed first), **Commands**
-(such as **Save all configs…**, **Run commands…** or **Export activity…**, found by their words
+**Search devices, endpoints, pages and commands** is the box in the top bar (a button that opens
+it, at phone width). As you type, its answers open under it in four groups: **Devices** of the
+network the page you are on names (a name starting with what you typed first), **Endpoints**
+(the hosts on its switches' ports, below), **Commands** (such as **Save all configs…**, **Run commands…** or **Export activity…**, found by their words
 and the words they are known by, such as "write memory" or "backup"), and **Pages** (the
 sidebar's). Text starting `show ` is offered to Run commands, filled in. A command opens where
 it is done, never does it: Save all configs… opens Save's plan, which still asks you to confirm.
@@ -239,9 +239,19 @@ it is done, never does it: Save all configs… opens Save's plan, which still as
 opens a device of the name typed. The answers come from what {{product}} already holds; no
 device or service is asked. Pressing `/` anywhere outside a field puts the cursor in it.
 
+To find which port a host is on, type its hostname, its IPv4 or IPv6 address, or its MAC in any
+common format (`aa:c1:ab:99:f6:e2`, `aac1.ab99.f6e2`, `AA-C1-AB-99-F6-E2`), whole or in part. The
+answer says the device, the interface, the VLAN and when the host was last seen there, "edge1
+GigabitEthernet1/0 · VLAN 10 · last seen 3 h ago", and opens that interface on the device's
+Configuration tab. Past the network's `endpoint_stale_after_hours` the place is marked **stale**:
+where the host was, perhaps not where it is. A host on a switch only its SDN controller knows, and
+one seen on no port, open the Map. {{product}} reads the switches' MAC tables on a schedule and
+keeps each host's last place only, so the box does not say where a host was before that. When the
+network's endpoints have not been read, an address or a MAC says so instead of finding nothing.
+
 ## The rest of the top bar {#top-bar}
 
-- **Search**: the box that finds devices, pages and commands ([Search](#search), above).
+- **Search**: the box that finds devices, endpoints, pages and commands ([Search](#search), above).
 - **Status**: one dot, and the word at laptop width, for what {{product}} itself is doing; it
   opens a menu of **Live updates** (whether this page hears changes as they happen:
   Connected, or lost and reconnecting), **Integrations** (how many of the configured

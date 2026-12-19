@@ -807,9 +807,10 @@ def attention_list():
 @bp.route("/search", methods=["GET"])
 def search():
     """The top bar's one search (C4462, board top-search): the answers for what is typed in it
-    (`name`, the field the device box always sent), devices, commands and pages, drawn under
-    the box. Reads only what is held (`modules/search.py`): no device or service is asked."""
-    from modules import reads_page, search as S
+    (`name`, the field the device box always sent), devices, endpoints (C1783), commands and
+    pages, drawn under the box. Reads only what is held (`modules/search.py`): no device or
+    service is asked."""
+    from modules import endpoints, reads_page, search as S
     from modules.nsot import listref
     from routes.list_param import named_list
     name = named_list(request) or listref.active().name
@@ -819,9 +820,15 @@ def search():
     except Exception as exc:                      # noqa: BLE001
         log.warning("search: %s's inventory could not be read: %s", name, exc)
         devices, unreadable = [], str(exc) or type(exc).__name__
+    try:
+        ends = endpoints.stored(name)
+    except Exception as exc:                      # noqa: BLE001 (said when an address is typed)
+        log.warning("search: %s's endpoints could not be read: %s", name, exc)
+        ends = {"state": "unreadable", "why": str(exc) or type(exc).__name__}
     from flask import url_for
-    s = S.find(name, request.args.get("name", ""), devices, unreadable=unreadable)
-    for group in ("devices", "commands", "pages"):
+    s = S.find(name, request.args.get("name", ""), devices, unreadable=unreadable,
+               endpoints=ends, stale_hours=endpoints.stale_after_hours(name))
+    for group in ("devices", "endpoints", "commands", "pages"):
         s[group] = [{"words": r["words"], "where": r["where"],
                      "href": url_for(r["endpoint"], **r["args"])} for r in s[group]]
     return _strict(render_template("v2/_search_results.html", s=s))

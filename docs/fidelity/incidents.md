@@ -128,7 +128,8 @@ Compared again 2026-12-04 (C4452 step 9b, the fork only; board incident-queue, d
 Compared again 2026-12-04 (C4452 step 11a, the fork only): `base.html` draws Settings' side menu (`_settings_menu.html`, board settings-menu, its own record) beside a Settings page's body only; Incidents draws nothing new and every verdict stands. Templates sha256 before: `0814bdcef0c7ad688f14fc0371f85f40d6364c5047572e40fa292ad27012407c`.
 Compared again 2026-12-05 (C4462, board top-search): `base.html`'s device box is the one search, its answers drawn under it; no region of the Incidents page moved. Compared by the template's diff, not by new shots. Templates sha256 before: `8ca406e063f26552bc5ae5193b65afb6a6a5b8a23be78f21ae8c99cf6fa962ca`.
 Compared again 2026-12-15 (C3290, the viewer's zone): `incidents.html`'s row AI words draw through `times`, and the status line's hover through `times_text`, so a moment they say in UTC by name (the AI gateway's usage-limit refusal; `routes.v2.UTC_IN_WORDS`) reads in the viewer's zone, its UTC on the hover. No element moves and no region's verdict changed; compared by the template's diff, not by new shots. Templates sha256 before: `e1e4daad867516738972ae59229556c8d814b08cec6917480d42239dcb2909bc`.
-Templates sha256: `2a17452e04cc4ab3dc82b0b2ec95f4b8a988a335e235671de0b9b89ec902b9ae`
+Compared again 2026-12-19 (C1783, board top-search F): `base.html`'s search box names endpoints in its placeholder and label ("Search devices, endpoints, pages and commands"); nothing this record compares moved. Compared by the template's diff, not by new shots. Templates sha256 before: `2a17452e04cc4ab3dc82b0b2ec95f4b8a988a335e235671de0b9b89ec902b9ae`.
+Templates sha256: `7b8dad5f2d45269ed01132ae7d676e9bb9da12659f1e7fe13f6d6112c1641c54`
 
 Compared again 2026-11-14 04:2x UTC (the operator's notes on board T, 2026-11-14; provisional,
 operator review pending): "1. Remove the "N open" chip from Incidents in the sidebar. Needs
