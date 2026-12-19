@@ -1201,6 +1201,7 @@ def run_card(network: str, key: str, *, incident: str = "", device: str = "",
     from modules import incident_page
     from modules import problem as P
     from modules.neighbours import committed_intents_of
+    from modules.nsot import command_plan as CP
     from modules.nsot import ifnames
     from modules.nsot import saved_plans as S
 

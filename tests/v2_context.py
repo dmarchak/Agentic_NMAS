@@ -654,6 +654,9 @@ def walk_fragments(client, pages: dict) -> int:
             f"{MAX_FRAGMENTS} fragments followed, the bound (2.5x the 927 measured "
             "2026-10-15): a fragment that links without end, or a bound to re-measure")
         r = client.get(url, headers={"HX-Request": "true", "Accept": "text/html"})
+        # C4574: a fragment a page asks for that raises is drawn as "Couldn't load", and this
+        # walk passed over it, so a name one route never imported reached the host.
+        assert r.status_code != 500, f"{url} raised, see the app log"
         if r.status_code == 200 and r.mimetype == "text/html":
             todo += [u for u in follow(r.get_data(as_text=True)) if u not in seen]
     return count

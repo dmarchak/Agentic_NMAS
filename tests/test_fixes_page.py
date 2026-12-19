@@ -142,3 +142,26 @@ def test_a_built_in_plan_s_name_is_a_summary_and_its_page_leads_with_it(store): 
     assert "(its NETCONF-YANG processes, never the device), after the collector" in tag, tag
     # Reading the page saved nothing and ran nothing.
     assert S.read()["plans"] == {} and FP.listing(NET)["ran"] == 0
+
+
+def test_every_built_in_plan_s_run_card_is_drawn(store):  # noqa: F811
+    """C4574: Run… on a built-in's page raised (a name `run_card` never imported), so the press
+    answered "Couldn't load" for every built-in. Each one's page offers Run…, and the address
+    its button asks for answers with that plan's card."""
+    import html as _h
+    import re
+
+    import app as A
+
+    c, drawn = A.app.test_client(), 0
+    for t in CP.builtin().values():
+        page = c.get(f"/v2/fixes/{t.key}?list={NET}").get_data(as_text=True)
+        asked = re.search(rf'hx-get="(/v2/fixes/{re.escape(t.key)}/run[^"]*)"', page)
+        if asked is None:
+            continue
+        r = c.get(_h.unescape(asked.group(1)), headers={"HX-Request": "true"})
+        assert r.status_code == 200, (t.key, r.status_code)
+        card = r.get_data(as_text=True)
+        assert 'id="fix-run-title">Run this fix</h2>' in card, (t.key, card)
+        drawn += 1
+    assert drawn >= 3, drawn
