@@ -55,6 +55,12 @@ its preflight:" and why). The plan's hash and each step's are in the page's reco
 the page was drawn is refused, naming what moved, and nothing is sent. A plan with a step
 refused at its preflight has no Approve; the line under the buttons says why.
 
+**A shorter route.** When the AI's plan works but a shorter route would beat it, the AI says
+so beside the plan, and the card draws it under the plan's buttons: **A shorter route, saving
+<what it saves>**, opened to what it does and its own steps, each preflighted as the plan's
+are. **Approve the shorter route** runs it in place of the plan, held to its own hash. One
+decision decides both: approving or denying either leaves neither waiting.
+
 ## Modify {#modify}
 
 **Modify…** opens a box, anchored to it, for what should change. **Revise the plan** sends your

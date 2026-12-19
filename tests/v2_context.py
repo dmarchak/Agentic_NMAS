@@ -6284,6 +6284,15 @@ def _fixit_section(client, _lab, _mp):
                                                     state="proposed"))
         again_risk = client.get(page).get_data(as_text=True)
         assert "The plan's repeats" in again_risk and "e" * 16 in again_risk, again_risk[:400]
+        # C4572: the AI's shorter route beside the plan and its own steps (its Approve is
+        # tests/test_confirm_buttons_drawn.py's: this planted view offers no Approve).
+        route = dict(planted_plan, id="p-route", hash="f" * 64, what="close both at once",
+                     saves="one step")
+        mp.setattr(FS, "view", lambda *a, **k: dict(real_view(*a, **k), proposal=planted_plan,
+                                                    shorter=route, state="proposed"))
+        shorter = client.get(page).get_data(as_text=True)
+        assert "A shorter route, saving one step" in shorter, shorter[:400]
+        assert 'data-route-step="1"' in shorter and "close both at once" in shorter
         mp.setattr(FS, "view", real_view)
         # A hand-over to a team whose relay refuses: kept, Send again offered; then its page.
         r = client.post(f"/v2/incident/{iid}/fixit/handover?list=Lab", headers=hx,

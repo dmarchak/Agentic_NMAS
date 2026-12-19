@@ -608,22 +608,55 @@ def _answer_drawn(line: dict, other: set, rec: dict, state: str) -> dict:
             "previous": bool(state == "investigating" or (newer_start and state != "proposed"))}
 
 
-def _current_proposal(rec: dict, network: str = "", incident_id: str = "", now: float = None):
-    """The proposal a person may decide on now: the newest proposal line naming an operation,
-    when no deny or approve of it, and no newer proposal, followed it; else None. An approve
-    whose run never started (`approve_lost`, asked only with *network* and *incident_id*)
-    decides nothing: its proposal may be approved again."""
+def _waiting(rec: dict, network: str = "", incident_id: str = "", now: float = None) -> list:
+    """The proposal lines a person may decide on now, the plan first: the newest proposal line
+    naming an operation and, when that line is the AI's shorter route (``shown``'s
+    ``alternative_of``, `fix_proposal.plan_for_incident` keeps it after its plan), the plan it
+    was kept beside, before it (C4572: the card offered the route alone). [] when there is
+    none, or a deny or an approve of either followed the plan: one decision decides both. An
+    approve whose run never started (`approve_lost`, asked only with *network* and
+    *incident_id*) decides nothing: its proposal may be approved again."""
     lines = rec["lines"]
     last = max((n for n, ln in enumerate(lines) if "proposal" in ln), default=None)
     if last is None or not lines[last].get("operation"):
-        return None
-    pid = lines[last]["proposal"]
+        return []
+    main = _route_of(lines[last])
+    at = next((n for n in range(last - 1, -1, -1) if main and lines[n].get("proposal") == main
+               and lines[n].get("operation")), None)
+    pair = [lines[at], lines[last]] if at is not None else [lines[last]]
+    ids = {ln["proposal"] for ln in pair}
     lost = approve_lost(network, incident_id, rec, now) if network and incident_id else {}
-    if any(ln.get("choice") in ("deny", "approve") and ln.get("decides") == pid
+    if any(ln.get("choice") in ("deny", "approve") and ln.get("decides") in ids
            and not (lost and ln is lost.get("line"))
-           for ln in lines[last + 1:]):
-        return None
-    return lines[last]
+           for ln in lines[(last if at is None else at) + 1:]):
+        return []
+    return pair
+
+
+def _route_of(line: dict) -> str:
+    """The plan *line* was kept beside as its shorter route (its ``shown``'s
+    ``alternative_of``), or ``""``."""
+    shown = line.get("shown") if isinstance(line.get("shown"), dict) else {}
+    return str(shown.get("alternative_of") or "")
+
+
+def _shorter(inc, line: dict, now: float) -> dict:
+    """The AI's shorter route as the card draws it beside the plan: `fixit.plan.preflight`'s
+    plan of *line* (its steps, its hash, approvable or why not) with ``what`` it does and what
+    it ``saves``, as the AI said them."""
+    from modules.fixit import plan as FP
+
+    route = FP.preflight(inc, line, now=now) or {}
+    note = ((line.get("shown") or {}).get("improvement") or {}) if isinstance(
+        line.get("shown"), dict) else {}
+    return dict(route, what=str(note.get("what") or ""), saves=str(note.get("saves") or ""))
+
+
+def _current_proposal(rec: dict, network: str = "", incident_id: str = "", now: float = None):
+    """The proposal a person may decide on now (`_waiting`'s first: the plan, never its
+    shorter route), or None."""
+    got = _waiting(rec, network, incident_id, now)
+    return got[0] if got else None
 
 
 def approve_start_bound() -> int:
@@ -744,14 +777,20 @@ def _contract(out: dict, network: str, found: dict, inc, rec: dict, tried: dict,
     failed = [a for a in drawn if a["state"] == "failed"]
     out["other_actions"] = [{"operation": a["operation"], "attempt": a["n"],
                              "words": a["words"], "run": a["run"]} for a in failed]
-    line = None if done else _current_proposal(rec, network, iid, now)
+    waiting = [] if done else _waiting(rec, network, iid, now)
+    line = waiting[0] if waiting else None
     plan = FP.preflight(inc, line, now=now) if line else None
     out["holds"] = _holds(found, inc.device, plan)
     out["proposal"] = plan
+    # C4572: the AI's shorter route, beside the plan, preflighted the same way and approved by
+    # its own hash, with what it does and what it saves (C3773's note).
+    out["shorter"] = _shorter(inc, waiting[1], now) if len(waiting) > 1 else None
     # The AI's newest answer as the page draws it, with or without a plan (its diagnosis, its
-    # hypotheses and what each cites, the fix's why, or the missing capability it names).
+    # hypotheses and what each cites, the fix's why, or the missing capability it names); a
+    # shorter route is kept after its plan's answer and is never that answer.
     newest_ai = next((ln for ln in reversed(rec["lines"])
-                      if "proposal" in ln and ln.get("source") == "ai"), None)
+                      if "proposal" in ln and ln.get("source") == "ai"
+                      and not _route_of(ln)), None)
     other = out.pop("_other_calls", set())
     out["ai_answer"] = None if newest_ai is None or done else _answer_drawn(
         newest_ai, other, rec, state)

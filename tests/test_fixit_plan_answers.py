@@ -122,6 +122,46 @@ class TestTheImprovement:
                                         ("interface",), network=NET_OF(iid))["ok"]
 
 
+    def test_the_card_offers_the_plan_and_its_shorter_route_and_one_decision_decides_both(
+            self, ai):
+        """C4572: the shorter route is kept after its plan, and the card decided on the newest
+        line alone, so it offered the route and never the plan. The plan is the proposal, the
+        route beside it with what it does and saves and its own Approve; either may be named
+        by a decision, and one decision decides both."""
+        import re
+
+        from modules.fixit import section
+        from tests.test_fixit_section_v2 import post
+        iid = stopped(ai)
+        ai.answer = planned([step(CLOSE, subscriptions=["101"]),
+                             step(CLOSE, subscriptions=["102"])],
+                            improvement={"what": "one close of both", "saves": "one step",
+                                         "steps": [step(CLOSE, subscriptions=["101", "102"])],
+                                         "shapes": []})
+        _r, html = press(ai, iid)
+        first, second = lines(iid)
+        sec = sec_of(html)
+        offered = re.findall(r'name="proposal" value="([^"]+)"', sec)
+        assert first["proposal"] in offered, offered
+        route = re.search(r'data-shorter-route.*?</details>', sec, re.S).group(0)
+        assert "A shorter route, saving one step" in route and "one close of both" in route
+        # Its own preflight, its own answer: this fixture reads no collector session, so the
+        # route's one step is refused, said under it, and it offers no Approve of its own.
+        assert 'data-route-step="1"' in route and 'data-refused="shorter"' in route
+        assert "names no collector session" in route, route
+        # Named by a decision, the route is waiting: refused for its own preflight, never as
+        # "not the one waiting now".
+        r = post(ai.client, iid, "approve", proposal=second["proposal"], hash="0" * 64)
+        said = sec_of(r.get_data(as_text=True))
+        assert r.status_code == 409 and "names no collector session" in said, said[:600]
+        assert "waiting now" not in said
+        assert len(section._waiting(F.read(incident(iid)))) == 2
+        r = post(ai.client, iid, "deny", proposal=first["proposal"], reason="not now")
+        assert r.status_code == 200, r.get_data(as_text=True)[:600]
+        assert section._waiting(F.read(incident(iid))) == [], \
+            "denying the plan decides its shorter route too"
+
+
 def NET_OF(_iid):
     from tests.test_fixit_section_v2 import NET
     return NET

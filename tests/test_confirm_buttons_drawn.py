@@ -2931,18 +2931,42 @@ class TestFixitPlanCards(_Cards):
 
     CASES = {"approve": ("_fixit_section.html", "Approve", r"Approve",
                          "data: r2 is held by another operation, so the step's preflight "
-                         "refuses")}
+                         "refuses"),
+             # C4572: the AI's shorter route beside the plan, its own Approve by its own hash.
+             "shorter": ("_fixit_section.html", "Approve the shorter route",
+                         r"Approve the shorter route",
+                         "data: r2 is held by another operation, so the route's step refuses "
+                         "at its preflight")}
 
-    def _card(self, request):
+    def _card(self, request, shorter=False):
         import app as A
         from modules.fixit import incident as F
         from tests.test_fixit_section_v2 import incident, page, plant
         request.getfixturevalue("web")
         iid = plant()
-        F.record_proposal(incident(iid), "person", steps=[
+        plan = F.record_proposal(incident(iid), "person", steps=[
             {"operation": "telemetry-resubscribe", "params": {"subs": ["101", "102"]}}])
+        if shorter:
+            F.record_proposal(incident(iid), "ai", calls=["call-1"], steps=[
+                {"operation": "telemetry-resubscribe", "params": {"subs": ["101"]}}],
+                shown={"alternative_of": plan["proposal"],
+                       "improvement": {"what": "re-subscribe 101 alone", "saves": "one stream"}})
         r, html = page(A.app.test_client(), iid)
         assert r.status_code == 200 and 'id="inc-fixit"' in html, "floor: the section is drawn"
+        return html
+
+    def drawn_shorter(self, request):
+        html = self._card(request, shorter=True)
+        assert "data-shorter-route" in html, "floor: the route is drawn beside the plan"
+        return html
+
+    def blocked_shorter(self, request, monkeypatch):
+        request.getfixturevalue("web")
+        monkeypatch.setattr("modules.nsot.device_ops.holder",
+                            lambda network, device: {"operation": "a deploy",
+                                                     "actor": "someone"})
+        html = self._card(request, shorter=True)
+        assert 'data-refused="shorter"' in html, "floor: the refused route is drawn"
         return html
 
     def drawn_approve(self, request):
@@ -3054,9 +3078,10 @@ class TestThePopulation:
         runs' Set Dry run and Set Manual only, one site, C4385, 2026-11-29; 107 until NetBox's
         job card's Set status, C4422, 2026-12-01; 108 until Restore intent's Restore <device> to
         its intent, C4469's slice 3, 2026-12-06; 109 until Keep device's Keep <device> as it
-        runs, C4375, 2026-12-07)."""
+        runs, C4375, 2026-12-07; 110 until an incident's Approve the shorter route, C4572,
+        2026-12-19)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 110, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 111, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

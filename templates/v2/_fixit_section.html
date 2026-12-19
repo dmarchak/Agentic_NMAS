@@ -638,6 +638,23 @@
       status line the plan's; here only that Approve is not offered and where the why is. -#}
   <p class="small bluf-refused" data-refused="approve">Approve isn't offered: {% if steps | selectattr('preflight.ok', 'false') | list %}a step was refused at its preflight (Details, below, says why){% else %}{{ NP.why_refused or (ACT.approve or {}).refused or 'the plan cannot be held to its hash' }}{% endif %}.</p>
   {%- endif %}
+  {#- C4572: the AI's shorter route beside the plan (`section._shorter`): what it does and what
+      it saves (C3773's note), its steps, and its own Approve by its own hash; approving either
+      decides both. -#}
+  {%- set SR = x.shorter %}
+  {%- if SR %}
+  <details class="simple-step" data-shorter-route data-keep="fixit-shorter-{{ x.id }}"><summary>A shorter route{% if SR.saves %}, saving {{ SR.saves }}{% endif %}</summary>
+    {%- if SR.what %}<p>{{ SR.what | times }}</p>{% endif %}
+    {%- for st in SR.steps or [] %}
+    <p class="simple-step" data-route-step="{{ st.n }}" title="{{ st.params }}">Step {{ loop.index }}: {{ st.words | times }}{% if not (st.preflight or {}).ok %} (refused: {{ (st.preflight or {}).refused }}){% endif %}</p>
+    {%- endfor %}
+    {%- if (ACT.approve or {}).offered and SR.approvable %}
+    <span class="bluf-form"><input type="hidden" name="proposal" value="{{ SR.id }}"><input type="hidden" name="hash" value="{{ SR.hash }}"><span class="op-act"><button type="button" class="btn btn-small" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.approve', incident_id=x.id, list=x.network) }}" hx-include="closest .bluf-form" hx-vals='{"hash": "{{ SR.hash }}"}' hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs the shorter route in place of the plan, held to its hash {{ SR.hash[:12] }}: approving either decides both"{{ gate('confirm') }}><span class="op-idle">Approve the shorter route</span><span class="op-busy">Approving…</span></button>{{ how('fixit-troubleshoot', 'approve', compact=True, op='Approve') }}</span></span>
+    {%- else %}
+    <p class="small bluf-refused" data-refused="shorter">Approve isn't offered for it: {{ SR.why_refused or (ACT.approve or {}).refused or 'it cannot be held to its hash' }}.</p>
+    {%- endif %}
+  </details>
+  {%- endif %}
   <details class="simple-details" id="inc-plan-details" data-card-details data-keep="inc-plan-details-{{ x.id }}"><summary>Details</summary>
     {%- for st in steps %}{{ checks_of(st) }}{% endfor %}
     {{ plan_block }}

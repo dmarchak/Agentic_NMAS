@@ -133,8 +133,9 @@ def _gate(incident_id: str, what: str):
 
 
 def _proposal_named(inc, named: str):
-    """``(line, why)``: the proposal a person may decide on now (`section._current_proposal`),
-    which must be the one the form names (``proposal``), or None with why."""
+    """``(line, why)``: a proposal a person may decide on now (`section._waiting`: the plan, or
+    its shorter route beside it, C4572), which must be the one the form names (``proposal``),
+    or None with why."""
     from modules.fixit import incident as F
     from modules.fixit import section
 
@@ -143,14 +144,17 @@ def _proposal_named(inc, named: str):
         return None, rec["error"]
     # An approve whose run never started (`section.approve_lost`) decides nothing: its
     # proposal may be approved again, as the card offers it.
-    line = section._current_proposal(rec, inc.network, inc.id)
+    waiting = section._waiting(rec, inc.network, inc.id)
     named = str(named or "").strip()
-    if line is None:
+    if not waiting:
         return None, f"{inc.id} has no proposal waiting for a decision now"
-    if named != line["proposal"]:
-        return None, (f"the proposal decided on is {named or 'none named'}, and the one waiting "
-                      f"now is {line['proposal']}: the page was drawn before it changed; read "
-                      "it again")
+    line = next((ln for ln in waiting if ln["proposal"] == named), None)
+    if line is None:
+        return None, (f"the proposal decided on is {named or 'none named'}, and the one"
+                      f"{'s' if len(waiting) > 1 else ''} waiting now "
+                      f"{'are' if len(waiting) > 1 else 'is'} "
+                      f"{' and '.join(ln['proposal'] for ln in waiting)}: the page was drawn "
+                      "before it changed; read it again")
     return line, ""
 
 
