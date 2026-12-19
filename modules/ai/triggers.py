@@ -101,6 +101,23 @@ def actor_of(trigger: dict) -> str:
     return f"{JOB_PREFIX}{trigger.get('job') or ''}"
 
 
+def evaluation_run_of(row: dict) -> str:
+    """The evaluation run a recorded call (*row*, `calls.record`'s) was made for: its trigger's
+    run, or, for a call recorded before triggers were kept, its actor's ``evaluation:<run>``
+    (`cases.evaluation_actor`); "?" when it names none; "" for any other call. The one test of
+    whether a call is an evaluation's (Needs attention's withheld lines, C2295; History's
+    filter, C1784)."""
+    from modules.ai import cases
+
+    trig = row.get("trigger") if isinstance(row.get("trigger"), dict) else {}
+    actor = str(row.get("actor") or "")
+    if trig.get("kind") != EVALUATION and not actor.startswith(cases.EVALUATION):
+        return ""
+    return (str(trig.get("run") or "")
+            or (actor[len(cases.EVALUATION):] if actor.startswith(cases.EVALUATION) else "")
+            or "?")
+
+
 def _refused(why: str) -> dict:
     return {"ok": False, "why": why, "trigger": None}
 

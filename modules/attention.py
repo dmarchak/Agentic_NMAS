@@ -7007,14 +7007,6 @@ def host_key_source(refused=None) -> dict:
 AI_WITHHELD_WINDOW_S = 86400
 
 
-def _evaluation_call(r: dict) -> bool:
-    """Whether call record *r* is an evaluation's (`triggers.evaluation`; its actor
-    ``evaluation:<run>``)."""
-    trig = r.get("trigger") or {}
-    return trig.get("kind") == "evaluation" or str(r.get("actor") or "").startswith(
-        "evaluation:")
-
-
 def ai_withheld_source(rows=None, now=None) -> dict:
     """Lines withheld from AI requests as instruction-like (C2271's flagger; C2272, IBN_DESIGN
     13 item 5, "ignored and reported"): someone who can write a device's logs, descriptions or
@@ -7024,7 +7016,7 @@ def ai_withheld_source(rows=None, now=None) -> dict:
     day's window of the record of AI calls (`calls.rows_since`), never the whole record."""
     import datetime
 
-    from modules.ai import calls, injection
+    from modules.ai import calls, injection, triggers
 
     started = time.time()
     now = time.time() if now is None else now
@@ -7041,7 +7033,7 @@ def ai_withheld_source(rows=None, now=None) -> dict:
     for r in rows:
         # An evaluation's call raises no row (C2295): its lines are a recorded case's, planted
         # on purpose (injection case 22), never a person's network writing to the model.
-        if _evaluation_call(r):
+        if triggers.evaluation_run_of(r):
             continue
         if r.get("withheld") and (_ts(r.get("at")) or now) >= now - AI_WITHHELD_WINDOW_S:
             by.setdefault(r.get("feature") or "an AI feature", []).append(r)

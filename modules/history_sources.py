@@ -1433,7 +1433,7 @@ def ai_calls(ctx):
     then what became of the answer, its own use row). Opened, the row fetches the prompt as
     sent and the answer as received (`/v2/history/ai-call/<id>`). A device's tab shows the
     calls whose subject names the device; the installation's own calls are no device's."""
-    from modules.ai import calls, cases, profiles, triggers
+    from modules.ai import calls, profiles, triggers
     from modules.ai.triggers import JOB_PREFIX
     # One kept read (`calls.kept_all`), its calls and their use rows both: the whole record
     # read twice (`read` and `uses`) was this page's 13 s on the host (2026-10-29).
@@ -1526,13 +1526,12 @@ def ai_calls(ctx):
                             or "nothing recorded"),
                            ("Joined by", "; ".join(f"{j.get('actor', '?')} at {j.get('at', '?')}"
                                                    for j in joins.get(r.get("id")) or []))])
-        # An evaluation run's call (C1784): its trigger's kind, or, before triggers were kept,
-        # its actor `evaluation:<run>` (`cases.evaluation_actor`): filtered as one
-        # (`filter_kind`), so the Timeline with no kind chosen leaves it out.
-        trig = r.get("trigger") if isinstance(r.get("trigger"), dict) else {}
-        if trig.get("kind") == triggers.EVALUATION or actor.startswith(cases.EVALUATION):
-            e["evaluation"] = trig.get("run") or actor[len(cases.EVALUATION):] or "?"
-            e["record"].append(("Evaluation run", e["evaluation"]))
+        # An evaluation run's call (C1784; `triggers.evaluation_run_of`, the one test of it):
+        # filtered as one (`filter_kind`), so the Timeline with no kind chosen leaves it out.
+        run = triggers.evaluation_run_of(r)
+        if run:
+            e["evaluation"] = run
+            e["record"].append(("Evaluation run", run))
         # What the answer produced (15.14's links both ways): the last use row's page and
         # anchor, drawn as "Open what it produced".
         e["produced"] = produced((used.get(r.get("id")) or [{}])[-1].get("links"))

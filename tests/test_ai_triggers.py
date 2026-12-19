@@ -303,3 +303,18 @@ def test_the_refusals_list_every_feature_and_finding_kind(world, fake_feature, m
     monkeypatch.setitem(background.FEATURES["fake_loop"], "findings", ("detection", "digest"))
     got = _ask(world, actor="job:j1", trigger=_bg(finding={"kind": "a hunch", "id": "x"}))
     assert "(detection or digest, with its id)" in got.get("detail", "")
+
+
+@pytest.mark.parametrize("row, run", [
+    ({"actor": "evaluation:run-7", "trigger": {"kind": "evaluation", "run": "run-7"}}, "run-7"),
+    ({"actor": "evaluation:run-6"}, "run-6"),                    # recorded before triggers
+    ({"actor": "evaluation:", "trigger": {"kind": "evaluation"}}, "?"),
+    ({"actor": "alex@example.invalid", "trigger": {"kind": "person",
+                                                   "by": "alex@example.invalid"}}, ""),
+    ({"actor": "job:j1", "trigger": {"kind": "background", "job": "j1"}}, ""),
+    ({"actor": "", "trigger": "not a dict"}, ""),
+], ids=["trigger", "actor before triggers", "no run named", "person", "job", "malformed"])
+def test_a_recorded_call_s_evaluation_run_is_read_one_way(row, run):
+    """The one test of whether a recorded call is an evaluation run's (C1784, C2295): its
+    trigger's run, else its actor's `evaluation:<run>`; "" for a person's or a job's."""
+    assert triggers.evaluation_run_of(row) == run
