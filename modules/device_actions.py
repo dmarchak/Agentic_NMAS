@@ -636,6 +636,17 @@ def job_steps(op: str, list_name: str, host: str, *, now=None, holder: dict = No
                    starts=len(ref) > 3 and ref[3] == "starts")
 
 
+def job_stages(op: str) -> tuple:
+    """*op*'s declared stages (its module's ``STAGES``: ``((key, name, step keys), ...)``,
+    `run_stepper.stages`), or () for an operation drawn as its steps alone (C3163)."""
+    import importlib
+
+    ref = JOB_STEPPERS.get(op)
+    if not isinstance(ref, tuple):
+        return ()
+    return tuple(getattr(importlib.import_module(ref[0]), "STAGES", ()) or ())
+
+
 def rotate_job_card(ref, host: str, job_id: str, got) -> dict:
     """The rotate card for its job (`capture_job.get`, or None): rotating with its stepper,
     its result, or why there is none. The result is `rotate_result`'s, the words today's page

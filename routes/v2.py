@@ -26,12 +26,14 @@ log = logging.getLogger(__name__)
 bp = Blueprint("v2", __name__, url_prefix="/v2")
 
 @bp.app_template_filter("one_run")
-def one_run(steps, name, label="Progress", device=True) -> dict:
+def one_run(steps, name, label="Progress", device=True, op="") -> dict:
     """A one-device operation's steps (`device_actions.job_steps`) as THE stepper's card
     (`run_stepper.single`), for `run_stepper(c.steps | one_run(c.host, 'Deploy progress'))`;
-    *device* False for a device with no page to link to yet."""
-    from modules import run_stepper
-    return run_stepper.single(steps or [], name, label, device=bool(device))
+    *device* False for a device with no page to link to yet; *op* the operation whose declared
+    stages it is drawn as (`device_actions.job_stages`, C3163), when it declares them."""
+    from modules import device_actions, run_stepper
+    return run_stepper.single(steps or [], name, label, device=bool(device),
+                              declared=device_actions.job_stages(op) if op else None)
 
 
 @bp.app_template_filter("verify_verdict")

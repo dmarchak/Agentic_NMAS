@@ -32,8 +32,11 @@ The apply runs as a job, holding the device from start to finish, so no other op
 
 ### While it runs
 
-The card shows the rotation in six steps, each done with its time, running (since when, and
-what it waits on), or waiting. Each step groups the numbered steps above:
+The card shows the rotation in four stages, **Planned** (the first two steps below),
+**Rotating** (Send), **Verifying** (Fresh login) and **Done** (the last two), each with one
+sentence, its time and its state; open a stage for its steps. Each of the six steps is done with
+its time, running (since when, and what it waits on), or waiting, and groups the numbered steps
+above:
 
 - **Read the account** (`read_account`): step 1, the preflight and confirmation read again.
 - **Stage the new password** (`stage`): steps 2 to 4.

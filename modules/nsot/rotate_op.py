@@ -65,6 +65,13 @@ STEPS = (
 #: Steps the code takes off the path (a failed verify puts the old line back), drawn on the
 #: step they belong to.
 DETOURS = {"revert": "fresh_login", "revert_verified": "fresh_login"}
+#: The run's stages, its steps under each (`run_stepper.stages`, C3163): the account read and
+#: the new password kept before anything is sent, the send, the fresh login, the record and
+#: the device's own save.
+STAGES = (("planned", "Planned", ("read_account", "stage")),
+          ("rotating", "Rotating", ("send",)),
+          ("verifying", "Verifying", ("fresh_login",)),
+          ("done", "Done", ("record", "persist")))
 
 
 def plan(list_name: str, hostname: str) -> dict:

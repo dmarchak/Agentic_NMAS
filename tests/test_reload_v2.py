@@ -748,6 +748,45 @@ class TestVerifyAgain:
         card = run_lab["client"].get("/v2/device/r2/reload/job/j?list=Lab").get_data(as_text=True)
         assert "Review the new key" in card and 'hx-get="/v2/device/r2/rekey' in card
 
+    def test_a_running_reload_is_drawn_as_its_stages_its_steps_under_each(self, run_lab,
+                                                                         monkeypatch):
+        """C3163 (the operator, 2026-11-12: "Apply the same five-stage pattern to every
+        operation's stepper ... with stage names that fit each"): a running Reload's card is
+        its stages, Declared, Reloading, Coming back and Done, the one it is on running, each
+        its time from its steps' and its steps one level down; Verify again's two steps stay
+        its steps."""
+        from types import SimpleNamespace
+
+        from modules import device_actions, run_stepper
+        from modules.nsot import capture_job, device_ops
+        kind = {"kind": "reload"}
+        monkeypatch.setattr(capture_job, "get", lambda job: dict(kind, state="running"))
+        device_ops.acquire("Lab", "r2", "reload", "a")
+        try:
+            device_ops.note("read")
+            device_ops.note("window")
+            card = run_lab["client"].get("/v2/device/r2/reload/job/j?list=Lab") \
+                .get_data(as_text=True)
+            steps = device_actions.reload_job_card(SimpleNamespace(name="Lab"), "r2", "j",
+                                                   dict(kind, state="running"))["steps"]
+            began = device_ops.holder("Lab", "r2")["progress"]["trail"][0][1]
+            kind["kind"] = "reload_verify"
+            again = run_lab["client"].get("/v2/device/r2/reload/job/j?list=Lab") \
+                .get_data(as_text=True)
+        finally:
+            device_ops.release("Lab", "r2")
+        drawn = re.findall(r'class="run-stage run-stage-(\w+)" data-stage="([\w-]+)"', card)
+        assert drawn == [("done", "declared"), ("running", "reloading"),
+                         ("waiting", "coming-back"), ("waiting", "done")], card[:2000]
+        assert "stage 2 of 4" in card and 'data-step="window"' in card
+        # Each stage's time is its steps': Declared began when the run's first step did.
+        model = run_stepper.single(steps, "r2", "Reload progress",
+                                   declared=device_actions.job_stages("reload"))
+        first = model["stages"][0]
+        assert run_stepper._epoch(first["began"]) == int(began)
+        assert first["state"] == "done" and first["took_s"] is not None
+        assert "run-stages" not in again and 'data-step="verify"' in again
+
     def test_a_device_with_nothing_unverified_offers_nothing(self, run_lab):
         page = run_lab["client"].get("/v2/device/r2?op=reload_verify&list=Lab") \
             .get_data(as_text=True)

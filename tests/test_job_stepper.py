@@ -267,18 +267,40 @@ class TestEveryJobCard:
             html = rot["client"].get("/v2/device/r2/rotate/job/x").get_data(as_text=True)
         finally:
             device_ops.release("Lab", "r2")
-        # THE stepper (2026-10-12; tests/test_one_stepper.py): the one row, its steps across.
+        # THE stepper (2026-10-12; tests/test_one_stepper.py), drawn as rotate's stages
+        # (C3163): the stage it is on, its steps one level down.
         assert "data-run-stepper" in html
-        current = re.search(r'<li class="run-step run-step-running" data-step="(\w+)"[^>]*'
-                            r'aria-current="step">(.*?)</li>', html, re.S)
+        stage = re.search(r'<li class="run-stage run-stage-running" data-stage="([\w-]+)"[^>]*'
+                          r'aria-current="step"[^>]*>(.*?)</li>\s*<li class="run-stage ',
+                          html, re.S)
+        assert stage and stage.group(1) == "rotating", html[:3000]
+        assert 'data-run-since="' in stage.group(2), "its time, kept current by the page"
+        current = re.search(r'<li class="run-step run-step-running" data-step="(\w+)"[^>]*>'
+                            r'(.*?)</li>', stage.group(2), re.S)
         assert current and current.group(1) == "send"
         assert "waits on a held session to the device" in current.group(2)
         # C741: the finished part in words, never its code name.
         assert "last done: original session" in current.group(2)
         assert "original_session" not in current.group(2)
-        assert 'data-run-since="' in current.group(2), "its time, kept current by the page"
         assert html.count("run-step run-step-done") == 2
         assert 'nmas:device_progress from:body' in html
+
+    def test_every_declared_stage_table_holds_each_of_its_steps_once(self):
+        """C3163: an operation that declares its stages (`device_actions.job_stages`) puts
+        each of its declared steps under exactly one stage and names no step it lacks, so a
+        step added later is never drawn under a stage that does not fit it unseen."""
+        import importlib
+        staged = 0
+        for op, ref in DA.JOB_STEPPERS.items():
+            declared = DA.job_stages(op)
+            if not declared:
+                continue
+            staged += 1
+            steps = [s[0] for s in getattr(importlib.import_module(ref[0]), ref[1])]
+            under = [k for _key, _name, keys in declared for k in keys]
+            assert sorted(under) == sorted(steps), (op, under, steps)
+            assert len({key for key, _n, _k in declared}) == len(declared), op
+        assert staged >= 4, "reload, rotate, deploy and restore declare their stages"
 
 
 

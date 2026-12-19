@@ -99,7 +99,7 @@
   <div class="op-hd"><h2 id="op-title">{% if c.verify %}Verifying {{ c.host }} again{% else %}Reloading {{ c.host }}{% endif %}</h2>
     <div class="op-hd-actions">{{ how('reload', 'verify-again' if c.verify else '') }}</div></div>
   <div class="op-part"><h3>Where it is</h3><div>
-    {{ run_stepper(c.steps | one_run(c.host, 'Verify again progress' if c.verify else 'Reload progress')) }}
+    {{ run_stepper(c.steps | one_run(c.host, 'Verify again progress' if c.verify else 'Reload progress', op='' if c.verify else 'reload')) }}
     <p class="op-wait">It holds {{ c.host }} until it ends. This page can close; the result is kept in the reload's record{% if not c.verify %} and the restart in History{% endif %}.</p></div></div>
   {{ effects_part(c.effects) }}
 </section>

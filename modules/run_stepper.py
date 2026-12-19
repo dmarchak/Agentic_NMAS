@@ -204,18 +204,55 @@ def at_step(name: str, label: str, steps: tuple, current: int, *, elapsed_s=None
                 key=label.lower().replace(" ", "-"))
 
 
-def single(steps: list, name: str, label: str, *, device: bool = True) -> dict:
+def single(steps: list, name: str, label: str, *, device: bool = True, declared=None,
+           now: float = None) -> dict:
     """A one-device operation's card: its one row from `device_actions.stepper`'s rows (a
     deploy, a restore, a reload, a rotation, an adoption, holding the device). The row runs
     while any step runs, is done once every step is, and waits before the first begins.
     *device*: False for a device with no page to link to yet (a console survey before Create,
-    C1579)."""
+    C1579). *declared*: the operation's stages (`device_actions.job_stages`), when it declares
+    them: the card is then drawn as them (`stages`, C3163), each its time from its steps'."""
     mine = from_stepper(steps)
     states = {s["state"] for s in mine}
     group = ("running" if "running" in states else "failed" if "failed" in states
              else "done" if mine and states == {"done"} else "waiting")
-    return card([row(name, group, mine, device=device)], label=label,
-                key=label.lower().replace(" ", "-"))
+    out = card([row(name, group, mine, device=device)], label=label,
+               key=label.lower().replace(" ", "-"))
+    if not declared or not mine:
+        return out
+    now = time.time() if now is None else now
+    out["rows"] = [dict(out["rows"][0], steps=_timed(mine, now))]
+    # A running job's card: its run has not ended while the card draws (its result replaces it).
+    return stages(out, declared, ended=False, now=now)
+
+
+def _timed(steps: list, now: float) -> list:
+    """A running job's steps (`from_stepper`'s) with when each began and ended (``began``,
+    ``at``), for its stages' times, and each state in words: the running step began at its
+    ``since``; each done step before it ended where the next began and began its ``took_s``
+    earlier (the stepper's own chain, `device_actions.stepper`); with none running, the last
+    done step ended now."""
+    from modules.device_actions import _iso   # the stepper's own format for its ``since``
+
+    out = [dict(s, state_words=STATE_WORDS.get(s["state"], s["state"])) for s in steps]
+    run = next((i for i, s in enumerate(out) if s["state"] == "running"), None)
+    if run is not None:
+        end = _epoch(out[run].get("since"))
+        if end is not None:
+            out[run]["began"] = out[run]["since"]
+        before = range(run - 1, -1, -1)
+    else:
+        done = [i for i, s in enumerate(out) if s["state"] == "done"]
+        end = now
+        before = range(done[-1], -1, -1) if done else range(0)
+    for i in before:
+        s = out[i]
+        if end is None or s["state"] != "done" or s.get("took_s") is None:
+            break
+        s["at"] = _iso(end)
+        end -= s["took_s"]
+        s["began"] = _iso(end)
+    return out
 
 
 def card(rows: list, *, label: str, final: dict = None, q: str = "", search: tuple = None,

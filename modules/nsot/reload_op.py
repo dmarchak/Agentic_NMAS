@@ -62,6 +62,14 @@ STEPS = (
     ("record", "Record", "the reload's row: who, why, the window and each step's outcome",
      ("record",)),
 )
+#: The run's stages, its steps under each (`run_stepper.stages`, C3163; the operator,
+#: 2026-11-12: "Apply the same five-stage pattern to every operation's stepper ... with stage
+#: names that fit each"): read again and the window declared before anything is sent, the
+#: reload, the device back and verified, the record.
+STAGES = (("declared", "Declared", ("read", "window")),
+          ("reloading", "Reloading", ("reload",)),
+          ("coming-back", "Coming back", ("wait", "verify")),
+          ("done", "Done", ("record",)))
 
 #: Verify again's steps (C2240), for a reload that ended not verified: the same sign-in within
 #: the bound, then what it runs compared with its committed golden (the run kept no copy of

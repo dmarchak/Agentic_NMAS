@@ -482,6 +482,14 @@ STAGE_WORDS = {
 STEPS = tuple((n, STAGE_WORDS[n][0], STAGE_WORDS[n][1],
                tuple(STAGE_WORDS[n][1]) if isinstance(STAGE_WORDS[n][1], dict) else (n,))
               for n in STAGE_NAMES)
+#: A deploy's (and a restore's) stages on its running card, its steps under each
+#: (`run_stepper.stages`, C3163): the program planned and checked, then the device read and
+#: compared before the send, the send, the read after and verify, the save and the record.
+STAGES = (("planned", "Planned", ("netbox_query", "template_render", "ci_gate")),
+          ("checked", "Checked", ("pre_snapshot", "config_diff")),
+          ("sending", "Sending", ("deploy",)),
+          ("verifying", "Verifying", ("post_snapshot", "verify")),
+          ("done", "Done", ("save_startup", "save_golden", "audit_log")))
 
 
 def stage_doing(step: str) -> str:
