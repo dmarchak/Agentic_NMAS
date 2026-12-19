@@ -505,7 +505,9 @@ def _detection_words(d: dict) -> str:
 
 def _from_responses(network: str, rng: dict, ctx: dict) -> dict:
     """The network's pending responses: each dismissal, each classification the check refused,
-    each response AUTO decided on and could not send."""
+    each response AUTO decided on and could not send. A dismissal says who and how they were
+    verified (C3023, History's one form, `history_sources._who`)."""
+    from modules.history_sources import _who
     from modules.sdn import loop
 
     got = loop.responses_record(network)
@@ -525,7 +527,8 @@ def _from_responses(network: str, rng: dict, ctx: dict) -> dict:
             first = opened.get(rid) or {}
             out.append(_failure(at, "dismissed", network,
                                 _detection_words(first.get("detection")),
-                                reason=r.get("why") or "", who=r.get("actor") or "",
+                                reason=r.get("why") or "",
+                                who=_who(r.get("actor") or "", r.get("actor_verified", "")),
                                 outcome=f"dismissed ({rid})", link=link,
                                 source="sdn_responses"))
         elif kind == "proposed" and r.get("refused_call"):
@@ -556,12 +559,8 @@ def _from_refusals(network: str, rng: dict, ctx: dict) -> dict:
     verified, what was asked, and each protected flow class, object or the control channel
     that refused it with its citation. Every record's AI call is noted (`ctx`), in the range
     or not, so the ledger's row for the same call is not a second one."""
-    from modules.history_sources import actor_words, sdn_refused_by
+    from modules.history_sources import _who, sdn_refused_by
     from modules.sdn import flow_intent
-
-    def _who(actor, verified):
-        w = actor_words(actor, verified)
-        return w["who"] + (f" ({w['how']})" if w["how"] else "")
 
     got = flow_intent.refusals(network)
     if got["state"] == "unreadable":

@@ -1198,11 +1198,12 @@ def planted_in(folder: str) -> dict:
 
 
 def _changed(network: str, every: list, history: list, action: str, issue: dict, actor: str,
-             now: float, before, after) -> None:
-    """Keep *every* issue and the history with one entry more, appended, never rewritten: who,
-    when, what, the issue's id and name, and its fields before and after (None: none)."""
-    entry = {"at": _iso(now), "by": actor, "action": action, "id": issue.get("id"),
-             "name": issue.get("name"), "before": before, "after": after}
+             now: float, before, after, actor_verified: str = "none") -> None:
+    """Keep *every* issue and the history with one entry more, appended, never rewritten: who
+    and how they were verified (C3023), when, what, the issue's id and name, and its fields
+    before and after (None: none)."""
+    entry = {"at": _iso(now), "by": actor, "by_verified": actor_verified, "action": action,
+             "id": issue.get("id"), "name": issue.get("name"), "before": before, "after": after}
     _write_json(_planted_path(network), {"issues": every, "history": history + [entry]})
 
 
@@ -1243,8 +1244,10 @@ def patterns_of(text: str) -> list:
 
 
 def add_planted(network: str, name: str, evidence: str, *, actor: str, why: str = "",
-                now: float = None) -> dict:
-    """Keep a planted issue on *network*: ``{"ok", "error", "issue"}``, refused naming why."""
+                now: float = None, actor_verified: str = "none") -> dict:
+    """Keep a planted issue on *network*: ``{"ok", "error", "issue"}``, refused naming why.
+    Each change to the sheet keeps how its person was verified (*actor_verified*,
+    `identity.actor_verification`; ``none`` when the caller does not say, C3023)."""
     now = time.time() if now is None else now
     try:
         issue = {"id": "pl-" + uuid.uuid4().hex[:12],
@@ -1264,7 +1267,7 @@ def add_planted(network: str, name: str, evidence: str, *, actor: str, why: str 
             return {"ok": False, "issue": None,
                     "error": f"{network} has {MAX_PLANTED} planted issues, the most kept"}
         _changed(network, every + [issue], history, "add", issue, actor, now, None,
-                 {k: issue[k] for k in ("name", "evidence", "why")})
+                 {k: issue[k] for k in ("name", "evidence", "why")}, actor_verified)
     return {"ok": True, "error": "", "issue": issue}
 
 
@@ -1297,7 +1300,8 @@ def _moved(hit: dict, drawn: str) -> str:
             "sheet again and change it there")
 
 
-def set_why(network: str, pid: str, why: str, *, actor: str, now: float = None) -> dict:
+def set_why(network: str, pid: str, why: str, *, actor: str, now: float = None,
+            actor_verified: str = "none") -> dict:
     """A person's note on why a planted issue was found or missed: ``{"ok", "error"}``, kept on
     the issue (``why_by``, ``why_at``) and in the sheet's history with what it was."""
     now = time.time() if now is None else now
@@ -1311,12 +1315,13 @@ def set_why(network: str, pid: str, why: str, *, actor: str, now: float = None) 
             return {"ok": False, "error": refused}
         before = {"why": hit.get("why", "")}
         hit.update(why=note, why_by=actor, why_at=_iso(now))
-        _changed(network, every, history, "why", hit, actor, now, before, {"why": note})
+        _changed(network, every, history, "why", hit, actor, now, before, {"why": note},
+                 actor_verified)
     return {"ok": True, "error": ""}
 
 
 def edit_planted(network: str, pid: str, name: str, evidence: str, *, actor: str,
-                 drawn: str = None, now: float = None) -> dict:
+                 drawn: str = None, now: float = None, actor_verified: str = "none") -> dict:
     """Correct a planted issue's name and evidence (C2913): ``{"ok", "error", "issue"}``. The
     same checks as `add_planted`; refused when nothing changes or the issue changed since the
     form drew it (*drawn*, its `rev`). Kept with who and when (``edited_by``, ``edited_at``),
@@ -1338,12 +1343,12 @@ def edit_planted(network: str, pid: str, name: str, evidence: str, *, actor: str
             return {"ok": False, "issue": None, "error": "the name and evidence are the ones "
                     "kept, so nothing is changed"}
         hit.update(new, edited_by=actor, edited_at=_iso(now))
-        _changed(network, every, history, "edit", hit, actor, now, before, new)
+        _changed(network, every, history, "edit", hit, actor, now, before, new, actor_verified)
     return {"ok": True, "error": "", "issue": hit}
 
 
 def remove_planted(network: str, pid: str, *, actor: str, drawn: str = None,
-                   now: float = None) -> dict:
+                   now: float = None, actor_verified: str = "none") -> dict:
     """Take a planted issue off the sheet (C2913): ``{"ok", "error", "issue"}``. Nothing is
     deleted: the issue stays in the store marked removed (``removed_by``, ``removed_at``) and
     the sheet's history keeps what it was; it leaves the page's counts, both downloads' rows
@@ -1357,7 +1362,8 @@ def remove_planted(network: str, pid: str, *, actor: str, drawn: str = None,
             return {"ok": False, "error": refused, "issue": None}
         before = {k: hit.get(k) for k in ("name", "evidence", "why")}
         hit.update(removed_by=actor, removed_at=_iso(now))
-        _changed(network, every, history, "remove", hit, actor, now, before, None)
+        _changed(network, every, history, "remove", hit, actor, now, before, None,
+                 actor_verified)
     return {"ok": True, "error": "", "issue": hit}
 
 
@@ -1581,9 +1587,14 @@ def change_words(entry: dict) -> str:
 
 
 def changes(history: list) -> list:
-    """The sheet's history newest first, each ``{"at", "by", "action", "words"}``."""
-    return [{"at": e.get("at"), "by": e.get("by"), "action": e.get("action"),
-             "words": change_words(e)} for e in reversed(history or [])]
+    """The sheet's history newest first, each ``{"at", "by", "action", "words"}``: *by* is the
+    person with how they were verified when that was not a verified sign-in (C3023, History's
+    one form, `history_sources._who`; an entry kept before that was recorded says so)."""
+    from modules.history_sources import _who
+
+    return [{"at": e.get("at"), "by": _who(e.get("by") or "", e.get("by_verified", "")),
+             "action": e.get("action"), "words": change_words(e)}
+            for e in reversed(history or [])]
 
 
 # ───────────────────────────────────────────────────────────────────────────── the page's view

@@ -427,9 +427,11 @@ def record_verify(network: str, rid: str, got: dict, *, actor: str, now: float =
 
 
 def close(network: str, rid: str, how: str, *, actor: str, why: str = "",
-          now: float = None) -> dict:
+          now: float = None, actor_verified: str = "none") -> dict:
     """Close card *rid*: ``restored`` (the link is listed and up again: the system's) or
-    ``dismissed`` (a person's, with a reason)."""
+    ``dismissed`` (a person's, with a reason, kept with how they were verified:
+    *actor_verified*, `identity.actor_verification`, ``none`` when the caller does not say;
+    C3023)."""
     if how not in CLOSED:
         raise ValueError(f"a link-failure card is restored or dismissed, not {how!r}")
     if how == "dismissed" and not (why or "").strip():
@@ -437,8 +439,10 @@ def close(network: str, rid: str, how: str, *, actor: str, why: str = "",
     if not any(r.get("id") == rid for r in open_rows(network)["rows"]):
         raise ValueError(f"no link-failure card {rid!r} is open on {network}")
     now = time.time() if now is None else now
-    return _append(network, {"kind": how, "id": rid, "at": _iso(now), "actor": actor,
-                             "why": (why or "").strip()})
+    row = {"kind": how, "id": rid, "at": _iso(now), "actor": actor, "why": (why or "").strip()}
+    if how == "dismissed":
+        row["actor_verified"] = actor_verified
+    return _append(network, row)
 
 
 # ───────────────────────────────────────────────────────────────────────────── the verify

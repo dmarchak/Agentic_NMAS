@@ -147,10 +147,11 @@ def planted_add():
     from modules.sdn import analyst
 
     network = _network()
+    actor = identity.request_actor()
     got = analyst.add_planted(network, request.form.get("name") or "",
                               request.form.get("evidence") or "",
-                              why=request.form.get("why") or "",
-                              actor=identity.request_actor())
+                              why=request.form.get("why") or "", actor=actor,
+                              actor_verified=identity.actor_verification(actor))
     return _region(network, {"planted": got}, 200 if got["ok"] else 422)
 
 
@@ -161,8 +162,9 @@ def planted_why(pid):
     from modules.sdn import analyst
 
     network = _network()
-    got = analyst.set_why(network, pid, request.form.get("why") or "",
-                          actor=identity.request_actor())
+    actor = identity.request_actor()
+    got = analyst.set_why(network, pid, request.form.get("why") or "", actor=actor,
+                          actor_verified=identity.actor_verification(actor))
     return _region(network, {"why": dict(got, pid=pid)}, 200 if got["ok"] else 422)
 
 
@@ -174,9 +176,11 @@ def planted_edit(pid):
     from modules.sdn import analyst
 
     network = _network()
+    actor = identity.request_actor()
     got = analyst.edit_planted(network, pid, request.form.get("name") or "",
                                request.form.get("evidence") or "",
-                               drawn=request.form.get("rev"), actor=identity.request_actor())
+                               drawn=request.form.get("rev"), actor=actor,
+                               actor_verified=identity.actor_verification(actor))
     return _region(network, {"edit": dict(got, pid=pid)}, 200 if got["ok"] else 422)
 
 
@@ -188,8 +192,9 @@ def planted_remove(pid):
     from modules.sdn import analyst
 
     network = _network()
-    got = analyst.remove_planted(network, pid, drawn=request.form.get("rev"),
-                                 actor=identity.request_actor())
+    actor = identity.request_actor()
+    got = analyst.remove_planted(network, pid, drawn=request.form.get("rev"), actor=actor,
+                                 actor_verified=identity.actor_verification(actor))
     return _region(network, {"remove": dict(got, pid=pid)}, 200 if got["ok"] else 422)
 
 

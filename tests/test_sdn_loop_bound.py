@@ -102,7 +102,7 @@ def _ended_by(monkeypatch, reason):
         counted["n"] = 7
         return reason
     monkeypatch.setattr(LP, "schedule", schedule)
-    LP.start(NET, actor="op@example.com", interval=10, run_for=300)
+    LP.start(NET, actor="op@example.com", interval=10, run_for=300, actor_verified="access")
     LP._jobs[NET]["thread"].join(10)
     return LP.status(NET)
 

@@ -366,13 +366,13 @@ def test_one_loop_per_network_and_its_stop_recorded(networks, monkeypatch):  # n
     import threading
     gate = threading.Event()
     monkeypatch.setattr(LP, "run_pass", lambda network, **kw: gate.wait(5))
-    LP.start(NET, actor="op@example.com", interval=5)
+    LP.start(NET, actor="op@example.com", interval=5, actor_verified="access")
     try:
         with pytest.raises(ValueError, match="started by op@example.com"):
             LP.start(NET, actor="other@example.com", interval=5)
         assert LP.status(NET)["running"]
     finally:
-        LP.stop(NET, actor="op@example.com")
+        LP.stop(NET, actor="op@example.com", actor_verified="access")
         gate.set()
         LP._jobs[NET]["thread"].join(10)
     assert not LP.status(NET)["running"]

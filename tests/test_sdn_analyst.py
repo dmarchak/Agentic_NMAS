@@ -462,7 +462,8 @@ def test_an_edit_keeps_who_when_and_before_and_after_in_the_sheet_s_history(worl
     assert got["at"] == "2026-11-06T21:20:00Z", "it keeps when it was planted"
     add, edit = kept["history"]
     assert (add["action"], add["by"], add["before"]) == ("add", PERSON, None)
-    assert edit == {"at": got["edited_at"], "by": TEST_PERSON, "action": "edit", "id": pid,
+    assert edit == {"at": got["edited_at"], "by": TEST_PERSON, "by_verified": "access",
+                    "action": "edit", "id": pid,
                     "name": "A stale drop on OVS 3",
                     "before": {"name": "A stale drop", "evidence": [f"drop:ctl-1:{OVS3}0:*"]},
                     "after": {"name": "A stale drop on OVS 3",
@@ -552,8 +553,8 @@ def test_a_removed_issue_leaves_the_sheet_and_its_counts_and_is_kept_with_its_hi
     gone = next(i for i in kept["issues"] if i["id"] == pid)
     assert gone["removed_by"] == TEST_PERSON and gone["why"] == "mistyped"
     assert kept["history"][-1] == {
-        "at": gone["removed_at"], "by": TEST_PERSON, "action": "remove", "id": pid,
-        "name": "A wrong port", "after": None,
+        "at": gone["removed_at"], "by": TEST_PERSON, "by_verified": "access",
+        "action": "remove", "id": pid, "name": "A wrong port", "after": None,
         "before": {"name": "A wrong port", "evidence": [f"port:ctl-1:{OVS3}:9"],
                    "why": "mistyped"}}
     assert [r["name"] for r in AN.sheets(NET)["sheets"][0]["rows"]] == ["OVS 3's port 3 pulled"]

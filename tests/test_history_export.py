@@ -223,11 +223,11 @@ def _protected_words():
 def _responses(now):
     one = LP.propose(NET, _detection("k4", "192.0.2.66", "192.0.2.66 reached 25 ports"),
                      "drop_source", "low", why="HITL", now=now)
-    LP.resolve(NET, one["id"], "dismissed", actor="op@example.com",
+    LP.resolve(NET, one["id"], "dismissed", actor="op@example.com", actor_verified="access",
                why="normal traffic: the nightly backup", now=now + 1)
     two = LP.propose(NET, _detection("k6", "2001:db8::66", "2001:db8::66 reached 30 ports"),
                      "drop_source", "low", why="HITL", now=now + 2)
-    LP.resolve(NET, two["id"], "dismissed", actor="op@example.com",
+    LP.resolve(NET, two["id"], "dismissed", actor="op@example.com", actor_verified="access",
                why="normal traffic: the nightly backup", now=now + 3)
     refused = LP.propose(NET, _detection("k7", "198.51.100.7", "198.51.100.7 reached 40 ports"),
                          "drop_source", "low", why="HITL", now=now + 4,

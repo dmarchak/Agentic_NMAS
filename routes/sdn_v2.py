@@ -310,7 +310,8 @@ def response_confirm():
                                       who=actor, ask=ask, response_id=rid)
     if done.get("outcome") == "verified" and rid:
         try:
-            loop.resolve(network, rid, "confirmed", actor=actor, operation=done.get("id", ""))
+            loop.resolve(network, rid, "confirmed", actor=actor, operation=done.get("id", ""),
+                         actor_verified=identity.actor_verification(actor))
         except ValueError as exc:
             done["note"] = str(exc)
     if not logged.get("logged"):
@@ -439,8 +440,9 @@ def response_dismiss(rid):
 
     network = _network_of_form()
     try:
-        loop.resolve(network, rid, "dismissed", actor=identity.request_actor(),
-                     why=request.form.get("reason", ""))
+        actor = identity.request_actor()
+        loop.resolve(network, rid, "dismissed", actor=actor, why=request.form.get("reason", ""),
+                     actor_verified=identity.actor_verification(actor))
     except ValueError as exc:
         return _refused_beside(str(exc))
     return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))
@@ -477,8 +479,10 @@ def link_dismiss(lid):
 
     network = _network_of_form()
     try:
-        link_failure.close(network, lid, "dismissed", actor=identity.request_actor(),
-                           why=request.form.get("reason", ""))
+        actor = identity.request_actor()
+        link_failure.close(network, lid, "dismissed", actor=actor,
+                           why=request.form.get("reason", ""),
+                           actor_verified=identity.actor_verification(actor))
     except ValueError as exc:
         return _refused_beside(str(exc))
     return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))
@@ -578,6 +582,8 @@ def loop_set():
     from modules.sdn import loop
 
     network = _network_of_form()
+    actor = identity.request_actor()
+    verified = identity.actor_verification(actor)
     try:
         if request.form.get("run") == "start":
             minutes = request.form.get("run_for")
@@ -586,10 +592,10 @@ def loop_set():
             except ValueError:
                 raise ValueError(f"the loop runs for a number of minutes, not {minutes!r}") \
                     from None
-            loop.start(network, actor=identity.request_actor(), run_for=run_for,
+            loop.start(network, actor=actor, run_for=run_for, actor_verified=verified,
                        interval=float(request.form.get("interval") or loop.DEFAULT_INTERVAL))
         else:
-            loop.stop(network, actor=identity.request_actor())
+            loop.stop(network, actor=actor, actor_verified=verified)
     except ValueError as exc:
         return _refused_beside(str(exc))
     return _strict(render_template("v2/_sdn_view.html", **_ctx("responses")))

@@ -422,9 +422,11 @@ def classified(network: str, response_id: str, got: dict, *, actor: str,
 
 
 def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = "",
-            operation: str = "", now: float = None) -> dict:
+            operation: str = "", now: float = None, actor_verified: str = "none") -> dict:
     """Close an awaiting response, a person's act: ``confirmed`` (with its operation's id) or
-    ``dismissed`` (a reason required). Nothing else closes one: a detection that resolves
+    ``dismissed`` (a reason required), kept with how the person was verified (*actor_verified*,
+    `identity.actor_verification`; ``none`` when the caller does not say, C3023). Nothing else
+    closes one: a detection that resolves
     marks its response inactive (`mark`), never closes it (C1968). A watching row (High packet
     rate, `watch`) a person may dismiss, never confirm: nothing is proposed on it."""
     if how not in ("confirmed", "dismissed"):
@@ -438,7 +440,7 @@ def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = 
         raise ValueError(f"no response {response_id!r} is awaiting a person on {network}")
     now = time.time() if now is None else now
     row = {"kind": how, "id": response_id, "at": _iso(now), "actor": actor,
-           "why": (why or "").strip(), "operation": operation}
+           "actor_verified": actor_verified, "why": (why or "").strip(), "operation": operation}
     _append(network, PENDING_FILE, row)
     return row
 
@@ -2131,11 +2133,24 @@ def run_for_problem(run_for_s) -> str:
     return ""
 
 
+def person_words(actor: str, actor_verified: str) -> str:
+    """A person's act on the loop's log as its line says it: the name, with how they were
+    verified when that was not a verified sign-in (C3023: History's one form,
+    `history_sources._who`), so a line made by nobody identified never reads like a verified
+    person's."""
+    from modules.history_sources import _who
+
+    return _who(actor, actor_verified)
+
+
 def start(network: str, *, actor: str, interval: float = DEFAULT_INTERVAL, driver=None,
-          run_for: float = DEFAULT_RUN_FOR_S, clock=time.monotonic) -> dict:
+          run_for: float = DEFAULT_RUN_FOR_S, clock=time.monotonic,
+          actor_verified: str = "none") -> dict:
     """Start the loop on *network* as *actor*, every *interval* seconds, for *run_for* seconds
     at most (and at most `max_passes` passes): it then stops by itself, recording why. Refuses
-    a second loop on the network, an interval out of bounds, or a bound out of bounds."""
+    a second loop on the network, an interval out of bounds, or a bound out of bounds. The
+    start line keeps who started it and how they were verified (*actor_verified*,
+    `identity.actor_verification`; a caller that does not say is ``none``, not verified)."""
     if isinstance(interval, bool) or not isinstance(interval, (int, float)) or \
             not MIN_INTERVAL <= interval <= MAX_INTERVAL:
         raise ValueError(f"the loop's interval is from {MIN_INTERVAL:g} to {MAX_INTERVAL:g} s, "
@@ -2178,7 +2193,8 @@ def start(network: str, *, actor: str, interval: float = DEFAULT_INTERVAL, drive
 
         job["thread"] = threading.Thread(target=run, name=f"sdn-loop-{network}", daemon=True)
         _jobs[network] = job
-    say(network, "start", f"started by {actor}, every {interval:g} s, for at most "
+    say(network, "start", f"started by {person_words(actor, actor_verified)}, every "
+                          f"{interval:g} s, for at most "
                           f"{run_for / 60:g} minutes (until {job['until']}) or "
                           f"{job['max_passes']} passes, as job {job['id']}",
         run_for_s=run_for, until=job["until"], max_passes=job["max_passes"])
@@ -2230,8 +2246,9 @@ def stopped_by_restart(network: str) -> dict:
     return rows[-1]
 
 
-def stop(network: str, *, actor: str) -> dict:
-    """Stop the loop on *network* after its current pass, recording who."""
+def stop(network: str, *, actor: str, actor_verified: str = "none") -> dict:
+    """Stop the loop on *network* after its current pass, recording who and how they were
+    verified (as `start`)."""
     with _jobs_lock:
         job = _jobs.get(network)
         if not job or not job["thread"].is_alive():
@@ -2242,7 +2259,7 @@ def stop(network: str, *, actor: str) -> dict:
         # was written. A pass already running may still write after it. The stop is set even
         # when the line cannot be written: Stop always stops the loop.
         try:
-            say(network, "stop", f"stopped by {actor}")
+            say(network, "stop", f"stopped by {person_words(actor, actor_verified)}")
         finally:
             job["stop"].set()
     return {"running": False, "stopped_by": actor}
