@@ -42,6 +42,12 @@ SDK and parses the recorded Ryu).
 **A firing bound names the mutant and the time it ran:** a mutant whose run passes its bound
 is `stopped` ("stopped at its bound of 0.500 s, after 0.501 s"), which is not a survivor (the
 tests did not pass); the step's bound firing leaves the rest `not run`, naming it.
+
+**A stopped mutant is run once more, after the others (C4586):** a loop that never ends stops
+again, and one stopped by a slow moment of the host is killed or survives, so its noise neither
+hides a survivor nor changes the verdict. The second run has the same bound and is inside the
+step's, whose bound allows every mutant its whole one; with none of it left, the first answer
+stands.
 """
 
 import ast
@@ -331,6 +337,20 @@ def run_mutants(prepared: "runner.Prepared", baseline: float, *, ceiling: int = 
     results, fired = [], None
     started = time.perf_counter()
     step_deadline = started + step_bound
+
+    def judge(mutant, this_bound):
+        codes = dict(prepared.job_codes)
+        codes[mutant.module] = mutant.code
+        run = runner.run(prepared, job_codes=codes, bound=this_bound, fail_fast=True)
+        if run.stopped:
+            return MutantResult(mutant, "stopped", run.seconds,
+                                message=f"mutant {mutant.key} ({mutant.where}; "
+                                        f"{mutant.change}) {run.stopped}")
+        if run.passed:
+            return MutantResult(mutant, "survived", run.seconds)
+        first = run.failures()[0]
+        return MutantResult(mutant, "killed", run.seconds, by=first.id, message=first.message)
+
     for mutant in chosen:
         remaining = step_deadline - time.perf_counter()
         if fired or remaining <= 0:
@@ -339,20 +359,10 @@ def run_mutants(prepared: "runner.Prepared", baseline: float, *, ceiling: int = 
                               f"{time.perf_counter() - started:.3f} s")
             results.append(MutantResult(mutant, "not run", message=fired))
             continue
-        this_bound = min(bound, remaining)
-        codes = dict(prepared.job_codes)
-        codes[mutant.module] = mutant.code
-        run = runner.run(prepared, job_codes=codes, bound=this_bound, fail_fast=True)
-        if run.stopped:
-            results.append(MutantResult(mutant, "stopped", run.seconds,
-                                        message=f"mutant {mutant.key} ({mutant.where}; "
-                                                f"{mutant.change}) {run.stopped}"))
-        elif run.passed:
-            results.append(MutantResult(mutant, "survived", run.seconds))
-        else:
-            first = run.failures()[0]
-            results.append(MutantResult(mutant, "killed", run.seconds, by=first.id,
-                                        message=first.message))
+        results.append(judge(mutant, min(bound, remaining)))
+    for n, result in enumerate(results):
+        if result.outcome == "stopped" and step_deadline - time.perf_counter() >= bound:
+            results[n] = judge(result.mutant, bound)
     for mutant in past:
         results.append(MutantResult(mutant, "not run", message=(
             f"past the ceiling of {ceiling} mutants ({len(generated.mutants)} made)")))

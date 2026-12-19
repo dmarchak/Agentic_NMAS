@@ -191,6 +191,30 @@ def test_a_mutant_past_its_bound_is_stopped_and_named(tmp_path):
     assert [m.change for m in report.survivors] == ["`0` became `1`"]
 
 
+def test_a_slow_moment_of_the_host_neither_hides_a_survivor_nor_moves_the_verdict(
+        tmp_path, monkeypatch):
+    """C4586: each mutant's first run meets a stall (the real runner, given no time at all), so
+    each is stopped; run once more, each is what it is, and the one whose loop never ends is
+    stopped again, after two runs and no third."""
+    p = prepared(tmp_path, COUNT_UP, {"test_a.py": (
+        "from job import count_up\n\n\ndef test_three():\n    assert count_up(3) == 3\n")})
+    base = R.run(p)
+    quiet = [(r.mutant.key, r.outcome) for r in
+             M.run_mutants(p, base.seconds, min_bound=0.1).results]
+    assert {o for _k, o in quiet} == {"killed", "survived", "stopped"}, "floor: one of each"
+    real, runs = R.run, {}
+
+    def stalls_first(prepared_, *, job_codes, bound, **kw):
+        key = tuple(sorted((m, c.co_code, c.co_consts) for m, c in job_codes.items()
+                           if hasattr(c, "co_code")))
+        runs[key] = runs.get(key, 0) + 1
+        return real(prepared_, job_codes=job_codes, bound=0.0 if runs[key] == 1 else bound, **kw)
+    monkeypatch.setattr(M.runner, "run", stalls_first)
+    report = M.run_mutants(p, base.seconds, min_bound=0.1)
+    assert [(r.mutant.key, r.outcome) for r in report.results] == quiet
+    assert set(runs.values()) == {2} and len(runs) == len(quiet)
+
+
 def test_the_steps_bound_stops_the_rest_and_names_itself(tmp_path, monkeypatch):
     """A run that overruns its own bound (a single C-level operation the watch cannot stop)
     is caught by the step's bound, which leaves the rest not run, naming it."""
