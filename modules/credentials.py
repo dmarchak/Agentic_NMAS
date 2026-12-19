@@ -37,6 +37,12 @@ log = logging.getLogger(__name__)
 _FILE = os.path.join(DATA_DIR, "credential_profiles.json")
 
 
+class RefusedForTheAI(PermissionError):
+    """A write to the credential store made as the AI (C3766; `identity.ai_refusal`): the
+    AI's role never changes a credential, so the store refuses it, naming the entries it
+    would have changed (names only), before anything is written."""
+
+
 class CredentialStoreUnreadable(RuntimeError):
     """The credential store exists and could not be read, on a WRITE path.
 
@@ -126,15 +132,23 @@ def _save(data: dict) -> None:
         # A save outside the lock is a read-modify-write that nothing
         # serialised (C157): refuse, never race.
         raise RuntimeError("credentials: _save() outside the store lock")
-    os.makedirs(os.path.dirname(_FILE), exist_ok=True)
     # EVERY WRITE LOGGED, with what it changed and who made it, names only
     # (C156: a clear left no trace, so a vanished override had no cause).
     try:
         before = json.load(open(_FILE, encoding="utf-8")) if os.path.exists(_FILE) else {}
     except (json.JSONDecodeError, OSError):
         before = {}
-    log.info("credentials: write by pid %d (%s): %s", os.getpid(), _writer_label(),
-             _key_changes(before, data))
+    changes = _key_changes(before, data)
+    # NEVER AS THE AI (C3766): the one write path every credential writer passes through
+    # refuses a write made while the AI acts, beside the route gates, naming what it would
+    # have changed; nothing is written.
+    from modules import identity
+    why = identity.ai_refusal(f"the credential store ({changes})")
+    if why:
+        log.warning("credentials: %s", why)
+        raise RefusedForTheAI(why)
+    os.makedirs(os.path.dirname(_FILE), exist_ok=True)
+    log.info("credentials: write by pid %d (%s): %s", os.getpid(), _writer_label(), changes)
     # OWNER-ONLY, and a temp file PER WRITE (C157, C20): a shared `.tmp` let
     # two writers share one inode and install a mixture. The name matches the
     # checker's `credential_profiles.json.*` pattern.

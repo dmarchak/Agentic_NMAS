@@ -6358,3 +6358,28 @@ line: auth 7 characters, then priv 8.
 | M9 the found test inverted | killed (2 failed) | the same |
 
 **The result: 10 mutants with the canary, all killed.**
+
+## 2026-12-19: the credential store refuses a write made as the AI (C3766), by hand
+
+**The change.** `modules/credentials.py` `_save` is the one write path every credential writer
+passes through. It is the irreversible tier's because it writes secret values. Before it
+writes, it asks `identity.ai_refusal`. If the AI is acting (`identity.as_ai`, or an AI identity
+carried into a job), `_save` refuses with `RefusedForTheAI`. The refusal names the entries the
+write would have changed (`_key_changes`, names only) and nothing is written. A person's write
+is unchanged.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control). The scripts are in the session's scratch: `c3766_mutate.py`
+and `c3766_hand_check.sh`. Each mutant was run against tests/test_ai_store_refusals.py and
+tests/test_credential_store_integrity.py, 26 tests. Run 2026-12-19 03:40 UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: the refusal's words never asked for (`why = ""`) | killed (1 failed) | `TestCredentialStore::test_every_writer_as_the_ai_is_refused_with_nothing_written` |
+| M1 the check inverted (`if not why`) | killed (every person's write refused) | tests/test_credential_store_integrity.py's writes, among them `test_a_fresh_install_with_no_store_saves_its_first_profile_and_override` |
+| M2 the refusal logged, never raised | killed (1 failed) | `test_every_writer_as_the_ai_is_refused_with_nothing_written` |
+| M3 the entries dropped from the words | killed (1 failed) | the same |
+| M4 the check moved after the write | killed (1 failed) | the same (the store's bytes changed) |
+| M5 raised as a plain `RuntimeError` | killed (1 failed) | the same |
+
+**The result: 5 mutants with the canary, all killed.**
