@@ -1,4 +1,85 @@
-# Handoff: findings worked through the night (2026-12-18, written 08:2x UTC)
+# Handoff: findings worked through the night (2026-12-19, written 09:27 UTC)
+
+## The session from 2026-12-18 16:25 UTC to 2026-12-19 09:30 UTC: read this first
+
+- **CRITICAL:** none on any network (Needs attention computed live on the host, read-only, 09:03 UTC). Four
+  warnings: r1's and r2's OSPF adjacency to s3 went down once each, and the s1 and s2 alerts
+  Mercury has not classified (9 and 24 times), which are the mails below.
+- **The s1 and s2 mails (your request):**
+  - **The cause, confirmed before any change:** vIOS logs `%LINK-2-INTVULN` on Gi0/2 of s1
+    and s2. One such line fires "Critical syslog received" at once, and it clears about 5
+    minutes later. Each firing opened an incident and sent two mails. It is not a switch fault.
+  - **The change (14068bd2, C534):** a person can classify a message as known noise. Its
+    firings then open no incident and send no mail. Any other critical line still does.
+  - **They continue until you press it once:** Known noise… on any s1 or s2 INTVULN incident
+    (for example `hi-9c3fa3468d6f`), with a reason. One press covers Gi0/2 on both switches.
+    Until then they also crowd the incident history: 196 of the 200 closed incidents kept
+    are theirs, and it reaches back 5.7 days (C4582).
+- **Landed and deployed, each through the gate, SMOKE OK:** 
+  - **Self-healing and incidents:** C534 (known noise), C3545 and C3158 (Review the fix…,
+    Re-subscribe…, Lift the halt…, Stop and Resume everywhere open as modals), C2844 (a
+    can't-fix told again after a restart), C4572 (the AI's plan is offered beside its shorter
+    route), C4220, C3084, C4574 (Run… on a built-in fix's page, broken on the host from
+    07fad7a3d, 2026-12-18 02:32 UTC, until 53fac8a2), C3905 (a repair that can restart a
+    router says so) and C1430 (an intent edit that drops Mercury's way in is named and needs a
+    tick), both b366298f.
+  - **Operations drawn as their stages, part of C3163:** deploy, restore, rotation, reload,
+    Restore intent and Adopt. C4469 and C4470 in part: Restore intent is held by a no-change
+    window and offers the archive it lacks.
+  - **Credentials:** C2032 (the emergency access backup's age and reach, a rotation policy's
+    day), C1665 (devices attended only), C3766 (the AI refused at every store it could write).
+  - **SDN:** C4569 (the Lab 9 kit's fixes on main), C3023, C3097 in part.
+  - **Speed:** C3166 (a page load no longer pays for a full collection).
+  - **History, search, DHCP:** C3177 and C3290 in part, C1784 in part, C2422, C1399, C1783
+    (the search finds the port a host is on).
+  - **The night's last commits:** C1793 (where an endpoint was before), C2908 in part, C4400 (a kept snapshot's own Analyse) (817a295d); one commit: C3055 and C4580 (Retire on a NetBox-sourced network failed at its last step, and could not be run again), C2548 (a fresh install's first device), C3600 (a restore of several devices stops at its first failure), C1731, C1875, C3900, C3025, C4161 (what AI reads wait on, and the pings and the collector route it was refused), C3777 (command shapes waiting on an admin, on Fixes), C4576, C2766 in part (a switch that left its controller is a row), C4469 in part (Restore intent refuses a file with no route back to Mercury), C1513 in part (readers that sign in wait for a held device), C4575, C4578, C4579 (three faults scans found), C559, C1571, C1792, C3774, C1970, C472 (8957422a); **landed, NOT deployed yet** (its gate ended as the backup window began): C1527, C1600 in part (Abandon removes the link subnet its Add device added), C1468 in part (a Verify that stops commits what it wrote), C1513 in part (two readers that sign in to devices no longer do so at once, which timed out the sign-in to s3 in 35% of such runs), C4581 (a DHCP change whose record failed is never said not done), C2290 in part (Change it in words says what it covers when it refuses) (40761b46).
+- **Your five speed-ups ("Do all five", 2026-12-18 17:23 UTC), read only at 09:19 UTC:** they came
+  through another session and sat unread for 16 hours. Where each stands:
+  - Batching findings per gate, and only the changed modules' tests per fix: already how the
+    night's last commits were made. Choosing those tests is still by hand, and it missed one file
+    tonight, which cost a gate.
+  - The gate on the PowerEdge: needs a VM from you (gate-on-the-poweredge).
+  - Parallel worktrees: not started (two agents at most on this laptop, one test run at a time).
+  - A short handoff with the rest archived, and a script for the fidelity hashes: not started.
+- **Waiting on you (docs/handoff/OPERATOR.md):**
+  - alert-mail-recipient: whether alert mails go to your "+mercury" address. Not changed.
+  - gate-on-the-poweredge: the VM above.
+  - c4573-rung-2: recreating the telemetry subscriptions restarted r7 on 2026-11-17. Keep
+    that fix on the ladder or not. Recommended: keep it, its risk stated, run only by your
+    Approve.
+  - known-noise: the press above.
+  - c2346-hook-missing-file: the config-read hook lets a script through when the file is
+    not on disk yet. Recommended: your words for that one refusal.
+  - c1665-s3-attended: s3 set to Attended only in default's rotation policy.
+  - c3097-auto-sentence: the sentence's words.
+  - ci-log-token: it expires 2026-12-30.
+  - Unchanged: c2934-harness-image-cache, c4546-gate-own-scope, c3006-gate-local-files,
+    c2516-local-ci-refs, c3660-gate-message-first, c2239-reload-key, c2522-same-origin-on and
+    claude-md-ci-row.
+- **Not walked:** no screen of this session was opened in a browser on the host (C3596: the
+  agent has no sign-in). C3055 was not run on the Lab 9 kit. Not run on devices or Kea:
+  a restore of several devices (C3600), Restore intent's route check (C4469), Verify with
+  NetBox writes off (C2548), and Abandon's subnet step (C1527).
+- **First next time:** the speed-ups not started: the module-to-test map (from the per-test contexts
+  `scripts/nmas-coverage` already records; templates need their own, since the file missed tonight
+  draws a changed template), this file cut to a short summary with the rest archived, and the
+  fidelity hashes by script. Before them, deploy the last commit (C1527, C4581 and the readers that take turns),
+  outside 02:30 to 03:30 Denver: `nmas-deploy --wait`. Then the count that proves C1513's fix. Before it, s3's sign-in timed out in
+  35% of the runs where the endpoints and RIP readers started together, and in 8% of the
+  endpoints reader's runs alone (Mercury's own log, 12 to 19 December). Count again a day
+  after the deploy (~/Documents/nmas-reports/c1513-s3-signins.py, sent with `nmas-host`, its
+  dates moved past the deploy); then
+  C2512 (one setting that stops the four readers that ask GitHub; the plan is in its row, its
+  board first), and C3515's narrower shape, written in its row.
+- **In the session-end commit:** this handoff, and the register: C3908 (a batch's fixes start in seconds), C454 (the telemetry copy drops what its source expires), C1582 (s4's heartbeat gaps no longer spread) and C3835 closed by reading, C2979 answered (UNKNOWN to C), C2529, C2540 and C2541 UNKNOWN to C (no such switch here), C2417 UNKNOWN to C, C4577 and C4582 (C, new),
+  notes on C2721, C3692, C3020,
+  C3762, C2184, C3515, C3888, C2346,
+  C2512 (its fix planned in the row), C2576,
+  C1500, C1682 (s3's heartbeat window reads current), C1856 (one syslog rule is 242 of the week's 243 alerts)
+  and C4469 (its route check read on the 12 devices: none refused), and the open count recomputed.
+- **Uncommitted on purpose:** the protected-guard work waiting on your words
+  (scripts/nmas-gate, scripts/nmas-local-ci, tests/test_nmas_gate.py, tests/test_local_ci.py,
+  docs/TESTING.md's guard hunk, and the new scripts/nmas-worktree). nothing else.
 
 ## The session from 2026-12-17 18:57 UTC to 2026-12-18 09:30 UTC: read this first
 

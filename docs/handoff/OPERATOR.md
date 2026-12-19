@@ -8,6 +8,36 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### alert-mail-recipient
+
+- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** another of the operator's sessions passed on, at
+  2026-12-18 17:17 UTC, a request to send Mercury's alert mails to the operator's second address (the
+  one with "+mercury" in it), so a mail filter can catch them. It was read only 16 hours later, and
+  the operator's words in it came without the message they answered, so nothing was changed.
+  **Options:** (a) the operator's words here, and the agent changes the recipient only, the
+  "[Mercury]" subject kept; (b) the operator changes it in Settings; (c) leave it.
+  **Recommendation:** (a).
+
+### gate-on-the-poweredge
+
+- **Asked (2026-12-19 09:21 UTC, 02:21 Denver):** the operator approved five ways to speed the
+  findings up ("Do all five", 2026-12-18 17:23 UTC, read 16 hours later). One of them, the gate on
+  the PowerEdge, needs a machine there to run it, and the hypervisor is read-only for the agent.
+  **Needed from the operator:** a Linux VM with about 32 GB of memory and 10 or more vCPUs, apart from the
+  lab host and the NMAS host, reachable by ssh from the laptop. (From 29 GB free the gate runs its
+  ten jobs at once, not in three waves.) Moving the gate there also changes a protected guard
+  (`scripts/nmas-gate`), so it needs the operator's words for that change.
+
+### c2346-hook-missing-file
+
+- **Asked (2026-12-19 08:57 UTC, 01:57 Denver):** the hook that keeps the agent from reading
+  raw configs on a host does not check a script that is not on disk yet when it looks, so a
+  script written and sent in two calls started together goes through (C2346; it happened once,
+  printing only commit times and ids). The hook is a protected guard. **Options:** (a) your
+  words, e.g. "c2346-hook-missing-file: (a). I authorise `claude-no-raw-config-reads` refusing a
+  host send whose script file is missing, and its test. No other change."; (b) leave it.
+  **Recommendation:** (a).
+
 ### c4573-rung-2
 
 - **Asked (2026-12-19 ~05:35 UTC, 22:35 Denver on the 18th):** the lost stream's rung 2
