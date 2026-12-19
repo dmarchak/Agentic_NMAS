@@ -330,6 +330,25 @@ class S3ArchiveIntegration(IntegrationClient):
         return {"ok": False, "steps": steps, "error": f"{bad['name']} failed: {bad['detail']}"}
 
 
+def mover(list_name: str, rows: str, metadata: dict = None):
+    """``(put, "")``, *put* writing ``(key, bytes)`` to *list_name*'s archive, or ``(None,
+    why)`` naming why none can be built: what each record kept past its retention moves by
+    (Show commands' answers, the alert history, the endpoint history). *rows* names what stays
+    here meanwhile."""
+    integration = archive(list_name)
+    if not integration.is_configured():
+        return None, (f"{list_name or 'Default'} has no S3/MinIO archive configured, so {rows} "
+                      "stay here, unmoved")
+    try:
+        client = integration.client()                # TLS verification as set (C355)
+    except Unavailable as exc:
+        return None, f"{exc}, so {rows} stay here"
+
+    def put(key, data):
+        integration.put(integration.key(key), data, metadata=metadata, client=client)
+    return put, ""
+
+
 def archive(list_name: str = "") -> S3ArchiveIntegration:
     """The archive FOR *list_name* (its settings inherit the installation's), or the
     installation's own when none is given."""

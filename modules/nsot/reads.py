@@ -1043,20 +1043,8 @@ def expire(list_name: str, now: float = None, archive=None) -> dict:
 
 def _s3_put(list_name: str):
     """``(put, "")`` for the network's S3/MinIO archive, or ``(None, why)``."""
-    from modules.integrations.s3_archive import Unavailable, archive
-    integration = archive(list_name)
-    if not integration.is_configured():
-        return None, (f"{list_name} has no S3/MinIO archive configured, so answers past "
-                      "retention stay here, unmoved")
-    try:
-        # The archive's one client (TLS verification as set: C355).
-        client = integration.client()
-    except Unavailable as exc:
-        return None, f"{exc}, so answers past retention stay here"
-
-    def put(key, data):
-        integration.put(integration.key(key), data, client=client)
-    return put, ""
+    from modules.integrations.s3_archive import mover
+    return mover(list_name, "answers past retention")
 
 
 # --------------------------------------------------------------------------- as a job

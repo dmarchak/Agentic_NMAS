@@ -787,6 +787,11 @@ LINE_STORES["ai_feedback"] = _installation_store("ai_feedback", "AI answers said
 LINE_STORES["heal_steps"] = _network_store("heal_steps", "Self-healing step log", "steps",
                                            "heal_steps.jsonl")
 
+# Each change of where an endpoint is attached (C1793): one file per network, one line per
+# change, through `store_append` and `store_rows_kept` (`modules/endpoint_history.py`).
+LINE_STORES["endpoint_history"] = _network_store("endpoint_history", "Endpoint history",
+                                                 "changes", "endpoint_history.jsonl")
+
 
 # ── The files ────────────────────────────────────────────────────────────────────────────────
 

@@ -8,6 +8,9 @@ in four groups.
   held for the network (`endpoints.stored`), by hostname, by IPv4 or IPv6 address, or by MAC in
   any common format, whole or in part; each says its device, interface, VLAN and when it was
   last seen there (`endpoints.seen`), and opens that interface.
+- **Where it was before** (C1793): an endpoint named by its whole address or MAC, held now or
+  not, or by the hostname of one held now, also answers with the places it held earlier and when,
+  from the endpoint history, opening their device's moves there.
 - **Commands**: Mercury's actions by their words and the words they are known by, each opening
   where it is done, never doing it (Save all configs… opens Save's plan, which still asks for
   its confirmation); and any text starting "show " offered to Run commands, filled in.
@@ -23,7 +26,7 @@ import re
 from modules import nav
 
 #: The most a group draws.
-LIMITS = {"devices": 6, "endpoints": 5, "commands": 5, "pages": 5}
+LIMITS = {"devices": 6, "endpoints": 5, "earlier": 3, "commands": 5, "pages": 5}
 
 #: Part of an IPv4 address as a person types it: one to four groups of up to three digits, a dot
 #: among them. A MAC's dotted groups have four digits, so the two never read as each other.
@@ -92,18 +95,26 @@ def address_like(typed: str) -> bool:
     return low.count(":") >= 2 and not re.search(r"[^0-9a-f:.]", low)
 
 
+def whole_address(typed: str) -> bool:
+    """Whether what was typed is one whole address or MAC, which can name a host held no longer;
+    a part of one names none (C1793)."""
+    from modules import endpoints as E
+    try:
+        ipaddress.ip_address((typed or "").strip())
+        return True
+    except ValueError:
+        return len(_mac_part((typed or "").strip().lower())) == 12 and bool(E.mac_of(typed))
+
+
 def _endpoint_rank(e: dict, low: str) -> int:
     """How well endpoint *e* answers *low*: 0 whole (its hostname, an address, its MAC), 1 its
     hostname or an address starts with it, 2 its hostname or its MAC contains it, else -1."""
+    from modules import endpoints as E
     host = (e.get("hostname") or "").lower()
     addresses = [a.lower() for a in e.get("addresses") or []]
     digits = _mac_part(low)
     mac = re.sub(r"[^0-9a-f]", "", (e.get("mac") or "").lower())
-    whole = low
-    try:
-        whole = str(ipaddress.ip_address(low))          # 2001:DB8:0::5 is 2001:db8::5
-    except ValueError:
-        pass
+    whole = E.address_of(low)
     if low == host or whole in addresses or (digits and digits == mac):
         return 0
     if (host and host.startswith(low)) or (("." in low or ":" in low)
@@ -141,19 +152,43 @@ def _endpoint_answer(e: dict, held: set, stale_hours: int, now: float = None) ->
             "where": where}
 
 
+def _earlier_answer(stay: dict, held: set) -> dict:
+    """A place an endpoint held before (`endpoint_history.earlier`) as an answer: the place, its
+    VLAN and from when to when, opening the moves History keeps (its device's, while it is still
+    one of the network's). Its times are instants the screen draws in the viewer's zone."""
+    from modules import history_sources as HS
+
+    device = stay.get("device") or ""
+    until = stay.get("last_seen") or ""
+    where = " · ".join(w for w in (
+        HS.endpoint_place(stay), f"VLAN {stay['vlan']}" if stay.get("vlan") else "",
+        f"{stay.get('since') or '?'} to {until}" if until else
+        f"from {stay.get('since') or '?'}, its last sighting there not recorded") if w)
+    return {"words": " · ".join(stay["names"][:2]), "endpoint": "v2.history_page",
+            "args": {"kind": "endpoints", "since": "", **({"device": device}
+                                                          if device in held else {})},
+            "where": where}
+
+
 def find(list_name: str, typed: str, devices: list, unreadable: str = "",
-         endpoints: dict = None, stale_hours: int = 24, now: float = None) -> dict:
+         endpoints: dict = None, stale_hours: int = 24, now: float = None,
+         history=None) -> dict:
     """The answers for *typed* in *list_name*, *devices* its inventory rows (``name``,
     ``platform``), *unreadable* why they could not be read (drawn: no device found is not the
     same as none read), *endpoints* the endpoint store's value (`endpoints.stored`): ``{"q",
-    "list", "devices", "endpoints", "commands", "pages", "any", "unreadable",
-    "no_endpoints"}``, each answer ``{"words", "endpoint", "args", "where"}`` (a device's
-    ``where`` its platform). ``no_endpoints`` is why no endpoint is held, said when what was
-    typed can only be one's address."""
+    "list", "devices", "endpoints", "earlier", "commands", "pages", "any", "unreadable",
+    "no_endpoints", "no_earlier"}``, each answer ``{"words", "endpoint", "args", "where"}`` (a
+    device's ``where`` its platform). ``no_endpoints`` is why no endpoint is held, said when what was
+    typed can only be one's address. *history* reads the endpoint history
+    (`endpoint_history.read`), asked only when what was typed is an address or a MAC,
+    or is the hostname of an endpoint held; ``no_earlier`` is why it could not be read."""
+    from modules import endpoint_history as EH
+
     q = " ".join((typed or "").split())
     low = q.lower()
     out = {"q": q, "list": list_name, "devices": [], "endpoints": [], "commands": [],
-           "pages": [], "any": False, "unreadable": unreadable, "no_endpoints": ""}
+           "earlier": [], "pages": [], "any": False, "unreadable": unreadable,
+           "no_endpoints": "", "no_earlier": ""}
     if not low:
         return out
     ranked = sorted(((r, d["name"].lower(), d) for d in devices
@@ -161,9 +196,8 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "",
     out["devices"] = [{"words": d["name"], "endpoint": "device_v2.device",
                        "args": {"name": d["name"]}, "where": d.get("platform", "")}
                       for _r, _n, d in ranked[:LIMITS["devices"]]]
-    ends = endpoints or {}
+    ends, held, best = endpoints or {}, {d["name"] for d in devices}, []
     if ends.get("state") == "read":
-        held = {d["name"] for d in devices}
         best = sorted(((r, (e.get("hostname") or "~").lower(), e.get("mac", ""), e)
                        for e in ends.get("endpoints") or []
                        for r in [_endpoint_rank(e, low)] if r >= 0), key=lambda t: t[:3])
@@ -171,6 +205,12 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "",
                             for *_r, e in best[:LIMITS["endpoints"]]]
     elif address_like(low):
         out["no_endpoints"] = ends.get("why") or "the endpoint store was not asked"
+    if history and (whole_address(q) or (best and best[0][0] == 0)):
+        got = history()
+        if got["state"] == "unreadable":
+            out["no_earlier"] = got["error"]
+        out["earlier"] = [_earlier_answer(s, held)
+                          for s in EH.earlier(got["rows"], q)[:LIMITS["earlier"]]]
     if low.startswith("show "):
         out["commands"].append({"words": f"Run {q} on devices…",
                                 "endpoint": "reads_v2.show_commands", "args": {"command": q},
@@ -188,5 +228,6 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "",
                     for r in [_rank(label, low)] if r >= 0), key=lambda t: t[0])
     out["pages"] = [{"words": label, "endpoint": e, "args": a, "where": wh}
                     for _r, label, e, a, wh in pages[:LIMITS["pages"]]]
-    out["any"] = bool(out["devices"] or out["endpoints"] or out["commands"] or out["pages"])
+    out["any"] = bool(out["devices"] or out["endpoints"] or out["earlier"] or out["commands"]
+                      or out["pages"])
     return out

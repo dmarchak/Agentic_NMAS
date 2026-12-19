@@ -205,6 +205,19 @@ def start(list_name: str, label: str, actor: str, work, *, kind: str = "capture 
     return job_id
 
 
+def landed(job_id: str, so_far) -> None:
+    """A running job's work has part of its answer (one switch of several configured):
+    *so_far*, kept as the job's ``so_far`` beside the payload it will end with, and its keys
+    announced, so its card draws each part as it lands (C2908). Masked by the caller, as the
+    payload is. Nothing once the job ended or was stopped."""
+    with _lock:
+        job = _jobs.get(job_id)
+        if job is None or job.get("state") != "running":
+            return
+        job["so_far"] = so_far
+    _announce(job_id, True)
+
+
 def stop(job_id: str, why: str) -> bool:
     """End a running job from outside its thread (its watchdog, past its bound,
     `troubleshoot_job._watch`): its record failed with *why*, finished now, its end announced

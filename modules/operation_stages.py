@@ -973,6 +973,9 @@ WRITTEN_ELSEWHERE = {
             "decision and its act, jobs the app starts itself (JOBS' heal_to_intent), and by "
             "the record of a heal whose job ended first (modules/heal/interrupted.py); no "
             "route writes it (board H, H6)",
+    "endpoint_moves": "each change of where an endpoint is attached (modules/"
+                      "endpoint_history.py, C1793), written by the endpoint reader's after-store "
+                      "step; no route writes it",
     "notifications": "each attempt to deliver a notification, written by the sender "
                      "(modules/notify/delivery.py) whoever asked: a heal's incident event, a "
                      "Test send or a verification code (board H, H7)",

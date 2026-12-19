@@ -9,10 +9,35 @@
     modules/sdn_switches_page.py builds `d`; drawn in #of-config-op. -#}
 {%- set net = d.network -%}
 {%- macro close(words='Back to Switches') -%}<a class="btn btn-small" href="{{ url_for('sdn_switches_v2.page', list=net) }}" hx-get="{{ url_for('sdn_switches_v2.slot', card='config') }}" hx-target="#of-config-op" hx-swap="outerHTML">{{ words }}</a>{%- endmacro -%}
+{#- One row per switch: the ended card's, and the running one's as each lands (C2908). -#}
+{%- macro results_table(results) %}
+  <div class="table-wrap"><table class="table of-result">
+    <thead><tr><th scope="col">Switch</th><th scope="col">Sent</th><th scope="col">Before → after</th><th scope="col">Verify</th><th scope="col">Outcome</th></tr></thead>
+    {%- for r in results %}
+    <tbody class="of-result-row" data-switch="{{ r.device }}" data-key="of-result-{{ r.device }}">
+    <tr>
+      <td data-l="Switch" class="mono">{{ r.device }}</td>
+      <td data-l="Sent">{% if r.as_intended %}already as intended, nothing sent{% elif r.sent_words %}{{ r.sent_words }}<details data-keep="of-sent-{{ r.device }}"><summary class="small">What was sent</summary><pre class="mono small of-program">{{ r.sent_lines | join('\n') }}</pre></details>{% else %}nothing{% endif %}</td>
+      <td data-l="Before → after">{% for c in r.changes %}<div class="of-change"><span class="of-change-value">{{ c.value }}</span>: {{ c.before }} → {{ c.after }}</div>{% else %}<span class="faint">no value changed</span>{% endfor %}{% if r.changes and r.rollback.ran %}<div class="small faint">{{ 'sent, then put back' if r.rollback.ok else 'sent, and not put back as it was' }}</div>{% endif %}</td>
+      <td data-l="Verify">{% if r.verify %}{{ r.verify_passed }} of {{ r.verify | length }} check{{ 's' if r.verify | length != 1 }} passed{% if r.verify_seconds is not none %} in {{ r.verify_seconds }} s{% endif %}{% if r.verify_at %}, {{ stamp(r.verify_at) }}{% endif %}{% else %}not reached{% endif %}
+        {%- if r.verify or r.id %}<details class="tl-record-d" data-keep="of-rec-{{ r.device }}"><summary>Details for the record</summary><dl class="tl-record">{% if r.id %}<dt>Operation</dt><dd class="mono">{{ r.id }}</dd>{% endif %}{% if r.dpid %}<dt>Datapath</dt><dd class="mono">{{ r.dpid }}</dd>{% endif %}{% for c in r.verify %}<dt>{{ c.name }}</dt><dd>{{ c.state | replace('_', ' ') }}: {{ c.words }}</dd>{% endfor %}</dl></details>{% endif %}</td>
+      <td data-l="Outcome">{{ badge(r.outcome.replace('_', ' '), {'verified': 'ok', 'rolled_back': 'warn'}.get(r.outcome, 'danger')) }}{% if r.error and r.outcome != 'verified' %} <span class="small">{{ r.error }}</span>{% endif %}{% if r.rollback.ran %} <span class="small faint">{{ r.rollback.words }}</span>{% endif %}{% if not r.recorded and r.id %} <span class="small">its record could not be kept</span>{% endif %}</td>
+    </tr>
+    {%- if r.built %}
+    <tr class="of-built"><td colspan="5" class="small">{% with b = r.built %}{% include "v2/_sdn_built_from.html" %}{% endwith %}.</td></tr>
+    {%- endif %}
+    </tbody>
+    {%- endfor %}
+  </table></div>
+{%- endmacro %}
 {%- if d.state_card in ('planning', 'configuring') %}
 <section class="card sdn-op of-op" id="of-config-op" data-holds-live="review" aria-busy="true" aria-label="{{ 'Configuring' if d.state_card == 'configuring' else 'Planning' }}" hx-get="{{ url_for('sdn_switches_v2.configure_job', job=d.job, list=net) }}" hx-trigger="nmas:openflow_configure from:body" hx-swap="outerHTML" data-of-job="{{ d.job }}">
   <h2>{% if d.state_card == 'configuring' %}Configuring OpenFlow{% else %}Planning OpenFlow{% endif %}</h2>
-  <p class="op-wait">{% if d.state_card == 'configuring' %}Each switch is planned again and, if nothing moved since the preview, sent its program while held, verified, rolled back on failure and recorded, one after another.{% else %}Reading each chosen switch's version and running configuration and planning its program from the committed NSOT export. Nothing is sent.{% endif %} The card redraws when it ends, and In progress keeps it if you leave.</p>
+  <p class="op-wait">{% if d.state_card == 'configuring' %}Each switch is planned again and, if nothing moved since the preview, sent its program while held, verified, rolled back on failure and recorded, one after another.{% else %}Reading each chosen switch's version and running configuration and planning its program from the committed NSOT export. Nothing is sent.{% endif %} The card redraws {% if d.state_card == 'configuring' %}as each switch ends{% else %}when it ends{% endif %}, and In progress keeps it if you leave.</p>
+  {%- if d.results %}
+  <h3>{{ d.results | length }} of {{ d.results | length + d.left | length }} done{% if d.left %}; left: <span class="mono">{{ d.left | join(', ') }}</span>{% endif %}</h3>
+  {{- results_table(d.results) }}
+  {%- endif %}
   <div class="apps-acts">{{ close('Back to Switches') }}{% if d.state_card == 'configuring' %}{{ how('openflow-config', 'result') }}{% else %}{{ how('openflow-config', 'preview') }}{% endif %}</div>
 </section>
 {%- elif d.state_card in ('preview', 'nothing') %}
@@ -55,24 +80,10 @@
 {%- elif d.state_card == 'result' %}
 <section class="card sdn-op of-op" id="of-config-op" data-holds-live="review" aria-label="The result">
   <div class="sdn-ctl-hd"><h2>Configured {{ d.ok }} of {{ d.total }}</h2>{{ badge({'ok': 'verified', 'warn': 'partial', 'danger': 'not configured'}[d.level], d.level) }}</div>
-  <div class="table-wrap"><table class="table of-result">
-    <thead><tr><th scope="col">Switch</th><th scope="col">Sent</th><th scope="col">Before → after</th><th scope="col">Verify</th><th scope="col">Outcome</th></tr></thead>
-    {%- for r in d.results %}
-    <tbody class="of-result-row" data-switch="{{ r.device }}" data-key="of-result-{{ r.device }}">
-    <tr>
-      <td data-l="Switch" class="mono">{{ r.device }}</td>
-      <td data-l="Sent">{% if r.as_intended %}already as intended, nothing sent{% elif r.sent_words %}{{ r.sent_words }}<details data-keep="of-sent-{{ r.device }}"><summary class="small">What was sent</summary><pre class="mono small of-program">{{ r.sent_lines | join('\n') }}</pre></details>{% else %}nothing{% endif %}</td>
-      <td data-l="Before → after">{% for c in r.changes %}<div class="of-change"><span class="of-change-value">{{ c.value }}</span>: {{ c.before }} → {{ c.after }}</div>{% else %}<span class="faint">no value changed</span>{% endfor %}{% if r.changes and r.rollback.ran %}<div class="small faint">{{ 'sent, then put back' if r.rollback.ok else 'sent, and not put back as it was' }}</div>{% endif %}</td>
-      <td data-l="Verify">{% if r.verify %}{{ r.verify_passed }} of {{ r.verify | length }} check{{ 's' if r.verify | length != 1 }} passed{% if r.verify_seconds is not none %} in {{ r.verify_seconds }} s{% endif %}{% if r.verify_at %}, {{ stamp(r.verify_at) }}{% endif %}{% else %}not reached{% endif %}
-        {%- if r.verify or r.id %}<details class="tl-record-d" data-keep="of-rec-{{ r.device }}"><summary>Details for the record</summary><dl class="tl-record">{% if r.id %}<dt>Operation</dt><dd class="mono">{{ r.id }}</dd>{% endif %}{% if r.dpid %}<dt>Datapath</dt><dd class="mono">{{ r.dpid }}</dd>{% endif %}{% for c in r.verify %}<dt>{{ c.name }}</dt><dd>{{ c.state | replace('_', ' ') }}: {{ c.words }}</dd>{% endfor %}</dl></details>{% endif %}</td>
-      <td data-l="Outcome">{{ badge(r.outcome.replace('_', ' '), {'verified': 'ok', 'rolled_back': 'warn'}.get(r.outcome, 'danger')) }}{% if r.error and r.outcome != 'verified' %} <span class="small">{{ r.error }}</span>{% endif %}{% if r.rollback.ran %} <span class="small faint">{{ r.rollback.words }}</span>{% endif %}{% if not r.recorded and r.id %} <span class="small">its record could not be kept</span>{% endif %}</td>
-    </tr>
-    {%- if r.built %}
-    <tr class="of-built"><td colspan="5" class="small">{% with b = r.built %}{% include "v2/_sdn_built_from.html" %}{% endwith %}.</td></tr>
-    {%- endif %}
-    </tbody>
-    {%- endfor %}
-  </table></div>
+  {%- if d.stopped %}
+  <p class="apps-refusal" role="alert">{{ icon('warn', 15) }}<span>The job stopped before its end ({{ d.stopped }}).{% if d.left %} Not known for <span class="mono">{{ d.left | join(', ') }}</span>: the first of them may have been reached. Configure from NetBox… again reads each and sends only what it still lacks.{% endif %}</span></p>
+  {%- endif %}
+  {{- results_table(d.results) }}
   <p class="muted small">Recorded on History, one record per switch{% if d.results | selectattr('saved', 'equalto', False) | list %}; {{ (d.results | selectattr('saved', 'equalto', False) | first).save_words }}{% endif %}.</p>
   <div class="apps-acts"><a class="btn btn-small" href="{{ url_for('v2.history_page', kind='sdn') }}">Open the record</a>{{ close() }}{{ how('openflow-config', 'result') }}</div>
 </section>

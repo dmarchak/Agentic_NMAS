@@ -757,9 +757,13 @@ def kept_page(network: str, start: int = 0) -> dict:
     "count", "start", "shown", "older", "newer", "error"}``. Each row: its ``id``, when it
     was collected and by whom, what it holds (`counts`) and its ``seal``: ``holds`` (its hash
     is its content's, `intact`), ``broken`` (it changed since it was kept, so Analyse and the
-    evaluation refuse it) or ``unreadable`` (with why). Reads and hashes at most `KEPT_PAGE`
+    evaluation refuse it) or ``unreadable`` (with why), and ``usd``, what each of the two
+    analyses of it is estimated to cost (C4400), None unless its seal holds. Reads and hashes
+    at most `KEPT_PAGE`
     files; *older* and *newer* are the neighbouring pages' starts, or None. A read: nothing
     is written."""
+    from modules.ai import sdn_analyst_tools
+
     folder = os.path.join(_dir(network), "snapshots")
     out = {"rows": [], "count": 0, "start": 0, "shown": 0, "older": None, "newer": None,
            "error": ""}
@@ -778,17 +782,20 @@ def kept_page(network: str, start: int = 0) -> dict:
         sid = name[:-len(".json")]
         got, err = _read_json(os.path.join(folder, name))
         row = {"id": sid, "collected_at": "", "by": "", "switches": None, "flows": None,
-               "flows_read": None, "seal": "unreadable", "error": err}
+               "flows_read": None, "seal": "unreadable", "error": err, "usd": None}
         try:
             if isinstance(got, dict):
                 row.update(counts(got), collected_at=str(got.get("collected_at") or ""),
                            by=str(got.get("by") or ""),
                            seal="holds" if intact(got) and got.get("id") == sid else "broken")
+                if row["seal"] == "holds":
+                    row["usd"] = {"ask": estimate(got)["usd"],
+                                  "tools": sdn_analyst_tools.estimate(got)["usd"]}
             elif not err:
                 row["error"] = f"{name}: not a snapshot"
         except (AttributeError, TypeError, ValueError) as exc:
             # A file that parses and is not a snapshot's shape: said, never the page's failure.
-            row.update(seal="unreadable", switches=None, flows=None, flows_read=None,
+            row.update(seal="unreadable", switches=None, flows=None, flows_read=None, usd=None,
                        error=f"{name}: not a snapshot's shape ({type(exc).__name__})")
         out["rows"].append(row)
     out.update(count=len(listed), start=start, shown=len(page),

@@ -245,9 +245,14 @@ answer says the device, the interface, the VLAN and when the host was last seen 
 GigabitEthernet1/0 · VLAN 10 · last seen 3 h ago", and opens that interface on the device's
 Configuration tab. Past the network's `endpoint_stale_after_hours` the place is marked **stale**:
 where the host was, perhaps not where it is. A host on a switch only its SDN controller knows, and
-one seen on no port, open the Map. {{product}} reads the switches' MAC tables on a schedule and
-keeps each host's last place only, so the box does not say where a host was before that. When the
+one seen on no port, open the Map. {{product}} reads the switches' MAC tables on a schedule. When the
 network's endpoints have not been read, an address or a MAC says so instead of finding nothing.
+
+Type a host's whole hostname, address or MAC and a fifth group, **Where it was before**, names the
+places it held earlier, newest first, each with when it was first and last seen there. An answer
+opens History's **Endpoints seen and moved** for that device. An address or a MAC also finds a host
+no switch sees any more, and one whose switch was retired. {{product}} keeps these moves from the
+release that began recording them, for the network's `endpoint_history_retention_days`.
 
 ## The rest of the top bar {#top-bar}
 

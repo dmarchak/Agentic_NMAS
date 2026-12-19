@@ -225,6 +225,32 @@ class TestTheEndpointsDrawn:
         assert asked == ["Lab"], asked
         assert "Lab's endpoints are not held (the stored value is unreadable)" in html
 
+    def test_where_it_was_before_is_drawn_and_opens_its_moves(self, lab, held_hosts,  # noqa: F811
+                                                              monkeypatch):
+        """C1793: from the endpoint history, its times in the viewer's zone (a <time>), the
+        link History's own moves; a record that cannot be read is said."""
+        from modules import endpoint_history
+        was = {"device": "r3", "interface": "GigabitEthernet3", "vlan": "20", "port_name": "",
+               "since": "2023-11-01T08:00:00Z", "last_seen": "2023-11-09T08:00:00Z"}
+        row = dict(HOSTS[0], kind="change", event="moved", key="k1",
+                   at="2023-11-14T19:13:20Z", was=was)
+        held_hosts(HOSTS)
+        asked = []
+        monkeypatch.setattr(endpoint_history, "read", lambda n: asked.append(n) or {
+            "state": "ok", "rows": [row], "error": ""})
+        _r, html = _drop(lab, "h1")
+        assert asked == ["Lab"], asked
+        group = html.split("Where it was before</div>", 1)[1]
+        link = re.search(r'href="([^"]+)"', group).group(1)
+        assert "r3 GigabitEthernet3 · VLAN 20 · " in group
+        assert 'datetime="2023-11-01T08:00:00Z"' in group
+        page = lab["client"].get(_h.unescape(link))
+        assert page.status_code == 200 and "kind=endpoints" in link and "device=r3" in link
+        monkeypatch.setattr(endpoint_history, "read", lambda n: {
+            "state": "unreadable", "rows": [], "error": "the file is not JSON lines"})
+        _r, html = _drop(lab, "h1")
+        assert "Where h1 was before could not be read (the file is not JSON lines)" in html
+
 
 # ------------------------------------------------ typed in a real browser, where Firefox runs
 

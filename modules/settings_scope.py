@@ -48,7 +48,7 @@ SCOPES: dict = {
              "snmp_exporter_auth"),
     # C1772: the endpoint layer's schedule and when a kept location is stale, one network's.
     **_group(NETWORK, "endpoints", "endpoint_read_interval_minutes",
-             "endpoint_stale_after_hours"),
+             "endpoint_stale_after_hours", "endpoint_history_retention_days"),
     **_group(NETWORK, "s3_archive", "s3_endpoint", "s3_bucket", "s3_access_key",
              "s3_secret_key", "s3_region", "s3_prefix", "s3_verify_tls"),
     # PHASE8_PLAN 17.1 S2: a network's SDN controller connections, one list (their credentials
@@ -171,7 +171,8 @@ SCOPES: dict = {
              "records_store_ai_calls", "records_store_evidence_packs",
              "records_store_alert_history", "records_store_flow_intent",
              "records_store_explain_answers", "records_store_alert_rule_changes",
-             "records_store_ai_feedback", "records_store_heal_steps"),
+             "records_store_ai_feedback", "records_store_heal_steps",
+             "records_store_endpoint_history"),
     # Phase 8's gateway (modules/ai): one key, one allowance and two caps for the installation.
     **_group(HOST, "ai_gateway", "anthropic_api_key", "person_label_key", "ai_hosted",
              "ai_cap_usd_per_day",

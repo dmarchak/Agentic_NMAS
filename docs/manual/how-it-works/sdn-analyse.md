@@ -77,6 +77,8 @@ Under that line the card names the latest snapshot by its id, as text, with **Co
 it was collected, who collected it, and how many switches and flows it holds. The id is
 what the evaluation is given, so copy it from here.
 
+## Kept snapshots {#kept}
+
 **Kept snapshots** counts every snapshot the network keeps. Open it to list them, newest
 first, ten to a page, with **Older** and **Newer**: each one's id with **Copy**, when it was
 collected (UTC) and by whom, how many switches and flows it holds, and its **seal**. A seal
@@ -84,6 +86,13 @@ that **holds** means the snapshot is exactly what was collected. One that is **b
 changed since it was kept, so **Analyse this network** and the evaluation refuse it. One that
 is **unreadable** says why. The list is read when you open it, never on a page view, and
 reading it changes nothing.
+
+**Analyse** and **With the trace tool** on a row ask about that snapshot alone: the network as
+it was when it was collected, such as one kept while you had planted an issue. Each is the same
+recorded, capped press as its button above, with what it is estimated to cost on its hover, and
+the trace tool uses the prompts in use. The answer takes the place of the latest one in the cards below, which name
+the snapshot it is about and say that a newer one is collected. The planted issues are marked
+against that answer. A row whose seal does not hold offers neither.
 
 Each collection is a row on History, under SDN flow operations: who started it and how they
 were verified, and how many switches and flows the snapshot holds, or why it kept nothing.

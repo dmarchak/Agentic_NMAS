@@ -167,7 +167,8 @@ Filters:
     measured-unchanged saves.
   - **What ran on a device:** deploys and restores, rotations, persists, privileged commands
     (Tier 2), reloads, onboarding and adopt, runs cut off midway, and authorised retries.
-  - **What happened to a device:** restarts and planned windows.
+  - **What happened to a device:** restarts, planned windows, and endpoints seen and moved
+    (below).
   - **Decisions and records:** approvals, acknowledgements, break-glass exports, credential
     profiles, expected islands, Topology layouts, saved views, reveals, SSH host keys,
     fleet snapshot decisions, app updates, NetBox imports and removals, Grafana writes (each
@@ -183,6 +184,20 @@ Filters:
     appears, it is the evidence a stall's cause is read from.
 - **Since.**
 - **Jump to:** a day; the timeline starts at its end (below).
+
+**Endpoints seen and moved.** Each time {{product}} finds a host on a switch port for the
+first time, or on a different one, it keeps a row: "web1 moved from edge1 GigabitEthernet1/0 to edge2
+GigabitEthernet0/3". Open the row for its MAC, its IPv4 and IPv6 addresses, the VLAN, and when
+it was first and last seen at the place it left. When a switch leaves the network, the hosts
+last seen on it keep a row too, so where a host was still answers after a retirement. A network
+of many hosts makes many of these, so the Timeline leaves them out until you choose this kind;
+a device's own History tab does the same. A host that changes VLAN on the same port makes no
+row, and neither does one that changes address. The read is on a schedule
+(`endpoint_read_interval_minutes`), so a host that moved twice between two reads shows one
+move. Rows are kept `endpoint_history_retention_days` days (90 by default), then move to the
+network's S3/MinIO archive; with no archive they stay, and where a host is now always stays.
+To find one host, type its name, address or MAC in the top bar's
+[search](getting-started#search).
 
 **Alert rule changes in Grafana.** A change to an alert rule made in Grafana itself (its
 editor, its API or its provisioning files) is a row of its own: "Alert rule changed in

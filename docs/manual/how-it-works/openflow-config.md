@@ -66,7 +66,9 @@ listed under **Not sent** with why. Reading the preview writes nothing.
 
 The preview reads each switch, and the confirm writes to each switch in turn, so each runs as a
 job: the card says **Planning OpenFlow** (or **Configuring OpenFlow**) at once and redraws with
-its preview (or its result) when the job ends. Leave the page meanwhile and **In progress**
+its preview (or its result) when the job ends. While it configures, each switch's result is
+drawn as that switch ends, with how many are done and which are left; a job that stops before its
+end keeps them and names the switches it has no result for. Leave the page meanwhile and **In progress**
 lists it, running and then finished until you open it; its link opens SDN › Switches with the
 card on its answer. A confirm whose switches do not hash to the preview's is refused at once,
 before any switch is read.

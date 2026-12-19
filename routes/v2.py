@@ -810,7 +810,7 @@ def search():
     (`name`, the field the device box always sent), devices, endpoints (C1783), commands and
     pages, drawn under the box. Reads only what is held (`modules/search.py`): no device or
     service is asked."""
-    from modules import endpoints, reads_page, search as S
+    from modules import endpoint_history, endpoints, reads_page, search as S
     from modules.nsot import listref
     from routes.list_param import named_list
     name = named_list(request) or listref.active().name
@@ -827,8 +827,9 @@ def search():
         ends = {"state": "unreadable", "why": str(exc) or type(exc).__name__}
     from flask import url_for
     s = S.find(name, request.args.get("name", ""), devices, unreadable=unreadable,
-               endpoints=ends, stale_hours=endpoints.stale_after_hours(name))
-    for group in ("devices", "endpoints", "commands", "pages"):
+               endpoints=ends, stale_hours=endpoints.stale_after_hours(name),
+               history=lambda: endpoint_history.read(name))
+    for group in ("devices", "endpoints", "earlier", "commands", "pages"):
         s[group] = [{"words": r["words"], "where": r["where"],
                      "href": url_for(r["endpoint"], **r["args"])} for r in s[group]]
     return _strict(render_template("v2/_search_results.html", s=s))

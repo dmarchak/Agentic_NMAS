@@ -15,6 +15,8 @@ collection's, as a snapshot is written when it is collected.
 - **The list**, asked when opened: each snapshot's id, collection time, switches, flows and
   seal (holds, broken, unreadable with why), newest first, ten a page with Older and Newer,
   never more than ten files read; a read that writes nothing.
+- **Analyse** (C4400): a row whose seal holds carries the card's two presses on that snapshot,
+  its answer drawn as being about it; a row whose seal does not hold carries neither.
 - **History** has a row per collection: who and how verified, what the snapshot holds, or
   why it kept nothing; a device's History tab draws none.
 - **A record that cannot be read** is never written over, and the card and History say so.
@@ -22,11 +24,14 @@ collection's, as a snapshot is written when it is collected.
 import json
 import os
 import re
+import types
 from html import unescape
 
 import pytest
 
 from modules import history_sources as H
+from modules.ai import gateway
+from modules.ai import sdn_analyst_tools as TOOLS
 from modules.sdn import analyst as AN
 from modules.sdn import connections as C
 from tests.ai_person import PERSON
@@ -209,7 +214,10 @@ def test_the_list_draws_each_snapshot_s_id_time_counts_and_seal(client):
         (third["id"], "holds"), (second["id"], "broken"), (first["id"], "unreadable")]
     held = AN.counts(third)
     assert page["rows"][0] == {"id": third["id"], "collected_at": _iso(T0 + 7200), "by": PERSON,
-                               "seal": "holds", "error": "", **held}
+                               "seal": "holds", "error": "", **held,
+                               "usd": {"ask": AN.estimate(third)["usd"],
+                                       "tools": TOOLS.estimate(third)["usd"]}}
+    assert page["rows"][1]["usd"] is None and page["rows"][2]["usd"] is None
     assert page["rows"][2]["switches"] is None and "JSONDecodeError" in page["rows"][2]["error"]
     assert (page["count"], page["shown"], page["older"], page["newer"]) == (3, 3, None, None)
     r = client.get(f"/v2/sdn/analyse/snapshots?list={NET}")
@@ -259,6 +267,82 @@ def test_many_snapshots_are_a_page_of_ten_and_no_more_files_are_read(client, mon
         "<tr data-seal=") == 10
     assert "No snapshot is kept for Branch yet" in _html(
         client.get("/v2/sdn/analyse/snapshots?list=Branch"))
+
+
+def _presses(html, sid):
+    """*sid*'s row's presses: ``{the route it posts to: (its button's words, what it sends)}``,
+    read from the row as it is drawn."""
+    (row,) = [r for r in re.findall(r"<tr data-seal=.*?</tr>", html, re.S) if sid in r]
+    out = {}
+    for url, form in re.findall(r'<form[^>]*hx-post="([^"]+)"[^>]*>(.*?)</form>', row, re.S):
+        words = re.search(r'<span class="op-idle">(.*?)</span>', form).group(1)
+        out[url.split("?")[0]] = (words, dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">',
+                                           form)))
+    return out
+
+
+def test_a_kept_snapshot_is_analysed_from_its_row_by_either_technique(  # noqa: F811
+        client, world, monkeypatch):
+    """C4400: both presses asked the latest alone, so an analysis of a kept one (a planted
+    issue's) could be made by no control. Each row's press asks about its own snapshot, and
+    the card names the snapshot its answer is about."""
+    _fake_provider(world, monkeypatch)
+    old, new = _keep(0), _keep(1)
+    html = _html(client.get(f"/v2/sdn/analyse/snapshots?list={NET}"))
+    presses = _presses(html, old["id"])
+    assert {u: w for u, (w, _f) in presses.items()} == {
+        "/v2/sdn/analyse/ask": "Analyse", "/v2/sdn/analyse/ask-tools": "With the trace tool"}
+    for url, key, part in (("/v2/sdn/analyse/ask", "result", lambda v: v["result"]),
+                           ("/v2/sdn/analyse/ask-tools", "tools", lambda v: v["tools"]["result"])):
+        _words, form = presses[url]
+        world.answer = {"findings": []} if key == "result" else {"findings": [], "reads": []}
+        assert form == {"list": NET, "snapshot": old["id"]}
+        before = len(world.sent)
+        r = client.post(url, data=form, headers={"HX-Request": "true"})
+        drawn = _html(r)
+        assert r.status_code == 200 and len(world.sent) > before, key
+        assert part(AN.view(NET))["snapshot_id"] == old["id"] != new["id"]
+        assert f'({old["id"]}); a newer one is collected' in drawn, key
+    assert AN.latest_snapshot(NET)["id"] == new["id"], "the latest is still the latest"
+
+
+def _fake_provider(world, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(gateway, "anthropic_adapter",
+                        types.SimpleNamespace(**{**vars(gateway.anthropic_adapter),
+                                                 "send": world.send}))
+
+
+def test_a_row_whose_seal_does_not_hold_offers_no_press_and_a_press_sends_nothing(  # noqa: F811
+        client, world, monkeypatch):
+    """The row offers none, and the press it would have made, posted anyway, is refused."""
+    _fake_provider(world, monkeypatch)
+    kept = _keep(0)
+    path = os.path.join(AN._dir(NET), "snapshots", f"{kept['id']}.json")
+    doc = json.loads(open(path, encoding="utf-8").read())
+    doc["switches"][0]["name"] = "edited"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh)
+    html = _html(client.get(f"/v2/sdn/analyse/snapshots?list={NET}"))
+    assert _presses(html, kept["id"]) == {} and "not while its seal does not hold" in html
+    drawn = _html(client.post("/v2/sdn/analyse/ask", headers={"HX-Request": "true"},
+                              data={"list": NET, "snapshot": kept["id"]}))
+    assert "changed since it was kept (its hash does not match)" in drawn, drawn
+    assert "nothing was sent" in drawn
+    assert world.sent == [] and not AN.view(NET)["result"]
+
+
+def test_the_row_s_presses_are_off_with_the_reason_while_ai_is_off(  # noqa: F811
+        client, world, monkeypatch):
+    from modules.settings_schema import write_settings
+    _fake_provider(world, monkeypatch)
+    kept = _keep(0)
+    assert write_settings({"ai_hosted": {}})["ok"]
+    html = _html(client.get(f"/v2/sdn/analyse/snapshots?list={NET}"))
+    assert len(_presses(html, kept["id"])) == 2
+    assert html.count('data-ai-off="ai_off"') == 2 and "hosted AI is off" in html
+    r = client.post("/v2/sdn/analyse/ask", headers={"HX-Request": "true"},
+                    data=_presses(html, kept["id"])["/v2/sdn/analyse/ask"][1])
+    assert world.sent == [] and "hosted AI is off" in _html(r), "pressed anyway: refused"
 
 
 def test_a_file_that_is_no_snapshot_is_said_and_the_page_still_draws(world):  # noqa: F811

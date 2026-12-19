@@ -34,6 +34,7 @@ class: nothing here sends them anywhere.
 """
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -109,6 +110,16 @@ def mac_of(text: str) -> str:
     return ":".join(hexes[i:i + 2] for i in range(0, 12, 2))
 
 
+def address_of(text: str) -> str:
+    """An IPv4 or IPv6 address as the store holds it (2001:DB8:0::5 is 2001:db8::5); anything
+    else as typed, lower case."""
+    low = str(text or "").strip().lower()
+    try:
+        return str(ipaddress.ip_address(low))
+    except ValueError:
+        return low
+
+
 def parse(dialect: str, read: str, text: str) -> list:
     """Each line of *text* the pack's pattern fills, as its named groups (the MAC normalised);
     [] for a dialect with no entry."""
@@ -139,10 +150,22 @@ def _epoch(text: str) -> float:
         return 0.0
 
 
+def _held(old: dict) -> dict:
+    """The place *old* (a kept endpoint) holds, with when it was first and last seen there; one
+    kept before ``since`` was says its last sighting, the earliest time known."""
+    out = {k: old.get(k) or "" for k in ("device", "interface", "vlan", "last_seen")}
+    if old.get("port_name"):
+        out["port_name"] = old["port_name"]
+    return dict(out, since=old.get("since") or out["last_seen"])
+
+
 def locate(reads: dict, leases: list, ports: dict, previous: list = None,
-           now: float = None, controller: list = None) -> dict:
+           now: float = None, controller: list = None, controller_unread: bool = False) -> dict:
     """The network's endpoints from this read: ``{"endpoints": [...], "version", "read_at",
-    "ignored": n}``.
+    "ignored": n, "dropped": [...]}``. Each placed endpoint says ``since`` when it has been
+    where it is, and ``before``, the place it held before with its own since and last_seen;
+    ``dropped`` is the places this read stopped holding, their device gone (the endpoint
+    history's, C1793: `modules/endpoint_history.py`).
 
     *reads*: ``{device: {"mac_table": [...], "arp": [...], "ipv6_neighbors": [...], "error"}}``
     (`parse`'s rows). *leases*: the lease source's rows (``mac``, ``address``, ``hostname``).
@@ -154,8 +177,11 @@ def locate(reads: dict, leases: list, ports: dict, previous: list = None,
     endpoint_hosts`, S14): each locates its MAC on its switch's port (``of:<DPID>``, ``port
     N``) as of the controller's read, unless a device's MAC table located it in this read;
     its addresses, IPv4 and IPv6, join the endpoint's, and the driver's note on what a
-    listing means is kept with it (``note``)."""
+    listing means is kept with it (``note``).
+    *controller_unread*: a controller could not be read, so its switches are not known to have
+    gone: a location on one is carried, as one on a device that could not be read is."""
     from modules.nsot import ifnames
+    from modules.sdn.topology import SWITCH_PREFIX
 
     now = time.time() if now is None else now
     at = _iso(now)
@@ -223,11 +249,16 @@ def locate(reads: dict, leases: list, ports: dict, previous: list = None,
         if lease.get("address") and lease["address"] not in e["addresses"]:
             e["addresses"].append(lease["address"])
         note(e, lease.get("source") or "a DHCP lease")
+    dropped = []
     for old in previous or []:
         mac = old.get("mac", "")
         e = by_mac.get(mac)
         # Its device is still the network's: one read now, or a switch a controller reports.
-        kept = old.get("device") in reads or old.get("device") in switches
+        kept = old.get("device") in reads or old.get("device") in switches or (
+            controller_unread and (old.get("device") or "").startswith(SWITCH_PREFIX))
+        if old.get("device") and not kept and not (e and e["device"]):
+            dropped.append(dict(_held(old), mac=mac, hostname=old.get("hostname", ""),
+                                addresses=list(old.get("addresses") or [])))
         if e is None:
             if kept:
                 by_mac[mac] = dict(old)            # not seen in this read: kept, its age said
@@ -235,11 +266,21 @@ def locate(reads: dict, leases: list, ports: dict, previous: list = None,
         if not e["device"] and kept:
             e.update(device=old["device"], interface=old.get("interface", ""),
                      vlan=old.get("vlan", ""), last_seen=old.get("last_seen", ""))
+        if e["device"] and old.get("device"):
+            if (e["device"], e["interface"]) == (old["device"], old.get("interface", "")):
+                e["since"] = _held(old)["since"]
+                if old.get("before"):
+                    e["before"] = old["before"]
+            else:
+                e["before"] = _held(old)
         if not e["hostname"] and old.get("hostname"):
             e["hostname"] = old["hostname"]
+    for e in by_mac.values():
+        if e["device"] and not e.get("since"):
+            e["since"] = e["last_seen"]
     endpoints = [by_mac[m] for m in sorted(by_mac)]
     key = json.dumps([(e["mac"], e["device"], e["interface"]) for e in endpoints])
-    return {"endpoints": endpoints, "read_at": at, "ignored": ignored,
+    return {"endpoints": endpoints, "read_at": at, "ignored": ignored, "dropped": dropped,
             "version": "ep-" + hashlib.sha256(key.encode()).hexdigest()[:12]}
 
 

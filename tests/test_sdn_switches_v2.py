@@ -1003,6 +1003,57 @@ class TestConfigureIsAJob:
         (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
         assert in_flight.job_opened(row, viewer), "drawn on its page, it is opened"
 
+    def _two(self, tab, monkeypatch, second):
+        """Both Aristas confirmed, *second* run in place of the second's apply; the job's card
+        while the second runs, the keys announced by then, and the job."""
+        from modules import invalidation, op_progress
+        from modules.sdn import openflow_config as OC
+
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        SwitchConn.at["2001:db8::6"] = Switch("arista-sw2.txt")
+        tab["listed"]["dpids"] = [DPIDS["arista-sw1"], DPIDS["arista-sw2"]]
+        c, real, said = tab["client"], OC.apply, {}
+        f = _fields(_through(c, f"{BASE}/configure/preview", data={
+            "list": LIST, "device": ["arista-sw1", "arista-sw2"]}).get_data(as_text=True))
+        told, tell = [], invalidation.announce
+        monkeypatch.setattr(invalidation, "announce", lambda keys, **kw: told.append(
+            tuple(keys)) or tell(keys, **kw))
+
+        def apply(network, device, h, **kw):
+            if device == "arista-sw2":
+                job = said["job"] = op_progress.current()
+                said["told"] = told.count(("openflow_configure", "sdn"))
+                said["card"] = unescape(c.get(f"{BASE}/configure/job/{job}?list={LIST}")
+                                        .get_data(as_text=True))
+                second()
+            return real(network, device, h, **kw)
+        monkeypatch.setattr(OC, "apply", apply)
+        done = _through(c, f"{BASE}/configure/confirm", data={
+            "list": LIST, "hash": f["hash"][0], "plan": f["plan"]})
+        return said, unescape(done.get_data(as_text=True))
+
+    def test_each_switch_s_result_is_drawn_as_it_lands(self, tab, monkeypatch):
+        """C2908: while the second is configured the card already holds the first's row."""
+        said, done = self._two(tab, monkeypatch, lambda: None)
+        card = said["card"]
+        assert "Configuring OpenFlow" in card and "1 of 2 done" in card
+        assert re.findall(r'data-switch="([^"]+)"', card) == ["arista-sw1"]
+        assert re.search(r'left: <span class="mono">arista-sw2</span>', card), card
+        assert said["told"] == 1, "open pages were told when the first landed"
+        assert re.findall(r'data-switch="([^"]+)"', done) == ["arista-sw1", "arista-sw2"]
+        assert "Configured 2 of 2" in done and "The job stopped" not in done
+
+    def test_a_job_that_stops_part_way_keeps_what_was_configured(self, tab, monkeypatch):
+        """It read "Nothing was configured" though the first switch had been."""
+        def broken():
+            raise RuntimeError("planted")
+        _said, done = self._two(tab, monkeypatch, broken)
+        assert "Nothing was configured" not in done and "Configured 1 of 2" in done
+        assert "The job stopped before its end (RuntimeError: planted)" in done
+        assert re.findall(r'data-switch="([^"]+)"', done) == ["arista-sw1"]
+        assert 'Not known for <span class="mono">arista-sw2</span>' in done
+
     def test_a_confirm_not_bound_to_the_preview_starts_no_job(self, tab, monkeypatch):
         from modules.nsot import capture_job
 

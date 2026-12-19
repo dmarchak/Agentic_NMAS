@@ -80,8 +80,17 @@ class TestTheDeclaration:
         fake = {name: (lambda n: lambda ctx: asked.append(n) or
                        {"events": [], "errors": [], "cut": []})(name) for name in HS.SOURCES}
         monkeypatch.setattr(HS, "SOURCES", fake)
+        # One whose every kind is shown only when asked is read only then (C1793): its rows
+        # would be left out, and its cut would say the page stopped short.
+        hidden = [n for n in fake if set(HS.SOURCE_KINDS.get(n) or ["shown"])
+                  <= set(HS.HIDDEN_UNLESS_ASKED)]
+        assert hidden == ["endpoint_moves"]
         _get(lab, "/v2/device/r3/history")
-        assert asked == list(fake), "History asks every source, in the registry's order"
+        assert asked == [n for n in fake if n not in hidden], \
+            "History asks every source, in the registry's order"
+        asked.clear()
+        _get(lab, "/v2/device/r3/history?kind=endpoints")
+        assert asked == hidden, "each hidden one is asked by its own filter"
 
     def test_a_source_that_raises_is_said(self, lab, monkeypatch):  # noqa: F811
         def boom(ctx):

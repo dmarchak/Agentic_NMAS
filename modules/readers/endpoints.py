@@ -211,7 +211,7 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
         lease = (leases_fn or lease_sources.leases)(network)
         mine = ctl.get(network) or {"hosts": [], "said": ""}
         located = E.locate(reads, lease["leases"], skip, previous=prev, now=now,
-                           controller=mine["hosts"])
+                           controller=mine["hosts"], controller_unread=bool(mine["said"]))
         # Keyed by the network's id (C1944, C1903's rule); `endpoints.stored` reads either key.
         out[listref.network_id(network)] = dict(located, leases_said=lease["said"],
                             controller_said=mine["said"], devices={
@@ -222,6 +222,11 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
         out[listref.network_id(network)] = value
     return {"lists": out, "devices": len(items),
             "not_due": {listref.network_id(n): minutes[n] for n in kept}}
+
+
+def _keep_changes() -> bool:
+    from modules import endpoint_history
+    return endpoint_history.after_endpoints_read()
 
 
 READER = reader_job.register(reader_job.Reader(
@@ -238,6 +243,8 @@ READER = reader_job.register(reader_job.Reader(
                     "network read at its own endpoint_read_interval_minutes (15 by default), "
                     "a host's last location kept between reads"),
     read=read,
+    # Each change of who is where kept in the network's endpoint history (C1793).
+    after_store=lambda: _keep_changes(),
     # Endpoints are the topology class; no screen draws them yet, so Topology hears the read.
     invalidates=("topology",),
     remedy="a device that cannot be read is named with its reason; fix its access",

@@ -582,6 +582,7 @@ DEFAULTS: dict = {
     "records_store_alert_rule_changes": "file",
     "records_store_ai_feedback": "file",
     "records_store_heal_steps": "file",
+    "records_store_endpoint_history": "file",
 
     # ── Platform map (NetBox platform slug → how NMAS treats the device) ────
     # This map is what makes multi-vendor support a configuration change rather
@@ -683,8 +684,12 @@ DEFAULTS: dict = {
     #   and its night, past which "last seen there" is a history, not a location. Its last
     #   location and last-seen are kept either way (C1779's ruling). No measurement can say
     #   how old a location may be and still be trusted on a given network.
+    # - how many days a change of where an endpoint is attached is kept before it moves to the
+    #   network's S3/MinIO archive (C1793; the operator, 2026-10-26: a per-network setting):
+    #   90, as the alert history and Loki's logs.
     "endpoint_read_interval_minutes": 15,
     "endpoint_stale_after_hours": 24,
+    "endpoint_history_retention_days": 90,
     # SDN controller connections (PHASE8_PLAN 17.1 S2), per network and never inherited
     # (C1841): none by default, so a network with none set reads no controller, as before the
     # setting existed. Written only by `modules/sdn/connections.py`, from its Settings card
@@ -1235,6 +1240,7 @@ SCHEMA: dict = {
         "records_store_alert_rule_changes": {"type": "string", "enum": ["file", "postgres"]},
         "records_store_ai_feedback": {"type": "string", "enum": ["file", "postgres"]},
         "records_store_heal_steps": {"type": "string", "enum": ["file", "postgres"]},
+        "records_store_endpoint_history": {"type": "string", "enum": ["file", "postgres"]},
 
         "platform_map": {
             "type": "object",
@@ -1271,6 +1277,7 @@ SCHEMA: dict = {
         },
         "endpoint_read_interval_minutes": {"type": "integer", "minimum": 5, "maximum": 1440},
         "endpoint_stale_after_hours": {"type": "integer", "minimum": 1},
+        "endpoint_history_retention_days": {"type": "integer", "minimum": 1},
         "sdn_controllers": {
             "type": "array",
             "items": {
@@ -1687,6 +1694,8 @@ DESCRIPTIONS: dict = {
                                  "files or the records database.",
     "records_store_heal_steps": "Where the self-healing step log is kept: files or the "
                                 "records database.",
+    "records_store_endpoint_history": "Where the record of where each endpoint was attached "
+                                      "is kept: files or the records database.",
     # ── Platforms ─────────────────────────────────────────────────────────────────────────
     "platform_map": "Per NetBox platform: the driver Mercury connects with, the config dialect "
                     "it renders and how it delivers.",
@@ -1719,6 +1728,8 @@ DESCRIPTIONS: dict = {
                                       "read, in minutes.",
     "endpoint_stale_after_hours": "Hours after which an endpoint's last seen location is "
                                   "called stale.",
+    "endpoint_history_retention_days": "Days a change of where an endpoint is attached is kept "
+                                       "before it moves to the archive.",
     # ── Per network: SDN ──────────────────────────────────────────────────────────────────
     "sdn_controllers": "The network's SDN controllers and how Mercury connects to each.",
     "network_stage": "Lab, pilot or production; only a lab allows automatic SDN responses "

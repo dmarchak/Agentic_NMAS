@@ -3477,6 +3477,58 @@ def read_account_probes(ctx):
                 cut=[f"the probe records' newest {ctx['limit']}"] if cut else [])
 
 
+def endpoint_place(p: dict) -> str:
+    """A place of the endpoint history in words: the device and its interface, or a controller's
+    switch and port."""
+    from modules.sdn import topology as SDN
+
+    device = p.get("device") or ""
+    if device.startswith(SDN.SWITCH_PREFIX):
+        return f"switch {SDN.short(device)} {p.get('port_name') or p.get('interface') or ''}".strip()
+    return f"{device} {p.get('interface') or ''}".strip()
+
+
+def endpoint_moves(ctx):
+    """Each change of where an endpoint is attached (C1793, `modules/endpoint_history.py`):
+    placed, moved, or its device gone from the network. About the device it is on and the one it
+    left; on a controller's switch, about no device. A network of many hosts makes many, so the
+    Timeline shows them only when asked (`HIDDEN_UNLESS_ASKED`)."""
+    from modules import endpoint_history as EH
+    from modules.sdn.topology import SWITCH_PREFIX
+
+    got = EH.read(ctx["ref"].name)
+    if got["state"] == "unreadable":
+        return _out(errors=[f"the endpoint history could not be read: {got['error']}"])
+    events = []
+    for r in reversed(EH.changes(got["rows"])):
+        was = r.get("was") or {}
+        devices = [d for d in (r.get("device"), was.get("device"))
+                   if d and not d.startswith(SWITCH_PREFIX)]
+        if ctx["device"] and ctx["device"] not in devices or not _recent(ctx, r.get("at")):
+            continue
+        if len(events) > ctx["limit"]:
+            break
+        names = [n for n in (r.get("hostname"), *(r.get("addresses") or []), r["mac"]) if n]
+        what = {EH.PLACED: f"{names[0]} seen on {endpoint_place(r)}",
+                EH.MOVED: f"{names[0]} moved from {endpoint_place(was)} to {endpoint_place(r)}",
+                EH.LEFT: f"{names[0]} no longer placed: {endpoint_place(was)} left the "
+                         "network"}[r["event"]]
+        events.append(_event(
+            r.get("at"), ENDPOINT_KIND, what, devices,
+            subject="" if devices else "an SDN controller's switch",
+            record=[("MAC", r["mac"]), ("Hostname", r.get("hostname")),
+                    ("Addresses", ", ".join(r.get("addresses") or [])),
+                    ("Now on", endpoint_place(r)), ("VLAN", r.get("vlan")),
+                    ("Was on", endpoint_place(was)), ("Its VLAN there", was.get("vlan")),
+                    ("First seen there", was.get("since")),
+                    ("Last seen there", was.get("last_seen")
+                     or ("not recorded" if was.get("device") else ""))]))
+    events.sort(key=lambda e: epoch(e["at"]), reverse=True)
+    return _out(events[:ctx["limit"]],
+                cut=[f"the endpoint history's newest {ctx['limit']}"]
+                if len(events) > ctx["limit"] else [])
+
+
 #: Every store History reads, in the order it asks them. A source absent here is read nowhere;
 #: `operation_stages.HISTORY` names one per operation, `WRITTEN_ELSEWHERE` the rest.
 SOURCES = {
@@ -3499,7 +3551,7 @@ SOURCES = {
     "page_stalls": page_stalls, "notifications": notifications, "heal": heal,
     "diagnoses": diagnoses, "ai_reads": ai_reads, "ai_missing": ai_missing,
     "reader_restarts": reader_restarts,
-    "read_account_probes": read_account_probes,
+    "read_account_probes": read_account_probes, "endpoint_moves": endpoint_moves,
 }
 
 #: The keys each source's writers announce when they record a row in it (C2406, a survey of
@@ -3535,6 +3587,7 @@ SILENT = {
     "heartbeat_windows": "the heartbeat windows' Apply",
     "page_stalls": "a page's stall capture",
     "reader_restarts": "the reader supervisor's restart",
+    "endpoint_moves": "the endpoint reader's after-store step",
 }
 
 #: The kind filter (board D): each a group of event kinds, in the board's four headings.
@@ -3558,7 +3611,8 @@ KIND_GROUPS = (
                               ("diagnoses", "Diagnoses", ("diagnosis",)))),
     ("What happened to a device", (("restarts", "Restarts", ("restart",)),
                                    ("windows", "Planned windows", ("window",)),
-                                   ("fault_drills", "Fault drills declared", ("fault_drill",)))),
+                                   ("fault_drills", "Fault drills declared", ("fault_drill",)),
+                                   ("endpoints", "Endpoints seen and moved", ("endpoint",)))),
     ("Decisions and records", (("approvals", "Approvals", ("approval",)),
                                ("acknowledged", "Acknowledgements", ("acknowledged",)),
                                ("breakglass", "Break-glass exports", ("breakglass",)),
@@ -3597,9 +3651,12 @@ KIND_FILTERS = {key: kinds for _h, group in KIND_GROUPS for key, _w, kinds in gr
 #: ``ai_call``), filtered by this kind (`filter_kind`), so the Timeline with no kind chosen
 #: leaves it out and "AI evaluation calls" shows it.
 EVALUATION_KIND = "ai_evaluation"
+#: A change of where an endpoint is attached (C1793): a network of many hosts makes many, and
+#: none is an operation's, so the Timeline leaves them out until "Endpoints seen and moved" asks.
+ENDPOINT_KIND = "endpoint"
 #: The filter kinds a Timeline with no kind chosen leaves out: only a filter naming one, a
 #: call's own link or a commit's shows them.
-HIDDEN_UNLESS_ASKED = (EVALUATION_KIND,)
+HIDDEN_UNLESS_ASKED = (EVALUATION_KIND, ENDPOINT_KIND)
 
 
 def filter_kind(e: dict) -> str:
@@ -3771,7 +3828,7 @@ SOURCE_KINDS = {
     "page_stalls": ("stall",), "notifications": ("notification",), "heal": ("heal",),
     "diagnoses": ("diagnosis",), "ai_reads": ("ai_read",), "ai_missing": ("ai_missing",),
     "reader_restarts": ("reader_restart",),
-    "read_account_probes": ("read_account_probe",),
+    "read_account_probes": ("read_account_probe",), "endpoint_moves": ("endpoint",),
 }
 
 #: The sources that cannot be asked for rows older than a page's place, each with why: their
@@ -3975,8 +4032,11 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     # "Goldens" (the operator's walk, 2026-10-18, B; tests/test_history_kind_filter.py).
     wanted = {"ai_call", EVALUATION_KIND} if call else \
         {k for key in (kinds or ()) for k in KIND_FILTERS.get(key, ())}
-    names = [n for n in SOURCES
-             if not wanted or n not in SOURCE_KINDS or wanted & set(SOURCE_KINDS[n])]
+    # With no kind chosen, a source whose every kind is shown only when asked is not read: its
+    # rows would be left out, and its cut would make the page say it stopped short (C1793).
+    names = [n for n in SOURCES if n not in SOURCE_KINDS
+             or (wanted & set(SOURCE_KINDS[n]) if wanted
+                 else set(SOURCE_KINDS[n]) - set(HIDDEN_UNLESS_ASKED))]
     reused = name_reused(ref, device) if device else None
     # A read at or before the place returns the row the cursor names too (the last one shown),
     # which the keyset then leaves out: one more, so a page of *limit* is still read whole.

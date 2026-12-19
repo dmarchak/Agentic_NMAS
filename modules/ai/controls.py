@@ -138,6 +138,8 @@ CONTROLS = {
         "words": "Analyse this network (SDN)",
         "endpoints": ("sdn_analyse_v2.ask",),
         "template": "v2/_sdn_analyse.html",
+        # And on each kept snapshot's row (C4400).
+        "also": ("v2/_sdn_snapshots.html",),
         "screen": "SDN › Flows, Analyse this network (board I)",
         "beside": "the collection's Collect now, the planted-issue sheet and its download, and "
                   "the flow tables below",
@@ -161,6 +163,7 @@ CONTROLS = {
         "words": "Analyse with the trace tool (SDN)",
         "endpoints": ("sdn_analyse_v2.ask_tools",),
         "template": "v2/_sdn_analyse_tools.html",
+        "also": ("v2/_sdn_snapshots.html",),
         "screen": "SDN › Flows, Analyse this network (board I), its trace-tool alternative",
         "beside": "Analyse this network, the collection's Collect now, the planted-issue sheet "
                   "and its download, and the flow tables below",

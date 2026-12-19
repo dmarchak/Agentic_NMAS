@@ -1,24 +1,35 @@
-{%- from "v2/_macros.html" import icon, badge, clock -%}
+{%- from "v2/_macros.html" import icon, badge, clock, how -%}
+{%- import "v2/_ai.html" as ai -%}
 {#- SDN › Flows, Analyse this network: one page of the network's kept snapshots (C3001), drawn
     inside the card's Kept snapshots list when a person opens it, and by its Older and Newer
     links (`sdn_analyse_v2.snapshots`, a read). *k* is `analyst.kept_page`'s answer with the
     network: each snapshot's id (with Copy: the id is what Analyse and the evaluation are
     given), when it was collected (`_macros.clock`) and by whom, how many switches and flows it holds, and
     whether its seal holds; newest first, at most ten a page, so a network that keeps hundreds
-    never draws one long list. A part that cannot be read says so in its place. -#}
+    never draws one long list. A part that cannot be read says so in its place. Each whose seal
+    holds carries the region's own two presses on that snapshot (C4400): the same routes and
+    checks, its estimate on the hover, the answer drawn in the region's card, which names the
+    snapshot it is about. -#}
+{%- set c = ai_control('sdn_analyse') %}
+{%- set ct = ai_control('sdn_analyse_tools') %}
 {%- if k.error %}
 <p class="notice notice-warn" role="alert">{{ icon('warn', 16) }}<span>Couldn't load: {{ k.error }}.</span></p>
 {%- elif not k.rows %}
 <p class="muted small">No snapshot is kept for {{ k.network }} yet: Collect now keeps the first.</p>
 {%- else %}
-<p class="small muted">Showing {{ k.start + 1 }} to {{ k.start + k.shown }} of {{ k.count }}, newest first. Each seal was checked when this opened: a snapshot whose seal holds is exactly what was collected.</p>
-<div class="table-wrap"><table class="table sdn-an-tbl sdn-an-kept-tbl"><thead><tr><th>Snapshot</th><th>Collected</th><th>Switches</th><th>Flows</th><th>Seal</th></tr></thead><tbody>
+<p class="small muted">Showing {{ k.start + 1 }} to {{ k.start + k.shown }} of {{ k.count }}, newest first. Each seal was checked when this opened: a snapshot whose seal holds is exactly what was collected. Analyse asks about that snapshot alone, as the network was then.</p>
+{{ ai.reason(c) }}
+<div class="table-wrap"><table class="table sdn-an-tbl sdn-an-kept-tbl"><thead><tr><th>Snapshot</th><th>Collected</th><th>Switches</th><th>Flows</th><th>Seal</th><th>Analyse</th></tr></thead><tbody>
 {%- for r in k.rows %}
   <tr data-seal="{{ r.seal }}"><td data-l="Snapshot"><code class="mono">{{ r.id }}</code> <button type="button" class="btn btn-small" x-data="copy" data-label="Copy" data-copy="{{ r.id }}" x-on:click="copy" x-text="label">Copy</button></td>
     <td data-l="Collected">{% if r.collected_at %}{{ clock(r.collected_at, 'date-seconds') }}{% if r.by %} <span class="faint small">by {{ r.by | people }}</span>{% endif %}{% else %}<span class="muted">not read</span>{% endif %}</td>
     <td data-l="Switches">{% if r.switches is not none %}{{ r.switches }}{% else %}<span class="muted">not read</span>{% endif %}</td>
     <td data-l="Flows">{% if r.flows is not none %}{{ r.flows }}{% if r.flows_read != r.flows %} <span class="faint small">of the {{ r.flows_read }} read</span>{% endif %}{% else %}<span class="muted">not read</span>{% endif %}</td>
-    <td data-l="Seal">{% if r.seal == 'holds' %}{{ badge('holds', 'ok') }}{% elif r.seal == 'broken' %}{{ badge('broken', 'danger') }} <span class="small">it changed since it was kept, so Analyse and the evaluation refuse it</span>{% else %}{{ badge('unreadable', 'warn') }} <span class="small">{{ r.error }}</span>{% endif %}</td></tr>
+    <td data-l="Seal">{% if r.seal == 'holds' %}{{ badge('holds', 'ok') }}{% elif r.seal == 'broken' %}{{ badge('broken', 'danger') }} <span class="small">it changed since it was kept, so Analyse and the evaluation refuse it</span>{% else %}{{ badge('unreadable', 'warn') }} <span class="small">{{ r.error }}</span>{% endif %}</td>
+    <td data-l="Analyse">{% if r.seal == 'holds' %}<div class="sdn-an-kept-acts">
+      <form class="op-act" hx-post="{{ url_for('sdn_analyse_v2.ask') }}" hx-target="#sdn-analyse" hx-swap="outerHTML" hx-disabled-elt="find button"><input type="hidden" name="list" value="{{ k.network }}"><input type="hidden" name="snapshot" value="{{ r.id }}">{{ ai.mark(c) }} <button class="btn btn-small" type="submit" data-op="sdn-analyse" hx-disabled-elt="this"{{ ai.attrs(c, 'configure') }} title="One recorded AI call over this snapshot alone, about {{ r.usd.ask | usd(true) }}, held to the spending limits; sends nothing to a switch"><span class="op-idle">Analyse</span><span class="op-busy">Analysing…</span></button>{{ how('sdn-analyse', 'kept', compact=True, op='Analyse') }}</form>
+      <form class="op-act" hx-post="{{ url_for('sdn_analyse_v2.ask_tools') }}" hx-target="#sdn-analyse" hx-swap="outerHTML" hx-disabled-elt="find button"><input type="hidden" name="list" value="{{ k.network }}"><input type="hidden" name="snapshot" value="{{ r.id }}">{{ ai.mark(ct) }} <button class="btn btn-small" type="submit" data-op="sdn-analyse-tools" hx-disabled-elt="this"{{ ai.attrs(ct, 'configure') }} title="At most two recorded AI calls over this snapshot alone, about {{ r.usd.tools | usd(true) }} in all, held to the spending limits; its reads are answered from the snapshot, and nothing is sent to a switch"><span class="op-idle">With the trace tool</span><span class="op-busy">Analysing…</span></button>{{ how('sdn-analyse-tools', compact=True, op='With the trace tool') }}</form>
+    </div>{% else %}<span class="muted">not while its seal does not hold</span>{% endif %}</td></tr>
 {%- endfor %}
 </tbody></table></div>
 {%- if k.newer is not none or k.older is not none %}

@@ -515,22 +515,9 @@ def retention_days(network: str) -> int:
 
 def _archive_for(network: str):
     """``(put, "")`` for *network*'s S3/MinIO archive (the data lake), or ``(None, why)``."""
-    from modules.integrations.s3_archive import Unavailable, archive
-
-    integration = archive(network)
-    if not integration.is_configured():
-        return None, (f"{network or 'Default'} has no S3/MinIO archive configured, so the "
-                      "alert history past retention stays here, unmoved")
-    try:
-        client = integration.client()
-    except Unavailable as exc:
-        return None, f"{exc}, so the alert history past retention stays here"
-
-    def put(key, data):
-        integration.put(integration.key(key), data,
-                        metadata={"masking": "redact_payload", "rows": "alert-history"},
-                        client=client)
-    return put, ""
+    from modules.integrations.s3_archive import mover
+    return mover(network, "alert history rows past retention",
+                 {"masking": "redact_payload", "rows": "alert-history"})
 
 
 def expire(now: float = None, archive=None) -> dict:

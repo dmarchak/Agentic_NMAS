@@ -458,10 +458,11 @@ def configure_preview(network: str, devices: list, *, session=None) -> dict:
 
 
 def configure_apply(network: str, pairs: list, confirmed: str, *, actor: str,
-                    actor_verified: str, session=None, driver=None) -> dict:
+                    actor_verified: str, session=None, driver=None, each=None) -> dict:
     """Apply each previewed switch (*pairs*: ``[(device, its plan hash)]``) as *actor*, bound
     to *confirmed* (`batch_hash` of the pairs); each switch's own apply plans again and
-    compares its hash. One after another: a switch's result never waits on another's."""
+    compares its hash. One after another: a switch's result never waits on another's.
+    *each* is called with the rows so far as each switch ends (C2908)."""
     from modules.sdn import openflow_config as OC
 
     got = batch_hash([{"device": d, "hash": h} for d, h in pairs])
@@ -474,10 +475,18 @@ def configure_apply(network: str, pairs: list, confirmed: str, *, actor: str,
         out = OC.apply(network, device, h, actor=actor, actor_verified=actor_verified,
                        session=session, driver=driver)
         results.append(result_row(network, device, out))
-    ok = sum(1 for r in results if r["outcome"] == "verified")
-    level = "ok" if ok == len(results) else ("danger" if ok == 0 else "warn")
+        if each is not None:
+            each(list(results))
+    return _result_card(network, results)
+
+
+def _result_card(network: str, results: list, left: list = (), stopped: str = "") -> dict:
+    """The result card of *results*, a row per switch; *left* those with no result,
+    when the job *stopped* (why) before its end."""
+    ok, total = sum(1 for r in results if r["outcome"] == "verified"), len(results) + len(left)
     return {"state_card": "result", "network": network, "results": results, "ok": ok,
-            "level": level, "total": len(results)}
+            "level": "ok" if ok == total else ("danger" if ok == 0 else "warn"),
+            "total": total, "left": list(left), "stopped": stopped}
 
 
 #: Configure from NetBox…'s two jobs (C3082): each reads (the preview) or writes (the confirm)
@@ -514,13 +523,15 @@ def configure_preview_start(network: str, devices: list, actor: str) -> str:
 def configure_apply_start(network: str, pairs: list, confirmed: str, *, actor: str,
                           actor_verified: str) -> str:
     """`configure_apply` as a job, both actors decided in the request; its payload is the
-    result card, masked."""
+    result card, masked, and each switch's row of it is the job's ``so_far`` as it lands."""
     from modules.nsot import capture_job
     from modules.outbound import mask_payload
 
-    def work(_job):
-        return mask_payload(configure_apply(network, pairs, confirmed, actor=actor,
-                                            actor_verified=actor_verified))
+    def work(job):
+        return mask_payload(configure_apply(
+            network, pairs, confirmed, actor=actor, actor_verified=actor_verified,
+            each=lambda results: capture_job.landed(job, mask_payload(
+                {"results": results, "left": [d for d, _h in pairs[len(results):]]}))))
     return capture_job.start(network, f"Configure OpenFlow on {len(pairs)} switch(es)", actor,
                              work, kind=APPLY_KIND, announce_keys=APPLY_ANNOUNCE_KEYS,
                              announcer=APPLY_ANNOUNCER, page=page_of(network))
@@ -535,11 +546,16 @@ def configure_job_card(network: str, job_id: str, got) -> dict:
                     error=("this server has no record of that job: it finished more than 30 "
                            "minutes ago, or the server restarted; what a configure did is on "
                            "History"))
-    applying = got.get("kind") == APPLY_KIND
+    applying, so_far = got.get("kind") == APPLY_KIND, got.get("so_far") or {}
     if got["state"] == "running":
         return dict(card, state_card="configuring" if applying else "planning",
-                    elapsed_s=got.get("elapsed_s"))
+                    elapsed_s=got.get("elapsed_s"), results=so_far.get("results") or [],
+                    left=so_far.get("left") or [])
     payload = got.get("payload") or {}
+    if got["state"] == "failed" and so_far.get("results"):
+        # Some switches were configured before it stopped: never "Nothing was configured".
+        return dict(_result_card(network, so_far["results"], so_far.get("left") or [],
+                                 got.get("error") or "the job did not finish"), job=job_id)
     if got["state"] == "failed" or not payload.get("state_card"):
         return dict(card, state_card="refused",
                     error=got.get("error") or "the job did not finish")

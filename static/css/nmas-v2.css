@@ -4282,6 +4282,7 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
 .sdn-an-kept > summary { cursor: pointer; color: var(--ink-2); }
 .sdn-an-kept-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .sdn-an-kept-rows p { margin: 0; }
+.sdn-an-kept-acts { display: flex; flex-wrap: wrap; gap: 6px 10px; }
 /* Lab 9 B4: Analyse with the trace tool, its own card under the two (board I's alternative). */
 .sdn-an-tools { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sdn-an-tools .sdn-an-bar { margin: 0; }
