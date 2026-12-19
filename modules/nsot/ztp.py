@@ -534,6 +534,15 @@ def lease_identity_rows(kea=None, addrs=None, get=None) -> list:
     return dhcp_lease_identity.rows(dhcp4, addrs)
 
 
+def _dns_measured_words(measured) -> str:
+    """" (DNS measured <instant>)", or "" when the read has no time: the instant ISO in UTC
+    (C3290), which a screen draws in the viewer's zone (routes/v2.py `times`; Needs attention
+    and What was checked), never a clock time in the host's zone named nowhere."""
+    if not measured:
+        return ""
+    return time.strftime(" (DNS measured %Y-%m-%dT%H:%M:%SZ)", time.gmtime(float(measured)))
+
+
 def _relayed_posture_rows(kea, addrs, seams: dict, firewall, fragment: str) -> list:
     from modules.nsot import ztp_relayed
 
@@ -560,9 +569,7 @@ def _relayed_posture_rows(kea, addrs, seams: dict, firewall, fragment: str) -> l
         if relay_out.get("relay"):
             reasons += [f"D4: {w} at {lvl}" for lvl, w in
                         _subnet_forbidden(dhcp4, subnet, relay_out["relay"]["address"])]
-        measured = (relay_out.get("dns") or {}).get("measured_at")
-        when = (time.strftime(" (DNS measured %H:%M:%S)", time.localtime(measured))
-                if measured else "")
+        when = _dns_measured_words((relay_out.get("dns") or {}).get("measured_at"))
         state = "ok" if not reasons else ("unknown" if any("could not" in r for r in reasons)
                                           else "d4_violated")
         relay = relay_out.get("relay") or {}
@@ -618,9 +625,7 @@ def _direct_posture_rows(kea, dns, addrs) -> list:
     rows = []
     for subnet, address in found:
         p = posture(address, kea=kea, dns=dns, addrs=addrs)
-        measured = p.get("dns", {}).get("measured_at")
-        when = (time.strftime(" (DNS measured %H:%M:%S)", time.localtime(measured))
-                if measured else "")
+        when = _dns_measured_words(p.get("dns", {}).get("measured_at"))
         state = "ok" if p["ok"] else ("unknown" if any("could not" in r for r in p["reasons"])
                                        else "d4_violated")
         rows.append({"unit": f"ztp-posture:subnet-{subnet.get('id')}", "what": what,

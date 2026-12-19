@@ -1163,6 +1163,18 @@ class TestJobHealthRows:
         assert rows["ztp-firewall"]["state"] == "ok"
         assert rows["ztp-posture:subnet-255"]["state"] == "ok"
 
+    def test_the_relayed_row_s_dns_read_time_is_its_instant(self):
+        """C3290: the relayed row's "(DNS measured …)" is the read's instant in UTC, as the
+        direct row's (tests/test_ztp_reservations.py), never a clock time in the host's zone."""
+        from tests.test_local_times import zone
+        with zone("America/Denver"):
+            rows = self._units(
+                _dhcp4(_relayed_subnet()), self.RECORD_OK,
+                dns=lambda server, relay, golden: ztp_relayed.dns_posture(
+                    server, relay, golden, probe=_silent, clock=lambda: 1700000000.0))
+        detail = rows["ztp-posture:subnet-40"]["detail"]
+        assert detail.endswith(" (DNS measured 2023-11-14T22:13:20Z)"), detail
+
     def test_dns_answering_on_the_relayed_segment_is_d4_violated(self):
         rows = self._units(
             _dhcp4(_relayed_subnet()), self.RECORD_OK,

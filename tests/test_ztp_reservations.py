@@ -457,10 +457,33 @@ class TestPostureRows:
         kea._config = config
         return kea
 
-    def _rows(self, kea, dns_state="silent", fragment="/etc/kea/nmas/r.json"):
-        dns = lambda s: {"state": dns_state, "answerers": [], "error": "", "measured_at": 0}
+    def _rows(self, kea, dns_state="silent", fragment="/etc/kea/nmas/r.json", measured_at=0):
+        dns = lambda s: {"state": dns_state, "answerers": [], "error": "",
+                         "measured_at": measured_at}
         return ztp.posture_rows(kea=kea, dns=dns, addrs={"eth1": [SERVER], "eth0": ["198.51.100.1"]},
                                 get=lambda k, d="": fragment)
+
+    def test_the_dns_read_s_time_is_its_instant_drawn_in_the_viewer_s_zone(self, site):
+        """C3290: the row's "(DNS measured …)" is the read's instant (ISO, UTC), the same
+        words in any host zone, and Needs attention's `times` draws it by the one clock in the
+        viewer's zone; it was a clock time in the host's zone, named nowhere."""
+        from tests.test_local_times import zone
+        at = 1700000000.0                                  # 2023-11-14 22:13:20 UTC
+        with zone("America/Denver"):
+            (denver,) = self._rows(self._kea(site), measured_at=at)
+        with zone("UTC"):
+            (utc,) = self._rows(self._kea(site), measured_at=at)
+        assert denver["detail"].endswith(" (DNS measured 2023-11-14T22:13:20Z)"), denver
+        assert utc["detail"] == denver["detail"]
+        import app as A
+        from routes.v2 import times
+        with zone("America/Denver"), A.app.test_request_context("/v2/attention"):
+            drawn = str(times(denver["detail"]))
+        assert ('<time class="clock" datetime="2023-11-14T22:13:20Z"' in drawn
+                and "15:13" in drawn), drawn
+        # No read time, no words (control: a read that never ran names no time).
+        (none,) = self._rows(self._kea(site))
+        assert "DNS measured" not in none["detail"]
 
     def test_no_row_while_ztp_is_not_configured(self, site):
         assert self._rows(self._kea(site), fragment="") == []
