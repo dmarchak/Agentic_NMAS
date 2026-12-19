@@ -44,6 +44,17 @@ class Refused(ValueError):
     """A change the store will not make, and why."""
 
 
+def _not_the_ai(by: str, what: str) -> None:
+    """Never the AI's (its engineer role, `identity.AI_NEVER`'s ``configure``): a change made
+    as the AI, the actor named *by* or the identity acting now, is refused naming *what*,
+    before anything is written (C3766: the store's own check, beside the route gate's)."""
+    from modules import identity
+    why = identity.ai_refusal(what, actor=by)
+    if why:
+        log.warning("notify: refused an AI change of %s", what)
+        raise Refused(why)
+
+
 def _path() -> str:
     from modules import config
     return os.path.join(config.DATA_DIR, "notify_teams.json")
@@ -96,6 +107,7 @@ def _dest(team: dict, dest_id: str) -> dict:
 
 def add_team(name: str, *, by: str, now=None) -> dict:
     """A new team named *name* (unique, ignoring case). ``{"ok", "team"}``."""
+    _not_the_ai(by, "a notification team")
     name = (name or "").strip()
     if not _NAME.fullmatch(name):
         raise Refused("a team's name is 1 to 60 characters on one line")
@@ -154,6 +166,8 @@ def add_webhook(team_id: str, url: str, secret: str, *, by: str, fmt: str = "gen
     host when none is typed). ``{"ok", "destination"}``."""
     from modules import credentials
     from modules.notify import addresses
+    # Before its secret reaches the credential store.
+    _not_the_ai(by, f"team {team_id}'s webhooks")
     if fmt not in FORMATS:
         raise Refused(f"the webhook format {fmt!r} is not one built: {', '.join(FORMATS)} "
                       "(Slack's, Teams' and PagerDuty's are not built yet)")
@@ -183,6 +197,7 @@ def edit_webhook(team_id: str, dest_id: str, *, by: str, name: str = None, url: 
     "unverified"}``: what changed, and whether it must be verified again."""
     from modules import credentials
     from modules.notify import addresses
+    _not_the_ai(by, f"team {team_id}'s webhook {dest_id}")
     if not by:
         raise Refused("an edit names the person who made it")
     if url is not None:
@@ -227,6 +242,7 @@ def edit_webhook(team_id: str, dest_id: str, *, by: str, name: str = None, url: 
 
 
 def _add(team_id, fields, *, by, now, same, dest_id=None) -> dict:
+    _not_the_ai(by, f"team {team_id}'s destinations")
     if not by:
         raise Refused("a destination names the person who added it")
     dest_id = dest_id or secrets.token_hex(6)
@@ -248,6 +264,7 @@ def remove_destination(team_id: str, dest_id: str, *, by: str) -> dict:
     """Remove a destination; a webhook's secret leaves the credential store with it. Its
     delivery log rows stay (the record of what was sent is never rewritten)."""
     from modules import credentials
+    _not_the_ai(by, f"team {team_id}'s destination {dest_id}")
 
     def change(teams):
         team = _team(teams, team_id)
@@ -263,6 +280,8 @@ def remove_destination(team_id: str, dest_id: str, *, by: str) -> dict:
 
 def set_enabled(team_id: str, dest_id: str, enabled: bool, *, by: str) -> dict:
     """Turn one destination on or off. On is refused until it is verified."""
+    _not_the_ai(by, f"team {team_id}'s destination {dest_id}")
+
     def change(teams):
         dest = _dest(_team(teams, team_id), dest_id)
         if enabled and not dest.get("verified_at"):
@@ -283,6 +302,7 @@ def issue_code(team_id: str, dest_id: str, *, by: str, now=None) -> str:
     """A new verification code for one destination: its salted hash, expiry and tries are
     kept, and the code itself is returned to the one caller that sends it
     (`delivery.send_code`), never stored, logged or drawn. A new code replaces the last."""
+    _not_the_ai(by, f"team {team_id}'s destination {dest_id}")
     now = time.time() if now is None else now
     code = "".join(secrets.choice("0123456789") for _ in range(CODE_DIGITS))
     salt = secrets.token_hex(8)
@@ -299,6 +319,7 @@ def issue_code(team_id: str, dest_id: str, *, by: str, now=None) -> str:
 def confirm_code(team_id: str, dest_id: str, code: str, *, by: str, now=None) -> dict:
     """Check a typed code: right and in time verifies the destination (who and when kept) and
     spends the code; wrong spends a try; expired or out of tries refuses, naming which."""
+    _not_the_ai(by, f"team {team_id}'s destination {dest_id}")
     now = time.time() if now is None else now
     typed = re.sub(r"\s", "", str(code or ""))
 

@@ -439,6 +439,12 @@ def approve(repo: str, rel_path: str, devices: list, actor: str = "user",
     *shown*: the closure fingerprint the person's page showed (R12's client half); a
     template that moved since is refused naming both. None for a caller with no page.
     """
+    # Never the AI's (`identity.AI_NEVER_ENDPOINTS`): approving what renders every device's
+    # configuration, refused here too, beside the route gate (C3766).
+    from modules import identity
+    why = identity.ai_refusal(f"the template {rel_path}'s approval", actor=actor)
+    if why:
+        return {"ok": False, "error": why}
     if not devices:
         return {"ok": False,
                 "error": "no bound device has a captured config, so there is nothing "
@@ -542,6 +548,10 @@ def revoke(repo: str, rel_path: str, reason: str = "", actor: str = "") -> dict:
     other check, so a revoked record cannot pass even if a later scheme or
     fingerprint happened to line up.
     """
+    from modules import identity
+    why = identity.ai_refusal(f"the template {rel_path}'s approval", actor=actor)
+    if why:
+        return {"ok": False, "error": why}
     if not reason.strip():
         return {"ok": False, "error": (
             "A revocation needs a reason. It is the only record of why this "

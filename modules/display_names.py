@@ -429,6 +429,12 @@ def set_name(person: str, name: str, *, by: str, actor_verified: str, admin: boo
     from modules.filestore import PathLock, write_atomic
 
     person, by = str(person or "").strip(), str(by or "").strip()
+    # Never the AI's (`identity.AI_NEVER`, users and roles): refused here too, beside the
+    # route gate, naming what it would have changed (C3766).
+    from modules import identity
+    why = identity.ai_refusal("a person's display name", actor=by)
+    if why:
+        raise Refused(why)
     if not by or by == "unverified":
         raise Refused("A display name is set by a verified person: this request's identity is "
                       "not verified.")
