@@ -12,8 +12,9 @@ else is refused before any device is asked, naming its tier and where to go inst
 
 1. `refuse`: every command is checked against Tier 1 of the command policy, whole: the
    command word, each argument (one token of its shape) and what follows a `|` (`include`,
-   `exclude`, `begin`, `section`, `count`). A line break, a URL, `| redirect` or anything
-   outside Tier 1 refuses the whole run, naming the command, its tier and where to go instead.
+   `exclude`, `begin`, `section`, `count`). A line break, a URL, `| redirect`, an argument
+   that writes what the read prints to a file on the device (`to-file`, in any spelling) or
+   anything outside Tier 1 refuses the whole run, naming the command, its tier and where to go instead.
    `show tech-support` is refused across more than one device (ask it of one, on its page).
    A run takes at most 10 commands; more refuses it. Read: nothing. Sent: nothing. Recorded: the refusal, as a run that asked no device.
    **A discovery device** (one Mercury has no driver for and only reads: Arista EOS, HP

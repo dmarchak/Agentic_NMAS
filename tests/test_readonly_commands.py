@@ -147,6 +147,21 @@ class TestTheOtherWaysARead_IsNotARead:
     def test_a_url_is_the_device_reaching_another_host(self, cmd):
         assert "URL" in rc.refusal(cmd), cmd
 
+    @pytest.mark.parametrize("cmd", ["show logging process sman to-file bootflash:x.log",
+                                     "show logging profile wireless TO-FILE flash:x",
+                                     "sh logging process sman to-f bootflash:x",
+                                     "show logging process sman to- bootflash:x"])
+    def test_an_argument_that_writes_a_file_is_refused(self, cmd):
+        """C2422: IOS-XE's trace-log reads are recalled as taking `to-file <fs>:<name>`, which
+        would write on the device; any spelling of it is refused, unmeasured: refusing by
+        resemblance is safe."""
+        assert "writes what the read prints to a file" in rc.refusal(cmd), cmd
+
+    @pytest.mark.parametrize("cmd", ["show logging process sman", "show interfaces to",
+                                     "show ip route 192.0.2.1", "show ipv6 route 2001:db8::1"])
+    def test_a_read_naming_no_writing_argument_still_runs(self, cmd):
+        assert rc.refusal(cmd) == "", cmd
+
     @pytest.mark.parametrize("cmd", ["ping", "traceroute", "ping vrf clab-mgmt"])
     def test_a_target_less_ping_is_a_dialogue(self, cmd):
         assert "interactive" in rc.refusal(cmd), cmd

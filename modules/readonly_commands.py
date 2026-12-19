@@ -93,6 +93,14 @@ SAFE_MODIFIERS = ("begin", "count", "exclude", "include", "section")
 #: refusal itself is decided by SAFE_MODIFIERS: an unknown word is refused too.
 OTHER_MODIFIERS = ("append", "format", "redirect", "tee")
 WRITING_MODIFIERS = ("append", "redirect", "tee")
+#: Arguments of a read that would write what it prints to a file on the device (C2422):
+#: IOS-XE's trace-log reads (`show logging process <p>`, `show logging profile <p>`) are
+#: recalled as taking `to-file <fs>:<name>`. Unconfirmed on a device, refused anyway: refusing
+#: by resemblance is safe. A word refused is any spelling of one, as IOS abbreviates it.
+WRITING_ARGUMENTS = ("to-file",)
+#: The shortest spelling of a writing argument refused (IOS takes the shortest it can tell
+#: apart; "to-" already names nothing else a read takes).
+WRITING_ARGUMENT_FROM = 3
 
 TARGET_VERBS = ("ping", "traceroute")
 
@@ -446,6 +454,11 @@ def refusal(command, extra=()) -> str:
     if "://" in stripped:
         return ("REFUSED: a URL makes the device reach another host, so this is "
                 "not a read of this device.")
+    writes = next((w for w in words[1:] if len(w) >= WRITING_ARGUMENT_FROM
+                   and any(a.startswith(w.lower()) for a in WRITING_ARGUMENTS)), "")
+    if writes:
+        return (f"REFUSED: {writes!r} writes what the read prints to a file on the device, so "
+                "this is not only a read.")
     check = {"ping": lambda a: _target_args("ping", a)[0],
              "traceroute": lambda a: _target_args("traceroute", a)[0],
              "dir": lambda a: _file_args("dir", a), "more": lambda a: _file_args("more", a),
