@@ -133,6 +133,9 @@ def _run(lab, monkeypatch, result):  # noqa: F811
     assert m, html[:600]
     assert TYPED not in html and "supplied_password" not in m.group(1)
     assert "Adoption progress" in html and "Add the tool&#39;s account" in html
+    # C3163: drawn as its stages, its steps one level down.
+    assert re.findall(r'data-stage="([\w-]+)"', html) == ["checked", "accounts", "configuring",
+                                                           "done"], html[:2000]
     assert capture_job.wait(m.group(2), 30)
     card = lab["client"].get(m.group(1).replace("&amp;", "&")).get_data(as_text=True)
     return seen, card

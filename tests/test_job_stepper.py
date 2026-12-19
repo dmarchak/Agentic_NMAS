@@ -300,7 +300,8 @@ class TestEveryJobCard:
             under = [k for _key, _name, keys in declared for k in keys]
             assert sorted(under) == sorted(steps), (op, under, steps)
             assert len({key for key, _n, _k in declared}) == len(declared), op
-        assert staged >= 4, "reload, rotate, deploy and restore declare their stages"
+        assert staged >= 6, ("reload, rotate, deploy, restore, restore intent and adopt declare "
+                             "their stages")
 
 
 

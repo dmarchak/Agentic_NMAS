@@ -90,6 +90,10 @@ choice, the profile's program and both configurations. The apply is bound to it.
 
 ## The apply, in order
 
+Its card draws the run as four stages, each with one sentence, its time and its state, the
+steps below under them: **Checked** (step 1), **Accounts** (steps 2 and 3), **Configuring**
+(steps 4 and 5) and **Done** (steps 6 to 8).
+
 Holding the device (no other operation may touch it meanwhile), and refusing if anything
 moved since the preview:
 

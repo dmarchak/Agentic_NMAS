@@ -13,7 +13,7 @@ run and its two ends; H, at intent; I, the incident card), signed off 2026-12-06
 7 mode and amended to Restore's measurements the same day (docs/STANDING_APPROVAL_LOG.md, "Board
 restore-or-keep"). Compared 2026-12-06.
 Templates compared: templates/v2/_restore_intent.html, templates/v2/_keep_device.html
-Templates sha256: `2b2643000caf73f4e703079316425b26c078dcbf0c4add6769e4130e83ab7c1d`
+Templates sha256: `649b8263e23630bb7b94892c6544e3ab78e16a6ccf38f258b8e9a22371630279`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later**.
@@ -55,3 +55,5 @@ Compared again 2026-12-07 (C4478): under What changes, one quiet line names what
 Compared again 2026-12-07 (C4375, Keep device's screen; `_keep_device.html` compared here from now on): the board's A to D, each region a row above (Keep device… now **same**; B, C and D's rows new). Read from the HTML tests/test_keep_device_v2.py draws through the real app (r2's real captured configuration and committed intent), not from shots: no board shot plants a Keep yet. Templates sha256 before (Restore's card alone): `c849584d61ec3d0651298776373f77559cc8a7d5415adec2c98f62578bf5a905`.
 
 Compared again 2026-12-18 (C4470 and C4469): where the device answers that it keeps no archive, the card draws board prerequisite-offer's A under its refusal (its words, Configure it… and Cancel), after the confirm's form, since the plan it draws carries its own form; E drew the refusal with nothing beneath. The checks gain No no-change window holds it, drawn by the same list as the others (no template change). Compared by the template's diff and the HTML tests/test_restore_intent_v2.py draws, not by new shots: **deviation** (log: Board restore-or-keep: Restore offers the archive it lacks). Every other verdict stands. Templates sha256 before: `258c5cf6b09de85345299da019c5e30957cf65bfc3350d03a29fb40ac6a6d005`.
+
+Compared again 2026-12-18 (C3163): G's running card draws its one stepper as Restore intent's three stages, Preparing (the rollback file and the fetch), Replacing and Verifying, each with its sentence, time and state, its steps one level down, where G drew the four steps across. The steps, their words and waits are unchanged under their stages. Compared by the template's diff (one argument to `one_run`) and the HTML tests/test_restore_intent_v2.py draws: **deviation** (log: Stepper board: a running deploy, restore, rotation and reload draw their stages, extended to Restore intent and Adopt). Every other verdict stands. Templates sha256 before: `2b2643000caf73f4e703079316425b26c078dcbf0c4add6769e4130e83ab7c1d`.

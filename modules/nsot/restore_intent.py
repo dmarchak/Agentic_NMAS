@@ -1860,6 +1860,11 @@ STEPPER = (
 #: the verify's own outcome.
 DETOURS = {"Restore intent: roll back": "verify",
            "Restore intent: wait out the device's timer": "verify"}
+#: The run's stages, its steps under each (`run_stepper.stages`, C3163): the rollback file and
+#: the fetch before anything is replaced, the replace, the verify (confirmed or rolled back).
+STAGES = (("preparing", "Preparing", ("file", "fetch")),
+          ("replacing", "Replacing", ("replace",)),
+          ("verifying", "Verifying", ("verify",)))
 
 
 def preview_start(list_name: str, host: str, actor: str) -> str:

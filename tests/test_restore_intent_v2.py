@@ -271,6 +271,10 @@ class TestTheConfirm:
             "list": "Lab", "back": "overview", "fingerprint": "5530ad5b72ab6bc3",
             "reason": "r2 drifted while a change was tested by hand"}).get_data(as_text=True)
         assert "Restoring r2 to its intent" in html and "Restore intent progress" in html
+        # C3163: drawn as its stages, the first running, its steps one level down.
+        assert re.findall(r'data-stage="([\w-]+)"', html) == ["preparing", "replacing",
+                                                               "verifying"], html[:2000]
+        assert 'data-step="file"' in html
         assert 'hx-trigger="nmas:restore_intent from:body, nmas:device_progress from:body"' in html
         job = re.search(r"/restore-intent/job/([0-9a-f]+)", html).group(1)
         assert capture_job.wait(job, 30)

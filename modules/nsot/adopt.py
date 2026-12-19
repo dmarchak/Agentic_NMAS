@@ -614,6 +614,12 @@ STEPPER = (
     ("netbox", "NetBox", "the device recorded in NetBox", ("netbox",)),
     ("promote", "Into the inventory", "the device's inventory row, last", ("promote",)),
 )
+#: Its stages, its steps under each (`run_stepper.stages`, C3163): the preview's reads
+#: confirmed, the accounts, the profile's lines and the save, then the device recorded.
+STAGES = (("checked", "Checked", ("confirm",)),
+          ("accounts", "Accounts", ("account", "owner_account")),
+          ("configuring", "Configuring", ("profile", "persist")),
+          ("done", "Done", ("golden", "netbox", "promote")))
 
 #: What adopt does NOT do, stated at the confirm (a commit records its
 #: non-actions; so does a preview).

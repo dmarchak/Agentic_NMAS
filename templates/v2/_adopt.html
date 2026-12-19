@@ -16,7 +16,7 @@
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not adopted:</strong> {{ refused }}{{ '' if refused.endswith('.') else '.' }}</div></div>
   {%- endif %}
   {%- if running %}
-  {{ run_stepper(steps | one_run(f.hostname, 'Adoption progress')) }}
+  {{ run_stepper(steps | one_run(f.hostname, 'Adoption progress', op='adopt')) }}
   <p class="op-wait">It holds {{ f.hostname }} until it ends. This page can close; a run that stops can be run again and resumes.</p>
   {%- elif r %}
   <div class="notice notice-{{ 'muted' if r.ok else 'danger' }} set-result" role="status">{{ icon('tick' if r.ok else 'warn', 16) }}<div><strong>{% if r.ok %}{{ f.hostname }} is adopted: in the inventory, with its first saved config and its NetBox record, and the tool signs in with its own account.{% else %}{{ f.hostname }} is NOT adopted{% if r.reason %}: {{ r.reason }}{% endif %}.{% endif %}</strong>
