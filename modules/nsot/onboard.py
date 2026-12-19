@@ -3732,6 +3732,7 @@ def phase_two_plan(repo: str, hostname: str, list_name: str, *, online=None, rea
     "profile", "fingerprint"}``. ``profile`` carries the masked program and
     never the truthful one; the fingerprint is what Verify's confirm sends
     back. One device, one capture: synchronous, like the persist preview."""
+    from modules.netbox_guard import writes_allowed
     from modules.nsot import manifest as _m
     from modules.redact import redact_positional
 
@@ -3781,7 +3782,7 @@ def phase_two_plan(repo: str, hostname: str, list_name: str, *, online=None, rea
     rw = rw_removal_plan(config)
     prof = _profile_for(repo, list_name, hostname, entry, config)
     out.update(ok=True, mgmt_ip=mgmt_ip, platform=platform, role=entry.get("role", ""),
-               capture_lines=len(config.splitlines()),
+               capture_lines=len(config.splitlines()), writes_allowed=writes_allowed(),
                rw={"remove": [redact_positional(l) for l in rw["remove"]],
                    "keep": len(rw["keep"])},
                profile={k: v for k, v in prof.items() if k != "commands"},
@@ -4030,7 +4031,7 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
                   actor_kind: str = "", online=None, reach=None,
                   capture=None, rotate=None, remove_rw=None, persist=None,
                   save=None, netbox=None, promote=None, confirmed: str = None,
-                  send_profile=None) -> dict:
+                  send_profile=None, permit_writes: bool = False) -> dict:
     """Finish onboarding a pending device. **`ok` means all of it.**
 
     Returns ``{"ok", "steps", "remaining", "reason", ...}`` with one entry
@@ -4180,6 +4181,15 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
                 f"the device or the monitoring profile changed since the preview "
                 f"(confirmed {confirmed}, now {now}): nothing was sent. Preview "
                 f"Verify again"))
+    # NETBOX WRITES, ASKED BEFORE ANYTHING IS SENT (C2548): step 6 records the device there, and
+    # with the switch off this run rotated the device's credential and then stopped. The
+    # confirm's box (*permit_writes*) turns the switch on here, what was previewed holding.
+    if netbox is None:
+        from modules import netbox_ops
+
+        refused = netbox_ops.permitted(permit_writes, actor, f"Verify of {hostname}")
+        if refused:
+            return _stop("rotate", f"{refused}. Nothing was sent")
 
     # ---- 3. rotate, and record in the same act ---------------------------
     # A DEVICE DICT CARRIES ITS CREDENTIALS FERNET-ENCRYPTED, like a CSV row.

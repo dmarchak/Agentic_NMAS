@@ -424,6 +424,62 @@ class TestBuiltWhenTheReaderStoresItFiring:
         assert EP.after_alerts_read(clock=lambda: NOW) is True
         assert {r["device"] for r in EP.read()["rows"]} == {"r1", "r2"}
 
+    def _two_firing(self):
+        from modules import alert_history as AH
+        AH._LAST_SEEN.clear()            # this process may have recorded the same read before
+        value = _alerts(V4)
+        second = copy.deepcopy(value["instances"][0])
+        second["labels"]["instance"], second["address"] = V6, V6
+        value["instances"].append(second)
+        _store("grafana-alerts", value)
+
+    def test_one_runs_packs_share_one_read_of_the_alert_history(self, pack_lab, monkeypatch):
+        """C1731: the history is months long, and each pack read it whole again. Two packs of
+        one run ask for it once, and each still holds the other's alert, not its own."""
+        from modules import alert_history as AH
+        self._two_firing()
+        assert AH.after_alerts_read(clock=lambda: NOW) is True
+        real, reads = AH.read, []
+        monkeypatch.setattr(AH, "read", lambda: reads.append(1) or real())
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        rows = {r["device"]: r for r in EP.read()["rows"]}
+        others = {d: [p["device"] or p.get("address") for s in r["sections"]
+                      if s["name"] == "concurrent" for p in s["pieces"]]
+                  for d, r in rows.items()}
+        assert len(reads) == 1
+        assert set(others) == {"r1", "r2"} and all(len(o) == 1 for o in others.values()), others
+        assert others["r1"] != others["r2"], others
+
+    def test_a_history_read_that_failed_is_tried_again_for_the_next_pack(self, pack_lab,
+                                                                          monkeypatch):
+        from modules import alert_history as AH
+        self._two_firing()
+        assert AH.after_alerts_read(clock=lambda: NOW) is True
+        real, reads = AH.read, []
+
+        def flaky():
+            reads.append(1)
+            return ({"state": "unreadable", "rows": [], "error": "busy"} if len(reads) == 1
+                    else real())
+        monkeypatch.setattr(AH, "read", flaky)
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        states = sorted(s["state"] for r in EP.read()["rows"] for s in r["sections"]
+                        if s["name"] == "concurrent")
+        assert states == ["ok", "unreadable"] and len(reads) == 2
+
+    def test_an_alert_outside_the_window_is_never_asked_its_network(self, pack_lab,
+                                                                    monkeypatch):
+        from modules import alert_history as AH
+        from modules.nsot import listref
+        rows = [AH._row("grafana-alerts", ["Lab"], "Old", state, {"alertname": "Old", "n": str(i)},
+                        AH.epoch(f"2026-09-{i + 1:02d}T0{h}:00:00Z"), "reader")
+                for i in range(20) for h, state in ((1, "Alerting"), (2, "Normal"))]
+        asked, real = [], listref.in_networks
+        monkeypatch.setattr(listref, "in_networks", lambda *a: asked.append(1) or real(*a))
+        sec = EP.concurrent_section("Lab", "grafana-alerts", "another", NOW - 60, NOW, NOW,
+                                    rows=rows)
+        assert len(AH.episodes(rows)) == 20 and sec["state"] == "empty" and asked == []
+
     def test_an_unreadable_store_builds_nothing(self, pack_lab, monkeypatch):
         (pack_lab["tmp"] / "packs-dir").mkdir()
         monkeypatch.setattr(EP, "_path", lambda: str(pack_lab["tmp"] / "packs-dir"))

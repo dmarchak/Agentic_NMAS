@@ -76,6 +76,24 @@ class TestTheEngine:
         assert event["event"] == F.STOPPED_EVENT and "b did not deploy" in event["happened"]
         assert "d, e, s3" in event["outcome"] and event["link"].startswith("/v2/")
 
+    @pytest.mark.parametrize("row,words", [
+        ({"outcome": "failed", "rollback_outcome": {"state": "restored"}}, "b rolled back;"),
+        ({"outcome": "failed", "rollback_outcome": {"state": "failed"}},
+         "b not restored by its rollback;"),
+        ({"outcome": "failed", "stage": "prepare"}, "b with no rollback recorded"),
+        ({"outcome": "refused"}, "b refused: its result says why;")])
+    def test_the_team_is_told_what_became_of_the_failed_device(self, row, words):
+        """Never "rolled back" for a device whose record holds no rollback that restored it."""
+        sent, deliver = _told()
+        F.run_waves("Lab", [["a", "b"], ["c"]], lambda n, devices: {
+            "results": [{"device": "a", "outcome": "deployed", "verify": {"ok": True}},
+                        dict(row, device="b")], "stopped": "b did not deploy"},
+            options={}, sleep=lambda s: None, deliver=deliver, teams=[], key="k3")
+        said = sent[0][0]["outcome"]
+        assert words in said and said.endswith("not started: c") and "a rolled" not in said
+        assert ("rolled back" in said) is ("restored" == (row.get("rollback_outcome") or {})
+                                           .get("state"))
+
     def test_the_stopped_event_is_one_the_notifier_carries(self):
         from modules.notify import message
         sent, deliver = _told()
@@ -133,6 +151,15 @@ def _calls_of(path, name):
             visit(child, fn)
     visit(tree, "")
     return out
+
+
+def _breakers(rel, function):
+    """The `CircuitBreaker(...)` calls inside *function* of the file *rel*."""
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        tree = ast.parse(fh.read())
+    body = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == function)
+    return [n for n in ast.walk(body) if isinstance(n, ast.Call)
+            and getattr(n.func, "id", "") == "CircuitBreaker"]
 
 
 class TestEveryBatchDeployUsesTheEngine:
@@ -209,6 +236,71 @@ class TestEveryBatchDeployUsesTheEngine:
         else:
             assert out["stopped"] == "" and told == []
             assert [r["outcome"] for r in out["results"]] == [DEPLOYED, "refused", DEPLOYED]
+
+    @pytest.mark.parametrize("before,stops", [(False, True), (True, False)])
+    def test_a_restore_s_batch_stops_at_its_first_failure_and_tells_the_team(
+            self, monkeypatch, before, stops):
+        """C3600: `deploy_job.start_restore` is one wave of the same engine. A device that
+        failed stops it, the rest named not started and the team told once; one refused before
+        the batch is its own row and the rest go on. What was skipped stays on the result."""
+        import routes.deploy as rd
+        from modules import deploy_job, identity
+        from modules.nsot import capture_job, restore
+        from modules.nsot.deploy import DEPLOYED, UNATTEMPTED
+
+        told, calls = [], []
+
+        def run_targets(list_name, targets, data, **kw):
+            calls.append((targets, list(data["confirmations"]), kw["source_ref"], kw["actor"]))
+            rows = [{"device": "r1", "outcome": DEPLOYED, "verify": {"ok": True}},
+                    {"device": "r2", "outcome": "refused" if before else "failed"},
+                    {"device": "r3", "outcome": UNATTEMPTED if stops else DEPLOYED}]
+            return {"results": rows, "refused": [rows[1]] if before else [],
+                    "skipped": kw["skipped"]}
+        monkeypatch.setattr(rd, "run_targets", run_targets)
+        monkeypatch.setattr(restore, "build_targets",
+                            lambda *a, **k: (["targets"], [{"device": "r9"}]))
+        monkeypatch.setattr("modules.notify.delivery.deliver_event",
+                            lambda event, teams: told.append(event) or {"sent": 1})
+        monkeypatch.setattr("modules.readers.ci_agreement.told_teams", lambda nets: ["t"])
+        order = ["r1", "r2", "r3"]
+        job = deploy_job.start_restore(
+            "Lab", "baseline/x", {d: "c" for d in order}, {d: "h" for d in order}, authorise={},
+            un_onboard=None, actor="op", actor_kind="person", ident=identity.request_identity())
+        assert capture_job.wait(job, 10)
+        out = capture_job.get(job)["payload"]
+        assert calls == [(["targets"], order, "baseline/x", "op")]
+        assert out["skipped"] == [{"device": "r9"}] and len(out["results"]) == 3
+        if stops:
+            assert out["stopped"] == "r2 did not deploy and verify" and out["told"]["sent"] == 1
+            assert [e["event"] for e in told] == ["rollout_stopped"] and "r3" in told[0]["outcome"]
+        else:
+            assert out["stopped"] == "" and told == []
+
+    def test_one_device_s_restore_is_no_batch_and_tells_nobody(self, monkeypatch):
+        """Its failure is drawn to the person who pressed it, as it was before C3600."""
+        import routes.deploy as rd
+        from modules import deploy_job, identity
+        from modules.nsot import capture_job, restore
+
+        told = []
+        monkeypatch.setattr(restore, "build_targets", lambda *a, **k: (["targets"], []))
+        monkeypatch.setattr(rd, "run_targets", lambda *a, **kw: {
+            "results": [{"device": "r1", "outcome": "failed", "reason": "the push"}],
+            "skipped": kw["skipped"]})
+        monkeypatch.setattr("modules.notify.delivery.deliver_event",
+                            lambda event, teams: told.append(event) or {"sent": 1})
+        job = deploy_job.start_restore(
+            "Lab", "baseline/x", {"r1": "c"}, {"r1": "h"}, authorise={}, un_onboard=None,
+            actor="op", actor_kind="person", ident=identity.request_identity())
+        assert capture_job.wait(job, 10)
+        out = capture_job.get(job)["payload"]
+        assert out["results"][0]["reason"] == "the push" and told == []
+
+    def test_a_restore_s_breaker_trips_at_the_first_failure(self):
+        """By parsing: the restore's apply builds its breaker with limit 1, never the setting."""
+        assert [[(k.arg, getattr(k.value, "value", None)) for k in call.keywords]
+                for call in _breakers("routes/deploy.py", "run_targets")] == [[("limit", 1)]]
 
     def test_a_batch_deploy_s_device_moves_wake_no_reader(self, monkeypatch):
         """C4233: each device's start and finish in `deploy_job.start` announced `deploy_job`,

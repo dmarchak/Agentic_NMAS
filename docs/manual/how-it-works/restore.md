@@ -115,7 +115,9 @@ for the commands each stage sends and reads):
    protocol the restore was meant to bring back is checked, not assumed; for a moment that
    predates the device's intent, only what was running before is checked. A failure rolls the
    device back exactly as a deploy does (see
-   [When verify fails](deploy#when-verify-fails-the-rollback)).
+   [When verify fails](deploy#when-verify-fails-the-rollback)). In a restore of several
+   devices the run stops there: the devices after it are not attempted, each row saying so, and
+   the team named under the network's Who is told is told once.
 9. `save_startup`. Sent: `write memory`, only once verify passed (a restore that fails verify
    never reaches startup). A verify that did not pass without failing holds the save for a
    person, as a deploy's does (see [Deploy a change](deploy#the-run-stage-by-stage)): the card

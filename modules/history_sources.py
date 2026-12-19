@@ -1721,6 +1721,7 @@ def credential_profiles(ctx):
 #: its own name, never dropped).
 SETTING_WORDS = {
     "card_replace": "replaced", "netbox_writes_off": "NetBox writes turned off",
+    "netbox_writes_on": "NetBox writes turned on",
     "ai_hosted_allow": "hosted AI allowed", "ai_hosted_off": "hosted AI turned off",
     "records_db_save": "saved", "records_db_replace": "password replaced",
     "ratify": "decision recorded", "network_create": "network created",

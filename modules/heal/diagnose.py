@@ -656,7 +656,9 @@ def _plan_bgp(network: str, model: dict, lines: dict, a: str, peer: str) -> dict
     if b:
         ids = model.get("names") or {}
         link = next((l for l in (model.get("links") or {}).values()
-                     if ipaddress.ip_address(peer) in ipaddress.ip_network(l["subnet"])
+                     # A cable only NetBox documents is a link of no subnet (C4161).
+                     if l.get("subnet")
+                     and ipaddress.ip_address(peer) in ipaddress.ip_network(l["subnet"])
                      and {ids.get(a), ids.get(b)} <= {m["dev"] for m in l["members"]}), None)
         if link is not None:
             port = next(m["interface"] for m in link["members"] if m["dev"] == ids.get(a))

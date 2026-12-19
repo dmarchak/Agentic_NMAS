@@ -815,6 +815,8 @@ class TestTheRolloutOnTheStepper:
         assert capture_job.wait(job, 10)
         html = lab["client"].get(self.CARD.format(job=job)).get_data(as_text=True)
         assert "data-ra-stopped" in html and "data-ra-steps" in html, html
+        # What its record holds, never a rollback nobody recorded (C3600).
+        assert "a with no rollback recorded" in html and "was rolled back" not in html, html
         rows = rows_of(html.split("data-ra-steps", 1)[1])
         assert [(d, g) for d, g, _x in rows] == [("b", "done"), ("a", "failed"),
                                                  ("c", "not_reached")], rows

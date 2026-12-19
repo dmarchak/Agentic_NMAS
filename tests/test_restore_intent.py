@@ -601,6 +601,112 @@ class TestTheRefusals:
         g = _gate(_judge(lab, device=_device(lab, username="not-in-the-file")), "path")
         assert g["state"] == "fail" and "username not-in-the-file" in g["detail"]
 
+    #: By family: the device's address and Mercury's off its subnet, an uplink's line, a route
+    #: to Mercury by its destination, the default, the next hop's own route, a look-alike.
+    WAYS = {
+        "ip": {"mgmt": "203.0.113.9", "mercury": "198.51.100.10",
+               "ifaces": ("interface Loopback0\n ip address 203.0.113.9 255.255.255.255\n"
+                          "interface Gi1\n ip address 192.0.2.2 255.255.255.252\n"),
+               "route": "ip route 198.51.100.0 255.255.255.0 192.0.2.1",
+               "default": "ip route 0.0.0.0 0.0.0.0 192.0.2.1",
+               "far": "ip route 0.0.0.0 0.0.0.0 192.0.2.65",
+               "hop": "ip route 192.0.2.64 255.255.255.192 192.0.2.1",
+               "dead": "ip route 198.51.100.0 255.255.255.0 203.0.113.200",
+               "other": "ip route 203.0.113.64 255.255.255.192 192.0.2.1"},
+        "ipv6": {"mgmt": "2001:db8:9::9", "mercury": "2001:db8:51::10",
+                 "ifaces": ("interface Loopback0\n ipv6 address 2001:db8:9::9/128\n"
+                            "interface Gi1\n ipv6 address 2001:db8:1::2/64\n"),
+                 "route": "ipv6 route 2001:db8:51::/48 2001:db8:1::1",
+                 "default": "ipv6 route ::/0 2001:db8:1::1",
+                 "far": "ipv6 route ::/0 2001:db8:2::1",
+                 "hop": "ipv6 route 2001:db8:2::/64 2001:db8:1::1",
+                 "dead": "ipv6 route 2001:db8:51::/48 2001:db8:77::1",
+                 "other": "ipv6 route 2001:db8:99::/48 2001:db8:1::1"}}
+
+    def _way(self, monkeypatch, family, running, file, mercury=None, also="", file_also=None):
+        """`_route_to_mercury` for a device with *family*'s interfaces and the named lines."""
+        from modules.heal import bounce
+        w = self.WAYS[family]
+        monkeypatch.setattr(bounce, "manager_toward",
+                            lambda address: (mercury or w["mercury"], ""))
+        def text(names, more):                                              # noqa: E306
+            return ("hostname edge1\n" + w["ifaces"] + more
+                    + "".join(f"{w.get(n, n)}\n" for n in names) + "end\n")
+        return RI._route_to_mercury("edge1", text(file, also if file_also is None
+                                                  else file_also),
+                                    text(running, also), w["mgmt"])
+
+    @pytest.mark.parametrize("family", ["ip", "ipv6"])
+    @pytest.mark.parametrize("running,file", [
+        (["route", "other"], ["other"]), (["default"], []),
+        (["far", "hop"], ["far"])], ids=["its route", "the default", "the next hop's route"])
+    def test_a_file_nothing_carries_back_to_mercury_fails_naming_it(self, monkeypatch, family,
+                                                                    running, file):
+        problem, words = self._way(monkeypatch, family, running, file)
+        w = self.WAYS[family]
+        assert "cut Mercury off" in problem and not words, (problem, words)
+        assert f"`{w[running[0]]}`" in problem and w["mercury"] in problem
+        assert ("reaches by nothing" in problem) is (file == ["far"])
+
+    @pytest.mark.parametrize("family", ["ip", "ipv6"])
+    def test_the_other_familys_route_kept_is_no_way_back(self, monkeypatch, family):
+        other = self.WAYS["ipv6" if family == "ip" else "ip"]["default"]
+        problem, _w = self._way(monkeypatch, family, ["default", other], [other])
+        assert "cut Mercury off" in problem and other not in problem
+
+    @pytest.mark.parametrize("family", ["ip", "ipv6"])
+    @pytest.mark.parametrize("running,file,names", [
+        (["default", "route"], ["route"], "route"), (["route"], ["default"], "default"),
+        (["far", "hop"], ["default"], "default"), (["default"], ["dead", "default"], "default")],
+        ids=["one of two", "by another line", "a nearer next hop", "a longer one to nowhere"])
+    def test_a_file_with_another_way_back_passes_and_names_it(self, monkeypatch, family,
+                                                              running, file, names):
+        problem, words = self._way(monkeypatch, family, running, file)
+        assert problem == "" and f"`{self.WAYS[family][names]}`" in words, (problem, words)
+
+    @pytest.mark.parametrize("family,near", [("ip", "192.0.2.1"), ("ipv6", "2001:db8:1::77")])
+    def test_mercury_on_the_devices_own_network_needs_no_route(self, monkeypatch, family, near):
+        """A default nobody's intent holds is what a restore takes away, and cuts nothing."""
+        problem, words = self._way(monkeypatch, family, ["default"], [], mercury=near)
+        assert problem == "" and "a network the file's interfaces hold" in words
+
+    @pytest.mark.parametrize("family", ["ip", "ipv6"])
+    def test_a_routing_protocol_may_carry_it_and_is_said_not_judged(self, monkeypatch, family):
+        ospf = "router ospf 1\n router-id 203.0.113.9\n"
+        problem, words = self._way(monkeypatch, family, ["default"], [], also=ospf)
+        assert problem == "" and "does not judge" in words
+        assert f"`{self.WAYS[family]['default']}`, which the file takes away" in words
+        problem, words = self._way(monkeypatch, family, [], [], also=ospf)
+        assert problem == "" and "writes no way of its own to Mercury" in words
+        problem, _w = self._way(monkeypatch, family, ["default"], [], also=ospf, file_also="")
+        assert "cut Mercury off" in problem, "the file took the protocol away with the route"
+
+    def test_a_switchs_default_gateway_is_its_way_back(self, monkeypatch):
+        gw, off = "ip default-gateway 192.0.2.1", "no ip routing\n"
+        assert "cut Mercury off" in self._way(monkeypatch, "ip", [gw], [], also=off)[0]
+        assert f"`{gw}`" in self._way(monkeypatch, "ip", [gw], [gw], also=off)[1]
+        problem, _w = self._way(monkeypatch, "ip", [gw], ["default"], also=off)
+        assert "cut Mercury off" in problem, "a route a switch that does not route never uses"
+
+    def test_mercurys_address_unread_is_never_a_pass(self, monkeypatch):
+        from modules.heal import bounce
+        monkeypatch.setattr(bounce, "manager_toward", lambda address: ("", "OSError: none"))
+        problem, words = RI._route_to_mercury("edge1", "end\n", "end\n", "203.0.113.9")
+        assert "could not be read (OSError: none)" in problem and not words
+
+    def test_a_management_vrf_is_said_not_judged(self, monkeypatch):
+        vrf = "interface Gi9\n vrf forwarding MGMT\n ip address 203.0.113.9 255.255.255.0\n"
+        problem, words = RI._route_to_mercury("edge1", "end\n", vrf + "end\n", "203.0.113.9")
+        assert problem == "" and "VRF MGMT" in words
+
+    def test_the_path_check_asks_it_of_the_file_and_the_running(self, lab, monkeypatch):  # noqa: F811
+        asked = []
+        monkeypatch.setattr(RI, "_route_to_mercury", lambda host, text, running, ip: asked.append(
+            (host, text != running, ip)) or ("the route is gone", ""))
+        g = _gate(_judge(lab), "path")
+        assert g["state"] == "fail" and "the route is gone" in g["detail"]
+        assert asked == [("r2", True, _device(lab)["ip"])]
+
     def test_a_device_managed_over_ipv6_fails_the_transfer_by_name_and_its_path_passes(
             self, lab):  # noqa: F811
         """IPv6 parity: the path is judged by its IPv6 address alike; the transfer, IPv4 only,

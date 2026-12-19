@@ -94,8 +94,8 @@ there once the Test passes.
 
 **Writes allowed** is the master switch for every network's NetBox writes. Mercury writes to
 NetBox only while it is on, and only as an authorised operation a person confirmed. Turning
-it on is that confirm's, with writes permitted, once the operation's token and plan both
-pass; never this card's.
+it on is that confirm's (a NetBox import or removal, a new device's Verify, or an adoption),
+with its box ticked, once what was previewed has been checked again; never this card's.
 
 1. `write`: the switch is written off in the installation's settings. Read: the switch.
    Sent: nothing. Already off: nothing is written and the card says so.

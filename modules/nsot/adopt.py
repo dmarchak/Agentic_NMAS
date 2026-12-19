@@ -871,13 +871,14 @@ def _plan(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplied
             f"a password for the tool's account on {hostname} is staged from an earlier "
             f"run and never settled: nmas-adopt-recover {hostname} --list {ref.name} "
             "first, so its only copy is not lost"))
-    if not writes_allowed():
-        gate("netbox_writes", False, (
-            "NetBox writes are off for every network (Writes allowed, on Settings › "
-            "Installation › Connections, NetBox connection), and adopting records the device "
-            "there before it joins the inventory; they are turned on by confirming an "
-            "authorised NetBox write with writes permitted (the NetBox page's Import into "
-            "NetBox…, its 'turn NetBox writes on with this confirm' box), or nothing is sent"))
+    out["writes_allowed"] = writes_allowed()
+    if not out["writes_allowed"]:
+        # Never a reason to refuse the preview (C2548): the confirm below can turn them on, and
+        # `_apply` asks before anything is sent.
+        out["gates"].append({"name": "netbox_writes", "state": "at_apply", "detail": (
+            "NetBox writes are off for every network, and adopting records the device there "
+            "before it joins the inventory: the 'turn NetBox writes on with this confirm' box "
+            "below turns them on, and without it nothing is sent")})
     if out["gates"] and any(g["state"] == "fail" for g in out["gates"]):
         return done()
 
@@ -1155,7 +1156,7 @@ def apply(list_name: str, hostname: str, *, mgmt_ip: str, platform: str,
           supplied_username: str, supplied_password: str, supplied_enable: str = "",
           tool_username: str = TOOL_ACCOUNT_DEFAULT, confirmed_fingerprint: str,
           actor: str, reason: str = "", convert_supplied: bool = False,
-          role: str = "", **collab) -> dict:
+          role: str = "", permit_writes: bool = False, **collab) -> dict:
     """Adopt, holding the device throughout. **`ok` means all of it**, decided
     from the steps; a stop names every step that did not run and why, and a
     re-run RESUMES (an account this adoption added and recorded is proven,
@@ -1174,7 +1175,8 @@ def apply(list_name: str, hostname: str, *, mgmt_ip: str, platform: str,
                          supplied_password=supplied_password,
                          supplied_enable=supplied_enable, tool_username=tool_username,
                          confirmed_fingerprint=confirmed_fingerprint, actor=actor,
-                         reason=reason, convert_supplied=convert_supplied, **collab, role=role)
+                         reason=reason, convert_supplied=convert_supplied, **collab, role=role,
+                         permit_writes=permit_writes)
     except device_ops.DeviceBusy as exc:
         out = {"ok": False, "device": hostname, "list": list_name, "state": "refused",
                "reason": str(exc), "remaining": [],
@@ -1196,7 +1198,8 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
            supplied_enable, tool_username, confirmed_fingerprint, actor, reason,
            convert_supplied=False, read=None, netbox_existing=None, netbox_preview=None, open_session=None,
            verify=None, record=None, persist=None, capture=None, netbox=None,
-           promote=None, record_adoption=None, role="", send_profile=None) -> dict:
+           promote=None, record_adoption=None, role="", send_profile=None,
+           permit_writes=False) -> dict:
     from modules import credentials
     from modules.netbox_guard import get_created, record_adopted
     from modules.nsot import credential_rotation as CR
@@ -1249,6 +1252,11 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
             f"the device or the plan moved since the preview (confirmed "
             f"{confirmed_fingerprint or '(none)'}, now {p['fingerprint']}): nothing was "
             "sent. Preview again and confirm what it shows"))
+    from modules import netbox_ops
+
+    refused = netbox_ops.permitted(permit_writes, actor, f"the adoption of {hostname}")
+    if refused:
+        return _stop("confirm", f"{refused}. Nothing was sent")
     repo, device, device_type = p["repo"], p["_device"], p["device_type"]
     _step("confirm", True, f"the device is as previewed ({p['fingerprint']})")
 

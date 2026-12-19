@@ -358,13 +358,17 @@ class TestTheRead:
 
 
 class TestTheRebuiltPack:
-    def test_a_rebuilt_packs_two_hops_walk_the_cables(self, cabled):
+    def test_a_rebuilt_packs_two_hops_walk_the_cables(self, reader_stores_in_tmp, cabled):
         """C1851's walk of the model as it is now (a pack rebuilt from the alert history)
         reaches through NetBox's cables: r5, which intent gives no link, is one hop from r3
         and two from r1 (r1 to r3 on the core segment), so its health is read for r1's
         alert."""
         cabled["inventory"].append({"hostname": "r5", "ip": "2001:db8::39",
                                     "_netbox_id": cabled["ids"]["r5"], "role": "router"})
+        # A person's press builds it, so the cables are the ones their reader holds (C1875).
+        from modules import reader_job
+        from modules.readers import netbox_cables
+        reader_job.run_once(netbox_cables.READER, announce=None)
         NM.forget()
         cap = NM.capture("Lab", "r1", hops=2, now=TM.NOW, observe=False)
         assert cap["ok"] and cap["as_now"]

@@ -370,7 +370,8 @@ class TestTheRuns:
         assert "192.0.2.6 port 60235" in half["claim"] and half["incomplete"], half
         assert half["incomplete"][0].endswith(
             "; not read as a receiver's detail; the parser is built on captures of the "
-            "Connected form only, and the masked answer is on History › Reads")
+            "Connected, Connecting and Disconnected forms, and the masked answer is on "
+            "History › Reads")
         assert "remove its receiver, wait about 10 s, add it back" in half["todo"]
         checks = [r["check"] for r in got["ruled_out"]]
         assert "r2 reaches the collector 192.0.2.10: 5 of 5 answered" in checks
@@ -662,6 +663,20 @@ class TestTheStreamItself:
             {"index": 496, "peer": "192.0.2.10", "port": 57000, "source": "192.0.2.6",
              "state": "Disconnecting"}]
 
+    def test_a_receiver_that_is_down_is_said_in_the_devices_words(self, world, tmp_path):
+        """C3025: r7's own answers while its receiver was down (Disconnected with its reason,
+        and Connecting): each is complete evidence, and neither is read as connected."""
+        got = flowing_run(tmp_path, lambda d, s: ABSENT, with_receivers(
+            a101=text("r7__show_telemetry_ietf_subscription_101_receiver.disconnected.txt"),
+            a102=text("r7__show_telemetry_ietf_subscription_102_receiver.connecting.txt")),
+            tcp6=False)
+        half = next(h for h in got["hypotheses"] if h["rule"] == "half_open")
+        assert ("r2 reads subscription 101's receiver 192.0.2.10 port 57000 Disconnected on "
+                "connection 496 (Connection is not up)") in half["claim"], half["claim"]
+        assert ("r2 reads subscription 102's receiver 192.0.2.10 port 57000 Connecting on "
+                "connection 65535") in half["claim"], half["claim"]
+        assert half["incomplete"] == [] and half["facts"]["connected"] is False, half
+
     def test_the_connections_unread_is_said_incomplete_never_none_held(self, world, tmp_path):
         """C3640: an answer the parser cannot read is the evidence incomplete, naming the read,
         never the device holding no connection."""
@@ -689,7 +704,8 @@ class TestTheStreamItself:
         assert len(half["incomplete"]) == 1 and "subscription 102's receiver" in \
             half["incomplete"][0] and half["incomplete"][0].endswith(
             "; not read as a receiver's detail; the parser is built on captures of the "
-            "Connected form only, and the masked answer is on History › Reads")
+            "Connected, Connecting and Disconnected forms, and the masked answer is on "
+            "History › Reads")
 
     def test_the_stream_back_is_the_symptom_gone(self, world, tmp_path):
         from modules.heal import auto_diagnose as AD

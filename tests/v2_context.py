@@ -5094,9 +5094,20 @@ def _saved_plans(client, _lab, _mp):
                                       "interface {interface} > description {description}",
                                       by="ai:fixit", why="a clumsy fix")["ok"]
         client.get(f"{base}/card?list=Lab", headers=hx)
+        # The same shape on Self-healing's Fixes tab (C3777), and one waiting on another network.
+        mp.setattr("modules.nsot.listref.names", lambda: ["Lab", "Branch"])
+        here = command_policy.provisional("Lab")
+        with_branch = command_policy.provisional
+        mp.setattr(command_policy, "provisional",
+                   lambda network: here if network == "Branch" else with_branch(network))
+        tab = client.get("/v2/fixes?list=Lab").get_data(as_text=True)
+        assert "1 command shape waits on an admin" in tab and "Branch (1)" in tab, tab[:400]
         rights.update(admin=["someone-else@example.invalid"],
                       self_healing=["someone-else@example.invalid"])
         r = client.post(f"{base}/approve-shape?list=Lab", headers=hx, data={
+            "dialect": "cisco_ios", "shape": "interface {interface} > description {description}"})
+        assert r.status_code == 403, r.status_code
+        r = client.post("/v2/saved-plans/approve-shape?list=Lab", headers=hx, data={
             "dialect": "cisco_ios", "shape": "interface {interface} > description {description}"})
         assert r.status_code == 403, r.status_code
         rights.clear()

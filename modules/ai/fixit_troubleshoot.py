@@ -2673,7 +2673,8 @@ def preview(network: str, found: dict, incident, *, actor: str = "", note: str =
     is now, never written, and never decides what is built.
 
     ``{"network", "incident", "class", "first", "reads", "second", "said"}``: *first* pass 1's
-    body (the reads pass's), *reads* every read the incident's scope allows
+    body (the reads pass's, with the answers of the standard reads a press runs before it,
+    `pregather_for`, C3900), *reads* those and every read the incident's scope allows
     (`preview_requests`), each judged by the loop's check with the class assumed on and run
     by the loop's own runner, masked as the loop masks it (the device's through Mercury's
     reads engine, which records each device read on History › Reads as it records every one;
@@ -2695,17 +2696,26 @@ def preview(network: str, found: dict, incident, *, actor: str = "", note: str =
                       f"(scripts/nmas-fixit-cases --preview, run by {actor or 'nobody named'}"
                       "): nothing was sent to the AI")
     scope["purpose"] = "a preview of the AI's read: nothing of it was sent to the AI"
+    standard, reuse = pregather_for(network, found, incident) if device_reads else ([], {})
     asked = preview_requests(incident, device_reads=device_reads)
-    verdicts = []
-    for n, raw in enumerate(asked, 1):
+
+    def judged(raw):
         # Each judged alone, as the loop judges a request (a pass asks for at most 3: the
         # preview runs every one the scope allows, so its pass 2 holds all a press could send).
-        (v,) = RL.check(FR.FAMILY, [raw], network=net_id, scope=scope,
-                        assume_on=(PREVIEW_CLASS,))
-        verdicts.append(dict(v, id=f"read:{n}"))
+        return RL.check(FR.FAMILY, [raw], network=net_id, scope=scope,
+                        assume_on=(PREVIEW_CLASS,))[0]
+
+    # A standard read the check refuses is left out, as a press leaves it out (`pregather_run`).
+    before = [v for v in map(judged, standard) if v["verdict"] != "refused"]
+    asked = standard + asked
+    verdicts = [dict(v, id=f"read:{n}")
+                for n, v in enumerate(before + [judged(r) for r in asked[len(standard):]], 1)]
     # A pass 1 the gateway refuses is never sent, so no read would run: none is run here.
-    records = RL.run_reads(FR.FAMILY, verdicts, scope) if first["body"] is not None \
-        else verdicts
+    records = RL.run_reads(FR.FAMILY, verdicts, scope, reuse=reuse) \
+        if first["body"] is not None else verdicts
+    pre = records[:len(before)]
+    if any(r.get("verdict") == "run" for r in pre):
+        first = _preview_body(*RL.again_request(feature, prep["data"], ctx, pre))
     ran = [r for r in records if r.get("verdict") == "run"]
     second = None
     if ran:
@@ -2721,6 +2731,8 @@ def preview(network: str, found: dict, incident, *, actor: str = "", note: str =
         "send with it on, and did not change it.",
         f"Pass 1 is the reads pass ({first['prompt']}): the pack, the incident's own sections, "
         "the note and the read set"
+        + (f", and the answers of the {len(pre)} standard read(s) Mercury runs before it"
+           if pre else "")
         + (", the topology left out to fit the prompt's bound" if TOPOLOGY_LEFT_OUT in
            (prep["data"].get("network_topology") or "") else
            (", and the topology" if prep["topo"].get("sent") else "")) + ".",

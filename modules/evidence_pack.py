@@ -191,7 +191,10 @@ HISTORY_LIMIT = 20
 #: Packs built per read of the alerts. Each asks Loki twice or three times, Prometheus four
 #: times for the health figures and six for the observer (each aggregated, 0.06 s at most on
 #: the lab's Prometheus, 2026-10-27) and git a few times; ten keep a storm's delay to the reader's announcement bounded.
-#: A scale guard, not a measured bound: the build's time is unmeasured on the host.
+#: Measured on the host (2026-12-19, every managed device, read-only): a pack took 2.9 to 5.7 s,
+#: 4.0 on average, so ten held the announcement 40 s. 2.0 to 3.3 s of each was the other alerts
+#: around it, the whole alert history read again per pack (21,029 transitions): one run's packs
+#: now share one read of it (C1731).
 MAX_PER_RUN = 10
 #: Packs the tab draws that no longer fire, newest first; and firing cards per group.
 EARLIER_SHOWN = 50
@@ -1242,7 +1245,7 @@ CONCURRENT_MEASURED = {"median": 4, "p95": 23, "max": 67, "walk_first": 16, "wal
 
 
 def concurrent_section(network: str, store: str, own: str, onset, at: float, built: float,
-                       ids: dict = None, rows=None) -> dict:
+                       ids: dict = None, rows=None, held: dict = None) -> dict:
     """Every OTHER alert in the alert's network active from 15 minutes before its onset to its
     time (C1850; `evidence_health.window`, the health figures' own window), from the alert
     history (`alert_history.episodes`, Grafana's own times): each episode's rule, device (its
@@ -1253,7 +1256,8 @@ def concurrent_section(network: str, store: str, own: str, onset, at: float, bui
     left out; its earlier episodes in the window stay, marked ``same_alert``. An episode begun
     before the window whose resolve was never recorded is counted, not listed (its state in
     the window is not known). At most `MAX_CONCURRENT`, those nearest the onset. *rows* stand
-    in for the store's (tests)."""
+    in for the store's (tests). *held* is a dict one run's packs share: the history is read and
+    its episodes made once for all of them (C1731)."""
     from modules import alert_history as AH
     from modules import evidence_health as H
     from modules.nsot import listref
@@ -1267,8 +1271,13 @@ def concurrent_section(network: str, store: str, own: str, onset, at: float, bui
     where = f"the network {network}" if network else f"the alerts read from {store}"
     source = (f"the alert history (Grafana's transitions as it timed them), every other alert "
               f"of {where} active in the window, each as it stood at the alert's time")
+    held = {} if held is None else held
     if rows is None:
-        got = AH.read()
+        got = held.get("read")
+        if got is None:
+            got = AH.read()
+            if got["state"] != "unreadable":          # a failed read is tried again
+                held["read"] = got
         if got["state"] == "unreadable":
             return _section("concurrent", source, built, "unreadable",
                             f"the alert history cannot be read ({got['error']})", window=window)
@@ -1284,14 +1293,18 @@ def concurrent_section(network: str, store: str, own: str, onset, at: float, bui
         return listref.in_networks(nets, network) if (network and nets) \
             else e.get("store") == store
 
+    episodes = held.get("episodes")
+    if episodes is None:
+        episodes = held["episodes"] = AH.episodes(rows)
     pieces, unknown, total = [], 0, 0
-    for e in AH.episodes(rows):
-        if not mine(e):
-            continue
+    for e in episodes:
         began, ended = AH.epoch(e.get("started_at")), AH.epoch(e.get("resolved_at"))
         if began is None or began > end:
             continue
         if ended is not None and ended < start:
+            continue
+        # The window before the network: the history holds months, a window a few (C1731).
+        if not mine(e):
             continue
         if e.get("identity") == own and (ended is None or ended >= end):
             continue                                  # the alert itself
@@ -1331,10 +1344,10 @@ def concurrent_section(network: str, store: str, own: str, onset, at: float, bui
         return _section("concurrent", source, built, "empty",
                         f"no other alert of {where} was active between {window['from']} and "
                         f"{window['to']}", **extra)
-    episodes = [p.pop("ref") for p in kept]
+    kept_ids = [p.pop("ref") for p in kept]
     sec = _section("concurrent", source, built, "ok", pieces=kept, **extra)
     seen = set()
-    for p, eid in zip(sec["pieces"], episodes):
+    for p, eid in zip(sec["pieces"], kept_ids):
         ref = f"concurrent:{eid}"
         while ref in seen:                            # one reference, one piece, always
             ref += "+"
@@ -1427,7 +1440,7 @@ def _marks(sections: list, mode: str, clock: float) -> None:
 
 def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None,
           prometheus=None, observed_read: dict = None, trigger: str = "",
-          endpoints_read: dict = None, mode: str = "") -> dict:
+          endpoints_read: dict = None, mode: str = "", held: dict = None) -> dict:
     """One alert instance's pack, masked and hashed. Never raises: a source that fails is
     its section saying so. *now* is the alert's time, when it was found firing: every read of
     a time series (the neighbours, the observed topology, the health figures, the log lines)
@@ -1440,8 +1453,9 @@ def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None
     only its latest value said to be missing, never read now, and the health figures read for
     the devices within two hops in the network model as it is now, said so (C1851). Every pack
     holds the other alerts of its network around the onset (`concurrent_section`, C1850), and
-    names each device by the network model's id wherever the model knows it (C1849). Every
-    section is marked (`provenance`)."""
+    names each device by the network model's id wherever the model knows it (C1849). *held*
+    is what one run's packs share (`concurrent_section`). Every section is marked
+    (`provenance`)."""
     from modules import alert_history as AH
     from modules import attention as A
     from modules import network_model as NM
@@ -1479,7 +1493,7 @@ def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None
         sections.append(concurrent_section(
             ref.name if ref is not None else "", store,
             AH.identity(store, inst.get("rule") or "", inst.get("labels")), onset, now, clock,
-            ids=ids))
+            ids=ids, held=held))
     except Exception as exc:                          # noqa: BLE001 (said, never raised)
         sections.append(_section("concurrent", "the alert history", clock, "unreadable",
                                  _failed(exc)))
@@ -2288,7 +2302,7 @@ def after_alerts_read(clock=time.time, loki=None) -> bool:
     the tab redraws with it). Never raises."""
     from modules import reader_job
 
-    built = 0
+    built, held = 0, {}
     for name in _alert_stores():
         got = reader_job.read_cached(name)
         good = ((got.get("doc") or {}).get("last_good") or {})
@@ -2312,7 +2326,7 @@ def after_alerts_read(clock=time.time, loki=None) -> bool:
                          "rest are built at the next", built)
                 return True
             pack = build(inst, store=name, value_at=good.get("value_at") or "",
-                         now=clock(), loki=loki)
+                         now=clock(), loki=loki, held=held)
             if not record(pack)["ok"]:
                 return built > 0
             known.add(key)

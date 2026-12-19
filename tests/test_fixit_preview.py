@@ -324,12 +324,15 @@ def test_with_the_class_off_it_builds_the_reads_pass_and_says_so(ai, reads,  # n
     assert "collector_sessions" in json.dumps(got["first"]["body"]["system"]), "the read set"
     said = " ".join(got["said"])
     assert "is off for" in said and "did not change it" in said and "at most 3" in said
-    # Every read the scope allows: the brief and the device's connections (C3640), then each
-    # subscription's three; the device's by Mercury's allowlist (C3661).
+    # The standard read of the route toward the collector a press runs first (C3892; refused as
+    # no address of the network until C3900), then every read the scope allows: the brief and
+    # the device's connections (C3640), then each subscription's three; the device's by
+    # Mercury's allowlist (C3661).
     ops = [r["op"] for r in got["reads"]]
-    assert ops == ["show", "show"] + ["show", "collector_sessions", "stream_series"] * 2
+    assert ops == ["show"] * 3 + ["show", "collector_sessions", "stream_series"] * 2
     sent = [r["requests"] for r in got["reads"] if r["op"] == "show"]
-    assert sent == [["show telemetry ietf subscription all"],
+    assert sent == [["show ip route 10.255.1.10"],
+                    ["show telemetry ietf subscription all"],
                     ["show telemetry internal connection"],
                     ["show telemetry ietf subscription 101 receiver"],
                     ["show telemetry ietf subscription 102 receiver"]]
@@ -352,7 +355,7 @@ def test_a_device_read_s_secret_line_is_withheld_as_the_loop_withholds_it(ai, re
     assert "opqrstuvwxyz0123456789" not in text, "the hash's text is never in the preview"
     sent = got["second"]["body"]["messages"][0]["content"]
     assert "mercury_reads" in sent and "line withheld: a secret" in sent
-    brief = got["reads"][0]
+    brief = got["reads"][1]                # after the standard read of the collector's route
     assert brief["op"] == "show" and brief["requests"] == [
         "show telemetry ietf subscription all"] and brief["withheld"] == 1, brief
 
@@ -766,14 +769,15 @@ def test_three_reads_at_their_largest_fit_the_room_pass_1_leaves(ai, reads, monk
     monkeypatch.setattr(T, "preview_requests", lambda incident, device_reads=True: asked)
     iid = stopped(ai)
     got = _preview(iid)
-    assert [r["verdict"] for r in got["reads"]] == ["run"] * 3, got["reads"]
-    assert json.dumps(got["second"]["body"], ensure_ascii=False).count("x" * 24) >= 3 * (
+    # The standard read of the collector's route runs before the three (C3892, C3900).
+    assert [r["verdict"] for r in got["reads"]] == ["run"] * 4, got["reads"]
+    assert json.dumps(got["second"]["body"], ensure_ascii=False).count("x" * 24) >= 4 * (
         largest // len(line)), "the preview's pass 2 holds every read whole"
     # The press's records of those three reads, as the loop keeps them: each request with its
     # verdict and its whole answer.
     records = [dict(a, id=r["id"], verdict=r["verdict"], answer=answer,
                     bytes=len(answer.encode()), cut=False, withheld=0)
-               for a, r in zip(asked, got["reads"])]
+               for a, r in zip(asked, got["reads"][1:])]
     prep = T.request(NET, *_found(ai, iid))
     room = T.read_room(prep)
     assert room and room > 0, room

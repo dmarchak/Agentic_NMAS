@@ -258,7 +258,8 @@ def verify_run(hostname: str, data, ident) -> tuple:
     repo = _repo_for(list_name)
     try:
         out = run_phase_two(repo, hostname, list_name, actor=ident.actor,
-                            actor_kind=ident.kind, confirmed=fingerprint)
+                            actor_kind=ident.kind, confirmed=fingerprint,
+                            permit_writes=bool(data.get("permit_writes")))
     except Exception as exc:                   # noqa: BLE001
         log.exception("onboard: verify failed for %r", hostname)
         out = {"ok": False, "reason": f"phase 2 raised: {exc}", "steps": []}
@@ -282,7 +283,8 @@ def verify_preview_of(hostname: str, data, req) -> tuple:
             "ok": False, "error": plan.get("reason") or "the preview could not be made",
             "state": seen.get("state", ""), "causes": seen.get("causes") or []}), 409
     return outbound.mask_payload({
-        "ok": True, "preview": preview_confirm.onboard_verify_preview(
+        "ok": True, "writes_allowed": plan.get("writes_allowed", True),
+        "preview": preview_confirm.onboard_verify_preview(
             plan, preview_confirm.confirm_part(req))}), 200
 
 

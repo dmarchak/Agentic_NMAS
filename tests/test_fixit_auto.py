@@ -412,3 +412,20 @@ class TestTheInvestigation:
             AIT.troubleshoot(NET, found, incident(iid), actor="job:another", actor_verified="",
                              person=False, trigger=trig)
         assert ai.sent == []
+
+
+def test_the_switch_s_own_estimate_names_where_its_figures_came_from(ai, clock):
+    """C4579: on, the Costs line's figures carry the frequency's and the cost's basis and the
+    estimate's digest, as it was turned on with; its hover had drawn nothing since the estimate
+    left the page draw. Off, no figure and no basis."""
+    from modules.ai import background as B
+
+    off = S.auto_model(NET)["estimate"]
+    assert (off["frequency_basis"], off["cost_basis"], off["digest"]) == ("", "", "")
+    est = B.estimate(NET, "fixit_auto")
+    assert est["frequency"]["basis"] and est["cost"]["basis"], "the premise: it has a basis"
+    B.turn_on(NET, "fixit_auto", day_cap_usd=0.5, month_cap_usd=5.0, shown=est["digest"],
+              actor=ADMIN, verified="access")
+    on = S.auto_model(NET)["estimate"]
+    assert on["frequency_basis"] == est["frequency"]["basis"]
+    assert on["cost_basis"] == est["cost"]["basis"] and on["digest"] == est["digest"]

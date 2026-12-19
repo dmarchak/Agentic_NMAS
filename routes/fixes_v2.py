@@ -4,6 +4,8 @@ operator 2026-11-16 with changes), drawn from `modules/fix_page.py`.
 
 - ``GET /v2/fixes``: every fix the page's network has, saved and built-in, grouped, each group
   its first 20 rows and the rest counted; ``q``, ``mode`` and ``kind`` filter on the server.
+  Above them, the command shapes waiting on an admin (`fix_page.waiting`, C3777), each with
+  the incident card's one Approve (`saved_plans_v2.approve_shape`).
 - ``GET /v2/fixes/<key>``: one fix's page: its BLUF with Run…, then Contents, Origin, Record
   and How it runs, folded. A built-in's is read-only; a built-in command plan's has Run…, the
   same card and run paths as a saved fix's (the operator, 2026-11-17).
@@ -47,6 +49,7 @@ bp.url_defaults(carry_list)       # the page's network on every URL it draws (C4
 def page():
     """Troubleshooting › Fixes, for the page's network."""
     from modules import fix_page
+    from routes.saved_plans_v2 import _who as person
 
     ref = _page_ref()
     a = request.args
@@ -58,7 +61,8 @@ def page():
                              mode=mode if mode in fix_page.MODES else "",
                              kind=kind if kind in ("saved", "builtin", "deleted") else "")
     with server_timing.timed("render"):
-        html = render_template("v2/fixes.html", p=p, who=_who(), active_nav="fixes")
+        html = render_template("v2/fixes.html", p=p, who=_who(), active_nav="fixes",
+                               w=fix_page.waiting(ref.name, **person()))
     return _strict(html)
 
 

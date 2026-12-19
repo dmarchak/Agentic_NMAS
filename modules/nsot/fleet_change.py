@@ -676,16 +676,39 @@ def with_options(plan_hash: str, options: dict) -> str:
                                      sort_keys=True).encode()).hexdigest()
 
 
+def _failed_words(results: list) -> str:
+    """What became of the failed devices among *results*, by what each recorded
+    (``rollback_outcome``): rolled back, a rollback that did not restore it, refused, or none
+    recorded. Never a rollback nobody recorded."""
+    from modules.nsot.deploy import REFUSED, UNATTEMPTED, CircuitBreaker
+    from modules.pipeline import ROLLBACK_OK
+
+    counts = CircuitBreaker(limit=1).counts
+    back, left, refused, none = [], [], [], []
+    for r in results:
+        if r.get("outcome") == UNATTEMPTED or not counts(r):
+            continue
+        state = (r.get("rollback_outcome") or {}).get("state", "")
+        (back if state in ROLLBACK_OK else left if state
+         else refused if r.get("outcome") == REFUSED else none).append(str(r.get("device")))
+    said = [f"{', '.join(names[:20])} {words}" for names, words in (
+        (back, "rolled back"), (left, "not restored by its rollback"),
+        (refused, "refused: its result says why"),
+        (none, "with no rollback recorded: its result says where it stopped")) if names]
+    return "; ".join(said) or "read the run's result for what failed"
+
+
 def _tell_stopped(list_name: str, label: str, link: str, stopped: str, left: list,
-                  key: str, deliver=None, teams=None) -> dict:
+                  key: str, deliver=None, teams=None, results=()) -> dict:
     """The team told once that a rollout stopped (`notify.delivery.deliver_event`, the one
     home every notice goes through; the teams each network's Who is told names): what stopped
-    it, that the failed device was rolled back, and the devices not started."""
+    it, whether the failed device was rolled back (`_failed_words`), and the devices not
+    started."""
     import time
 
     event = {"incident": f"rollout-{key[:24]}", "event": STOPPED_EVENT, "network": list_name,
              "happened": f"{label} stopped: {stopped}",
-             "outcome": ("the device that failed was rolled back"
+             "outcome": (_failed_words(list(results))
                          + (f"; not started: {', '.join(left[:20])}"
                             + (f" and {len(left) - 20} more" if len(left) > 20 else "")
                             if left else "; no device was left")),
@@ -720,7 +743,7 @@ def run_waves(list_name: str, waves: list, apply_wave, *, options: dict, start_a
     (`_tell_stopped`). With ``options["pause_after_canary"]`` the run returns ``paused`` after
     the canary, and a person's Continue starts it again from wave 1 (``start_at``).
     ``{"state": "done"|"stopped"|"paused", "next", "results", "stopped", "not_started",
-    "told"}``. *on_wave(index, state)* says where it is (``running``, ``settling``)."""
+    "told"}``, a stopped run with ``became``: what became of the failed (`_failed_words`). *on_wave(index, state)* says where it is (``running``, ``settling``)."""
     import time
 
     options = options_of(options)
@@ -744,9 +767,11 @@ def run_waves(list_name: str, waves: list, apply_wave, *, options: dict, start_a
             left = [r["device"] for r in got.get("results") or []
                     if r.get("outcome") == "unattempted"] + later
             told = _tell_stopped(list_name, label, link, got["stopped"], left, key or label,
-                                 deliver=deliver, teams=teams)
+                                 deliver=deliver, teams=teams,
+                                 results=got.get("results") or [])
             return {"state": "stopped", "next": n + 1, "results": results,
-                    "stopped": got["stopped"], "not_started": left, "told": told}
+                    "stopped": got["stopped"], "not_started": left, "told": told,
+                    "became": _failed_words(got.get("results") or [])}
         if n == 0 and options["pause_after_canary"] and len(waves) > 1:
             return {"state": "paused", "next": 1, "results": results, "stopped": "",
                     "not_started": [], "told": {}}
@@ -826,7 +851,8 @@ def _run(list_name: str, plan: dict, commit: str, batches: list, *, after_canary
     return mask_payload({"state": got["state"], **words, "commit": commit, "plan": plan,
                          "batches": batches, "next": got["next"],
                          "results": got["results"], "stopped": got["stopped"],
-                         "told": got["told"], "actor": actor})
+                         "told": got["told"], "became": got.get("became", ""),
+                         "actor": actor})
 
 
 def run_start(list_name: str, plan: dict, commit: str, batches: list, *, after_canary: str,

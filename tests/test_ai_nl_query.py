@@ -1023,7 +1023,7 @@ def test_the_levels_drop_bulk_first_and_the_coverage_header_survives(monkeypatch
         "built_at": "2026-10-26T20:00:00Z", "version": {"key": "k"},
         "links": {"link:192.0.2.0/30": {"members": []}}, "adjacencies": {},
         "counts": {"adjacencies": {"ospf": 1}}, "errors": []}
-    monkeypatch.setattr(NM, "model_for", lambda name: (model, ""))
+    monkeypatch.setattr(NM, "model_for", lambda name, held=False: (model, ""))
     monkeypatch.setattr(E, "coverage_layer", lambda name: {
         "state": "present", "source": "the endpoint reader", "age": "2026-10-26T19:00:00Z",
         "why": ""})
@@ -1092,7 +1092,7 @@ def test_v9_s_context_is_the_compact_one_and_v8_s_is_as_it_was(monkeypatch):
         "dev:2": {"id": "dev:2", "name": "acc1", "role": "switch", "platform": "cisco_ios"}},
         "built_at": "2026-10-26T20:00:00Z", "version": {"key": "k"}, "links": {},
         "adjacencies": {}, "counts": {"adjacencies": {}}, "errors": []}
-    monkeypatch.setattr(NM, "model_for", lambda name: (model, ""))
+    monkeypatch.setattr(NM, "model_for", lambda name, held=False: (model, ""))
     monkeypatch.setattr(E, "coverage_layer", lambda name: {
         "state": "present", "source": "the endpoint reader", "age": "2026-10-26T19:00:00Z",
         "why": ""})

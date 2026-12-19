@@ -142,9 +142,10 @@ def platform_default(dialect: str, flag: str, path: str = None) -> dict:
 # to agree on. So each section is derived from the connector that consumes it,
 # and the fleet is the CROSS-CHECK that names a device configured differently.
 
-#: The fleet's measured subscriptions (r1 to r4's committed intent, 2026-09-30):
-#: CPU and interface statistics, the device dashboard's telemetry panels.
-TELEMETRY_SUBSCRIPTIONS = (("101", "/process-cpu-ios-xe-oper:cpu-usage/cpu-utilization"),
+#: The fleet's measured subscriptions: the CPU's one-minute figure and interface statistics, the
+#: device dashboard's telemetry panels. The one-minute leaf alone, never its parent, which sends
+#: every process: measured at about 146 KiB each 10 s from one router (C1547, C1571).
+TELEMETRY_SUBSCRIPTIONS = (("101", "/process-cpu-ios-xe-oper:cpu-usage/cpu-utilization/one-minute"),
                            ("102", "/interfaces-ios-xe-oper:interfaces/interface/statistics"))
 #: Model-driven telemetry runs on IOS-XE. No switch (vIOS) holds a subscription
 #: in its committed intent; whether the image would accept one is not measured,

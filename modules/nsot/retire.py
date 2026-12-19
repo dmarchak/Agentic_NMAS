@@ -32,7 +32,10 @@ that stops part way is finished by running it again:
    first contact; KEPT, and said, while another device in any network has the address, and
    refused when whether one does cannot be read;
 4. deletes the CSV row, LAST, and only against an emergency access backup that
-   holds this device's CURRENT credential.
+   holds this device's CURRENT credential. On a network whose inventory is NetBox's there is
+   no row: its record, decommissioned and holding no address, is what took it out, so the
+   inventory is read again and the device checked gone; with NetBox writes off, or NetBox not
+   read, the plan refuses, since it would stay in the network (C3055).
 
 **It leaves nothing a new device of the same name could inherit** (the operator's
 device-lifecycle rule, 2026-10-19; C1332 to C1342): every per-device artefact is removed or
@@ -104,13 +107,19 @@ class RetireRefused(Exception):
     pass
 
 
+#: `plan()["breakglass_log"]` on a network whose inventory is NetBox's (C3055): its devices sign
+#: in with a credential profile's login, so there is no row's credential to lose. One with an
+#: override of its own (a rotation's password, C1876) has one, and keeps the backup's check.
+FROM_PROFILE = {"ok": True, "why": "", "export": None, "from_profile": True,
+                "statement": "its credential is its credential profile's, which stays"}
+
 #: Every step retirement can take, in the order `apply` runs them: `plan()["steps"]`'s keys.
 #: The manual's page names each (tests/test_manual.py reads this tuple).
 STEPS = ("netbox_mask", "override", "staged", "reservations", "leases", "ztp_subnet", "commit",
          "tags",
          "rolled_back", "approvals", "rotation_policy", "topology", "probes", "heartbeat",
          "telemetry",
-         "console", "netbox_record", "legacy", "host_key", "row")
+         "console", "legacy", "host_key", "netbox_record", "row")
 
 #: The namespace a retired device's golden tags are archived under:
 #: ``retired/<device>/<identity>/<the tag's time>``. Never listed as a restore point.
@@ -305,14 +314,6 @@ def _list_paths(list_name: str) -> tuple:
     return base, os.path.join(base, "devices.csv")
 
 
-def _is_netbox_sourced(list_dir: str) -> bool:
-    try:
-        with open(os.path.join(list_dir, "source.json"), encoding="utf-8") as fh:
-            return (json.load(fh) or {}).get("type") == "netbox"
-    except (OSError, ValueError):
-        return False
-
-
 def _netbox_facts(list_name: str, hostname: str) -> dict:
     try:
         from modules import netbox_guard
@@ -362,8 +363,8 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
         refuse("reason", "a reason is required -- it goes into the commit, the "
                "unmapped declaration and the history, and 'retired' on its "
                "own tells the next reader nothing")
-    if _is_netbox_sourced(list_dir):
-        refuse("source", "this list's inventory is NetBox's: retire the device there")
+    from modules.inventory.source_config import is_netbox_sourced
+    sourced = is_netbox_sourced(list_name)
 
     row = next((d for d in load_saved_devices(csv_path)
                 if d.get("hostname") == hostname), None)
@@ -513,7 +514,14 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
     take("console", _console_facts(list_name, hostname, nb))
     # Its NetBox record and Mercury's created-object entry (C1342).
     nbr = _netbox_record_facts(list_name, hostname, nb)
-    take("netbox_record", nbr)
+    if sourced and row is not None and not (nbr.get("work") or {}).get("patch") and (
+            not nb.get("checked") or nb.get("exists")) and not nbr.get("refuse"):
+        # C3055: there its record IS its place in the inventory, so a retirement that leaves
+        # the record as it is would do the rest and leave the device in the network.
+        refuse("source", f"{list_name}'s inventory is NetBox's, so {hostname} leaves it by its "
+               "NetBox record, which this retirement would not change: "
+               + (f"NetBox could not be read ({nb.get('reason')})" if not nb.get("checked") else
+                  "NetBox writes are off here (netbox_allow_writes)"))
     legacy = _legacy_facts(list_name, list_dir, hostname, ip)
     if legacy.get("step"):
         step("legacy", legacy["step"], legacy["done"])
@@ -529,10 +537,18 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
     else:
         step("host_key", hk["words"], hk["state"] == "none")
     out["host_key"] = {k: hk.get(k) for k in ("state", "fingerprint", "others")}
+    # The record last but the row (C4580): where the inventory is NetBox's, it is what takes the
+    # device out, so a run that stops before it can be run again.
+    take("netbox_record", nbr)
     # Oxidized's router.db row (C398) is no longer a step: Oxidized is retired (Phase 3 step 2,
     # 2026-10-08), and its store goes with it (Phase 3 section 5's host steps).
-    step("row", f"delete the CSV row for {ip} -- the only stored copy of its "
-         "credential, so an emergency access backup holding it is required",
+    step("row", (f"read {list_name}'s inventory from NetBox again, where its record then holds "
+                 "no address, and check that it has left"
+                 + ("; its own credential, cleared above, is the only stored copy, so an "
+                    "emergency access backup holding it is required" if has_override else
+                    "; " + FROM_PROFILE["statement"])) if sourced else
+         (f"delete the CSV row for {ip} -- the only stored copy of its "
+          "credential, so an emergency access backup holding it is required"),
          row is None)
 
     if not nb.get("checked"):
@@ -597,9 +613,11 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
         out["advisories"].append(mask["advisory"])
     out["identity"], out["ip"], out["files"] = identity, ip, files
     out["overrides"], out["template_override"] = overrides, override_tpl
+    out["netbox_sourced"] = sourced
     out["work"] = work
     out["legacy_path"] = legacy.get("path", "")
-    out["breakglass_log"] = (breakglass_logged(list_name, row) if row is not None
+    out["breakglass_log"] = (dict(FROM_PROFILE) if sourced and row is not None and not has_override
+                             else breakglass_logged(list_name, row) if row is not None
                              else {"ok": True, "why": "", "export": None,
                                    "statement": "no CSV row: no credential to protect"})
     out["hash"] = hashlib.sha256(_norm({
@@ -1238,19 +1256,25 @@ def free_netbox_addresses(session, base: str, device_id, addresses: dict,
                           record_patch: dict = None, done: dict = None) -> None:
     """THE address-freeing of a NetBox device record (C1494's, shared with C1504's Free on the
     import's card): the record's own PATCH first (*record_patch*, with both primaries cleared
-    when it holds any address: NetBox refuses to move an address off its interface while it is
-    the device's primary), then each of *addresses*' ``delete`` deleted (Mercury's: tagged and
-    recorded as created) and each ``unassign`` unassigned, kept in NetBox. Every write through
+    when it holds any address, and its OOB IP when it has one: NetBox refuses to move an address
+    off its interface while it is the device's primary or OOB IP), then each of *addresses*'
+    ``delete`` deleted (Mercury's: tagged and recorded as created) and each ``unassign`` unassigned, kept in NetBox. Every write through
     the write gate's chokepoints, so the caller holds the list's writer and `for_list` (its
     actor and authority), and each PATCH records its before. *done*, when given, gets each
     address appended to ``deleted`` or ``unassigned`` as it lands. Raises on a write that did
     not land, naming it; read back with `netbox_addresses_left`."""
-    from modules.netbox_client import _nb_delete, _nb_patch, last_delete_failure
+    from modules.netbox_client import _nb_delete, _nb_patch, _nb_read_by_id, last_delete_failure
 
     held = (addresses.get("delete") or []) + (addresses.get("unassign") or [])
     patch = dict(record_patch or {})
     if held:
         patch.update(primary_ip4=None, primary_ip6=None)
+        state, record = _nb_read_by_id(session, base, "dcim/devices", device_id)
+        if state != "ok":
+            raise RuntimeError(f"NetBox device {device_id} could not be read, so whether one of "
+                               "its addresses is its OOB IP is not known")
+        if (record or {}).get("oob_ip"):
+            patch.update(oob_ip=None)
     if patch:
         _nb_patch(session, base, f"dcim/devices/{device_id}/", patch)
     for a in addresses.get("delete") or []:
@@ -1894,7 +1918,9 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
                 if d.get("hostname") == hostname), None)
     pending = {s["key"] for s in p["steps"] if not s["done"]}
     basis = {"basis": "", "statement": "no CSV row to delete: no credential to protect"}
-    if "row" in pending:
+    if "row" in pending and p["breakglass_log"].get("from_profile"):
+        basis = {"basis": "", "statement": FROM_PROFILE["statement"]}
+    elif "row" in pending:
         if breakglass is not None:
             why = breakglass_covers(breakglass, list_name, row)
             basis = {"basis": "record", "statement": (
@@ -2198,15 +2224,6 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
         except Exception as exc:               # noqa: BLE001
             return fail("console", exc)
 
-    if "netbox_record" in pending:
-        try:
-            _retire_netbox_record(list_name, hostname, work.get("netbox_record") or {},
-                                  actor=actor, authority=(f"retire of {hostname}, confirmed by "
-                                                          f"{actor} (plan {p['hash']})"))
-            done.append("netbox_record")
-        except Exception as exc:               # noqa: BLE001
-            return fail("netbox_record", exc)
-
     if "legacy" in pending:
         try:
             os.remove(p["legacy_path"])
@@ -2232,9 +2249,25 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
         except Exception as exc:               # noqa: BLE001
             return fail("host_key", exc)
 
+    if "netbox_record" in pending:
+        # After every other step (C4580): on a network whose inventory is NetBox's this write is
+        # what takes the device out, and a run that stopped after it could not be run again.
+        try:
+            _retire_netbox_record(list_name, hostname, work.get("netbox_record") or {},
+                                  actor=actor, authority=(f"retire of {hostname}, confirmed by "
+                                                          f"{actor} (plan {p['hash']})"))
+            done.append("netbox_record")
+        except Exception as exc:               # noqa: BLE001
+            return fail("netbox_record", exc)
+
     if "row" in pending:
         try:
-            delete_device(row["ip"], csv_path)
+            if p["netbox_sourced"]:
+                _left_netbox_inventory(
+                    list_name, hostname,
+                    ((work.get("netbox_record") or {}).get("patch") or {}).get("id"))
+            else:
+                delete_device(row["ip"], csv_path)
             done.append("row")
         except Exception as exc:               # noqa: BLE001
             return fail("row", exc)
@@ -2332,6 +2365,26 @@ def _record_commit(repo: str, list_name: str, hostname: str, *, actor: str, reas
     if rc != 0:
         raise RuntimeError(f"the record commit failed: {err}")
     return sha
+
+
+def _left_netbox_inventory(list_name: str, hostname: str, netbox_id=None) -> None:
+    """The last step on a network whose inventory is NetBox's (C3055): the inventory read from
+    NetBox again, and the device no longer in it, by its name and by its record's id
+    (*netbox_id*: the retirement renamed the record, so its old name is gone either way).
+    Raises when either is not so."""
+    from modules.inventory import refresh_list
+    from modules.device import load_saved_devices
+
+    got = refresh_list(list_name)
+    if not got["ok"]:
+        raise RuntimeError(f"{list_name}'s inventory could not be read from NetBox again "
+                           f"({got['error']}), so whether {hostname} has left it is not known")
+    for d in load_saved_devices(_list_paths(list_name)[1]):
+        if d.get("hostname") == hostname or (
+                netbox_id is not None and str(d.get("_netbox_id")) == str(netbox_id)):
+            raise RuntimeError(f"NetBox still gives {hostname} to {list_name}'s inventory"
+                               + ("" if d.get("hostname") == hostname else
+                                  f", as {d.get('hostname')} (NetBox device {netbox_id})"))
 
 
 def _retire_netbox_record(list_name: str, hostname: str, w: dict, *, actor: str,

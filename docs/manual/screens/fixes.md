@@ -35,6 +35,16 @@ it fixes, a device), a way it runs, and saved, built-in or deleted; **Show** app
 deleted fix shows only under the Deleted filter. The list redraws itself when a fix is saved,
 changed or run.
 
+## Command shapes waiting for approval {#shapes}
+
+Above the list, and only while there are any: the command shapes a fix sends that Mercury has not
+measured, each with who proposed it, why, and what its first run measured. A fix that sends one
+runs when a person presses **Run…**; it never runs by itself until an admin approves the shape.
+**Approve the shape** does that, here or on the incident's own card, and nothing is sent to a
+device. A person without the admin right sees why beside the button, which is drawn disabled. The
+first 10 are drawn and the rest counted; shapes waiting on another network are counted with a link
+to that network's Fixes. The list updates itself when a shape is proposed or approved.
+
 ## New fix… {#new}
 
 **New fix…** draws its form in place, above the list. Every choice in it comes from Mercury:

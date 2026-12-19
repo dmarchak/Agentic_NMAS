@@ -434,8 +434,11 @@ old); and SDN (an SDN loop a restart stopped; one row per incident awaiting a pe
 once it has gone unanswered past its network's escalation threshold, 15 minutes unless set,
 and saying no on-call integration exists to notify; a response's flows missing before their
 hard timeout; a link down whose reroute is not verified, red once a verify found it not
-rerouted, opening its card on SDN › Responses ([Link failures](sdn#link-failure)); and a
-network whose SDN controller is not answering; see [SDN](sdn#controllers)). Each network's own Prometheus has its own row comparing what it scrapes with its
+rerouted, opening its card on SDN › Responses ([Link failures](sdn#link-failure)); a
+network whose SDN controller is not answering; see [SDN](sdn#controllers); and, one row per
+network, the switches NetBox marks for OpenFlow that a controller no longer lists, or that
+Mercury configured and no controller has listed, once each has been away longer than a switch
+takes to come back and outside a planned restart). Each network's own Prometheus has its own row comparing what it scrapes with its
 networks' inventories ("…, for <network>'s Prometheus"; see [Settings](settings#network)),
 and each network's own Grafana its own alerts and token expiry.
 

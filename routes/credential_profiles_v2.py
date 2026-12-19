@@ -627,7 +627,7 @@ def _run_view(run: dict) -> dict:
                                         if n in (plan.get("confirm_at") or []) else "wave"),
                       "rows": rows})
     return {"state": run.get("state", ""), "network": run.get("network", ""),
-            "stopped": run.get("stopped", ""), "waves": waves,
+            "stopped": run.get("stopped", ""), "became": run.get("became", ""), "waves": waves,
             "departs": [x["device"] for w in waves for x in w["rows"] if x["departs"]],
             "not_started": run.get("not_started") or [], "told": run.get("told") or {},
             "hash": plan.get("hash", ""),

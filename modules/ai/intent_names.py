@@ -158,7 +158,7 @@ def interfaces_of(doc: dict) -> list:
     return out
 
 
-def neighbours_of(network: str, device: str, far: bool = False) -> dict:
+def neighbours_of(network: str, device: str, far: bool = False, held: bool = True) -> dict:
     """``{"ports": {interface: [{"name", "role", "by"}]}, "said": [...]}``: each of *device*'s
     interfaces' managed neighbours, from the network model's shared subnets and the Topology
     read's physical links (the management path as "the management path"). An SDN switch is
@@ -167,13 +167,15 @@ def neighbours_of(network: str, device: str, far: bool = False) -> dict:
     ``port``, its own end of the link ("" when no read names it), for one draft of both ends
     (`ends`); off by default, so what other readers hold (and send, Explain's needs) is
     unchanged. *network* is its display name or its id, one network either way (C1903: the
-    id read no observed link); a name no network answers to raises `listref.UnknownList`."""
+    id read no observed link); a name no network answers to raises `listref.UnknownList`.
+    *held* (`network_model.model_for`): a person's draft asks no source (C1875); the endpoint
+    reader, in the background, reads NetBox's cables itself."""
     from modules import network_model as M
     from modules.nsot import ifnames, listref
 
     listref.network_id(network)
     ports, said = {}, []
-    model, err = M.model_for(network)
+    model, err = M.model_for(network, held=held)
     if model is None:
         return {"ports": {}, "said": [f"the network model could not be built: {err}"]}
     me = model["names"].get(device) or (device if device.startswith("of:") else None)
@@ -191,18 +193,20 @@ def neighbours_of(network: str, device: str, far: bool = False) -> dict:
 
     for link in model["links"].values():
         members = link.get("members") or []
+        # A cable only NetBox documents is a link of no subnet (C4161).
+        subnet = link.get("subnet")
+        by = f"intent: the subnet {subnet}" if subnet else "NetBox's cable"
         mine = [m for m in members if m["dev"] == me]
         for m in mine:
             others = [o for o in members if o["dev"] != me]
             if len(others) != 1:
                 # A shared segment (a management LAN every device sits on) names no one
                 # neighbour: it is a segment, never "toward edge1" or an uplink.
-                add(m["interface"], f"the {link['subnet']} segment ({len(members)} devices)",
-                    "segment", f"intent: the subnet {link['subnet']}")
+                add(m["interface"], f"the {subnet} segment ({len(members)} devices)", "segment", by)
                 continue
             node = nodes.get(others[0]["dev"]) or {}
             add(m["interface"], node.get("name") or others[0]["dev"], node.get("role", ""),
-                f"intent: the subnet {link['subnet']}", others[0].get("interface") or "")
+                by, others[0].get("interface") or "")
     obs = M.observed(network, model)
     if obs["state"] != "read":
         said.append(f"the Topology read could not be used ({obs['why']}), so neighbours are "

@@ -57,6 +57,21 @@ def _connectors(lab, tmp_path, community=None):  # noqa: F811
         "snmp_exporter_config": _exporter(tmp_path, community or _r2_community())})
 
 
+EVERY_PROCESS = "filter xpath /process-cpu-ios-xe-oper:cpu-usage/cpu-utilization"
+
+
+def _narrow_cpu(lab, host):  # noqa: F811
+    """*host*'s committed CPU subscription as the fleet's is now: the one-minute leaf. The
+    captures were taken before it was narrowed."""
+    from modules.nsot import hostvars
+    from modules.nsot.repo import save_host_vars
+    hv = hostvars.read_committed(lab["repo"], host)
+    (sub,) = [s for s in hv["telemetry"] if EVERY_PROCESS in s["settings"]]
+    sub["settings"] = [x + "/one-minute" if x == EVERY_PROCESS else x for x in sub["settings"]]
+    hostvars.write_committed(lab["repo"], hv)
+    assert save_host_vars("Lab", [host], actor="t", source="extraction")["ok"]
+
+
 def _section(p, name):
     return next(s for s in p["sections"] if s["section"] == name)
 
@@ -120,6 +135,8 @@ class TestTheFleetIsTheCrossCheck:
         constants are the fleet's measured subscriptions."""
         from modules.nsot import profile_propose as pp
         _connectors(lab, tmp_path)
+        _narrow_cpu(lab, "r2")
+        _narrow_cpu(lab, "r6")
         p = pp.propose("Lab")
         t = _section(p, "telemetry")
         # r6 is r2's config without SNMP and discovery, so it streams too.
@@ -127,6 +144,23 @@ class TestTheFleetIsTheCrossCheck:
         snmp = _section(p, "snmp")
         assert snmp["holders"] == ["r2"] and snmp["inherit"] == ["r6"]
         assert not snmp["secret_differs"]
+
+    def test_a_router_streaming_every_process_is_named_and_never_proposed(  # noqa: F811
+            self, lab, tmp_path):
+        """C1571: the proposal took the whole CPU container, so a new router brought back the
+        load the fleet had been narrowed to lose. The leaf alone is proposed, and a router
+        still on the container is named as configured differently."""
+        from modules.nsot import profile_propose as pp
+        _connectors(lab, tmp_path)
+        _narrow_cpu(lab, "r6")
+        p = pp.propose("Lab")
+        t = _section(p, "telemetry")
+        (cpu,) = [s for s in p["doc"]["sections"]["telemetry"]["data"]["telemetry"]
+                  if s["subscription"] == "101"]
+        assert EVERY_PROCESS + "/one-minute" in cpu["settings"]
+        assert EVERY_PROCESS not in cpu["settings"]
+        assert t["holders"] == ["r6"] and list(t["differs"]) == ["r2"]
+        assert any(EVERY_PROCESS in k for k in t["differs"]["r2"]["keeps"])
 
     def test_a_device_configured_differently_is_named_with_what_it_keeps(  # noqa: F811
             self, lab, tmp_path):

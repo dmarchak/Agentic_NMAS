@@ -783,9 +783,9 @@ def retire():
         "tool wrote them, clears the credential overrides and the staged credential, removes "
         "its Kea reservations, commits the exit as you (intent, saved config and template override), "
         "archives its saved config tags and rollback block, withdraws its queued items, policy "
-        "memberships and Topology entries, removes its heartbeat rule, sets its NetBox record "
-        "to Decommissioning and renames it, removes its legacy file only if its content "
-        "survives, forgets the SSH host key kept for its address, and deletes its inventory "
+        "memberships and Topology entries, removes its heartbeat rule, removes its legacy file "
+        "only if its content survives, forgets the SSH host key kept for its address, sets its "
+        "NetBox record to Decommissioning and renames it, and deletes its inventory "
         "row last. NetBox keeps the record and history is kept."), [
         lanes(20, 634),
         band(20, 70, "Preview"),
@@ -800,8 +800,8 @@ def retire():
         store(14, 348, 186, 34, "Queue, policies, map", "withdrawn, recorded"), num(14, 348, 6),
         store(14, 392, 186, 34, "Heartbeat rule", "removed; host step installs"),
         num(14, 392, 7),
-        svc(14, 436, 186, 34, "NetBox record", "Decommissioning, renamed"), num(14, 436, 8),
-        store(14, 480, 186, 34, "Legacy file, SSH key", "removed, forgotten"), num(14, 480, 9),
+        store(14, 436, 186, 34, "Legacy file, SSH key", "removed, forgotten"), num(14, 436, 8),
+        svc(14, 480, 186, 34, "NetBox record", "Decommissioning, renamed"), num(14, 480, 9),
         store(14, 524, 186, 34, "Inventory row", "deleted last"), num(14, 524, 10),
         nosend(310, 330, ("nothing is sent", "to the device")),
         band(574, 60, "Kept, by design"),

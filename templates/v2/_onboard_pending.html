@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp -%}
+{%- from "v2/_permit_writes.html" import permit_writes -%}
 {%- from "v2/_oob_outcome.html" import oob_level, oob_chip -%}
 {%- from "v2/_preview_parts.html" import preview_parts, result_parts -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
@@ -20,13 +21,16 @@
 
   {%- if mode == 'verify' and pv %}
   {{ preview_parts(pv) }}
-  <form class="set-foot set-form-note" method="post" action="{{ url_for('onboard_v2.verify', name=name) }}"
+  <form class="set-form" method="post" action="{{ url_for('onboard_v2.verify', name=name) }}"
         hx-post="{{ url_for('onboard_v2.verify', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">
     <input type="hidden" name="list_name" value="{{ list_name }}"><input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+    {%- if writes_off and pv.confirm.may %}{{ permit_writes('the device has been read again as previewed') }}{% endif %}
+    <div class="set-foot set-form-note">
     {%- if pv.confirm.may %}
     <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="onboard" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Verify {{ name }}</span><span class="op-busy">Verifying…</span></button>{{ how('onboard', 'phase-two-verify', op='Verify') }}</span>
     {%- endif %}
     <span class="muted small">{{ pv.confirm.statement }} Phase 2 reads the device again and sends nothing if it, or the profile, moved.</span>
+    </div>
   </form>
 
   {%- elif mode == 'abandon' and dry %}

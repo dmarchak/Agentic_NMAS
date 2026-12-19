@@ -207,6 +207,54 @@ class TestCircuitBreaker:
                                         "which was on r7")
 
 
+    @pytest.mark.parametrize("failed", ["r1", "r2"])
+    def test_with_workers_a_failure_stops_every_device_not_yet_begun(self, monkeypatch, failed):
+        """C3600: with two at once, whichever of the first pair fails, the one beside it
+        finishes and no other is begun: every device was once handed over before any answer."""
+        import threading
+
+        from modules.nsot.deploy import run_batch
+        monkeypatch.setattr("modules.settings_schema.get_setting",
+                            lambda k, d=None: 2 if k == "deploy_max_workers" else d)
+        art = lambda d: type("A", (), {"device": d})()          # noqa: E731
+        order = ["r1", "r2", "r3", "r4", "r5", "r6"]
+        ran, both, stopped = [], threading.Barrier(2), threading.Event()
+
+        class Breaker(CircuitBreaker):
+            def record_failure(self, device):
+                stopped.set()
+                return super().record_failure(device)
+
+        def one(entry):
+            name = entry["artifact"].device
+            ran.append(name)
+            both.wait(10)                      # both are under way before either answers
+            if name != failed:                 # and the failure is known first: a healthy one
+                assert stopped.wait(10)        # answering before it fairly begins the next
+            return {"device": name, "outcome": "failed" if name == failed else "deployed",
+                    "verify": {"ok": name != failed}}
+        report = run_batch({"to_deploy": [{"artifact": art(d)} for d in order]}, one,
+                           Breaker(limit=1), list_name="Lab")
+        rows = {r["device"]: r for r in report["results"]}
+        assert report["workers"] == 2 and set(rows) == set(order)
+        assert sorted(ran) == ["r1", "r2"], ran
+        assert {rows[d]["outcome"] for d in order[2:]} == {"unattempted"}
+        assert failed in rows["r3"]["reason"]
+
+    def test_with_workers_every_device_is_reached_when_none_fails(self, monkeypatch):
+        from modules.nsot.deploy import run_batch
+        monkeypatch.setattr("modules.settings_schema.get_setting",
+                            lambda k, d=None: 3 if k == "deploy_max_workers" else d)
+        art = lambda d: type("A", (), {"device": d})()          # noqa: E731
+        order = [f"r{n}" for n in range(1, 8)]
+        report = run_batch(
+            {"to_deploy": [{"artifact": art(d)} for d in order]},
+            lambda e: {"device": e["artifact"].device, "outcome": "deployed",
+                       "verify": {"ok": True}}, CircuitBreaker(limit=1), list_name="Lab")
+        assert [r["device"] for r in report["results"]] == order
+        assert {r["outcome"] for r in report["results"]} == {"deployed"}
+
+
 class TestConcurrency:
     def test_sequential_by_default(self, monkeypatch):
         monkeypatch.setattr("modules.settings_schema.get_setting",

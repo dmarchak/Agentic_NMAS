@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp -%}
+{%- from "v2/_permit_writes.html" import permit_writes -%}
 {%- from "v2/_preview_parts.html" import preview_parts, result_parts -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- A NetBox job's card (modules/netbox_jobs): previewing (the dry run running), previewed (the
@@ -52,8 +53,7 @@
   <form class="set-form" method="post" action="{{ url_for('netbox_v2.confirm', job_id=job.id) }}"
         hx-post="{{ url_for('netbox_v2.confirm', job_id=job.id) }}" hx-target="#netbox-job" hx-swap="outerHTML">
     {%- if not job.writes_allowed and op != 'forget' %}
-    <span class="set-label">Writes</span>
-    <div><label class="set-switch"><input type="checkbox" name="permit_writes"> turn NetBox writes on with this confirm</label><span class="set-origin">they are off for every network; without this the confirm is refused, and with it they come on only once the token and the plan both pass</span></div>
+    {{- permit_writes('the token and the plan both pass') }}
     {%- endif %}
     <div class="set-foot set-form-note">
       {%- if pv.confirm.may and not blocked %}

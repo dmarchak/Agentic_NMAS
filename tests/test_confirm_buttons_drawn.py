@@ -2688,7 +2688,7 @@ class TestSavedPlansCards(_Cards):
         "promote_saved": ("_saved_plans_saves.html", "Promote {{ SV.script.name }}",
                           r"Promote BPDU guard recovery",
                           "data: the viewer lacks self-healing rights"),
-        "shape": ("_saved_plans_saves.html", "Approve the shape", r"Approve the shape",
+        "shape": ("_line_shapes.html", "Approve the shape", r"Approve the shape",
                   "data: no shape waits on an admin"),
         "run": ("_saved_actions_device.html", "Run {{ p.title }}",
                 r"Run Bounce r2 GigabitEthernet0/2", "data: the AI's identity is acting"),

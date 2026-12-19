@@ -170,8 +170,14 @@ UPDOWN line at all: its lines there are the configuration and rollback timer's o
   101 or 102 in the day before. Yet r7 reads State Connected on connection 496, the connection id
   it was given at the operator's hand fix on 2026-11-08 ~20:59 UTC (C2838's amendment). So a
   device's "Connected" is not a stream, and a re-subscribe that worked shows a new connection
-  id. No capture of the Disconnected state exists yet: the operator read r7's on 2026-11-08 and
-  kept no copy.
+  id.
+- `r7__show_telemetry_ietf_subscription_101_receiver.disconnected.txt` and
+  `r7__show_telemetry_ietf_subscription_102_receiver.connecting.txt` (C3025): the same command
+  on r7 while its receiver was down, from Mercury's record of its own reads (Show commands, run
+  20261108T204653430524Z-8ee2a650e55540c9a8642ee8bf0634be on 2026-11-08, State Disconnected on
+  connection 496 with "Connection is not up"; the diagnosis's read, run
+  20261111T200951708284Z-8e5549961dc04326813c596e93e0933a on 2026-11-11, State Connecting on
+  connection 65535). **Edit:** the collector's address to 192.0.2.10; nothing else.
 - `r7__show_telemetry_internal_connection.typed.txt` (C3640): **TYPED FROM A READ, NOT A
   CAPTURE.** One line, as the operator gave it from r7's `show telemetry internal connection`
   (IOS-XE 17) through Mercury's Show commands on 2026-11-14: "496 10.255.1.10:57000 source

@@ -1,0 +1,10 @@
+Telemetry subscription receivers detail:
+
+  Subscription ID: 101
+  Address: 192.0.2.10
+  Port: 57000
+  Protocol: grpc-tcp
+  Profile: 
+  Connection: 496
+  State: Disconnected
+  Explanation: Connection is not up

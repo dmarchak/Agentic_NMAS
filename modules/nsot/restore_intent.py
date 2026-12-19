@@ -170,10 +170,51 @@ def _accounts_gate(host: str, text: str, running: str) -> dict:
                  f"each of the {len(held)} account(s) {host} holds is in the file, unchanged")
 
 
+def _route_to_mercury(host: str, text: str, running: str, mgmt_ip: str) -> tuple:
+    """``(problem, words)``: whether the file still carries the device's packets to Mercury's
+    own address toward it (`bounce.manager_toward`), as running does (`removal.way_back`).
+    Refused only when running reaches Mercury by what it writes, the file does not, and the
+    file runs no routing protocol that could. One taken away where another way is left, or
+    may be, is said: a route nobody's intent holds is what a restore is for."""
+    from modules.heal.bounce import manager_toward
+    from modules.nsot.removal import _chains, learns_routes, management_path, way_back
+
+    chains = _chains(running)
+    mgmt = set(management_path(chains, mgmt_ip))
+    vrf = next((line.split()[-1] for line, chain in chains
+                if chain and chain[0] in mgmt
+                and re.match(r"(ip )?vrf forwarding ", line.strip())), "")
+    if vrf:
+        return "", f"its route to Mercury is in VRF {vrf}, which this does not judge"
+    manager, why = manager_toward(mgmt_ip)
+    if not manager:
+        return (f"Mercury's own address toward {host} could not be read ({why}), so whether the "
+                "file keeps the route to it cannot be judged", "")
+    now, then = way_back(running, manager), way_back(text, manager)
+    named = lambda got: "; ".join(f"`{line}`" for line in got["lines"])  # noqa: E731
+    if then["how"] == "connected":
+        return "", f"Mercury ({manager}) on a network the file's interfaces hold"
+    if then["how"] == "static":
+        return "", f"the route to Mercury ({manager}), {named(then)}"
+    left = (f"; the file's {named(then)} has a next hop it reaches by nothing"
+            if then["how"] == "unresolved" else "")
+    if now["how"] not in ("connected", "static"):
+        return "", (f"{host}'s running configuration writes no way of its own to Mercury "
+                    f"({manager}), so a routing protocol carries it, which this does not judge")
+    by = named(now) if now["lines"] else "a network its interfaces hold"
+    if learns_routes(text):
+        return "", (f"running reaches Mercury ({manager}) by {by}, which the file takes away"
+                    f"{left}; the file runs a routing protocol that may carry it, which this "
+                    "does not judge")
+    return (f"{host} reaches Mercury ({manager}) by {by} in running, and nothing in the file "
+            f"reaches it{left}, so the replace would cut Mercury off: put the route in intent "
+            "first", "")
+
+
 def _path_gate(host: str, text: str, running: str, mgmt_ip: str, username: str) -> dict:
     """The management path is in the file: each interface running holds Mercury's address on
     (`removal.management_path`) is in the file with the same address, a ``line vty`` section,
-    and the account Mercury signs in with. Running naming none is refused: an unreadable path
+    the account Mercury signs in with, and a route to Mercury (`_route_to_mercury`). Running naming none is refused: an unreadable path
     neither passes nor fails."""
     from modules.nsot.removal import _chains, management_path
     from modules.nsot.render_artifact import credential_lines
@@ -195,11 +236,14 @@ def _path_gate(host: str, text: str, running: str, mgmt_ip: str, username: str) 
     if username and f"username:{username}" not in credential_lines(text):
         problems.append(f"the file has no `username {username}` line, the account Mercury "
                         "signs in with")
+    lost, route = _route_to_mercury(host, text, running, mgmt_ip)
+    if lost:
+        problems.append(lost)
     if problems:
         return _gate("path", name, "fail", "; ".join(problems))
     shown = ", ".join(f"{h.removeprefix('interface ')} with {how}" for h, how in sorted(have.items()))
     return _gate("path", name, "pass",
-                 f"{shown}, `line vty`, and the account Mercury signs in with")
+                 f"{shown}, `line vty`, the account Mercury signs in with; {route}")
 
 
 def _transfer_gate(host: str, mgmt_ip: str, address: str, address_why: str,

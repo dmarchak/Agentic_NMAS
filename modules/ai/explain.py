@@ -394,12 +394,14 @@ def vocabulary(sections=None) -> str:
     return "\n".join(lines)
 
 
-def topology(pack: dict) -> dict:
+def topology(pack: dict, held: bool = False) -> dict:
     """What of the network goes with the pack: ``{"sent", "why", "summary", "yaml", "ids",
     "reached", "version", "subject", "observed"}``. Not sent when the pack names no one device
     of one network or the network turns the class off; when the model cannot be built, the
     call carries that it could not be read (``yaml``), and nothing of it is cited. The
-    observed overlay is the pack's own capture (`evidence_pack.overlay_of`), never a read."""
+    observed overlay is the pack's own capture (`evidence_pack.overlay_of`), never a read.
+    *held* (a person's press of Explain, C1875): NetBox's cables as their reader holds them, so
+    the press never waits on NetBox; kept in the answer for what is built from it."""
     from modules import evidence_pack as EP
     from modules import network_model as NM
     from modules.ai import egress_classes
@@ -407,18 +409,18 @@ def topology(pack: dict) -> dict:
     network, device = pack.get("network") or "", pack.get("device") or ""
     out = {"sent": False, "why": "", "summary": "", "yaml": "", "ids": [], "reached": {},
            "version": "", "subject": device, "network": network, "observed": "",
-           "names": {}, "as_now": ""}
+           "names": {}, "as_now": "", "held": held}
     gate = egress_classes.topology_allowed(network)
     if not gate["allowed"]:
         return dict(out, why=gate["why"])
     if not device:
         return dict(out, why="the alert is not one device's, so no part of the network is "
                              "picked out")
-    model, _err = NM.model_for(network)
+    model, _err = NM.model_for(network, held=held)
     overlay = rekey_overlay(EP.overlay_of(pack), pack, (model or {}).get("names") or {})
-    as_now = as_now_of(pack)
+    as_now = as_now_of(pack, held=held)
     got = NM.context_for(network, device, hops=HOPS, overlay=overlay, carried=carried_layers(pack),
-                         as_now=as_now)
+                         as_now=as_now, held=held)
     if not got["ok"]:
         return dict(out, why=f"the network model could not be read ({got['error']})",
                     yaml=f"could not read: the network model ({got['error']})")
@@ -481,14 +483,14 @@ def rekey_overlay(overlay: dict, pack: dict, names: dict) -> dict:
     return dict(overlay, routing=routing, cables=cables)
 
 
-def as_now_of(pack: dict) -> str:
+def as_now_of(pack: dict, held: bool = False) -> str:
     """What the topology sent with a pack built AFTER its alert says of itself (C1851): the
     devices, links and expected adjacencies are the network model as it is when Explain is
     pressed, never as they were then; "" for a pack captured as its alert fired."""
     if pack.get("provenance") != "rebuilt":
         return ""
     from modules import network_model as NM
-    model, _err = NM.model_for(pack.get("network") or "")
+    model, _err = NM.model_for(pack.get("network") or "", held=held)
     if model is None:
         return ""
     words = NM.as_now_words(model, pack.get("built_at") or "")
@@ -1167,7 +1169,8 @@ def budgeted(pack: dict, topo: dict, prompt: tuple, schema, counter=None,
     # The fact sheet is computed from the pack as sent before anything is dropped for size, so
     # it is the same at every level.
     sheet = facts(pack, base_sections, topo)
-    model = NM.model_for(topo["network"])[0] if topo.get("sent") else None
+    model = (NM.model_for(topo["network"], held=bool(topo.get("held")))[0]
+             if topo.get("sent") else None)
     order = _pack_drop_order(pack, base_sections)
 
     def build(net_level: int, n_pieces: int, source: bool):
@@ -1357,7 +1360,7 @@ def _prepared_pack(pack: dict, *, actor: str, trigger: dict, prompt: tuple) -> d
         data, ctx = v1_parts(pack), {"pack_format": vocabulary(V1_SECTIONS)}
         sections = [s for s in pack.get("sections") or [] if s.get("name") in V1_SECTIONS]
     else:
-        topo = topology(pack)
+        topo = topology(pack, held=True)
         data, ctx, sections = parts(pack, topo), context(topo), sent_sections(pack, topo)
     said = {"sent": topo["sent"], "why": topo["why"], "network": topo["network"],
             "subject": topo["subject"], "hops": HOPS, "version": topo["version"],

@@ -169,32 +169,38 @@ def run_post_commit(context: dict) -> None:
 
     def _runner():
         for hook in hooks:
-            result = {"ok": False, "error": "did not run"}
             done = threading.Event()
+            answer = {"ok": False, "error": "did not run"}
 
-            def _call(h=hook):
-                nonlocal result
+            # Bound to THIS hook (C4578): one that outran its timeout ends while a later one
+            # runs, and must not answer for it or end the wait for it.
+            def _call(h=hook, done=done, answer=answer):
                 try:
-                    result = h["func"](context) or {"ok": True}
+                    got = h["func"](context) or {"ok": True}
                 except Exception as exc:      # noqa: BLE001
-                    result = {"ok": False, "error": str(exc)}
-                finally:
-                    done.set()
+                    got = {"ok": False, "error": str(exc)}
+                answer.clear()
+                answer.update(got)
+                done.set()
 
             worker = threading.Thread(target=_call, daemon=True,
                                       name=f"nsot-hook-{hook['name']}")
             worker.start()
+            with _lock:
+                _pending.append(worker)       # joined at exit if it outruns its own timeout
             if not done.wait(timeout=hook["timeout"]):
                 # The thread is daemonised; it cannot hold up the process.
                 log.warning("hooks: '%s' exceeded %ss — continuing",
                             hook["name"], hook["timeout"])
                 continue
-            if result.get("ok"):
+            with _lock:
+                _pending.remove(worker)
+            if answer.get("ok"):
                 log.info("hooks: '%s' ok%s", hook["name"],
-                         f" — {result['message']}" if result.get("message") else "")
+                         f" — {answer['message']}" if answer.get("message") else "")
             else:
                 log.warning("hooks: '%s' failed: %s", hook["name"],
-                            result.get("error", "unknown"))
+                            answer.get("error", "unknown"))
 
     runner = threading.Thread(target=_runner, daemon=True,
                               name="nsot-post-commit")
@@ -248,17 +254,23 @@ def _join_at_exit() -> None:
 
 
 def wait_for_hooks(timeout: float = _EXIT_JOIN_SECONDS) -> list:
-    """Join every hook runner this process started. Returns the names of any
-    still running when *timeout* ran out, after saying so on stderr."""
+    """Join every hook runner this process started, and each hook that outran its own timeout
+    (C4578: the runner goes on without it). Returns the names of any still running when
+    *timeout* ran out, after saying so on stderr."""
     import sys
     import time
 
     deadline = time.monotonic() + timeout
-    with _lock:
-        runners = list(_pending)
-    for runner in runners:
-        runner.join(max(0.0, deadline - time.monotonic()))
-    unfinished = [r.name for r in runners if r.is_alive()]
+    joined: list = []
+    while True:
+        with _lock:
+            waiting = [t for t in _pending if t not in joined]
+        if not waiting:
+            break
+        for thread in waiting:                # a runner joined here may have started more
+            thread.join(max(0.0, deadline - time.monotonic()))
+            joined.append(thread)
+    unfinished = [t.name for t in joined if t.is_alive()]
     if unfinished:
         msg = (f"nsot: post-commit hooks still running at exit after "
                f"{timeout:.0f}s ({', '.join(unfinished)}) -- the commit is "

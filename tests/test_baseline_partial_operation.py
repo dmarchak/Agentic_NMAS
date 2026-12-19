@@ -173,6 +173,22 @@ class TestTheStateDecides:
         assert "did not cover the network" not in r["what"]
         assert r["action"]["label"].startswith("Save all configs takes a new one")
 
+    def test_a_change_inside_a_secret_alone_is_a_difference_that_names_no_value(self, nine):
+        """C1792 (the operator, 2026-10-26): a rotation changes only a secret's value, which
+        the two configs' masked texts both hide. The comparison is of the configs as saved, so
+        the device is named, by its count of lines alone."""
+        from modules.redact import redact_text
+
+        _repo, captured = nine
+        new = re.sub(r"(?m)^(snmp-server community) \S+", r"\1 Kettle-two-88", captured)
+        assert new != captured and redact_text(new) == redact_text(captured), \
+            "floor: the masks agree"
+        tag = self._earned(captured)
+        _deploy_to_r2(new)
+        (r,) = A.baseline_source()["rows"]
+        assert r["what"] == f"r2 differs from the last fleet snapshot, {tag}"
+        assert "r2 (2 line(s))" in r["cause"] and "Kettle" not in repr(r)
+
     def test_with_no_snapshot_to_compare_the_row_stands(self, nine):
         """Nothing earned yet: the partial operation's row, as before (C885)."""
         _repo, captured = nine

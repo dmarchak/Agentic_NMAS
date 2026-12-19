@@ -54,8 +54,8 @@ these keys of `view`, and this module keeps to them):
   (``{"state": "ok"|"reached"|"unreadable", "which": "incident"|"day"|"month"|"", "words"}``);
 - ``auto``: the network's switch for automatic troubleshooting (`auto_model`: ``{"feature",
   "words", "trigger_words", "on", "by", "at", "ends", "estimate": {"label", "calls_per_day",
-  "usd_per_day", "usd_per_month", "frequency_basis", "cost_basis", "suggested", "digest",
-  "error"}, "incident_cap", "day_cap", "settings_href"}``); turned on and off only in Settings ›
+  "usd_per_day", "usd_per_month", "frequency_basis", "cost_basis", "digest", "error"},
+  "incident_cap", "day_cap", "settings_href"}``); turned on and off only in Settings ›
   AI (`background.turn_on`, `turn_off`), off by default on every network;
 - the section's ``state`` (`STATES`) adds ``investigating`` (an investigation started and
   nothing come of it yet), ``denied`` and ``capped``.
@@ -1324,7 +1324,11 @@ def auto_model(network: str, sw: dict = None) -> dict:
                           "its estimate, shown in Settings › AI when it is turned on"),
                 "calls_per_day": est.get("calls_per_day"),
                 "usd_per_day": est.get("usd_per_day"),
-                "usd_per_month": est.get("usd_per_month"), "error": ""}
+                "usd_per_month": est.get("usd_per_month"), "error": "",
+                # Where the switch's own figures came from, on their hover (C4579).
+                "frequency_basis": (est.get("frequency") or {}).get("basis") or "",
+                "cost_basis": (est.get("cost") or {}).get("basis") or "",
+                "digest": est.get("digest") or ""}
     cap = P.cap_usd(network)
     ends = background.approval_ends(sw["entry"]) if sw.get("entry") else None
     return {"feature": A.FEATURE, "words": spec["words"], "trigger_words": spec["trigger_words"],

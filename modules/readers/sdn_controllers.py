@@ -23,6 +23,9 @@ page view (CLAUDE.md, "Enterprise scale"). Per network, every `sdn_controllers` 
   the endpoint layer's controller-learned hosts (`modules/sdn/topology.py` reads it from this
   store); a topology that cannot be read keeps its last good read with that read's time.
 
+**A switch the controller no longer lists** is kept as ``gone`` with since when (`_gone`), for
+Needs attention's row on a switch that left (C2766).
+
 **A connection that fails keeps what it last read** (reader_job rule 3, per connection): it is
 ``not_answering`` with the error, since when and how many reads in a row, and its switches as
 last read, with that read's time. A network whose connection list cannot be read fails the whole
@@ -118,6 +121,25 @@ def _switch_extras(drv, dpid: int, reads_meters: bool, reads_ports: bool = False
     return out
 
 
+#: The most switches a connection remembers as gone, the newest kept.
+GONE_KEPT = 200
+
+
+def _gone(before: dict, listed, now_iso: str) -> list:
+    """The switches this connection listed before and does not list now (C2766): ``[{"dpid",
+    "dpid_hex", "name", "since", "last_listed"}]``, *since* the first read that missed it and
+    *last_listed* the last one that held it. One leaves when the controller lists it again.
+    *before* is the connection as last read, *listed* the datapath ids of this read."""
+    here = set(listed)
+    out = {g["dpid"]: g for g in before.get("gone") or [] if g.get("dpid") not in here}
+    for s in before.get("switches") or []:
+        if s.get("dpid") not in here:
+            out[s.get("dpid")] = {"dpid": s.get("dpid"), "dpid_hex": s.get("dpid_hex") or "",
+                                  "name": s.get("name") or "", "since": now_iso,
+                                  "last_listed": before.get("last_good_at") or ""}
+    return sorted(out.values(), key=lambda g: g.get("since") or "")[-GONE_KEPT:]
+
+
 def _carried(conn: dict, before: dict, error: str, now_iso: str) -> dict:
     """A connection that failed this read: its error, since when and how many reads in a row,
     and what it last read whole (its switches, version, that read's time, its topology)."""
@@ -126,7 +148,7 @@ def _carried(conn: dict, before: dict, error: str, now_iso: str) -> dict:
                 failing_since=(before.get("failing_since") if was_failing else None) or now_iso,
                 failures=(before.get("failures") or 0) + 1 if was_failing else 1,
                 version=before.get("version"), version_note=before.get("version_note", ""),
-                switches=before.get("switches") or [],
+                switches=before.get("switches") or [], gone=before.get("gone") or [],
                 last_good_at=before.get("last_good_at"),
                 topology=_topology_kept((before.get("topology") or {}), error))
 
@@ -284,6 +306,7 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                          "port_desc_error": x["port_desc_error"]})
         entry.update(state="connected" if got["state"] == "ok" else "partial",
                      error=got.get("error", ""), switches=rows, last_good_at=now_iso,
+                     gone=_gone(prior, [s["dpid"] for s in switches], now_iso),
                      classified=classed.get("state"),
                      classify_error=classed.get("error", ""))
         out["controllers"].append(entry)

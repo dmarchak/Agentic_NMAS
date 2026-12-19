@@ -2016,8 +2016,9 @@ class CircuitBreaker:
     """
 
     def __init__(self, limit: int = None, list_name: str = ""):
-        """*limit* 1 (Coverage's combined deploy, artboard A2) stops the batch at its
-        first failure; otherwise the list's `deploy_verify_failure_limit`."""
+        """*limit* 1 stops the batch at its first failure, as every batch of more than one
+        device does (THE rollout engine; a restore since C3600). Otherwise the list's
+        `deploy_verify_failure_limit`, which only a run of one device still reaches."""
         if limit is None:
             from modules.list_settings import value as list_value   # the batch's network
             limit = list_value(list_name, "deploy_verify_failure_limit", 2)
@@ -2301,8 +2302,8 @@ def run_batch(plan: dict, deploy_one, breaker: CircuitBreaker = None,
     breaker = breaker or CircuitBreaker(list_name=list_name)
     results = list(plan.get("skipped", []))
     queue = list(plan.get("to_deploy", []))
-    # *sequential*: one device at a time whatever the setting, so the breaker can stop the
-    # rest (with workers, every device is submitted before any result is back).
+    # *sequential*: one device at a time whatever the setting, so a failure leaves every other
+    # device untouched (with workers, those running beside it finish).
     workers = 1 if sequential else max_workers(list_name)
 
     from modules.nsot import device_ops
@@ -2339,19 +2340,27 @@ def run_batch(plan: dict, deploy_one, breaker: CircuitBreaker = None,
                 continue
             _record(entry, _one(entry))
     else:
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
+        # A device is given to a worker only when one is free, so a failure stops every device
+        # not yet begun; those running beside it finish (each verified, or rolled back).
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {}
-            for entry in queue:
+            waiting, futures = list(queue), {}
+            while waiting or futures:
+                while waiting and len(futures) < workers and not breaker.is_tripped:
+                    entry = waiting.pop(0)
+                    futures[pool.submit(_one, entry)] = entry
                 if breaker.is_tripped:
-                    results.append({"device": entry["artifact"].device,
-                                    "outcome": UNATTEMPTED,
-                                    "reason": breaker.reason()})
-                    continue
-                futures[pool.submit(_one, entry)] = entry
-            for future in as_completed(futures):
-                _record(futures[future], future.result())
+                    for entry in waiting:
+                        device = entry["artifact"].device
+                        results.append({"device": device, "outcome": UNATTEMPTED,
+                                        "reason": breaker.reason()})
+                        device_ops.note(f"not attempted: {breaker.reason()}", device=device)
+                    waiting = []
+                if futures:
+                    done, _running = wait(futures, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        _record(futures.pop(future), future.result())
 
     accounted = {r["device"] for r in results}
     expected = ({e["artifact"].device for e in plan.get("to_deploy", [])}

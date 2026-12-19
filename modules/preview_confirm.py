@@ -1408,6 +1408,7 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
                   else "not_applicable",
                   prof.get("why") or ("computed through " + (prof.get("template") or {}).get(
                       "template", "the network's template") + ", which reproduces the device")),
+             _writes_gate(plan.get("writes_allowed", True)),
              gate("the device and the profile unchanged since this preview", "at_apply",
                   "phase 2 reads the device again and sends nothing if what it reads, or the "
                   "profile, moved")]
@@ -1554,6 +1555,14 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
         titles={"sent": "What was deleted from NetBox", "checks": "What NetBox answered"})
 
 
+def _writes_gate(allowed) -> dict:
+    """The NetBox master switch's gate, the same in every preview whose confirm writes there."""
+    return gate("NetBox writes permitted for this instance", "pass" if allowed else "at_apply",
+                "the saved switch is on" if allowed else
+                "the saved switch is OFF: the 'turn NetBox writes on with this confirm' box below "
+                "turns it on when you confirm, and without it the confirm is refused")
+
+
 def _nb_gates(d: dict, what: str) -> list:
     """The gates every NetBox write shares, in the words of what each
     establishes (netbox_authz, netbox_guard). None has passed at preview
@@ -1562,12 +1571,7 @@ def _nb_gates(d: dict, what: str) -> list:
     return [
         gate(f"a dry run of the real {what} against the real NetBox", "pass",
              "this preview ran the same code with every write captured; nothing was written"),
-        gate("NetBox writes permitted for this instance", "pass" if d.get("writes_allowed")
-             else "at_apply",
-             "the saved switch is on" if d.get("writes_allowed") else
-             "the saved switch is OFF: the 'turn NetBox writes on with this confirm' box "
-             "below turns it on "
-             "when you confirm, and without it the confirm is refused"),
+        _writes_gate(d.get("writes_allowed")),
         gate("NetBox unchanged since this preview", "at_apply",
              "the plan is recomputed when you confirm and its hash compared; if NetBox "
              "moved, nothing is written and you are asked to preview again"),
@@ -1981,11 +1985,7 @@ def netbox_free_preview(d: dict, confirm: dict) -> dict:
     gates = [
         gate("the record holding the address, read", "pass",
              f"{name} (NetBox device {hid}) is Decommissioning and holds {address}"),
-        gate("NetBox writes permitted for this instance",
-             "pass" if d.get("writes_allowed") else "at_apply",
-             "the saved switch is on" if d.get("writes_allowed") else
-             "the saved switch is OFF: the 'turn NetBox writes on with this confirm' box below "
-             "turns it on when you confirm, and without it the confirm is refused"),
+        _writes_gate(d.get("writes_allowed")),
         gate("NetBox unchanged since this preview", "at_apply",
              f"the record is read again when you confirm: if it is no longer Decommissioning, "
              f"no longer holds {address}, or its addresses changed, nothing is written and you "
@@ -2108,11 +2108,7 @@ def netbox_status_preview(d: dict, confirm: dict) -> dict:
     gates = [
         gate("the device's NetBox record, read", "pass",
              f"NetBox device {rid} is named {device}, its status {was}"),
-        gate("NetBox writes permitted for this instance",
-             "pass" if d.get("writes_allowed") else "at_apply",
-             "the saved switch is on" if d.get("writes_allowed") else
-             "the saved switch is OFF: the 'turn NetBox writes on with this confirm' box below "
-             "turns it on when you confirm, and without it the confirm is refused"),
+        _writes_gate(d.get("writes_allowed")),
         gate("NetBox unchanged since this preview", "at_apply",
              f"the record is read again when you confirm: if its status is no longer {was}, "
              "nothing is written and you are asked to preview again"),
@@ -3295,7 +3291,8 @@ RETIRE_RESULT_TITLES = {"sent": "What was done", "checks": "The break-glass basi
 RETIRE_GATES = (
     ("list", "a list of that name exists", "the list is in the registry"),
     ("reason", "a reason is given", "it goes into the commit, the declaration and the history"),
-    ("source", "the list is not NetBox-sourced", "a NetBox list's inventory is NetBox's"),
+    ("source", "it can leave the inventory", "its row is Mercury's, or its NetBox record is "
+     "one this retirement changes"),
     ("present", "the device is in this list", "it has a row, an identity or files"),
     ("pending", "the device is not pending onboarding", "a pending device is abandoned instead"),
     ("clean", "no uncommitted changes would ride into the commit",
@@ -3356,7 +3353,9 @@ def retire_preview(plan: dict, *, busy: str, request) -> dict:
     gates = [gate(title, "fail" if key in refused else "pass",
                   refused.get(key) or ok_detail)
              for key, title, ok_detail in RETIRE_GATES]
-    if row_pending:
+    if row_pending and bg.get("from_profile"):
+        gates.append(gate(BREAKGLASS_GATE, "not_applicable", bg["statement"]))
+    elif row_pending:
         export = bg.get("export") or {}
         gates.append(gate(BREAKGLASS_GATE, "pass" if bg.get("ok") else "fail",
                           (f"the export log: the newest export of {plan.get('list_name')} "

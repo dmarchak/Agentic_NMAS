@@ -518,7 +518,7 @@ class TestScale:
         for routers in (30, 300):
             m, _calls = _built(routers, monkeypatch)
             m["edges"] = Expanded(m["edges"])
-            monkeypatch.setattr(NM, "model_for", lambda net, _m=m: (_m, ""))
+            monkeypatch.setattr(NM, "model_for", lambda net, held=False, _m=m: (_m, ""))
             got = NM.context_for("Big", "r7", hops=1, overlay=NM.unread("planted"))
             out[routers] = (got, list(m["edges"].asked))
         got, asked = out[300]

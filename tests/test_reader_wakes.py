@@ -143,6 +143,63 @@ class TestTheMechanism:
         assert {(n, k) for n, _b, k in asked} == {(n, "after_operation") for n in woke}
         assert {b for _n, b, _k in asked} == {"capture-record"}
 
+    def test_a_reader_that_signs_in_waits_for_the_devices_held(self, asked, monkeypatch):
+        """C1513: a commit while a deploy holds a device woke the readers that open their own
+        sessions. They read once the last hold is released; the others read at once."""
+        from modules.nsot import device_ops
+        held, timers = [{"device": "edge1"}], []
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: list(held))
+        monkeypatch.setattr(W, "_schedule", lambda seconds, fn: timers.append((seconds, fn)))
+        assert {"rip", "endpoints"} <= set(W.wake(("intent",), "commit"))
+        now, timers[:] = list(timers), []
+        for _s, end in now:
+            end()
+        names = {n for n, _b, _k in asked}
+        assert names and not names & set(W.SIGNS_IN) and len(timers) == len(W.SIGNS_IN)
+        assert {s for s, _fn in timers} == {W.HOLD_POLL_S}
+        W.wake(("inventory",), "import")                    # joins the burst still open
+        held.clear()
+        for _s, end in timers[:2]:
+            end()
+        late = {n: b for n, b, _k in asked if n in W.SIGNS_IN}
+        assert late == {n: "commit and import" for n in W.SIGNS_IN}, asked
+
+    @pytest.mark.parametrize("why", ["past the bound", "unreadable", "no timer"])
+    def test_it_never_waits_for_ever(self, asked, monkeypatch, why):
+        from modules.nsot import device_ops
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: [{"device": "edge1"}])
+        since, put_off = None, []
+        monkeypatch.setattr(W, "_clock", lambda: 1000.0)
+        monkeypatch.setattr(W, "_schedule", lambda seconds, fn: put_off.append(seconds))
+        if why == "past the bound":
+            since = 1000.0 - W.HOLD_BOUND_S
+            W._BURSTS["rip"] = ["commit"]
+            W._fire("rip", since + 1)
+            assert put_off == [W.HOLD_POLL_S] and asked == [], "within it, it waits"
+            put_off.clear()
+        if why == "unreadable":
+            monkeypatch.setattr(device_ops, "held_anywhere", lambda: 1 / 0)
+        if why == "no timer":
+            monkeypatch.setattr(W, "_schedule", lambda seconds, fn: 1 / 0)
+        W._BURSTS["rip"] = ["commit"]
+        W._fire("rip", since)
+        assert asked == [("rip", "commit", "after_operation")] and W.pending() == {}
+        assert put_off == []
+
+    def test_the_readers_that_sign_in_are_named(self):
+        """By parsing: every reader module that opens a session to a device, and no other."""
+        import ast
+        folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), "modules", "readers")
+        opens = set()
+        for name in os.listdir(folder):
+            if name.endswith(".py"):
+                with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read())
+                if any(isinstance(n, ast.ImportFrom) and n.module == "modules.connection"
+                       and any(a.name == "open_ssh" for a in n.names) for n in ast.walk(tree)):
+                    opens.add(name[:-3].replace("_", "-"))
+        assert opens == set(W.SIGNS_IN)
+
     def test_a_run_in_progress_is_followed_by_one_more(self, monkeypatch):
         reader = _registered()["job-health"]
         asked, in_flight = [], [{"run": "x"}, {"run": "x"}, None]

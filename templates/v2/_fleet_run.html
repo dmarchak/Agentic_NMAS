@@ -33,7 +33,7 @@
     <div class="op-hd-actions">{{ how('fleet-change', compact=True, op='running a shared settings change') }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     {%- if r.state == 'stopped' %}
-    <div class="notice notice-danger" data-fc-stopped>{{ icon('warn') }}<p><strong>Stopped:</strong> {{ r.stopped }}. Each failed device was rolled back on its own; the devices after it were not attempted.</p></div>
+    <div class="notice notice-danger" data-fc-stopped>{{ icon('warn') }}<p><strong>Stopped:</strong> {{ r.stopped }}.{% if r.became %} {{ r.became }}.{% endif %} The devices after it were not attempted.</p></div>
     {%- elif r.state == 'paused' %}
     <p data-fc-paused>The canary deployed and verified. {{ r.left | length }} device{{ 's' if r.left | length != 1 }} wait{{ 's' if r.left | length == 1 }} for you: {{ r.left | join(', ') }}.</p>
     {%- elif not r.rows %}

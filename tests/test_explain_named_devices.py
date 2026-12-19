@@ -166,8 +166,8 @@ def _with_r3_in_the_topology(monkeypatch):
     topology sent knows and the pack holds nothing of (the pack's pieces are r1's)."""
     real = explain.topology
 
-    def topology(pack):
-        got = real(pack)
+    def topology(pack, **kw):
+        got = real(pack, **kw)
         return dict(got, ids=sorted(set(got["ids"]) | {got["names"]["r3"]}))
     monkeypatch.setattr(explain, "topology", topology)
 

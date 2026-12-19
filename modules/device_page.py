@@ -211,9 +211,9 @@ def model_from_golden(text: str) -> tuple:
 
     The capture header carries the chassis (`! Chassis type: C8000V`); a vIOS
     switch reports only `processor` there, so its image line names it
-    (`vios_l2`), said as such. NetBox is not asked: its import records
-    `Unknown` for a model it builds from a golden (`_parse_facts_from_config`),
-    so reading it back would name nothing."""
+    (`vios_l2`), said as such. NetBox is not asked: its import takes the model
+    it records from here (`netbox_client._parse_facts_from_config`), so reading
+    it back would say nothing more."""
     if not text:
         return "", "no committed saved config to read it from"
     m = _CHASSIS.search(text)

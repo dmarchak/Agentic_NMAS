@@ -580,12 +580,17 @@ def _ensure_manufacturer(session, base: str, name: str) -> dict:
 
 
 def _ensure_device_type(session, base: str, model: str, manufacturer_id: int) -> dict:
-    """Get-or-create a device-type (model)."""
+    """Get-or-create a device-type (model): the one NetBox holds under its slug, else the one
+    whose part number it is (a type from NetBox's library is named "Catalyst …" and carries the
+    number the device reports), else a new one."""
     model = model or "Generic"
     slug = _slug(model)
     existing = _nb_first(session, base, "dcim/device-types/", slug=slug)
     if existing:
         return existing
+    by_part = _nb_first(session, base, "dcim/device-types/", part_number=model)
+    if by_part and by_part.get("part_number") == model:
+        return by_part
     return _nb_post(session, base, "dcim/device-types/", {
         "manufacturer": manufacturer_id,
         "model":        model,
@@ -2334,7 +2339,6 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
     Returns {"action", "id", "name", "data", "nb_iface_map"}.
     """
     manuf    = _ensure_manufacturer(session, base, facts.get("manufacturer") or "Cisco")
-    dev_type = _ensure_device_type(session, base, facts.get("model") or "Unknown", manuf["id"])
 
     # Platform (OS): a created record's only (an update never sets it, below). The platform
     # NetBox holds under a slug naming the device's dialect first (C1442: the fleet's records
@@ -2400,7 +2404,6 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
 
     payload: dict = {
         "name":               hostname,
-        "device_type":        dev_type["id"],
         "site":               site_id,
         # CREATE ONLY — see the update allowlist below, which omits it. The
         # default is `active`: onboarding reached the device before this
@@ -2485,6 +2488,9 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
             device = _nb_patch(session, base, f"dcim/devices/{existing['id']}/", update)
         action = "updated"
     else:
+        # A created record's only, so an update makes no type nothing would use (C559).
+        payload["device_type"] = _ensure_device_type(
+            session, base, facts.get("model") or "Unknown", manuf["id"])["id"]
         try:
             device = _nb_post(session, base, "dcim/devices/", payload)
         except RuntimeError:
@@ -3146,13 +3152,17 @@ def _parse_all_interfaces_from_config(config: str) -> list[dict]:
 
 
 def _parse_facts_from_config(config: str) -> dict:
-    """Extract hostname, IOS version, and platform from a running/golden config."""
+    """Extract hostname, IOS version, platform and model from a running/golden config. The
+    platform is "" when the text names none, never a guess; the model is the one the device's
+    page shows (`device_page.model_from_golden`), "Unknown" when the text names none (C559)."""
+    from modules.device_page import model_from_golden
+
     facts = {
         "manufacturer": "Cisco",
-        "model":        "Unknown",
+        "model":        model_from_golden(config)[0] or "Unknown",
         "serial":       "",
         "version":      "",
-        "platform":     "IOS",
+        "platform":     "",
         "hostname":     "",
     }
     m = re.search(r"^version\s+([\d.()A-Za-z]+)", config, re.MULTILINE)
@@ -3162,6 +3172,8 @@ def _parse_facts_from_config(config: str) -> dict:
         facts["platform"] = "IOS-XE"
     elif "NX-OS" in config or "NXOS" in config:
         facts["platform"] = "NX-OS"
+    elif re.search(r"^! Cisco IOS Software", config, re.MULTILINE):
+        facts["platform"] = "IOS"
     m = re.search(r"^hostname\s+(\S+)", config, re.MULTILINE)
     if m:
         facts["hostname"] = m.group(1)
@@ -3457,7 +3469,7 @@ def _scan_device_from_golden(dev: dict, list_name: str = "", manifest: dict = No
     # IOS-XE router as IOS. The text is still read for a device whose dialect is unknown.
     from modules.nsot.platform import FACT_WORDS, platform_for_device
     dialect = platform_for_device(dev) or ""
-    if facts.get("platform") == "IOS" and FACT_WORDS.get(dialect):   # "IOS": the text said none
+    if facts.get("platform") in ("", "IOS") and FACT_WORDS.get(dialect):
         facts["platform"] = FACT_WORDS[dialect]
     interfaces      = _parse_all_interfaces_from_config(golden)
     from modules.nsot import leased_address

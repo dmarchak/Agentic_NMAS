@@ -90,15 +90,16 @@ SWITCH = "Self-healing switched on"
 #: The switch-on run's page: the strip, on Troubleshoot › Incidents (C3789), where its run is
 #: drawn (`control_strip._run_card` tells the switch's run by this path).
 SWITCH_PAGE = "/v2/incidents"
+#: How long one device's heal job is waited for. It must outlast a heal's own longest declared
+#: wait (an alert's symptom bound, 750 s, `act`'s bounds) and its apply, so it is set from that
+#: and not from the batches' own time, measured 2026-12-19 on the NMAS host: ten batches of two
+#: to four devices (2026-11-16 and 17) took 64 to 197 s from approval to outcome (C3774).
+WAIT_S = 900
 #: A batch decision its job has not taken this long after it was decided is refused by the
 #: heal runner (`act.run`): the job ended. Every device starts at once, so one `WAIT_S`
 #: covers a batch up to `fanout.MAX_WORKERS` devices; two cover one twice that size, a worker
 #: freed for the second round, and more.
-WAIT_S = 900
 UNTAKEN_S = 2 * WAIT_S + 120
-#: How long one device's heal job is waited for: a heal's longest declared wait (an alert's
-#: symptom bound, 750 s, `act`'s bounds) and its apply. Reasoned from act's bounds, not
-#: measured end to end (the demo plan's rehearsal measures the clear).
 
 
 class Refused(Exception):

@@ -207,7 +207,9 @@ it on.
 ## The import: confirm and apply {#apply}
 
 1. **The permit box, if ticked.** Recorded: `netbox_allow_writes` turned on, as a saved
-   setting. This is the only thing the box does.
+   setting, and who turned it on and with which confirm, in the installation's settings
+   record. This is the only thing the box does. [Verify](onboard) and [Adopt](adopt) draw the
+   same box, so a fresh install's first device can be brought in.
 2. **The master switch** is checked. If it is off, the confirm is refused and nothing is
    written.
 3. **The confirmation is consumed.** It is spent whether or not it is valid, so it can never

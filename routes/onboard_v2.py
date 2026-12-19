@@ -193,7 +193,8 @@ def verify_preview(name):
     # `select_data` is carried under `what.targets` only (`preview_confirm.build`; C1150).
     fp = ((((pv.get("what") or {}).get("targets")) or [{}])[0].get("select_data")
           or {}).get("fingerprint", "")
-    return _pending(name, mode="verify", pv=pv, fingerprint=fp)
+    return _pending(name, mode="verify", pv=pv, fingerprint=fp,
+                    writes_off=not out.get("writes_allowed", True))
 
 
 @bp.route("/<name>/verify", methods=["POST"])

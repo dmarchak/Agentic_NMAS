@@ -1,0 +1,12 @@
+{%- from "v2/_macros.html" import how -%}
+{#- The network's line shapes waiting on an admin, each with Approve (board saved-plans S): one
+    drawing for the two places that list them, an incident's card
+    (`_saved_plans_saves.html`) and Self-healing's Fixes tab (`_fixes_shapes.html`, C3777).
+    Takes `shapes`, `network`, `refused` (the viewer's missing admin right, or ''), `incident`
+    (the card's, or none from the Fixes tab) and the place's own `target`. -#}
+<ul class="small plain-list">
+{%- for s in shapes %}
+  <li data-shape="{{ s.dialect }}: {{ s.shape }}"><code>{{ s.shape }}</code> ({{ s.dialect }}), proposed by {{ 'the AI' if (s.proposed_by or '').startswith('ai:') else s.proposed_by | people }}: {{ s.why }}; {% if s.measured %}its first run measured on {{ s.measured.device }}: {{ s.measured.outcome }}{% else %}not measured yet: its first approved run measures it{% endif %}
+    <span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('saved_plans_v2.approve_shape', incident=incident, list=network) }}" hx-vals='{{ {"dialect": s.dialect, "shape": s.shape, "list": network} | tojson }}' hx-target="{{ target }}" hx-swap="outerHTML" hx-disabled-elt="this"{% if refused %} disabled title="{{ refused | people }}"{% endif %}{{ gate('approve') }}><span class="op-idle">Approve the shape</span><span class="op-busy">Approving…</span></button>{{ how('plans', compact=True, op='a saved plan') }}</span></li>
+{%- endfor %}
+</ul>

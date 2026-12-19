@@ -116,3 +116,17 @@ def test_a_ticked_box_stays_ticked(coverage):
     _load(srv, b)
     _announce_and_wait(b, "goldens")
     assert dict(b.js(BOXES)).get("r6") is True, "the redraw unticked a box the person left ticked"
+
+
+@pytest.mark.parametrize("key", ["goldens", "intent"])
+def test_the_grid_stays_scrolled_where_the_person_left_it(coverage, key):
+    """C472: a window too narrow for the grid, scrolled across to its later columns: a redraw
+    leaves it there."""
+    srv, b = coverage
+    _load(srv, b)
+    box = "document.querySelector('#coverage .table-wrap')"
+    b.js(f"{box}.style.maxWidth = '320px'; {box}.style.overflowX = 'auto';"
+         f"{box}.scrollLeft = 90; return 1")
+    assert b.js(f"return {box}.scrollLeft") == 90, "the grid does not scroll at this width"
+    _announce_and_wait(b, key)
+    assert b.js(f"return {box}.scrollLeft") == 90, f"the redraw after {key} scrolled it back (C472)"

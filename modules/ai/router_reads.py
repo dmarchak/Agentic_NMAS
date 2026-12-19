@@ -179,8 +179,9 @@ def _of_network(value: str, scope) -> str:
         net = ipaddress.ip_network(prefix, strict=False)
         if net.version == address.version and address in net:
             return ""
-    return (f"{value} is not an address of {network}: neither one its intent holds nor one "
-            f"inside a subnet its interfaces carry")
+    return (f"{value} is not an address of {network}: neither on an interface in its intent, "
+            f"nor inside a subnet its interfaces carry, nor one its devices send to (logs, "
+            f"traps, telemetry, time)")
 
 
 def _looked_up(value: str, scope) -> str:
@@ -1668,7 +1669,8 @@ def scope_for(network: str, hosts, *, incident: str = "", turned_on_by: str = ""
     """What `AI_READS`' comparisons read for an incident's *hosts* in *network*: each device's
     golden interfaces, intent's BGP peers, its dialect, whether it has a VLAN database (a
     switch's reads) and whether it has a read-only account (`read_accounts`, the reads engine's
-    resolver, always: never given); the network's addresses and subnets from committed intent.
+    resolver, always: never given); the network's addresses and subnets from committed intent,
+    the hosts its devices send to among them (`sent_to`).
     *intents* (``{host: host vars}``), *goldens* (``{host: text}``), *dialects* and
     *capabilities* (`vlan_databases`' shape) are read from the committed stores when not given,
     and *ping_traceroute* (the installation choice, `ping_traceroute_on`) from its setting.
@@ -1746,8 +1748,35 @@ def scope_for(network: str, hosts, *, incident: str = "", turned_on_by: str = ""
             # the setting again at the read, by the same function, and either fails closed.
             "reads_as": "mercury" if reads_as == "mercury" else "read_only",
             "ping_traceroute": ping_traceroute is True,
-            "addresses": sorted(str(a) for a in addresses(intents or {})),
+            "addresses": sorted({str(a) for a in addresses(intents or {})}
+                                | sent_to(intents)),
             "prefixes": sorted(prefixes), "actor": actor}
+
+
+def sent_to(intents: dict) -> set:
+    """The addresses committed intent has the devices send to: the log and trap hosts, the
+    telemetry receivers and the time servers, IPv4 and IPv6, as `str(ip_address)` (C3900: the
+    AI, asked why a router's telemetry stopped, asked to ping the collector that router's intent
+    names, and was refused it as no address of the network)."""
+    from modules.heal.diagnose_stream import RECEIVER
+
+    said = []
+    for hv in (intents or {}).values():
+        hv = hv or {}
+        logging_ = hv.get("logging") or {}
+        said += list(logging_.get("hosts") or []) + list(hv.get("ntp_servers") or [])
+        said += list((logging_.get("syslog") or {}).get("hosts") or [])
+        said += [h.get("address") for h in (hv.get("snmp") or {}).get("hosts") or []]
+        for sub in hv.get("telemetry") or []:
+            said += [m["address"] for m in map(RECEIVER.match, sub.get("settings") or []) if m]
+    out = set()
+    for text in said:
+        for word in str(text or "").split():      # "192.0.2.10 prefer", "vrf mgmt 192.0.2.10"
+            try:
+                out.add(str(ipaddress.ip_address(word)))
+            except ValueError:
+                continue
+    return out
 
 
 def _golden_train(text: str) -> str:

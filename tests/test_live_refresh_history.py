@@ -48,3 +48,43 @@ def test_history_s_verify_answer_survives_the_header_s_redraw(client, monkeypatc
             browser.close_socketio_sessions()
     assert said and after == said, (said, after)
     assert beside == "", "said once, outside the header"
+
+
+def test_a_change_opened_in_the_timeline_survives_another_person_s_save(client, repo, monkeypatch):  # noqa: F811
+    """C472: a row opened and its change shown, another person's save announced: the new row is
+    drawn and the change being read is still there, its row still open."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why})")
+    import app as A
+    from modules.nsot import repo as R
+    from tests.test_history_v2 import R2
+    from tests.test_swaps_in_a_browser import MARK_REDRAW, SETTLED, redrawn
+    window = "document.getElementById(window.__diff)"
+    rows = "return document.querySelectorAll('#hist-timeline details').length"
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b.go(srv.url("/v2/history?kind=golden&since="))
+            b.wait_for("return !!window.htmx && !!document.querySelector("
+                       "'#hist-timeline [id^=\"diff-\"] button') && " + SETTLED, 15)
+            b.js("var w = document.querySelector('#hist-timeline [id^=\"diff-\"]');"
+                 "window.__diff = w.id; w.closest('details').open = true;"
+                 "w.querySelector('button').click(); return 1")
+            b.wait_for(f"return {window}.textContent.indexOf('snmp-server community') >= 0 && "
+                       + SETTLED, 15)
+            shown, before = b.js(f"return {window}.textContent"), b.js(rows)
+            assert R.save_golden("Lab", [R.GoldenItem(
+                "s4", R2.replace("hostname r2", "hostname s4\nip domain lookup"), "203.0.113.24",
+                platform="cisco_ios")], source="capture", actor="another@example.invalid",
+                allow_new=False)["ok"]
+            b.js(MARK_REDRAW, "hist-timeline")
+            b.js("document.body.dispatchEvent(new CustomEvent('nmas:history')); return 1")
+            b.wait_for("return " + redrawn("hist-timeline"), 20)
+            after = b.js(rows)
+            kept = b.js(f"var w = {window}; return w ? [w.textContent, w.closest('details').open] : null")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert after > before, f"the other person's save is drawn: {before} rows, then {after}"
+    assert kept == [shown, True], "the change being read went with the redraw (C472)"

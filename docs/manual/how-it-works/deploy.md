@@ -392,7 +392,9 @@ it. A device refused at apply is skipped and the rest
 proceed. The batch runs through the same rollout engine every batch deploy runs (the
 operator, 2026-11-14): at its first failed device the circuit breaker trips, that device is
 rolled back, the remaining devices are not attempted, each saying so, and the team is told
-through the network's Who is told (a restore keeps `deploy_verify_failure_limit`, default 2).
+through the network's Who is told, with what the failed device's rollback achieved. With more
+than one at once (`deploy_max_workers`), the devices already running beside it finish, each
+verified or rolled back, and no other begins. A restore of several devices runs the same way.
 A failed device is one that
 did not end deployed with its verify passed: a push the device rejected, a refusal on the way to
 the device, a verify that raised, or a verify that did not pass (intent unmet, unreadable after

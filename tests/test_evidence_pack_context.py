@@ -523,7 +523,7 @@ def _captured(routers, monkeypatch):
     intents, inventory = scale_fleet(routers=routers)
     m = NM.build("Big", inventory, intents, {}, version={"key": "nm-scale"})
     m["edges"] = Expanded(m["edges"])
-    monkeypatch.setattr(NM, "model_for", lambda net: (m, ""))
+    monkeypatch.setattr(NM, "model_for", lambda net, held=False: (m, ""))
     names = {v: k for k, v in m["names"].items()}
     ospf, phys = [], []
     for a in m["adjacencies"].values():

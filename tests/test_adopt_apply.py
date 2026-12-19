@@ -322,7 +322,6 @@ class TestThePreview:
     @pytest.mark.parametrize("case,words", [
         ("unknown_list", "no device list named"),
         ("hostname", "calls itself 'r2', not 'r9'"),
-        ("writes_off", "NetBox writes are off"),
         ("theirs", "which the tool did not record adding"),
         ("managed", "already in the inventory"),
         ("staged", "nmas-adopt-recover r2"),
@@ -333,9 +332,6 @@ class TestThePreview:
             lst = "Nowhere"
         elif case == "hostname":
             host = "r9"
-        elif case == "writes_off":
-            from modules import netbox_guard
-            monkeypatch.setattr(netbox_guard, "writes_allowed", lambda: False)
         elif case == "theirs":
             lab["router"].running.append("username nmas privilege 1 secret 9 $9$their$s")
         elif case == "managed":

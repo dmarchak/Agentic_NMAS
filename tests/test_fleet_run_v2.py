@@ -377,6 +377,8 @@ class TestTheRunOnTheStepper:
         go.set()
         html = _run(page, self._go_on(page, monkeypatch))
         assert "data-fc-stopped" in html and "data-fc-steps" in html, html
+        # What its record holds, never a rollback nobody recorded (C3600).
+        assert "r4 with no rollback recorded" in html and "was rolled back" not in html, html
         rows = rows_of(html.split("data-fc-steps", 1)[1])
         assert [(d, g) for d, g, _x in rows] == [("r3", "done"), ("r4", "failed"),
                                                  ("r5", "not_reached")], rows

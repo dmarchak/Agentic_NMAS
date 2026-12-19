@@ -630,9 +630,9 @@ DEFAULTS: dict = {
     # drift checker, the ping worker and a nine-device batch can all want the
     # same device at once.
     "deploy_max_workers": 1,
-    # Stop attempting after this many failed devices: a rejected push, a refusal,
-    # or a verify that did not pass (C10). One drifted device means someone
-    # touched a box and does not count; repeated failures mean something systemic.
+    # No batch reads it since a restore joined the rollout engine (C3600, 2026-12-19): every
+    # batch stops at its first failed device. Kept declared for one release so a rollback
+    # finds it, then removed with a version bump (Oxidized's way).
     "deploy_verify_failure_limit": 2,
 
     # ── NSoT repo tag retention ─────────────────────────────────────────────
@@ -1705,8 +1705,8 @@ DESCRIPTIONS: dict = {
     "verify_settle_windows": "Per protocol, how long verify waits for the network to settle "
                              "after a change.",
     "deploy_max_workers": "How many devices a deploy changes at once.",
-    "deploy_verify_failure_limit": "Failed devices after which a deploy or restore batch stops "
-                                   "trying the rest.",
+    "deploy_verify_failure_limit": "No longer used: every deploy and restore batch stops at its "
+                                   "first failed device.",
     "nsot_device_tag_retention": "Saved config tags kept per device before the oldest are "
                                  "pruned.",
     "nsot_config_read_timeout": "Seconds to wait for a device's running configuration.",

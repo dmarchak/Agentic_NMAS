@@ -211,9 +211,14 @@ would send.
       rollback file, the archive (with one, the device's own timer; without, an
       acknowledgement), observe-only and another hold. The difference is `intent_match`'s, its
       classes and the printed defaults named as left out. The default file system's reading
-      moved here from the probe, which now imports it. Not judged yet: the route to Mercury
-      in the file (it needs the server address the apply derives) and a repair route
-      independent of the path (board E's fourth check); each is slice 2's.
+      moved here from the probe, which now imports it. The route to Mercury is judged since
+      2026-12-19 (`_route_to_mercury`, `removal.way_back`): where running reaches Mercury's
+      own address by what it writes (a connected network, or the longest matching static route
+      with a next hop that resolves) and the file does not, the file is refused, unless it runs
+      a routing protocol that may carry it, which is said and not judged; nor is a management
+      VRF. Asking the device its live route (`show ip cef`, `bounce.cef_command`) would judge
+      both. Not judged yet: a repair route independent of the path
+      (board E's fourth check), for a device without an archive, which is refused until then.
 
       **Slice 2's serving rule (decided 2026-12-06 from the measurement below; the agent's
       recommended option under the Phase 7 mode, docs/STANDING_APPROVAL_LOG.md):** the
@@ -262,8 +267,8 @@ would send.
       deleted (`_tidy`, each one's result said, never claimed). A stop before the replace is
       recorded too, as not sent. The probe's replace sends through the same held line
       (`send_wait`, now the module's). Not built yet: the replace's listing compared with the
-      preview, the backup window refused (C1681's), and the route to Mercury and a repair
-      route as preview checks.
+      preview, and a repair route as a preview check. Since built: the no-change window
+      (2026-12-18) and the route to Mercury (2026-12-19).
 
       **Its live runs on the vIOS-L2 switch, 2026-12-06, at its intent** (the harness,
       `scripts/nmas-restore-run`): the first stopped at the rollback file, the switch writing

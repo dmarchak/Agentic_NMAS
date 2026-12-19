@@ -108,7 +108,7 @@ def kinds(ctx, monkeypatch, tmp_path):  # noqa: F811
         m.setattr(EP, "_now", lambda: NOW + 3600)
         packs["replay"] = EP.build(inst, store=STORE, value_at="2026-10-15T08:24:00Z", now=NOW)
     with monkeypatch.context() as m:
-        m.setattr(NM, "model_for", lambda network: (None, "planted: the model is unreadable"))
+        m.setattr(NM, "model_for", lambda network, held=False: (None, "planted: the model is unreadable"))
         packs["stored"] = EP.build(inst, store=STORE, value_at="", now=NOW, mode="history")
     NM.forget()
     ctx.packs, ctx.inst = packs, inst

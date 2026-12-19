@@ -9,7 +9,7 @@ survey or NetBox record).
 Retiring sends nothing to the device; it changes the tool's own records, Kea's reservations
 and NetBox's record of the device.
 
-![Retiring: nothing is sent to the device; the tool masks NetBox's stored credentials first, clears the credential overrides and the staged credential, removes the device's Kea reservations, commits the removal of the saved config, intent and template override (history keeps them), archives its saved config tags and rollback block, withdraws its queued items, rotation-policy memberships, Topology entries and heartbeat rule, sets its NetBox record to Decommissioning and renames it, deletes the legacy file if it survives elsewhere, forgets the SSH host key it kept for the device's address, and deletes the inventory row last, only against a break-glass export holding the current credential.](diagrams/retire.svg)
+![Retiring: nothing is sent to the device; the tool masks NetBox's stored credentials first, clears the credential overrides and the staged credential, removes the device's Kea reservations, commits the removal of the saved config, intent and template override (history keeps them), archives its saved config tags and rollback block, withdraws its queued items, rotation-policy memberships, Topology entries and heartbeat rule, deletes the legacy file if it survives elsewhere, forgets the SSH host key it kept for the device's address, sets its NetBox record to Decommissioning and renames it, and deletes the inventory row last, only against a break-glass export holding the current credential.](diagrams/retire.svg)
 
 ## How you start it {#start}
 
@@ -37,7 +37,6 @@ to do) and every refusal at once, each check drawn as a gate by name, and what r
 NOT do. It refuses when:
 
 - **There is no reason.** It goes into the commit and the history.
-- **The list's inventory is NetBox's.** Retire the device in NetBox instead.
 - **The device is not in the list**, or is **pending onboarding** (use Abandon, which also
   reverses what onboarding created).
 - **Uncommitted changes** under `host_vars/`, `golden/`, the manifest or (when the device has
@@ -61,6 +60,9 @@ NOT do. It refuses when:
   changes, the approval queue, the Topology declarations or layout, Mercury's NetBox
   created-object record, or another network's inventory (asked when a rotation policy names
   the device). Each is "could not read", never "nothing there".
+- **It could not leave the inventory.** On a network whose inventory is NetBox's, a device
+  leaves by its NetBox record. With NetBox writes off, or NetBox not answering, the
+  retirement could not change that record, so it refuses with nothing done.
 - **The credential is not safe to drop.** Deleting the inventory row removes the only stored
   copy of the device's credential. The Device page reads the break-glass EXPORT LOG on the
   host: the newest export of this list must have recorded a digest of this device's current
@@ -180,27 +182,12 @@ finished by running it again:
     moved aside to `console_ztp/retired/` (kept, read by no current reader) and its entries
     removed from the console ZTP index, so no survey of the retired device stands for a new
     device of the same name.
-14. **Its NetBox record** (`netbox_record`). Read: Mercury's created-object record and the
-    NetBox device. Sent: nothing to the device; to NetBox, with writes allowed, the record
-    set to Decommissioning and renamed `<device>-retired-<id>` through the tool's write gate,
-    its before recorded, then read back. NetBox keeps a device's name unique in its site and
-    tenant, so the rename is what frees the name: onboarding a new device of the name then
-    creates a NEW record, and never matches the retired one (by name, or by a serial it
-    reports). Its IP addresses leave it too, so a new device given the same address can be
-    given it in NetBox: the record's primary addresses are cleared in the same write, each
-    address the tool created (tagged `nmas-managed` and in its created-object record) is
-    deleted, and every other one is unassigned and kept, its before recorded; the preview names
-    each address and which it will be, and the read-back checks the record holds none.
-    Recorded: Mercury's created-object entry marked retired, kept with its id and
-    never matched by name again. With NetBox writes off, the record is not changed and the
-    preview says so: the name stays taken in NetBox until it is renamed there, and its
-    addresses stay assigned to it.
-15. **The legacy file** (`legacy`). Read: the deprecated `golden_configs/` store and the
+14. **The legacy file** (`legacy`). Read: the deprecated `golden_configs/` store and the
     repository. Sent: nothing. Recorded: the device's legacy file deleted, only when its
     content survives in the repository (the migration's verbatim backup or an equivalent
     committed saved config), and the step says where. A file whose lines exist nowhere else is
     kept and named.
-16. **The SSH host key** (`host_key`). Read: the tool's record of SSH host keys, and every
+15. **The SSH host key** (`host_key`). Read: the tool's record of SSH host keys, and every
     network's inventory and onboarding record. Sent: nothing. Recorded: the key the tool kept
     for the device's address (see [Accept a new host key](rekey#every-session)) is forgotten: it moves into
     the record's history with when, who and why ("r5 retired by you: your reason"), and the
@@ -209,12 +196,35 @@ finished by running it again:
     When another device in any network has the same address, the key is still that device's:
     it is KEPT, and the preview says so naming both devices. Before the row, so a run that
     stops here can be run again.
+16. **Its NetBox record** (`netbox_record`). Read: Mercury's created-object record and the
+    NetBox device. Sent: nothing to the device; to NetBox, with writes allowed, the record
+    set to Decommissioning and renamed `<device>-retired-<id>` through the tool's write gate,
+    its before recorded, then read back. NetBox keeps a device's name unique in its site and
+    tenant, so the rename is what frees the name: onboarding a new device of the name then
+    creates a NEW record, and never matches the retired one (by name, or by a serial it
+    reports). Its IP addresses leave it too, so a new device given the same address can be
+    given it in NetBox: the record's primary addresses and its
+    out-of-band address are cleared in the same write, each
+    address the tool created (tagged `nmas-managed` and in its created-object record) is
+    deleted, and every other one is unassigned and kept, its before recorded; the preview names
+    each address and which it will be, and the read-back checks the record holds none.
+    Recorded: Mercury's created-object entry marked retired, kept with its id and
+    never matched by name again. With NetBox writes off, the record is not changed and the
+    preview says so: the name stays taken in NetBox until it is renamed there, and its
+    addresses stay assigned to it.
+    It is the last step but one because, on a network whose inventory is NetBox's, it is what
+    takes the device out: a run that stops at any step before it can be run again.
 17. **The inventory row** (`row`). Read: the break-glass basis again. Sent: nothing.
     Recorded: the device's row deleted from the list's inventory. LAST, and only against a
     emergency access backup holding this device's current credential, because the row is the
     only stored copy. Deleting it also tells the app's Prometheus target keeper the
     inventory changed, so the generated scrape files drop the device where the app writes
-    them.
+    them. On a network whose inventory is NetBox's there is no row: its NetBox record, which
+    the step above decommissioned and left holding no address, is what took it out. So the
+    inventory is read from NetBox again, and the step fails, saying so, if the device is
+    still in it. There the emergency access backup is asked for only when the device has a
+    credential of its own (a rotated password); otherwise its login is its credential
+    profile's, which stays.
 
 Between its Topology entries and its heartbeat rule, one more step: **its read-only account
 probe records** (`probes`). Read: the probe records kept under its identity, and any the

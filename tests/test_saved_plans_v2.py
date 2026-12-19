@@ -359,12 +359,28 @@ class TestSaving:
         assert list(S.actions()) == ["fix-bounce-interface"]
 
 
+def test_a_list_never_takes_the_grid_of_a_record_s_labels_and_values():
+    """C4576: `tl-record` is the two-column grid of a `dl`; a `ul` drawn with it puts its rows
+    side by side, the first as wide as its whole line, past the card's edge (the shapes
+    waiting, the match and the parameters on the incident's card, a saved action's list; Needs
+    attention's once, 2026-11-28). Held for every template, so no list can take it again."""
+    from tests import source_index
+
+    grid = re.compile(r'<(\w+)[^>]*\bclass="(?:[^"]* )?tl-record(?: [^"]*)?"')
+    assert grid.findall('<ul class="small tl-record">') == ["ul"], "floor: a list is found"
+    found = [(path, tag) for path in source_index.tracked("templates", suffix=".html")
+             for tag in grid.findall(open(path, encoding="utf-8").read())]
+    assert len([t for _p, t in found if t == "dl"]) >= 8, found
+    assert [(p, t) for p, t in found if t != "dl"] == []
+
+
 class TestTheShapes:
     def test_a_waiting_shape_is_drawn_with_its_proposal_and_approved_by_an_admin(self, card):
         shape = "interface {interface} > description {description}"
         assert POL.propose(NET, "cisco_ios", shape, by="ai:fixit", why="a clumsy fix")["ok"]
         html = _html(_get(card))
-        assert f"<code>{shape.replace('>', '&gt;')}</code> (cisco_ios), proposed by" in html
+        assert (f"<code>{shape.replace('>', '&gt;')}</code> (cisco_ios), proposed by the AI: "
+                "a clumsy fix") in html
         assert "not measured yet: its first approved run measures it" in html
         card["rights"]["admin"] = [OTHER]
         r = _post(card, "approve-shape", dialect="cisco_ios", shape=shape)
@@ -373,6 +389,72 @@ class TestTheShapes:
         r = _post(card, "approve-shape", dialect="cisco_ios", shape=shape)
         assert r.status_code == 200 and "approved; its first run measures it" in _html(r)
         assert POL.provisional(NET) == []
+
+    # ── On Self-healing's Fixes tab (C3777) ──
+
+    SHAPE = "interface {interface} > description {description}"
+
+    @staticmethod
+    def _region(html):
+        """The waiting shapes' own live region of the Fixes tab, or of an Approve's answer."""
+        return html.split('id="fix-shapes"', 1)[1].split('id="fixes-live"', 1)[0]
+
+    def _tab(self, card):
+        r = card["client"].get(f"/v2/fixes?list={NET}")
+        assert r.status_code == 200, r.status_code
+        return self._region(_html(r))
+
+    def test_the_fixes_tab_lists_what_waits_and_its_approve_answers_there(self, card):
+        """C3777: a shape waiting on an admin was drawn only on an incident's card, so nobody
+        saw what waits. The Fixes tab lists it; the address its own button posts to approves
+        it, refuses a person without the admin right, and answers with the list in place."""
+        assert "<section" not in self._tab(card), "nothing waits, so nothing is drawn"
+        assert POL.propose(NET, "cisco_ios", self.SHAPE, by="ai:fixit", why="a clumsy fix")["ok"]
+        card["rights"]["admin"] = [OTHER]
+        tab = self._tab(card)
+        assert "1 command shape waits on an admin" in tab and "a clumsy fix" in tab, tab
+        press = re.search(r'<button[^>]*hx-post="([^"]+)"[^>]*>', tab)
+        assert " disabled" in press.group(0).replace("hx-disabled-elt", ""), press.group(0)
+
+        def approve():
+            return card["client"].post(press.group(1).replace("&amp;", "&"), data={
+                "dialect": "cisco_ios", "shape": self.SHAPE, "list": NET},
+                headers={"HX-Request": "true"})
+        r = approve()
+        assert r.status_code == 403 and "does not hold the admin right" in self._region(_html(r))
+        assert len(POL.provisional(NET)) == 1
+        card["who"]["actor"] = OTHER
+        assert "hx-disabled-elt=\"this\" disabled" not in self._tab(card)
+        r = approve()
+        said = self._region(_html(r))
+        assert r.status_code == 200 and "approved; its first run measures it" in said, said
+        assert "data-holds-live" in said and "<section" not in said, said
+        assert POL.provisional(NET) == []
+
+    def test_the_fixes_tab_counts_every_network_and_says_one_it_cannot_read(
+            self, card, monkeypatch):
+        """Another network's waiting shapes are counted with a link to its own Fixes, past
+        `SHAPES_SHOWN` the rest are counted, and a store that cannot be read is named, never
+        read as nothing waiting."""
+        from modules import fix_page as FP
+
+        for n in range(FP.SHAPES_SHOWN + 2):
+            assert POL.propose(NET, "cisco_ios", f"{self.SHAPE} {n}", by="ai:fixit",
+                               why="w")["ok"]
+        real = POL.read_store
+        monkeypatch.setattr("modules.nsot.listref.names", lambda: [NET, "Branch", "Torn", "Quiet"])
+        monkeypatch.setattr(POL, "read_store", lambda network: {
+            "Branch": {"shapes": {"k": {"state": "provisional", "dialect": "cisco_ios",
+                                        "shape": self.SHAPE}}},
+            "Torn": {"unreadable": "JSONDecodeError"}, "Quiet": {}}.get(network) or (
+                {} if network == "Quiet" else real(network)))
+        tab = self._tab(card)
+        assert f"{FP.SHAPES_SHOWN + 2} command shapes wait on an admin" in tab
+        assert tab.count("data-shape=") == FP.SHAPES_SHOWN and "And 2 more" in tab
+        there = tab.split("data-elsewhere", 1)[1].split("</p>", 1)[0]
+        assert re.search(r'href="/v2/fixes\?list=Branch">Branch \(1\)</a>', there), there
+        assert "Quiet" not in there and "Torn" not in there, there
+        assert "could not be read for Torn (JSONDecodeError)" in tab, tab
 
 
 # ── A saved action on a device's interface (board saved-plans D) ────────────────────────────

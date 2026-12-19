@@ -36,7 +36,8 @@ device's NetBox tab). Templates sha256 before:
 `b04c1f241c5cb5a08be9ae540b2a7c8d4bb6bb468a6bfff3528af6ae4ea4e2c2`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f27fbf25e1591df0b7dfe1282375c97b043c09604dae333ea7796a78f7937c07`.
 Compared again 2026-12-14 (C3290): a network's last import says when by the one clock (the viewer's zone, its UTC on the hover), where it drew the record's "2026-09-27 12:00:00" as kept (the host's local time, UTC there, with no zone named). Its place and size are unchanged; compared by the template's diff and tests/test_netbox_write_failures_are_counted.py. Templates sha256 before: `5a1b59ca85e31f5b8c9f643f38c3fa2c7db10eb4227c00c71b6bdfcdff1f072e`.
-Templates sha256: `9648c9c6d44eecd2f1faa1f8349affd409861bfef0ed47709ca2866f4cd03589`
+Compared again 2026-12-19 (C2548): the confirm's "turn NetBox writes on with this confirm" box moved to `_permit_writes.html`, which Verify and Adopt draw too; the same words in the same place on this card. Compared by the template's diff and tests/test_netbox_v2.py. Templates sha256 before: `9648c9c6d44eecd2f1faa1f8349affd409861bfef0ed47709ca2866f4cd03589`.
+Templates sha256: `74e7927f5a58766e296ba6018701c2f770aac360e2467440acfacfceef911f28`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan, named).

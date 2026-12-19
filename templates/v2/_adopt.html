@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_permit_writes.html" import permit_writes -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_startup_effect.html" import startup_lines -%}
 {#- Devices › Adopt a device… (7.4's board G, signed off 2026-10-04; built 2026-10-10): the
@@ -35,7 +36,7 @@
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<div><strong>{{ p.blocking | length }} reason{{ '' if p.blocking | length == 1 else 's' }} it cannot be adopted, all of them:</strong><ul class="small">{% for b in p.blocking %}<li>{{ b }}</li>{% endfor %}</ul></div></div>
   {%- endif %}
   <h3 class="set-label">Checked, by name</h3>
-  <ol class="set-steps">{% for g in p.gates %}<li>{{ badge({'pass': 'passed', 'fail': 'FAILS'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger'}.get(g.state, 'neutral')) }} <span>{{ g.name }}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>{% endfor %}</ol>
+  <ol class="set-steps">{% for g in p.gates %}<li>{{ badge({'pass': 'passed', 'fail': 'FAILS', 'at_apply': 'at the confirm'}.get(g.state, g.state), {'pass': 'ok', 'fail': 'danger'}.get(g.state, 'neutral')) }} <span>{{ g.name }}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>{% endfor %}</ol>
   {%- if p.resume %}<p class="notice notice-info">{{ icon('info', 16) }} An earlier adoption of {{ f.hostname }} stopped: this one resumes it, proving the account it added rather than adding it twice.</p>{% endif %}
   {%- if p.program %}
   <h3 class="set-label">What will be sent (masked)</h3>
@@ -62,6 +63,7 @@
     <div><input id="f-ad-en2" name="supplied_enable" type="password" autocomplete="off"><span class="set-origin">only if the preview used one</span></div>
     <label for="f-ad-why">Why</label>
     <div><input id="f-ad-why" name="reason" type="text" autocomplete="off"><span class="set-origin">recorded with the adoption</span></div>
+    {%- if p.writes_allowed is false %}{{ permit_writes('the device has been read again as previewed') }}{% endif %}
     <div class="set-foot set-form-note">
       {%- if may.may %}
       <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="adopt" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Adopt {{ f.hostname }}</span><span class="op-busy">Starting the adoption…</span></button>{{ how('adopt', compact=True, op='adopt') }}</span>

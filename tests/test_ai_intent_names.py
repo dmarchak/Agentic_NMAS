@@ -182,7 +182,7 @@ MODEL = {"names": {"s1": "dev:1", "r1": "dev:2", "s2": "dev:3", "r2": "dev:4"},
 ], ids=["read", "unread"])
 def test_neighbours_name_one_device_and_a_shared_segment_names_none(monkeypatch, observed, said):
     from modules import network_model as M
-    monkeypatch.setattr(M, "model_for", lambda network: (MODEL, ""))
+    monkeypatch.setattr(M, "model_for", lambda network, held=False: (MODEL, ""))
     monkeypatch.setattr(M, "observed", lambda network, model: observed)
     got = intent_names.neighbours_of("Lab", "s1")
     assert got["said"] == said
@@ -214,7 +214,7 @@ def test_an_sdn_switch_s_neighbours_are_its_controller_links_naming_their_source
         f"cable:dev:2/Gi4~{s1}/port 3": {
             "ends": [{"dev": "dev:2", "port": "Gi4"}, {"dev": s1, "port": "port 3"}],
             "sources": ["LLDP (r1)", "controller (lab-controller)"]}}}
-    monkeypatch.setattr(M, "model_for", lambda network: (MODEL, ""))
+    monkeypatch.setattr(M, "model_for", lambda network, held=False: (MODEL, ""))
     monkeypatch.setattr(M, "observed", lambda network, model: observed)
     got = intent_names.neighbours_of("Lab", s1)
     assert got == {"said": [], "ports": {

@@ -395,6 +395,12 @@ ROW_KINDS = {
                                  "answered is not being mitigated",
                                  "re-apply it on SDN › Flows (a preview, then your confirm), "
                                  "or let it expire"),
+    # C2766: a switch NetBox marks for OpenFlow left its controller, or never came back to it.
+    ("sdn_switches", "not_connected"): ("a switch NetBox marks for OpenFlow is not at its SDN "
+                                        "controller, so its flows are not read and no "
+                                        "response reaches it",
+                                        "open it on SDN › Switches and check that it is up "
+                                        "and reaches the controller"),
     # C2935 (Lab 9 B3, board F): a link the topology held is down, its reroute not verified.
     ("sdn_links", "down"): ("a link the SDN topology held is down and its reroute is not "
                             "verified, so the hosts it carried may not reach each other",
@@ -677,6 +683,10 @@ CLEARS = {
                                  "response would have expired anyway, or a newer response "
                                  "answers the same threat on that switch (its detection fired "
                                  "again and was answered as new)"),
+    ("sdn_switches", "not_connected"): (("resolves",), "the SDN reader's next read (every 30 s) "
+                                        "finds each switch named listed by a controller, or "
+                                        "the network's committed export no longer marks it for "
+                                        "OpenFlow"),
     ("sdn_links", "down"): (("resolves",), "its reroute is verified (Verify the reroute on SDN › "
                             "Responses, or AUTO's verify, reads every host pair delivered "
                             "around the link), or the loop's next pass finds the link listed "
@@ -5488,6 +5498,97 @@ def sdn_links_source(found=None, now: float = None) -> dict:
                                      else "")))
 
 
+#: How many switches a row names before it counts the rest.
+SDN_SWITCHES_NAMED = 5
+
+
+def sdn_switches_source(found=None, now: float = None) -> dict:
+    """Each network with switches that should be at an SDN controller that answers and are not
+    (C2766): one WARNING row per network naming them, since when, and the controller each left;
+    its action the switches' rows on SDN › Switches. It clears when a read finds each listed.
+
+    SDN › Switches drew such a switch "Configured, not connected" and nothing told a person who
+    was not looking. Which switches count, and how long one may be away first, are
+    `sdn_switches_page.missing`'s. A controller that does not answer is
+    `sdn_controllers_source`'s row, never one row per switch behind it. A network whose
+    committed export cannot be read is a row of its own, since what should be there is then not
+    known. Stored reads only. *found* is ``{network: missing's answer}`` (tests)."""
+    from modules import restarts, sdn_switches_page
+    from modules.nsot import listref
+    from modules.readers import sdn_controllers as R
+
+    started = time.time() if now is None else now
+    label = "SDN switches"
+    try:
+        if found is None:
+            planned = restarts.planned_rows()
+            found = {n: sdn_switches_page.missing(n, planned) for n in listref.names()}
+    except Exception as exc:                          # noqa: BLE001 (said as the source's error)
+        return source_result("sdn_switches", label, read_at=started, took_ms=0,
+                             error=f"the switches that should be at a controller could not be "
+                                   f"worked out: {type(exc).__name__}")
+    rows, oldest, waiting, read_n = [], None, [], 0
+    for network, got in sorted(found.items()):
+        at = _ts(got.get("at"))
+        if at is None:
+            continue                                  # no controller set, read or answering
+        read_n += 1
+        oldest = at if oldest is None else min(oldest, at)
+        waiting += [f"{n} on {network}" for n in got.get("waiting") or []]
+        if got.get("error"):
+            rows.append(row(
+                source="sdn_switches", kind="unreadable", key=f"{network}:export",
+                level="unknown",
+                what=f"Which switches {network}'s SDN controller should have is not known",
+                cause=f"its committed NSOT export could not be read: {got['error']}",
+                action={"label": (f"Open SDN › Switches on {network}: its export card says why "
+                                  "and exports it again"),
+                        "href": "/v2/sdn/switches?" + urlencode({"list": network})},
+                operands={"network": network}))
+        away = got.get("rows") or []
+        if not away:
+            continue
+        names = [r["name"] for r in away]
+        said = ", ".join(names[:SDN_SWITCHES_NAMED]) + (
+            f" and {len(names) - SDN_SWITCHES_NAMED} more" if len(names) > SDN_SWITCHES_NAMED
+            else "")
+        each = "; ".join(
+            f"{r['name']} (datapath id {r['dpid']}): "
+            + (f"{r['controller']} last listed it at {r['last_listed'] or 'a time not recorded'}"
+               if r["controller"] else
+               f"configured by Mercury at {r['since'] or 'a time not recorded'}, and no "
+               "controller has listed it since")
+            for r in away[:SDN_SWITCHES_NAMED])
+        one = len(away) == 1
+        rows.append(row(
+            source="sdn_switches", kind="not_connected", key=network, level="warning",
+            since=min((t for t in (_ts(r["since"]) for r in away) if t is not None),
+                      default=None),
+            read_at=at,
+            what=(f"{said} on {network} is not connected to its SDN controller" if one else
+                  f"{len(away)} switches on {network} are not connected to their SDN "
+                  f"controller: {said}"),
+            cause=(f"As the SDN reader read {network} at {got['at']}: {each}. While a switch is "
+                   "away its flows are not read: the closed loop finds no threat on it, and no "
+                   "response or policy reaches it"),
+            operands={"network": network, "switches": names,
+                      "dpids": [r["dpid"] for r in away]},
+            action={"label": (f"Check that {said} {'is' if one else 'are'} up and "
+                              f"reach{'es' if one else ''} the controller: "
+                              f"{'its row' if one else 'their rows'} on SDN › Switches "
+                              f"{'says' if one else 'say'} what NetBox gives, and Configure "
+                              "from NetBox… sends it again"),
+                    "href": "/v2/sdn/switches?" + urlencode({"list": network})}))
+    took = int((time.time() - started) * 1000) if now is None else 0
+    return source_result("sdn_switches", label, read_at=started, took_ms=took, rows=rows,
+                         value_at=oldest, reader=R.READER_NAME,
+                         checked=(f"the switches NetBox marks for OpenFlow on {read_n} "
+                                  "network(s) with a controller answering"
+                                  + (f"; away for less than the time one takes to come back, or "
+                                     f"in a planned restart: {', '.join(waiting)}" if waiting
+                                     else "")))
+
+
 def sdn_controllers_source(found=None, now: float = None) -> dict:
     """Each network whose SDN controller does not answer the SDN reader (C1869's row, carried
     into C1999): one DANGER row per network, naming each controller not answering (its name,
@@ -9736,6 +9837,7 @@ SOURCES = (job_health_source, drift_source, approvals_source, pending_onboarding
            ai_spend_source, ai_withheld_source, sdn_loop_source, sdn_responses_source,
            sdn_mitigation_source, sdn_controllers_source, notify_source, heal_source,
            controller_python_source, controller_deploy_source, sdn_links_source,
+           sdn_switches_source,
            intent_departs_source)
 
 
@@ -9809,6 +9911,9 @@ SOURCE_KEYS = {
     # The SDN reader announces sdn at each read; a connection changed in Settings wakes it
     # (reader_wakes), so its read, then its announcement, moves the row (C1999, C1869's row).
     "sdn_controllers_source": ("sdn",),
+    # The same reader's announcement; a committed export and a planned window change it too, and
+    # the reader's next read, 30 s later, moves the row for those (C2766).
+    "sdn_switches_source": ("sdn",),
     # P6: a controller app deploy's end announces controller_deploy (deploy_op.DONE_KEYS).
     "controller_deploy_source": ("controller_deploy",),
     # A key kept, refused or replaced by any session or a re-key announces it (C906).

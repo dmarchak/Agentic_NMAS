@@ -680,6 +680,37 @@ def test_the_scope_reads_the_platform_tables_declaration_never_a_name_or_a_role(
     assert got["s1"]["vlan_database"] is None
 
 
+@pytest.mark.parametrize("named", [
+    {"telemetry": [{"subscription": "101", "settings": [
+        "stream yang-push", "receiver ip address {a} 57000 protocol grpc-tcp"]}]},
+    {"snmp": {"hosts": [{"address": "{a}", "options": "version 2c x"}]}},
+    {"ntp_servers": ["vrf mgmt {a} prefer"]},
+    {"logging": {"syslog": {"hosts": ["{a}"]}}},
+    {"logging": {"hosts": ["{a}"]}},
+], ids=["telemetry", "traps", "time", "syslog", "logs"])
+@pytest.mark.parametrize("command,address", [
+    ("ping {a}", "203.0.113.10"), ("ping ipv6 {a}", "2001:db8:c::10"),
+    ("show ip route {a}", "203.0.113.10"), ("show ipv6 route {a}", "2001:db8:c::10")])
+def test_the_hosts_the_devices_send_to_are_addresses_of_the_network(lab, named, command,
+                                                                    address):
+    """C3900: a router's telemetry stopped, and both AI investigations of it asked to ping and
+    trace to the collector its intent names; each was refused "not an address of" the network,
+    so neither read anything. On another host's intent too: the far end is everyone's."""
+    import json
+    _ready()
+    command = command.format(a=address)
+    intents = dict(INTENTS, s1=dict(INTENTS["s1"],
+                                    **json.loads(json.dumps(named).replace("{a}", address))))
+    got = match(command, intents=intents)
+    assert got["verdict"] == "allowed", got
+    # With no intent naming it, and beside one that is named, it is still refused.
+    near = address + "1"
+    for refused in (match(command), match(command.replace(address, near), intents=intents)):
+        assert refused["verdict"] == "refused", refused
+        assert "is not an address of Branch" in refused["reason"], refused
+        assert "(logs, traps, telemetry, time)" in refused["reason"], refused
+
+
 def test_another_platforms_form_is_named_by_one_function(lab):
     """`other_platform`: what the probe leaves out and the check refuses, one comparison."""
     _ready()

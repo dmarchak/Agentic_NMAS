@@ -14,6 +14,8 @@ Driven through r5's REAL config and the shape the live NetBox held (`tests/test_
 fixture), the addresses on documentation values (192.0.2.0/24).
 """
 
+import os
+
 import pytest
 
 import modules.nsot.retire as RT
@@ -103,6 +105,17 @@ class TestTheApply:
         order = [(e, i) for e, i, _p in fake.patches]
         assert order.index(("dcim/devices", 9)) < order.index(
             ("ipam/ip-addresses", held["theirs"]["id"]))
+
+    def test_an_oob_ip_is_cleared_with_them(self, held):
+        """NetBox holds a device's OOB IP apart from its primaries, and the inventory reaches
+        the device there first (`inventory.management.ADDRESS_FIELDS`)."""
+        fake = held["fake"]
+        fake.store["dcim/devices"][0]["oob_ip"] = {"id": held["theirs"]["id"]}
+        out = _retire(RT.plan("Lab", "r5", "left management"))
+        assert out["ok"], out
+        record = [p for e, i, p in fake.patches if e == "dcim/devices" and "status" in p]
+        assert record == [{"status": "decommissioning", "name": "r5-retired-9",
+                           "primary_ip4": None, "primary_ip6": None, "oob_ip": None}]
 
     def test_the_read_back_holds_none(self, held):
         from modules.netbox_client import _nb_get
@@ -205,3 +218,120 @@ class TestTheImportNamesARetiredHolder:
         assert nc._say_held_by_decommissioned(fake, "http://nb.invalid", "2001:db8::6",
                                               new["id"], "r5") == ["r5-retired-9"]
         nc._drain_write_failures()
+
+
+class TestANetworkWhoseInventoryIsNetBoxs:
+    """C3055. The refusal written for such a network read `type` from a file whose key is
+    `source`, so it never fired, and a retirement there did every step and failed at its last:
+    the device list's row, which a NetBox network refuses to write. Its record is what takes
+    the device out, read back from the inventory itself."""
+
+    @pytest.fixture
+    def sourced(self, held, monkeypatch):
+        from modules import inventory
+        from modules.inventory import source_config
+        fake = held["fake"]
+        role = fake.seed("dcim/device-roles", {"name": "Router", "slug": "router",
+                                               "custom_fields": {"mercury_kind": "router"}})
+        fake.store["dcim/devices"][0].update(
+            platform={"slug": "cisco-ios-xe", "name": "IOS-XE"}, role=role, site=None,
+            status={"value": "active"},
+            primary_ip4={"id": held["mine"]["id"], "address": MINE})
+        monkeypatch.setattr("modules.device._load_device_lists_config",
+                            lambda: {"lists": {"Lab": "lab"}, "current_list": "Lab"})
+        source_config.save("Lab", {"source": "netbox"})
+        monkeypatch.setattr(inventory, "_memory", {})
+        got = inventory.refresh_list("Lab")
+        assert got["ok"] and self._names() == ["r5"], (got, self._names())
+        return held
+
+    @staticmethod
+    def _names():
+        from modules.config import list_data_path
+        from modules.device import load_saved_devices
+        return [d["hostname"] for d in load_saved_devices(
+            os.path.join(list_data_path("Lab"), "devices.csv"))]
+
+    def test_it_retires_whole_and_leaves_the_inventory(self, sourced):
+        p = RT.plan("Lab", "r5", "left management")
+        assert p["ok"], p["refusals"]
+        assert "its credential is its credential profile's, which stays" in p["steps"][-1]["what"]
+        out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                       confirmed_hash=p["hash"], breakglass_log=True)
+        assert out["ok"] and out["done"][-1] == "row", out
+        assert self._names() == []
+
+    def test_with_writes_off_it_refuses_with_nothing_done(self, sourced):
+        sourced["state"]["writes"] = False
+        p = RT.plan("Lab", "r5", "left management")
+        assert not p["ok"] and "NetBox writes are off here" in p["refused_by"]["source"], p
+        out = _retire(p)
+        assert out["ok"] is False and "done" not in out and self._names() == ["r5"], out
+
+    def test_a_password_of_its_own_still_needs_the_backup(self, sourced, monkeypatch):
+        """A rotation there keeps the new password as the device's override (C1876)."""
+        monkeypatch.setattr("modules.credentials.has_device_override", lambda ip: True)
+        p = RT.plan("Lab", "r5", "left management")
+        assert not p["breakglass_log"].get("from_profile"), p["breakglass_log"]
+        out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                       confirmed_hash=p["hash"], breakglass_log=True)
+        assert out["ok"] is False and "break-glass" in out["error"], out
+        assert self._names() == ["r5"]
+
+    def test_one_netbox_still_gives_is_said_at_the_last_step(self, sourced, monkeypatch):
+        from modules import inventory
+        p = RT.plan("Lab", "r5", "left management")
+        monkeypatch.setattr(inventory, "refresh_list", lambda name, block=True: {"ok": True})
+        out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                       confirmed_hash=p["hash"], breakglass_log=True)
+        assert out["ok"] is False and out["failed_at"] == "row", out
+        assert "NetBox still gives r5 to Lab's inventory" in out["error"]
+
+    def test_one_netbox_still_gives_under_its_new_name_is_said_too(self, sourced, monkeypatch):
+        """The rename takes the old name out of the inventory whether or not the device left
+        it, so the record's id is what is looked for."""
+        import modules.device as device
+        p = RT.plan("Lab", "r5", "left management")
+        monkeypatch.setattr("modules.inventory.refresh_list",
+                            lambda name, block=True: {"ok": True})
+        real = device.load_saved_devices
+        monkeypatch.setattr(device, "load_saved_devices", lambda *a, **kw: [
+            dict(d, hostname="r5-retired-9") if sourced["fake"].store["dcim/devices"][0]["name"]
+            == "r5-retired-9" else d for d in real(*a, **kw)])
+        out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                       confirmed_hash=p["hash"], breakglass_log=True)
+        assert out["ok"] is False and out["failed_at"] == "row", out
+        assert "as r5-retired-9 (NetBox device 9)" in out["error"], out
+
+    def test_a_run_that_stops_at_the_host_key_can_be_run_again(self, sourced, monkeypatch):
+        """C4580: the record's write is what takes the device out of this inventory, so every
+        other step comes before it. After it, a run again found nothing to retire."""
+        from modules import host_keys, inventory
+        p = RT.plan("Lab", "r5", "left management")
+        with monkeypatch.context() as m:
+            m.setattr(host_keys, "forget_plan", lambda *a, **kw: {
+                "state": "held", "fingerprint": "SHA256:x", "others": [], "words": "forget it"})
+            m.setattr(host_keys, "forget", lambda *a, **kw: {"ok": False, "error": "disk full"})
+            p = RT.plan("Lab", "r5", "left management")
+            out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                           confirmed_hash=p["hash"], breakglass_log=True)
+        assert out["ok"] is False and out["failed_at"] == "host_key", out
+        assert inventory.refresh_list("Lab")["ok"] and self._names() == ["r5"]
+        again = RT.plan("Lab", "r5", "left management")
+        assert again["ok"], again["refusals"]
+        out = RT.apply("Lab", "r5", reason="left management", actor="op@example.com",
+                       confirmed_hash=again["hash"], breakglass_log=True)
+        assert out["ok"] and self._names() == [], out
+
+    def test_an_unreadable_record_is_not_called_writes_off(self, sourced, monkeypatch):
+        def broken(list_name, nb_id):
+            raise RuntimeError("HTTP 500")
+        monkeypatch.setattr(RT, "_netbox_address_facts", broken)
+        refused = RT.plan("Lab", "r5", "left management")["refused_by"]
+        assert "HTTP 500" in refused["netbox_record"] and "source" not in refused, refused
+
+    def test_a_local_network_is_as_before(self, held):
+        """The control: its row is Mercury's, and the emergency access backup is asked for."""
+        p = RT.plan("Lab", "r5", "left management")
+        assert p["ok"] and "delete the CSV row" in p["steps"][-1]["what"], p["steps"][-1]
+        assert _retire(p)["done"][-1] == "row" and self._names() == ["r4"]

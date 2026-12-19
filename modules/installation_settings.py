@@ -560,13 +560,13 @@ def settings_place(name: str, label: str) -> str:
 CARD_SAVE_STEPS = ("check", "write", "record")
 #: A card's Replace…: the new secret checked, stored, recorded, then the card's Test.
 CARD_REPLACE_STEPS = ("check", "store", "record", "test")
-#: NetBox's Turn off: the master switch written off, then recorded. Turning it on is an
-#: authorised NetBox write's confirm (routes/netbox_v2.py's confirm), never this card.
+#: NetBox's Turn off: the master switch written off, then recorded. Turning it on is the confirm
+#: of an operation that writes to NetBox (`netbox_ops.turn_writes_on`), never this card.
 WRITES_OFF_STEPS = ("write", "record")
 #: The fields a restart reads (the result says the change waits for one).
 RESTART_KEYS = ("flask_host", "flask_port")
 #: The record kinds the cards write (the records database's are its own, above).
-CARD_KINDS = ("card_save", "card_replace", "netbox_writes_off", "ai_hosted_allow",
+CARD_KINDS = ("card_save", "card_replace", "netbox_writes_off", "netbox_writes_on", "ai_hosted_allow",
               "ai_hosted_off")
 
 
@@ -1155,6 +1155,14 @@ def netbox_writes_off(actor: str, verified: str) -> dict:
     entry = _record({"kind": "netbox_writes_off", "card": "netbox", "actor": actor,  # record
                      "actor_verified": verified, "fields": ["netbox_allow_writes"]})
     return dict(entry, ok=True, nothing=False)
+
+
+def netbox_writes_on(actor: str, verified: str, reason: str) -> dict:
+    """Record that a confirm turned NetBox's master switch on (`netbox_ops.turn_writes_on`, the
+    one writer), with which confirm it was: History had who turned it off and not who on."""
+    return _record({"kind": "netbox_writes_on", "card": "netbox", "actor": actor,
+                    "actor_verified": verified, "fields": ["netbox_allow_writes"],
+                    "reason": reason})
 
 
 # ── Access and identity (board F4, decision A, signed off 2026-10-10) ─────────────────────────

@@ -76,3 +76,52 @@ hooks.run_post_commit({{"list_name": "x", "repo": "/nonexistent", "sha": "abc"}}
                        timeout=60)
     assert r.returncode == 0, r.stderr
     assert marker.exists() and marker.read_text() == "archived", r.stderr
+
+
+def test_a_hook_that_outran_its_timeout_neither_answers_for_the_next_nor_is_left(tmp_path):
+    """C4578: the first hook ends after its timeout, while the second runs. The second is still
+    waited for and logged by its own answer, and the process exits under neither."""
+    first, second = tmp_path / "pushed", tmp_path / "archived"
+    code = f"""
+import logging, sys, time
+sys.path.insert(0, {ROOT!r})
+logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+from modules.nsot import hooks
+hooks.ensure_default_hooks = lambda: []          # no real push in a test
+def push(ctx):
+    time.sleep(1.0)
+    open({str(first)!r}, "w").write("done")
+    return {{"ok": True, "message": "pushed"}}
+def archive(ctx):
+    time.sleep(2.0)
+    open({str(second)!r}, "w").write("done")
+    return {{"ok": False, "error": "the bucket refused it"}}
+hooks.register("push", push, timeout=0.3)
+hooks.register("s3-archive", archive, timeout=30)
+hooks.run_post_commit({{"list_name": "x", "repo": "/nonexistent", "sha": "abc"}})
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert "'push' exceeded 0.3s" in r.stdout
+    assert "hooks: 's3-archive' failed: the bucket refused it" in r.stdout, r.stdout
+    assert "'s3-archive' ok" not in r.stdout
+    assert first.exists() and second.exists(), "the process exited under a hook"
+
+
+def test_a_last_hook_past_its_timeout_is_still_joined_at_exit(tmp_path):
+    """C4578: nothing runs after it, so only the exit join can keep the process for it."""
+    marker = tmp_path / "pushed"
+    code = f"""
+import sys, time
+sys.path.insert(0, {ROOT!r})
+from modules.nsot import hooks
+hooks.ensure_default_hooks = lambda: []          # no real push in a test
+def push(ctx):
+    time.sleep(1.5)
+    open({str(marker)!r}, "w").write("done")
+hooks.register("push", push, timeout=0.2)
+hooks.run_post_commit({{"list_name": "x", "repo": "/nonexistent", "sha": "abc"}})
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert marker.exists(), "the process exited under its own push"

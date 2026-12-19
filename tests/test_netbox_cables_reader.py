@@ -115,3 +115,62 @@ class TestTheDiagnosePagesAskNoSource:
         assert "NetBox's cables are not read" in to["words"], to["words"]
         assert "has not read Lab's cables yet" in to["words"], to["words"]
         assert cabled["netbox"].gets == []
+
+
+class TestAPersonsRequestAsksNoSource:
+    """C1875: Explain, a question in words, an intent draft's neighbours and a pack rebuilt
+    from the alert history build the model in a person's request, and the first in each refresh
+    interval read NetBox's cables there. r5's one link to r3 and r4 is NetBox's alone, so each
+    answer naming them shows the held cables were used, not left out."""
+
+    @staticmethod
+    def _explain():
+        from modules.ai import explain
+        return explain.topology({"network": "Lab", "device": "r5", "sections": []},
+                                held=True)["yaml"]
+
+    @staticmethod
+    def _question():
+        from modules.ai import nl_query
+        return nl_query.network_context("Lab", "metrics")["summary"]
+
+    @staticmethod
+    def _draft():
+        from modules.ai import intent_names
+        return repr(intent_names.neighbours_of("Lab", "r5"))
+
+    @staticmethod
+    def _rebuilt():
+        got = NM.capture("Lab", "r5", hops=1, observe=False)
+        return repr([got["nodes"][d]["name"] for d in got["reached"]])
+
+    @pytest.mark.parametrize("asked", ["_explain", "_question", "_draft", "_rebuilt"])
+    def test_it_is_answered_from_the_held_cables(self, cabled, asked):  # noqa: F811
+        _with_r5(cabled)
+        _read()
+        cabled["netbox"].gets.clear()
+        NM.forget()
+        said = getattr(self, asked)()
+        assert "r3" in said and "r4" in said, said
+        assert cabled["netbox"].gets == [], "a person's request asked NetBox"
+
+    def test_explain_s_press_is_the_held_one(self, cabled, monkeypatch):  # noqa: F811
+        """The press itself, up to the request it would send (no call is made)."""
+        from modules import evidence_pack as EP
+        from modules.ai import explain
+        _with_r5(cabled)
+        _read()
+        cabled["netbox"].gets.clear()
+        NM.forget()
+        monkeypatch.setattr(EP, "intact", lambda pack: True)
+        got = explain._prepare_pack({"id": "p1", "network": "Lab", "device": "r5",
+                                     "rule": "planted", "sections": []},
+                                    actor="t", trigger={}, prompt=explain.PROMPT)
+        assert "done" not in got and "r3" in repr(got["data"]), got
+        assert cabled["netbox"].gets == [], "the press asked NetBox"
+
+    def test_a_heal_s_capture_still_reads_netbox(self, cabled):  # noqa: F811
+        """Control: held answers never decide a heal."""
+        _with_r5(cabled)
+        NM.capture("Lab", "r5", hops=1)
+        assert cabled["netbox"].gets, "the capture as an alert fires reads the cables"

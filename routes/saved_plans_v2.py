@@ -294,19 +294,32 @@ def promote_bound(network: str, key: str, posted: str, incident: str = "", *,
     return e
 
 
+def _shapes_draw(network: str, incident: str, code: int = 200, **said):
+    """An Approve's answer where it was pressed: the incident's card, or, with no incident,
+    the waiting shapes of Self-healing's Fixes tab (C3777)."""
+    if incident:
+        return _draw(network, incident, code, **said)
+    from modules import fix_page
+
+    return _strict(render_template("v2/_fixes_shapes.html", said=said,
+                                   w=fix_page.waiting(network, **_who())), code)
+
+
+@bp.route("/approve-shape", methods=["POST"], defaults={"incident": ""})
 @bp.route("/<incident>/approve-shape", methods=["POST"])
 def approve_shape(incident):
-    """Approve a provisional shape into Mercury's rule for raw lines (an admin's)."""
+    """Approve a provisional shape into Mercury's rule for raw lines (an admin's), pressed on
+    an incident's card or on Self-healing's Fixes tab, which names no incident."""
     from modules.nsot import command_policy
 
     network, form = _list_name(), request.form
     got = command_policy.approve_as(network, (form.get("dialect") or "").strip(),
                                     (form.get("shape") or "").strip(), **_who())
     if not got["ok"]:
-        return _draw(network, incident, 403 if "may not approve" in got["words"]
-                     or "does not hold" in got["words"] else 409,
-                     level="danger", words=f"Not approved: {got['words']}")
-    return _draw(network, incident, level="ok", words=got["words"])
+        return _shapes_draw(network, incident, 403 if "may not approve" in got["words"]
+                            or "does not hold" in got["words"] else 409,
+                            level="danger", words=f"Not approved: {got['words']}")
+    return _shapes_draw(network, incident, level="ok", words=got["words"])
 
 
 # ── A device's interface view: a saved action on one interface (board saved-plans D) ────────

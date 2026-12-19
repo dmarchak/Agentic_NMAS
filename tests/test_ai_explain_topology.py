@@ -321,7 +321,7 @@ def test_a_classification_marking_sends_nothing(topo, monkeypatch):
 
 
 def test_a_model_that_cannot_be_built_is_said_in_the_call(topo, monkeypatch):
-    monkeypatch.setattr(NM, "model_for", lambda net: (None, "planted failure"))
+    monkeypatch.setattr(NM, "model_for", lambda net, held=False: (None, "planted failure"))
     topo.answer = _answer(topo.pack)
     got = _explain(topo)
     _b, user, ctx = _sent(topo)

@@ -792,8 +792,8 @@ def model_for(network: str, held: bool = False) -> tuple:
     kept under the network's one id, `listref.network_id`, whichever spelling asks); a name no
     network answers to is the error, naming it, never an empty model (and the resolver is
     asked before `listref.resolve`, which would make the folder it was asked about). *held*:
-    NetBox's cables as the netbox-cables reader holds them (`held_cables`), for a page load,
-    which asks no source (C3166); without it, `netbox_cables`, which reads NetBox once its
+    NetBox's cables as the netbox-cables reader holds them (`held_cables`), for a page load
+    and a person's request, which ask no source (C3166, C1875); without it, `netbox_cables`, which reads NetBox once its
     interval has passed (the heal pipeline and a press read live)."""
     from modules.device import load_saved_devices
     from modules.neighbours import committed_intents
@@ -1095,12 +1095,14 @@ def capture(network: str, subject: str, hops: int = CAPTURE_HOPS, now: float = N
 
     *observe* False (a pack rebuilt from the alert history, C1851) reads no observed state:
     the walk is the model's own, intent and inventory as they are now, the overlay says it
-    could not be read, and ``as_now`` says the walk is of now, which may differ from then."""
+    could not be read, and ``as_now`` says the walk is of now, which may differ from then.
+    Only a person's press rebuilds one, so it takes NetBox's cables as their reader holds them
+    (C1875); a capture as an alert fires or for a heal reads them."""
     try:
         hops = max(0, min(int(hops), MAX_HOPS))
     except (TypeError, ValueError):
         hops = CAPTURE_HOPS
-    model, err = model_for(network)
+    model, err = model_for(network, held=not observe)
     if model is None:
         return {"ok": False, "error": err}
     sid, seeds, err = _seeds(network, model, subject)
@@ -1136,7 +1138,7 @@ def capture(network: str, subject: str, hops: int = CAPTURE_HOPS, now: float = N
 
 
 def context_for(network: str, subject: str, hops: int = 1, overlay: dict = None,
-                carried: dict = None, as_now: str = "") -> dict:
+                carried: dict = None, as_now: str = "", held: bool = False) -> dict:
     """The subgraph of *network* around *subject* (a device by its NetBox id, its model id or
     its name; or a link by its id), within *hops*, *overlay* overlaid: the observed state
     `capture` kept (C1712: this reads no observed state itself, so a subgraph of a past alert
@@ -1148,12 +1150,12 @@ def context_for(network: str, subject: str, hops: int = 1, overlay: dict = None,
     *carried* the layers the caller holds beside it (an evidence pack's health and logs).
     *as_now* (C1851), when the subgraph stands for a past network it is not of (a pack rebuilt
     afterwards), is said in it as ``as_now``, so it is never read as the network then; the
-    answer's ``names`` is every device's id by name (C1849)."""
+    answer's ``names`` is every device's id by name (C1849). *held* as `model_for`'s."""
     try:
         hops = max(0, min(int(hops), MAX_HOPS))
     except (TypeError, ValueError):
         hops = 1
-    model, err = model_for(network)
+    model, err = model_for(network, held=held)
     if model is None:
         return {"ok": False, "error": err}
     subject, seeds, err = _seeds(network, model, subject)

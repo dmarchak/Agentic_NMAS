@@ -489,6 +489,54 @@ class TestTheNetBoxImport:
         assert created and created[0]["platform"] == plat["id"]
         assert not [p for e, p in nb.posts if e == "dcim/platforms"]
 
+    # ---- C559: the record's device type and platform words, from the capture
+
+    def _created(self, nc, nb, site, role, monkeypatch, name, dev, text=None):
+        scan = _scan(monkeypatch, text or _text(name), dict(dev, hostname=name), _manifest())
+        _upsert(nc, nb, site, role, scan)
+        (made,) = [p for e, p in nb.posts if e.strip("/") == "dcim/devices"]
+        return made
+
+    @pytest.mark.parametrize("name,platform,model,words", [
+        ("r4", "cisco_iosxe", "C8000V", "Platform: IOS-XE"),
+        ("s3", "cisco_ios", "vios_l2", "Platform: IOS")])
+    def test_a_created_record_s_type_is_the_model_the_capture_names(
+            self, writes_on, monkeypatch, name, platform, model, words):
+        """The chassis the header names; a virtual switch, which reports none, its image."""
+        nb, site, role, _plat = _box()
+        made = self._created(writes_on, nb, site, role, monkeypatch, name,
+                             dict(self.DEV, platform=platform))
+        (kind,) = nb.objects("dcim/device-types")
+        assert kind["model"] == model and made["device_type"] == kind["id"]
+        assert made["comments"].startswith(words + "  |")
+
+    def test_a_type_netbox_holds_by_its_part_number_is_used(self, writes_on, monkeypatch):
+        """NetBox's library names a type "Catalyst …", the number the device reports its part
+        number; another type's part number is never taken for it."""
+        nb, site, role, _plat = _box()
+        nb.seed("dcim/device-types", {"model": "Other", "slug": "other", "part_number": "X1"})
+        held = nb.seed("dcim/device-types", {"model": "Catalyst 8000V Edge",
+                                             "slug": "cisco-cat-8000v", "part_number": "C8000V"})
+        made = self._created(writes_on, nb, site, role, monkeypatch, "r4", self.DEV)
+        assert made["device_type"] == held["id"]
+        assert len(nb.objects("dcim/device-types")) == 2, "no second type was made"
+
+    def test_a_capture_that_names_neither_guesses_neither(self, writes_on, monkeypatch):
+        """No header and no dialect: no platform and the type Unknown, never "IOS"."""
+        nb, site, role, _plat = _box()
+        made = self._created(writes_on, nb, site, role, monkeypatch, "r4",
+                             {"ip": "10.255.2.15"}, text="hostname r4\n!\nend\n")
+        assert "platform" not in made and made["comments"].startswith("Platform: unknown")
+        assert [t["model"] for t in nb.objects("dcim/device-types")] == ["Unknown"]
+
+    def test_an_update_makes_no_device_type(self, writes_on, monkeypatch):
+        """NetBox owns the type of a record it holds; a type nothing uses was made beside it."""
+        nb, site, role, plat = _box()
+        self._existing(nb, site, role, {"id": plat["id"], "slug": "cisco-ios-xe"})
+        _upsert(writes_on, nb, site, role,
+                _scan(monkeypatch, _text("r4"), dict(self.DEV), _manifest()))
+        assert nb.patches and nb.objects("dcim/device-types") == []
+
     def _existing(self, nb, site, role, platform, *, tagged=True, recorded=True):
         """r4 already in NetBox with *platform*: Mercury's own record (tagged, recorded as
         created) unless told otherwise."""
@@ -538,11 +586,11 @@ class TestTheNetBoxImport:
         assert self._platform_patches(nb, dev) == []
 
     def test_an_unknown_dialect_keeps_the_texts_reading(self, writes_on, monkeypatch):
-        """The control: a device whose inventory names no dialect reads the text as before,
-        "IOS" for a text that says nothing, and NetBox is given that platform."""
+        """The control: a device whose inventory names no dialect reads the text, "IOS" for a
+        capture headed as IOS's are, and NetBox is given that platform."""
         nc = writes_on
         nb, site, role, plat = _box()
-        text = _text("r4").split("\n", 1)[1]
+        text = "! Cisco IOS Software, vios_l2 Software\n" + _text("r4").split("\n", 1)[1]
         scan = _scan(monkeypatch, text, {"ip": "10.255.1.14", "hostname": "r4"}, _manifest())
         assert scan["facts"]["platform"] == "IOS" and scan["dialect"] == ""
         _upsert(nc, nb, site, role, scan)

@@ -277,8 +277,9 @@ what it sends and checks, asking nothing of the device, then **Run <title>**, bo
 preview. It runs as a job, the device held, through the same runner as every command plan,
 and its record is on History. Any verified person may run one.
 
-**Not built yet:** a page of every network's waiting shapes, and the screen that sets who
-holds each right. Every saved fix, with its record, is on [Fixes](fixes).
+**Not built yet:** the screen that sets who holds each right. Every saved fix, with its record,
+is on [Fixes](fixes), and above them the network's [command shapes waiting on an
+admin](fixes#shapes), with a link to each other network that has some.
 
 ## Approve the plan
 

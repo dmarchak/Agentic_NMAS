@@ -539,8 +539,9 @@ def telemetry_brief(text: str, interface: str = "") -> dict:
 #: `show telemetry ietf subscription <id> receiver` (IOS-XE; captured on two lab routers through
 #: the reads engine, 2026-11-10, tests/fixtures/diagnose/, C2890): its heading, then one block per
 #: receiver, each a ``Name: value`` line (the device prints ``Profile:`` and ``Explanation:``
-#: with nothing after them). Only the Connected form is captured; the State and Explanation
-#: are read as the device prints them, never mapped to a word they did not say.
+#: with nothing after them). Captured Connected, Connecting (connection 65535) and
+#: Disconnected, with an Explanation and without (C3025); the State and Explanation are read as
+#: the device prints them, never mapped to a word they did not say.
 _RCV_HEAD = re.compile(r"^\s*Telemetry subscription receivers detail:\s*$", re.MULTILINE)
 _RCV_FIELD = re.compile(r"^\s*(?P<name>Subscription ID|Address|Port|Protocol|Profile|Connection"
                         r"|State|Explanation):[ \t]*(?P<value>.*?)[ \t\r]*$", re.MULTILINE)

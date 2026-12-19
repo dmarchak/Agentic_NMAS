@@ -1,0 +1,7 @@
+{#- The box that turns NetBox's master switch on with this confirm (C619), drawn while writes are
+    off by every confirm that writes to NetBox: a NetBox job's, Verify's, an adoption's (C2548).
+    *after*: what is checked again before it takes effect (`netbox_ops.turn_writes_on`). -#}
+{%- macro permit_writes(after) %}
+    <span class="set-label">Writes</span>
+    <div><label class="set-switch"><input type="checkbox" name="permit_writes"> turn NetBox writes on with this confirm</label><span class="set-origin">they are off for every network; without this the confirm is refused, and with it they come on only once {{ after }}</span></div>
+{%- endmacro %}

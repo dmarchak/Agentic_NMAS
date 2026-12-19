@@ -924,6 +924,94 @@ def path_lines_dropped(before: str, after: str, mgmt_ip: str) -> list:
     return out
 
 
+def _connected(chains: list) -> tuple:
+    """``(networks, leased)``: the networks *chains*' interfaces hold in the global table, IPv4
+    and IPv6, and whether one takes its address by a lease, whose network is not written."""
+    vrf = {chain[0] for line, chain in chains
+           if len(chain) == 1 and re.match(r"(ip )?vrf forwarding ", line.strip())}
+    down = {chain[0] for line, chain in chains if len(chain) == 1 and line.strip() == "shutdown"}
+    nets, leased = [], False
+    for line, chain in chains:
+        words = line.split()
+        if (len(chain) != 1 or not chain[0].startswith("interface ") or chain[0] in vrf | down
+                or len(words) < 3 or words[:2] not in (["ip", "address"], ["ipv6", "address"])):
+            continue
+        if words[2] in ("dhcp", "autoconfig"):
+            leased = True
+            continue
+        try:
+            nets.append(ipaddress.ip_interface(
+                f"{words[2]}/{words[3]}" if words[0] == "ip" else words[2]).network)
+        except (ValueError, IndexError):
+            continue
+    return nets, leased
+
+
+def way_back(config: str, manager: str) -> dict:
+    """How *config* alone carries a packet to *manager*, Mercury's own address toward the
+    device: ``{"how": "connected" | "static" | "unresolved" | "", "lines": [route lines]}``.
+    The longest match among its connected networks and its global static routes, a next hop
+    followed to a connected network through further static routes; one whose next hop ends
+    nowhere is not installed, so the next longest is asked (``unresolved`` when none is left);
+    a switch that does not route, by its `ip default-gateway`. ``""`` is neither: a routing
+    protocol may still carry it, which a configuration does not show."""
+    chains = _chains(config)
+    nets, leased = _connected(chains)
+    top = [line.strip() for line, chain in chains if not chain]
+    routes = [(text, got) for text in top
+              if STATIC_ROUTE.match(text) and not re.match(r"ipv?6? route vrf ", text)
+              for got in [_route(text)] if got]
+    if "no ip routing" in top:
+        routes = [r for r in routes if r[1][0].version == 6]
+    if not any(r[1][0].version == 4 and r[1][0].prefixlen == 0 for r in routes):
+        for text in top:
+            m = re.match(r"ip default-gateway (\S+)$", text)
+            if m and _is_address(m.group(1)):
+                routes.append((text, (ipaddress.ip_network("0.0.0.0/0"),
+                                      [ipaddress.ip_address(m.group(1))])))
+
+    def follow(address, seen):
+        """The route lines that carry *address*, or None when nothing written does."""
+        on = max((n.prefixlen for n in nets if n.version == address.version and address in n),
+                 default=-1)
+        hits = sorted(((dest.prefixlen, text, hops) for text, (dest, hops) in routes
+                       if dest.version == address.version and address in dest),
+                      key=lambda hit: -hit[0])
+        for length, text, hops in hits:
+            if length <= on:
+                break
+            if text in seen:
+                continue
+            if not hops or leased:                    # out of an interface; a lease's network
+                return [text]
+            for hop in hops:
+                more = [] if hop.is_link_local else follow(hop, seen | {text})
+                if more is not None:
+                    return [text] + more
+            unresolved.append(text)                   # never installed: the next one carries it
+        return [] if on >= 0 else None
+
+    unresolved: list = []
+    got = follow(ipaddress.ip_address(manager), frozenset())
+    if got is None:
+        return {"how": "unresolved" if unresolved else "", "lines": unresolved}
+    return {"how": "static" if got else "connected", "lines": got}
+
+
+def _is_address(word: str) -> bool:
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def learns_routes(config: str) -> bool:
+    """Whether *config* runs a routing protocol, so a route it does not write may be learned."""
+    return bool(re.search(r"^(router |ipv6 router |\s+ip(v6)? (ospf|router isis|rip|eigrp) "
+                          r"|\s+ospfv3 )", config or "", re.M))
+
+
 def removal_program(running_config: str, selected: list, *, mgmt_ip: str = "",
                     dialect: str = "") -> dict:
     """The exact program removing *selected* units from *running_config*.

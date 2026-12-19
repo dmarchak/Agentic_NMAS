@@ -76,6 +76,9 @@ MODE_RANK = {m: n for n, m in enumerate(MODES)}
 #: Rows the one list draws before it counts the rest: every fix is a fix kind or a saved plan,
 #: never one per device, so the whole catalogue is drawn and sorted in the page.
 LIST_SHOWN = 100
+
+#: Waiting command shapes the Fixes tab draws before it counts the rest.
+SHAPES_SHOWN = 10
 #: Who a fix came from, as the Source column says it.
 SOURCE_WORDS = {"builtin": "Mercury built-in", "ai": "AI", "person": "Person"}
 #: The telemetry operations a person starts (`heal.resubscribe`): key, name, what it fixes, how.
@@ -490,6 +493,35 @@ def listing(network: str, q: str = "", mode: str = "", kind: str = "") -> dict:
             "mode_rank": MODE_RANK, "source_words": SOURCE_WORDS, "q": q or "",
             "mode": mode or "", "kind": kind or "",
             "filtered": bool(needle or mode or kind), "shown": sum(g["count"] for g in groups)}
+
+
+def waiting(network: str, *, actor: str, actor_verified: str, person: bool) -> dict:
+    """The command shapes waiting on an admin, for the Fixes tab (C3777): ``{"network",
+    "shapes", "count", "elsewhere", "unread", "refused"}``. *shapes* *network*'s own, oldest
+    first, at most `SHAPES_SHOWN` of *count* (`command_policy.provisional`, what an incident's
+    card lists); *elsewhere* each other network with some, as ``(name, count)``; *unread* each
+    network whose shapes, or the other networks, could not be read, never counted as none;
+    *refused* why this viewer may not approve one, or ``""``. A read."""
+    from modules import identity
+    from modules.nsot import command_policy, listref
+
+    unread, counts = [], {}
+    try:
+        names = listref.names()
+    except Exception as exc:                  # noqa: BLE001 (an unreadable registry is said)
+        log.warning("the networks could not be read for the waiting shapes: %s", exc)
+        names = []
+        unread.append(f"the other networks ({type(exc).__name__})")
+    for name in dict.fromkeys([network, *names]):
+        why = command_policy.read_store(name).get("unreadable")
+        if why:
+            unread.append(f"{name} ({why})")
+        counts[name] = command_policy.provisional(name)
+    mine = counts.pop(network)
+    return {"network": network, "shapes": mine[:SHAPES_SHOWN], "count": len(mine),
+            "elsewhere": [(n, len(s)) for n, s in counts.items() if s], "unread": unread,
+            "refused": identity.right_refusal("admin", actor=actor,
+                                              actor_verified=actor_verified, person=person)}
 
 
 # ── A fix's page ─────────────────────────────────────────────────────────────────────────────

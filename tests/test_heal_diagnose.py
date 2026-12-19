@@ -408,6 +408,21 @@ class TestThePlan:
             assert summary in r3 and "show interfaces GigabitEthernet2" in r3
             assert any(peer in c for c in r3)
 
+    @pytest.mark.parametrize("peer", ["198.51.100.1", "2001:db8:51::2"])
+    def test_a_link_only_netbox_documents_never_stops_a_bgp_plan(self, peer):
+        """C4161: a cable NetBox alone documents is a link of no subnet, and the plan for a BGP
+        peer asked every link its subnet, so it raised before it reached the peer's own."""
+        from modules.heal import diagnose as D
+        model, intents = fleet()
+        ids = model["names"]
+        cable = {"id": "link:netbox-cable:1", "source": "netbox_cable", "netbox_cable": 1,
+                 "members": [{"dev": ids["r3"], "interface": "Gi9"},
+                             {"dev": ids["r4"], "interface": "Gi9"}]}
+        model = dict(model, links={cable["id"]: cable, **model["links"]})
+        p = D.plan("Default", "adjacency_down", {"device": "r3", "peer": peer}, model=model,
+                   intents=intents)
+        assert [e["host"] for e in p["ends"]] == ["r3", "r5"]
+
     def test_refusals_name_what_they_compared(self):
         from modules.heal import diagnose as D
         model, intents = fleet()

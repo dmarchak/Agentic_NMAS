@@ -105,6 +105,39 @@ def authorization_for(operation: str, list_name: str, plan: dict) -> dict:
             "expires_in": issued["expires_in"], "plan_hash": plan_hash}
 
 
+def turn_writes_on(actor: str, operation: str) -> str:
+    """Turn the master switch on as part of *operation*'s confirm, whose person ticked the box
+    that says so, and record it in the installation's settings record. "" or why it stayed off.
+    The one place a confirm turns it on (C2548): a NetBox job's, Verify's and an adoption's,
+    each only once what was previewed has been checked again."""
+    from modules import identity
+    from modules import installation_settings as IS
+    from modules.settings_schema import write_settings
+
+    written = write_settings({"netbox_allow_writes": True}, actor=actor)
+    if not written.get("ok", True):
+        return f"the master switch could not be turned on: {written.get('error') or written}"
+    log.info("netbox_ops: %s turned on the NetBox master write switch with a confirmed %s",
+             actor, operation)
+    IS.netbox_writes_on(actor, identity.actor_verification(actor),
+                        f"with the confirm of {operation}")
+    return ""
+
+
+def permitted(permit: bool, actor: str, operation: str) -> str:
+    """Whether a device operation that will write to NetBox may go on: "" while writes are on,
+    or once *permit* (its confirm's box) has turned them on; else why not. Asked before
+    anything is sent to the device, so a run never changes a device and then stops at NetBox."""
+    from modules.netbox_guard import writes_allowed
+
+    if writes_allowed():
+        return ""
+    if not permit:
+        return ("NetBox writes are off for every network, and this records the device there: "
+                "confirm it with 'turn NetBox writes on with this confirm' ticked")
+    return turn_writes_on(actor, operation)
+
+
 def authorize(data: dict, operation: str, list_name: str, recompute, actor: str,
               switch: bool = True, moved=None) -> None:
     """Check the master switch, consume the token, re-verify the plan, and only then turn the
@@ -149,13 +182,9 @@ def authorize(data: dict, operation: str, list_name: str, recompute, actor: str,
             err = moved(approved_hash, compute_plan_hash(current_plan), current_plan)
         raise Refused({"ok": False, "stale": True, "error": err}, 409)
     if permit:
-        from modules.settings_schema import write_settings
-        written = write_settings({"netbox_allow_writes": True}, actor=actor)
-        if not written.get("ok", True):
-            raise Refused({"ok": False, "error": "the master switch could not be turned on: "
-                           + str(written.get("error") or written)}, 500)
-        log.info("netbox_ops: %s turned on the NetBox master write switch with a confirmed %s",
-                 actor, operation)
+        failed = turn_writes_on(actor, f"a NetBox {operation.replace('_', ' ')}")
+        if failed:
+            raise Refused({"ok": False, "error": failed}, 500)
 
 
 def _removal_plan(result: dict) -> dict:

@@ -1436,7 +1436,7 @@ def run_targets(list_name: str, targets: list, data: dict,
             report = run_batch(batch,
                                lambda entry: record(_deploy_one(entry, list_name, device_rows,
                                                                 authorise, source_ref)),
-                               CircuitBreaker(list_name=list_name), list_name=list_name)
+                               CircuitBreaker(limit=1), list_name=list_name)
         if refused:
             # Same helper as the deploy path: the restore path merged refusals
             # the same way and had the same disagreement between its count

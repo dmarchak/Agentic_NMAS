@@ -581,7 +581,7 @@ def network_context(list_name: str, store: str, compact: bool = False) -> dict:
 
     parts = _context_parts(list_name, store)
     if parts is None:
-        said = f"could not read: the network model ({NM.model_for(list_name)[1]})"
+        said = f"could not read: the network model ({NM.model_for(list_name, held=True)[1]})"
         return {"summary": said, "coverage": said}
     gate, model, cov = parts
     if compact:
@@ -608,14 +608,15 @@ def network_context(list_name: str, store: str, compact: bool = False) -> dict:
 
 def _context_parts(list_name: str, store: str):
     """``(gate, model, coverage)`` for *list_name*'s network context, or None when its model
-    cannot be read: the topology class's gate, the network model, and each layer's coverage
+    cannot be read: the topology class's gate, the network model (NetBox's cables as their
+    reader holds them: a question is a person's request, C1875), and each layer's coverage
     as `network_model.coverage` states it, the builder's own store present."""
     from modules import endpoints as E
     from modules import network_model as NM
     from modules.ai import egress_classes
 
     gate = egress_classes.topology_allowed(list_name)
-    model, _err = NM.model_for(list_name)
+    model, _err = NM.model_for(list_name, held=True)
     if model is None:
         return None
     here = {"state": "present", "age": "", "why": ""}

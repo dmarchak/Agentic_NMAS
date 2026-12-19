@@ -1192,7 +1192,7 @@ def _run(network: str, plan: dict, start_at: int, before: list, *, actor: str,
                          "next": got["next"], "waits": "canary" if got["state"] == "paused"
                          else "", "results": got["results"], "stopped": got["stopped"],
                          "not_started": got["not_started"], "told": got["told"],
-                         "actor": actor})
+                         "became": got.get("became", ""), "actor": actor})
 
 
 def rollout_start(network: str, devices: list, canary: str, size: int, confirmed: str, *,

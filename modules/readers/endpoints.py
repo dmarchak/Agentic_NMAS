@@ -114,7 +114,7 @@ def ports(network: str, hosts: list, intents: dict) -> dict:
     out = {}
     for host in hosts:
         ifaces = intent_names.interfaces_of(intents.get(host) or {})
-        nb = intent_names.neighbours_of(network, host)
+        nb = intent_names.neighbours_of(network, host, held=False)
         out[host] = {"trunks": {i["name"] for i in ifaces if i["mode"] == "trunk"},
                      "uplinks": {p for p, peers in (nb.get("ports") or {}).items() if peers}}
     return out

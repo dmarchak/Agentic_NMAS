@@ -411,6 +411,7 @@ def _run_of_job(job: str, name: str, layer: str) -> dict:
             "run": steps if steps and any(x["steps"] for x in steps["rows"]) else None,
             "title": _run_title(run.get("plan") or {}, layer),
             "commit": run.get("commit", ""), "stopped": run.get("stopped", ""),
+            "became": run.get("became", ""),
             "rows": [dict(r, batch=batch_of.get(r["device"], 0)) for r in rows],
             "left": [d for b in (run.get("batches") or [])[run.get("next", 0):]
                      for d in b] if run["state"] == "paused" else []}

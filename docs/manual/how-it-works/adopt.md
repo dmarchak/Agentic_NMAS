@@ -47,8 +47,9 @@ the supplied login. Every reason to refuse is drawn at once, each by name.
    credential); the name and
    address must not already be managed or recorded in the manifest (an adoption in progress
    at that name and address resumes); no tool password may be staged from an earlier run
-   that was never settled; and NetBox writes must be on, because adoption records the device
-   there before it joins the inventory.
+   that was never settled. NetBox writes that are off refuse nothing here: adoption records
+   the device there, so the confirm then offers the box **turn NetBox writes on with this
+   confirm**.
 2. **The device, read with the supplied login.** Read: over SSH (Netmiko), as the supplied
    account, `show running-config`, `show startup-config`, `dir nvram:` when startup keeps
    a certificate as a file there, the `aaa` lines and the `line vty` stanzas. Sent: nothing
@@ -99,7 +100,9 @@ moved since the preview:
 
 1. **Confirm** (`confirm`). Read: everything the preview read, again, over the supplied
    login and from NetBox. Sent: nothing. Recorded: nothing. A different fingerprint refuses
-   with nothing sent, naming both.
+   with nothing sent, naming both. While NetBox writes are off, the box turns them on here,
+   once the fingerprint matches, recorded in the installation's settings record with who and
+   why; with the box not ticked, the adoption stops and nothing is sent.
 2. **Add the tool's account** (`account`). Read: the device's authentication lines and its
    accounts, again. Sent: one line, `username <tool> privilege 15 algorithm-type scrypt
    secret <generated>`. Recorded: the new password staged encrypted before the push, then

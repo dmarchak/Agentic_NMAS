@@ -1,0 +1,29 @@
+{%- from "v2/_macros.html" import icon -%}
+{#- Self-healing › Fixes: the command shapes waiting on an admin (C3777; board fixes-list,
+    screen 1b), above the list: this network's, each with Approve (`_line_shapes.html`, the
+    incident card's own drawing and its one route), and each other network that has some, its
+    count linking to its own Fixes. Its own live region, empty while none waits, so one
+    proposed or approved elsewhere appears or leaves by itself. `w` is
+    `fix_page.waiting`; `said` the answer to a press, which holds the region until read. -#}
+<div id="fix-shapes" hx-disinherit="*" hx-get="{{ url_for('fixes_v2.page', list=w.network) }}" hx-select="#fix-shapes" hx-trigger="nmas:saved_plans from:body" hx-swap="outerHTML">
+{%- if said and said.words %}
+<div class="notice notice-{{ 'muted' if said.level == 'ok' else 'danger' }} set-result" role="{{ 'status' if said.level == 'ok' else 'alert' }}" data-holds-live="review">{{ icon('tick' if said.level == 'ok' else 'warn', 16) }}<p>{{ said.words | people }}</p></div>
+{%- endif %}
+{%- if w.unread %}
+<div class="notice notice-warning" role="alert" data-shapes-unread>{{ icon('warn', 16) }}<p>The command shapes waiting on an admin could not be read for {{ w.unread | join('; ') }}. Until they can, a fix that sends an unmeasured line there is refused.</p></div>
+{%- endif %}
+{%- if w.count or w.elsewhere %}
+<section class="card simple" aria-labelledby="fix-shapes-h" data-waiting="{{ w.count }}">
+  <h2 class="simple-title" id="fix-shapes-h">{% if w.count %}{{ w.count }} command shape{{ ' waits' if w.count == 1 else 's wait' }} on an admin{% else %}No command shape waits here{% endif %}</h2>
+  {%- if w.count %}
+  <p class="simple-impact">A fix that sends one runs when a person presses Run. It never runs by itself until the shape is approved.</p>
+  {%- with shapes=w.shapes, network=w.network, refused=w.refused, incident=none, target='#fix-shapes' %}{% include "v2/_line_shapes.html" %}{% endwith %}
+  {%- if w.count > w.shapes | length %}<p class="small muted">And {{ w.count - w.shapes | length }} more: each shows as one above is approved.</p>{% endif %}
+  {%- if w.refused %}<p class="small bluf-refused" data-refused="shapes">{{ w.refused | people }}</p>{% endif %}
+  {%- endif %}
+  {%- if w.elsewhere %}
+  <p class="small muted" data-elsewhere>On other networks: {% for n, count in w.elsewhere %}<a href="{{ url_for('fixes_v2.page', list=n) }}">{{ n }} ({{ count }})</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
+  {%- endif %}
+</section>
+{%- endif %}
+</div>

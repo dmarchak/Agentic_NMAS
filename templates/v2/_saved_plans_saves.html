@@ -24,16 +24,11 @@
 {%- set offering = c.state == 'ready' and not SV.script and not dismissed %}
 {%- set more = c.shapes %}
 {#- The list the card holds besides its offer: the line shapes waiting on an admin, each with
-    Approve. -#}
+    Approve (`_line_shapes.html`, the drawing Self-healing's Fixes tab lists them by too). -#}
 {%- macro lists() -%}
 {%- if c.shapes %}
   <p class="small"><strong>Line shapes waiting on an admin</strong></p>
-  <ul class="small tl-record">
-  {%- for s in c.shapes %}
-    <li data-shape="{{ s.dialect }}: {{ s.shape }}"><code>{{ s.shape }}</code> ({{ s.dialect }}), proposed by {{ s.proposed_by | people }}: {{ s.why }}; {% if s.measured %}its first run measured on {{ s.measured.device }}: {{ s.measured.outcome }}{% else %}not measured yet: its first approved run measures it{% endif %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('saved_plans_v2.approve_shape', incident=c.incident, list=c.list) }}" hx-vals='{{ {"dialect": s.dialect, "shape": s.shape, "list": c.list} | tojson }}' hx-target="#saved-plans-{{ c.incident }}" hx-swap="outerHTML" hx-disabled-elt="this"{% if c.rights.action %} disabled title="{{ c.rights.action | people }}"{% endif %}{{ gate('approve') }}><span class="op-idle">Approve the shape</span><span class="op-busy">Approving…</span></button>{{ how('plans', compact=True, op='a saved plan') }}</span></li>
-  {%- endfor %}
-  </ul>
+  {%- with shapes=c.shapes, network=c.list, refused=c.rights.action, incident=c.incident, target='#saved-plans-' ~ c.incident %}{% include "v2/_line_shapes.html" %}{% endwith %}
 {%- endif %}
 {%- endmacro -%}
 {#- The optional reusable action, inside Customize… (or the saved card's Details): its own form
@@ -78,7 +73,7 @@
     <form id="saved-script-{{ c.incident }}" class="small simple-form" data-save="script" hx-get="{{ url_for('saved_plans_v2.runs_on', incident=c.incident, list=c.list) }}" hx-trigger="change" hx-target="#runs-on-{{ c.incident }}" hx-swap="outerHTML">
       <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="drawn" value="{{ c.drawn }}">
       <fieldset><legend>It runs on a problem that matches (never an alert's name)</legend>
-        <ul class="tl-record">
+        <ul class="plain-list">
           <li data-match="condition">condition: {{ c.match.condition }} (always)</li>
           {%- for k in c.optional if c.match[k] is defined %}
           <li data-match="{{ k }}" data-key="m-{{ k }}"><label><input type="checkbox" name="keep_{{ k }}" value="1" checked> {{ k | replace('_', ' ') }}: {{ c.match[k] }}</label></li>
@@ -90,7 +85,7 @@
         <p>Automatic: saving this verified fix approves it; it runs when its match holds while the network's self-healing is on.</p>
         <label><input type="checkbox" name="dry_run" value="1"> Dry run instead: it records what it would do and changes nothing, until a person with self-healing rights promotes it</label>
         <p>Its parameters, filled from the problem when it fires:</p>
-        <ul class="tl-record">{% for name, f in c.fills.items() %}<li data-fill="{{ name }}">{{ name }}: {% if f is string %}the problem's {{ f | replace('_', ' ') }}{% else %}{% set m = f.map if f.map is defined else f %}{% for k, v in m.items() %}{{ k }} as {{ v }}{{ '; ' if not loop.last }}{% endfor %}{% endif %}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for name, f in c.fills.items() %}<li data-fill="{{ name }}">{{ name }}: {% if f is string %}the problem's {{ f | replace('_', ' ') }}{% else %}{% set m = f.map if f.map is defined else f %}{% for k, v in m.items() %}{{ k }} as {{ v }}{{ '; ' if not loop.last }}{% endfor %}{% endif %}</li>{% endfor %}</ul>
       </fieldset>
       <label class="heal-field" for="script-name-{{ c.incident }}">Name<input id="script-name-{{ c.incident }}" name="name" type="text" autocomplete="off" value="{{ c.name }}" placeholder="BPDU guard recovery"></label>
     </form>

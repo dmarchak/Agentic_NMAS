@@ -102,7 +102,8 @@ def confirm():
                 supplied_enable=request.form.get("supplied_enable", ""),
                 confirmed_fingerprint=fingerprint, actor=actor,
                 reason=(request.form.get("reason") or "").strip(),
-                convert_supplied=f["convert_supplied"] == "on", role=f["role"].lower())
+                convert_supplied=f["convert_supplied"] == "on", role=f["role"].lower(),
+                permit_writes=bool(request.form.get("permit_writes")))
     list_name, host = f["list_name"], f["hostname"]
 
     def work(_job_id):

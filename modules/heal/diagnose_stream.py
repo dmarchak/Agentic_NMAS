@@ -34,9 +34,8 @@ read here, from both of its ends:
 
 **Measured, not assumed.** The brief is parsed against its real capture (an IOS-XE router,
 2026-10-17, tests/fixtures/diagnose/). The receiver read is parsed against its real captures
-(one router streaming and one not, both reading State Connected, 2026-11-10; C2890), so the
-device's own
-side of the session is evidence in the half-open and no-session hypotheses; a receiver answer
+(one router streaming and one not, both reading State Connected, 2026-11-10; C2890; and one
+Connecting and one Disconnected, C3025), so the device's own side of the session is evidence in the half-open and no-session hypotheses; a receiver answer
 the parser cannot read says its evidence is incomplete, never a guess. The socket tables are
 parsed against a real capture of this kernel's (tests/fixtures/diagnose/collector/README.md).
 
@@ -116,7 +115,8 @@ COLLECTOR_RECOVERY = ("Close the collector's stale session for {host}, then re-s
                       "lost subscription's receiver and checks its stream")
 #: A receiver answer the parser could not read, as a hypothesis's incomplete evidence says it.
 RECEIVER_UNREAD = ("not read as a receiver's detail; the parser is built on captures of the "
-                   "Connected form only, and the masked answer is on History › Reads")
+                   "Connected, Connecting and Disconnected forms, and the masked answer is on "
+                   "History › Reads")
 #: The lost-stream alert's own query for one subscription (scripts/nmas-telemetry-rules,
 #: `rule_for`), read to tell whether the stream is back (C2892).
 SERIES_QUERY = 'count(last_over_time({{device="{device}", subscription="{sub}"}}[{window}s]))'

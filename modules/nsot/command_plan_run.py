@@ -766,29 +766,18 @@ def _sections(ctx, dev: dict, names: list):
     return read_sections(ctx, dev, names)
 
 
-def _verify_item(item, run: CheckRun, before: str = "") -> dict:
+def _verify_item(item, run: CheckRun) -> dict:
     """One verify read: polled until it holds within its bound, or read once after its wait
-    (`waits.PLAN_BOUNDS`). A bound derived per port (``derive``) is derived from *before*, the
-    running configuration the run read before it sent anything, and the switch's PoE answer
-    for the port, read once first (`command_plan.derived_bound`). ``{"name", "read", "result",
-    "words", "took_s"}``, and for a derived bound ``"bound_s"`` and ``"bound_why"``."""
+    (`waits.PLAN_BOUNDS`). ``{"name", "read", "result", "words", "took_s"}``."""
     from modules.nsot import command_plan as CP
     from modules.waits import PLAN_BOUNDS
 
     src = run.sources
     cmd = CP.substitute(item["read"], run.derived) if item["read"] else ""
-    spec = PLAN_BOUNDS.get(item.get("within")) or {}
-    derived = {}
-    if spec.get("derive"):
-        iface = run.derived.get(spec["of"]) or ""
-        poe_cmd = f"show power inline {iface}"
-        poe = (src.read(run.device, [poe_cmd]) or {}).get(poe_cmd)
-        derived = CP.derived_bound(item["within"], before or "", iface, poe)
     t0 = src.clock()
     if item.get("after"):
         src.sleep(PLAN_BOUNDS[item["after"]]["seconds"])
-    bound = (derived["seconds"] if derived else
-             PLAN_BOUNDS[item["within"]]["seconds"] if item.get("within") else 0)
+    bound = PLAN_BOUNDS[item["within"]]["seconds"] if item.get("within") else 0
     poll = PLAN_BOUNDS[item["poll"]]["seconds"] if item.get("poll") else 0
     while True:
         answer = (src.read(run.device, [cmd]) or {}).get(cmd) if cmd else None
@@ -797,13 +786,8 @@ def _verify_item(item, run: CheckRun, before: str = "") -> dict:
             break
         src.sleep(poll)
     took = round(src.clock() - t0, 1)
-    out = {"name": item["name"], "read": cmd, "result": result, "took_s": took,
-           "words": words + (f" after {took} s" if bound else "")}
-    if derived:
-        # The run record says which rule bounded it (the operator: "portfast edge: 12 s").
-        out.update(bound_s=bound, bound_why=derived["words"])
-        out["words"] += f" (bound {derived['words']})"
-    return out
+    return {"name": item["name"], "read": cmd, "result": result, "took_s": took,
+            "words": words + (f" after {took} s" if bound else "")}
 
 
 def net_zero(before: str, after: str) -> list:
@@ -884,7 +868,7 @@ def plan_verify(t, run: CheckRun, rec: dict):
 
         checks = []
         for i in t.verify:
-            checks.append(_verify_item(i, run, (pre or {}).get("running_config") or ""))
+            checks.append(_verify_item(i, run))
             lap(rec.get("laps"), f"verify: {i['name']}")
         # A re-trip (the operator, 2026-11-16) is the run's outcome, never an issue: the port
         # is down again by its own cause, which explains the reads that fail on it, so they

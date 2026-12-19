@@ -231,7 +231,7 @@ def switches_view(network: str, args=None) -> dict:
         inv = inventory.get(name) or {}
         template = T.for_driver(inv.get("device_type") or "") or ""
         rec = records.get(name)
-        dpid_hex = v.get("openflow.datapath_id") or (rec or {}).get("dpid_hex") or ""
+        dpid_hex = _switch_dpid(v, rec)
         dpid = _dpid_int(dpid_hex)
         state = state_of(rec, dpid, set(listed["dpids"]), out["export"]["sha256"])
         address = v.get("switch.address") or dev.get("primary_ip4") or dev.get("primary_ip6")
@@ -277,6 +277,70 @@ def switches_view(network: str, args=None) -> dict:
                      for k, label, tone in STATES if any(r["state"] == k for r in shown)]
     out["rows"] = shown
     out["templates"] = templates_card(network, rows)
+    return out
+
+
+def _switch_dpid(values: dict, rec) -> str:
+    """A switch's datapath id in hex: the export's, else its last configuration's."""
+    return values.get("openflow.datapath_id") or (rec or {}).get("dpid_hex") or ""
+
+
+def missing(network: str, planned=()) -> dict:
+    """The switches NetBox marks for OpenFlow that should be at a controller and are not, for
+    Needs attention (C2766): ``{"rows": [{"name", "dpid", "controller", "since",
+    "last_listed"}], "waiting": [names], "at", "error"}``.
+
+    A switch should be there once a controller that answers listed it (the reader's ``gone``,
+    with since when), or once Mercury configured it and the read-back held. One never
+    configured and never listed is not: SDN › Switches says it is not configured; nor is one
+    whose datapath id neither NetBox nor a configuration gives, which nothing can match. Nothing is
+    judged where no controller answers, and, while any of several does not, only what one that
+    answers no longer lists: the switch may be at the other. A switch is ``waiting`` until it
+    has been away for the time a switch was measured to take to come back, taken 2.5 times
+    (`apps.post_check.bound`), and while a planned restart (*planned*,
+    `restarts.planned_rows`) covers it. Stored reads only. *error* is why the committed
+    export could not be read, with no row."""
+    from modules import restarts, sdn_page
+    from modules.apps import post_check
+    from modules.nsot import export as X
+    from modules.sdn import openflow_values as V
+
+    out = {"rows": [], "waiting": [], "at": "", "error": ""}
+    got = sdn_page.stored(network)
+    controllers = (got.get("value") or {}).get("controllers") or []
+    answering = [c for c in controllers if c.get("state") in ("connected", "partial")]
+    if got.get("state") != "ok" or not answering:
+        return out
+    out["at"] = got.get("value_at", "")
+    now = restarts._epoch(out["at"])
+    listed = {s.get("dpid") for c in controllers for s in c.get("switches") or []}
+    gone = {g.get("dpid"): dict(g, controller=c.get("name") or "")
+            for c in answering for g in c.get("gone") or []}
+    unheard = any(c.get("state") == "not_answering" for c in controllers)
+    read = X.read(network)
+    if not read["ok"]:
+        return out if read.get("absent") else dict(out, error=read.get("error") or "no reason")
+    records, _error = _records_by_switch(network)
+    grace = post_check.bound()["seconds"]
+    for dev in _marked(read["export"]):
+        rec = records.get(dev["name"]) or {}
+        values = V.from_export(read["export"], dev["name"]).get("values") or {}
+        dpid_hex = _switch_dpid(values, rec)
+        dpid = _dpid_int(dpid_hex)
+        left = gone.get(dpid) or {}
+        held = rec.get("outcome") == "verified"
+        if dpid is None or dpid in listed or not (left or (held and not unheard)):
+            continue
+        since = left.get("since") or rec.get("at") or ""
+        # Counted from the later of the two: a switch configured after it left has its time too.
+        away = now - max(restarts._epoch(since), restarts._epoch(rec.get("at") or "")
+                         if held else 0)
+        if away < grace or restarts.planned_for(dev["name"], now, planned, network):
+            out["waiting"].append(dev["name"])
+            continue
+        out["rows"].append({"name": dev["name"], "dpid": dpid_hex, "since": since,
+                            "controller": left.get("controller") or "",
+                            "last_listed": left.get("last_listed") or ""})
     return out
 
 

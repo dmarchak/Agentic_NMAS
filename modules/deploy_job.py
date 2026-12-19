@@ -27,6 +27,7 @@ In memory: a restart loses the job, and its page says so; the receipts and
 the golden history are the record.
 """
 
+import functools
 import logging
 import threading
 import time
@@ -81,43 +82,16 @@ def start(list_name: str, order: list, confirmations: dict, command_hashes: dict
         # Each device's start and finish, recorded for THE stepper and announced (`track`).
         on_device = track(job_id, list_name, order, scope=scope)
 
-        # THE rollout engine (the operator, 2026-11-14: "the same engine for every batch
-        # deploy", `fleet_change.run_waves`): the confirmed devices as ONE wave in their order
-        # (one run, one receipt run id and one golden commit, as a batch has always been; a
-        # pair's two ends both or neither), THE apply stopping at the first failed device
-        # its breaker counts (`CircuitBreaker.counts`, limit 1: a push rejected, a refusal on
-        # the way to the device, a verify that did not pass; rolled back), the rest named not
-        # started and the team told. A device refused before the batch (its program moved,
-        # `report["refused"]`) or found drifted is its own row and the rest go on, as the
-        # batch's breaker has always counted them.
-        from modules.nsot import fleet_change
-        from modules.nsot.deploy import UNATTEMPTED, CircuitBreaker
-
-        counts = CircuitBreaker(limit=1).counts
-        report = {"results": []}
-
-        def apply_wave(_n, devices):
-            got = apply_batch(list_name, {d: confirmations[d] for d in devices},
-                              command_hashes, authorise=authorise, remove=remove,
-                              scope=scope, actor=actor, actor_kind=actor_kind,
-                              on_device=on_device, declare=declare, stop_at_first=True,
-                              **({"pair": pair} if pair else {}))
-            report.update({k: v for k, v in got.items() if k != "results"})
-            rows = got.get("results") or []
-            before = {r.get("device") for r in got.get("refused") or []}
-            failed = [r["device"] for r in rows
-                      if r.get("outcome") != UNATTEMPTED and r.get("device") not in before
-                      and counts(r)]
-            return {"results": rows,
-                    "stopped": f"{', '.join(failed)} did not deploy and verify" if failed
-                    else ""}
+        # One run through THE rollout engine (`_one_wave`); a pair's two ends both or neither.
+        def apply_wave(devices):
+            return apply_batch(list_name, {d: confirmations[d] for d in devices},
+                               command_hashes, authorise=authorise, remove=remove,
+                               scope=scope, actor=actor, actor_kind=actor_kind,
+                               on_device=on_device, declare=declare, stop_at_first=True,
+                               **({"pair": pair} if pair else {}))
 
         with identity.carried(ident):
-            ran = fleet_change.run_waves(list_name, [list(order)], apply_wave, options={},
-                                         label=label, key=job_id,
-                                         link=f"/v2/history?list={list_name}")
-        report["results"] = ran["results"]
-        report["stopped"], report["told"] = ran["stopped"], ran["told"]
+            report = _one_wave(list_name, order, apply_wave, label=label, job_id=job_id)
         # A device refused at apply (its program moved) or skipped as drifted
         # never reaches the batch's own loop, so no event names it: it is
         # recorded from the report, or its row would read "not reached", the
@@ -149,6 +123,38 @@ def start(list_name: str, order: list, confirmations: dict, command_hashes: dict
     return job
 
 
+def _one_wave(list_name: str, order: list, apply, *, label: str, job_id: str) -> dict:
+    """A confirmed batch through THE rollout engine (the operator, 2026-11-14: "the same engine
+    for every batch deploy", `fleet_change.run_waves`): *order* as ONE wave (one run, one
+    receipt run id and one golden commit), *apply(devices)* its report, stopping at the first
+    failed device the batch's breaker counts (`CircuitBreaker.counts`, limit 1: a push
+    rejected, a refusal on the way to the device, a verify that did not pass; rolled back),
+    the rest named not started and the team told. A device refused before the batch (its
+    program moved, ``report["refused"]``) or found drifted is its own row and the rest go on.
+    The report, with ``stopped`` and ``told``. A deploy's and a restore's (C3600)."""
+    from modules.nsot import fleet_change
+    from modules.nsot.deploy import UNATTEMPTED, CircuitBreaker
+
+    counts = CircuitBreaker(limit=1).counts
+    report = {}
+
+    def wave(_n, devices):
+        got = apply(devices)
+        report.update(got)
+        rows = got.get("results") or []
+        before = {r.get("device") for r in got.get("refused") or []}
+        failed = [r["device"] for r in rows
+                  if r.get("outcome") != UNATTEMPTED and r.get("device") not in before
+                  and counts(r)]
+        return {"results": rows,
+                "stopped": f"{', '.join(failed)} did not deploy and verify" if failed else ""}
+
+    ran = fleet_change.run_waves(list_name, [list(order)], wave, options={}, label=label,
+                                 key=job_id, link=f"/v2/history?list={list_name}")
+    report.update(results=ran["results"], stopped=ran["stopped"], told=ran["told"])
+    return report
+
+
 #: What a restore changes, announced at its end (the declaration today's /golden/restore/apply
 #: carried until it left at 7.8, 2026-10-17).
 RESTORE_DONE_KEYS = ("deploy_job", "device_state", "intent", "baselines", "drift", "approvals",
@@ -161,8 +167,8 @@ def start_restore(list_name: str, ref: str, confirmations: dict, command_hashes:
     """A restore (re-apply *ref*) run as a JOB, as the v2 device page's deploy is (board 10):
     the apply today's /golden/restore/apply ran until 7.8 (`restore.build_targets`, `routes.deploy.
     run_targets`: the program computed again and refused alone if its hash moved, the device
-    held, verify, rollback, ONE commit of the golden and the intent half, the receipts), in
-    the LIST the preview was drawn in (C396), as the person who confirmed. Returns the job's
+    held, verify, rollback, ONE commit of the golden and the intent half, the receipts),
+    through THE rollout engine as a deploy's batch is (`_one_wave`, C3600), in the LIST the preview was drawn in (C396), as the person who confirmed. Returns the job's
     id at once."""
     from modules import identity
     from modules.nsot import capture_job
@@ -178,11 +184,15 @@ def start_restore(list_name: str, ref: str, confirmations: dict, command_hashes:
         with identity.carried(ident):
             targets, skipped = build_targets(list_name, ref, devices,
                                              un_onboard=un_onboard, authorise=authorise)
-            report = run_targets(list_name, targets,
-                                 {"confirmations": confirmations,
-                                  "command_hashes": command_hashes, "authorise": authorise},
-                                 label=label, source_ref=ref, skipped=skipped,
-                                 actor=actor, actor_kind=actor_kind)
+            run = functools.partial(
+                run_targets, list_name, targets,
+                {"confirmations": confirmations, "command_hashes": command_hashes,
+                 "authorise": authorise},
+                label=label, source_ref=ref, skipped=skipped, actor=actor,
+                actor_kind=actor_kind)
+            # One device is no batch: its result is the person's own, and the team is not told.
+            report = (_one_wave(list_name, devices, lambda _devices: run(), label=label,
+                                job_id=job_id) if len(devices) > 1 else run())
         return mask_payload({"ok": True, "list": list_name, "ref": ref, "mode": "re-apply",
                              **report})
 

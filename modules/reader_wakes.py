@@ -27,6 +27,12 @@ own run path, recorded `after_operation` with every operation of the burst named
 debounce Needs attention's store gives the sources it recomputes. A mark after the run has
 started opens the next burst, so the answer stored last is still read after the last write.
 
+**A reader that signs in to devices waits while an operation holds one** (C1513): such a
+reader opened a session beside a deploy's own, and the deploy's sign-in timed out
+(2026-10-22). A batch's own device moves wake nothing since C4233, but a commit or another
+operation's end still does while a deploy runs. While any device is held, the reader's burst
+stays open (`SIGNS_IN`, `_waits_for_a_hold`), and it reads once the last hold is released.
+
 A wake runs only where the readers run (`reader_job.running`): the app starts them; a CLI, a
 test or another process asks nothing, as `/jobs/finished` does.
 """
@@ -34,6 +40,7 @@ test or another process asks nothing, as `/jobs/finished` does.
 import functools
 import logging
 import threading
+import time
 
 log = logging.getLogger(__name__)
 
@@ -172,6 +179,15 @@ NOT_WOKEN = {
 }
 
 
+#: The readers that open a session to the devices themselves (`connection.open_ssh`).
+SIGNS_IN = ("endpoints", "rip")
+#: How often a burst waiting for a hold asks again: a read of the lock files, no device.
+HOLD_POLL_S = 5.0
+#: How long it waits before running anyway: 2.5x the longest of ten heal batches measured on
+#: the host (197 s, 2026-12-19), beyond which the reader's own schedule reads beside it too.
+HOLD_BOUND_S = 500.0
+
+
 def _reader(name: str):
     from modules import reader_job
     return next((r for r in reader_job.readers() if r.name == name), None)
@@ -233,6 +249,8 @@ def _timer(seconds: float, fn) -> None:
 
 #: How a burst's end is scheduled: ``(seconds, fn)``. A daemon timer; a test replaces it.
 _schedule = _timer
+#: What a wait for a hold is measured by; a test replaces it.
+_clock = time.monotonic
 
 
 def _by_words(ops: list) -> str:
@@ -242,10 +260,35 @@ def _by_words(ops: list) -> str:
     return f"{ops[0]}, {ops[1]} and {len(ops) - 2} more"
 
 
-def _fire(name: str) -> bool:
-    """The end of *name*'s burst: run it once, through its own run path; True when asked."""
+def _waits_for_a_hold(name: str, since: float) -> bool:
+    """True when *name* signs in to devices, an operation holds one, and the burst's end was
+    put off (`_fire` again in `HOLD_POLL_S`), at most `HOLD_BOUND_S` after *since*. Holds that
+    cannot be read, or a timer that cannot start, put nothing off."""
+    if name not in SIGNS_IN:
+        return False
+    try:
+        from modules.nsot import device_ops
+        held = device_ops.held_anywhere()
+        if not held:
+            return False
+        if _clock() - since >= HOLD_BOUND_S:
+            log.warning("reader wake: %s waited %.0f s and %d device(s) are still held; it runs "
+                        "beside them", name, HOLD_BOUND_S, len(held))
+            return False
+        _schedule(HOLD_POLL_S, functools.partial(_fire, name, since))
+    except Exception as exc:                              # noqa: BLE001
+        log.warning("reader wake: %s does not wait for the devices held (%s)", name, exc)
+        return False
+    return True
+
+
+def _fire(name: str, since: float = None) -> bool:
+    """The end of *name*'s burst: run it once, through its own run path; True when asked. A
+    reader that signs in to devices first waits for those held, its burst still open."""
     from modules import reader_job
 
+    if _waits_for_a_hold(name, _clock() if since is None else since):
+        return False
     with _BURSTS_MU:
         ops = _BURSTS.pop(name, None)
     if not ops:
