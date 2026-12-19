@@ -19,6 +19,11 @@ Kea already serves. A prefix no interface in intent is on is said plainly: no re
 client's request, so Kea would answer nobody on it. The new subnet takes its reservations from a
 fresh file of Mercury's, created empty.
 
+One Kea serves the network that sets it and every network that inherits it, so the intent read
+here is all of theirs: a relay, a gateway or a static address in any of them counts. One that is
+in another network than the page's is named with it, "edge1 GigabitEthernet3 (Branch)". A network
+with a Kea of its own is not read.
+
 ### For ZTP onboarding {#add-for-ztp}
 
 The card's Subnet part has a checkbox, **For ZTP onboarding** ("a device behind a relay, IPv4
@@ -28,7 +33,8 @@ unticked by default. Tick it to add a subnet a device is onboarded on by ZTP beh
 carries Mercury's mark (`"user-context": {"mercury-ztp": "relayed"}`, in the preview's change and
 in `dhcp/subnets.yml`), the tick is part of the preview's hash, and its reservations file is
 onboarding's alone: Add device writes it, and a reservation there on this page is refused. Its
-relay address is the one interface the network's committed intent has on the prefix, and that
+relay address is the one interface committed intent has on the prefix (in any network this Kea
+serves, so the relay may be in a network that inherits it), and that
 interface must relay to a DHCP server over IPv4 (`ip helper-address`). Refused, each by name: a
 prefix no device Mercury manages has an interface on ("no device Mercury manages has an interface
 on … in committed intent"); a prefix with more than one interface in intent, a VRRP pair among

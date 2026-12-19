@@ -512,8 +512,8 @@ def _plan_add(list_name, s, p, kea, file_text, intent, D) -> None:
         # A subnet declared for ZTP may have none (C1600): it answers only the clients reserved
         # in it, so an address whose reservation is removed is never leased to anyone else.
         raise Refused("a new subnet needs its pool: first - last")
-    entries =((intent or {}).get(family) or {}).get(prefix.lower() if family == "IPv6"
-                                                       else prefix) or []
+    entries = ((intent or {}).get(family) or {}).get(prefix.lower() if family == "IPv6"
+                                                     else prefix) or []
     used = {x.get("id") for x in subnets} | {x.get("id") for x in config.get(FILES[family][0])
                                              or []}
     vlan = next((int(m.group(1)) for e in entries
@@ -529,7 +529,8 @@ def _plan_add(list_name, s, p, kea, file_text, intent, D) -> None:
     if relay:
         after["relay"] = {"ip-addresses": relay}
     if for_ztp:
-        _declare_for_ztp(p, s, after, family, prefix, entries)
+        _declare_for_ztp(p, s, after, family, prefix, entries, list_name,
+                         (intent or {}).get("errors") or [])
     elif family == "IPv4" and not s["gateway"]:
         gw = sorted({g for e in entries for g in e.get("gateway") or []})
         if len(gw) == 1:
@@ -540,7 +541,8 @@ def _plan_add(list_name, s, p, kea, file_text, intent, D) -> None:
     p["subject"] = f"dhcp: {family} subnet {sid} ({prefix}) added"
     p["change"] = [(" ", f"subnet {sid} ({prefix}), a new reservations file of Mercury's")] + [
         ("+", f"{k}: {json.dumps(v)}") for k, v in after.items() if k != "reservations"]
-    where = ", ".join(f"{e['device']} {e['iface']}" for e in entries)
+    from modules.readers.dhcp import place
+    where = ", ".join(place(e, list_name) for e in entries)
     if not entries:
         p["checks"].append(("warn", "no interface in intent is on this prefix: no relay brings "
                                     "a client's request, so Kea would answer nobody on it"))
@@ -558,14 +560,16 @@ def _plan_add(list_name, s, p, kea, file_text, intent, D) -> None:
     p["leases"].append("no lease is held in a subnet Kea does not have yet")
 
 
-def _declare_for_ztp(p, s, after, family, prefix, entries) -> None:
+def _declare_for_ztp(p, s, after, family, prefix, entries, list_name="", errors=()) -> None:
     """C1346: a new subnet declared relayed for ZTP (``user-context: {"mercury-ztp":
     "relayed"}``, `ztp_relayed`). Its reservations file is then ZTP's writer's alone, the DHCP
     page refuses reservations there, and D4 holds: no gateway (option 3, which only a
     reservation may carry, as the relay's own address) and no DNS server option. Refused: an
     IPv6 subnet (ZTP is IPv4 only, C1245), and a prefix whose relay is not one interface of a
-    device Mercury manages, with a helper target (the relay is read from committed intent)."""
+    device Mercury manages, with a helper target (the relay is read from committed intent, of
+    every network this Kea serves, C1399; *errors* names those that could not be read)."""
     from modules.nsot import ztp_relayed
+    from modules.readers.dhcp import place
 
     try:
         ztp_relayed.ipv4_only(prefix, "the subnet")
@@ -580,13 +584,14 @@ def _declare_for_ztp(p, s, after, family, prefix, entries) -> None:
                       "is a reservation's own choice, as the relay's own address, made at "
                       "Add device")
     try:
-        relay = ztp_relayed.relay_for(prefix, {"IPv4": {prefix: entries}})
+        relay = ztp_relayed.relay_for(prefix, {"IPv4": {prefix: entries},
+                                               "errors": list(errors)})
     except ztp_relayed.Refused as exc:
         raise Refused(str(exc)) from None
     after["relay"] = {"ip-addresses": [relay["address"]]}
     after["user-context"] = ztp_relayed.declaration()
     _match_by_mac(p, after)
-    p["checks"].append(("pass", f"for ZTP behind {relay['device']} {relay['iface']} "
+    p["checks"].append(("pass", f"for ZTP behind {place(relay, list_name)} "
                                 f"({relay['address']}, its relay); its reservations are "
                                 "onboarding's, and it carries no gateway or DNS option (D4)"))
     made = p.get("created_by") or {}

@@ -266,8 +266,8 @@ def plan(list_name: str, values, kea=None, intent=None, addrs=None) -> dict:
                           "out addresses already, and the discovery range is added only to a "
                           "reservations-only ZTP subnet")
         if intent is None:
-            from modules.readers.dhcp import intent_facts
-            intent = intent_facts(list_name)
+            from modules.readers.dhcp import kea_intent
+            intent = kea_intent(list_name)
         leases = D.kea_leases(kea, "IPv4")
         rng = (dict(values or {}).get("range") or "").strip()
         if rng:

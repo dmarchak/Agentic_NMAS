@@ -309,7 +309,7 @@ def view(list_name: str, values, now: float = None) -> dict:
         same = all(sub["times"].get(k) == sub["global_times"].get(k) for k in sub["times"])
         sub_rows.append(dict(sub, used=used, used_reserved=used_reserved,
                              size=pool_size(sub["pools"]), same_as_global=same,
-                             gateway=gateway(sub, intent), dns=dns(sub),
+                             gateway=gateway(sub, intent, list_name), dns=dns(sub),
                              held=(held.get(sub["svc"]) or {}).get(str(sub["id"]), "")))
     # Board D: the exclusions recorded (committed) and the conflicts found against the pools.
     from modules import dhcp_exclusions as E
@@ -335,7 +335,7 @@ def view(list_name: str, values, now: float = None) -> dict:
                "kea": (by_key.get(tuple([k.split(":")[0], int(k.split(":")[1])])) or {})
                .get("pools", [])} for k, v in sorted(rec["pools"].items())]
     out.update(exclusions=exclusions, shaped=shaped, exc_error=exc_error,
-               conflicts=E.conflicts(st["value"], rec))
+               conflicts=E.conflicts(st["value"], rec, list_name))
     v4 = [x for x in subnets if x["svc"] == "dhcp4"]
     out.update(
         families=families, subnets=sub_rows, groups=groups, reservations=res_rows,
@@ -365,20 +365,22 @@ def _option(sub: dict, name: str) -> tuple:
     return (glob, True) if glob is not None else ("", False)
 
 
-def gateway(sub: dict, intent: dict) -> dict:
+def gateway(sub: dict, intent: dict, list_name: str = "") -> dict:
     """Board C's Gateway (3): what Kea offers, against intent's first-hop address for the prefix
     (the VRRP group's virtual address on its SVIs). IPv6 has no gateway option: a host's default
     route comes from the routers' advertisements, whose M and O flags intent says.
     ``{"kea", "inherited", "intent": [addresses], "where": [device iface], "state", "words",
-    "ra": [{device, iface, managed, other}]}``"""
+    "ra": [{device, iface, managed, other, place, network}]}``; a place names its network when
+    that is not *list_name* (this Kea may serve several, C1399)."""
+    from modules.readers.dhcp import place
     if sub.get("family") == "IPv6":
-        ra = [dict(e) for e in (intent.get("IPv6") or {}).get(sub.get("prefix", "").lower()) or []]
+        ra = [dict(e, place=place(e, list_name)) for e in (intent.get("IPv6") or {}).get(sub.get("prefix", "").lower()) or []]
         return {"kea": "", "inherited": False, "intent": [], "where": [], "ra": ra,
                 "state": "ra", "words": "from the routers' RAs"}
     kea, inherited = _option(sub, "routers")
     entries = (intent.get("IPv4") or {}).get(sub.get("prefix", "")) or []
     gw = sorted({a for e in entries for a in e.get("gateway") or []})
-    where = [f"{e['device']} {e['iface']}" for e in entries if e.get("gateway")]
+    where = [place(e, list_name) for e in entries if e.get("gateway")]
     out = {"kea": kea, "inherited": inherited, "intent": gw, "where": where, "ra": []}
     if sub.get("ztp"):
         out.update(state="ztp", words="none, by design (D4)")

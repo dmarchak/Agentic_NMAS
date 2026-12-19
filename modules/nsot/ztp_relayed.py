@@ -200,20 +200,21 @@ def declared_in_file(main_config: str) -> tuple:
 
 def intent_everywhere() -> dict:
     """Committed intent's IPv4 interface facts across every network
-    (`readers.dhcp.intent_facts`), each entry naming its network: ``{"IPv4": {prefix:
-    [entry]}, "errors": [str]}``."""
+    (`readers.dhcp.intent_of`), each entry naming its network: ``{"IPv4": {prefix: [entry]},
+    "errors": [str]}``."""
     from modules.device import get_device_lists
-    from modules.readers.dhcp import intent_facts
+    from modules.readers.dhcp import intent_of
 
-    out = {"IPv4": {}, "errors": []}
-    for item in get_device_lists():
-        got = intent_facts(item["name"])
-        if got.get("error"):
-            out["errors"].append(f"{item['name']}: {got['error']}")
-        for prefix, entries in (got.get("IPv4") or {}).items():
-            out["IPv4"].setdefault(prefix, []).extend(dict(e, network=item["name"])
-                                                       for e in entries)
-    return out
+    got = intent_of([item["name"] for item in get_device_lists()])
+    return {"IPv4": got["IPv4"], "errors": got["errors"]}
+
+
+def _entry_words(entry: dict) -> str:
+    """An intent entry's interface in a refusal, with the network it is in when the facts say
+    it (`intent_of`): several networks share one Kea (C1399)."""
+    network = entry.get("network") or ""
+    return (f"{entry.get('device')} {entry.get('iface')}"
+            + (f" in {network}" if network else ""))
 
 
 def relay_for(prefix: str, facts: dict) -> dict:
@@ -231,8 +232,7 @@ def relay_for(prefix: str, facts: dict) -> dict:
             "than typed in" +(f"; these networks' intent could not be read, so it may "
                                      f"be there: {'; '.join(errors)}" if errors else ""))
     if len(entries) != 1:
-        names = ", ".join(f"{e.get('device')} {e.get('iface')} ({e.get('address')})"
-                          for e in entries)
+        names = ", ".join(f"{_entry_words(e)} ({e.get('address')})" for e in entries)
         raise Refused(f"expected exactly one relay interface on {prefix} in committed intent, "
                       f"found {len(entries)}: {names}")
     e = entries[0]
@@ -244,7 +244,7 @@ def relay_for(prefix: str, facts: dict) -> dict:
         except ValueError:
             continue
     if not helpers:
-        raise Refused(f"{e.get('device')} {e.get('iface')} ({e.get('address')}) is on {prefix} "
+        raise Refused(f"{_entry_words(e)} ({e.get('address')}) is on {prefix} "
                       "and relays to no DHCP server in committed intent (no ip helper-address), "
                       "so a device there is answered by nobody")
     return {"device": e.get("device", ""), "iface": e.get("iface", ""),

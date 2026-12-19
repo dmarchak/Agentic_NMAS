@@ -176,7 +176,8 @@ pieces. The tab has two parts:
 - **Conflicts**: a static address committed intent assigns to an interface that lies inside a
   pool without being excluded, with the pool, the device and interface that assign it, and
   whether it is leased now; **Exclude <address>…** excludes it. Found from the DHCP reader's
-  read of committed intent each run. NetBox's assigned addresses are not compared yet.
+  read of committed intent each run, of every network this Kea serves; an interface in another
+  network than the page's is named with it. NetBox's assigned addresses are not compared yet.
 - **Exclusions**: each range, its subnet, its reason, its source (who and when) and whether it
   is in a pool ("yes: the pool is split around it", or "outside the pool today; kept out if it
   grows"), with **Remove…**; **Add an exclusion…** above it. "Nothing is excluded." when there

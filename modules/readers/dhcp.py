@@ -199,6 +199,8 @@ def intent_facts(list_name: str) -> dict:
         repo = os.path.join(ref.data_dir, "config_repo")
         names = sorted(n[:-4] for n in os.listdir(hostvars.committed_dir(repo))
                        if n.endswith(".yml"))
+    except FileNotFoundError:
+        return out                          # no intent committed yet: none, not unreadable
     except Exception as exc:                                  # noqa: BLE001 (said as the error)
         out["error"] = f"the network's intent could not be listed: {exc}"
         return out
@@ -211,6 +213,73 @@ def intent_facts(list_name: str) -> dict:
     facts = facts_from(hosts)
     out.update(IPv4=facts["IPv4"], IPv6=facts["IPv6"])
     return out
+
+
+def intent_of(names) -> dict:
+    """Several networks' committed intent as one (`intent_facts` of each of *names*), each entry
+    naming its ``network``: ``{"IPv4": {prefix: [entry]}, "IPv6": …, "errors": [str]}``."""
+    out = {"IPv4": {}, "IPv6": {}, "errors": []}
+    for name in names:
+        got = intent_facts(name)
+        if got.get("error"):
+            out["errors"].append(f"{name}: {got['error']}")
+        for family in ("IPv4", "IPv6"):
+            for prefix, entries in (got.get(family) or {}).items():
+                out[family].setdefault(prefix, []).extend(dict(e, network=name)
+                                                          for e in entries)
+    return out
+
+
+def networks_of_kea(list_name: str) -> tuple:
+    """``(names, errors)``: the networks whose DHCP is *list_name*'s Kea, its own first
+    (`list_settings.kea_owner`: the one network that sets it, and each that inherits it). One
+    Kea serves them all, so a relay, a first hop or a static address in any one's intent is
+    this Kea's (C1399). A network whose settings cannot be read is an error naming it, never
+    read as sharing or as not."""
+    from modules import list_settings
+    from modules.integration_groups import network_names
+    from modules.nsot import listref
+
+    name = list_name or _default()
+    names, errors = [name], []
+    try:
+        owner, _why = list_settings.kea_owner(name)
+        others = [n for n in network_names()
+                  if not list_settings.same_network(n, name) and listref.exists(n)]
+    except Exception as exc:                                  # noqa: BLE001 (said as an error)
+        return names, [f"which networks share {name}'s Kea could not be read: {exc}"]
+    for other in others:
+        try:
+            if list_settings.same_network(list_settings.kea_owner(other)[0], owner):
+                names.append(other)
+        except Exception as exc:                              # noqa: BLE001
+            errors.append(f"{other}: whether it shares this Kea could not be read: {exc}")
+    return names, errors
+
+
+def kea_intent(list_name: str) -> dict:
+    """`intent_facts` across every network *list_name*'s Kea serves (`networks_of_kea`), each
+    entry naming its network, with every error in ``errors`` and, joined, in ``error``."""
+    names, errors = networks_of_kea(list_name)
+    out = intent_of(names)
+    out["errors"] = errors + out["errors"]
+    out["error"] = "; ".join(out["errors"])
+    return out
+
+
+def other_network(entry: dict, list_name: str) -> str:
+    """The network an intent entry is in when it is not *list_name* (the page's), else ""."""
+    from modules.list_settings import same_network
+
+    name = entry.get("network") or ""
+    return name if name and not same_network(name, list_name) else ""
+
+
+def place(entry: dict, list_name: str) -> str:
+    """Where an intent entry is, in words: ``edge1 Gi2``, with its network when that is not the
+    page's own (two networks may each hold an edge1)."""
+    other = other_network(entry, list_name)
+    return f"{entry.get('device')} {entry.get('iface')}" + (f" ({other})" if other else "")
 
 
 def facts_from(hosts: dict) -> dict:
@@ -352,7 +421,7 @@ def read(list_name: str = "", kea=None, clock=time.time, previous=None, ztp_ids=
         if fam.get("ok") and fam.get("subnets") is not None:
             fam["held"] = {str(k): v for k, v in
                            held_by(list_name, words, fam["subnets"]).items()}
-    return {"configured": True, "families": families, "intent": intent_facts(list_name),
+    return {"configured": True, "families": families, "intent": kea_intent(list_name),
             "read_at": _iso(clock())}
 
 

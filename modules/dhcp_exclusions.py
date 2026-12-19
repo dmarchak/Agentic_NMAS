@@ -332,10 +332,12 @@ def record_commit(list_name: str, p: dict, *, actor: str, reason: str) -> dict:
                                [f"Actor: {actor}", *extra], "dhcp")
 
 
-def conflicts(value: dict, record: dict) -> list:
+def conflicts(value: dict, record: dict, list_name: str = "") -> list:
     """Board D's conflicts from the DHCP reader's stored value: each static address intent
     assigns to an interface inside a subnet's pool (Kea's pieces) and not excluded:
-    ``[{address, family, id, prefix, pool, device, iface, leased: str}]``."""
+    ``[{address, family, id, prefix, pool, device, iface, place, leased: str}]``, the place
+    naming its network when that is not *list_name* (C1399)."""
+    from modules.readers.dhcp import place
     intent = value.get("intent") or {}
     excluded = [(e.get("family"), e.get("subnet"), span(e["range"]))
                 for e in record.get("exclusions") or []]
@@ -373,6 +375,7 @@ def conflicts(value: dict, record: dict) -> list:
                 out.append({"address": str(ip), "family": family, "id": sub.get("id"),
                             "prefix": sub.get("prefix"), "pool": ", ".join(sub.get("pools") or []),
                             "device": e.get("device"), "iface": e.get("iface"),
+                            "place": place(e, list_name),
                             "leased": (f"yes, to {l.get('identity') or l.get('mac') or '?'} "
                                        f"until {l.get('ends', '?')}: two hosts may answer on it"
                                        if l else "no: Kea has not given it out")})

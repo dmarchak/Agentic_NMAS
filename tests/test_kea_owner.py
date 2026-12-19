@@ -34,6 +34,7 @@ from modules import dhcp_reservations as D
 from modules import dhcp_subnets as S
 from modules import list_settings as L
 from tests.test_dhcp_reservations import ADD, FakeKea, kea_dir  # noqa: F401 (a fixture)
+from tests.test_dhcp_subnets import moved  # noqa: F401 (a fixture)
 
 DEFAULT_KEA = "http://192.0.2.53:8000"
 OTHER_KEA = "http://192.0.2.54:8000"
@@ -216,6 +217,19 @@ class TestTheRecord:
 def web(nets, kea_dir, monkeypatch):  # noqa: F811
     """The DHCP page over the reader's stored value (the lab's capture), Kea a fake loading
     Mercury's files, and a verified person."""
+    for w in _serve(nets, FakeKea(kea_dir["files"]), monkeypatch):
+        yield dict(w, files=kea_dir["files"])
+
+
+@pytest.fixture
+def web_moved(nets, moved, monkeypatch):  # noqa: F811
+    """`web` on an installation whose subnets are in Mercury's own file, where a subnet is
+    added on the page (tests/test_dhcp_subnets' `moved` and its Kea)."""
+    for w in _serve(nets, moved["kea"], monkeypatch):
+        yield dict(w, files=moved["files"])
+
+
+def _serve(nets, kea, monkeypatch):
     from modules import identity, reader_job
     from modules.nsot import ztp
     from tests.test_dhcp_v2 import _store, _value
@@ -223,7 +237,6 @@ def web(nets, kea_dir, monkeypatch):  # noqa: F811
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
     monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
-    kea = FakeKea(kea_dir["files"])
     monkeypatch.setattr("modules.integrations.kea.KeaIntegration", lambda **kw: kea)
     monkeypatch.setattr(ztp, "_run_kea_test", lambda path, program="kea-dhcp4": (True, "ok"))
     who = types.SimpleNamespace(actor="operator@example.invalid", kind="person",
@@ -232,7 +245,7 @@ def web(nets, kea_dir, monkeypatch):  # noqa: F811
     monkeypatch.setattr(identity, "request_actor", lambda: who.actor)
     path = _store(_value())
     import app as A
-    yield dict(nets, client=A.app.test_client(), kea=kea, files=kea_dir["files"])
+    yield dict(nets, client=A.app.test_client(), kea=kea)
     if os.path.exists(path):
         os.remove(path)
 
@@ -606,3 +619,152 @@ class TestZtpAbandonRecordedInTheOwner:
         drawn = onboard_abandon_result(row)
         assert drawn["level"] == "partial", drawn["level"]
         assert "not free" not in drawn["happened"]["summary"], drawn["happened"]["summary"]
+
+
+# ------------------------------------------- C1399: the intent a Kea's page reads is its networks'
+
+def _intends(nets, slug, device, *interfaces):
+    """*device*'s intent committed in the network's repository (a real repository; the
+    network's folder made as the registry names it)."""
+    import yaml
+
+    repo = nets["lists"] / slug / "config_repo"
+    (repo / "host_vars").mkdir(parents=True, exist_ok=True)
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    if not (repo / ".git").is_dir():
+        subprocess.run([*git, "init", "-q"], check=True)
+    (repo / "host_vars" / f"{device}.yml").write_text(
+        yaml.safe_dump({"hostname": device, "interfaces": list(interfaces)}), encoding="utf-8")
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", f"{device}'s intent"], check=True)
+
+
+LINK = {"name": "GigabitEthernet3", "ipv4": "198.51.100.1 255.255.255.252",
+        "helper_addresses": ["192.0.2.10"], "ipv6": ["2001:db8:51::1/64"],
+        "dhcpv6_relay": ["2001:db8:2::10"], "ipv6_nd": ["managed-config-flag"]}
+
+
+class TestTheIntentOfAKeasNetworks:
+    """One Kea serves the network that sets it and each that inherits it, so what its DHCP page
+    reads from intent (a relay, a first hop, a static address) is read in all of them (C1399:
+    a relay onboarded in an inheriting network was "no device Mercury manages")."""
+
+    def test_a_relay_in_an_inheriting_network_is_found_for_both_families(self, nets):
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "core1", {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(nets, "branch", "edge1", LINK)
+        got = R.kea_intent("Default")
+        assert got["error"] == "" and got["errors"] == []
+        assert [(e["network"], e["device"], e["relays"])
+                for e in got["IPv4"]["198.51.100.0/30"]] == [("Branch", "edge1", ["192.0.2.10"])]
+        assert [(e["network"], e["device"], e["relays"])
+                for e in got["IPv6"]["2001:db8:51::/64"]] == \
+            [("Branch", "edge1", ["2001:db8:2::10"])]
+        assert [e["network"] for e in got["IPv4"]["192.0.2.0/24"]] == ["Default"]
+
+    def test_the_inheriting_network_s_page_reads_the_same_intent(self, nets):
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "core1", {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(nets, "branch", "edge1", LINK)
+        one, other = R.kea_intent("Default"), R.kea_intent("Branch")
+        assert other["IPv4"] == one["IPv4"] and other["IPv6"] == one["IPv6"]
+
+    def test_a_network_with_its_own_kea_is_left_out(self, nets):
+        """Control: Lab's Kea is another server, so its relays are not Default's Kea's."""
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "core1", {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(nets, "lab", "edge1", LINK)
+        _own(nets, "Lab", "lab", OTHER_KEA)
+        assert "198.51.100.0/30" not in R.kea_intent("Default")["IPv4"]
+        assert list(R.kea_intent("Lab")["IPv4"]) == ["198.51.100.0/30"]
+
+    def test_a_network_whose_settings_cannot_be_read_is_said_never_dropped(self, nets):
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "core1", {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(nets, "branch", "edge1", LINK)
+        (nets["lists"] / "branch" / "settings.json").write_text("{not json", encoding="utf-8")
+        got = R.kea_intent("Default")
+        assert "198.51.100.0/30" not in got["IPv4"]
+        assert "Branch: whether it shares this Kea could not be read" in got["error"]
+
+    def test_the_ztp_subnet_behind_it_is_added_on_the_owner_s_page(self, web_moved):
+        """The finding's own case, through the routes: the reader's stored intent, the Add for
+        ZTP on Default's page naming its relay in Branch, confirmed, in Mercury's subnet file
+        with that relay's address and recorded in Default's repository."""
+        from urllib.parse import urlencode
+        from modules.readers import dhcp as R
+        from tests.test_dhcp_v2 import _store, _value
+
+        _intends(web_moved, "default", "core1",
+                 {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(web_moved, "branch", "edge1", LINK)
+        _store(dict(_value(), intent=R.kea_intent("Default")))
+        values = {"list": "Default", "op": "add", "family": "IPv4",
+                  "prefix": "198.51.100.0/30", "pool": "198.51.100.2 - 198.51.100.2",
+                  "ztp": "1"}
+        html = web_moved["client"].get("/v2/dhcp/subnet?" + urlencode(values)).get_data(
+            as_text=True)
+        assert ("for ZTP behind edge1 GigabitEthernet3 (Branch) (198.51.100.1, its relay)"
+                in html), re.sub(r"<[^>]+>", " ", html)[-3000:]
+        h = re.search(r'name="hash" value="([0-9a-f]{64})"', html).group(1)
+        r = web_moved["client"].post("/v2/dhcp/subnet?list=Default", data=dict(
+            values, hash=h, reason="the branch's new link"))
+        assert r.status_code == 200, r.get_data(as_text=True)[-3000:]
+        with open(web_moved["files"]["dhcp4"], encoding="utf-8") as fh:
+            added = [s for s in S.load(fh.read()) if s["subnet"] == "198.51.100.0/30"]
+        assert [(s["relay"], s["user-context"]) for s in added] == [
+            ({"ip-addresses": ["198.51.100.1"]}, {"mercury-ztp": "relayed"})]
+        assert len(_log(web_moved, "default")) == 1 and not _log(web_moved, "branch")
+
+    def test_a_static_address_and_a_router_s_ra_name_the_other_network(self):
+        """Where the page draws a place from another network's intent, it names that network;
+        the page's own it does not."""
+        from modules import dhcp_page as P
+
+        entry = {"device": "edge1", "iface": "Vlan20", "address": "192.0.2.120",
+                 "gateway": ["192.0.2.1"], "network": "Branch"}
+        ra = {"device": "edge1", "iface": "Vlan20", "address": "2001:db8:20::2",
+              "managed": True, "other": False, "network": "Branch"}
+        intent = {"IPv4": {"192.0.2.0/24": [entry]}, "IPv6": {"2001:db8:20::/64": [ra]}}
+        sub = {"id": 20, "family": "IPv4", "prefix": "192.0.2.0/24", "options": {},
+               "global_options": {}, "pools": ["192.0.2.100 - 192.0.2.199"]}
+        six = {"id": 20, "family": "IPv6", "prefix": "2001:db8:20::/64"}
+        value = {"intent": intent, "families": {"dhcp4": {"words": "IPv4", "subnets": [sub]}}}
+        for page, words in (("Default", "edge1 Vlan20 (Branch)"), ("Branch", "edge1 Vlan20")):
+            assert P.gateway(sub, intent, page)["where"] == [words]
+            assert [e["place"] for e in P.gateway(six, intent, page)["ra"]] == [words]
+            rec = {"exclusions": [], "pools": {}}
+            assert [c["place"] for c in E.conflicts(value, rec, page)] == [words]
+
+    def test_a_refusal_names_each_device_s_network(self, nets):
+        """Two networks of one Kea on one prefix, and a relay to nowhere: the refusal says
+        which network each interface is in."""
+        from modules.nsot import ztp_relayed
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "edge1", dict(LINK, ipv4="198.51.100.2 255.255.255.252"))
+        _intends(nets, "branch", "edge1", LINK)
+        with pytest.raises(ztp_relayed.Refused) as two:
+            ztp_relayed.relay_for("198.51.100.0/30", R.kea_intent("Default"))
+        assert ("edge1 GigabitEthernet3 in Default (198.51.100.2), edge1 GigabitEthernet3 in "
+                "Branch (198.51.100.1)") in str(two.value)
+        _intends(nets, "branch", "edge2", dict(LINK, ipv4="203.0.113.1 255.255.255.252",
+                                               helper_addresses=[]))
+        with pytest.raises(ztp_relayed.Refused) as none:
+            ztp_relayed.relay_for("203.0.113.0/30", R.kea_intent("Default"))
+        assert "edge2 GigabitEthernet3 in Branch (203.0.113.1)" in str(none.value)
+
+    def test_the_reader_stores_the_networks_intent(self, nets, monkeypatch):
+        """The value every page draws carries it, not the page's network's own alone."""
+        from modules.readers import dhcp as R
+
+        _intends(nets, "default", "core1", {"name": "Vlan10", "ipv4": "192.0.2.1 255.255.255.0"})
+        _intends(nets, "branch", "edge1", LINK)
+        monkeypatch.setattr(R, "read_family", lambda *a, **k: {"ok": True, "subnets": None})
+        got = R.read("Default", kea=types.SimpleNamespace(is_configured=lambda: True),
+                     previous={})
+        assert set(got["intent"]["IPv4"]) == {"192.0.2.0/24", "198.51.100.0/30"}
