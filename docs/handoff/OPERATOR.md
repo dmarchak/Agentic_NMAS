@@ -28,6 +28,23 @@ and the next session unblocks the item and moves the entry to Answered.
   checks it and binds it to its own preview. No other operation is covered." **Needed:**
   "use it", or other words.
 
+### c2008-temporary-grants
+
+- **Asked (2026-12-20 08:5x UTC):** your rule of 2026-10-28 for temporary privilege grants (C2008)
+  was to become a CLAUDE.md line and never did. The exact line, to go at the end of "Operations and
+  safety", checked by tests/test_claude_md.py's own rule reader:
+
+  ```
+  - **A temporary privilege grant names its exact commands, never `ALL`, and gets a register row
+    when it is made, with its removal step and its check; the row closes only when that check
+    passes (`sudo -n true` refused)** (the operator, 2026-10-28). Cost: one row per grant.
+    Prevents: a passwordless root grant outliving the run it was for, tracked by nobody
+    (C2008). [not mechanised]
+  ```
+
+- **Options:** (a) "use it", and the edit is made with the file tools, your words quoted; (b) word it
+  otherwise. **Recommendation:** (a).
+
 ### c1496-name-the-tokens
 
 - **Asked (2026-12-20 ~08:1x UTC, 01:1x Denver):** once this release is deployed, Settings ›
